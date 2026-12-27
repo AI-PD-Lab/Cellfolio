@@ -37,6 +37,12 @@ async function personalPanel(el) {
   el.innerHTML =
     btn('createIcon', 'image-plus', 'Image to icon', '', 'border') +
     btn('proteinIcon', 'waypoints', 'Import protein', '', 'border') +
+    (location.protocol === 'cellfolio:'
+      ? '<div class="sourceButtons">' +
+        btn('liveChem', 'flask-conical', 'ChemDraw', '', 'border') +
+        btn('livePy', 'orbit', 'PyMOL', '', 'border') +
+        '</div>'
+      : '') +
     '<div class="field">' +
     ico('search') +
     '<input type="search" aria-label="Search my icons" placeholder="Search my icons"></div><div class="personalGrid"></div>'
@@ -320,7 +326,7 @@ acts.proteinIcon = () => {
       ico('folder-open') +
       ' Choose PDB file</button>' +
       (desktop
-        ? '<h3>From a running session</h3><div class="row"><button type="button" class="border" id="fromPy">PyMOL</button><button type="button" class="border" id="fromCx">ChimeraX</button></div><div id="handoff"></div>'
+        ? '<h3>From a running session</h3><div class="row"><button type="button" class="border" data-a="livePy">PyMOL live</button><button type="button" class="border" id="fromPy">Manual</button><button type="button" class="border" id="fromCx">ChimeraX</button></div><div id="handoff"></div>'
         : '') +
       '<p class="iconError" role="status"></p></div>',
   )

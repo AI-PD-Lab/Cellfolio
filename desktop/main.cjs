@@ -49,6 +49,7 @@ async function setup() {
       if (url.host !== 'studio' || url.username || url.password)
         return new Response('Forbidden', { status: 403 })
       const name = url.pathname === '/' ? '/index.html' : url.pathname
+      if (name === '/api/live') return require('./live.cjs').live(request)
       if (name === '/api/structure') {
         if (request.headers.get('origin') && request.headers.get('origin') !== base)
           return new Response('Forbidden', { status: 403 })

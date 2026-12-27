@@ -1,0 +1,213 @@
+{
+  "name": "Model evaluation · example data",
+  "w": 1440,
+  "h": 800,
+  "things": [
+    {
+      "id": "e1ce72d9-f8ca-4bf7-83d0-a68b75f90d41",
+      "kind": "chart",
+      "x": 50,
+      "y": 15,
+      "w": 603,
+      "h": 377,
+      "rot": 0,
+      "opacity": 1,
+      "chart": {
+        "type": "line",
+        "title": "Training curves",
+        "y": "Loss",
+        "palette": "ocean",
+        "headers": [
+          "Epoch",
+          "Training",
+          "Validation"
+        ],
+        "rows": [
+          [
+            1,
+            0.94,
+            1.02
+          ],
+          [
+            2,
+            0.65,
+            0.74
+          ],
+          [
+            3,
+            0.43,
+            0.58
+          ],
+          [
+            4,
+            0.32,
+            0.49
+          ],
+          [
+            5,
+            0.24,
+            0.46
+          ],
+          [
+            6,
+            0.21,
+            0.48
+          ],
+          [
+            7,
+            0.18,
+            0.52
+          ],
+          [
+            8,
+            0.15,
+            0.57
+          ]
+        ]
+      }
+    },
+    {
+      "id": "12b48c0b-7771-4458-aaaf-6f638cdf1a02",
+      "kind": "chart",
+      "x": 740,
+      "y": 15,
+      "w": 603,
+      "h": 377,
+      "rot": 0,
+      "opacity": 1,
+      "chart": {
+        "type": "bar",
+        "title": "Model comparison",
+        "y": "Score",
+        "palette": "ocean",
+        "headers": [
+          "Model",
+          "Precision",
+          "Recall"
+        ],
+        "rows": [
+          [
+            "Baseline",
+            0.68,
+            0.59
+          ],
+          [
+            "CNN",
+            0.78,
+            0.74
+          ],
+          [
+            "Transformer",
+            0.86,
+            0.79
+          ]
+        ]
+      }
+    },
+    {
+      "id": "9f36df17-ec64-4ec7-8760-7e8954683404",
+      "kind": "chart",
+      "x": 50,
+      "y": 400,
+      "w": 603,
+      "h": 377,
+      "rot": 0,
+      "opacity": 1,
+      "chart": {
+        "type": "matrix",
+        "title": "Confusion matrix",
+        "y": "Actual rows · predicted columns",
+        "palette": "ocean",
+        "headers": [
+          "Class",
+          "A",
+          "B",
+          "C"
+        ],
+        "rows": [
+          [
+            "A",
+            83,
+            4,
+            3
+          ],
+          [
+            "B",
+            6,
+            79,
+            7
+          ],
+          [
+            "C",
+            1,
+            6,
+            91
+          ]
+        ]
+      }
+    },
+    {
+      "id": "826d3ca8-031c-4eea-9a42-c7ac8a75f2d3",
+      "kind": "chart",
+      "x": 740,
+      "y": 400,
+      "w": 603,
+      "h": 377,
+      "rot": 0,
+      "opacity": 1,
+      "chart": {
+        "type": "scatter",
+        "title": "Predicted and observed",
+        "y": "Prediction",
+        "palette": "ocean",
+        "headers": [
+          "Observed",
+          "Model A",
+          "Model B"
+        ],
+        "rows": [
+          [
+            0.1,
+            0.14,
+            0.23
+          ],
+          [
+            0.2,
+            0.22,
+            0.13
+          ],
+          [
+            0.3,
+            0.28,
+            0.4
+          ],
+          [
+            0.4,
+            0.51,
+            0.49
+          ],
+          [
+            0.6,
+            0.55,
+            0.71
+          ],
+          [
+            0.7,
+            0.68,
+            0.57
+          ],
+          [
+            0.8,
+            0.88,
+            0.73
+          ],
+          [
+            0.95,
+            0.92,
+            0.89
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -22,7 +22,7 @@ test('artwork, aliases and starter templates resolve', () => {
   assert.ok(library.length >= 1900)
   assert.equal(engine.search('B cell')[0].id, 'b357')
   assert.equal(engine.search('T cell')[0].id, 'tc')
-  assert.equal(engine.templates.length, 9)
+  assert.equal(engine.templates.length, 25)
   for (const entry of engine.templates) {
     const d = engine.validate(engine.fromTemplate(entry.id))
     assert.ok(d.things.length > 1)

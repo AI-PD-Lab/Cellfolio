@@ -426,6 +426,9 @@ stage.oncontextmenu = (e) => {
           ? [['repeatIcon', 'paintbrush', 'Use as brush']]
           : []),
         ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush']] : []),
+        ...(sel.length === 1 && one().kind === 'chart'
+          ? [['editChart', 'chart-no-axes-combined', 'Edit chart data…']]
+          : []),
         ['same', 'scan', 'Select same ' + (one().key ? 'icon' : 'type')],
         ['copy', 'copy', 'Copy'],
         ['cut', 'scissors', 'Cut'],

@@ -61,7 +61,7 @@ module.exports = async function audit(win) {
     }
     await replaceDoc(template(3))
     if(!(await draftRead()).length)throw Error('Draft was not archived')
-    if(libraryCategories.length!==20||assets.some(o=>o.collections.length!==1))throw Error('Duplicate categories')
+    if(libraryCategories.length!==21||assets.some(o=>o.collections.length!==1))throw Error('Duplicate categories')
     editText(null,240,230,26,{w:260,h:80})
     typeSession.body.textContent='Signal response'
     endType()
@@ -81,6 +81,27 @@ module.exports = async function audit(win) {
     const drawing=engine.validate({...doc,things:[brush]})
     if(!exportSvg(drawing).includes('<use href="#stamp'))throw Error('Brush export failed')
     if(patterns.some(([key])=>!byId[key])||assets.filter(o=>o.simple).length<44)throw Error('Missing artwork')
+    openPanel('models')
+    if(document.querySelectorAll('#modelIcons img').length!==341)throw Error('Missing ML icons')
+    acts.newChart()
+    if(!document.querySelector('#plotPreview svg'))throw Error('Chart preview failed')
+    dialog.close()
+    if(${process.env.CELLFOLIO_IMPORT_TEST === '1'}){
+      for(const app of ['pymol','chemdraw']){
+        async function send(q){
+          const res=await fetch('/api/live',{method:'POST',headers:{'Content-Type':'application/json','X-Cellfolio-Import':'1'},body:JSON.stringify({app,...q})})
+          const v=await res.json()
+          if(v.error)throw Error(app+' '+v.error)
+          return v
+        }
+        const list=await send({action:'list'})
+        const view=app==='pymol'?{pid:list.pid}:{document:${JSON.stringify(process.env.CELLFOLIO_TEST_CHEM_ID || '')}}
+        const image=new Image()
+        image.src=(await send({...view,action:'render'})).src
+        await image.decode()
+        if(!image.naturalWidth)throw Error(app+' image missing')
+      }
+    }
     return {ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })()`)
   console.log('Cellfolio desktop test', JSON.stringify(summary))

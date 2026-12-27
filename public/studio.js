@@ -211,6 +211,15 @@ function paint() {
           )
         : '') +
       advancedOptions(o) +
+      (sel.length === 1 && o.kind === 'chart'
+        ? btn(
+            'editChart',
+            'chart-no-axes-combined',
+            'Edit data',
+            'Edit chart data and style',
+            'toolCaption',
+          )
+        : '') +
       (sel.length === 1 && ['icon', 'image'].includes(o.kind)
         ? btn('crop', 'crop', 'Crop', 'Crop or mask artwork', 'toolCaption')
         : '') +
@@ -269,6 +278,7 @@ function selectionName(o) {
           ? (o.kind === 'strand' ? 'Brush · ' : '') + nameOf(byId[o.key])
           : o.text ||
             {
+              chart: o.chart?.title || 'Chart',
               rect: 'Rectangle',
               image: 'Image',
               ellipse: 'Ellipse',
@@ -310,6 +320,7 @@ $('#options').oninput = (e) => {
 }
 const tabs = [
   ['icons', 'blocks', 'Icons'],
+  ['models', 'network', 'ML'],
   ['arrange', 'sliders-horizontal', 'Arrange'],
   ['assistant', 'sparkles', 'Assistant'],
   ['templates', 'layout-template', 'Templates'],
@@ -366,7 +377,12 @@ function panelUI() {
     canvas()
     return
   }
-  let title = panel === 'icons' ? 'Icon library' : tabs.find((a) => a[0] === panel)[2]
+  let title =
+    panel === 'models'
+      ? 'Machine learning'
+      : panel === 'icons'
+        ? 'Icon library'
+        : tabs.find((a) => a[0] === panel)[2]
   p.innerHTML =
     '<div class="row"><h2>' +
     title +
@@ -449,6 +465,7 @@ function panelUI() {
   } else {
     p.insertAdjacentHTML('beforeend', '<div class="scroll menu" style="margin-top:16px" id="list"></div>')
     const l = $('#list')
+    if (panel === 'models') modelPanel(l)
     if (panel === 'brushes') brushPanel()
     if (panel === 'templates') templatesUI(l)
     if (panel === 'projects') projectsUI(l)
@@ -1012,7 +1029,7 @@ function valid(d) {
     d.things.every(
       (o) =>
         o &&
-        ['strand', 'icon', 'text', 'image', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(
+        ['chart', 'strand', 'icon', 'text', 'image', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(
           o.kind,
         ) &&
         [o.x, o.y, o.w, o.h, o.rot, o.opacity].every(num) &&

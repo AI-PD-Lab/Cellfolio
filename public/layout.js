@@ -95,10 +95,11 @@ function createEngine(library) {
     Viruses: ['Viruses'],
     'Plants & algae': ['Plants_Algae'],
     'Safety & protection': ['Safety_symbols', 'Health · ppe'],
+    'Machine learning': ['Machine_Learning', 'Machine learning'],
     'Computing & data': [
       'Molecular_modelling',
       'Computer_hardware',
-      'Machine_Learning',
+
       'Chemo-_and_Bioinformatics',
       'Scientific_graphs',
       'Health · graphs',
@@ -115,6 +116,7 @@ function createEngine(library) {
   const lookup = new Map(Object.entries(subjects).flatMap(([key, values]) => values.map((v) => [v, key])))
   function subject(source, name) {
     const base = lookup.get(source) || source
+    if (base === 'Machine learning') return base
     if (base === 'Cells' || base === 'Proteins') return base
     const n = clean(name)
     if (/cell (nucle[iu]|actine|intermediate|microtubule)|platelet dense tubular/.test(n))
@@ -304,9 +306,18 @@ function createEngine(library) {
     const things = d.things.map((o) => {
       requireValue(
         o &&
-          ['strand', 'icon', 'image', 'text', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(
-            o.kind,
-          ),
+          [
+            'chart',
+            'strand',
+            'icon',
+            'image',
+            'text',
+            'ellipse',
+            'rect',
+            'line',
+            'leader',
+            'arrow',
+          ].includes(o.kind),
         'Unsupported object',
       )
       const a = object(o.kind, o.x, o.y, o.w, o.h, {})
@@ -390,7 +401,8 @@ function createEngine(library) {
           smooth: smooth !== false,
         })
       }
-      if (o.kind === 'icon' || o.kind === 'strand') {
+      if (o.kind === 'chart') a.chart = chartData(o.chart)
+      else if (o.kind === 'icon' || o.kind === 'strand') {
         requireValue(index.has(o.key), 'Missing library icon')
         a.key = o.key
       } else if (o.kind === 'image') {
@@ -669,6 +681,483 @@ function createEngine(library) {
     steps: pairs.map(([icon, label]) => ({ icon, label })),
   }))
 
+  // ML diagrams are ordinary editor objects. Only data plots keep a data table.
+  function chartData(c) {
+    const str = (s, max) => typeof s === 'string' && s.length <= max && !/[\r\n\t]/.test(s)
+    requireValue(
+      c &&
+        ['line', 'scatter', 'bar', 'matrix'].includes(c.type) &&
+        str(c.title, 48) &&
+        str(c.y, 32) &&
+        ['ocean', 'forest', 'violet', 'ember'].includes(c.palette),
+      'Invalid chart settings',
+    )
+    const { type, title, y, palette, headers, rows } = c
+    const matrix = type === 'matrix',
+      numeric = type === 'line' || type === 'scatter'
+    requireValue(
+      Array.isArray(headers) &&
+        headers.length >= 2 &&
+        headers.length <= (matrix ? 13 : 5) &&
+        headers.every((s) => str(s, 32) && s.trim()),
+      'Supply a header for each column.',
+    )
+    requireValue(
+      Array.isArray(rows) &&
+        rows.length >= (numeric ? 2 : 1) &&
+        rows.length <= (matrix ? 12 : numeric ? 500 : 20),
+      'Use 2–500 rows for curves, 1–20 for bars or up to 12 for a matrix.',
+    )
+    requireValue(
+      rows.every(
+        (r) =>
+          Array.isArray(r) &&
+          r.length === headers.length &&
+          r.every((v, i) =>
+            !i && !numeric
+              ? str(v, 32) && v.trim()
+              : Number.isFinite(v) && Math.abs(v) <= 1e12 && (v === 0 || Math.abs(v) >= 1e-300),
+          ),
+      ),
+      'Check the number of columns and numeric values in every row.',
+    )
+    if (numeric) {
+      for (const values of [rows.map((r) => r[0]), rows.flatMap((r) => r.slice(1))]) {
+        const lo = Math.min(...values),
+          hi = Math.max(...values)
+        requireValue(
+          hi === lo || hi - lo >= Math.max(1e-300, Math.max(Math.abs(lo), Math.abs(hi)) * 1e-12),
+          'Rescale the data to show a wider numeric range.',
+        )
+      }
+    }
+    return { type, title, y, palette, headers: [...headers], rows: rows.map((row) => [...row]) }
+  }
+  function neuralDiagram(widths, colour = '#637fd1') {
+    requireValue(
+      Array.isArray(widths) &&
+        widths.length >= 2 &&
+        widths.length <= 8 &&
+        widths.every((v) => Number.isInteger(v) && v >= 1 && v <= 12),
+      'Use 2–8 layers with 1–12 nodes each.',
+    )
+    requireValue(/^#[a-f0-9]{6}$/i.test(colour), 'Choose a network color.')
+    const nodes = [],
+      links = [],
+      step = Math.min(83, 448 / Math.max(1, Math.max(...widths) - 1)),
+      size = Math.min(40, step * 0.65)
+    let prev = []
+    widths.forEach((n, i) => {
+      const col = []
+      for (let j = 0; j < n; j++) {
+        const x = 75 + (i * 810) / (widths.length - 1),
+          y = 255 + (j - (n - 1) / 2) * step
+        const e = box('ellipse', x, y, size, size, {
+          color: i === 0 ? '#bcebe7' : i === widths.length - 1 ? '#ffc9ac' : '#f1f3fc',
+          stroke: i === 0 ? '#218a88' : i === widths.length - 1 ? '#c16b4b' : colour,
+          weight: 2.8,
+        })
+        for (const a of prev)
+          links.push({
+            ...edge(a.x + size / 2, a.y + size / 2, x, y, '#93a6c4', 'line', 1.8),
+            from: a.id,
+            to: e.id,
+          })
+        nodes.push(e)
+        col.push(e)
+      }
+      prev = col
+    })
+    return { name: 'Neural network', w: 960, h: 510, things: [...links, ...nodes] }
+  }
+  // Components use native shapes and text so labels, dimensions and colors
+  // remain editable after ungrouping or opening a saved project.
+  const moduleColors = [
+    ['#e4f0ff', '#457cc3'],
+    ['#dcf6ef', '#1a897e'],
+    ['#eee8fd', '#7858be'],
+    ['#ffede3', '#c5673d'],
+    ['#f5f7fb', '#60738d'],
+    ['#fce5ef', '#b74e7f'],
+  ]
+  function moduleParts(label, subtitle = '', style = 0, depth = 1, width = 230, height = 92, x = 0, y = 0) {
+    const [fill, stroke] = moduleColors[style],
+      g = uuid(),
+      pieces = []
+    for (let i = depth - 1; i >= 0; i--)
+      pieces.push(
+        box('rect', x + i * 8, y - i * 8, width, height, {
+          radius: Math.min(height / 6, 14),
+          color: fill,
+          stroke,
+          weight: 2.4,
+        }),
+      )
+    const caption = (s, yp, fs, bold, color) => {
+      if (!s) return
+      const a = txt(s, x, yp, Math.min(fs, (width - 24) / (0.62 * s.length)), bold, color)
+      a.w = width - 12
+      a.x = x - a.w / 2
+      pieces.push(a)
+    }
+    caption(label, y - (subtitle ? height * 0.14 : 0), Math.min(24, height * 0.29), true, '#263858')
+    caption(subtitle, y + height * 0.19, Math.min(18, height * 0.22), false, stroke)
+    return pieces.map((o) => ({ ...o, group: g }))
+  }
+  const detailed = [
+    ['unet', 'U-Net segmentation'],
+    ['dot-attention', 'Scaled dot-product attention'],
+    ['lora', 'Low-rank adaptation'],
+    ['clip', 'Image–text contrastive learning'],
+    ['vit', 'Vision Transformer'],
+    ['moe', 'Mixture of experts'],
+    ['diffusion', 'Diffusion and denoising'],
+    ['residual', 'Residual block'],
+    ['model-metrics', 'Model evaluation · example data'],
+  ]
+  function architecture([id, name]) {
+    const things = [],
+      w = 1440,
+      h = 800
+    const add = (...items) => things.push(...items)
+    const ink = '#294061',
+      muted = '#5e7492',
+      accent = '#197f7b'
+    const cap = (s, x, y, fs = 22, bold = false, c = muted) => add(txt(s, x, y, fs, bold, c))
+    const mark = (k, x, y, size = 130) => add(pic('ml_' + k, x, y, size, (size * 100) / 112))
+    const block = (s, x, y, i = 0, t = '', width = 225, height = 92, d = 1) =>
+      add(...moduleParts(s, t, i, d, width, height, x, y))
+    const link = (x, y, u, v, col = muted, dashed = false) =>
+      add({ ...edge(x, y, u, v, col, 'arrow', 3.3), dashed })
+    const segment = (x, y, u, v, col = muted) => add(edge(x, y, u, v, col, 'line', 3.2))
+    const dot = (x, y, sign = '+') => {
+      add(box('ellipse', x, y, 62, 62, { color: '#ffffff', stroke: accent, weight: 3 }))
+      cap(sign, x, y, 34, true, accent)
+    }
+    cap(name, w / 2, 69, 40, true, ink)
+    if (id === 'unet') {
+      const levels = [
+        ['64', '256 × 256'],
+        ['128', '128 × 128'],
+        ['256', '64 × 64'],
+        ['512', '32 × 32'],
+      ]
+      for (let i = 0; i < 3; i++) {
+        const x = 215 + i * 163,
+          u = w - x,
+          y = 193 + i * 144,
+          dim = levels[i]
+        block(dim[0] + ' channels', x, y, 0, dim[1], 186, 86, 3)
+        block(dim[0] + ' channels', u, y, 1, dim[1], 186, 86, 3)
+        link(x + 120, y, u - 104, y, accent, true)
+        cap('Skip', w / 2, y - 22, 18, true, accent)
+        if (i < 2) {
+          link(x + 50, y + 50, x + 126, y + 80)
+          link(u - 128, y + 80, u - 65, y + 52)
+        } else {
+          link(x + 32, y + 51, 651, 616)
+          link(801, 609, u - 42, y + 51)
+          block('512 channels', 720, 671, 2, '32 × 32', 225, 86, 3)
+          cap('Encoder', 218, 312, 21, true)
+          cap('Decoder', 1222, 312, 21, true, accent)
+          cap('Bottleneck', 720, 755, 19, true)
+          link(42, 193, 112, 193)
+          link(1344, 193, 1402, 193)
+        }
+      }
+    } else if (id === 'dot-attention') {
+      block('Queries', 160, 218, 0, 'Q')
+      block('Keys', 160, 395, 0, 'K')
+      block('Values', 160, 650, 0, 'V')
+      block('Matrix product', 455, 305, 2, 'QKᵀ', 228)
+      link(281, 218, 336, 283)
+      link(281, 395, 336, 327)
+      link(576, 305, 638, 305)
+      block('Scale', 746, 305, 1, 'Divide by √dₖ', 200)
+      link(854, 305, 919, 305)
+      block('Add mask', 1030, 305, 4, 'Optional', 206)
+      link(1140, 305, 1198, 305)
+      block('Softmax', 1294, 305, 2, 'Per row', 180)
+      link(1294, 360, 1294, 420)
+      mark('attnmap', 1294, 489, 125)
+      cap('Weights', 1154, 489, 21, true)
+      link(1294, 553, 1294, 594)
+      block('Output', 1294, 650, 1, 'Weights × V', 200)
+      link(282, 650, 1185, 650)
+      cap('Value path', 699, 621, 20)
+    } else if (id === 'lora' || id === 'residual') {
+      const lora = id === 'lora'
+      block('Input', 150, 399, 4, 'x', 186)
+      segment(249, 399, 319, 399)
+      segment(319, 243, 319, 568)
+      link(319, 243, 453, 243)
+      link(319, 568, 453, 568)
+      block(lora ? 'Frozen weights' : 'Identity path', 732, 243, 0, lora ? 'W₀ x' : 'x', 528, 105)
+      mark(lora ? 'frozenmark' : 'bypass', 731, 153, 64)
+      block(lora ? 'Down projection' : 'Convolution', 581, 568, 2, lora ? 'A · rank r' : '3 × 3 + ReLU')
+      block(lora ? 'Up projection' : 'Convolution', 888, 568, 1, lora ? 'B · scale α / r' : '3 × 3')
+      link(703, 568, 764, 568)
+      link(1004, 243, 1092, 372)
+      link(1004, 568, 1092, 426)
+      dot(1113, 399)
+      link(1152, 399, 1206, 399)
+      block('Output', 1306, 399, 3, lora ? 'h' : 'x + F(x)', 178)
+      cap(lora ? 'Trainable branch' : 'Residual branch', 731, 672, 25, true, accent)
+    } else if (id === 'clip') {
+      for (let i = 0; i < 2; i++) {
+        const y = 262 + i * 297
+        mark(i ? 'prompt' : 'image', 146, y, 147)
+        cap(i ? 'Caption batch' : 'Image batch', 146, y + 105, 22, true)
+        link(233, y, 316, y)
+        block(i ? 'Text encoder' : 'Image encoder', 457, y, i, 'Feature extraction', 255, 105)
+        link(595, y, 674, y)
+        block('Projection', 805, y, 2, 'L2 normalization', 236, 105)
+        link(936, y, 1055, 390 + 40 * i)
+      }
+      mark('similarity', 1178, 410, 262)
+      cap('Pairwise similarity', 1178, 585, 25, true, ink)
+      cap('Contrastive loss over image–text pairs', 721, 723, 24, true, accent)
+    } else if (id === 'vit') {
+      mark('image', 134, 329, 162)
+      cap('Image', 134, 437, 23, true)
+      link(226, 329, 282, 329)
+      mark('vit', 389, 329, 180)
+      cap('Patches', 389, 437, 23, true)
+      link(492, 329, 536, 329)
+      block('Linear projection', 665, 329, 0, 'Patch embeddings', 238)
+      block('Class token', 665, 160, 1, 'Learned', 205, 78)
+      link(775, 160, 872, 294)
+      link(791, 329, 856, 329)
+      dot(893, 329, 'C')
+      cap('Concatenate', 893, 401, 18)
+      link(929, 329, 986, 329)
+      dot(1024, 329)
+      block('Position embeddings', 1024, 177, 1, '', 264, 70)
+      link(1024, 217, 1024, 292)
+      link(1062, 329, 1136, 329)
+      block('Transformer', 1252, 329, 2, 'Encoder × N', 213, 96, 3)
+      link(1252, 389, 1252, 533)
+      block('Class state', 1252, 592, 2, 'First token', 216)
+      link(1136, 592, 963, 592)
+      block('MLP head', 846, 592, 3)
+      link(725, 592, 547, 592)
+      mark('probability', 459, 592, 145)
+      cap('Prediction', 459, 693, 21, true)
+    } else if (id === 'moe') {
+      block('Tokens', 151, 393, 0, 'Input', 185)
+      link(251, 393, 350, 393)
+      block('Router', 468, 393, 2, 'Top 2', 215)
+      for (let i = 0; i < 4; i++) {
+        const y = 182 + 143 * i,
+          mutedExpert = i === 0 || i === 2
+        const color = mutedExpert ? '#aab4ca' : accent
+        link(589, 393, 714, y, color, mutedExpert)
+        block('Expert ' + (i + 1), 837, y, mutedExpert ? 4 : 1, mutedExpert ? 'Inactive' : 'Selected')
+        if (!mutedExpert) link(960, y, 1110, 393, accent)
+      }
+      dot(1144, 393, 'Σ')
+      link(1181, 393, 1231, 393)
+      block('Output', 1327, 393, 3, 'Weighted sum', 172)
+    } else if (id === 'diffusion') {
+      const marks = ['image', 'cutmix', 'latentnoise', 'noise']
+      for (let i = 0; i < 4; i++) {
+        const x = 180 + i * 360
+        if (i === 1) {
+          mark('image', x, 400, 210)
+          add({ ...pic('ml_noise', x, 400, 180, 158), opacity: 0.32 })
+        } else mark(marks[i], x, 400, 210)
+        cap(['Clean input', 'Low noise', 'High noise', 'Noise'][i], x, 546, 25, true)
+        if (i < 3) {
+          link(x + 118, 359, x + 241, 359)
+          link(x + 241, 441, x + 118, 441, accent)
+        }
+      }
+      cap('Forward process · add noise', 720, 200, 28, true, muted)
+      cap('Reverse process · learned denoising', 720, 669, 28, true, accent)
+    } else if (id === 'model-metrics') {
+      things.length = 0
+      const plots = [
+        [
+          'line',
+          'Training curves',
+          'Loss',
+          ['Epoch', 'Training', 'Validation'],
+          [
+            [1, 0.94, 1.02],
+            [2, 0.65, 0.74],
+            [3, 0.43, 0.58],
+            [4, 0.32, 0.49],
+            [5, 0.24, 0.46],
+            [6, 0.21, 0.48],
+            [7, 0.18, 0.52],
+            [8, 0.15, 0.57],
+          ],
+        ],
+        [
+          'bar',
+          'Model comparison',
+          'Score',
+          ['Model', 'Precision', 'Recall'],
+          [
+            ['Baseline', 0.68, 0.59],
+            ['CNN', 0.78, 0.74],
+            ['Transformer', 0.86, 0.79],
+          ],
+        ],
+        [
+          'matrix',
+          'Confusion matrix',
+          'Actual rows · predicted columns',
+          ['Class', 'A', 'B', 'C'],
+          [
+            ['A', 83, 4, 3],
+            ['B', 6, 79, 7],
+            ['C', 1, 6, 91],
+          ],
+        ],
+        [
+          'scatter',
+          'Predicted and observed',
+          'Prediction',
+          ['Observed', 'Model A', 'Model B'],
+          [
+            [0.1, 0.14, 0.23],
+            [0.2, 0.22, 0.13],
+            [0.3, 0.28, 0.4],
+            [0.4, 0.51, 0.49],
+            [0.6, 0.55, 0.71],
+            [0.7, 0.68, 0.57],
+            [0.8, 0.88, 0.73],
+            [0.95, 0.92, 0.89],
+          ],
+        ],
+      ]
+      plots.forEach(([type, title, y, headers, rows], i) =>
+        add(
+          item('chart', 50 + (i % 2) * 690, 15 + 385 * Math.floor(i / 2), 603, 377, {
+            chart: { type, title, y, headers, rows, palette: 'ocean' },
+          }),
+        ),
+      )
+    }
+    return { name, w, h, things }
+  }
+
+  const workflows = [
+    [
+      'transformer',
+      'Transformer encoder',
+      [
+        ['tokens', 'Tokens', 'Input sequence'],
+        ['embedding', 'Embeddings', 'Token + position'],
+        ['heads', 'Self-attention', 'Multiple heads'],
+        ['norm', 'Add & norm', 'Residual path'],
+        ['mlp', 'Feed-forward', 'Per token'],
+        ['norm', 'Add & norm', 'Encoder output'],
+      ],
+    ],
+    [
+      'cnn',
+      'Image classification',
+      [
+        ['image', 'Input image', 'RGB pixels'],
+        ['conv', 'Convolution', 'Local features'],
+        ['relu', 'ReLU', 'Activation'],
+        ['maxpool', 'Max pooling', 'Downsample'],
+        ['dense', 'Dense layer', 'Class logits'],
+        ['probability', 'Softmax', 'Probabilities'],
+      ],
+    ],
+    [
+      'gnn',
+      'Graph classification',
+      [
+        ['graphdata', 'Input graph', 'Nodes and edges'],
+        ['embedding', 'Node features', 'Embeddings'],
+        ['gnn', 'Message passing', 'Update nodes'],
+        ['mean', 'Global pooling', 'Graph vector'],
+        ['mlp', 'Prediction head', 'Class logits'],
+      ],
+    ],
+    [
+      'autoencoder',
+      'Autoencoder',
+      [
+        ['image', 'Input', 'Original image'],
+        ['encoder', 'Encoder', 'Compress'],
+        ['vector', 'Latent space', 'Bottleneck'],
+        ['decoder', 'Decoder', 'Reconstruct'],
+        ['image', 'Output', 'Reconstruction'],
+      ],
+    ],
+    [
+      'rag',
+      'Retrieval-augmented generation',
+      [
+        ['prompt', 'Question', 'Input text'],
+        ['embedding', 'Embed query', 'Query vector'],
+        ['retrieval', 'Retrieve', 'Relevant passages'],
+        ['context', 'Build prompt', 'Query + context'],
+        ['transformer', 'Generate', 'Language model'],
+        ['prompt', 'Answer', 'Response'],
+      ],
+    ],
+    [
+      'ml-training',
+      'Model development',
+      [
+        ['database', 'Dataset', 'Labeled examples'],
+        ['split', 'Partition', 'Train, validate, test'],
+        ['training', 'Fit model', 'Training set'],
+        ['finetune', 'Tune', 'Validation set'],
+        ['checkpoint', 'Freeze model', 'Chosen parameters'],
+        ['roc', 'Evaluate', 'Held-out test'],
+      ],
+    ],
+    [
+      'protein-ml',
+      'Protein representation learning',
+      [
+        ['sequence', 'Amino acids', 'Protein sequence'],
+        ['tokens', 'Tokenize', 'Residue tokens'],
+        ['transformer', 'Protein encoder', 'Self-attention'],
+        ['embedding', 'Embeddings', 'Per residue'],
+        ['mean', 'Pool', 'Protein vector'],
+        ['regression', 'Predict', 'Property estimate'],
+      ],
+    ],
+  ]
+  function workflow([, name, steps]) {
+    const things = [],
+      w = 1440,
+      h = 560,
+      step = (w - 96) / steps.length
+    const heading = txt(name, w / 2, 80, 40, true, '#203855')
+    things.push(heading)
+    steps.forEach(([key, title, caption], i) => {
+      const x = 48 + step * (i + 0.5),
+        c = i === 0 ? '#157f7c' : i === steps.length - 1 ? '#a95338' : '#4b5caa'
+      const g = uuid(),
+        node = pic('ml_' + key, x, 259, 155, 138.39)
+      const panel = box('rect', x, 306, step - 43, 312, {
+        radius: 21,
+        color: i === 0 ? '#eaf8f6' : i === steps.length - 1 ? '#fff3eb' : '#f1f4fc',
+      })
+      const label = txt(title, x, 378, Math.min(23, (step - 54) / (0.6 * title.length)), true, c)
+      const detail = txt(
+        caption,
+        x,
+        414,
+        Math.min(18, (step - 55) / (0.56 * caption.length)),
+        false,
+        '#546582',
+      )
+      for (const o of [panel, node, label, detail]) things.push({ ...o, group: g })
+      if (i) things.push(edge(x - step / 2 - 16, 260, x - step / 2 + 16, 260, '#637493', 'arrow', 2.7))
+    })
+    return { name, w, h, things }
+  }
+
   const templates = [
     'car-t',
     'gene-expression',
@@ -690,21 +1179,30 @@ function createEngine(library) {
             ? 'Antibody expression'
             : presets[i - 1].name,
   }))
+  templates.push(...workflows.map(([id, name]) => ({ id, name, ml: true })))
+  templates.push(...detailed.map(([id, name]) => ({ id, name, ml: true })))
   function fromTemplate(key, name) {
     const i = templates.findIndex((t) => t.id === key)
     requireValue(i >= 0, 'Unknown template. Use list_templates to see available IDs.')
-    const d =
-      i === 0
-        ? template(0)
-        : i === 7
-          ? template(2)
-          : i === 8
-            ? template(1)
-            : compose({ ...presets[i - 1], name: name || presets[i - 1].name })
+    const custom = detailed.find(([id]) => id === key)
+    const d = custom
+      ? architecture(custom)
+      : templates[i].ml
+        ? workflow(workflows.find(([id]) => id === key))
+        : i === 0
+          ? template(0)
+          : i === 7
+            ? template(2)
+            : i === 8
+              ? template(1)
+              : compose({ ...presets[i - 1], name: name || presets[i - 1].name })
     if (name) d.name = text(name)
     return d
   }
   return {
+    neuralDiagram,
+    chartData,
+    moduleParts,
     categoryForSource: (category) => lookup.get(category),
     compose,
     search,

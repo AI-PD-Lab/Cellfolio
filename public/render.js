@@ -351,6 +351,168 @@ function drawStrand(o, edit) {
     (edit ? path(trace, 'none', 'transparent', Math.max(14, h)) : '')
   )
 }
+// Axis positions use the numeric x column, including irregular spacing.
+function chartDrawing(c) {
+  const { type, title, y, headers, rows, palette } = c
+  const colors = {
+    ocean: ['#2567bf', '#e66b52', '#239582', '#9351b1'],
+    forest: ['#087f71', '#d18324', '#5376cc', '#b15377'],
+    violet: ['#6d4ad2', '#139b96', '#d25875', '#b39224'],
+    ember: ['#c85434', '#355fac', '#2e967d', '#934eab'],
+  }[palette]
+  const ink = '#283b5a',
+    muted = '#536987'
+  const fmt = (n) =>
+    n === 0
+      ? '0'
+      : Math.abs(n) < 0.001 || Math.abs(n) >= 10000
+        ? n.toExponential(1)
+        : String(+n.toPrecision(4))
+  const label = (x, y, s, size = 14, anchor = 'middle', color = muted, bold = false, max = 180) =>
+    '<text x="' +
+    x +
+    '" y="' +
+    y +
+    '" text-anchor="' +
+    anchor +
+    '" font-size="' +
+    Math.min(size, max / Math.max(1, String(s).length * 0.59)) +
+    '" font-weight="' +
+    (bold ? 650 : 400) +
+    '" font-family="Arial, sans-serif" fill="' +
+    color +
+    '">' +
+    esc(s) +
+    '</text>'
+  const rule = (x, y, u, v, col = '#d8e1ee', w = 1) =>
+    path('M' + x + ' ' + y + 'L' + u + ' ' + v, 'none', col, w)
+  const block = (x, y, w, h, fill, alpha = 1) =>
+    '<rect x="' +
+    x +
+    '" y="' +
+    y +
+    '" width="' +
+    w +
+    '" height="' +
+    h +
+    '" fill="' +
+    fill +
+    '" opacity="' +
+    alpha +
+    '" rx="2"/>'
+  let b = label(320, 32, title, 23, 'middle', ink, true, 590)
+  const values = rows.flatMap((r) => r.slice(1)),
+    low = Math.min(...values),
+    high = Math.max(...values)
+  const m = headers.length - 1
+  if (type === 'matrix') {
+    const dx = 450 / m,
+      dy = 288 / rows.length
+    b += label(100, 63, headers[0], 14, 'end', ink, true, 86)
+    headers
+      .slice(1)
+      .forEach((v, i) => (b += label(110 + dx * (i + 0.5), 63, v, 15, 'middle', ink, true, dx - 3)))
+    rows.forEach(([key, ...r], i) => {
+      b += label(100, 76 + dy * (i + 0.5) + 5, key, 15, 'end', ink, true, 88)
+      r.forEach((v, j) => {
+        const a = high === low ? 0.6 : 0.06 + (0.94 * (v - low)) / (high - low),
+          x = 110 + j * dx,
+          y = 76 + i * dy
+        b +=
+          block(x, y, dx - 2, dy - 2, colors[0], a) +
+          label(
+            x + dx / 2,
+            y + dy / 2 + 5,
+            fmt(v),
+            Math.min(19, dy * 0.54),
+            'middle',
+            a > 0.68 ? 'white' : ink,
+            true,
+            dx - 5,
+          )
+      })
+    })
+    return b + label(335, 389, y, 15, 'middle', muted, false, 460)
+  }
+  const bar = type === 'bar',
+    origin = bar ? Math.min(0, low) : low,
+    top = bar ? Math.max(high, 0) : high
+  const scaleTicks = (lo, hi, n) => {
+    if (lo === hi) {
+      const d = Math.max(1, Math.abs(lo) * 0.05)
+      lo -= d
+      hi += d
+    }
+    const raw = (hi - lo) / n,
+      unit = 10 ** Math.floor(Math.log10(raw))
+    const step = ([1, 2, 2.5, 5, 10].find((v) => v * unit >= raw) || 10) * unit
+    if (!Number.isFinite(step) || step <= 0) throw Error('Use a wider numeric range.')
+    const start = Math.floor(lo / step),
+      end = Math.ceil(hi / step)
+    return Array.from(
+      { length: Math.min(12, end - start + 1) },
+      (_, i) => +(step * (start + i)).toPrecision(14),
+    )
+  }
+  const yt = scaleTicks(origin, top, 6),
+    min = yt[0],
+    max = yt.at(-1)
+  const xs = rows.map((r) => r[0]),
+    x0 = bar ? 0 : Math.min(...xs),
+    x1 = bar ? rows.length : Math.max(...xs)
+  const X = (v) => (x0 === x1 ? 350 : 84 + (524 * (v - x0)) / (x1 - x0)),
+    Y = (v) => 331 - (245 * (v - min)) / (max - min)
+  b +=
+    group('translate(17 209) rotate(-90)', label(0, 0, y, 15, 'middle', ink, true, 224)) +
+    label(346, 389, headers[0], 16, 'middle', ink, true, 502)
+  headers.slice(1).forEach((key, i) => {
+    const w = Math.min(192, 540 / m),
+      x = 320 - (m * w) / 2 + w * i
+    b += block(x, 51, 13, 13, colors[i]) + label(x + 20, 63, key, 14, 'start', ink, false, w - 26)
+  })
+  for (const v of yt) {
+    b += rule(84, Y(v), 608, Y(v)) + label(77, Y(v) + 4, fmt(v), 13, 'end', muted, false, 49)
+  }
+  b += rule(84, 86, 84, 331, muted, 1.3) + rule(84, 331, 608, 331, muted, 1.3)
+  if (bar) {
+    b += rule(84, Y(0), 608, Y(0), muted)
+    const span = 524 / rows.length,
+      bw = (span * 0.78) / m
+    rows.forEach(([key, ...r], i) => {
+      const cx = X(i + 0.5)
+      b += label(cx, 351, key, 14, 'middle', muted, false, span - 3)
+      r.forEach(
+        (v, j) =>
+          (b += block(
+            cx - (bw * m) / 2 + j * bw,
+            Math.min(Y(v), Y(0)),
+            bw * 0.94,
+            Math.abs(Y(v) - Y(0)),
+            colors[j],
+          )),
+      )
+    })
+  } else {
+    const distinct = [...new Set(xs)].sort((a, b) => a - b)
+    const ticks =
+      distinct.length <= 9 && distinct.every((x, i) => !i || x - distinct[i - 1] >= (x1 - x0) * 0.1)
+        ? distinct
+        : scaleTicks(x0, x1, 7).filter((x) => x >= x0 && x <= x1)
+    for (const v of ticks) {
+      b += label(X(v), 351, fmt(v), 13)
+    }
+    for (let j = 1; j <= m; j++) {
+      const pts = rows.map((r) => [X(r[0]), Y(r[j])])
+      if (type === 'line') b += path('M' + pts.map((p) => p.join(' ')).join('L'), 'none', colors[j - 1], 3)
+      if (type === 'scatter' || pts.length <= 40)
+        b += pts
+          .map(([u, v]) => cir(u, v, type === 'scatter' ? 4.5 : 4, colors[j - 1], '#ffffff', 1.1))
+          .join('')
+    }
+  }
+  return b
+}
+
 function svgThing(o, edit) {
   if (o.hidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
@@ -380,6 +542,7 @@ function svgThing(o, edit) {
   if (o.kind === 'strand') b = drawStrand(o, edit)
   if (o.skew)
     b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
+  if (o.kind === 'chart') b = group('scale(' + w / 640 + ' ' + h / 400 + ')', chartDrawing(o.chart))
   if (o.kind === 'text') b = drawTextBox(o)
   const appearance =
     ' fill="' +

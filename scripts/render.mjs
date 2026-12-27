@@ -27,6 +27,7 @@ const renderer = vm.runInNewContext(
   [
     read('public/data.js'),
     read('public/art.js'),
+    read('public/ml-art.js'),
     read('public/render.js'),
     '({art,exportSvg,credits,framedArtwork})',
   ].join('\n'),

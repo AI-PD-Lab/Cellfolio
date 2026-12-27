@@ -1,0 +1,229 @@
+.modelPanel {
+  padding-right: 7px;
+  min-width: 0;
+}
+.modelActions,
+.liveRow,
+.plotRow {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.modelActions button,
+.modelPanel #modelGallery {
+  border: 1px solid #dfe0ef;
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 39px;
+  padding: 7px 10px;
+  flex: 1;
+}
+.modelPanel #modelGallery {
+  width: 100%;
+  margin: 7px 0 15px;
+  justify-content: flex-start;
+  background: #f1eeff;
+  color: #583fc0;
+  border-color: #e4defb;
+}
+#modelGallery svg:last-child {
+  margin-left: auto;
+}
+#modelTopic {
+  width: 100%;
+  margin: 8px 0 6px;
+  font-size: 13px;
+}
+#mlCount {
+  font-size: 12px;
+  color: var(--dim);
+  margin: 7px 0 10px;
+}
+#modelIcons .tile img {
+  width: 94%;
+  height: 90%;
+  object-fit: contain;
+}
+#modelIcons .tile > button {
+  padding: 7px 3px;
+}
+#modelIcons .tile span {
+  font-size: 11px;
+  line-height: 14px;
+}
+#modelIcons p {
+  grid-column: 1/-1;
+}
+dialog:has(.modelGallery),
+dialog:has(.modelStudio) {
+  width: min(96vw, 960px);
+  max-height: 92vh;
+  overflow: auto;
+}
+.modelGallery {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.modelGallery button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border: 1px solid #dfe3ef;
+  padding: 10px;
+  min-height: 0;
+  height: auto;
+  color: #304765;
+  font-size: 13px;
+}
+.modelGallery button > svg {
+  width: 100%;
+  height: auto;
+  max-height: 155px;
+}
+.modelStudio {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 22px;
+  align-items: center;
+  margin: 15px 0;
+}
+#plotPreview {
+  display: grid;
+  place-items: center;
+  min-height: 239px;
+  border: 1px solid #e3e5ef;
+  border-radius: 12px;
+  background: white;
+  padding: 6px;
+  overflow: hidden;
+}
+#plotPreview svg {
+  width: 100%;
+  height: auto;
+}
+.modelStudio .sub,
+.liveImport .sub {
+  line-height: 1.5;
+  margin: 12px 0;
+}
+.modelStudio label,
+.liveImport label {
+  display: block;
+  color: #344564;
+  font-size: 13px;
+  margin: 6px 0;
+  flex: 1;
+  min-width: 0;
+}
+#dialog .modelStudio input,
+#dialog .modelStudio select,
+#dialog .liveImport select {
+  width: 100%;
+  height: 35px;
+  margin: 5px 0 2px;
+  padding: 5px 8px;
+}
+#dialog #plotData {
+  font: 12px/1.48 monospace;
+  white-space: pre;
+  resize: vertical;
+  margin: 5px 0;
+  width: 100%;
+  min-height: 125px;
+  padding: 8px;
+}
+#dialog .plotRow button,
+.liveRow button {
+  flex: 1;
+  font-size: 12px;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px;
+}
+#dialog .liveRow .primary {
+  margin: 0;
+  width: auto;
+}
+#appPreview img {
+  width: 100%;
+  max-height: 39vh;
+  object-fit: contain;
+  margin: 0 0 14px;
+}
+#refreshLive {
+  width: 100%;
+  margin-top: 12px;
+}
+#list .sourceButtons {
+  display: flex;
+  gap: 7px;
+  margin: 0 0 9px;
+}
+#list .sourceButtons button {
+  flex: 1;
+  font-size: 12px;
+  padding: 6px 5px;
+}
+@media (max-width: 740px) {
+  .modelStudio,
+  .modelGallery {
+    grid-template-columns: 1fr;
+  }
+}
+.modelActions button {
+  font-size: 12px;
+  padding: 6px;
+  gap: 4px;
+}
+.modelActions button svg {
+  width: 16px;
+}
+.blocksStudio {
+  grid-template-columns: 1fr 1.18fr;
+  align-items: start;
+}
+#blockMatches {
+  height: min(53vh, 490px);
+  overflow: auto;
+  margin-top: 8px;
+  font-size: 13px;
+  scrollbar-width: thin;
+}
+#blockMatches h3 {
+  margin: 14px 0 7px;
+  font-size: 13px;
+  color: #564a9c;
+}
+#blockMatches button {
+  display: inline-flex;
+  font-size: 12px;
+  padding: 6px 9px;
+  border: 1px solid #e0e4ef;
+  margin: 3px 4px 2px 0;
+  min-height: 30px;
+}
+#blockMatches button:hover {
+  background: #eeeaff;
+  color: #5733bd;
+}
+#dialog .partsList .field input {
+  margin: 0;
+  height: 32px;
+  padding-left: 4px;
+}
+.blocksStudio #plotPreview {
+  min-height: 170px;
+  background: #fafbff;
+}
+.blocksStudio #plotPreview svg {
+  max-height: 210px;
+}
+@media (max-width: 740px) {
+  .blocksStudio {
+    grid-template-columns: 1fr;
+  }
+  #blockMatches {
+    height: 150px;
+  }
+}

@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cellfolio-stage-'))
 const out = path.join(root, 'release')
-const version = '2.5.0'
+const version = '2.6.0'
 try {
   for (const entry of [
     'public',
@@ -17,6 +17,7 @@ try {
     'desktop/main.cjs',
     'desktop/assistant.cjs',
     'desktop/structures.cjs',
+    'desktop/live.cjs',
     'desktop/connected.cjs',
     'desktop/figure-context.cjs',
     'desktop/smoke.cjs',
@@ -53,7 +54,11 @@ try {
       icon: path.join(root, 'desktop/app'),
       protocols: [{ name: 'Cellfolio figure', schemes: ['cellfolio'] }],
       win32metadata: { CompanyName: 'Cellfolio Studio', ProductName: 'Cellfolio' },
-      extendInfo: { NSHighResolutionCapable: true },
+      extendInfo: {
+        NSHighResolutionCapable: true,
+        NSAppleEventsUsageDescription:
+          'Import drawings from ChemDraw when you choose a document or selection.',
+      },
     })
     if (platform === 'darwin' && arch === 'arm64' && process.platform === 'darwin') {
       const dest = path.join(result[0], 'Cellfolio.app/Contents/Resources/CellfolioAssistant')

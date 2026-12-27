@@ -26,12 +26,32 @@ const pointList = (minItems, maxItems) => ({
   description: 'Pairs of [x, y] fractions within the box, from 0 to 1.',
 })
 const properties = {
-  kind: { type: 'string', enum: ['text', 'rect', 'ellipse', 'icon', 'strand', 'line', 'leader', 'arrow'] },
+  kind: {
+    type: 'string',
+    enum: ['text', 'rect', 'ellipse', 'icon', 'strand', 'chart', 'line', 'leader', 'arrow'],
+  },
   x: num,
   y: num,
   w: num,
   h: num,
   key: str('Library icon ID'),
+  chart: schema(
+    {
+      type: { type: 'string', enum: ['line', 'scatter', 'bar', 'matrix'] },
+      title: { type: 'string', maxLength: 48 },
+      y: { type: 'string', maxLength: 32 },
+      palette: { type: 'string', enum: ['ocean', 'forest', 'violet', 'ember'] },
+      headers: { type: 'array', minItems: 2, maxItems: 13, items: str('Header', 32) },
+      rows: {
+        type: 'array',
+        maxItems: 500,
+        items: { type: 'array', minItems: 2, maxItems: 13, items: { anyOf: [num, str('Category', 32)] } },
+        description:
+          'Rows start with numeric x for line/scatter, a label for bar/matrix. Remaining columns are numeric.',
+      },
+    },
+    ['type', 'title', 'y', 'palette', 'headers', 'rows'],
+  ),
   text: str('Text box contents', 4000),
   family: {
     type: 'string',
@@ -323,7 +343,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.5.0' },
+    const info = { name: 'cellfolio', version: '2.6.0' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }

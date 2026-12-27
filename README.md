@@ -4,18 +4,18 @@
 
 # Cellfolio
 
-**Draw scientific figures from cells, proteins and pathways. Keep every label, connector and illustration editable.**
+**Illustrate a biological pathway, diagram a neural network or plot a model’s performance. Edit the figure in one workspace.**
 
-Start with a blank canvas, open one of nine templates or describe a layout to a connected assistant.
+Start with a blank canvas, open one of 25 templates or describe a layout to a connected assistant.
 Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.5.0-6947dc)
+![Version](https://img.shields.io/badge/version-2.6.0-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
-![Library](https://img.shields.io/badge/library-6%2C109%20icons-008784)
+![Library](https://img.shields.io/badge/library-6%2C423%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-5144aa)](#connect-an-assistant)
 
-[Quick start](#quick-start) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
+[Quick start](#quick-start) · [Machine learning](#machine-learning) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
 
 </div>
 
@@ -34,6 +34,23 @@ npm start
 Open [Cellfolio on this computer](http://127.0.0.1:4173). Choose **Templates → CAR-T cell recognition** and click the T cell. The selection bar shows its name, hue, rotation and opacity. Change a label with a double-click, then choose **Export → SVG**. Use **File → Save project file** to keep an editable copy.
 
 For the desktop app, follow the [Mac, Windows and Linux build guide](desktop/README.md). Desktop adds in-app chat, a connection to running molecular viewers and a local project folder. Drawing, searching the built-in library and exporting work offline.
+
+## Machine learning
+
+Open **ML → Model templates** and choose [U-Net](examples/ml/unet.cellfolio). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **341 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
+
+<p align="center"><img src="docs/images/ml-unet.png" width="1060" alt="Editable U-Net diagram with three skip paths between encoder and decoder blocks alongside the ML icon library"></p>
+
+| Tool | What you can build |
+| --- | --- |
+| **Block** | Choose from 297 layer and operation labels or type your own. Add dimensions, set the color and stack up to eight layers. |
+| **Network** | Enter a sequence like `5, 8, 6, 2` to draw a connected network. Ungroup it to move neurons individually. |
+| **Chart** | Paste a spreadsheet range or import CSV or TSV. Draw lines, grouped bars, scatter plots and labeled matrices. Right-click a plot to edit its data. |
+| **Model templates** | Start with one of 16 editable figures, including [LoRA](examples/ml/lora.cellfolio), [ViT](examples/ml/vit.cellfolio), [image–text contrastive learning](examples/ml/clip.cellfolio) and [model evaluation](examples/ml/model-metrics.cellfolio). |
+
+<p align="center"><img src="docs/images/ml-charts.png" width="1060" alt="Four editable plots showing training loss, model comparison, a confusion matrix and predictions using synthetic values"></p>
+
+The chart examples contain synthetic data. See the [illustrated guide and paper references](docs/ml.md) or browse [all 16 example projects](examples/ml). Run `node scripts/export-ml.mjs` to create a searchable offline gallery and 314 individual SVG files in `output/Cellfolio-ML`.
 
 ## Gallery
 
@@ -67,7 +84,16 @@ Open **My icons → Import protein**. Try the PDB code [1UBQ](https://www.rcsb.o
 
 <p align="center"><img src="docs/images/protein.png" width="960" alt="Style protein dialog with a preview of the 76 alpha-carbon positions in ubiquitin, palette, angle, tilt and stroke controls"></p>
 
-**From PyMOL or ChimeraX** in the desktop app, select whole residues in the molecular viewer. In Cellfolio, choose the viewer and copy the generated command. Run it in the viewer's command line. Cellfolio reads the selected coordinates from a temporary local file and opens the styling preview. PyMOL uses the selection named `sele` in state 1. ChimeraX exports the current selection. The viewer's camera and surface rendering do not transfer.
+### Import an open ChemDraw or PyMOL view
+
+Open **My icons** in the desktop app. These commands use the [local app connectors](desktop/README.md#local-app-imports).
+
+- **ChemDraw** lets you choose an open drawing. Use **Entire drawing** for a complete scheme or **Selection** for the selected structure.
+- **PyMOL → Current view** captures the full scene in the current orientation with a transparent background. **Protein icon** reads coordinates for the chosen object or selection and opens the Cα styling controls.
+
+Preview a snapshot, then add it to the figure, save it to **My icons** or choose **Restyle**. Snapshots are PNGs. Import again after changing the source document.
+
+**Manual transfer** is also available under **Import protein**. Select whole residues in the molecular viewer. In Cellfolio, choose **Manual** for PyMOL or **ChimeraX** and copy the generated command. Run it in the viewer's command line. Cellfolio reads the selected coordinates from a temporary local file and opens the styling preview. PyMOL uses the selection named `sele` in state 1. ChimeraX exports the current selection. The viewer's camera and surface rendering do not transfer.
 
 The preview traces Cα positions from the first model, with a limit of 6,500 residues in the selected chains. Gaps longer than 5 Å break the trace. Colors separate chains or segments and shading conveys depth. These are schematic projections. Check the original structure for atomic contacts, ligands and secondary structure. Code lookup requires network access and a four-character entry available in legacy PDB format.
 
@@ -89,7 +115,7 @@ Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Ente
 
 ### Find an illustration
 
-Each built-in icon has one of 20 subject categories. **Cells** brings 479 entries together across collections. Choose **Simple cells** within that category to see 44 flat illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
+Each built-in icon has one of 21 subject categories. **Cells** brings 479 entries together across collections. Choose **Simple cells** within that category to see 44 flat illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
 
 ### More controls
 
@@ -141,7 +167,7 @@ Other stdio clients, including Claude Desktop, can launch `node` with the absolu
 | Tool | What it returns |
 | --- | --- |
 | `search_icons` | Matching IDs, names, artists and licenses |
-| `list_templates` | The nine starter figures and their IDs |
+| `list_templates` | The 25 starter figures and their IDs |
 | `create_figure` | A new figure built from a template, labeled steps or individual objects |
 | `list_figures` | A page of saved figures, newest first, excluding Trash |
 | `get_figure` | Editable object IDs and properties, excluding uploaded pixels and structure paths |
@@ -149,7 +175,7 @@ Other stdio clients, including Claude Desktop, can launch `node` with the absolu
 
 ## Artwork and credits
 
-The 6,109 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
+The 6,423 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
 
 | Collection | Icons | Origin |
 | --- | ---: | --- |
@@ -157,7 +183,7 @@ The 6,109 built-in illustrations come from five collections. Cellfolio includes 
 | [Bioicons](https://bioicons.com/) | 2,520 | [Source SVGs](https://github.com/duerrsimon/bioicons/tree/main/static/icons) under the license of each contribution, including CC0, CC BY 3.0 and CC BY 4.0. |
 | [Health Icons](https://healthicons.org/) | 727 | Recolored [CC0](https://creativecommons.org/publicdomain/zero/1.0/) illustrations. |
 | [Protein Data Bank](https://www.rcsb.org/) | 169 | Cellfolio vector projections of selected chains or complexes from [these PDB entries](desktop/accessions.txt). |
-| Cellfolio | 124 | Original scientific drawings, including 44 simple cell designs and eight brush motifs. |
+| Cellfolio | 438 | Original drawings, including [314 ML icons](public/ml-art.js), 44 simple cell designs and eight brush motifs. |
 
 **File → Artwork credits** gives you a list for the current figure. SVG exports include credits in the description. Keep the credits with PNG and PDF exports, identify your modifications and check the license for each illustration before publication. Cite the source structure when using a PDB-derived icon. Imported PNGs and some source SVGs contain raster artwork.
 

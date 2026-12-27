@@ -7,7 +7,12 @@ export const read = (file) => fs.readFileSync(root + file, 'utf8')
 export const layout = read('public/layout.js')
 export const createEngine = vm.runInThisContext('(' + layout + ')')
 export const catalog = vm.runInNewContext(
-  read('public/data.js') + ';' + read('public/art.js') + ';[...own,...bio]',
+  read('public/data.js') +
+    ';' +
+    read('public/art.js') +
+    ';' +
+    read('public/ml-art.js') +
+    ';[...own,...bio]',
 )
 const chunks = new Map()
 export const library = catalog.map(({ id, name, category, tags, author, license, w, h }) => ({
