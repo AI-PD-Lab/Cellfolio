@@ -27,10 +27,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "f16fc14e-61ab-4909-b86b-ab3353fe5acf",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "a3b895c2-a2e6-4612-8f55-6e6dedd40976",
@@ -42,10 +43,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "f16fc14e-61ab-4909-b86b-ab3353fe5acf",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "ba6f4891-3508-4153-8119-34640c33bf4a",
@@ -57,10 +59,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "f16fc14e-61ab-4909-b86b-ab3353fe5acf",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "77b2abb9-7198-4fee-bd88-92fce0290ced",
@@ -87,7 +90,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "f16fc14e-61ab-4909-b86b-ab3353fe5acf",
-      "color": "#457cc3",
+      "color": "#22518c",
       "text": "256 × 256",
       "fs": 18
     },
@@ -101,10 +104,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "886540ee-8df0-4a3b-afff-6a3546de7fd7",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "fe07020e-9d50-41ad-ac98-e4486c79d0ae",
@@ -116,10 +120,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "886540ee-8df0-4a3b-afff-6a3546de7fd7",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "a84c8ea3-2b63-4ec6-bfc6-c95c90449374",
@@ -131,10 +136,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "886540ee-8df0-4a3b-afff-6a3546de7fd7",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "b9ea1565-3220-476f-8571-9a3d0d27c755",
@@ -161,7 +167,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "886540ee-8df0-4a3b-afff-6a3546de7fd7",
-      "color": "#1a897e",
+      "color": "#11605a",
       "text": "256 × 256",
       "fs": 18
     },
@@ -227,10 +233,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "edb6985c-df3c-4e8c-863b-c87102565c95",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "f495320a-a50e-476a-9d12-df90f80fb23c",
@@ -242,10 +249,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "edb6985c-df3c-4e8c-863b-c87102565c95",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "ed5e76f2-5e0a-4c9c-9a39-b9de4a9a3c0b",
@@ -257,10 +265,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "edb6985c-df3c-4e8c-863b-c87102565c95",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "e7ecd825-abd7-4eba-8465-d230021ca31f",
@@ -287,7 +296,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "edb6985c-df3c-4e8c-863b-c87102565c95",
-      "color": "#457cc3",
+      "color": "#22518c",
       "text": "128 × 128",
       "fs": 18
     },
@@ -301,10 +310,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "628e3d3f-e9ad-48d7-9696-4a857f607dc3",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "8dd3b2be-4878-4615-b5e7-94d37abaac97",
@@ -316,10 +326,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "628e3d3f-e9ad-48d7-9696-4a857f607dc3",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "19ee86db-bdab-4ed4-b006-45845b4a79e6",
@@ -331,10 +342,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "628e3d3f-e9ad-48d7-9696-4a857f607dc3",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "231760f1-9f88-4b34-9560-782b0d36c635",
@@ -361,7 +373,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "628e3d3f-e9ad-48d7-9696-4a857f607dc3",
-      "color": "#1a897e",
+      "color": "#11605a",
       "text": "128 × 128",
       "fs": 18
     },
@@ -427,10 +439,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "b28014fd-d4da-4574-91d3-d1fa97d2f376",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "6df31971-4eac-4ea6-b940-0a8d88c3508d",
@@ -442,10 +455,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "b28014fd-d4da-4574-91d3-d1fa97d2f376",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "2e9a766d-3589-4afc-a5c8-e7eb7038c51a",
@@ -457,10 +471,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "b28014fd-d4da-4574-91d3-d1fa97d2f376",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "52b44eab-636e-4d80-9056-96d7310edae2",
@@ -487,7 +502,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "b28014fd-d4da-4574-91d3-d1fa97d2f376",
-      "color": "#457cc3",
+      "color": "#22518c",
       "text": "64 × 64",
       "fs": 18
     },
@@ -501,10 +516,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "c0a46b1e-c015-468f-9217-34c97ca180ae",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "0933a06a-aa8b-409a-a58f-53e86e27c443",
@@ -516,10 +532,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "c0a46b1e-c015-468f-9217-34c97ca180ae",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "adaeeab8-b01f-41da-98d2-4a9421ed7534",
@@ -531,10 +548,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "c0a46b1e-c015-468f-9217-34c97ca180ae",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "f4b717a9-17cd-408c-8583-c492ae301efb",
@@ -561,7 +579,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "c0a46b1e-c015-468f-9217-34c97ca180ae",
-      "color": "#1a897e",
+      "color": "#11605a",
       "text": "64 × 64",
       "fs": 18
     },
@@ -627,10 +645,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "57b16a42-2a21-4e7c-ba84-e15e8cd1186c",
-      "stroke": "#7858be",
-      "radius": 14,
-      "color": "#eee8fd",
-      "weight": 2.4
+      "mlTone": 2,
+      "stroke": "#543684",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "ce000026-22cb-4b9b-87aa-d5cece374eea",
@@ -642,10 +661,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "57b16a42-2a21-4e7c-ba84-e15e8cd1186c",
-      "stroke": "#7858be",
-      "radius": 14,
-      "color": "#eee8fd",
-      "weight": 2.4
+      "mlTone": 2,
+      "stroke": "#543684",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "3cb77cbf-6286-432d-afd2-adf81a542c66",
@@ -657,10 +677,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "57b16a42-2a21-4e7c-ba84-e15e8cd1186c",
-      "stroke": "#7858be",
-      "radius": 14,
-      "color": "#eee8fd",
-      "weight": 2.4
+      "mlTone": 2,
+      "stroke": "#543684",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "7e106574-c9e9-4b53-b12f-36cb3648beb2",
@@ -687,7 +708,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "57b16a42-2a21-4e7c-ba84-e15e8cd1186c",
-      "color": "#7858be",
+      "color": "#543684",
       "text": "32 × 32",
       "fs": 18
     },

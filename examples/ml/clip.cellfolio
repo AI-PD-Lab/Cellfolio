@@ -64,10 +64,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "57b16e20-e9d3-4fa7-a3d2-e5077058f147",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "7cbb9654-6c33-4b91-9da6-468822de46f8",
@@ -94,7 +95,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "57b16e20-e9d3-4fa7-a3d2-e5077058f147",
-      "color": "#457cc3",
+      "color": "#22518c",
       "text": "Feature extraction",
       "fs": 18
     },
@@ -120,10 +121,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "dfaf9fba-7a40-4b81-8cbb-3e870851e2e5",
-      "stroke": "#7858be",
-      "radius": 14,
-      "color": "#eee8fd",
-      "weight": 2.4
+      "mlTone": 2,
+      "stroke": "#543684",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "4e4c7cba-b56e-45d6-acf6-473bd11b4c09",
@@ -150,7 +152,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "dfaf9fba-7a40-4b81-8cbb-3e870851e2e5",
-      "color": "#7858be",
+      "color": "#543684",
       "text": "L2 normalization",
       "fs": 18
     },
@@ -213,10 +215,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "5cf45c27-0e5c-4a84-b97d-f32c954d0e5a",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "06c33ef2-c355-4668-988f-72a2e9b2090d",
@@ -243,7 +246,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "5cf45c27-0e5c-4a84-b97d-f32c954d0e5a",
-      "color": "#1a897e",
+      "color": "#11605a",
       "text": "Feature extraction",
       "fs": 18
     },
@@ -269,10 +272,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "816dda89-a522-4b1c-bdd2-b626e495df47",
-      "stroke": "#7858be",
-      "radius": 14,
-      "color": "#eee8fd",
-      "weight": 2.4
+      "mlTone": 2,
+      "stroke": "#543684",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "004979aa-2147-41f0-86a8-adf0dbc169ed",
@@ -299,7 +303,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "816dda89-a522-4b1c-bdd2-b626e495df47",
-      "color": "#7858be",
+      "color": "#543684",
       "text": "L2 normalization",
       "fs": 18
     },

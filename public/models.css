@@ -227,3 +227,38 @@ dialog:has(.modelStudio) {
     height: 150px;
   }
 }
+#blockStyle {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 10px;
+  border: 1px solid #dfe0ef;
+  font-size: 13px;
+  justify-content: flex-start;
+}
+#blockStyle span {
+  margin-left: auto;
+  color: var(--dim);
+  font-weight: 400;
+}
+#dialog .boxSettings label.saveLook {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+#dialog .boxSettings label.saveLook[hidden] {
+  display: none;
+}
+#dialog .boxSettings input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #6747d9;
+}
+.boxSettings .plotRow label {
+  flex: 1;
+}
+.boxSettings #plotPreview {
+  border-radius: 3px;
+  min-height: 190px;
+}

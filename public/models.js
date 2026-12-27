@@ -1,3 +1,81 @@
+let blockSettings = engine.styleOptions()
+try {
+  blockSettings = engine.styleOptions(JSON.parse(localStorage.cfBlockSettings || 'null'))
+} catch {}
+const blockLooks = { paper: 'Paper', solid: 'Solid color', soft: 'Soft tint', bare: 'No box' }
+const blockOptions = () =>
+  Object.entries(blockLooks)
+    .map(
+      ([v, s]) =>
+        '<option value="' + v + '"' + (blockSettings.mode === v ? ' selected' : '') + '>' + s + '</option>',
+    )
+    .join('')
+acts.blockStyle = () => {
+  const boxes = current().filter((o) => o.kind === 'rect' && !o.locked && !o.hidden)
+  const all = doc.things.filter((o) => engine.blockTone(o) >= 0 && !o.locked && !o.hidden)
+  const scopes =
+    (boxes.length ? '<option value="selected">Selected rectangles (' + boxes.length + ')</option>' : '') +
+    (all.length
+      ? '<option value="figure">All model boxes in this figure (' + all.length + ')</option>'
+      : '') +
+    '<option value="new">New blocks and templates only</option>'
+  modal(
+    'Block style',
+    '<div class="modelStudio boxSettings"><div><div id="plotPreview"></div><p class="sub" id="lookNote"></p></div><div><label>Fill<select id="boxMode">' +
+      blockOptions() +
+      '</select></label><div class="plotRow"><label>Corners<select id="boxRadius"><option value="0">Square</option><option value="6">Subtle</option><option value="14">Rounded</option><option value="24">Round</option></select></label><label>Border<select id="boxWeight"><option value="0">None</option><option value="1.5">Fine</option><option value="2.5">Regular</option><option value="4">Bold</option></select></label></div><label>Apply to<select id="boxScope">' +
+      scopes +
+      '</select></label><label class="saveLook"><input type="checkbox" id="rememberLook">Use for new blocks and templates</label><p class="iconError" role="status"></p></div></div>',
+    'Apply style',
+  )
+  const scope = $('#boxScope'),
+    mode = $('#boxMode'),
+    r = $('#boxRadius'),
+    w = $('#boxWeight'),
+    save = $('#rememberLook')
+  r.value = blockSettings.radius
+  w.value = blockSettings.weight
+  save.checked = !boxes.length
+  const notes = {
+    paper: 'White blocks with crisp outlines. Workflow steps have no background.',
+    solid: 'Opaque colors distinguish model stages. Labels stay dark.',
+    soft: 'Pale, opaque fills with a matching border.',
+    bare: 'Hide backgrounds and borders. Labels, illustrations and connectors stay in place.',
+  }
+  liveEditor(
+    () => {
+      const pref = engine.styleOptions({ mode: mode.value, radius: +r.value, weight: +w.value })
+      r.disabled = w.disabled = pref.mode === 'bare'
+      save.parentElement.hidden = scope.value === 'new'
+      $('#lookNote').textContent = notes[pref.mode]
+      const things = [
+        ...engine.moduleParts('Encoder', '256 × 64', 0, 3, 200, 94, 126, 109, pref),
+        ...engine.moduleParts('Projection', '64 → 16', 1, 1, 200, 94, 400, 109, pref),
+      ]
+      $('#plotPreview').innerHTML = miniSvg({ things, w: 526, h: 208 }).replace(
+        '</svg>',
+        '<path d="M253 109H284M274 103L284 109L274 115" fill="none" stroke="#394863" stroke-width="2.5"/></svg>',
+      )
+      return pref
+    },
+    (pref) => {
+      if (scope.value === 'new' || save.checked) {
+        blockSettings = pref
+        try {
+          localStorage.cfBlockSettings = JSON.stringify(pref)
+        } catch {
+          toast('Style saved for this session only')
+        }
+      }
+      if (scope.value !== 'new')
+        change(() => {
+          for (const o of scope.value === 'selected' ? boxes : all) engine.styleBlock(o, pref)
+        })
+      if (panel === 'models' || panel === 'templates') panelUI()
+    },
+  )
+}
+
 let mlTopic = '',
   mlQuery = ''
 function modelPanel(el) {
@@ -9,6 +87,11 @@ function modelPanel(el) {
     btn('network', 'network', 'Network') +
     btn('newChart', 'chart-no-axes-combined', 'Chart') +
     '</div>' +
+    '<button data-a="blockStyle" id="blockStyle">' +
+    ico('square') +
+    'Block style <span>' +
+    blockLooks[blockSettings.mode] +
+    '</span></button>' +
     '<button id="modelGallery">' +
     ico('panels-top-left') +
     'Model templates' +
@@ -70,7 +153,7 @@ function modelPanel(el) {
       '<p class="sub">Open a new figure. Your current draft stays in the gallery.</p><div class="modelGallery"></div>',
     )
     for (const t of engine.templates.filter((t) => t.ml)) {
-      const d = engine.fromTemplate(t.id),
+      const d = engine.fromTemplate(t.id, undefined, blockSettings),
         b = document.createElement('button')
       b.type = 'button'
       b.innerHTML = miniSvg(d) + '<strong>' + esc(t.name) + '</strong>'
@@ -295,7 +378,9 @@ acts.moduleBlock = () => {
       ico('search') +
       '<input type="search" aria-label="Find a block" id="findBlock" placeholder="Search ' +
       n +
-      ' block labels"></div><div id="blockMatches"></div></div><div><div id="plotPreview"></div><label>Layer or operation<input id="blockName" maxlength="48" value="Multi-head attention"></label><label>Dimensions or notes<input id="blockCaption" maxlength="48" placeholder="e.g. 8 heads · d = 512"></label><div class="plotRow"><label>Color<select id="blockTint"><option>Blue</option><option>Teal</option><option>Violet</option><option>Peach</option><option>Slate</option><option>Rose</option></select></label><label>Stack depth<input type="number" id="blockDepth" min="1" max="8" value="1"></label></div><p class="sub">Ungroup on the canvas to edit the label and shapes separately.</p><p class="iconError" role="status"></p></div></div>',
+      ' block labels"></div><div id="blockMatches"></div></div><div><div id="plotPreview"></div><label>Layer or operation<input id="blockName" maxlength="48" value="Multi-head attention"></label><label>Dimensions or notes<input id="blockCaption" maxlength="48" placeholder="e.g. 8 heads · d = 512"></label><div class="plotRow"><label>Color<select id="blockTint"><option>Blue</option><option>Teal</option><option>Violet</option><option>Peach</option><option>Slate</option><option>Rose</option></select></label><label>Stack depth<input type="number" id="blockDepth" min="1" max="8" value="1"></label></div><label>Fill<select id="blockLook">' +
+      blockOptions() +
+      '</select></label><p class="sub">Ungroup on the canvas to edit the label and shapes separately.</p><p class="iconError" role="status"></p></div></div>',
     'Add block',
   )
   const search = $('#findBlock'),
@@ -340,6 +425,9 @@ acts.moduleBlock = () => {
         depth,
         Math.max(230, Math.min(400, 14 * name.value.length)),
         92,
+        0,
+        0,
+        { ...blockSettings, mode: $('#blockLook').value },
       )
       const b = geo.box(shapes)
       for (const o of shapes) {

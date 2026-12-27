@@ -343,7 +343,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.6.0' },
+    const info = { name: 'cellfolio', version: '2.6.1' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }

@@ -82,7 +82,7 @@ module.exports = async function audit(win) {
     if(!exportSvg(drawing).includes('<use href="#stamp'))throw Error('Brush export failed')
     if(patterns.some(([key])=>!byId[key])||assets.filter(o=>o.simple).length<44)throw Error('Missing artwork')
     openPanel('models')
-    if(document.querySelectorAll('#modelIcons img').length!==341)throw Error('Missing ML icons')
+    if(document.querySelectorAll('#modelIcons img').length!==342)throw Error('Missing ML icons')
     acts.newChart()
     if(!document.querySelector('#plotPreview svg'))throw Error('Chart preview failed')
     dialog.close()

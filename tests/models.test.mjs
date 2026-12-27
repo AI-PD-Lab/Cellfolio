@@ -12,9 +12,9 @@ const { art, chartDrawing, exportSvg } = vm.runInNewContext(
 const models = engine.templates.filter((t) => t.ml)
 test('ML illustrations are unique, searchable and defined offline', () => {
   const ml = catalog.filter((o) => o.mlTopic)
-  assert.equal(ml.length, 314)
+  assert.equal(ml.length, 315)
   assert.equal(new Set(ml.map((o) => art[o.id])).size, ml.length)
-  assert.equal(library.filter((o) => o.category === 'Machine learning').length, 341)
+  assert.equal(library.filter((o) => o.category === 'Machine learning').length, 342)
   assert.equal(engine.search('multi-head attention')[0].id, 'ml_heads')
   for (const o of ml) {
     const svg = decodeURIComponent(art[o.id])
@@ -107,4 +107,33 @@ test('local app imports reject web origins and arbitrary actions', async () => {
   }
   await assert.rejects(connector.importLive({ app: 'pymol', action: 'run' }), /Unknown import/)
   await assert.rejects(connector.importLive({ app: 'other', action: 'list' }), /Unknown import/)
+})
+
+test('Paper uses crisp opaque blocks and removes the background behind workflow steps', () => {
+  const blocks = engine.fromTemplate('unet').things.filter((o) => o.kind === 'rect')
+  assert.ok(blocks.length > 1)
+  assert.ok(blocks.every((o) => o.opacity === 1 && o.color === '#ffffff' && o.stroke && o.radius === 0))
+  const steps = engine.fromTemplate('transformer').things.filter((o) => o.kind === 'rect')
+  assert.ok(steps.length > 1)
+  assert.ok(steps.every((o) => o.mlPanel && o.noFill && !o.stroke))
+  for (const t of models) {
+    assert.ok(engine.fromTemplate(t.id).things.every((o) => o.opacity === 1))
+  }
+})
+test('restyling can restore a frameless stack and survives project validation', () => {
+  const doc = engine.validate(engine.fromTemplate('unet', undefined, { mode: 'bare' }))
+  const rects = doc.things.filter((o) => o.kind === 'rect')
+  assert.ok(rects.every((o) => o.noFill && !o.stroke))
+  for (const o of rects) engine.styleBlock(o, { mode: 'solid', weight: 1.5, radius: 6 })
+  const saved = engine.validate(doc).things.filter((o) => o.kind === 'rect')
+  assert.ok(
+    saved.every((o) => o.stroke && o.radius === 6 && o.weight === 1.5 && !o.noFill && o.opacity === 1),
+  )
+  assert.equal(new Set(saved.map((o) => o.color)).size, 3)
+  const old = { kind: 'rect', group: 'g', color: '#eaf8f6', radius: 21, w: 210, h: 312 }
+  engine.styleBlock(old, { mode: 'solid' })
+  assert.equal(old.mlPanel, true)
+  engine.styleBlock(old, { mode: 'paper' })
+  assert.equal(old.noFill, true)
+  assert.equal(engine.styleOptions({ mode: 'other', radius: 1e6, weight: -2 }).mode, 'paper')
 })

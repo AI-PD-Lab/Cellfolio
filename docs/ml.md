@@ -1,6 +1,6 @@
 # Drawing machine learning figures
 
-Open **ML** in the editor. Search for an object by name or filter the gallery by topic. The 341 illustrations include 314 original Cellfolio SVGs and 27 existing Bioicons entries. The 297 **Block** presets are editable text labels. A preset and a drawing can describe the same operation.
+Open **ML** in the editor. Search for an object by name or filter the gallery by topic. The 342 illustrations include 315 original Cellfolio SVGs and 27 existing Bioicons entries. The 297 **Block** presets are editable text labels. A preset and a drawing can describe the same operation.
 
 ## Build a figure
 
@@ -12,6 +12,14 @@ Open **ML** in the editor. Search for an object by name or filter the gallery by
 ![Model block editor with an output projection, a dimension label and three stacked layers](images/ml-block.png)
 
 Other examples cover [image and text encoders](../examples/ml/clip.cellfolio), [diffusion](../examples/ml/diffusion.cellfolio), [CNNs](../examples/ml/cnn.cellfolio), [autoencoders](../examples/ml/autoencoder.cellfolio), [graph networks](../examples/ml/gnn.cellfolio), [protein representations](../examples/ml/protein-ml.cellfolio), [retrieval](../examples/ml/rag.cellfolio) and [model development](../examples/ml/ml-training.cellfolio).
+
+## Choose a block style
+
+Open **ML → Block style** or right-click a selected rectangle. **Paper** uses square, white blocks with colored outlines and leaves the space behind workflow icons clear. **Solid color** and **Soft tint** are fully opaque. **No box** hides both the fill and border while keeping the labels and illustrations in place. Choose a corner shape and a border weight in the live preview.
+
+Apply a style to selected rectangles, all unlocked model boxes in the figure or future blocks and templates. **Use for new blocks and templates** remembers the choice on this device. Undo reverses changes to the canvas. You can change the default independently at any time.
+
+![Block style preview with solid colors, slightly rounded corners and a fine border](images/ml-settings.png)
 
 ## Plot your own values
 

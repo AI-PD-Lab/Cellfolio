@@ -9,9 +9,9 @@
 Start with a blank canvas, open one of 25 templates or describe a layout to a connected assistant.
 Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.6.0-6947dc)
+![Version](https://img.shields.io/badge/version-2.6.1-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
-![Library](https://img.shields.io/badge/library-6%2C423%20icons-008784)
+![Library](https://img.shields.io/badge/library-6%2C424%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-5144aa)](#connect-an-assistant)
 
@@ -37,20 +37,21 @@ For the desktop app, follow the [Mac, Windows and Linux build guide](desktop/REA
 
 ## Machine learning
 
-Open **ML → Model templates** and choose [U-Net](examples/ml/unet.cellfolio). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **341 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
+Open **ML → Model templates** and choose [U-Net](examples/ml/unet.cellfolio). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **342 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
 
 <p align="center"><img src="docs/images/ml-unet.png" width="1060" alt="Editable U-Net diagram with three skip paths between encoder and decoder blocks alongside the ML icon library"></p>
 
 | Tool | What you can build |
 | --- | --- |
 | **Block** | Choose from 297 layer and operation labels or type your own. Add dimensions, set the color and stack up to eight layers. |
+| **Block style** | Choose paper, solid color, soft tint or no box. Set corners and borders for a selection, the figure or future diagrams. [Preview the controls](docs/ml.md#choose-a-block-style). |
 | **Network** | Enter a sequence like `5, 8, 6, 2` to draw a connected network. Ungroup it to move neurons individually. |
 | **Chart** | Paste a spreadsheet range or import CSV or TSV. Draw lines, grouped bars, scatter plots and labeled matrices. Right-click a plot to edit its data. |
 | **Model templates** | Start with one of 16 editable figures, including [LoRA](examples/ml/lora.cellfolio), [ViT](examples/ml/vit.cellfolio), [image–text contrastive learning](examples/ml/clip.cellfolio) and [model evaluation](examples/ml/model-metrics.cellfolio). |
 
 <p align="center"><img src="docs/images/ml-charts.png" width="1060" alt="Four editable plots showing training loss, model comparison, a confusion matrix and predictions using synthetic values"></p>
 
-The chart examples contain synthetic data. See the [illustrated guide and paper references](docs/ml.md) or browse [all 16 example projects](examples/ml). Run `node scripts/export-ml.mjs` to create a searchable offline gallery and 314 individual SVG files in `output/Cellfolio-ML`.
+The chart examples contain synthetic data. See the [illustrated guide and paper references](docs/ml.md) or browse [all 16 example projects](examples/ml). Run `node scripts/export-ml.mjs` to create a searchable offline gallery and 315 individual SVG files in `output/Cellfolio-ML`.
 
 ## Gallery
 
@@ -175,7 +176,7 @@ Other stdio clients, including Claude Desktop, can launch `node` with the absolu
 
 ## Artwork and credits
 
-The 6,423 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
+The 6,424 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
 
 | Collection | Icons | Origin |
 | --- | ---: | --- |
@@ -183,7 +184,7 @@ The 6,423 built-in illustrations come from five collections. Cellfolio includes 
 | [Bioicons](https://bioicons.com/) | 2,520 | [Source SVGs](https://github.com/duerrsimon/bioicons/tree/main/static/icons) under the license of each contribution, including CC0, CC BY 3.0 and CC BY 4.0. |
 | [Health Icons](https://healthicons.org/) | 727 | Recolored [CC0](https://creativecommons.org/publicdomain/zero/1.0/) illustrations. |
 | [Protein Data Bank](https://www.rcsb.org/) | 169 | Cellfolio vector projections of selected chains or complexes from [these PDB entries](desktop/accessions.txt). |
-| Cellfolio | 438 | Original drawings, including [314 ML icons](public/ml-art.js), 44 simple cell designs and eight brush motifs. |
+| Cellfolio | 439 | Original drawings, including [315 ML icons](public/ml-art.js), 44 simple cell designs and eight brush motifs. |
 
 **File → Artwork credits** gives you a list for the current figure. SVG exports include credits in the description. Keep the credits with PNG and PDF exports, identify your modifications and check the license for each illustration before publication. Cite the source structure when using a PDB-derived icon. Imported PNGs and some source SVGs contain raster artwork.
 

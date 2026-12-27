@@ -418,6 +418,9 @@ stage.oncontextmenu = (e) => {
   const menu = sel.length
     ? [
         ['align', 'sliders-horizontal', 'More arrange options…'],
+        ...(current().some((o) => o.kind === 'rect' && !o.locked)
+          ? [['blockStyle', 'square', 'Block style…']]
+          : []),
         ...(sel.length === 2 && !current().some(isLine)
           ? [['connect', 'move-up-right', 'Connect with arrow']]
           : []),

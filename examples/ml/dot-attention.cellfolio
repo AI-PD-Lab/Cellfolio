@@ -27,10 +27,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "0764b52e-d28f-44aa-8613-3d18850b1cd9",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "5b4b8df3-8cc7-4b39-9ce6-a7042a3d1bd7",
@@ -57,7 +58,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "0764b52e-d28f-44aa-8613-3d18850b1cd9",
-      "color": "#457cc3",
+      "color": "#22518c",
       "text": "Q",
       "fs": 18
     },
@@ -71,10 +72,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "d62b4206-d1cb-493a-a13f-1c6c9935e067",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "199de8d3-cffc-413a-aae9-249582b38512",
@@ -101,7 +103,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "d62b4206-d1cb-493a-a13f-1c6c9935e067",
-      "color": "#457cc3",
+      "color": "#22518c",
       "text": "K",
       "fs": 18
     },
@@ -115,10 +117,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "4b127bf3-aadd-466a-82ed-324022166825",
-      "stroke": "#457cc3",
-      "radius": 14,
-      "color": "#e4f0ff",
-      "weight": 2.4
+      "mlTone": 0,
+      "stroke": "#22518c",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "cefa0bde-ae05-462a-9bd9-243b9ae6155f",
@@ -145,7 +148,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "4b127bf3-aadd-466a-82ed-324022166825",
-      "color": "#457cc3",
+      "color": "#22518c",
       "text": "V",
       "fs": 18
     },
@@ -159,10 +162,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "a210f0fd-df97-441f-aab2-42dfadb19cb1",
-      "stroke": "#7858be",
-      "radius": 14,
-      "color": "#eee8fd",
-      "weight": 2.4
+      "mlTone": 2,
+      "stroke": "#543684",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "96bd6413-cdc3-48ed-97e7-cb65063cc172",
@@ -189,7 +193,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "a210f0fd-df97-441f-aab2-42dfadb19cb1",
-      "color": "#7858be",
+      "color": "#543684",
       "text": "QKᵀ",
       "fs": 18
     },
@@ -240,10 +244,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "be49f12d-c9c0-412a-a986-0caa041fca7d",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "5bb2332f-aa93-412c-8e13-ab80bdfce979",
@@ -270,7 +275,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "be49f12d-c9c0-412a-a986-0caa041fca7d",
-      "color": "#1a897e",
+      "color": "#11605a",
       "text": "Divide by √dₖ",
       "fs": 18
     },
@@ -296,10 +301,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "985e661f-4fb3-4f33-afa6-c88e4a616c60",
-      "stroke": "#60738d",
-      "radius": 14,
-      "color": "#f5f7fb",
-      "weight": 2.4
+      "mlTone": 4,
+      "stroke": "#33465d",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "3dab065b-e0ea-4025-b312-50a77163dc6a",
@@ -326,7 +332,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "985e661f-4fb3-4f33-afa6-c88e4a616c60",
-      "color": "#60738d",
+      "color": "#33465d",
       "text": "Optional",
       "fs": 18
     },
@@ -352,10 +358,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "e0bbbca7-714d-4816-a126-bcfba5a67e11",
-      "stroke": "#7858be",
-      "radius": 14,
-      "color": "#eee8fd",
-      "weight": 2.4
+      "mlTone": 2,
+      "stroke": "#543684",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "f7a37d9e-9b0e-4e21-a423-e68d41630f4b",
@@ -382,7 +389,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "e0bbbca7-714d-4816-a126-bcfba5a67e11",
-      "color": "#7858be",
+      "color": "#543684",
       "text": "Per row",
       "fs": 18
     },
@@ -445,10 +452,11 @@
       "rot": 0,
       "opacity": 1,
       "group": "d162ce80-497e-4dee-b96f-4edf42f84b2d",
-      "stroke": "#1a897e",
-      "radius": 14,
-      "color": "#dcf6ef",
-      "weight": 2.4
+      "mlTone": 1,
+      "stroke": "#11605a",
+      "radius": 0,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "afe8bbe5-ec80-4206-92c4-8837c715c46f",
@@ -475,7 +483,7 @@
       "rot": 0,
       "opacity": 1,
       "group": "d162ce80-497e-4dee-b96f-4edf42f84b2d",
-      "color": "#1a897e",
+      "color": "#11605a",
       "text": "Weights × V",
       "fs": 18
     },

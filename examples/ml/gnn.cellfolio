@@ -27,8 +27,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "e365f49d-a83b-47b5-85b8-a530bffc1715",
-      "radius": 21,
-      "color": "#eaf8f6"
+      "mlTone": 1,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "b4d46ff4-f439-4346-b504-69b1b11deee0",
@@ -81,8 +85,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "2e8ac12f-60a5-4b2c-aece-fc23a4d78417",
-      "radius": 21,
-      "color": "#f1f4fc"
+      "mlTone": 0,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "4c61b731-691a-4e15-a4cc-aa0345e9371f",
@@ -147,8 +155,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "de9b67da-c4e9-48e9-b30d-81f5e02a28b9",
-      "radius": 21,
-      "color": "#f1f4fc"
+      "mlTone": 0,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "02a5a4c5-cdb4-4afd-89a0-18197305bd29",
@@ -213,8 +225,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "b9af08af-78d6-4534-8444-63e96d9742ef",
-      "radius": 21,
-      "color": "#f1f4fc"
+      "mlTone": 0,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "d78bb3ae-bc1d-48a2-98cb-3133b91e10d4",
@@ -279,8 +295,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "40ab25cf-e205-445a-8d9b-f68b6382746f",
-      "radius": 21,
-      "color": "#fff3eb"
+      "mlTone": 3,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "0dcd15ee-32c7-4f72-9de3-204dea90fd2e",

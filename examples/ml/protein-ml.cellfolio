@@ -27,8 +27,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "374c43e0-3c1c-49d2-ba49-de2798ad5ffc",
-      "radius": 21,
-      "color": "#eaf8f6"
+      "mlTone": 1,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "36520853-f653-4b19-9d5d-fed672f6509b",
@@ -81,8 +85,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "2d7ca580-9655-4688-b8f2-23059469b709",
-      "radius": 21,
-      "color": "#f1f4fc"
+      "mlTone": 0,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "42c4d651-8a84-4e30-af24-c32246b22a3c",
@@ -147,8 +155,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "36005267-4c3f-44cf-9849-e244b03438b7",
-      "radius": 21,
-      "color": "#f1f4fc"
+      "mlTone": 0,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "eaca284f-b2d7-43b6-8e2d-6aa3bddd2c1b",
@@ -213,8 +225,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "f1487e1e-f1d5-4369-bd7d-7329be32a7ce",
-      "radius": 21,
-      "color": "#f1f4fc"
+      "mlTone": 0,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "d6356119-11a3-486c-ab28-0f84cfb040bf",
@@ -279,8 +295,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "fb52195d-c4be-4d62-b335-ab93d1e4f8ab",
-      "radius": 21,
-      "color": "#f1f4fc"
+      "mlTone": 0,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "f6d8e523-51b0-4e25-9003-94ed29175f80",
@@ -345,8 +365,12 @@
       "rot": 0,
       "opacity": 1,
       "group": "389956f4-1eac-4ff4-8fd8-3e72a84041a0",
-      "radius": 21,
-      "color": "#fff3eb"
+      "mlTone": 3,
+      "mlPanel": true,
+      "radius": 0,
+      "noFill": true,
+      "color": "#ffffff",
+      "weight": 2.5
     },
     {
       "id": "778fe103-0d1f-4bf7-a73f-82db7fb9c26f",

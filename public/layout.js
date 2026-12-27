@@ -345,6 +345,10 @@ function createEngine(library) {
         if (['bar', 'double', 'open'].includes(o.tip)) a.tip = o.tip
       }
       if (['rect', 'ellipse'].includes(o.kind)) {
+        if (o.kind === 'rect' && Number.isInteger(o.mlTone) && number(o.mlTone, 0, 5)) {
+          a.mlTone = o.mlTone
+          if (o.mlPanel === true) a.mlPanel = true
+        }
         if (color(o.stroke)) a.stroke = o.stroke
         if (number(o.radius, 0, 5000)) a.radius = o.radius
         if (o.noFill === true) a.noFill = true
@@ -780,19 +784,60 @@ function createEngine(library) {
     ['#f5f7fb', '#60738d'],
     ['#fce5ef', '#b74e7f'],
   ]
-  function moduleParts(label, subtitle = '', style = 0, depth = 1, width = 230, height = 92, x = 0, y = 0) {
-    const [fill, stroke] = moduleColors[style],
+  const solidColors = ['#aacef5', '#93dac9', '#c7b5ee', '#f5bd96', '#c4cedc', '#efb3cd']
+  const darkColors = ['#22518c', '#11605a', '#543684', '#863e1d', '#33465d', '#7c2950']
+  function styleOptions(p) {
+    return {
+      mode: ['paper', 'solid', 'soft', 'bare'].includes(p?.mode) ? p.mode : 'paper',
+      radius: [0, 6, 14, 24].includes(p?.radius) ? p.radius : 0,
+      weight: [0, 1.5, 2.5, 4].includes(p?.weight) ? p.weight : 2.5,
+    }
+  }
+  // Old projects have native rectangles without a tone index. Recognize the
+  // original block palette on demand and leave saved files alone on load.
+  function blockTone(o) {
+    if (o.kind !== 'rect') return -1
+    if (Number.isInteger(o.mlTone) && moduleColors[o.mlTone]) return o.mlTone
+    if (o.group && o.radius === 21 && ['#eaf8f6', '#fff3eb', '#f1f4fc'].includes(o.color))
+      return { '#eaf8f6': 1, '#fff3eb': 3, '#f1f4fc': 0 }[o.color]
+    return moduleColors.findIndex(([fill, stroke]) => o.color === fill && o.stroke === stroke)
+  }
+  function styleBlock(o, settings) {
+    const { mode, radius, weight } = styleOptions(settings)
+    const index = blockTone(o),
+      tone = index < 0 ? 4 : index
+    const [soft, accent] = moduleColors[tone]
+    if (index >= 0 && o.mlTone === undefined) {
+      o.mlTone = index
+      if (o.radius === 21 && !o.stroke) o.mlPanel = true
+    }
+    const bare = mode === 'bare' || (mode === 'paper' && o.mlPanel)
+    o.radius = Math.min(radius, o.w / 2, o.h / 2)
+    o.color = mode === 'solid' ? solidColors[tone] : mode === 'soft' ? soft : '#ffffff'
+    o.opacity = 1
+    if (bare) o.noFill = true
+    else delete o.noFill
+    if (bare || !weight) delete o.stroke
+    else o.stroke = mode === 'soft' ? accent : darkColors[tone]
+    o.weight = weight || 2.5
+    return o
+  }
+  function moduleParts(
+    label,
+    subtitle = '',
+    style = 0,
+    depth = 1,
+    width = 230,
+    height = 92,
+    x = 0,
+    y = 0,
+    settings,
+  ) {
+    const stroke = darkColors[style],
       g = uuid(),
       pieces = []
     for (let i = depth - 1; i >= 0; i--)
-      pieces.push(
-        box('rect', x + i * 8, y - i * 8, width, height, {
-          radius: Math.min(height / 6, 14),
-          color: fill,
-          stroke,
-          weight: 2.4,
-        }),
-      )
+      pieces.push(styleBlock(box('rect', x + i * 8, y - i * 8, width, height, { mlTone: style }), settings))
     const caption = (s, yp, fs, bold, color) => {
       if (!s) return
       const a = txt(s, x, yp, Math.min(fs, (width - 24) / (0.62 * s.length)), bold, color)
@@ -959,13 +1004,10 @@ function createEngine(library) {
       link(1181, 393, 1231, 393)
       block('Output', 1327, 393, 3, 'Weighted sum', 172)
     } else if (id === 'diffusion') {
-      const marks = ['image', 'cutmix', 'latentnoise', 'noise']
+      const marks = ['image', 'lightnoise', 'latentnoise', 'noise']
       for (let i = 0; i < 4; i++) {
         const x = 180 + i * 360
-        if (i === 1) {
-          mark('image', x, 400, 210)
-          add({ ...pic('ml_noise', x, 400, 180, 158), opacity: 0.32 })
-        } else mark(marks[i], x, 400, 210)
+        mark(marks[i], x, 400, 210)
         cap(['Clean input', 'Low noise', 'High noise', 'Noise'][i], x, 546, 25, true)
         if (i < 3) {
           link(x + 118, 359, x + 241, 359)
@@ -1139,10 +1181,12 @@ function createEngine(library) {
         c = i === 0 ? '#157f7c' : i === steps.length - 1 ? '#a95338' : '#4b5caa'
       const g = uuid(),
         node = pic('ml_' + key, x, 259, 155, 138.39)
-      const panel = box('rect', x, 306, step - 43, 312, {
-        radius: 21,
-        color: i === 0 ? '#eaf8f6' : i === steps.length - 1 ? '#fff3eb' : '#f1f4fc',
-      })
+      const panel = styleBlock(
+        box('rect', x, 306, step - 43, 312, {
+          mlTone: i === 0 ? 1 : i === steps.length - 1 ? 3 : 0,
+          mlPanel: true,
+        }),
+      )
       const label = txt(title, x, 378, Math.min(23, (step - 54) / (0.6 * title.length)), true, c)
       const detail = txt(
         caption,
@@ -1181,7 +1225,7 @@ function createEngine(library) {
   }))
   templates.push(...workflows.map(([id, name]) => ({ id, name, ml: true })))
   templates.push(...detailed.map(([id, name]) => ({ id, name, ml: true })))
-  function fromTemplate(key, name) {
+  function fromTemplate(key, name, settings) {
     const i = templates.findIndex((t) => t.id === key)
     requireValue(i >= 0, 'Unknown template. Use list_templates to see available IDs.')
     const custom = detailed.find(([id]) => id === key)
@@ -1196,6 +1240,8 @@ function createEngine(library) {
             : i === 8
               ? template(1)
               : compose({ ...presets[i - 1], name: name || presets[i - 1].name })
+    if (settings && templates[i].ml)
+      for (const o of d.things) if (blockTone(o) >= 0) styleBlock(o, settings)
     if (name) d.name = text(name)
     return d
   }
@@ -1203,6 +1249,9 @@ function createEngine(library) {
     neuralDiagram,
     chartData,
     moduleParts,
+    styleBlock,
+    styleOptions,
+    blockTone,
     categoryForSource: (category) => lookup.get(category),
     compose,
     search,

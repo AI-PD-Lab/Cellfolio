@@ -134,7 +134,7 @@ async function showHome() {
   const starters = engine.templates.map((t) => ({
     ...t,
     source: 'Template',
-    name: engine.fromTemplate(t.id).name,
+    name: engine.fromTemplate(t.id, undefined, blockSettings).name,
   }))
   const grid = $('#cards'),
     notice = $('#galleryNotice')
@@ -145,7 +145,7 @@ async function showHome() {
   const makeTemplate = (t) =>
     previewCard(
       t,
-      async () => engine.fromTemplate(t.id),
+      async () => engine.fromTemplate(t.id, undefined, blockSettings),
       (d) => replaceDoc(clone(d)),
       '',
       'Editable template',

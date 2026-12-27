@@ -1239,11 +1239,32 @@ function machineLearningArt() {
       move(33, 27, 0.67, group('rotate(10 56 50)', mini('image'))),
     'crop rotate views',
   )
+  add(
+    'lightnoise',
+    'Light image noise',
+    mini('image') +
+      times(64, (i) =>
+        rect(
+          12 + ((i * 17 + i * i * 3) % 87),
+          17 + ((i * 19 + i * i * 7) % 65),
+          3,
+          3,
+          [purple, white, blue, ink, coral][i % 5],
+          'none',
+          0,
+        ),
+      ),
+    'noising diffusion perturbation',
+  )
   add('cropview', 'Random crop', mini('image') + line('M27 8V68H107M6 29H83V92', ink, 4), 'augmentation')
   add(
     'mixup',
     'Mixup',
-    mini('image', 2, 6, 0.78) + '<g opacity=".6">' + mini('rgb', 24, 23, 0.78) + '</g>',
+    mini('image', 0, 2, 0.43) +
+      mini('rgb', 63, 2, 0.43) +
+      text('+', 55, 29, 18) +
+      arrow(56, 38, 56, 52) +
+      mini('image', 31, 52, 0.45).replaceAll(teal, purple).replaceAll(pale, mint),
     'data augmentation',
   )
   add(

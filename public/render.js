@@ -386,20 +386,8 @@ function chartDrawing(c) {
     '</text>'
   const rule = (x, y, u, v, col = '#d8e1ee', w = 1) =>
     path('M' + x + ' ' + y + 'L' + u + ' ' + v, 'none', col, w)
-  const block = (x, y, w, h, fill, alpha = 1) =>
-    '<rect x="' +
-    x +
-    '" y="' +
-    y +
-    '" width="' +
-    w +
-    '" height="' +
-    h +
-    '" fill="' +
-    fill +
-    '" opacity="' +
-    alpha +
-    '" rx="2"/>'
+  const block = (x, y, w, h, fill) =>
+    '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + fill + '" rx="2"/>'
   let b = label(320, 32, title, 23, 'middle', ink, true, 590)
   const values = rows.flatMap((r) => r.slice(1)),
     low = Math.min(...values),
@@ -419,7 +407,17 @@ function chartDrawing(c) {
           x = 110 + j * dx,
           y = 76 + i * dy
         b +=
-          block(x, y, dx - 2, dy - 2, colors[0], a) +
+          block(
+            x,
+            y,
+            dx - 2,
+            dy - 2,
+            colors[0].replace(/[a-f0-9]{2}/gi, (hex) =>
+              Math.round(255 + (parseInt(hex, 16) - 255) * a)
+                .toString(16)
+                .padStart(2, '0'),
+            ),
+          ) +
           label(
             x + dx / 2,
             y + dy / 2 + 5,

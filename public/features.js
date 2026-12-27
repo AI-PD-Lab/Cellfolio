@@ -2,7 +2,10 @@
 const { presets } = engine
 const miniSvg = (d) => svgDoc(d).replace(/width="[^"]+" height="[^"]+"/, 'width="100%"')
 async function templatesUI(container) {
-  const figures = [...engine.templates.map((t) => engine.fromTemplate(t.id)), template(3)]
+  const figures = [
+    ...engine.templates.map((t) => engine.fromTemplate(t.id, undefined, blockSettings)),
+    template(3),
+  ]
   container.innerHTML =
     btn('builder', 'sparkles', 'Build a figure', '', 'border') +
     figures
