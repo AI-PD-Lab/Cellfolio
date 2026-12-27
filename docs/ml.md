@@ -1,10 +1,10 @@
 # Drawing machine learning figures
 
-Open **ML** in the editor. Search for an object by name or filter the gallery by topic. The 342 illustrations include 315 original Cellfolio SVGs and 27 existing Bioicons entries. The 297 **Block** presets are editable text labels. A preset and a drawing can describe the same operation.
+Open **Icons** and select **ML icons** at the top. Switch back to **Bio icons** at any time without losing your search. Search for an object by name or filter the gallery by topic. The 342 illustrations include 315 original Cellfolio SVGs and 27 existing Bioicons entries. The 297 **Block** presets are editable text labels. A preset and a drawing can describe the same operation.
 
 ## Build a figure
 
-1. Choose **Model templates**. For a branched architecture, try [U-Net](../examples/ml/unet.cellfolio), [LoRA](../examples/ml/lora.cellfolio), [mixture of experts](../examples/ml/moe.cellfolio) or [a residual block](../examples/ml/residual.cellfolio). Open a downloaded example with **File → Open project**.
+1. Choose **Templates** in the ML library. For a branched architecture, try [U-Net](../examples/ml/unet.cellfolio), [LoRA](../examples/ml/lora.cellfolio), [mixture of experts](../examples/ml/moe.cellfolio) or [a residual block](../examples/ml/residual.cellfolio). Open a downloaded example with **File → Open project**.
 2. Select a stage and ungroup it to edit individual shapes and text. With **Block**, enter a label, dimensions and a stack depth of 1–8. Type any name you need. Use **Network** for 2–8 fully connected layers of 1–12 nodes each. The edges follow neurons when you move them after ungrouping.
 3. For an attention diagram, start with [scaled dot-product attention](../examples/ml/dot-attention.cellfolio). Follow the values along the lower path. Replace the optional mask with a causal or padding mask from the library. To show how attention fits into a model, open the [Transformer encoder](../examples/ml/transformer.cellfolio) or [Vision Transformer](../examples/ml/vit.cellfolio).
 4. **Save project file** keeps the elements editable. Export SVG for a manuscript or PNG for a slide. These schematics use illustrative dimensions and omit implementation details. Check the arrows, tensor sizes and parameter labels against your own model.
@@ -15,7 +15,7 @@ Other examples cover [image and text encoders](../examples/ml/clip.cellfolio), [
 
 ## Choose a block style
 
-Open **ML → Block style** or right-click a selected rectangle. **Paper** uses square, white blocks with colored outlines and leaves the space behind workflow icons clear. **Solid color** and **Soft tint** are fully opaque. **No box** hides both the fill and border while keeping the labels and illustrations in place. Choose a corner shape and a border weight in the live preview.
+Open **Icons → ML icons → Block style** or right-click a selected rectangle. **Paper** uses square, white blocks with colored outlines and leaves the space behind workflow icons clear. **Solid color** and **Soft tint** are fully opaque. **No box** hides both the fill and border while keeping the labels and illustrations in place. Choose a corner shape and a border weight in the live preview.
 
 Apply a style to selected rectangles, all unlocked model boxes in the figure or future blocks and templates. **Use for new blocks and templates** remembers the choice on this device. Undo reverses changes to the canvas. You can change the default independently at any time.
 
@@ -31,7 +31,7 @@ The [evaluation example](../examples/ml/model-metrics.cellfolio) uses synthetic 
 | Grouped bar | Category | 1–4 | 1–20 |
 | Matrix | Row label | 1–12 | 1–12 |
 
-For a learning curve, paste the following example into **ML → Chart**. The x positions reflect the numeric distances between epochs. Lines connect rows in input order.
+For a learning curve, paste the following example into **Icons → ML icons → Chart**. The x positions reflect the numeric distances between epochs. Lines connect rows in input order.
 
 ```csv
 Epoch,Training,Validation

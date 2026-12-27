@@ -71,101 +71,39 @@ acts.blockStyle = () => {
         change(() => {
           for (const o of scope.value === 'selected' ? boxes : all) engine.styleBlock(o, pref)
         })
-      if (panel === 'models' || panel === 'templates') panelUI()
+      if ((panel === 'icons' && activeLibrary.id === 'ml') || panel === 'templates') panelUI()
     },
   )
 }
 
-let mlTopic = '',
-  mlQuery = ''
-function modelPanel(el) {
-  el.className = 'scroll modelPanel'
-  const catalog = assets.filter((o) => o.category === 'Machine learning')
-  el.innerHTML =
-    '<div class="modelActions">' +
+function modelTools() {
+  return (
+    '<div class="modelTools"><div class="modelActions">' +
     btn('moduleBlock', 'box', 'Block') +
     btn('network', 'network', 'Network') +
     btn('newChart', 'chart-no-axes-combined', 'Chart') +
-    '</div>' +
-    '<button data-a="blockStyle" id="blockStyle">' +
-    ico('square') +
-    'Block style <span>' +
-    blockLooks[blockSettings.mode] +
-    '</span></button>' +
-    '<button id="modelGallery">' +
-    ico('panels-top-left') +
-    'Model templates' +
-    ico('chevron-right') +
-    '</button>' +
-    '<div class="field">' +
-    ico('search') +
-    '<input type="search" id="modelSearch" aria-label="Search ML icons" placeholder="Search ML icons"></div><select aria-label="Filter ML icons" id="modelTopic"><option value="">All ML icons</option>' +
-    [...new Set(catalog.map((o) => o.mlTopic || 'Other'))]
-      .map((v) => '<option>' + esc(v) + '</option>')
-      .join('') +
-    '</select><div id="mlCount"></div><div class="grid" id="modelIcons"></div>'
-  const input = $('#modelSearch'),
-    select = $('#modelTopic'),
-    list = $('#modelIcons')
-  input.value = mlQuery
-  select.value = mlTopic
-  function draw() {
-    mlQuery = input.value
-    mlTopic = select.value
-    const terms = mlQuery
-      .toLowerCase()
-      .split(/[\s_-]+/)
-      .filter(Boolean)
-    const data = catalog.filter(
-      (o) =>
-        (!mlTopic || mlTopic === (o.mlTopic || 'Other')) &&
-        terms.every((w) => (o.name + ' ' + o.tags + ' ' + (o.mlTopic || '')).toLowerCase().includes(w)),
-    )
-    $('#mlCount').textContent = data.length + ' icons'
-    list.innerHTML = data
-      .map(
-        (o) =>
-          '<div class="tile">' +
-          btn(
-            'insert-' + o.id,
-            null,
-            '<img alt="' + esc(nameOf(o)) + '" draggable="true" data-icon="' + o.id + '">',
-            nameOf(o),
-          ) +
-          '<span>' +
-          esc(nameOf(o)) +
-          '</span></div>',
-      )
-      .join('')
-    if (!data.length) list.innerHTML = '<p class="sub">No matches. Try a different topic or keyword.</p>'
-    list.querySelectorAll('img').forEach(async (img) => {
-      try {
-        img.src = await loadIcon(img.dataset.icon)
-      } catch {
-        img.alt = 'Unavailable'
-      }
-    })
-  }
-  input.oninput = select.onchange = draw
-  $('#modelGallery').onclick = () => {
-    modal(
-      'Model templates',
-      '<p class="sub">Open a new figure. Your current draft stays in the gallery.</p><div class="modelGallery"></div>',
-    )
-    for (const t of engine.templates.filter((t) => t.ml)) {
-      const d = engine.fromTemplate(t.id, undefined, blockSettings),
-        b = document.createElement('button')
-      b.type = 'button'
-      b.innerHTML = miniSvg(d) + '<strong>' + esc(t.name) + '</strong>'
-      b.onclick = () => {
-        dialog.close()
-        replaceDoc(d)
-      }
-      $('.modelGallery').append(b)
+    '</div><div class="modelActions">' +
+    btn('blockStyle', 'square', 'Block style', 'Block style · ' + blockLooks[blockSettings.mode]) +
+    btn('modelGallery', 'panels-top-left', 'Templates', 'Model templates') +
+    '</div></div>'
+  )
+}
+acts.modelGallery = () => {
+  modal(
+    'Model templates',
+    '<p class="sub">Open a new figure. Your current draft stays in the gallery.</p><div class="modelGallery"></div>',
+  )
+  for (const t of engine.templates.filter((t) => t.ml)) {
+    const d = engine.fromTemplate(t.id, undefined, blockSettings),
+      b = document.createElement('button')
+    b.type = 'button'
+    b.innerHTML = miniSvg(d) + '<strong>' + esc(t.name) + '</strong>'
+    b.onclick = () => {
+      dialog.close()
+      replaceDoc(d)
     }
+    $('.modelGallery').append(b)
   }
-  draw()
-  icons()
 }
 function liveEditor(render, commit) {
   const form = $('#dialog form'),

@@ -1,6 +1,35 @@
-.modelPanel {
-  padding-right: 7px;
+.iconSwitch {
+  display: flex;
+  flex: 1;
   min-width: 0;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background: #f0f1f6;
+}
+.iconSwitch button {
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px;
+  background: transparent;
+  color: #515971;
+}
+.iconSwitch svg.lucide {
+  width: 16px;
+  height: 16px;
+}
+.iconSwitch button[aria-pressed='true'] {
+  color: var(--purple);
+  background: white;
+  box-shadow: 0 1px 3px #1e294522;
+}
+.modelTools {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
 }
 .modelActions,
 .liveRow,
@@ -9,50 +38,27 @@
   gap: 7px;
   align-items: center;
 }
-.modelActions button,
-.modelPanel #modelGallery {
+.modelActions button {
   border: 1px solid #dfe0ef;
-  font-size: 13px;
   font-weight: 550;
-  min-height: 39px;
-  padding: 7px 10px;
+  min-height: 34px;
   flex: 1;
 }
-.modelPanel #modelGallery {
-  width: 100%;
-  margin: 7px 0 15px;
-  justify-content: flex-start;
-  background: #f1eeff;
-  color: #583fc0;
+.modelActions button[data-a='modelGallery'] {
+  color: var(--purple);
+  background: #f5f3ff;
   border-color: #e4defb;
 }
-#modelGallery svg:last-child {
-  margin-left: auto;
-}
-#modelTopic {
-  width: 100%;
-  margin: 8px 0 6px;
-  font-size: 13px;
-}
-#mlCount {
-  font-size: 12px;
-  color: var(--dim);
-  margin: 7px 0 10px;
-}
-#modelIcons .tile img {
-  width: 94%;
-  height: 90%;
-  object-fit: contain;
-}
-#modelIcons .tile > button {
-  padding: 7px 3px;
-}
-#modelIcons .tile span {
-  font-size: 11px;
-  line-height: 14px;
-}
-#modelIcons p {
-  grid-column: 1/-1;
+@media (max-height: 640px) {
+  #panel:has(.iconSwitch) {
+    overflow: auto;
+  }
+  #panel:has(.iconSwitch) > * {
+    flex-shrink: 0;
+  }
+  #panel:has(.iconSwitch) #list {
+    min-height: 175px;
+  }
 }
 dialog:has(.modelGallery),
 dialog:has(.modelStudio) {
@@ -226,19 +232,6 @@ dialog:has(.modelStudio) {
   #blockMatches {
     height: 150px;
   }
-}
-#blockStyle {
-  width: 100%;
-  margin-top: 8px;
-  padding: 6px 10px;
-  border: 1px solid #dfe0ef;
-  font-size: 13px;
-  justify-content: flex-start;
-}
-#blockStyle span {
-  margin-left: auto;
-  color: var(--dim);
-  font-weight: 400;
 }
 #dialog .boxSettings label.saveLook {
   display: flex;

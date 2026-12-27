@@ -9,7 +9,7 @@
 Start with a blank canvas, open one of 25 templates or describe a layout to a connected assistant.
 Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.6.1-6947dc)
+![Version](https://img.shields.io/badge/version-2.6.2-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 ![Library](https://img.shields.io/badge/library-6%2C424%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
@@ -19,7 +19,7 @@ Draw a membrane around a vesicle, trace an image into a reusable vector icon or 
 
 </div>
 
-<p align="center"><img src="docs/images/studio.png" width="1060" alt="Cellfolio editor showing the CAR-T cell recognition template, the icon library and controls for the selected T cell"></p>
+<p align="center"><img src="docs/images/studio.png" width="1060" alt="Cellfolio editor showing the CAR-T cell recognition template, the Bio icons library and the ML icons switch"></p>
 
 ## Quick start
 
@@ -37,7 +37,7 @@ For the desktop app, follow the [Mac, Windows and Linux build guide](desktop/REA
 
 ## Machine learning
 
-Open **ML → Model templates** and choose [U-Net](examples/ml/unet.cellfolio). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **342 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
+Open **Icons → ML icons → Templates** and choose [U-Net](examples/ml/unet.cellfolio). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **342 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
 
 <p align="center"><img src="docs/images/ml-unet.png" width="1060" alt="Editable U-Net diagram with three skip paths between encoder and decoder blocks alongside the ML icon library"></p>
 
@@ -47,7 +47,7 @@ Open **ML → Model templates** and choose [U-Net](examples/ml/unet.cellfolio). 
 | **Block style** | Choose paper, solid color, soft tint or no box. Set corners and borders for a selection, the figure or future diagrams. [Preview the controls](docs/ml.md#choose-a-block-style). |
 | **Network** | Enter a sequence like `5, 8, 6, 2` to draw a connected network. Ungroup it to move neurons individually. |
 | **Chart** | Paste a spreadsheet range or import CSV or TSV. Draw lines, grouped bars, scatter plots and labeled matrices. Right-click a plot to edit its data. |
-| **Model templates** | Start with one of 16 editable figures, including [LoRA](examples/ml/lora.cellfolio), [ViT](examples/ml/vit.cellfolio), [image–text contrastive learning](examples/ml/clip.cellfolio) and [model evaluation](examples/ml/model-metrics.cellfolio). |
+| **Templates** | Start with one of 16 editable figures, including [LoRA](examples/ml/lora.cellfolio), [ViT](examples/ml/vit.cellfolio), [image–text contrastive learning](examples/ml/clip.cellfolio) and [model evaluation](examples/ml/model-metrics.cellfolio). |
 
 <p align="center"><img src="docs/images/ml-charts.png" width="1060" alt="Four editable plots showing training loss, model comparison, a confusion matrix and predictions using synthetic values"></p>
 
@@ -116,7 +116,9 @@ Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Ente
 
 ### Find an illustration
 
-Each built-in icon has one of 21 subject categories. **Cells** brings 479 entries together across collections. Choose **Simple cells** within that category to see 44 flat illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
+Open **Icons** and switch between **Bio icons** (6,082 illustrations) and **ML icons** (342 illustrations). Each collection keeps its search, filters and scroll position while you switch. Pin categories or topics and mark favorites with the heart. Cellfolio remembers the last library you used on this device.
+
+**Bio icons** has 20 subject categories. **Cells** brings 479 entries together across collections. Choose **Simple cells** within that category to see 44 flat illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
 
 ### More controls
 

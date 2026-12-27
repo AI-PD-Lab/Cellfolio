@@ -6,8 +6,36 @@ let smart = true,
 const pageBox = () => ({ x: 0, y: 0, w: doc.w, h: doc.h })
 const round = (n) => Math.round(n * 100) / 100
 const isLine = (o) => ['arrow', 'line', 'leader'].includes(o.kind)
-const libraryCategories = categories
-let pins = []
+function makeLibrary(id, items, group, pinKey) {
+  return {
+    id,
+    items,
+    group,
+    pinKey,
+    categories: [...new Set(items.map(group))].sort(),
+    pins: [],
+    query: '',
+    cat: '',
+    favOnly: false,
+    simpleOnly: false,
+    scroll: 0,
+  }
+}
+const iconLibraries = {
+  bio: makeLibrary(
+    'bio',
+    ordered.filter((o) => o.category !== 'Machine learning'),
+    (o) => o.category,
+    'cfCategoryPins',
+  ),
+  ml: makeLibrary(
+    'ml',
+    assets.filter((o) => o.category === 'Machine learning'),
+    (o) => o.mlTopic || 'Other',
+    'cfMLTopicPins',
+  ),
+}
+let activeLibrary = iconLibraries.bio
 try {
   lockRatio = localStorage.cfScaleMode !== 'free'
   const renamed = new Map(assets.map((o) => [o.sourceCategory, engine.categoryForSource(o.sourceCategory)]))
@@ -18,23 +46,31 @@ try {
     ['Cell_lines', 'Cells'],
   ])
     renamed.set(old, key)
-  pins = [
-    ...new Set(
-      JSON.parse(localStorage.cfCategoryPins || '[]')
-        .map((k) => (libraryCategories.includes(k) ? k : renamed.get(k)))
-        .filter((k) => libraryCategories.includes(k)),
-    ),
-  ]
+  if (localStorage.cfIconLibrary === 'ml') activeLibrary = iconLibraries.ml
+  for (const lib of Object.values(iconLibraries)) {
+    try {
+      const keys = JSON.parse(localStorage[lib.pinKey] || '[]')
+      lib.pins = [
+        ...new Set(
+          keys
+            .map((k) => (lib.categories.includes(k) ? k : renamed.get(k)))
+            .filter((k) => lib.categories.includes(k)),
+        ),
+      ]
+    } catch {}
+  }
 } catch {}
 function pinControls() {
+  const { cat, pins } = activeLibrary
+  const subject = activeLibrary.id === 'ml' ? 'topic' : 'category'
   const button = $('[data-a=pin]')
   if (!button) return
   button.disabled = !cat
   button.title = button.ariaLabel = !cat
-    ? 'Choose a category to pin'
+    ? 'Choose a ' + subject + ' to pin'
     : pins.includes(cat)
-      ? 'Unpin category'
-      : 'Pin category'
+      ? 'Unpin ' + subject
+      : 'Pin ' + subject
   button.classList.toggle('active', pins.includes(cat))
   button.innerHTML = ico(pins.includes(cat) ? 'pin-off' : 'pin')
   icons()
@@ -329,10 +365,11 @@ function connectSelection() {
 }
 Object.assign(acts, {
   pin: () => {
+    const { cat, pins, pinKey } = activeLibrary
     if (!cat) return
-    pins = pins.includes(cat) ? pins.filter((k) => k !== cat) : [...pins, cat]
+    activeLibrary.pins = pins.includes(cat) ? pins.filter((k) => k !== cat) : [...pins, cat]
     try {
-      localStorage.cfCategoryPins = JSON.stringify(pins)
+      localStorage[pinKey] = JSON.stringify(activeLibrary.pins)
     } catch {
       toast('Category saved for this session only')
     }

@@ -1,6 +1,6 @@
 {
   "name": "cellfolio",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "description": "Scientific vector illustration studio and MCP server",
   "type": "module",
   "private": true,

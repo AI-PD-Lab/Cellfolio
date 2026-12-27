@@ -58,8 +58,7 @@ const priority = [
 const assets = [...own, ...bio],
   byId = Object.fromEntries(assets.map((o) => [o.id, o]))
 const engine = createEngine(assets)
-const categories = [...new Set(assets.map((o) => o.category))].sort(),
-  ordered = [...priority.map((k) => byId[k]), ...assets.filter((o) => !priority.includes(o.id))]
+const ordered = [...priority.map((k) => byId[k]), ...assets.filter((o) => !priority.includes(o.id))]
 let packs = {}
 async function loadIcon(k) {
   if (art[k]) return art[k]
@@ -92,10 +91,6 @@ let doc = template(0),
   dx = 0,
   dy = 0,
   mode = 'select',
-  query = '',
-  cat = '',
-  simpleOnly = false,
-  favOnly = false,
   favs = [],
   uploads = [],
   clip = [],
@@ -320,7 +315,6 @@ $('#options').oninput = (e) => {
 }
 const tabs = [
   ['icons', 'blocks', 'Icons'],
-  ['models', 'network', 'ML'],
   ['arrange', 'sliders-horizontal', 'Arrange'],
   ['assistant', 'sparkles', 'Assistant'],
   ['templates', 'layout-template', 'Templates'],
@@ -377,95 +371,37 @@ function panelUI() {
     canvas()
     return
   }
-  let title =
-    panel === 'models'
-      ? 'Machine learning'
-      : panel === 'icons'
-        ? 'Icon library'
-        : tabs.find((a) => a[0] === panel)[2]
+  const title =
+    panel === 'icons'
+      ? '<div class="iconSwitch" role="group" aria-label="Icon library">' +
+        [
+          ['bio', 'dna', 'Bio icons'],
+          ['ml', 'network', 'ML icons'],
+        ]
+          .map(
+            ([key, icon, label]) =>
+              '<button type="button" data-library="' +
+              key +
+              '" aria-pressed="' +
+              (activeLibrary.id === key) +
+              '">' +
+              ico(icon) +
+              label +
+              '</button>',
+          )
+          .join('') +
+        '</div>'
+      : '<h2>' + tabs.find((a) => a[0] === panel)[2] + '</h2>'
   p.innerHTML =
-    '<div class="row"><h2>' +
-    title +
-    '</h2>' +
-    btn('collapse', 'panel-left-close', '', 'Collapse sidebar') +
-    '</div>'
+    '<div class="row">' + title + btn('collapse', 'panel-left-close', '', 'Collapse sidebar') + '</div>'
   if (panel === 'arrange') {
     p.insertAdjacentHTML('beforeend', '<div id="inspector" class="scroll"></div>')
     inspector()
   } else if (panel === 'assistant') chatPanel(p)
-  else if (panel === 'icons') {
-    p.insertAdjacentHTML(
-      'beforeend',
-      '<div class="field">' +
-        ico('search') +
-        '<input type="search" placeholder="Search ' +
-        assets.length.toLocaleString('en-US') +
-        ' icons" id="search" aria-label="Search icons" value="' +
-        esc(query) +
-        '"></div><div class="row"><select id="category" aria-label="Filter by category"><option value="">All categories</option>' +
-        libraryCategories
-          .map(
-            (c) =>
-              '<option value="' +
-              esc(c) +
-              '" ' +
-              (c === cat ? 'selected' : '') +
-              '>' +
-              esc(c.replaceAll('_', ' ')) +
-              '</option>',
-          )
-          .join('') +
-        '</select>' +
-        btn('pin', 'pin', '', 'Pin category', 'border') +
-        btn('favorites', 'heart', '', 'Favorites', 'border ' + (favOnly ? 'active' : '')) +
-        '</div><div class="cellFilter" ' +
-        (cat === 'Cells' ? '' : 'hidden') +
-        '><button type="button" id="allCells">All cells</button><button type="button" id="simpleCells">Simple cells</button></div><div class="collections">' +
-        pins
-          .map(
-            (key) =>
-              '<button data-collection="' +
-              esc(key) +
-              '" aria-pressed="' +
-              (cat === key) +
-              '">' +
-              esc(key.replaceAll('_', ' ')) +
-              ' <small>' +
-              assets.filter((a) => a.category === key).length +
-              '</small></button>',
-          )
-          .join('') +
-        '</div><div id="results"></div><div class="scroll" id="list"></div>',
-    )
-    $('#search').oninput = (e) => {
-      query = e.target.value
-      gallery()
-    }
-    $('#allCells').onclick = () => {
-      simpleOnly = false
-      gallery()
-    }
-    $('#simpleCells').onclick = () => {
-      simpleOnly = true
-      gallery()
-    }
-    $('#category').onchange = (e) => {
-      cat = e.target.value
-      gallery()
-    }
-    for (const b of $$('[data-collection]'))
-      b.onclick = () => {
-        cat = cat === b.dataset.collection ? '' : b.dataset.collection
-        $('#category').value = cat
-        query = ''
-        $('#search').value = ''
-        gallery()
-      }
-    gallery()
-  } else {
+  else if (panel === 'icons') iconPanel(p)
+  else {
     p.insertAdjacentHTML('beforeend', '<div class="scroll menu" style="margin-top:16px" id="list"></div>')
     const l = $('#list')
-    if (panel === 'models') modelPanel(l)
     if (panel === 'brushes') brushPanel()
     if (panel === 'templates') templatesUI(l)
     if (panel === 'projects') projectsUI(l)
@@ -532,7 +468,104 @@ function panelUI() {
   icons()
   canvas()
 }
-function gallery() {
+function iconPanel(p) {
+  const lib = activeLibrary
+  const { items, group, categories, pins, query, cat, simpleOnly, favOnly } = lib
+  const ml = lib.id === 'ml'
+  for (const b of p.querySelectorAll('[data-library]'))
+    b.onclick = () => {
+      const next = iconLibraries[b.dataset.library]
+      if (next === lib) return
+      activeLibrary = next
+      try {
+        localStorage.cfIconLibrary = next.id
+      } catch {}
+      panelUI()
+      p.querySelector('[data-library="' + next.id + '"]').focus({ preventScroll: true })
+    }
+  p.insertAdjacentHTML(
+    'beforeend',
+    '<div class="field">' +
+      ico('search') +
+      '<input type="search" placeholder="Search ' +
+      items.length.toLocaleString('en-US') +
+      (ml ? ' ML icons' : ' Bio icons') +
+      '" id="search" aria-label="' +
+      (ml ? 'Search ML icons' : 'Search Bio icons') +
+      '" value="' +
+      esc(query) +
+      '"></div><div class="row"><select id="category" aria-label="Filter by ' +
+      (ml ? 'topic' : 'category') +
+      '"><option value="">' +
+      (ml ? 'All topics' : 'All categories') +
+      '</option>' +
+      categories
+        .map(
+          (c) =>
+            '<option value="' +
+            esc(c) +
+            '" ' +
+            (c === cat ? 'selected' : '') +
+            '>' +
+            esc(c.replaceAll('_', ' ')) +
+            '</option>',
+        )
+        .join('') +
+      '</select>' +
+      btn('pin', 'pin', '', 'Pin category', 'border') +
+      btn('favorites', 'heart', '', 'Favorites', 'border ' + (favOnly ? 'active' : '')) +
+      '</div><div class="cellFilter" ' +
+      (cat === 'Cells' ? '' : 'hidden') +
+      '><button type="button" id="allCells">All cells</button><button type="button" id="simpleCells">Simple cells</button></div><div class="collections">' +
+      pins
+        .map(
+          (key) =>
+            '<button data-collection="' +
+            esc(key) +
+            '" aria-pressed="' +
+            (cat === key) +
+            '">' +
+            esc(key.replaceAll('_', ' ')) +
+            ' <small>' +
+            items.filter((a) => group(a) === key).length +
+            '</small></button>',
+        )
+        .join('') +
+      '</div>' +
+      (ml ? modelTools() : '') +
+      '<div id="results"></div><div class="scroll" id="list"></div>',
+  )
+  $('#search').oninput = (e) => {
+    lib.query = e.target.value
+    gallery()
+  }
+  $('#allCells').onclick = () => {
+    lib.simpleOnly = false
+    gallery()
+  }
+  $('#simpleCells').onclick = () => {
+    lib.simpleOnly = true
+    gallery()
+  }
+  $('#category').onchange = (e) => {
+    lib.cat = e.target.value
+    gallery()
+  }
+  for (const b of $$('[data-collection]'))
+    b.onclick = () => {
+      lib.cat = lib.cat === b.dataset.collection ? '' : b.dataset.collection
+      $('#category').value = lib.cat
+      lib.query = ''
+      $('#search').value = ''
+      gallery()
+    }
+  gallery(lib.scroll)
+}
+function gallery(scroll = 0) {
+  const lib = activeLibrary
+  const { items, group, query, cat, simpleOnly, favOnly } = lib
+  const ml = lib.id === 'ml'
+
   pinControls()
   $('.cellFilter').hidden = cat !== 'Cells'
   $('#allCells').classList.toggle('active', !simpleOnly)
@@ -541,13 +574,15 @@ function gallery() {
     b.setAttribute('aria-pressed', String(cat === b.dataset.collection))
   let fmt = (s) => s.toLowerCase().replace(/[-_ ]+/g, ' ')
   const words = fmt(query).trim().split(' '),
-    results = ordered.filter(
+    results = items.filter(
       (o) =>
-        (!cat || o.category === cat) &&
+        (!cat || group(o) === cat) &&
         (cat !== 'Cells' || !simpleOnly || o.simple) &&
         (!favOnly || favs.includes(o.id)) &&
         words.every((w) =>
-          fmt([o.name, o.tags, o.category, o.label, o.author, o.sourceCategory].join(' ')).includes(w),
+          fmt(
+            [o.name, o.tags, o.category, o.label, o.author, o.sourceCategory, o.mlTopic].join(' '),
+          ).includes(w),
         ),
     )
   if (cat === 'Cells' && !simpleOnly)
@@ -560,9 +595,9 @@ function gallery() {
     l = $('#list')
   $('#results').innerHTML =
     '<div class="row"><h3>' +
-    (favOnly ? 'Favorites' : query || cat ? 'Results' : 'Featured icons') +
+    (favOnly ? 'Favorites' : query || cat ? 'Results' : ml ? 'ML icons' : 'Featured icons') +
     '</h3><span class="spacer"></span><span class="sub" style="margin-top:7px">' +
-    (favOnly || query || cat ? results.length.toLocaleString('en-US') : '') +
+    results.length.toLocaleString('en-US') +
     '</span></div>'
   l.innerHTML = results.length
     ? '<div class="grid"></div>'
@@ -572,10 +607,11 @@ function gallery() {
         : 'No matches. Try a different keyword or category.') +
       '</p>' +
       btn('reset', 'refresh-ccw', 'Clear filters')
+  l.onscroll = null
   l.scrollTop = 0
-  function more() {
+  function more(batchSize = 24) {
     if (n >= results.length) return
-    const batch = results.slice(n, n + 24)
+    const batch = results.slice(n, n + batchSize)
     n += batch.length
     l.querySelector('.grid').insertAdjacentHTML(
       'beforeend',
@@ -614,8 +650,12 @@ function gallery() {
       }
     })
   }
-  more()
+  // Restore enough rows in one pass so switching collections preserves the scroll position.
+  more(Math.max(36, 3 * Math.ceil((scroll + l.clientHeight + 240) / 100)))
+  l.scrollTop = scroll
+  lib.scroll = l.scrollTop
   l.onscroll = () => {
+    lib.scroll = l.scrollTop
     if (l.scrollTop + l.clientHeight > l.scrollHeight - 240) more()
   }
 }
@@ -1169,13 +1209,12 @@ const acts = {
     panelUI()
   },
   reset: () => {
-    simpleOnly = false
-    query = cat = ''
-    favOnly = false
+    Object.assign(activeLibrary, { simpleOnly: false, query: '', cat: '', favOnly: false, scroll: 0 })
     panelUI()
   },
   favorites: () => {
-    favOnly = !favOnly
+    activeLibrary.favOnly = !activeLibrary.favOnly
+    activeLibrary.scroll = 0
     panelUI()
   },
   fit,
@@ -1266,7 +1305,7 @@ document.addEventListener('click', (e) => {
       try {
         localStorage.cfFav = JSON.stringify(favs)
       } catch {}
-      if (favOnly) gallery()
+      if (activeLibrary.favOnly) gallery()
       else b.classList.toggle('active')
       break
     case 'pick':
