@@ -1,7 +1,203 @@
 // Sidebar controls for non-Cartesian graphs. Keep each graph's controls specific
 // to its display, without exposing irrelevant axis or line options.
 const DisplayUI = (() => {
+  function spectrum(tools, key = 'diverge', legend = true) {
+    const { both, check, num, picker, select } = tools
+    return (
+      select(
+        'heat',
+        'Color palette',
+        [
+          ['diverge', 'Blue · white · red'],
+          ['sequential', 'Blues'],
+          ['viridis', 'Viridis'],
+          ['fire', 'Fire'],
+          ['gray', 'Grayscale'],
+          ['icefire', 'Ice and fire'],
+          ['magma', 'Magma'],
+          ['cividis', 'Cividis'],
+        ],
+        key,
+      ) +
+      both(num('heatMin', 'Low value', ''), num('heatMax', 'High value', '')) +
+      both(
+        picker('low', 'Low', MatrixPlots.palettes[key][0]),
+        picker('high', 'High', MatrixPlots.palettes[key].at(-1)),
+      ) +
+      check('reverseRamp', 'Reverse colors') +
+      (legend ? check('colorKey', 'Show color scale', true) : '')
+    )
+  }
+  function matrix(c, tools) {
+    const {
+      section,
+      both,
+      help,
+      num,
+      picker,
+      select,
+      check,
+      theme,
+      legend,
+      labels,
+      ratio,
+      appearance,
+      numbers,
+      lines,
+      reset,
+      labelsMode,
+    } = tools
+    const p = c.plot,
+      s = c.style || {},
+      t = p.series[0].shape
+    const tree = t === 'treeGrid',
+      distance = t === 'distanceGrid',
+      dot = t === 'dotGrid',
+      corr = t === 'corrGrid'
+    const pairs = t === 'pairHist',
+      profile = t === 'profileLimits'
+    const solo = t === 'rowTree' || t === 'colTree'
+    const end =
+      section('Titles and text', labels) + section('Numbers', numbers) + section('Page', appearance) + reset
+    const marker =
+      both(
+        select('symbol', 'Symbol', ScienceData.markers, 'circle'),
+        num('dot', 'Point radius', 4.1, 0.25, 18, 0.1),
+      ) + check('hollow', 'Open symbols')
+    const entry = (tool) => p.series.some((k) => k.shape === tool)
+    const grid = select(
+      'grid',
+      'Grid',
+      [
+        ['major', 'Major'],
+        ['none', 'Hidden'],
+      ],
+      'major',
+    )
+    const strength = both(
+      num('treeSize', 'Tree size', 1, 0.25, 2.4, 0.05),
+      num('treeWeight', 'Line', 1.4, 0.1, 8, 0.1),
+    )
+    const branchColors = check('clusterBands', 'Show clusters', true)
+    const significance =
+      check('filterTests', 'Hide nonsignificant pairs') +
+      num('testAlpha', 'Significance threshold', 0.05, 0.000001, 1, 0.005)
+    if (solo)
+      return (
+        section(
+          'Dendrogram',
+          theme +
+            ratio +
+            num('treeWeight', 'Line width', 1.4, 0.1, 8, 0.1) +
+            check('horizontal', 'Horizontal orientation', true) +
+            check('labels', 'Leaf labels', true) +
+            check('scaleLabels', 'Linkage distances', true) +
+            branchColors +
+            grid,
+          true,
+        ) + end
+      )
+    if (pairs)
+      return (
+        section(
+          'Panels',
+          theme +
+            legend +
+            ratio +
+            num('tileGap', 'Spacing', 3, 0, 16, 0.5) +
+            marker +
+            check('showPairP', 'Show adjusted p values', true) +
+            significance,
+          true,
+        ) +
+        section('Correlations', spectrum(tools, s.heat || 'diverge', false)) +
+        section('Groups', lines) +
+        end
+      )
+    if (profile)
+      return (
+        section(
+          'Profiles',
+          theme +
+            legend +
+            ratio +
+            num('weight', 'Line width', 2.3, 0.1, 10, 0.1) +
+            check('profilePoints', 'Show points') +
+            marker +
+            grid +
+            num('gridLevels', 'Divisions', 4, 2, 16, 1) +
+            check('labels', 'Column names', true) +
+            check('scaleLabels', 'Axis limits', true),
+          true,
+        ) +
+        section('Groups', lines) +
+        end
+      )
+    return (
+      section(
+        'Matrix',
+        theme +
+          ratio +
+          (tree
+            ? (entry('rowTree') ? check('rowTree', 'Row dendrogram', true) : '') +
+              (entry('colTree') ? check('colTree', 'Column dendrogram', true) : '') +
+              strength +
+              branchColors +
+              help('Choose the number of clusters in Setup to color branches and groups.')
+            : '') +
+          (corr || distance
+            ? select(
+                'triangle',
+                'Show',
+                [
+                  ['full', 'Entire matrix'],
+                  ['upper', 'Upper triangle'],
+                  ['lower', 'Lower triangle'],
+                ],
+                'full',
+              ) +
+              select(
+                'matrixView',
+                'Display',
+                [
+                  ...(corr ? [['mixed', 'Numbers and dots']] : []),
+                  ['tiles', 'Tiles'],
+                  ['dots', 'Dots'],
+                  ['text', 'Numbers'],
+                ],
+                corr ? 'mixed' : 'tiles',
+              ) +
+              check('noDiagonal', 'Hide diagonal')
+            : '') +
+          check('squareCells', 'Square cells', distance || corr) +
+          num('tileGap', 'Cell spacing', 0.9, 0, 16, 0.1) +
+          (dot || corr || distance
+            ? both(
+                select('symbol', 'Dot shape', ScienceData.markers.slice(0, -1), 'circle'),
+                num('dotScale', 'Relative size', 1, 0.1, 1.2, 0.05),
+              ) +
+              check('hollow', 'Open symbols') +
+              grid
+            : '') +
+          check('heatValues', 'Show values') +
+          (corr
+            ? check('matrixStars', 'Significance stars') +
+              significance +
+              help(
+                'One to four stars mark p below 0.05, 0.01, 0.001 and 0.0001. Values use the correction in Setup.',
+              )
+            : '') +
+          labelsMode +
+          both(check('hideX', 'Hide columns'), check('hideY', 'Hide rows')),
+        true,
+      ) +
+      section('Color scale', spectrum(tools, s.heat || (distance ? 'viridis' : 'diverge')), true) +
+      end
+    )
+  }
   function controls(c, tools) {
+    if (['matrix', 'pairs', 'profiles'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
+      return matrix(c, tools)
     const {
       section,
       both,
@@ -141,6 +337,51 @@ const DisplayUI = (() => {
   }
   function thumbnail(key, { path, dot, a, r, z, k }) {
     const id = key.id
+    if (id === 'cluster_map' || id === 'dot_matrix' || id === 'distance_map' || id === 'correlogram') {
+      const tree = id === 'cluster_map'
+      const sw = [a, r, z, '#abc8df', '#f3ac9d']
+      const part = Array.from({ length: 16 }, (_, i) => {
+        const x = 9 + (i % 4) * 6.4,
+          y = 5 + Math.floor(i / 4) * 5.5
+        if (id === 'dot_matrix' || id === 'correlogram')
+          return dot(x, y, sw[(i * 3 + (i % 3)) % 5], ((i % 4) + (i % 3)) * 0.33 + 0.84)
+        const col = sw[(i * i + Math.floor(i / 4)) % 5]
+        return path('M' + (x - 2) + ' ' + (y - 0.5) + 'h5', col, 'none', 4.3)
+      }).join('')
+      return (tree ? path('M7 3H4V9H7M7 15H4V20H7M4 6H2V18H4', k, 'none', 1) : '') + part
+    }
+    if (id === 'scatter_matrix')
+      return (
+        path('M9 5H17V12H9ZM21 15H29V22H21Z', a, '#C5D7F2') +
+        dot(12, 21, z) +
+        dot(14, 18, z) +
+        dot(16, 16, z) +
+        path('M21 5H29V12H21Z', r, '#EE8362')
+      )
+    if (id === 'parallel_plot')
+      return (
+        path('M5 3V24M15 3V24M25 3V24M35 3V24', k, 'none', 1) +
+        path('M5 6L15 17L25 20L35 11', r) +
+        path('M5 13L15 10L25 18L35 4', a) +
+        path('M5 20L15 12L25 6L35 16', z)
+      )
+    if (id === 'biplot')
+      return (
+        path('M3 13H37M20 2V25', '#adb5d1', 'none', 1) +
+        path('M20 13L9 5M20 13L32 7M20 13L26 23', r) +
+        [
+          [9, 20],
+          [13, 13],
+          [25, 8],
+          [12, 17],
+          [16, 8],
+          [21, 16],
+          [29, 12],
+        ]
+          .map((v) => dot(v[0], v[1], a, 1.2))
+          .join('')
+      )
+
     if (id === 'polar' || id === 'radar' || id === 'rose' || id === 'polar_area') {
       const grid =
         id === 'radar'
@@ -193,5 +434,5 @@ const DisplayUI = (() => {
       )
     return ''
   }
-  return { controls, thumbnail }
+  return { controls, thumbnail, spectrum }
 })()

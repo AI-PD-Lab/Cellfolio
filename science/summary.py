@@ -303,6 +303,20 @@ def correlation(a):
         legend=False,
         domain=[-1, 1],
     )
+    probs = np.zeros_like(matrix)
+    for (i, j), q in zip(combinations(range(a.k), 2), padj):
+        probs[i, j] = probs[j, i] = q
+    yy, xx = np.indices(matrix.shape)
+    a.plot(
+        mode.title() + " correlations",
+        "",
+        "",
+        [series("Coefficient", "corrGrid", xx.ravel(), yy.ravel(), matrix.ravel(), probs.ravel())],
+        categories=names,
+        rowLabels=names,
+        legend=False,
+        domain=[-1, 1],
+    )
     a.note("Pairwise complete observations. Adjusted probabilities use the set of unique column pairs.")
     if mode == "spearman":
         a.note("Spearman p values use the asymptotic approximation, which may be inaccurate in small samples.")
@@ -314,7 +328,7 @@ def correlation(a):
     SUMMARY,
     "multivariate",
     "Use one variable per column and one observation per row.",
-    ["standardize"],
+    ["standardize", "pcHorizontal", "pcVertical", "biplotScale", "arrowLength", "namePoints"],
     2,
     80,
 )
@@ -343,11 +357,17 @@ def pca(a):
     )
     indices = [i + 1 for i, r in enumerate(a.rows) if all(not missing(z) for z in r)]
     a.table("Scores", ["Input row", *dimensions], [[j, *r] for j, r in zip(indices, score)])
+    from multiview import components, draw_biplot
+
+    cx, cy = components(a, x.shape)
+    show = a.opt("namePoints", False)
+    require(not show or len(score) <= 400, "Limit point labels to 400 observations.")
+    extra = dict(labels=[str(j) for j in indices]) if show else {}
     a.plot(
         "Principal component scores",
-        f"PC1 ({share[0] * 100:.1f}%)",
-        f"PC2 ({share[1] * 100:.1f}%)",
-        [series("Observations", "points", *score[:, :2].T)],
+        f"PC{cx + 1} ({share[cx] * 100:.1f}%)",
+        f"PC{cy + 1} ({share[cy] * 100:.1f}%)",
+        [series("Observations", "points", *score[:, [cx, cy]].T, **extra)],
         legend=False,
     )
     a.plot(
@@ -357,6 +377,7 @@ def pca(a):
         [series("Share", "line", np.arange(len(s)) + 1, 100 * share)],
         legend=False,
     )
+    draw_biplot(a, u, s, vt, cx, cy, a.names)
     a.note("Centered SVD. Loadings are the right singular vectors. Component signs are arbitrary.")
 
 

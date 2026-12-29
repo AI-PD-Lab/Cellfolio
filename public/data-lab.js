@@ -444,7 +444,9 @@ function plotAppearance(c) {
     check('showTitle', 'Show title', true) +
     txt('title', 'Title', c.title) +
     txt('subtitle', 'Subtitle', '') +
-    (!t && !special && !['pie', 'donut', 'heat'].includes(p.series[0].shape)
+    (!t &&
+    (!special || p.series[0].shape === 'dotGrid') &&
+    !['pie', 'donut', 'heat'].includes(p.series[0].shape)
       ? both(txt('x', 'X title', p.x), txt('y', 'Y title', p.y))
       : '') +
     ctl('footnote', 'Footnote', 'text', '', { maxlength: 240 }) +
@@ -546,7 +548,11 @@ function plotAppearance(c) {
   if (pie) p.series[0].points.forEach((v, i) => series.set(i, p.categories?.[i] || 'Slice ' + (i + 1)))
   else
     p.series.forEach((a) => {
-      if (!['link', 'censor'].includes(a.shape) && !series.has(a.paint)) series.set(a.paint, a.name)
+      if (
+        !['link', 'censor', 'pairR', 'pairHist', 'profileLimits'].includes(a.shape) &&
+        !series.has(a.paint)
+      )
+        series.set(a.paint, a.name)
     })
   function lineStyle(i, name) {
     const t = s.tones?.[i] || {}
@@ -866,6 +872,9 @@ function plotAppearance(c) {
             ['viridis', 'Viridis'],
             ['fire', 'Fire'],
             ['gray', 'Grayscale'],
+            ['icefire', 'Ice and fire'],
+            ['magma', 'Magma'],
+            ['cividis', 'Cividis'],
           ],
           'diverge',
         ) +
@@ -873,6 +882,7 @@ function plotAppearance(c) {
           both(picker('low', 'Low', '#255fad'), picker('high', 'High', '#c94650')) +
           check('colorKey', 'Show color scale', true) +
           check('heatValues', 'Show cell values') +
+          check('reverseRamp', 'Reverse colors') +
           ratio +
           labelsMode,
         true,
@@ -1652,6 +1662,8 @@ async function openDataLab({
       t = source()
     if (!m || !t) return ''
     const rules = {
+      cutRows: () => settings.clusterAxis !== 'columns',
+      cutCols: () => settings.clusterAxis !== 'rows',
       adjust: () =>
         (!m.controls.includes('pairSurvival') || settings.pairSurvival) &&
         settings.contrastSet !== 'none' &&

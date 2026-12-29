@@ -17,6 +17,7 @@ export const headlessPaths =
   ';\n'
 export const extensions = [
   'public/special-plots.js',
+  'public/matrix-plots.js',
   'public/science-data.js',
   'public/plot.js',
   'public/artboards.js',

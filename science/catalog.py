@@ -5,6 +5,7 @@ from core import METHODS, Analysis, require, clean, finite
 import plots  # noqa: F401
 import charts
 import displays
+import multiview
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -282,16 +283,17 @@ ALIASES = {
 
 charts.register(CONTROLS, ALIASES, select, number, check, vector)
 displays.register(CONTROLS, ALIASES, select, number, check, vector)
+multiview.register(CONTROLS, ALIASES, select, number, check, vector)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
-    "XY and trends": "xy replicates replicates_long bubble sequence_plot candles rank function vector_field",
+    "XY and trends": "xy replicates replicates_long bubble sequence_plot candles rank function vector_field parallel_plot biplot",
     "Compare groups": "dotplot meanbar bars long_groups nested_scatter before_after paired_change dumbbell",
     "Distributions": "boxplot violin beeswarm raincloud density_plot ridge hist cumulative qq",
     "Intervals and change": "intervals summary_columns error_xy quantile_band residuals_plot waterfall floating gantt butterfly tornado",
     "Parts of a whole": "pie rings waffle stack_area treemap sunburst stage_funnel ternary",
     "Circular profiles": "radar polar rose polar_area radial_bars",
-    "Matrices and maps": "heatmap volcano",
+    "Matrices and maps": "heatmap volcano cluster_map distance_map dot_matrix correlogram scatter_matrix",
 }
 for category, names in GALLERY.items():
     for key in names.split():
@@ -346,7 +348,7 @@ def sample(name):
     require(name in METHODS, "Unknown example.")
     design = METHODS[name]["design"]
     rng = np.random.default_rng(42)
-    custom = charts.sample(name, rng) or displays.sample(name, rng)
+    custom = charts.sample(name, rng) or displays.sample(name, rng) or multiview.sample(name, rng)
     if custom:
         h, rows = custom
         return clean(dict(headers=h, rows=rows))

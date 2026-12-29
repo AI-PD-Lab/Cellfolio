@@ -180,3 +180,60 @@ test('Specialty charts export to vectors with hidden series, rotated arc labels 
   assert.equal(grid.match(/<circle /g).length, 9)
   assert.throws(() => D.svg(panel(waffle, { tones: [{ hidden: true }, { hidden: true }] })), /visible/)
 })
+
+test('Clustered matrix coordinates and branch ordering are validated before drawing', () => {
+  const p = {
+    categories: ['first', 'second'],
+    rowLabels: ['A', 'B'],
+    series: [
+      series('treeGrid', [
+        [0, 0, 1, 1, 0],
+        [1, 0, 2, 1, 0],
+        [0, 1, 3, 2, 0],
+        [1, 1, 4, 2, 0],
+      ]),
+      series('rowTree', [[0, 1, 0, 0, 4, 0]]),
+    ],
+  }
+  const svg = D.svg(panel(p, { treeWeight: 2, heat: 'magma', heatValues: true }))
+  assert.doesNotMatch(svg, /NaN|undefined|Infinity/)
+  assert.match(svg, /first/)
+  assert.match(svg, /stroke-width="2"/)
+  assert.throws(
+    () => S.plot({ ...p, series: [p.series[0], series('rowTree', [[1, 8, 2, 0, 7, 0]])] }),
+    /dendrogram/,
+  )
+  assert.throws(
+    () =>
+      S.plot({
+        ...p,
+        series: [
+          series('treeGrid', [
+            [0, 0, 1, 0, 0],
+            [0, 0, 1, 0, 0],
+          ]),
+          p.series[1],
+        ],
+      }),
+    /position/,
+  )
+  assert.throws(() => S.plot({ ...p, series: [series('dotGrid', [[0, 0, 1, -1]])] }), /areas/)
+  assert.throws(() => S.plot({ ...p, series: [series('leafColor', [[0, 0]])] }), /cells/)
+})
+test('Dot keys and plotted areas use identical radii', () => {
+  const p = {
+    categories: ['Time'],
+    rowLabels: ['A', 'B'],
+    series: [
+      series('dotGrid', [
+        [0, 0, 1, 4],
+        [0, 1, 2, 1],
+      ]),
+    ],
+  }
+  const svg = D.svg(panel(p))
+  const radii = Array.from(svg.matchAll(/<circle [^>]+? r="([^"]+)"/g), (v) => +v[1])
+  assert.equal(radii.length, 5)
+  assert.equal(radii[0], radii.at(-1))
+  assert.ok(Math.abs(radii[0] - 2 * radii[1]) < 0.0011)
+})

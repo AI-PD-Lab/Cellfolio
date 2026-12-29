@@ -527,11 +527,13 @@ const ScientificDrawing = (() => {
       viridis: ['#440154', '#3B518B', '#20908C', '#60C95F', '#FDE725'],
       fire: ['#371349', '#9B2B61', '#EC6337', '#FFDA72'],
       gray: ['#FFFFFF', '#222222'],
+      ...(typeof MatrixPlots === 'undefined' ? {} : MatrixPlots.palettes),
     }
     const colors = palettes[s.heat || 'diverge'].slice()
     if (s.low) colors[0] = s.low
     if (s.high) colors[colors.length - 1] = s.high
     if (s.middle) colors[Math.floor(colors.length / 2)] = s.middle
+    if (s.reverseRamp) colors.reverse()
     const color = (t) => {
       const a = clamp(t, 0, 1) * (colors.length - 1),
         lo = Math.floor(a)
@@ -839,6 +841,21 @@ const ScientificDrawing = (() => {
     if (s.yZero) Y.push(0)
     let [xmin, xmax] = minMax(X),
       [ymin, ymax] = minMax(Y)
+    if ((s.equal ?? p.equal) && !cats.length && !p.bounds) {
+      // A nearly collinear cloud should still get a readable, isotropic frame.
+      const dx = xmax - xmin,
+        dy = ymax - ymin
+      if (dx > dy * 2.35 && s.yMin == null && s.yMax == null) {
+        const center = (ymin + ymax) * 0.5
+        ymin = center - dx / 4.7
+        ymax = center + dx / 4.7
+      }
+      if (dy > dx * 2.35 && s.xMin == null && s.xMax == null) {
+        const center = (xmin + xmax) * 0.5
+        xmin = center - dy / 4.7
+        xmax = center + dy / 4.7
+      }
+    }
     const stackLog = (s.yScale === 'log' || s.yScale === 'log2') && positive.size + negative.size
     if (stackLog) throw Error('Stacked bars use a linear value scale.')
     if (cats.length && s.xScale && s.xScale !== 'linear') throw Error('Category axes use equal spacing.')
@@ -1018,7 +1035,8 @@ const ScientificDrawing = (() => {
         along(Xpos(xa.min), Ypos(n), Xpos(xa.max), Ypos(n), mute, 1.25, 'dash')
     }
     const later = [],
-      above = []
+      above = [],
+      vectorRects = []
     const fillFor = (col, amount = 0.27) =>
       s.fill === 'outline' ? 'none' : s.fill === 'solid' ? col : mix(bg, col, amount)
     const densityWidth = groupWidth * (s.densityWidth ?? 0.76) * 0.5
@@ -1332,7 +1350,30 @@ const ScientificDrawing = (() => {
         }
         const dataLabel = s.labels === false ? '' : a.labels?.[j]
         const showValue = s.values && (!isLine || points.length < 60) && !['censor', 'box'].includes(shape)
-        if (dataLabel || showValue) {
+        if (shape === 'vectors' && (dataLabel || showValue)) {
+          const [px, py] = coord(l, m)
+          if (px < L || px > R || py < T || py > B) continue
+          const text = dataLabel || format(Math.hypot(l - x, m - y), s),
+            size = fs * 0.88
+          const tw = Math.min(estimate(text, size) + 6, 132, w * 0.73),
+            th = size * 1.35
+          const angle = Math.atan2(py - point[1], px - point[0])
+          let tx, ty
+          for (const j of [0, 1, -1, 2, -2, 3, -3, 4]) {
+            const a = angle + (j * Math.PI) / 4
+            tx = clamp(px + (tw * 0.5 + 7) * Math.cos(a), L + tw * 0.5, R - tw * 0.5)
+            ty = clamp(py + (th * 0.5 + 5) * Math.sin(a), T + th * 0.5, B - th * 0.5)
+            if (
+              !vectorRects.some(([x, y, d]) => Math.abs(x - tx) < (d + tw) * 0.5 && Math.abs(y - ty) < th)
+            )
+              break
+          }
+          if (vectorRects.length < 400) vectorRects.push([tx, ty, tw])
+          above.push(() => {
+            rect(tx - tw * 0.5, ty - th * 0.5, tw, th, bg, 'none', 0, 2)
+            label(tx, ty + size * 0.33, text, size, 'middle', ink, true, tw - 4)
+          })
+        } else if (dataLabel || showValue) {
           const z = dataLabel || format(['stack', 'floating'].includes(shape) ? m : y, s)
           const leftward = horizontal && v > R - 45
           const tx = point[0] + (horizontal ? (leftward ? -1 : 1) * (dot + 6) : 0)
