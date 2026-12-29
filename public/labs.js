@@ -176,6 +176,117 @@ const LabUI = (() => {
       if (el.dataset.fold in folds) el.open = folds[el.dataset.fold]
     node.scrollTop = y
   }
+  // This small shelf is local to this installation. Never persist search terms or worksheet values.
+  function shelf(key, ui, search, list, prefix) {
+    const store = 'cellfolio.lab.tools.1.' + key
+    const read = () => {
+      try {
+        return JSON.parse(localStorage.getItem(store)) || {}
+      } catch {
+        return {}
+      }
+    }
+    const initial = read()
+    const clean = (v) =>
+      Array.isArray(v)
+        ? [...new Set(v.filter((x) => typeof x === 'string' && /^[a-z0-9._-]{1,120}$/i.test(x)))]
+        : []
+    let pinned = new Set(clean(initial.pinned)),
+      recent = clean(initial.recent).slice(0, 14)
+    const save = () => {
+      try {
+        localStorage.setItem(store, JSON.stringify({ pinned: [...pinned], recent }))
+      } catch {}
+    }
+    function note(id) {
+      recent = [id, ...recent.filter((x) => x !== id)].slice(0, 14)
+      save()
+    }
+    function flip(id, refresh) {
+      if (pinned.has(id)) pinned.delete(id)
+      else pinned.add(id)
+      save()
+      const current = document.activeElement,
+        focus = current?.dataset?.cmd === 'star:' + id
+      const position = [...list.querySelectorAll('.lab-star')].indexOf(current)
+      refresh()
+      if (focus) {
+        const controls = [...list.querySelectorAll('.lab-star')]
+        ;(
+          controls.find((b) => b.dataset.cmd === 'star:' + id) ||
+          controls[Math.min(controls.length - 1, position)] ||
+          search
+        ).focus({ preventScroll: true })
+      }
+    }
+    function row(id, label, html) {
+      const active = pinned.has(id)
+      const title = active ? 'Remove ' + label + ' from favorites' : 'Add ' + label + ' to favorites'
+      return (
+        '<div class="lab-choice">' +
+        html +
+        button('star:' + id, 'star', '', title, 'lab-star', 'aria-pressed="' + active + '"') +
+        '</div>'
+      )
+    }
+    function items(entries, kind) {
+      if (kind === 'favorites') return entries.filter((m) => pinned.has(m.id))
+      if (kind === 'recent')
+        return entries
+          .filter((m) => recent.includes(m.id))
+          .sort((a, b) => recent.indexOf(a.id) - recent.indexOf(b.id))
+      return entries
+    }
+    const presets = [
+      ['favorites', 'Favorites'],
+      ['recent', 'Recent tools'],
+    ]
+    function empty(kind, fallback) {
+      return (
+        '<div class="lab-pad">' +
+        help(
+          kind === 'favorites'
+            ? 'Select the star beside a tool to keep it here.'
+            : kind === 'recent'
+              ? 'Tools you use will appear here.'
+              : fallback,
+        ) +
+        '</div>'
+      )
+    }
+    function keys(e, open = () => {}) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
+        if (!search.isConnected || !search.closest('#labLeft')) return false
+        e.preventDefault()
+        open()
+        ui.root.classList.remove('hide-left')
+        if (innerWidth < 890) {
+          ui.root.classList.remove('show-right')
+          ui.root.classList.add('show-left')
+        }
+        search.focus()
+        search.select()
+        return true
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return false
+      if (e.target !== search && !list.contains(e.target)) return false
+      if (!['ArrowDown', 'ArrowUp', 'Enter'].includes(e.key)) return false
+      const actions = [...list.querySelectorAll('[data-cmd^="' + prefix + ':"]:not(:disabled)')]
+      if (!actions.length) return false
+      if (e.key === 'Enter') {
+        if (e.target !== search) return false
+        e.preventDefault()
+        actions[0].click()
+        return true
+      }
+      const i = actions.indexOf(e.target.closest('.lab-choice')?.firstElementChild)
+      e.preventDefault()
+      if (e.key === 'ArrowUp' && i <= 0) search.focus()
+      else actions[Math.min(actions.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))].focus()
+      return true
+    }
+    return { note, flip, row, items, presets, empty, keys }
+  }
   function show({
     name,
     icon,
@@ -339,7 +450,17 @@ const LabUI = (() => {
           field.nextElementSibling.value = field.value
         if (field.dataset.bind) api.event(api.field, field.dataset.bind, field, name)
       })
-    on('keydown', (e) => {
+    // Rebuilding a results list may remove the focused button. Preserve dialog
+    // shortcuts until the next focus target is chosen.
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.target === document.body && api.alive() && root.open) handleKeys(e)
+      },
+      { signal: events.signal },
+    )
+    on('keydown', handleKeys)
+    function handleKeys(e) {
       e.stopPropagation()
       if (!query('#labOverlay').hidden) return
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -349,7 +470,7 @@ const LabUI = (() => {
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') e.preventDefault()
       api.keys?.(e)
-    })
+    }
     on('paste', (e) => {
       e.stopPropagation()
       if (query('#labOverlay').hidden) api.paste?.(e)
@@ -439,6 +560,7 @@ const LabUI = (() => {
   }
   const api = {
     show,
+    shelf,
     request,
     catalog,
     button,

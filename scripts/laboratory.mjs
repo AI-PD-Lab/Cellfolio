@@ -1,3 +1,5 @@
+import { ScienceData } from './common.mjs'
+
 // MCP discovery uses the same live descriptors as the editor. Compact search
 // pages plus an exact-id lookup avoid embedding hundreds of forms on each turn.
 const type = (type, description) => ({ type, description })
@@ -142,6 +144,9 @@ export const laboratoryTools = [
     {
       area: { enum: ['analysis', 'images'] },
       query: { type: 'string', maxLength: 120 },
+      category: optionalText(
+        'Exact category from the categories list. Combine with query for a narrower search.',
+      ),
       id: { type: 'string', maxLength: 120 },
       offset: index,
       limit: { type: 'integer', minimum: 1, maximum: 100 },
@@ -258,22 +263,20 @@ export async function scienceCall(service, name, args) {
           : {}),
       }
     }
-    const query = String(args.query || '')
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-    const matches = all.filter((m) =>
-      query.every((q) =>
-        [m.id, m.name, m.title, m.keywords, m.category, m.section, m.description, m.help]
-          .join(' ')
-          .toLowerCase()
-          .includes(q),
-      ),
+    const category = (m) => m.section || m.category
+    const categories = [...new Set(all.map(category))].map((name) => ({
+      name,
+      count: all.filter((m) => category(m) === name).length,
+    }))
+    const matches = ScienceData.findTools(
+      args.category ? all.filter((m) => category(m) === args.category) : all,
+      args.query || '',
     )
     const { offset = 0, limit = 40 } = args
     if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
       throw Error('Check offset and limit.')
     return {
+      categories,
       total: matches.length,
       available: all.length,
       next: offset + limit < matches.length ? offset + limit : null,

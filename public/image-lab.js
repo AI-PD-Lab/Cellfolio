@@ -77,6 +77,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     changed = false,
     adding = false,
     busy = false
+  const shelf = LabUI.shelf('image', ui, q('#ilSearch'), q('#ilCommands'), 'op')
   let category = 'featured',
     search = '',
     side = 'display',
@@ -558,18 +559,18 @@ async function openImageLab({ target = null, files = null } = {}) {
     icons()
   }
   function commandList() {
-    const words = search.toLowerCase().trim().split(/\s+/)
     const filter = (op) => {
-      if (!search && category === 'featured') return favorites.includes(op.id)
-      if (!search && groups[category] && !groups[category].includes(op.id.split('.')[0])) return false
-      return words.every((w) =>
-        [op.id, op.name, op.category, op.description, op.keywords].join(' ').toLowerCase().includes(w),
-      )
+      if (search) return true
+      if (category === 'featured') return favorites.includes(op.id)
+      return !groups[category] || groups[category].includes(op.id.split('.')[0])
     }
-    let items = inputOptions().filter(filter)
+    const items = shelf
+      .items(ScienceData.findTools(inputOptions(), search), search ? '' : category)
+      .filter(filter)
     if (category === 'featured' && !search)
       items.sort((a, b) => favorites.indexOf(a.id) - favorites.indexOf(b.id))
-    else items.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
+    else if (!search && category !== 'recent')
+      items.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
     const list = q('#ilCommands')
     const quick = ['analyze.measure', 'analyze.particles', 'analyze.plot_profile', 'analyze.histogram']
     let prior = ''
@@ -585,16 +586,23 @@ async function openImageLab({ target = null, files = null } = {}) {
                 : ['threshold', 'binary', 'process', 'filters'].includes(op.id.split('.')[0])
                   ? 'Adjust and segment'
                   : 'Arrange and process'
-          const label = group !== prior ? '<div class="lab-group">' + esc(group) + '</div>' : ''
+          const label =
+            !search && category !== 'recent' && group !== prior
+              ? '<div class="lab-group">' + esc(group) + '</div>'
+              : ''
           prior = group
           return (
             label +
-            b(
-              'op:' + op.id,
-              iconsByType[op.id.split('.')[0]] || 'sliders-horizontal',
+            shelf.row(
+              op.id,
               cleanTitle(op.name),
-              op.description || op.name,
-              trial?.op === op.id ? 'is-on' : '',
+              b(
+                'op:' + op.id,
+                iconsByType[op.id.split('.')[0]] || 'sliders-horizontal',
+                cleanTitle(op.name),
+                op.description || op.name,
+                trial?.op === op.id ? 'is-on' : '',
+              ),
             )
           )
         })
@@ -604,9 +612,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         : '') +
       (items.length
         ? ''
-        : '<div class="lab-pad">' +
-          help('No matches. Try “measure”, “threshold” or “Z project”.') +
-          '</div>')
+        : shelf.empty(search ? '' : category, 'No matches. Try “measure”, “threshold” or “Z project”.'))
     icons()
   }
 
@@ -1338,6 +1344,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       const ok = await process(next, { reveal })
       if (!ok) return
     }
+    shelf.note(op.id)
     commandList()
     if (innerWidth < 890) ui.root.classList.remove('show-right')
   }
@@ -1576,6 +1583,7 @@ async function openImageLab({ target = null, files = null } = {}) {
   }
   function toolsInput(e) {
     search = e.target.value.trim()
+    if (search) q('[data-bind=category]').value = category = 'all'
     listLimit = 80
     commandList()
     q('#ilCommands').scrollTop = 0
@@ -2172,6 +2180,14 @@ async function openImageLab({ target = null, files = null } = {}) {
     viewport.focus({ preventScroll: true })
   }
   ui.keys = (e) => {
+    if (
+      shelf.keys(e, () => {
+        left = 'tools'
+        leftTabs()
+      })
+    )
+      return
+    if (e.target.matches('button') && (e.key === 'Enter' || e.key === ' ')) return
     if (e.target.matches('input,textarea,select')) return
     if (e.key === 'Escape' && (stroke || points.length || trial || showOriginal)) {
       e.preventDefault()
@@ -2225,6 +2241,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       drawHistory()
       return
     }
+    if (action === 'star') return shelf.flip(arg, commandList)
     if (action === 'more') {
       listLimit += 100
       commandList()
@@ -2376,6 +2393,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     q('[data-bind=category]').innerHTML = options(
       [
         ['featured', 'Common tools'],
+        ...shelf.presets,
         ['all', 'All ' + meta.commands.length + ' tools'],
         ['view', 'Color and adjustment'],
         ['geometry', 'Transform and crop'],

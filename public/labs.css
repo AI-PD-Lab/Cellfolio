@@ -1597,3 +1597,49 @@
   line-height: 1.55;
   font-family: ui-monospace, monospace;
 }
+
+/* Favorite tools can be pinned independently of a project. */
+#lab #dlCategory {
+  margin-top: 7px;
+  font-size: 12px;
+}
+#lab .lab-choice {
+  position: relative;
+}
+#lab .lab-choice > button:first-child {
+  padding-right: 29px;
+}
+#lab .lab-choice > button.lab-star {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  justify-content: center;
+  width: 24px;
+  min-height: 26px;
+  padding: 3px;
+  opacity: 0;
+}
+#lab .lab-choice > button.lab-star .lucide {
+  height: 14px;
+  width: 14px;
+  stroke-width: 1.75;
+}
+#lab .lab-choice:hover > button.lab-star,
+#lab .lab-choice:focus-within > button.lab-star,
+#lab .lab-choice > button.lab-star[aria-pressed='true'] {
+  opacity: 1;
+}
+#lab .lab-choice > button.lab-star[aria-pressed='true'] .lucide {
+  fill: currentColor;
+  color: var(--purple);
+}
+#lab .lab-choice button:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: -2px;
+}
+@media (hover: none) {
+  #lab .lab-choice > button.lab-star {
+    opacity: 1;
+  }
+}

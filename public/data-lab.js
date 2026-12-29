@@ -983,6 +983,46 @@ function methodThumb(key) {
         .map(([x, y], i) => dot(x, y, i < 3 ? a : i < 5 ? k : r))
         .join(''),
   }
+  const diagonal = path('M6 22L33 4', '#b9becf', 'none', 1)
+  Object.assign(types, {
+    roc: diagonal + path('M6 22V14H9V9H13V7H21V5H33', a),
+    precision_recall: path('M6 4H13V7H18V6H23V11H28V17H32V21', z),
+    calibration:
+      diagonal +
+      path('M8 19L16 17L22 11L31 5', a) +
+      dot(8, 19, a) +
+      dot(16, 17, a) +
+      dot(22, 11, a) +
+      dot(31, 5, a),
+    confusion: types.heatmap,
+    function: path('M5 18C17 16 15 3 19 3S26 19 35 20', z),
+    survival: path('M6 4H14V9H21V12H30V16H35') + path('M6 5H11V12H17V16H25V21H34', r),
+    competing: path('M6 22H14V16H21V12H30V5H35') + path('M6 21H11V19H17V16H25V13H34', r),
+    distribution: path('M7 23V19H13V13H18V4H23V8H28V18H34V23Z', a, '#acc4ed'),
+    correlation: types.heatmap,
+    bland_altman: dots + path('M6 13H34M6 4H34M6 21H34', k, 'none', 1),
+    linear:
+      diagonal +
+      dot(9, 18, a) +
+      dot(13, 20, a) +
+      dot(18, 13, a) +
+      dot(25, 11, a) +
+      dot(27, 5, a) +
+      dot(31, 7, a),
+    nonlinear:
+      path('M5 21C24 22 17 4 35 4') +
+      dot(10, 18, a) +
+      dot(15, 21, a) +
+      dot(21, 14, a) +
+      dot(27, 8, a) +
+      dot(30, 4, a),
+    global_fit: path('M5 21C21 22 10 5 35 4') + path('M5 21C23 21 24 11 35 12', z),
+    prediction: diagonal + dots,
+  })
+  for (const name of ['constrained', 'formula_fit', 'fit_standard']) types[name] = types.nonlinear
+  types.curve_compare = types.global_fit
+  types.qq = types.linear
+  types.rmst = types.survival
   const category = {
     groups: 'chart-column',
     paired: 'git-compare',
@@ -997,7 +1037,7 @@ function methodThumb(key) {
   if (!types[key.id]) return ico(category[key.design] || 'calculator')
   return (
     '<svg class="mini" viewBox="0 0 40 27" aria-hidden="true">' +
-    (['pie', 'heatmap'].includes(key.id) ? '' : lines) +
+    (['pie', 'heatmap', 'correlation', 'confusion'].includes(key.id) ? '' : lines) +
     types[key.id] +
     '</svg>'
   )
@@ -1043,7 +1083,7 @@ async function openDataLab({
     left:
       '<div class="lab-side-head"><div id="dlModes"></div><label class="lab-search">' +
       ico('search') +
-      '<input id="dlSearch" type="search" placeholder="Find a graph or analysis…" aria-label="Search graphs and analyses"></label></div><div class="lab-list lab-scroll" id="dlMethods"></div>',
+      '<input id="dlSearch" type="search" placeholder="Search all tools…" aria-label="Search graphs and analyses" aria-controls="dlMethods"></label><select id="dlCategory" data-bind="category" aria-label="Graph and analysis categories"></select></div><div class="lab-list lab-scroll" id="dlMethods"></div>',
     center:
       '<div class="dl-nav"><div id="dlViews"></div><div class="spacer"></div><div id="dlSource" class="lab-row"></div></div>' +
       '<div id="dlSpace"><div id="dlChart" class="lab-card"><div class="lab-card-head" id="dlPlotBar"></div><div class="dl-visual" id="dlPreview"></div></div>' +
@@ -1076,6 +1116,7 @@ async function openDataLab({
     details = [],
     side = chart ? 'style' : 'setup',
     mode = 'plot',
+    category = 'all',
     search = ''
   let value = null,
     result = null,
@@ -1095,6 +1136,7 @@ async function openDataLab({
     scratch = new Set(),
     cache = new Map()
   const source = () => sheets.find((t) => t.id === currentId)
+  const shelf = LabUI.shelf('data', ui, q('#dlSearch'), q('#dlMethods'), 'method')
   const lookup = (id = key) => details.find((m) => m.id === id)
   const area = (m) =>
     m.section === 'Make a graph'
@@ -1251,55 +1293,88 @@ async function openDataLab({
     return out
   }
   function methods() {
-    q('#dlModes').innerHTML = toggle(
-      'mode:',
-      [
-        ['plot', 'Graphs'],
-        ['stats', 'Analyze'],
-        ['prepare', 'Prepare'],
-      ],
-      search ? '' : mode,
+    const list = q('#dlMethods'),
+      subset = q('#dlCategory')
+    const modes = [
+      ['plot', 'Graphs'],
+      ['stats', 'Analyze'],
+      ['prepare', 'Prepare'],
+    ]
+    const browseAll = ['favorites', 'recent'].includes(category) || search
+    q('#dlModes').innerHTML = toggle('mode:', modes, browseAll ? '' : mode)
+    const sections = [...new Set(details.map((m) => m.section))]
+    const sectionNames = sections.filter(
+      (section) => area(details.find((m) => m.section === section)) === 'stats',
     )
-    const list = q('#dlMethods')
-    const query = search.trim().toLowerCase().split(/\s+/)
-    const filtered = details.filter((m) => {
-      if (!search) return mode === area(m)
-      return query.every((word) =>
-        [m.title, m.id, m.section, m.design, m.help].join(' ').toLowerCase().includes(word),
-      )
-    })
+    const results = ScienceData.findTools(details, search)
+    const filtered = search
+      ? results
+      : shelf
+          .items(results, category)
+          .filter((m) => browseAll || (area(m) === mode && (category === 'all' || category === m.section)))
+    const count = details.filter((m) => area(m) === mode).length
+    const base = mode === 'stats' ? 'analyses' : mode === 'prepare' ? 'data tools' : 'graphs'
+    const choices = [['all', 'All ' + count + ' ' + base], ...shelf.presets]
+    const categories = sectionNames.map((name) => [
+      name,
+      name + ' (' + details.filter((m) => m.section === name).length + ')',
+    ])
+    subset.innerHTML =
+      (search
+        ? options(
+            [
+              [
+                'search',
+                results.length + ' result' + (results.length === 1 ? '' : 's') + ' across all tools',
+              ],
+            ],
+            'search',
+          )
+        : '') +
+      options(choices, search ? 'search' : category) +
+      '<optgroup label="Analyses">' +
+      options(categories, search ? 'search' : category) +
+      '</optgroup>'
+    const grouped = category !== 'recent' && !search
     const cats = [...new Set(filtered.map((m) => m.section))]
+    if (grouped) filtered.sort((a, b) => cats.indexOf(a.section) - cats.indexOf(b.section))
+    let prior = ''
     list.innerHTML =
-      cats
-        .map(
-          (cat) =>
-            (cats.length > 1 ? '<div class="lab-group">' + esc(cat) + '</div>' : '') +
-            filtered
-              .filter((m) => m.section === cat)
-              .map(
-                (m) =>
-                  '<button data-cmd="method:' +
-                  esc(m.id) +
-                  '" class="' +
-                  (key === m.id ? 'is-on' : '') +
-                  '" title="' +
-                  esc(m.help) +
-                  '">' +
-                  methodThumb(m) +
-                  '<span>' +
-                  esc(m.title) +
-                  '</span></button>',
-              )
-              .join(''),
-        )
+      filtered
+        .map((m) => {
+          const head =
+            grouped && cats.length > 1 && m.section !== prior
+              ? '<div class="lab-group">' + esc(m.section) + '</div>'
+              : ''
+          prior = m.section
+          return (
+            head +
+            shelf.row(
+              m.id,
+              m.title,
+              '<button data-cmd="method:' +
+                esc(m.id) +
+                '" class="' +
+                (key === m.id ? 'is-on' : '') +
+                '" title="' +
+                esc(m.help) +
+                '">' +
+                methodThumb(m) +
+                '<span>' +
+                esc(m.title) +
+                '</span></button>',
+            )
+          )
+        })
         .join('') ||
-      '<div class="lab-pad">' + help('No matches. Try “paired”, “curve” or “distribution”.') + '</div>'
+      shelf.empty(search ? '' : category, 'No matches. Try “paired”, “curve” or “distribution”.')
     icons()
   }
   async function choose(next) {
     const m = lookup(next)
     if (!m) return
     key = next
+    shelf.note(key)
     settings = controlsFor()
     mode = area(m)
     ordinal = 0
@@ -1952,6 +2027,16 @@ async function openDataLab({
       return
     }
     if (event !== 'change') return
+    if (bind === 'category') {
+      if (v === 'search') return
+      category = v
+      const pick = details.find((m) => m.section === v)
+      if (pick) mode = area(pick)
+      q('#dlSearch').value = search = ''
+      methods()
+      q('#dlMethods').scrollTop = 0
+      return
+    }
     if (bind === 'livePairs') {
       const pairs = all('[data-bind=livePairs]:checked').map((node) => node.value)
       if (pairs.length > 10) {
@@ -2012,6 +2097,7 @@ async function openDataLab({
     }
   }
   ui.keys = (e) => {
+    if (!frozen && shelf.keys(e)) return
     if (
       (e.metaKey || e.ctrlKey) &&
       e.key.toLowerCase() === 'z' &&
@@ -2042,8 +2128,10 @@ async function openDataLab({
     ui.event(readData, file)
   }
   q('#dlSearch').oninput = (e) => {
-    search = e.target.value
+    search = e.target.value.trim()
+    category = 'all'
     methods()
+    q('#dlMethods').scrollTop = 0
   }
   ui.action = async (cmd) => {
     const [action, arg] = cmd.split(':')
@@ -2069,7 +2157,9 @@ async function openDataLab({
       drawOutputBar()
       return
     }
+    if (action === 'star') return shelf.flip(arg, methods)
     if (action === 'mode') {
+      category = 'all'
       search = q('#dlSearch').value = ''
       mode = arg
       methods()
@@ -2189,6 +2279,8 @@ async function openDataLab({
       view = 'data'
       drawViews()
       key = 'describe'
+      category = 'all'
+      search = q('#dlSearch').value = ''
       mode = 'stats'
       settings = controlsFor()
       style = {}

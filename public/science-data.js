@@ -720,7 +720,46 @@ const ScienceData = (() => {
     })
     return { ...d, things }
   }
+  // Match the same names, settings and alternate spellings locally and over MCP.
+  function findTools(items, query = '') {
+    const normalize = (s) =>
+      String(s)
+        .normalize('NFKD')
+        .replace(/\p{M}/gu, '')
+        .toLowerCase()
+        .replace(/[-—–_.′'’/():,·]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    const token = normalize(query)
+    if (!token) return items
+    const words = token.split(' ')
+    const hits = []
+    for (const m of items) {
+      const id = normalize(m.id)
+      const title = normalize(m.title || m.name)
+      const names = [title, id, normalize(m.keywords || '')].join(' ')
+      const text =
+        names + ' ' + normalize([m.section, m.category, m.help, m.description, m.design].join(' '))
+      const match = (str, w) => (w.length < 2 ? (' ' + str + ' ').includes(' ' + w + ' ') : str.includes(w))
+      if (!words.every((w) => match(text, w))) continue
+      const rank =
+        id === token || title === token
+          ? 0
+          : title.startsWith(token)
+            ? 1
+            : title.includes(token)
+              ? 2
+              : names.includes(token)
+                ? 3
+                : words.every((w) => match(names, w))
+                  ? 4
+                  : 5
+      hits.push([rank, m])
+    }
+    return hits.sort((a, b) => a[0] - b[0]).map(([, m]) => m)
+  }
   return {
+    findTools,
     placement,
     riskPanel,
     riskCounts,

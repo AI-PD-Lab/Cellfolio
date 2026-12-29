@@ -53,6 +53,19 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     assert.ok(tools.some((t) => t.name === name))
   const catalog = await api.execute('science_catalog', { area: 'analysis', id: 'anova' })
   assert.ok(catalog.controls.posthoc.choices.some(([key]) => key === 'dunnett'))
+  const known = await api.execute('science_catalog', {
+    area: 'analysis',
+    query: 't-test',
+    category: 'Compare groups',
+  })
+  assert.ok(known.commands.some((c) => c.id === 'welch'))
+  assert.ok(known.commands.every((c) => c.category === 'Compare groups'))
+  assert.equal(
+    known.categories.reduce((n, c) => n + c.count, 0),
+    known.available,
+  )
+  const auc = await api.execute('science_catalog', { area: 'analysis', query: 'AUC' })
+  assert.ok(auc.commands.some((c) => c.id === 'roc'))
   const template = await api.execute('analysis_example', { method: 'welch' })
   const result = await request(url, 'analyze', { method: 'welch', table: template })
   assert.deepEqual(
