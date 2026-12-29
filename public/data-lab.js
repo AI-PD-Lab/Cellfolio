@@ -1973,7 +1973,11 @@ async function openDataLab({
       showOutside: () => settings.memberType !== 'lists',
       cutRows: () => settings.clusterAxis !== 'columns',
       cutCols: () => settings.clusterAxis !== 'rows',
+      fractionTest: () => settings.fractionLabels !== 'none',
+      rateTest: () => settings.fractionLabels !== 'none',
+      scorePooled: () => ['barnard', 'both'].includes(settings.unconditional),
       adjust: () =>
+        settings.fractionLabels !== 'none' &&
         (!m.controls.includes('pairSurvival') || settings.pairSurvival) &&
         settings.contrastSet !== 'none' &&
         (!m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc)),
@@ -2115,6 +2119,14 @@ async function openDataLab({
             )
           )
         }
+        if (key === 'proportions_trend' && k === 'alternative')
+          return f('option.' + k, 'Trend', v, 'select', {
+            choices: [
+              ['two-sided', 'Either direction'],
+              ['less', 'Decreasing'],
+              ['greater', 'Increasing'],
+            ],
+          })
         if (ctl.type === 'check') return f('option.' + k, ctl.label, v, 'check')
         if (ctl.type === 'number') {
           if (k === 'confidence')
