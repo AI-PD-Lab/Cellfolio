@@ -14,6 +14,7 @@ import extended_tests
 import planning
 import clustering
 import components
+import prediction
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -306,6 +307,7 @@ extended_tests.register(CONTROLS, ALIASES, select, number, check, vector)
 planning.register(CONTROLS, ALIASES, select, number, check, vector)
 clustering.register(CONTROLS, ALIASES, select, number, check, vector)
 components.register(CONTROLS, ALIASES, select, number, check, vector)
+prediction.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -392,6 +394,7 @@ def sample(name):
         or planning.sample(name, rng)
         or clustering.sample(name, rng)
         or components.sample(name, rng)
+        or prediction.sample(name, rng)
     )
     if custom:
         h, rows = custom
@@ -663,6 +666,8 @@ def analyze(body):
             require(
                 isinstance(val, str) and 1 <= len(val) <= control["maximum"], "Enter a valid worksheet formula."
             )
+        if control["type"] == "classLabel":
+            require(isinstance(val, str) and len(val) <= control["maximum"], "Choose a response class.")
         if control["type"] == "formula":
             require(isinstance(val, str) and 1 <= len(val) <= 320, "Enter a formula up to 320 characters.")
         if control["type"] == "parameters":

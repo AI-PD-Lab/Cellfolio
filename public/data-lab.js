@@ -2106,8 +2106,56 @@ async function openDataLab({
     if (!m || !t) return ''
     const controlsFromColumns = settings.normAcross === 'controls'
     const massUnit = (v) => ['mgL', 'ugml', 'ngml'].includes(v)
+    const models = [
+      settings.regressor,
+      settings.classifier,
+      settings.compareCls,
+      settings.thirdCls,
+      settings.compareReg,
+      settings.thirdReg,
+    ].filter(Boolean)
+    const hasModel = (...ids) => models.some((m) => ids.includes(m))
+    const penalized = () =>
+      hasModel('ridge', 'lasso', 'elastic', 'logistic', 'l1_logistic', 'elastic_logistic')
+    const trees = () => hasModel('tree', 'forest', 'extra', 'boost')
+    const labels = new Set()
+    if (m.controls.includes('classFocus')) {
+      for (const row of t.rows) {
+        const name = String(row[colIndices[0]] ?? '').trim()
+        if (name && name.length <= 100) labels.add(name)
+        if (labels.size > 12) break
+      }
+    }
     const rules = {
       ...DesignUI.rules(settings),
+      foldCount: () => !['set', 'assigned'].includes(settings.modelValidate),
+      forecastGap: () => settings.modelValidate === 'forecast',
+      permutationTimes: () => settings.modelInspect,
+      modelPenalty: penalized,
+      modelTune: penalized,
+      penaltyMix: () => hasModel('elastic', 'elastic_logistic'),
+      classCutoff: () => labels.size === 2,
+      treeCount: () => hasModel('forest', 'extra', 'boost'),
+      treeDepth: trees,
+      leafSize: trees,
+      boostRate: () => hasModel('boost'),
+      neighborCount: () => hasModel('neighbors'),
+      neuralWidth: () => hasModel('neural'),
+      plsCount: () => hasModel('pls'),
+      modelKernel: () => hasModel('svm'),
+      modelCost: () => hasModel('svm'),
+      svmEpsilon: () => hasModel('svm'),
+      modelSteps: () =>
+        hasModel(
+          'neural',
+          'elastic',
+          'lasso',
+          'robust',
+          'pls',
+          'logistic',
+          'l1_logistic',
+          'elastic_logistic',
+        ),
       clusterK: () => !settings.chooseK || ['fixed', 'compare'].includes(settings.chooseK),
       minK: () => settings.chooseK !== 'fixed',
       maxK: () => settings.chooseK !== 'fixed',
@@ -2241,6 +2289,44 @@ async function openDataLab({
           v = settings[k] ?? ctl.default
         const vectors = CurveUI.control(m, inputOptions(), meta, k)
         if (vectors !== null) return vectors
+        if (ctl.type === 'classLabel') {
+          const ordered = [...labels].sort()
+          const choices = [
+            ['', 'Automatic' + (ordered.length && ordered.length <= 12 ? ' · ' + ordered.at(-1) : '')],
+            ...ordered.map((t) => [t, t]),
+          ]
+          if (v && !labels.has(v)) choices.push([v, 'Unavailable · ' + v])
+          return f('option.' + k, ctl.label, v, 'select', { choices })
+        }
+        if (k === 'modelValidate') {
+          const description = {
+            folds: 'Use only for independent rows. Classes are stratified for classification.',
+            groups:
+              'Drag the subject ID onto Subject. All rows from each subject stay together in validation.',
+            assigned: 'Assign a fold in the second column. Each distinct label is held out once.',
+            set: 'In the second column mark training rows as train or 0, test rows as test or 1. Test rows never enter the final fit.',
+            forecast:
+              'Order rows by time before fitting. Each split uses past data to predict a later block.',
+          }
+          return f('option.' + k, ctl.label, v, 'select', { choices: ctl.choices }) + help(description[v])
+        }
+        if (k === 'modelFactors') {
+          const gap = ['groups', 'assigned', 'set'].includes(settings.modelValidate) ? 2 : 1
+          const terms = colIndices.slice(gap).map((i) => t.headers[i])
+          const choices = Array.from({ length: Math.min(terms.length, 24) + 1 }, (_, i) => [
+            String(i),
+            i === 0
+              ? 'All predictors are numeric'
+              : i === 1
+                ? terms[0]
+                : 'First ' + i + ' · through ' + terms[i - 1],
+          ])
+          if (v >= choices.length) choices.push([String(v), 'Choose categories…'])
+          return (
+            f('option.' + k, ctl.label, String(v), 'select', { choices }) +
+            (+v ? help('As categories · ' + terms.slice(0, +v).join(', ')) : '')
+          )
+        }
         if (ctl.type === 'sheetExpression') {
           return (
             f('option.' + k, ctl.label, v, 'textarea', {
@@ -2306,7 +2392,15 @@ async function openDataLab({
               ['greater', 'Increasing'],
             ],
           })
-        if (ctl.type === 'check') return f('option.' + k, ctl.label, v, 'check')
+        if (ctl.type === 'check')
+          return (
+            f('option.' + k, ctl.label, v, 'check') +
+            (k === 'modelTune' && v
+              ? help(
+                  'Training splits test α × 0.01, 0.1, 1, 10 and 100. Validation outcomes stay separate.',
+                )
+              : '')
+          )
         if (ctl.type === 'number') {
           if (k === 'colorFeature') {
             const skip = { name: 1, group: 1, both: 2 }[settings.projectionKeys] || 0

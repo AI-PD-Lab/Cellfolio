@@ -47,6 +47,14 @@ def register(methods):
         group="Group|Feature+",
         both="Row label|Group|Feature+",
     )
+    assign(
+        "predict_numeric predict_class compare_numeric compare_class",
+        "Response|Predictor+",
+        "modelValidate",
+        groups="Response|Subject|Predictor+",
+        assigned="Response|Fold|Predictor+",
+        set="Response|Train or test|Predictor+",
+    )
     assign("cluster_map", "Row label|Measure+")
     assign("pie", "Category|Value")
     assign("waterfall", "Category|Change")
