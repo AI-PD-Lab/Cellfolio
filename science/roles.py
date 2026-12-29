@@ -28,7 +28,12 @@ def register(methods):
     assign("weighted", "X|Y|Weight")
     assign("nonlinear constrained curve_compare formula_fit", "X|Y|SD?")
     assign("interpolate", "Known X|Standard Y|Unknown Y?")
-    assign("fit_standard", "Known X|Standard Y|Unknown Y")
+    assign(
+        "fit_standard",
+        "Known X|Standard Y|Unknown Y+",
+        "calibrationMode",
+        by_name="Known X|Standard Y|Sample|Unknown Y+",
+    )
     assign("fit_groups formula_groups", "X|Y|Factor+", "fitSD", **{"true": "X|Y|SD|Factor+"})
     assign("global_fit", "Shared X|Response+")
     assign("combo", "Category|Bars|Line")

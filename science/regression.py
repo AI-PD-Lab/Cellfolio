@@ -5,6 +5,9 @@ from scipy import stats, optimize, interpolate, special
 from curve_library import MODELS, extra_equation
 from core import method, require, interval, ci_header, series, finite, missing
 
+from model_checks import covariance, linear_checks
+
+LINEAR = ["linearErrors", "linearLags", "fitChecks"]
 REG = "Regression & curves"
 XY = "X followed by Y, one complete pair per row."
 MULTI = "Numeric predictors first. The last column is the outcome."
@@ -32,21 +35,28 @@ def report_model(a, result, names, ratio=False):
     )
 
 
-@method("linear", "Linear regression", REG, "xy", XY, ["confidence", "intercept", "band"], 2, 2)
+@method("linear", "Linear regression", REG, "xy", XY, ["confidence", "intercept", "band", *LINEAR], 2, 2)
 @method(
     "weighted",
     "Weighted linear regression",
     REG,
     "weighted",
     "X, Y, and a positive relative weight for each pair.",
-    ["confidence", "intercept", "band"],
+    ["confidence", "intercept", "band", "predictionWeight", *LINEAR],
     3,
     3,
 )
 @method(
-    "multiple", "Multiple linear regression", REG, "multivariate", MULTI, ["confidence", "intercept"], 2, 40
+    "multiple",
+    "Multiple linear regression",
+    REG,
+    "multivariate",
+    MULTI,
+    ["confidence", "intercept", *LINEAR],
+    2,
+    40,
 )
-@method("polynomial", "Polynomial regression", REG, "xy", XY, ["degree", "confidence", "band"], 2, 2)
+@method("polynomial", "Polynomial regression", REG, "xy", XY, ["degree", "confidence", "band", *LINEAR], 2, 2)
 @method(
     "logistic",
     "Logistic regression",
@@ -121,6 +131,7 @@ def linear(a):
         a.note("Huber M-estimation with tuning constant 1.345, MAD scale and H1 covariance.")
     else:
         r = (sm.WLS(y, X, weights=w) if w is not None else sm.OLS(y, X)).fit()
+        r = covariance(a, r)
         a.table(
             "Fit diagnostics",
             [
@@ -173,7 +184,12 @@ def linear(a):
         pred = r.predict(xx)
         lines = [series("Observations", "points", x, y, paint=0)]
         if not robust and a.opt("band", "confidence") != "none":
-            frame = r.get_prediction(xx).summary_frame(alpha=a.alpha)
+            if w is not None and a.opt("band", "confidence") == "prediction":
+                weight = a.number("predictionWeight", 1, 1e-10, 1e10)
+                frame = r.get_prediction(xx, weights=np.full(len(grid), weight)).summary_frame(alpha=a.alpha)
+                a.note(f"The prediction band assumes a new observation with relative weight {weight:g}.")
+            else:
+                frame = r.get_prediction(xx).summary_frame(alpha=a.alpha)
             prediction = a.opt("band", "confidence") == "prediction" and not logit
             k = "obs" if prediction else "mean"
             lo, hi = frame[k + "_ci_lower"], frame[k + "_ci_upper"]
@@ -204,6 +220,9 @@ def linear(a):
         ],
         legend=False,
     )
+
+    if not logit and not robust:
+        linear_checks(a, features, X, y, predictions, w, label)
 
 
 @method(

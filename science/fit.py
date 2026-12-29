@@ -12,6 +12,7 @@ from scipy import stats, optimize
 from core import method, require, missing, finite, ci_header, series
 from regression import REG, EQUATIONS, equation, vector
 from curve_library import expression
+from model_checks import curve_checks
 
 
 @dataclass
@@ -529,9 +530,11 @@ def report(a, p):
         legend=1 < len(p.data) <= 9,
     )
 
+    curve_checks(a, p)
+
 
 PARAMS = ["initial", "lower", "upper", "fixed"]
-SETTINGS = ["curveWeights", "curveLoss", "lossScale", "confidence", "band", "profile", "showData"]
+SETTINGS = ["curveWeights", "curveLoss", "lossScale", "confidence", "band", "profile", "showData", "fitChecks"]
 DATA = "X then Y. Optional third column gives measurement SD for inverse-variance fitting. Leave blank entries in the fixed values to fit those parameters."
 
 
@@ -730,10 +733,20 @@ def compare_models(a):
     "Nonlinear standard curve",
     REG,
     "fit_standard",
-    "Known X, standard Y, then unknown Y. Unknown readings may have their own rows. Inverse values are restricted to the observed X range.",
-    ["equation", *PARAMS, "curveWeights", "confidence", "showData"],
+    "Known X and standard Y, then unknown readings. To pool by sample ID put the name in column 3 and readings in the remaining columns. Estimates stay within the observed X range.",
+    [
+        "equation",
+        "calibrationMode",
+        "inverseBand",
+        "unknownScale",
+        *PARAMS,
+        "curveWeights",
+        "confidence",
+        "showData",
+        "fitChecks",
+    ],
     3,
-    3,
+    60,
 )
 def standard(a):
     data = traces(a, calibration=True)
@@ -748,27 +761,9 @@ def standard(a):
         np.isfinite(values).all() and (np.all(diff > 0) or np.all(diff < 0)),
         "Use a strictly monotone fitted curve across the observed range.",
     )
-    results = []
-    points = []
-    for i, row in enumerate(a.rows):
-        if missing(row[2]):
-            continue
-        obs = finite(row[2], "Unknown measurement")
-        if np.min(values) <= obs <= np.max(values):
-            x = optimize.brentq(lambda x: float(p.fn(np.array([x]), *p.params[0])[0]) - obs, low, high)
-            results.append([i + 1, obs, x, "In range"])
-            points.append([x, obs])
-        else:
-            results.append([i + 1, obs, None, "Outside standards"])
-    require(results, "Supply unknown readings in the third column.")
-    a.table("Interpolated values", ["Row", a.names[2], "Estimated X", "Status"], results)
-    a.out["tables"].insert(0, a.out["tables"].pop())
-    if points:
-        xx, yy = zip(*points)
-        a.out["plots"][0]["series"].append(series("Unknowns", "points", xx, yy, paint=2))
-    a.note(
-        "Calibration uses the inverse of the fitted mean response. These estimates do not account for error in an unknown measurement."
-    )
+    from calibration import invert
+
+    invert(a, p, xs, values)
 
 
 @method(

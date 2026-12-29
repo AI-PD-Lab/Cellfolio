@@ -2290,6 +2290,9 @@ async function openDataLab({
         !m.controls.includes('groupGraph') ||
         ['dotplot', 'meanbar', 'beeswarm'].includes(settings.groupGraph),
       lossScale: () => settings.curveLoss !== 'linear',
+      fitChecks: () => !settings.curveLoss || settings.curveLoss === 'linear',
+      linearLags: () => settings.linearErrors === 'HAC',
+      predictionWeight: () => settings.linearErrors === 'standard' && settings.band === 'prediction',
       curveCompare: () => settings.curveLoss === 'linear' && settings.fitShare !== false,
       profile: () => settings.curveLoss === 'linear',
       band: () => !settings.curveLoss || settings.curveLoss === 'linear',
@@ -2484,8 +2487,8 @@ async function openDataLab({
             if (v > choices.length) choices.push([String(v), 'Choose a feature…'])
             return f('option.' + k, ctl.label, String(v), 'select', { choices })
           }
-          if (k === 'confidence')
-            return f('option.confidence', 'Confidence level', +(100 * v).toPrecision(8), 'number', {
+          if (k === 'confidence' || k === 'loaCoverage')
+            return f('option.' + k, ctl.label, +(100 * v).toPrecision(8), 'number', {
               min: 50,
               max: 99.999,
               unit: '%',
@@ -2503,7 +2506,11 @@ async function openDataLab({
           )
           return f('option.' + k, ctl.label, v, 'select', { choices })
         }
-        const choices = m.choices?.[k] ? ctl.choices.filter(([c]) => m.choices[k].includes(c)) : ctl.choices
+        let choices = m.choices?.[k] ? ctl.choices.filter(([c]) => m.choices[k].includes(c)) : ctl.choices
+        if (k === 'band' && m.controls.includes('linearErrors') && settings.linearErrors !== 'standard')
+          choices = choices.filter(([id]) => id !== 'prediction')
+        if (k === 'inverseBand' && settings.curveWeights !== 'equal')
+          choices = choices.filter(([id]) => id !== 'prediction')
         const extra = ['equation', 'secondModel'].includes(k)
           ? '<div class="lab-hint">' +
             esc(meta.equations[v]) +
@@ -3095,14 +3102,19 @@ async function openDataLab({
       const k = bind.slice(7)
       if (el.type === 'number' && (!el.value || !el.validity.valid)) {
         el.reportValidity()
-        el.value = k === 'confidence' ? settings[k] * 100 : settings[k]
+        el.value = k === 'confidence' || k === 'loaCoverage' ? settings[k] * 100 : settings[k]
         return
       }
       if (k === 'mapX' || k === 'mapY') {
         const other = k === 'mapX' ? 'mapY' : 'mapX'
         if (+settings[other] === +v) settings[other] = +settings[k]
       }
-      settings[k] = k === 'confidence' ? v / 100 : meta.controls[k]?.type === 'number' ? Number(v) : v
+      settings[k] =
+        k === 'confidence' || k === 'loaCoverage'
+          ? v / 100
+          : meta.controls[k]?.type === 'number'
+            ? Number(v)
+            : v
       if (lookup().roleControl === k) {
         colIndices = VariableUI.fit(lookup(), settings, colIndices)
         const required = VariableUI.slots(lookup(), settings, colIndices, source().headers.length).filter(
@@ -3119,7 +3131,12 @@ async function openDataLab({
         settings.profile = false
         settings.absolute = false
       }
-      if (k === 'curveWeights' && v !== 'equal') settings.absolute = false
+      if (k === 'linearErrors' && v !== 'standard' && settings.band === 'prediction')
+        settings.band = 'confidence'
+      if (k === 'curveWeights' && v !== 'equal') {
+        settings.absolute = false
+        if (settings.inverseBand === 'prediction') settings.inverseBand = 'mean'
+      }
       if (
         ['distanceKind', 'mantelOther'].includes(k) &&
         ['braycurtis', 'jaccard', 'hellinger'].includes(v) &&
@@ -3127,7 +3144,12 @@ async function openDataLab({
       )
         settings.matrixScale = 'raw'
       changed = true
-      if (el.tagName === 'SELECT' || el.type === 'checkbox' || k === 'seriesReserve') drawInspector()
+      if (
+        el.tagName === 'SELECT' ||
+        el.type === 'checkbox' ||
+        ['seriesReserve', 'rankPermute', 'agreementBoot'].includes(k)
+      )
+        drawInspector()
       schedule()
     } else if (bind.startsWith('col.')) {
       const i = +bind.slice(4)

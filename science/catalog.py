@@ -24,6 +24,7 @@ import probability
 import multivariate
 import lifetime
 import agreement
+import model_checks
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -333,6 +334,7 @@ probability.register(CONTROLS, ALIASES, select, number, check, vector)
 multivariate.register(CONTROLS, ALIASES, select, number, check, vector)
 lifetime.register(CONTROLS, ALIASES, select, number, check, vector)
 agreement.register(CONTROLS, ALIASES, select, number, check, vector)
+model_checks.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
