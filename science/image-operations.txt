@@ -225,6 +225,8 @@ overlay.scale_bar
 overlay.text
 overlay.time_stamp
 overlay.to_roi_manager
+pixels.channel
+pixels.formula
 process.calculator
 process.clahe
 process.enhance_contrast

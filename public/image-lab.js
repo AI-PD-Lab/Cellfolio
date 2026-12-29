@@ -652,8 +652,8 @@ async function openImageLab({ target = null, files = null } = {}) {
   ]
   const groups = {
     view: ['adjust', 'color', 'type'],
-    filter: ['filters', 'process', 'noise', 'math'],
-    measure: ['analyze', 'morpho', 'mesh'],
+    filter: ['filters', 'process', 'noise', 'math', 'pixels'],
+    measure: ['analyze', 'morpho', 'mesh', 'volume'],
     regions: ['selection', 'overlay', 'edit', 'regions'],
     mask: ['threshold', 'binary', 'segment', 'segment3d'],
     series: ['stacks', 'tracking', 'timelapse', 'registration'],
@@ -664,6 +664,8 @@ async function openImageLab({ target = null, files = null } = {}) {
     filters: 'sliders-horizontal',
     fiji: 'microscope',
     math: 'calculator',
+    pixels: 'square-function',
+    volume: 'box',
     adjust: 'sun-medium',
     binary: 'contrast',
     noise: 'grid-3x3',
@@ -1341,6 +1343,38 @@ async function openImageLab({ target = null, files = null } = {}) {
       '</div>'
     return body + section('Saved regions · ' + result.regionCount, manager, true, 'regionManager')
   }
+  function pixelFormulaTools(op) {
+    const guide = op.formulaGuide
+    return (
+      '<label class="lab-field"><span>Start with a formula</span><select data-bind="pixelExample" aria-label="Pixel formula preset">' +
+      options(
+        [['', 'Choose a preset…'], ...Object.entries(guide.examples).map(([name, value]) => [value, name])],
+        trial.params.formula || '',
+      ) +
+      '</select></label>'
+    )
+  }
+  function formulaGuide() {
+    const guide = command().formulaGuide
+    const entries = (list) =>
+      Object.entries(list)
+        .map(
+          ([name, detail]) =>
+            '<tr><th><code>' + esc(name) + '</code></th><td>' + esc(detail) + '</td></tr>',
+        )
+        .join('')
+    const html =
+      '<div class="il-pixel-guide">' +
+      help(guide.help) +
+      '<h4>Variables</h4><table>' +
+      entries(guide.variables) +
+      '</table><h4>Functions</h4><table>' +
+      entries(guide.functions) +
+      '</table>' +
+      help(guide.math.join(' · ')) +
+      '</div>'
+    ui.overlay('Pixel formulas', html, 'Done')
+  }
   function paramsPanel() {
     const op = command()
     if (!op)
@@ -1377,6 +1411,14 @@ async function openImageLab({ target = null, files = null } = {}) {
       } else if (p.type === 'text') type = 'textarea'
       else if (p.type === 'color' || (p.type === 'string' && /^#[a-fA-F0-9]{6}$/.test(val))) type = 'color'
       const el = f(k, p.label, val ?? '', type, extra)
+      if (op.formulaGuide && p.name === 'formula')
+        return (
+          pixelFormulaTools(op) +
+          el +
+          '<div class="lab-row il-pixel-help"><span class="lab-quiet">v · intensity &nbsp; x, y · pixel</span><div class="spacer"></div>' +
+          b('pixelGuide', 'book-open', 'Guide', 'Pixel variables and functions', 'lab-link') +
+          '</div>'
+        )
       return (
         el +
         (p.help && p.help.length < 124 && type !== 'check'
@@ -2000,6 +2042,15 @@ async function openImageLab({ target = null, files = null } = {}) {
       listLimit = 80
       commandList()
       q('#ilCommands').scrollTop = 0
+      return
+    }
+    if (where === 'pixelExample' && value && trial) {
+      const input = q('[data-bind="arg.formula"]')
+      input.value = value
+      trial.params.formula = value
+      trialApplied = false
+      if (autoPreview) preview()
+      else message('Preview the formula before applying.')
       return
     }
     if (where === 'autoPreview') {
@@ -2828,6 +2879,7 @@ async function openImageLab({ target = null, files = null } = {}) {
               : 'Unlink · ' + linkedResults.length
         },
       )
+    if (action === 'pixelGuide') return formulaGuide()
     if (action === 'volume') return view3D()
     if (action === 'play' || action === 'panels') return seriesPreview(arg)
     if (action === 'exchange') {

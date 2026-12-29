@@ -110,6 +110,21 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     assert.ok(result.history[1].version)
     assert.equal(result.tables[0].rows.length, 2)
   } else assert.equal(native.isError, true)
+  const calculation = await api.execute('science_catalog', { area: 'images', id: 'pixels.formula' })
+  assert.ok(calculation.command.formulaGuide.examples['Horizontal derivative'])
+  const diff = await api.execute('process_image', {
+    sources: [{ sample: 'stack' }],
+    recipe: { steps: [{ op: 'pixels.channel', params: { formula: 'channel(1)-channel(2)' } }] },
+    probe: [[5, 3]],
+    returnPreview: false,
+  })
+  const raw = await api.execute('process_image', {
+    sources: [{ sample: 'stack' }],
+    probe: [[5, 3]],
+    returnPreview: false,
+  })
+  assert.equal(diff.pixels[0][2], raw.pixels[0][2] - raw.pixels[0][3])
+  assert.equal(diff.images[1].shape.z, 9)
   const palette = {
     name: 'Dawn',
     colors: ['#000000', '#ff4400', '#ffffff'],

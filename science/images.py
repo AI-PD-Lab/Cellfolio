@@ -52,7 +52,7 @@ SAFE_FIELDS = {
     "name",
     "seed",
 }
-LOCAL = ("pixel_ops", "volume_mesh", "fiji_ops")
+LOCAL = ("pixel_ops", "pixel_formula", "volume_mesh", "fiji_ops")
 SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
 WORK = None
 
@@ -71,6 +71,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import pixel_formula  # noqa: F401
         import volume_mesh  # noqa: F401
         import fiji_ops  # noqa: F401
         from lumen.core.registry import REGISTRY
@@ -142,6 +143,11 @@ def image_catalog():
         commands[-1]["source"] = "Cellfolio" if op.func.__module__ in LOCAL else "Lumen"
         if d["id"] in fiji_ops.ADAPTERS:
             commands[-1].update(fiji_ops.describe(d["id"]))
+        if d["id"] in ("pixels.formula", "pixels.channel"):
+            import pixel_formula
+
+            commands[-1]["formulaGuide"] = pixel_formula.PRESETS
+            commands[-1]["scope_param"] = d["id"] == "pixels.formula"
         if d["id"] in SEEDED:
             commands[-1]["seeded"] = True
     return clean(
@@ -640,6 +646,15 @@ def run_step(session, step, index, ops, output, active_roi):
             result = fiji_ops.scoped(session, key, params, scope, roi)
             item["version"] = result.get("message", "").split(" · ")[0].removeprefix("ImageJ ")
             return result
+        if key == "pixels.formula":
+            # Lumen's plane operations preserve dtype and its whole-image
+            # operations reset scope. This float calculation needs both.
+            from lumen.core.registry import OpContext
+
+            ctx = OpContext(session, image=img, roi=roi, scope=scope)
+            response = op.func(ctx, **op.coerce_params(params))
+            img.replace_data(response.data)
+            return {"op": key, "message": response.message}
         return session.run_op(key, params, scope=scope, roi=roi, record=False)
 
     if key in SEEDED:

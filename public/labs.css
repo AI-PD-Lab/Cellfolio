@@ -2971,3 +2971,37 @@
     min-height: 30px;
   }
 }
+
+#lab [data-bind='arg.formula'] {
+  height: 102px;
+  resize: vertical;
+  font:
+    12px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+}
+#lab .il-pixel-help {
+  margin: -8px 0 9px;
+}
+#lab .lab-pop:has(.il-pixel-guide) {
+  width: min(640px, 92vw);
+  max-height: calc(95vh - 45px);
+}
+#lab .il-pixel-guide table {
+  width: 100%;
+  margin: 7px 0 14px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+#lab .il-pixel-guide td,
+#lab .il-pixel-guide th {
+  border-bottom: 1px solid var(--rule);
+  padding: 7px;
+  text-align: left;
+}
+#lab .il-pixel-guide th {
+  color: #5d41ce;
+  width: 40%;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
