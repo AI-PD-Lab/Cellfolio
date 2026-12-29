@@ -39,6 +39,14 @@ def register(methods):
         "firstAsName",
         **{"true": "Row label|Feature+"},
     )
+    assign(
+        "parallel_analysis factor_analysis ica nmf pcoa mds tsne umap isomap diffusion kernel_pca",
+        "Feature+",
+        "projectionKeys",
+        name="Row label|Feature+",
+        group="Group|Feature+",
+        both="Row label|Group|Feature+",
+    )
     assign("cluster_map", "Row label|Measure+")
     assign("pie", "Category|Value")
     assign("waterfall", "Category|Change")
