@@ -1657,3 +1657,124 @@
 #lab #ilToolBar button {
   flex-shrink: 0;
 }
+
+#lab .lab-pop:has(.il-sequence) {
+  width: min(980px, 92vw);
+  max-height: calc(95vh - 45px);
+}
+#lab .il-sequence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(258px, 38%);
+  gap: 19px;
+  min-height: 300px;
+}
+#lab .il-sequence-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+#lab .il-sequence-screen {
+  position: relative;
+  background: #e9eaf2;
+  border-radius: 11px;
+  overflow: hidden;
+  flex: 1;
+  min-height: 290px;
+  max-height: 54vh;
+  display: grid;
+  place-items: center;
+}
+#lab .il-sequence-screen img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#lab .il-sequence-screen span {
+  position: relative;
+  border-radius: 7px;
+  padding: 7px 12px;
+  background: white;
+  color: #4e5373;
+  box-shadow: 0 2px 6px #29284623;
+}
+#lab .il-sequence-transport input {
+  flex: 1;
+  accent-color: var(--purple);
+}
+#lab .il-sequence-transport output {
+  font-variant-numeric: tabular-nums;
+  min-width: 59px;
+  text-align: right;
+}
+#lab .il-sequence-transport button {
+  background: var(--soft);
+  color: var(--purple);
+}
+#lab .il-sequence-info {
+  font-size: 12px;
+  color: var(--subtle);
+  text-align: center;
+  min-height: 18px;
+}
+#lab .il-sequence-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#lab .il-sequence-top .lab-switch {
+  flex-shrink: 0;
+}
+#lab .il-sequence-top .lab-switch button {
+  font-size: 11.5px;
+  padding: 4px 6px;
+}
+#lab .il-sequence-top .lab-switch svg {
+  display: none;
+}
+#lab .il-sequence-top .spacer {
+  display: none;
+}
+#lab .il-sequence-top select {
+  flex: 1;
+  padding: 6px;
+  min-width: 0;
+}
+#lab .il-sequence-range {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#lab .il-sequence-settings .lab-pair {
+  align-items: center;
+}
+#lab .il-sequence-settings details {
+  font-size: 12px;
+}
+#lab .il-sequence-settings summary {
+  color: var(--purple);
+  font-weight: 550;
+  cursor: pointer;
+}
+#lab .il-sequence-settings details > div {
+  display: grid;
+  gap: 9px;
+  padding-top: 10px;
+}
+#lab .il-sequence-download {
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+#lab .il-sequence-download select {
+  width: auto;
+  max-width: 100%;
+}
+@media (max-width: 740px) {
+  #lab .il-sequence {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #lab .il-sequence-screen {
+    min-height: 220px;
+  }
+}

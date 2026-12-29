@@ -183,9 +183,10 @@ async function openImageLab({ target = null, files = null } = {}) {
       next.steps[editing] = clone(trial)
       return next
     }
-    const { steps, overlays, cutout, ...before } = recipe
+    const { steps, overlays, cutout, presentation, ...before } = recipe
     const next = { steps: [...steps, { ...before, ...clone(trial) }] }
     if (overlays != null) next.overlays = overlays
+    if (presentation) next.presentation = presentation
     if (cutout && trial.op !== 'image.crop') next.cutout = cutout
     return next
   }
@@ -570,6 +571,7 @@ async function openImageLab({ target = null, files = null } = {}) {
           '<div class="lab-row"><strong>' +
           title +
           '</strong>' +
+          b('play:' + i, 'play', '', 'Play ' + title) +
           b('prev:' + i, 'chevron-left', '', 'Previous ' + title) +
           '<input type="range" min="1" max="' +
           im.shape[i] +
@@ -803,8 +805,49 @@ async function openImageLab({ target = null, files = null } = {}) {
         : '')
     icons()
   }
+  function seriesPreview(axis) {
+    if (!baseResult || busy || trial || showOriginal)
+      throw Error('Apply tools and return to the processed view first.')
+    sequenceDialog(ui, {
+      image: stored(),
+      recipe,
+      axis,
+      player: !!axis,
+      name: name(),
+      run: (options, signal) => runtimeImage(recipe, { thresholdPreview: false, ...options }, signal),
+      apply: async (settings, frame) => {
+        const ok = await adjust((s) => {
+          if (settings && frame === undefined) s.presentation = settings
+          else {
+            delete s.presentation
+            if (settings) {
+              s.position = { ...s.position, [settings.axis]: frame }
+              if (settings.axis === 'c')
+                s.display = { ...s.display, mode: settings.mono ? 'grayscale' : 'single' }
+            }
+          }
+        }, side)
+        if (ok && settings && frame === undefined)
+          message('Panel grid ready. Edit single planes here or open Panels to see the layout.')
+        return ok
+      },
+    })
+  }
   function views() {
+    const canPlay = stored()?.shape && ['t', 'c', 'z'].some((k) => stored().shape[k] > 1)
+
+    ui.acceptEl.querySelector('span').textContent =
+      (target ? 'Update ' : 'Add ') + (recipe.presentation ? 'grid' : 'image')
     q('#ilOutputs').innerHTML =
+      (canPlay && !showOriginal && !trial
+        ? b(
+            'panels',
+            'layout-grid',
+            recipe.presentation ? 'Edit grid' : 'Panels',
+            'Create channel panels or play image sequences',
+            recipe.presentation ? 'is-on' : 'border',
+          )
+        : '') +
       (sources.some((s) => s.sample)
         ? '<span class="lab-tag il-example" title="Synthetic example. Choose Open to use your own files.">Example</span>'
         : '') +
@@ -1332,7 +1375,19 @@ async function openImageLab({ target = null, files = null } = {}) {
     historyButtons()
   }
 
+  function resetGridIfNeeded() {
+    const layout = recipe.presentation
+    if (!layout) return
+    const dims = stored().shape,
+      n = dims[layout.axis]
+    if (!n || n < 2 || (layout.first || 0) >= n || layout.last >= n || (layout.width || 0) > dims.x) {
+      delete recipe.presentation
+      baseResult.gridReset = true
+    }
+  }
   function summary(data) {
+    if (data.gridReset)
+      return 'The new image size or plane range no longer fits the grid. Open Panels to rebuild it.'
     const im = active(data)
     if (data.threshold)
       return (
@@ -1382,6 +1437,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         if (opts.memorize !== false) snapshot()
         baseResult = answer
         recipe = next
+        resetGridIfNeeded()
         if (!opts.preserveTool) closeTrial()
         else trialApplied = false
         if (opts.side) side = opts.side
@@ -1477,6 +1533,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       snapshot()
       baseResult = result
       recipe = next
+      resetGridIfNeeded()
       closeTrial()
       if (reveal !== 'image' && result.tables.length) {
         tableIndex = primaryTable(result)
@@ -1844,7 +1901,8 @@ async function openImageLab({ target = null, files = null } = {}) {
     if (where === 'image')
       return adjust(
         (s) => {
-          for (const k of ['display', 'calibration', 'position', 'regionIndex', 'cutout']) delete s[k]
+          for (const k of ['display', 'calibration', 'position', 'regionIndex', 'cutout', 'presentation'])
+            delete s[k]
           s.image = +value
           s.roi = null
         },
@@ -2111,7 +2169,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       })
       if (!ready() || index !== expected || sources !== source)
         throw Error('The image changed. Check the preview and try again.')
-      const { x: w, y: h } = active(data).shape
+      const [w, h] = data.sequence?.size || [active(data).shape.x, active(data).shape.y]
       const attrs = {
         src: data.preview,
         iconName: name(),
@@ -2122,7 +2180,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         object = { ...target }
         for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
         const shape = (result.sources[0] || active(result)).shape
-        if (w / h !== shape.x / shape.y) {
+        if (w / h !== shape.x / shape.y || target?.imageLab?.recipe?.presentation) {
           const fit = Math.min(object.w / w, object.h / h)
           object.x += (object.w - w * fit) / 2
           object.y += (object.h - h * fit) / 2
@@ -2291,7 +2349,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       'Export image',
       f('exportFormat', 'File type', 'png', 'select', {
         choices: [
-          ['png', 'PNG · current view'],
+          ['png', recipe.presentation ? 'PNG · panel grid' : 'PNG · current view'],
           ['tiff', 'OME-TIFF · complete image'],
           ...regionFormats(),
           ['recipe', 'Recipe · processing steps'],
@@ -2564,6 +2622,7 @@ async function openImageLab({ target = null, files = null } = {}) {
               : 'Unlink · ' + linkedResults.length
         },
       )
+    if (action === 'play' || action === 'panels') return seriesPreview(arg)
     if (action === 'downloads') return downloads()
     if (action === 'stepInput') return loadStepInput(trial)
     if (action === 'editStep') return choose(recipe.steps[+arg].op, +arg)

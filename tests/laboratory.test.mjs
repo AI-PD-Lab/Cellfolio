@@ -83,6 +83,19 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(JSON.parse(r.content[0].text).regionCount, 30)
   assert.equal(r.content[1].mimeType, 'image/png')
   assert.equal(Buffer.from(r.content[1].data, 'base64').toString('ascii', 1, 4), 'PNG')
+  const panel = await talk('process_image', {
+    sources: [{ sample: 'stack' }],
+    sequence: { axis: 'c', width: 200 },
+    export: 'sheet',
+  })
+  assert.equal(panel.content[1]?.type, 'image')
+  assert.equal(JSON.parse(panel.content[0].text).sequence.columns, 3)
+  const frames = await talk('process_image', {
+    sources: [{ sample: 'stack' }],
+    sequence: { axis: 'z', width: 100 },
+    export: 'frames',
+  })
+  assert.equal(frames.content[1]?.resource?.mimeType, 'application/zip')
   const region = { type: 'line', name: 'Probe', x1: 12, y1: 90, x2: 49, y2: 5, width: 3 }
   const rois = await talk('process_image', {
     sources: [{ sample: 'spots' }],

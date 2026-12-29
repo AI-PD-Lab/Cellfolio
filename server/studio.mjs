@@ -296,6 +296,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           probe: image.probe,
           maxSide: image.maxSide,
           export: image.export,
+          sequence: image.sequence,
           thresholdPreview: bool,
           includeRegions: bool,
           returnPreview: bool,
@@ -692,7 +693,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     const recipe = structuredClone(a.recipe ?? (!a.sources ? previous?.recipe : undefined) ?? { steps: [] })
     recipe.steps ||= []
     if (a.append?.length) {
-      const { steps, overlays, cutout, ...before } = recipe
+      const { steps, overlays, cutout, presentation, ...before } = recipe
       const [first, ...rest] = a.append
       for (const k of Object.keys(before)) delete recipe[k]
       recipe.steps = steps.concat([{ ...before, ...first }], rest)
@@ -712,6 +713,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         includeRegions,
         returnPreview,
         thresholdPreview,
+        sequence: a.sequence,
         export: a.export ?? 'preview',
       })
     }
@@ -725,8 +727,8 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       includeRegions: false,
     })
     const active = result.images[result.image],
-      w = active.shape.x,
-      h = active.shape.y
+      w = result.sequence?.size?.[0] ?? active.shape.x,
+      h = result.sequence?.size?.[1] ?? active.shape.y
     const keep = a.keepSource !== false,
       link = keep && a.link !== false
     const attrs = {
@@ -740,7 +742,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       check(!a.box?.id || a.box.id === target.id, 'Keep the current ID or create a copy.')
       const { trace, vector, pdbCode, imageLab, ...base } = target
       const source = result.sources[0].shape
-      if (source.x / source.y !== w / h) {
+      if (source.x / source.y !== w / h || target.imageLab?.recipe?.presentation) {
         const ratio = Math.min(base.w / w, base.h / h)
         base.x += (base.w - w * ratio) / 2
         base.y += (base.h - h * ratio) / 2

@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image
 
 from core import clean, finite, integer, require, series
+import sequence
 from regions import attributes, mask_data, export_regions, record
 from image_files import (
     decode,
@@ -669,6 +670,7 @@ def image_job(body):
             "maxSide",
             "export",
             "thresholdPreview",
+            "sequence",
             "probe",
             "returnPreview",
             "includeRegions",
@@ -698,6 +700,7 @@ def image_job(body):
             "rois",
             "regionIndex",
             "cutout",
+            "presentation",
             "overlays",
         },
     )
@@ -761,9 +764,22 @@ def image_job(body):
             samples.append([x, y, *img.data[img.display.t, img.display.z, :, y, x]])
         output["pixels"] = samples
     kind = choice(
-        body.get("export", "preview"), ["preview", "png", "tiff", "roi", "rois", "regions"], "export format"
+        body.get("export", "preview"),
+        ["preview", "png", "tiff", "roi", "rois", "regions", *sequence.KINDS],
+        "export format",
     )
-    if body.get("returnPreview", True) or kind == "png":
+    panels = kind == "png" and recipe.get("presentation") is not None
+    if kind in sequence.KINDS or panels:
+        options = body.get("sequence", recipe.get("presentation", {}))
+        limit = (
+            integer(body.get("maxSide", 1000), "preview resolution", 64, 8192)
+            if kind == "player" or kind == "sheet" and body.get("maxSide") is not None
+            else None
+        )
+        sequence.render(
+            img, session, {**recipe, "_roi": active_roi}, options, "sheet" if panels else kind, output, limit
+        )
+    elif body.get("returnPreview", True) or kind == "png":
         limit = integer(body.get("maxSide", 1400), "preview resolution", 64, 8192) if kind != "png" else None
         image = draw(img, session, {**recipe, "_roi": active_roi}, output["notes"])
         if output["threshold"] and body.get("thresholdPreview") and kind == "preview":
