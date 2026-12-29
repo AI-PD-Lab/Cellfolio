@@ -66,7 +66,11 @@ const GraphAxes = (() => {
   }
   function labels(axis, side, s, format, defaultLabel) {
     const custom = (s.extraTicks || []).filter(
-      (a) => a.axis === side && a.value >= axis.min && a.value <= axis.max,
+      (a) =>
+        a.axis === side &&
+        a.value >= axis.min &&
+        a.value <= axis.max &&
+        (!axis.contains || axis.contains(a.value)),
     )
     const close = (x, y) => Math.abs(x - y) <= Math.max(Math.abs(x), Math.abs(y), Number.MIN_VALUE) * 1e-12
     if (s[side + 'OnlyTicks']) axis.ticks = []
@@ -171,14 +175,13 @@ const GraphAxes = (() => {
         r = flip ? 1 - f : f
       return horizontal ? L + (R - L) * r : B - (B - T) * r
     }
-    function draw(L, R, T, B) {
+    function draw(L, R, T, B, spans) {
       const size = horizontal ? R - L : B - T
       const pos = (v) => place(v, L, R, T, B)
       const span = size / Math.max(1, a.ticks.length)
       const every = Math.max(1, Math.ceil((horizontal ? Math.min(maxW + 7, 85) : fs * 1.15) / span))
       if (s.frame !== 'none') {
-        if (horizontal) line(L, T, R, T, color, pen)
-        else line(R, T, R, B, color, pen)
+        spine(g, spans, horizontal ? T : R, horizontal, color, pen)
       }
       const mark = (v, n, width) => {
         const x = pos(v)
@@ -273,7 +276,7 @@ const GraphAxes = (() => {
       return best
     }
   }
-  function references(g, axes, rect, mix, foreground, dodge) {
+  function references(g, axes, rect, mix, foreground, dodge, full) {
     const { s, label, ink, bg, fs, line } = g
     const [L, T, R, B] = rect
     for (const mark of s.references || []) {
@@ -302,6 +305,11 @@ const GraphAxes = (() => {
         }
       } else rule(v1)
       if (mark.label) {
+        const action = mark.place ?? 'far'
+        if (horizontal ? center < L || center > R : center < T || center > B) continue
+        const start = horizontal ? B === full[3] : L === full[0],
+          end = horizontal ? T === full[1] : R === full[2]
+        if (action === 'near' ? !start : action === 'far' ? !end : !start && !end) continue
         let size = fs * 0.84,
           n = mark.label
         const caption = mark.place ?? 'far'
@@ -319,5 +327,144 @@ const GraphAxes = (() => {
       }
     }
   }
-  return { formats, scales, eligible, customFormat, tickStyle, labels, dual, other, references, occupancy }
+  function split(axis, side, s, build, categorical = false) {
+    const cuts = (s.axisBreaks || []).filter((v) => v.axis === side).sort((a, b) => a.from - b.from)
+    if (!cuts.length) return
+    if (categorical) throw Error('Use numeric positions to add a break to the X axis.')
+
+    if (cuts.length > 2) throw Error('Use at most two breaks on each axis.')
+    const map = axis.map,
+      mode = s[side + 'Scale']
+    const sections = []
+    let cursor = axis.min
+    for (const entry of cuts) {
+      if (!(cursor < entry.from && entry.from < entry.to && entry.to < axis.max))
+        throw Error(
+          'Keep each ' + side.toUpperCase() + ' break inside the axis and separate from the other breaks.',
+        )
+      sections.push([cursor, entry.from, entry.step, entry.weight])
+      cursor = entry.to
+    }
+    const last = cuts.at(-1)
+    sections.push([cursor, axis.max, last.lastStep, last.lastWeight])
+    const parts = sections.map(([min, max, step, weight]) => {
+      const target = Math.max(2, Math.round((s[side + 'Ticks'] || 6) / sections.length))
+      const q = build(
+        min,
+        max,
+        mode,
+        { min, max, step: step ?? s[side + 'Step'], compact: true, padding: 0 },
+        target,
+      )
+      const span = map(max) - map(min)
+      if (!Number.isFinite(span) || span <= 1e-12)
+        throw Error('Keep a wider visible interval next to the break.')
+      const factor = (s.breakLayout === 'proportional' ? span : 1) * (weight ?? 1)
+      return { ...q, min, max, factor }
+    })
+    let sum = parts.reduce((z, a) => z + a.factor, 0)
+    axis.ticks = parts.flatMap((a) => a.ticks)
+    axis.minor = parts.flatMap((a) => a.minor)
+    axis.parts = parts
+    axis.contains = (x) => !cuts.some((v) => x > v.from && x < v.to)
+    axis.cut = cuts
+    axis.layout = (distance) => {
+      const gap = (s.breakSpace ?? 22) / distance
+      const usable = 1 - gap * cuts.length
+      let start = 0
+      for (const q of parts) {
+        q.start = start
+        q.span = (q.factor / sum) * usable
+        if (q.span * distance < 15)
+          throw Error('Use equal sections, smaller gaps or different weights so each section is visible.')
+        q.end = q.start + q.span
+        start = q.end + gap
+      }
+    }
+    axis.layout(550)
+    axis.map = (v, part = null) => {
+      const q = part || parts.find((q) => v <= q.max) || parts.at(-1)
+      return q.start + q.span * q.map(v)
+    }
+  }
+  function windows(xa, ya, Xpos, Ypos, horizontal) {
+    const bounds = (axis, pos) =>
+      (axis.parts || [axis]).map((part) => {
+        const a = pos(part.min),
+          b = pos(part.max)
+        return { min: Math.min(a, b), max: Math.max(a, b), part: axis.parts ? part : null }
+      })
+    const xs = bounds(xa, Xpos),
+      ys = bounds(ya, Ypos)
+    const panes = xs.flatMap((x) =>
+      ys.map((y) => {
+        const [h, v] = horizontal ? [y, x] : [x, y]
+        return { x: x.part, y: y.part, left: h.min, right: h.max, top: v.min, bottom: v.max }
+      }),
+    )
+    return { panes, horiz: horizontal ? ys : xs, vert: horizontal ? xs : ys }
+  }
+  function spine(g, rows, origin, horizontal, stroke, pen, marks = true, pattern) {
+    const at = (d, t = 0) => (horizontal ? [d, origin + t] : [origin + t, d])
+    const rule = (a, b) => g.line(...a, ...b, stroke, pen, pattern)
+    const sorted = rows.slice().sort((a, b) => a.min - b.min)
+    for (const [j, { min, max }] of sorted.entries()) {
+      rule(at(min), at(max))
+      if (!marks || !j || g.s.breakSymbol === 'gap') continue
+      const end = sorted[j - 1].max,
+        mid = (end + min) * 0.5
+      const spread = Math.min(5, (min - end) * 0.21),
+        d = Math.min(3.2, spread * 0.88),
+        height = 3.3 + Math.min(3, pen)
+      if (g.s.breakSymbol === 'zigzag') {
+        const points = [
+          at(end),
+          at(mid - spread),
+          at(mid - 0.55 * spread, height),
+          at(mid + 0.55 * spread, -height),
+          at(mid + spread),
+          at(min),
+        ]
+        for (let i = 1; i < points.length; i++) rule(points[i - 1], points[i])
+      } else for (const c of [mid - spread, mid + spread]) rule(at(c - d, height), at(c + d, -height))
+    }
+  }
+  function thin(axis, tick, pos, fs, measure, horizontal) {
+    if (!axis.parts && !axis.ticks.some(axis.custom)) return null
+    const list = axis.ticks
+      .map((v) => {
+        const w = horizontal ? Math.min(measure(tick(v), fs) + 6, 110) : fs * 1.14
+        return {
+          v,
+          pos: pos(v),
+          w,
+          priority: axis.custom(v)
+            ? 2
+            : axis.parts?.some((q) => Math.abs(q.min - v) < 1e-10 || Math.abs(q.max - v) < 1e-10)
+              ? 1
+              : 0,
+        }
+      })
+      .sort((a, b) => b.priority - a.priority || a.pos - b.pos)
+    const used = []
+    for (const item of list)
+      if (!used.some((a) => Math.abs(item.pos - a.pos) < (a.w + item.w) / 2)) used.push(item)
+    return new Set(used.map((v) => v.v))
+  }
+  return {
+    split,
+    windows,
+    spine,
+    thin,
+    formats,
+    scales,
+    eligible,
+    customFormat,
+    tickStyle,
+    labels,
+    dual,
+    other,
+    references,
+    occupancy,
+  }
 })()

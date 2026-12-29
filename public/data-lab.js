@@ -1898,7 +1898,10 @@ async function openDataLab({
       if (style.secondAxis === 'series' && value.plot) AxisUI.assign(style, value.plot)
       inspectorSource = value
       const box = q('#dlPreview')
-      box.innerHTML = ScientificDrawing.svg(value)
+      const audit = {}
+      box.innerHTML = ScientificDrawing.svg(value, audit)
+      const note = q('#dlInspector .dl-gap-note')
+      if (note && audit.axes) note.innerHTML = help(AxisUI.gapNote(audit.axes.inBreaks))
       const rotate = SpecialPlots.kind(value.plot?.series[0]?.shape) === 'orthographic'
       box.classList.toggle('dl-3d', rotate)
       if (rotate) {
@@ -2196,6 +2199,7 @@ async function openDataLab({
         tone: 'tones',
         compare: 'comparisons',
         ref: 'references',
+        gap: 'axisBreaks',
         tick: 'extraTicks',
         label: 'annotations',
       }[where]
@@ -2210,7 +2214,7 @@ async function openDataLab({
   }
   ui.field = (bind, el, event) => {
     const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value
-    if (/^(style|tone|label|compare|tick|ref)\./.test(bind)) {
+    if (/^(style|tone|label|compare|tick|ref|gap)\./.test(bind)) {
       if (el.type === 'number' && !el.validity.valid) return
       if (event === 'input') setStyle(bind, el)
       if (event === 'change') {

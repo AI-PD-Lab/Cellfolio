@@ -1107,7 +1107,15 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       const { offset = 0, limit = 60 } = a
       const source = c.link ? d.sheets?.find((v) => v.id === c.link.sheet) : null
       const [width, height] = S.sizes(c)
+      const audit = {}
+      if (c.plot)
+        try {
+          D.render(c, null, audit)
+        } catch (e) {
+          audit.warning = e.message
+        }
       const info = {
+        ...audit,
         id: layer.id,
         title: c.title,
         locked: !!layer.locked,

@@ -177,3 +177,101 @@ test('Style copying preserves intended series assignment, and strict MCP setting
   assert.throws(() => render({ extraTicks: [{ axis: 'x', value: 4, onload: 'abc' }] }), /field/)
   assert.equal(S.styleGuide({ field: 'references' }).definition.maxItems, 80)
 })
+
+test('Breaks clip each visible segment and preserve true coordinates and a record of hidden samples', () => {
+  for (const horizontal of [false, true])
+    for (const inverted of [false, true]) {
+      const sx = { axis: 'x', from: 2, to: 8, weight: 1, lastWeight: 2, step: 0.5, lastStep: 1 }
+      const sy = { axis: 'y', from: 3, to: 7 }
+      const p = { ...plot, series: plot.series.slice(0, 1) }
+      const { c } = render(
+        {
+          axisBreaks: [sx, sy],
+          horizontal,
+          invertY: inverted,
+          invertX: !inverted,
+          breakSpace: 30,
+          xMin: 0,
+          xMax: 10,
+          yMin: 0,
+          yMax: 10,
+          frame: 'box',
+          values: true,
+          grid: 'both',
+          extraTicks: [{ axis: 'x', value: 5, label: 'Hidden' }],
+          breakSymbol: 'zigzag',
+          references: [{ axis: 'y', value: 5, label: 'Hidden' }],
+          annotations: [{ x: 5, y: 5, label: 'Hidden' }],
+        },
+        p,
+      )
+      const audit = {}
+      const svg = D.svg(c, audit)
+      assert.equal((svg.match(/<clipPath/g) || []).length, 4)
+      assert.doesNotMatch(svg, /Hidden|NaN|Infinity/)
+      assert.equal(audit.axes.inBreaks, 1)
+      assert.equal(audit.axes.panels.length, 4)
+      assert.deepEqual(audit.axes.x.sections, [
+        [0, 2],
+        [8, 10],
+      ])
+      assert.deepEqual(audit.axes.y.sections, [
+        [0, 3],
+        [7, 10],
+      ])
+      assert.ok(audit.axes.x.tickLabels.every((t) => t.position <= 2 || t.position >= 8))
+      const [a, b, d] = audit.axes.panels
+      const side = horizontal ? 1 : 0
+      assert.ok(Math.abs((d[side + 2] - d[side]) / (a[side + 2] - a[side]) - 2) < 0.00001)
+      assert.ok(Math.abs(Math.max(a[side], d[side]) - Math.min(a[side + 2], d[side + 2]) - 30) < 0.00001)
+      assert.equal(a[side], b[side])
+      assert.deepEqual(c.plot.series[0].points, p.series[0].points)
+      // Look in the vertical and horizontal gaps, away from the outer axes.
+      const rendered = new Resvg(svg).render()
+      const pixels = rendered.pixels
+      const [L, T, R, B] = audit.axes.frame
+      for (let y = Math.ceil(T) + 9; y < B - 9; y += 3)
+        for (let x = Math.ceil(L) + 9; x < R - 9; x += 3) {
+          if (audit.axes.panels.some(([l, t, r, b]) => x > l - 6 && x < r + 6 && y > t - 6 && y < b + 6))
+            continue
+          for (let i = 0; i < 3; i++) assert.equal(pixels[(y * rendered.width + x) * 4 + i], 255)
+        }
+    }
+})
+test('Two gaps and a log scale preserve segments, invalid axis combinations fail before saving', () => {
+  const cuts = [
+    { axis: 'y', from: 10, to: 15 },
+    { axis: 'y', from: 40, to: 55 },
+  ]
+  const audit = {}
+  const { c } = render({
+    axisBreaks: cuts,
+    yMin: 1,
+    yMax: 100,
+    yScale: 'log',
+    breakLayout: 'proportional',
+    secondAxis: 'units',
+    rightFactor: 10,
+  })
+  D.svg(c, audit)
+  assert.deepEqual(audit.axes.y.sections, [
+    [1, 10],
+    [15, 40],
+    [55, 100],
+  ])
+  assert.equal(audit.axes.inBreaks, 2)
+  assert.throws(() => render({ ...dual, axisBreaks: cuts }), /shared Y/)
+  assert.throws(
+    () =>
+      render({
+        axisBreaks: [
+          { axis: 'x', from: 2, to: 3 },
+          { axis: 'x', from: 2.5, to: 4 },
+        ],
+      }),
+    /inside/,
+  )
+  assert.throws(() => render({ axisBreaks: [{ axis: 'x', from: 3, to: 2 }] }), /inside/)
+  assert.throws(() => render({ axisBreaks: [{ axis: 'x', from: 2, to: 3 }], equal: true }), /equal/)
+  assert.throws(() => render({ axisBreaks: [{ axis: 'x', from: 2, to: 3, weight: -1 }] }), /style/)
+})

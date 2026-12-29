@@ -166,12 +166,97 @@ const AxisUI = (() => {
         )
       })
       .join('')
+    const cuts = s.axisBreaks || []
+    const available = names.filter(([key]) =>
+      key === 'x' ? !p.categories?.length : key === 'y' && second !== 'series',
+    )
+    const gapControls = cuts
+      .map((q, i) => {
+        const bind = (k, name, v, min, max) =>
+          field('gap.' + i + '.' + k, name, q[k] ?? v, 'number', { min, max, placeholder: 'Auto' })
+        const final = !cuts.some((c) => c.axis === q.axis && c.from > q.from)
+        return (
+          '<div class="dl-annotation"><div class="lab-row"><strong>' +
+          q.axis.toUpperCase() +
+          ' break</strong><div class="spacer"></div>' +
+          b('removeGap:' + i, 'trash-2', '', 'Remove break') +
+          '</div>' +
+          both(bind('from', 'End at', ''), bind('to', 'Restart at', '')) +
+          '<h4>Before</h4>' +
+          both(bind('weight', 'Width ratio', 1, 0.01, 100), bind('step', 'Tick step', '', 1e-100, 1e100)) +
+          (final
+            ? '<h4>After</h4>' +
+              both(
+                bind('lastWeight', 'Width ratio', 1, 0.01, 100),
+                bind('lastStep', 'Tick step', '', 1e-100, 1e100),
+              )
+            : '') +
+          '</div>'
+        )
+      })
+      .join('')
+    const addGap = available
+      .filter(([key]) => cuts.filter((c) => c.axis === key).length < 2)
+      .map(([key, title]) => b('addGap:' + key, 'plus', title + ' break', '', 'lab-link'))
+      .join('')
+    let note = 'Choose a break to hide an interval. All values remain in the worksheet and analysis.'
+    if (cuts.length && cuts.every((c) => ['from', 'to'].every((k) => Number.isFinite(c[k])))) {
+      const n = p.series.reduce(
+        (count, row) =>
+          count +
+          (s.tones?.[row.paint]?.hidden
+            ? 0
+            : row.points.filter((pt) =>
+                cuts.some((c) => pt[c.axis === 'x' ? 0 : 1] > c.from && pt[c.axis === 'x' ? 0 : 1] < c.to),
+              ).length),
+        0,
+      )
+      note = gapNote(n)
+    }
+    const gaps =
+      cuts.length || available.length
+        ? section(
+            'Axis breaks',
+            (cuts.length
+              ? select(
+                  'breakLayout',
+                  'Segment lengths',
+                  [
+                    ['equal', 'Equal'],
+                    ['proportional', 'In proportion to range'],
+                  ],
+                  'equal',
+                ) +
+                both(
+                  select(
+                    'breakSymbol',
+                    'Mark',
+                    [
+                      ['slashes', 'Slashes'],
+                      ['zigzag', 'Zigzag'],
+                      ['gap', 'Gap'],
+                    ],
+                    'slashes',
+                  ),
+                  num('breakSpace', 'Gap', 22, 8, 80, 1),
+                )
+              : '') +
+              gapControls +
+              addGap +
+              '<div class="dl-gap-note">' +
+              help(note) +
+              '</div>',
+            !!cuts.length,
+            'axisGaps',
+          )
+        : ''
     const entries = names
       .filter(([key]) => s.extraTicks?.some((v) => v.axis === key) || s[key + 'OnlyTicks'])
       .map(([key, title]) => check(key + 'OnlyTicks', 'Only custom ticks on ' + title))
       .join('')
     return (
       section('Second Y axis', secondControls, right, 'otherAxis') +
+      gaps +
       section(
         'Tick labels',
         (!p.categories?.length ? '<h4>X axis</h4>' + format('x') : '') +
@@ -206,6 +291,51 @@ const AxisUI = (() => {
     for (const n of ids) tones[n].axis = n === ids.at(-1) ? 'right' : 'left'
   }
   function action(plot, s, action, arg) {
+    if (action === 'removeGap') {
+      s.axisBreaks.splice(+arg, 1)
+      if (!s.axisBreaks.length) delete s.axisBreaks
+      return true
+    }
+    if (action === 'addGap') {
+      const key = arg
+      const prior = (s.axisBreaks || []).filter((v) => v.axis === key).sort((a, b) => a.from - b.from)
+      if (prior.length >= 2) throw Error('Use up to two breaks on one axis.')
+      const rows =
+        plot?.series
+          .filter((a) => !s.tones?.[a.paint]?.hidden)
+          .flatMap((a) => a.points.map((v) => v[key === 'x' ? 0 : 1])) || []
+      const lo = s[key + 'Min'] ?? Math.min(...rows),
+        hi = s[key + 'Max'] ?? Math.max(...rows)
+      const mode = s[key + 'Scale']
+      const log = mode === 'log' || mode === 'log2'
+      const f = log ? Math.log : (n) => n
+      const inv = log ? Math.exp : (n) => n
+      if (!(hi > lo) || !Number.isFinite(f(lo)))
+        throw Error('Enter wider limits in Axes and grid before adding a break.')
+      const sorted = Array.from(new Set([lo, ...rows.filter((v) => v >= lo && v <= hi), hi])).sort(
+        (a, b) => a - b,
+      )
+      let spread = -Infinity,
+        pair
+      for (let i = 1; i < sorted.length; i++) {
+        const a = sorted[i - 1],
+          b = sorted[i]
+        if (prior.some((q) => q.from < b && q.to > a)) continue
+        const score = (f(b) - f(a)) * (1 - 0.05 * Math.abs((f(a) + f(b) - f(lo) - f(hi)) / (f(hi) - f(lo))))
+        if (score > spread) {
+          spread = score
+          pair = [a, b]
+        }
+      }
+      if (!pair) throw Error('Adjust the first break before adding another.')
+      const at = (t) => Number(inv(f(pair[0]) + (f(pair[1]) - f(pair[0])) * t).toPrecision(10))
+      const q = { axis: key, from: at(0.2), to: at(0.8) }
+      if (!(q.from < q.to))
+        throw Error('Rescale your measurements or enter wider limits before adding a break.')
+      ;(s.axisBreaks ??= []).push(q)
+      s.equal = false
+      return true
+    }
     if (action === 'removeRef' || action === 'removeTick') {
       const key = action === 'removeRef' ? 'references' : 'extraTicks'
       const [removed] = s[key].splice(Number(arg), 1)
@@ -238,5 +368,9 @@ const AxisUI = (() => {
     })
     return true
   }
-  return { settings, scales, assign, action }
+  const gapNote = (n) =>
+    n
+      ? n + ' plotted coordinates inside the breaks. All observations still contribute to the analysis.'
+      : 'No point centers in the breaks. All input values are kept.'
+  return { settings, scales, assign, action, gapNote }
 })()

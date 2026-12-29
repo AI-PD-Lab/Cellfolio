@@ -976,6 +976,18 @@ const ScientificDrawing = (() => {
       },
       s.yTicks || 5,
     )
+    if (s.axisBreaks?.length) {
+      if ((s.equal ?? p.equal) && !cats.length)
+        throw Error('Turn off equal axis units before hiding a range.')
+      if (dual.split && s.axisBreaks.some((q) => q.axis === 'y'))
+        throw Error(
+          'Use a shared Y scale or unit conversion to hide a Y range. Independent Y scales can share X breaks.',
+        )
+      if (s.frame === 'origin' && s.axisBreaks.some((q) => q.axis === 'y' && q.from < 0 && q.to > 0))
+        throw Error('Move the axes away from the hidden origin.')
+      GraphAxes.split(xa, 'x', s, axis, cats.length > 0)
+      GraphAxes.split(ya, 'y', s, axis)
+    }
     const xtick = GraphAxes.labels(xa, 'x', s, format, (t) => (cats.length ? cats[t] : null))
     const ytick = GraphAxes.labels(ya, 'y', s, format)
     const right = GraphAxes.other(
@@ -1069,15 +1081,18 @@ const ScientificDrawing = (() => {
     if (w < 90 || h < 65) throw Error('Give the graph more room. Reduce the type size, brackets or legend.')
     const xFlip = !!s.invertX,
       yFlip = s.invertY ?? p.invertY ?? false
+    let region = null
+    xa.layout?.(horizontal ? h : w)
+    ya.layout?.(horizontal ? w : h)
     function Xpos(x) {
-      const f = xa.map(x),
+      const f = xa.map(x, region?.x),
         r = xFlip ? 1 - f : f
       return horizontal ? T + h * r : L + w * r
     }
     let activeAxis = ya
     function Ypos(y) {
       if (activeAxis !== ya) return right.place(y, L, R, T, B)
-      const f = ya.map(y),
+      const f = ya.map(y, region?.y),
         r = yFlip ? 1 - f : f
       return horizontal ? L + w * r : B - h * r
     }
@@ -1096,6 +1111,40 @@ const ScientificDrawing = (() => {
       activeAxis = dual.pick(a) ? right.axis : ya
       atBase = Ypos(clamp(base, activeAxis.min, activeAxis.max))
     }
+    const { panes, horiz, vert } = GraphAxes.windows(xa, ya, Xpos, Ypos, horizontal)
+    if (g.audit && typeof g.audit === 'object') {
+      const detail = (a, scale, lab, title, flip) => ({
+        title,
+        scale,
+        limits: [a.min, a.max],
+        reversed: !!flip,
+        ticks: a.ticks.length,
+        tickLabels: a.ticks.slice(0, 100).map((position) => ({ position, label: lab(position) })),
+        sections: a.parts?.map((part) => [part.min, part.max]) || [[a.min, a.max]],
+      })
+      const hidden = (x, y) => (xa.contains && !xa.contains(x)) || (ya.contains && !ya.contains(y))
+      g.audit.axes = {
+        horizontal,
+        secondAxis: dual.mode,
+        x: detail(xa, cats.length ? 'category' : s.xScale || 'linear', xtick, xTitle, xFlip),
+        y: detail(ya, s.yScale || 'linear', ytick, yTitle, yFlip),
+        ...(right
+          ? {
+              right: detail(
+                right.axis,
+                dual.split ? s.rightScale || 'linear' : 'converted',
+                right.tick,
+                s.rightTitle ?? dual.secondary[0]?.name ?? '',
+                right.flip,
+              ),
+            }
+          : {}),
+        rightSeries: Array.from(new Set(dual.secondary.map((v) => v.paint))),
+        inBreaks: groups.reduce((n, a) => n + a.points.filter(([x, y]) => hidden(x, y)).length, 0),
+        frame: [L, T, R, B],
+        panels: panes.map((v) => [v.left, v.top, v.right, v.bottom]),
+      }
+    }
     const grid = s.grid ?? (g.classic || s.theme === 'clean' ? 'none' : 'major')
     const gridDash = grid === 'dotted' ? 'dot' : 'solid'
     const axisStart =
@@ -1109,446 +1158,476 @@ const ScientificDrawing = (() => {
       (grid === 'major' && horizontal) ||
       (grid === 'dotted' && horizontal)
     ) {
-      for (const tick of hAxis.ticks) line(Hpos(tick), T, Hpos(tick), B, hair, 1, gridDash)
+      for (const tick of hAxis.ticks) GraphAxes.spine(g, vert, Hpos(tick), false, hair, 1, false, gridDash)
     }
     if (['both'].includes(grid) || ((grid === 'major' || grid === 'dotted') && !horizontal)) {
-      for (const tick of vAxis.ticks) line(L, Vpos(tick), R, Vpos(tick), hair, 1, gridDash)
+      for (const tick of vAxis.ticks) GraphAxes.spine(g, horiz, Vpos(tick), true, hair, 1, false, gridDash)
     }
-    g.clipTrace([L - 0.25, T - 0.25, w + 0.5, h + 0.5])
-    const clip = 'cfplot' + ++serial
-    add(
-      '<defs><clipPath id="' +
-        clip +
-        '"><rect x="' +
-        fmt(L - 0.25) +
-        '" y="' +
-        fmt(T - 0.25) +
-        '" width="' +
-        fmt(w + 0.5) +
-        '" height="' +
-        fmt(h + 0.5) +
-        '"/></clipPath></defs><g clip-path="url(#' +
-        clip +
-        ')">',
-    )
-    const dodge = GraphAxes.occupancy(
-      g,
-      layers,
-      (a, [x, y]) => swap(Xpos(x), dual.pick(a) ? right.place(y, L, R, T, B) : Ypos(y)),
-      estimate,
-    )
-    const refs = (front) =>
-      GraphAxes.references(
+    for (const pane of panes) {
+      region = pane
+      const { left: xl, right: xr, top: yt, bottom: yb } = pane
+      const width = xr - xl,
+        height = yb - yt
+      const clipped = (x, y) => x < xl - 0.05 || x > xr + 0.05 || y < yt - 0.05 || y > yb + 0.05
+      g.clipTrace([xl - 0.25, yt - 0.25, width + 0.5, height + 0.5])
+      const clip = 'cfplot' + ++serial
+      add(
+        '<defs><clipPath id="' +
+          clip +
+          '"><rect x="' +
+          fmt(xl - 0.25) +
+          '" y="' +
+          fmt(yt - 0.25) +
+          '" width="' +
+          fmt(width + 0.5) +
+          '" height="' +
+          fmt(height + 0.5) +
+          '"/></clipPath></defs><g clip-path="url(#' +
+          clip +
+          ')">',
+      )
+      const dodge = GraphAxes.occupancy(
         g,
-        {
-          x: { axis: xa, pos: Xpos, horizontal: !horizontal },
-          y: { axis: ya, pos: Ypos, horizontal },
-          right: right ? { axis: right.axis, pos: (t) => right.place(t, L, R, T, B), horizontal } : null,
-        },
-        [L, T, R, B],
-        mix,
-        front,
-        dodge,
+        layers,
+        (a, [x, y]) => swap(Xpos(x), dual.pick(a) ? right.place(y, L, R, T, B) : Ypos(y)),
+        estimate,
       )
-    refs(false)
-    if (s.zeroLine && ya.min < 0 && ya.max > 0)
-      along(Xpos(xa.min), Ypos(0), Xpos(xa.max), Ypos(0), mute, 1.3)
-    for (const [a, n] of p.rules || []) {
-      if (a === 'x' && xa.min <= n && xa.max >= n)
-        along(Xpos(n), Ypos(ya.min), Xpos(n), Ypos(ya.max), mute, 1.25, 'dash')
-      if (a === 'y' && ya.min <= n && ya.max >= n)
-        along(Xpos(xa.min), Ypos(n), Xpos(xa.max), Ypos(n), mute, 1.25, 'dash')
-    }
-    const later = [],
-      above = [],
-      vectorRects = []
-    const fillFor = (col, amount = 0.27) =>
-      s.fill === 'outline' ? 'none' : s.fill === 'solid' ? col : mix(bg, col, amount)
-    const densityWidth = groupWidth * (s.densityWidth ?? 0.76) * 0.5
-    const dist = (x, y, amount) => swap(Xpos(x) + amount, Ypos(y))
-    const jitter = (k, i) => {
-      const r = Math.sin((i + 1) * 137.93 + k * 74.091) * 12345.6789
-      return r - Math.floor(r) - 0.5
-    }
-    const caps = s.caps ?? 6
-    function whisker(x, lo, hi, col, thick, width = caps) {
-      if (s.errors === 'none') return
-      along(x, lo, x, hi, col, thick)
-      if (s.errors === 'lines' || width === 0 || lo === hi) return
-      along(x - width, lo, x + width, lo, col, thick)
-      along(x - width, hi, x + width, hi, col, thick)
-    }
-    const areaFirst = (v) =>
-      [
-        'band',
-        'area',
-        'violin',
-        'barerror',
-        'stackArea',
-        'fan',
-        'cloudLeft',
-        'cloudRight',
-        'ridge',
-        'segments',
-        'bridges',
-        'nested',
-      ].includes(v.shape)
-        ? -1
-        : [
-              'strip',
-              'points',
-              'censor',
-              'error',
-              'rainLeft',
-              'rainRight',
-              'swarm',
-              'groupMean',
-              'xyerror',
-              'rug',
-              'rugBottom',
-            ].includes(v.shape)
-          ? 1
-          : 0
-    // Paint uncertainty before the curves, so crossing bands cannot obscure
-    // either group's estimates or censoring marks.
-    if (s.errors !== 'none') {
-      const bands = layers
-        .filter((a) => a.shape === 'band')
-        .map((a) => {
-          selectSeries(a)
-          const { points, color } = a
-          const boundary = points
-            .map(([x, y, l]) => coord(x, l))
-            .concat(points.map(([x, y, l, r]) => coord(x, r)).reverse())
-          return { color, d: pathLine(boundary, 'line', horizontal) + 'Z' }
-        })
-      if (s.fill !== 'outline')
-        for (const v of bands) path(v.d, 'none', 0, mix(bg, v.color, s.band ?? 0.18))
-      for (const v of bands) path(v.d, mix(v.color, bg, 0.28), 0.7, 'none')
-    }
-    for (const a of layers.sort((u, v) => areaFirst(u) - areaFirst(v))) {
-      selectSeries(a)
-      const { shape, points, color: col, dot, weight } = a
-      const thickness = Math.min(weight, 2.1)
-      const pattern = shape === 'dash' ? 'dash' : a.pattern
-      const fill = fillFor(col, shape === 'violin' ? 0.34 : 0.24)
-      const px = points.map(([x, y]) => coord(x, y))
-      if (['cloudLeft', 'cloudRight', 'ridge'].includes(shape)) {
-        const sign = shape === 'cloudRight' ? 1 : -1
-        const base = shape === 'ridge' ? groupWidth * 0.35 : sign * barWidth * 0.15
-        const amp = shape === 'ridge' ? densityWidth * 1.95 : densityWidth * 0.92
-        const hull = points.map(([x, y, d]) => dist(x, y, base + sign * amp * d))
-        const foot = points
-          .slice()
-          .reverse()
-          .map(([x, y]) => dist(x, y, base))
-        path(
-          pathLine(hull.concat(foot), 'line', horizontal) + 'Z',
-          col,
-          Math.min(1.7, weight),
-          fillFor(col, 0.45),
+      const refs = (front) =>
+        GraphAxes.references(
+          g,
+          {
+            x: { axis: pane.x || xa, pos: Xpos, horizontal: !horizontal },
+            y: { axis: pane.y || ya, pos: Ypos, horizontal },
+            right: right ? { axis: right.axis, pos: (t) => right.place(t, L, R, T, B), horizontal } : null,
+          },
+          [xl, yt, xr, yb],
+          mix,
+          front,
+          dodge,
+          [L, T, R, B],
         )
-        continue
+      refs(false)
+      if (s.zeroLine && ya.min < 0 && ya.max > 0)
+        along(Xpos(xa.min), Ypos(0), Xpos(xa.max), Ypos(0), mute, 1.3)
+      for (const [a, n] of p.rules || []) {
+        if (a === 'x' && xa.min <= n && xa.max >= n)
+          along(Xpos(n), Ypos(ya.min), Xpos(n), Ypos(ya.max), mute, 1.25, 'dash')
+        if (a === 'y' && ya.min <= n && ya.max >= n)
+          along(Xpos(xa.min), Ypos(n), Xpos(xa.max), Ypos(n), mute, 1.25, 'dash')
       }
-      if (shape === 'stackArea' || shape === 'fan') {
-        const ribbon = (lower, upper, fill, edge, sw) => {
-          const ps = points
-            .map((p) => coord(p[0], p[upper]))
-            .concat(
-              points
-                .slice()
-                .reverse()
-                .map((p) => coord(p[0], p[lower])),
-            )
-          path(pathLine(ps, 'line', horizontal) + 'Z', edge, sw, fill)
-        }
-        if (shape === 'stackArea')
-          ribbon(
-            2,
-            1,
-            s.fill === 'outline' ? 'none' : s.fill === 'tint' ? mix(bg, col, 0.42) : col,
-            s.fill === 'outline' ? col : bg,
-            1,
+      const later = [],
+        above = [],
+        vectorRects = []
+      const fillFor = (col, amount = 0.27) =>
+        s.fill === 'outline' ? 'none' : s.fill === 'solid' ? col : mix(bg, col, amount)
+      const densityWidth = groupWidth * (s.densityWidth ?? 0.76) * 0.5
+      const dist = (x, y, amount) => swap(Xpos(x) + amount, Ypos(y))
+      const jitter = (k, i) => {
+        const r = Math.sin((i + 1) * 137.93 + k * 74.091) * 12345.6789
+        return r - Math.floor(r) - 0.5
+      }
+      const caps = s.caps ?? 6
+      function whisker(x, lo, hi, col, thick, width = caps) {
+        if (s.errors === 'none') return
+        along(x, lo, x, hi, col, thick)
+        if (s.errors === 'lines' || width === 0 || lo === hi) return
+        along(x - width, lo, x + width, lo, col, thick)
+        along(x - width, hi, x + width, hi, col, thick)
+      }
+      const areaFirst = (v) =>
+        [
+          'band',
+          'area',
+          'violin',
+          'barerror',
+          'stackArea',
+          'fan',
+          'cloudLeft',
+          'cloudRight',
+          'ridge',
+          'segments',
+          'bridges',
+          'nested',
+        ].includes(v.shape)
+          ? -1
+          : [
+                'strip',
+                'points',
+                'censor',
+                'error',
+                'rainLeft',
+                'rainRight',
+                'swarm',
+                'groupMean',
+                'xyerror',
+                'rug',
+                'rugBottom',
+              ].includes(v.shape)
+            ? 1
+            : 0
+      // Paint uncertainty before the curves, so crossing bands cannot obscure
+      // either group's estimates or censoring marks.
+      if (s.errors !== 'none') {
+        const bands = layers
+          .filter((a) => a.shape === 'band')
+          .map((a) => {
+            selectSeries(a)
+            const { points, color } = a
+            const boundary = points
+              .map(([x, y, l]) => coord(x, l))
+              .concat(points.map(([x, y, l, r]) => coord(x, r)).reverse())
+            return { color, d: pathLine(boundary, 'line', horizontal) + 'Z' }
+          })
+        if (s.fill !== 'outline')
+          for (const v of bands) path(v.d, 'none', 0, mix(bg, v.color, s.band ?? 0.18))
+        for (const v of bands) path(v.d, mix(v.color, bg, 0.28), 0.7, 'none')
+      }
+      for (const a of layers.sort((u, v) => areaFirst(u) - areaFirst(v))) {
+        selectSeries(a)
+        const { shape, points, color: col, dot, weight } = a
+        const thickness = Math.min(weight, 2.1)
+        const pattern = shape === 'dash' ? 'dash' : a.pattern
+        const fill = fillFor(col, shape === 'violin' ? 0.34 : 0.24)
+        const px = points.map(([x, y]) => coord(x, y))
+        if (['cloudLeft', 'cloudRight', 'ridge'].includes(shape)) {
+          const sign = shape === 'cloudRight' ? 1 : -1
+          const base = shape === 'ridge' ? groupWidth * 0.35 : sign * barWidth * 0.15
+          const amp = shape === 'ridge' ? densityWidth * 1.95 : densityWidth * 0.92
+          const hull = points.map(([x, y, d]) => dist(x, y, base + sign * amp * d))
+          const foot = points
+            .slice()
+            .reverse()
+            .map(([x, y]) => dist(x, y, base))
+          path(
+            pathLine(hull.concat(foot), 'line', horizontal) + 'Z',
+            col,
+            Math.min(1.7, weight),
+            fillFor(col, 0.45),
           )
-        else {
-          if (s.errors !== 'none') {
-            ribbon(2, 3, fillFor(col, s.band ?? 0.17), mix(bg, col, 0.57), 0.65)
-            ribbon(4, 5, fillFor(col, Math.min(0.95, (s.band ?? 0.17) * 2.12)), mix(bg, col, 0.77), 0.85)
-          }
-          path(pathLine(px, 'line', horizontal), s.fill === 'solid' ? ink : col, weight, 'none', a.pattern)
+          continue
         }
-        continue
-      }
-      if (shape === 'link') {
-        path(pathLine(px, 'line', horizontal), mix(mute, bg, 0.51), Math.max(0.7, weight * 0.58))
-        continue
-      }
-      const isLine = ['line', 'linepoints', 'lineerror', 'smooth', 'dash', 'step', 'band', 'area'].includes(
-        shape,
-      )
-      if (shape === 'area') {
-        path(
-          pathLine(px, 'line', horizontal) +
-            'L' +
-            xy(...swap(Xpos(points.at(-1)[0]), atBase)) +
-            'L' +
-            xy(...swap(Xpos(points[0][0]), atBase)) +
-            'Z',
-          'none',
-          0,
-          fill,
-        )
-      }
-      if (shape === 'area')
-        later.push(() => path(pathLine(px, shape, horizontal), col, weight, 'none', pattern))
-      else if (isLine) path(pathLine(px, shape, horizontal), col, weight, 'none', pattern)
-      if (shape === 'hist' && histogramCount > 1) {
-        const stairs = points.flatMap(([x, y, a, b]) => [coord(a, y), coord(b, y)])
-        stairs.unshift(swap(Xpos(points[0][2]), atBase))
-        stairs.push(swap(Xpos(points.at(-1)[3]), atBase))
-        path(pathLine(stairs, 'line', horizontal), col, weight, 'none', pattern)
-        continue
-      }
-      if (shape === 'violin') {
-        const side = (sign) => points.map(([x, y, v]) => dist(x, y, v * sign * densityWidth))
-        path(
-          pathLine(side(1).concat(side(-1).reverse()), 'line', horizontal) + 'Z',
-          col,
-          Math.min(1.7, weight),
-          fill,
-        )
-        continue
-      }
-      const swarm = shape === 'swarm',
-        rain = shape === 'rainLeft' || shape === 'rainRight',
-        side = shape === 'rainLeft' ? -1 : 1
-      const packed =
-        swarm || rain
-          ? packDots(
-              points.map((p) => Ypos(p[1])),
-              dot,
-              groupWidth * (s.swarmWidth ?? 0.88) * (rain ? 0.365 : 0.5),
-              swarm ? 0 : side,
-              s.swarmGap ?? 0.6,
-            )
-          : null
-      for (let j = 0; j < points.length; j++) {
-        const [x, y, l, m, low, high] = points[j],
-          u = Xpos(x),
-          v = Ypos(y)
-        const tint = s.colorByPoint ? tone(cats.length ? Math.round(x) : j).color : col
-        const edge = mix(tint, ink, 0.28)
-        let at = u
-        const extent = shape === 'bar' ? barWidth / barSeries.length : barWidth
-        const bb = shape === 'bar' ? barSeries.findIndex((d) => d.rawIndex === a.rawIndex) : 0
-        if (shape === 'bar') at += -barWidth / 2 + extent * (bb + 0.5)
-        if (shape === 'strip' && !paired)
-          at += jitter(a.paint, j) * Math.min(60, groupWidth * (s.jitter ?? 0.42))
-        if (packed) at += packed.offsets[j] + (rain ? side * (barWidth * 0.15 + packed.r + 1) : 0)
-        const point = swap(at, v)
-        if (packed) marker(...point, packed.r, a.marker, tint, s.hollow)
-        if (shape === 'nested')
-          marker(...point, dot * (s.groupPoint ?? 0.6), a.marker, mix(tint, bg, 0.41), s.hollow)
-        if (shape === 'groupMean') {
-          marker(...point, dot * 1.65, a.marker, ink)
-          marker(...point, dot * 1.33, a.marker, tint, s.hollow)
-        }
-        if (shape === 'rug')
-          along(u + groupWidth * 0.35, v, u + groupWidth * 0.435, v, tint, Math.min(1.45, weight))
-        if (shape === 'rugBottom') along(u, v, u, v + (horizontal ? 8 : -8), tint, Math.min(1.4, weight))
-        if (shape === 'xyerror') {
-          if (s.errors !== 'none') {
-            const ex1 = Xpos(l),
-              ex2 = Xpos(m)
-            along(ex1, v, ex2, v, tint, thickness)
-            if (s.errors !== 'lines')
-              for (const q of [ex1, ex2]) along(q, v - caps, q, v + caps, tint, thickness)
-            whisker(at, Ypos(low), Ypos(high), tint, thickness)
-          }
-          marker(...point, dot, a.marker, tint, s.hollow)
-        }
-        if (shape === 'bridges') {
-          const u2 = Xpos(x + 1),
-            direction = Math.sign(u2 - u)
-          along(u + (direction * barWidth) / 2, v, u2 - (direction * barWidth) / 2, v, mute, 1, 'dash')
-        }
-        if (shape === 'floating' || shape === 'candle') {
-          const v2 = Ypos(l)
-          if (shape === 'candle') along(at, Ypos(m), at, Ypos(low), edge, thickness)
-          const block = s.fill === 'outline' ? bg : s.fill === 'tint' ? mix(bg, tint, 0.35) : tint
-          if (Math.abs(v - v2) < 0.01) along(at - extent / 2, v, at + extent / 2, v, tint, weight)
-          else
-            slab(
-              at - extent / 2,
-              v,
-              extent,
-              v2 - v,
-              block,
-              s.fill === 'outline' || shape === 'candle' ? edge : bg,
-              shape === 'candle' ? 1.1 : 0.7,
-            )
-        }
-        if (shape === 'segments' || shape === 'vectors') {
-          const [x1, y1] = point,
-            [x2, y2] = coord(l, m)
-          const len = Math.hypot(x2 - x1, y2 - y1)
-          if (len < 0.1) marker(x1, y1, Math.min(2, dot), a.marker, tint)
-          else if (shape === 'segments') line(x1, y1, x2, y2, mix(tint, bg, 0.53), weight, pattern)
-          else {
-            const r = Math.min(len * 0.53, Math.max(dot * 2, weight * 3.4)),
-              dx = (x2 - x1) / len,
-              dy = (y2 - y1) / len
-            line(x1, y1, x2 - dx * r * 0.65, y2 - dy * r * 0.65, tint, weight, pattern)
-            path(
-              'M' +
-                xy(x2, y2) +
-                'L' +
-                xy(x2 - dx * r + dy * r * 0.42, y2 - dy * r - dx * r * 0.42) +
-                'L' +
-                xy(x2 - dx * r - dy * r * 0.42, y2 - dy * r + dx * r * 0.42) +
-                'Z',
-              'none',
-              0,
-              tint,
-            )
-          }
-        }
-        if (['bar', 'barerror', 'stack', 'hist'].includes(shape)) {
-          const from = shape === 'stack' ? Ypos(l) : atBase
-          const width =
-            shape === 'hist'
-              ? Math.abs(Xpos(m) - Xpos(l)) * (1 - (s.gap ?? 0.03))
-              : extent * (shape === 'bar' ? 1 - (s.gap ?? 0.06) : 1)
-          const drawFill =
-            s.fill === 'outline'
-              ? 'none'
-              : s.fill === 'tint' || (shape === 'barerror' && s.fill !== 'solid')
-                ? mix(bg, tint, 0.32)
-                : tint
-          slab(
-            at - width / 2,
-            from,
-            width,
-            v - from,
-            drawFill,
-            s.fill === 'outline' || shape === 'barerror' ? tint : bg,
-            s.fill === 'outline' || shape === 'barerror' ? 1.5 : shape === 'hist' ? 0.4 : 0.7,
-          )
-        }
-        if (shape === 'stem') along(at, atBase, at, v, tint, weight)
-        if (['error', 'cap', 'barerror', 'lineerror'].includes(shape)) {
-          const stroke = shape === 'cap' || shape === 'barerror' ? ink : tint
-          const from = Ypos(l),
-            to = Ypos(m)
-          later.push(() => {
-            whisker(at, from, to, stroke, thickness)
-            if (shape === 'cap')
-              along(
-                at - Math.min(17, barWidth * 0.31),
-                v,
-                at + Math.min(17, barWidth * 0.31),
-                v,
-                stroke,
-                weight + 0.8,
+        if (shape === 'stackArea' || shape === 'fan') {
+          const ribbon = (lower, upper, fill, edge, sw) => {
+            const ps = points
+              .map((p) => coord(p[0], p[upper]))
+              .concat(
+                points
+                  .slice()
+                  .reverse()
+                  .map((p) => coord(p[0], p[lower])),
               )
-            else if (shape !== 'barerror') marker(...point, dot, a.marker, tint, s.hollow)
-          })
-        }
-        if (shape === 'censor') {
-          along(at, v - dot * 1.6, at, v + dot * 1.6, col, weight * 0.88)
-        }
-        if (shape === 'box') {
-          const breadth = barWidth * (s.whiskerWidth ?? (a.narrow ? 0.235 : 0.84))
-          whisker(u, Ypos(low), Ypos(high), edge, thickness, breadth * 0.24)
-          slab(
-            u - breadth / 2,
-            Ypos(l),
-            breadth,
-            Ypos(m) - Ypos(l),
-            s.fill === 'outline' || a.narrow ? bg : fill,
-            edge,
-            thickness,
-          )
-          along(u - breadth / 2, v, u + breadth / 2, v, ink, weight + 0.45)
-        }
-        if (
-          ['strip', 'points', 'linepoints', 'stem', 'bubble'].includes(shape) ||
-          (isLine && points.length === 1)
-        ) {
-          const radius = shape === 'bubble' ? Math.sqrt(l / (largest || 1)) * dot * 4.4 : dot
-          marker(...point, radius, a.marker, tint, s.hollow)
-        }
-        const dataLabel = s.labels === false ? '' : a.labels?.[j]
-        const showValue = s.values && (!isLine || points.length < 60) && !['censor', 'box'].includes(shape)
-        if (shape === 'vectors' && (dataLabel || showValue)) {
-          const [px, py] = coord(l, m)
-          if (px < L || px > R || py < T || py > B) continue
-          const text = dataLabel || format(Math.hypot(l - x, m - y), s),
-            size = fs * 0.88
-          const tw = Math.min(estimate(text, size) + 6, 132, w * 0.73),
-            th = size * 1.35
-          const angle = Math.atan2(py - point[1], px - point[0])
-          let tx, ty
-          for (const j of [0, 1, -1, 2, -2, 3, -3, 4]) {
-            const a = angle + (j * Math.PI) / 4
-            tx = clamp(px + (tw * 0.5 + 7) * Math.cos(a), L + tw * 0.5, R - tw * 0.5)
-            ty = clamp(py + (th * 0.5 + 5) * Math.sin(a), T + th * 0.5, B - th * 0.5)
-            if (
-              !vectorRects.some(([x, y, d]) => Math.abs(x - tx) < (d + tw) * 0.5 && Math.abs(y - ty) < th)
-            )
-              break
+            path(pathLine(ps, 'line', horizontal) + 'Z', edge, sw, fill)
           }
-          if (vectorRects.length < 400) vectorRects.push([tx, ty, tw])
-          above.push(() => {
-            rect(tx - tw * 0.5, ty - th * 0.5, tw, th, bg, 'none', 0, 2)
-            label(tx, ty + size * 0.33, text, size, 'middle', ink, true, tw - 4)
-          })
-        } else if (dataLabel || showValue) {
-          const z = dataLabel || format(['stack', 'floating'].includes(shape) ? m : y, s)
-          const leftward = horizontal && v > R - 45
-          const tx = point[0] + (horizontal ? (leftward ? -1 : 1) * (dot + 6) : 0)
-          const ty = point[1] + (horizontal ? fs * 0.3 : point[1] < T + fs ? fs + dot + 2 : -dot - 5)
-          if (point[0] >= L - 0.05 && point[0] <= R + 0.05 && point[1] >= T - 0.05 && point[1] <= B + 0.05)
-            above.push(() =>
-              label(
-                tx,
-                ty,
-                z,
-                fs * 0.84,
-                horizontal ? (leftward ? 'end' : 'start') : 'middle',
-                ink,
-                !!dataLabel,
-                Math.max(36, Math.min(145, cats.length && !horizontal ? groupWidth - 5 : 120)),
-              ),
+          if (shape === 'stackArea')
+            ribbon(
+              2,
+              1,
+              s.fill === 'outline' ? 'none' : s.fill === 'tint' ? mix(bg, col, 0.42) : col,
+              s.fill === 'outline' ? col : bg,
+              1,
             )
+          else {
+            if (s.errors !== 'none') {
+              ribbon(2, 3, fillFor(col, s.band ?? 0.17), mix(bg, col, 0.57), 0.65)
+              ribbon(4, 5, fillFor(col, Math.min(0.95, (s.band ?? 0.17) * 2.12)), mix(bg, col, 0.77), 0.85)
+            }
+            path(
+              pathLine(px, 'line', horizontal),
+              s.fill === 'solid' ? ink : col,
+              weight,
+              'none',
+              a.pattern,
+            )
+          }
+          continue
+        }
+        if (shape === 'link') {
+          path(pathLine(px, 'line', horizontal), mix(mute, bg, 0.51), Math.max(0.7, weight * 0.58))
+          continue
+        }
+        const isLine = [
+          'line',
+          'linepoints',
+          'lineerror',
+          'smooth',
+          'dash',
+          'step',
+          'band',
+          'area',
+        ].includes(shape)
+        if (shape === 'area') {
+          path(
+            pathLine(px, 'line', horizontal) +
+              'L' +
+              xy(...swap(Xpos(points.at(-1)[0]), atBase)) +
+              'L' +
+              xy(...swap(Xpos(points[0][0]), atBase)) +
+              'Z',
+            'none',
+            0,
+            fill,
+          )
+        }
+        if (shape === 'area')
+          later.push(() => path(pathLine(px, shape, horizontal), col, weight, 'none', pattern))
+        else if (isLine) path(pathLine(px, shape, horizontal), col, weight, 'none', pattern)
+        if (shape === 'hist' && histogramCount > 1) {
+          const stairs = points.flatMap(([x, y, a, b]) => [coord(a, y), coord(b, y)])
+          stairs.unshift(swap(Xpos(points[0][2]), atBase))
+          stairs.push(swap(Xpos(points.at(-1)[3]), atBase))
+          path(pathLine(stairs, 'line', horizontal), col, weight, 'none', pattern)
+          continue
+        }
+        if (shape === 'violin') {
+          const side = (sign) => points.map(([x, y, v]) => dist(x, y, v * sign * densityWidth))
+          path(
+            pathLine(side(1).concat(side(-1).reverse()), 'line', horizontal) + 'Z',
+            col,
+            Math.min(1.7, weight),
+            fill,
+          )
+          continue
+        }
+        const swarm = shape === 'swarm',
+          rain = shape === 'rainLeft' || shape === 'rainRight',
+          side = shape === 'rainLeft' ? -1 : 1
+        const packed =
+          swarm || rain
+            ? packDots(
+                points.map((p) => Ypos(p[1])),
+                dot,
+                groupWidth * (s.swarmWidth ?? 0.88) * (rain ? 0.365 : 0.5),
+                swarm ? 0 : side,
+                s.swarmGap ?? 0.6,
+              )
+            : null
+        for (let j = 0; j < points.length; j++) {
+          const [x, y, l, m, low, high] = points[j],
+            u = Xpos(x),
+            v = Ypos(y)
+          const tint = s.colorByPoint ? tone(cats.length ? Math.round(x) : j).color : col
+          const edge = mix(tint, ink, 0.28)
+          let at = u
+          const extent = shape === 'bar' ? barWidth / barSeries.length : barWidth
+          const bb = shape === 'bar' ? barSeries.findIndex((d) => d.rawIndex === a.rawIndex) : 0
+          if (shape === 'bar') at += -barWidth / 2 + extent * (bb + 0.5)
+          if (shape === 'strip' && !paired)
+            at += jitter(a.paint, j) * Math.min(60, groupWidth * (s.jitter ?? 0.42))
+          if (packed) at += packed.offsets[j] + (rain ? side * (barWidth * 0.15 + packed.r + 1) : 0)
+          const point = swap(at, v)
+          if (packed) marker(...point, packed.r, a.marker, tint, s.hollow)
+          if (shape === 'nested')
+            marker(...point, dot * (s.groupPoint ?? 0.6), a.marker, mix(tint, bg, 0.41), s.hollow)
+          if (shape === 'groupMean') {
+            marker(...point, dot * 1.65, a.marker, ink)
+            marker(...point, dot * 1.33, a.marker, tint, s.hollow)
+          }
+          if (shape === 'rug')
+            along(u + groupWidth * 0.35, v, u + groupWidth * 0.435, v, tint, Math.min(1.45, weight))
+          if (shape === 'rugBottom') along(u, v, u, v + (horizontal ? 8 : -8), tint, Math.min(1.4, weight))
+          if (shape === 'xyerror') {
+            if (s.errors !== 'none') {
+              const ex1 = Xpos(l),
+                ex2 = Xpos(m)
+              along(ex1, v, ex2, v, tint, thickness)
+              if (s.errors !== 'lines')
+                for (const q of [ex1, ex2]) along(q, v - caps, q, v + caps, tint, thickness)
+              whisker(at, Ypos(low), Ypos(high), tint, thickness)
+            }
+            marker(...point, dot, a.marker, tint, s.hollow)
+          }
+          if (shape === 'bridges') {
+            const u2 = Xpos(x + 1),
+              direction = Math.sign(u2 - u)
+            along(u + (direction * barWidth) / 2, v, u2 - (direction * barWidth) / 2, v, mute, 1, 'dash')
+          }
+          if (shape === 'floating' || shape === 'candle') {
+            const v2 = Ypos(l)
+            if (shape === 'candle') along(at, Ypos(m), at, Ypos(low), edge, thickness)
+            const block = s.fill === 'outline' ? bg : s.fill === 'tint' ? mix(bg, tint, 0.35) : tint
+            if (Math.abs(v - v2) < 0.01) along(at - extent / 2, v, at + extent / 2, v, tint, weight)
+            else
+              slab(
+                at - extent / 2,
+                v,
+                extent,
+                v2 - v,
+                block,
+                s.fill === 'outline' || shape === 'candle' ? edge : bg,
+                shape === 'candle' ? 1.1 : 0.7,
+              )
+          }
+          if (shape === 'segments' || shape === 'vectors') {
+            const [x1, y1] = point,
+              [x2, y2] = coord(l, m)
+            const len = Math.hypot(x2 - x1, y2 - y1)
+            if (len < 0.1) marker(x1, y1, Math.min(2, dot), a.marker, tint)
+            else if (shape === 'segments') line(x1, y1, x2, y2, mix(tint, bg, 0.53), weight, pattern)
+            else {
+              const r = Math.min(len * 0.53, Math.max(dot * 2, weight * 3.4)),
+                dx = (x2 - x1) / len,
+                dy = (y2 - y1) / len
+              line(x1, y1, x2 - dx * r * 0.65, y2 - dy * r * 0.65, tint, weight, pattern)
+              path(
+                'M' +
+                  xy(x2, y2) +
+                  'L' +
+                  xy(x2 - dx * r + dy * r * 0.42, y2 - dy * r - dx * r * 0.42) +
+                  'L' +
+                  xy(x2 - dx * r - dy * r * 0.42, y2 - dy * r + dx * r * 0.42) +
+                  'Z',
+                'none',
+                0,
+                tint,
+              )
+            }
+          }
+          if (['bar', 'barerror', 'stack', 'hist'].includes(shape)) {
+            const from = shape === 'stack' ? Ypos(l) : atBase
+            const width =
+              shape === 'hist'
+                ? Math.abs(Xpos(m) - Xpos(l)) * (1 - (s.gap ?? 0.03))
+                : extent * (shape === 'bar' ? 1 - (s.gap ?? 0.06) : 1)
+            const drawFill =
+              s.fill === 'outline'
+                ? 'none'
+                : s.fill === 'tint' || (shape === 'barerror' && s.fill !== 'solid')
+                  ? mix(bg, tint, 0.32)
+                  : tint
+            slab(
+              at - width / 2,
+              from,
+              width,
+              v - from,
+              drawFill,
+              s.fill === 'outline' || shape === 'barerror' ? tint : bg,
+              s.fill === 'outline' || shape === 'barerror' ? 1.5 : shape === 'hist' ? 0.4 : 0.7,
+            )
+          }
+          if (shape === 'stem') along(at, atBase, at, v, tint, weight)
+          if (['error', 'cap', 'barerror', 'lineerror'].includes(shape)) {
+            const stroke = shape === 'cap' || shape === 'barerror' ? ink : tint
+            const from = Ypos(l),
+              to = Ypos(m)
+            later.push(() => {
+              whisker(at, from, to, stroke, thickness)
+              if (shape === 'cap')
+                along(
+                  at - Math.min(17, barWidth * 0.31),
+                  v,
+                  at + Math.min(17, barWidth * 0.31),
+                  v,
+                  stroke,
+                  weight + 0.8,
+                )
+              else if (shape !== 'barerror') marker(...point, dot, a.marker, tint, s.hollow)
+            })
+          }
+          if (shape === 'censor') {
+            along(at, v - dot * 1.6, at, v + dot * 1.6, col, weight * 0.88)
+          }
+          if (shape === 'box') {
+            const breadth = barWidth * (s.whiskerWidth ?? (a.narrow ? 0.235 : 0.84))
+            whisker(u, Ypos(low), Ypos(high), edge, thickness, breadth * 0.24)
+            slab(
+              u - breadth / 2,
+              Ypos(l),
+              breadth,
+              Ypos(m) - Ypos(l),
+              s.fill === 'outline' || a.narrow ? bg : fill,
+              edge,
+              thickness,
+            )
+            along(u - breadth / 2, v, u + breadth / 2, v, ink, weight + 0.45)
+          }
+          if (
+            ['strip', 'points', 'linepoints', 'stem', 'bubble'].includes(shape) ||
+            (isLine && points.length === 1)
+          ) {
+            const radius = shape === 'bubble' ? Math.sqrt(l / (largest || 1)) * dot * 4.4 : dot
+            marker(...point, radius, a.marker, tint, s.hollow)
+          }
+          const dataLabel = s.labels === false ? '' : a.labels?.[j]
+          const showValue =
+            s.values && (!isLine || points.length < 60) && !['censor', 'box'].includes(shape)
+          if (shape === 'vectors' && (dataLabel || showValue)) {
+            const [px, py] = coord(l, m)
+            if (clipped(px, py)) continue
+            const text = dataLabel || format(Math.hypot(l - x, m - y), s),
+              size = fs * 0.88
+            const tw = Math.min(estimate(text, size) + 6, 132, w * 0.73),
+              th = size * 1.35
+            const angle = Math.atan2(py - point[1], px - point[0])
+            let tx, ty
+            for (const j of [0, 1, -1, 2, -2, 3, -3, 4]) {
+              const a = angle + (j * Math.PI) / 4
+              tx = clamp(px + (tw * 0.5 + 7) * Math.cos(a), L + tw * 0.5, R - tw * 0.5)
+              ty = clamp(py + (th * 0.5 + 5) * Math.sin(a), T + th * 0.5, B - th * 0.5)
+              if (
+                !vectorRects.some(([x, y, d]) => Math.abs(x - tx) < (d + tw) * 0.5 && Math.abs(y - ty) < th)
+              )
+                break
+            }
+            if (vectorRects.length < 400) vectorRects.push([tx, ty, tw])
+            above.push(() => {
+              rect(tx - tw * 0.5, ty - th * 0.5, tw, th, bg, 'none', 0, 2)
+              label(tx, ty + size * 0.33, text, size, 'middle', ink, true, tw - 4)
+            })
+          } else if (dataLabel || showValue) {
+            const z = dataLabel || format(['stack', 'floating'].includes(shape) ? m : y, s)
+            const leftward = horizontal && v > R - 45
+            const tx = point[0] + (horizontal ? (leftward ? -1 : 1) * (dot + 6) : 0)
+            const ty = point[1] + (horizontal ? fs * 0.3 : point[1] < T + fs ? fs + dot + 2 : -dot - 5)
+            if (!clipped(...point))
+              above.push(() =>
+                label(
+                  tx,
+                  ty,
+                  z,
+                  fs * 0.84,
+                  horizontal ? (leftward ? 'end' : 'start') : 'middle',
+                  ink,
+                  !!dataLabel,
+                  Math.max(36, Math.min(145, cats.length && !horizontal ? groupWidth - 5 : 120)),
+                ),
+              )
+          }
         }
       }
+      later.forEach((f) => f())
+      activeAxis = ya
+      refs(true)
+      add('</g>')
+      g.clipTrace(null)
+      above.forEach((f) => f())
     }
-    later.forEach((f) => f())
-    activeAxis = ya
-    refs(true)
-    add('</g>')
-    g.clipTrace(null)
-    above.forEach((f) => f())
+    region = null
+    const keepH = GraphAxes.thin(hAxis, tickH, Hpos, fs, estimate, !angle)
+    const keepV = GraphAxes.thin(vAxis, tickV, Vpos, fs, estimate, false)
     const hNudge = angle ? Math.min(16, fs) : 0
-    if (s.frame === 'box') rect(L, T, w, h, 'none', s.lineColor || ink, pen)
-    else if (s.frame !== 'none') {
-      if (!offH)
-        line(
-          L,
+    if (s.frame !== 'none') {
+      const box = s.frame === 'box'
+      const edge = s.lineColor || ink
+      if (box || !offH)
+        GraphAxes.spine(
+          g,
+          horiz,
           horizontal ? B : axisStart,
-          R,
-          horizontal ? B : axisStart,
-          horizontal ? dual.left || undefined : undefined,
+          true,
+          horizontal ? dual.left || edge : edge,
+          pen,
         )
-      if (!offV)
-        line(
+      if (box || !offV)
+        GraphAxes.spine(
+          g,
+          vert,
           horizontal ? axisStart : L,
-          T,
-          horizontal ? axisStart : L,
-          B,
-          horizontal ? undefined : dual.left || undefined,
+          false,
+          horizontal ? edge : dual.left || edge,
+          pen,
         )
+      if (box && (!right || !horizontal)) GraphAxes.spine(g, horiz, T, true, edge, pen)
+      if (box && (!right || horizontal)) GraphAxes.spine(g, vert, R, false, edge, pen)
     }
     if (!offH) {
       if (s.minor) for (const t of hAxis.minor) line(Hpos(t), B, Hpos(t), B + 3, mute, pen * 0.75)
@@ -1557,7 +1636,7 @@ const ScientificDrawing = (() => {
       for (const [i, t] of hAxis.ticks.entries()) {
         const x = Hpos(t)
         if (s.frame !== 'none') line(x, B, x, B + 4.4, horizontal ? dual.left || undefined : undefined)
-        if (i % every && !hAxis.custom(t)) continue
+        if (keepH ? !keepH.has(t) : i % every) continue
         const max = angle
           ? Math.min((tickSpace - 5) / rotH, (x - 3) / Math.max(0.02, Math.cos((angle * Math.PI) / 180)))
           : spacing * every - 3
@@ -1591,7 +1670,7 @@ const ScientificDrawing = (() => {
       for (const [i, t] of vAxis.ticks.entries()) {
         const y = Vpos(t)
         if (s.frame !== 'none') line(L - 4.4, y, L, y, horizontal ? undefined : dual.left || undefined)
-        if (i % every === 0 || vAxis.custom(t))
+        if (keepV ? keepV.has(t) : i % every === 0)
           label(
             L - 10,
             y + fs * 0.35,
@@ -1616,7 +1695,7 @@ const ScientificDrawing = (() => {
           -90,
         )
     }
-    right?.draw(L, R, T, B)
+    right?.draw(L, R, T, B, horizontal ? horiz : vert)
     if (risk.height) {
       const size = risk.size,
         start = chartLeg.bottom - risk.height + size + 11
@@ -1655,6 +1734,7 @@ const ScientificDrawing = (() => {
       }
     }
     for (const [k, q] of brackets.entries()) {
+      if (xa.contains && (!xa.contains(q.a) || !xa.contains(q.b))) continue
       const x1 = Xpos(q.a),
         x2 = Xpos(q.b),
         y = T - 8 - k * (fs + 10)
@@ -1673,7 +1753,15 @@ const ScientificDrawing = (() => {
       label(clamp((x1 + x2) / 2, L + half, R - half), y - 4, q.label, fs, 'middle', ink, true, w)
     }
     for (const q of s.annotations || []) {
-      if (q.x < xa.min || q.x > xa.max || q.y < ya.min || q.y > ya.max) continue
+      if (
+        q.x < xa.min ||
+        q.x > xa.max ||
+        q.y < ya.min ||
+        q.y > ya.max ||
+        (xa.contains && !xa.contains(q.x)) ||
+        (ya.contains && !ya.contains(q.y))
+      )
+        continue
       const [x, y] = coord(q.x, q.y),
         col = q.color || ink
       const dy = q.arrow ? 24 : 0
@@ -1696,8 +1784,9 @@ const ScientificDrawing = (() => {
     }
     chartLeg.draw()
   }
-  function render(c, trace) {
+  function render(c, trace, audit) {
     const g = context(c, typeof trace === 'function' ? trace : null)
+    g.audit = audit
     if (c.table) table(c, g)
     else if (typeof SpecialPlots !== 'undefined' && SpecialPlots.kind(c.plot.series[0].shape))
       SpecialPlots.draw(c, g, { legend, axis, format, mix, estimate, shade, pathLine, clamp, fmt, xml })
@@ -1709,7 +1798,7 @@ const ScientificDrawing = (() => {
       throw Error('Check the axis values and scale.')
     return out
   }
-  function svg(c) {
+  function svg(c, audit) {
     const [w, h] = ScienceData.sizes(c)
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" width="' +
@@ -1723,7 +1812,7 @@ const ScientificDrawing = (() => {
       '" role="img" aria-label="' +
       xml(c.title || 'Chart') +
       '">' +
-      render(c) +
+      render(c, null, audit) +
       '</svg>'
     )
   }

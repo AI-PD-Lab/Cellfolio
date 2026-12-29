@@ -408,6 +408,8 @@ const ScienceData = (() => {
     legend: ['auto', 'none', 'bottom', 'right', 'top', 'inside'],
     symbol: markers,
     fill: ['tint', 'solid', 'outline'],
+    breakLayout: ['equal', 'proportional'],
+    breakSymbol: ['slashes', 'zigzag', 'gap'],
     xScale: GraphAxes.scales,
     yScale: GraphAxes.scales,
     rightScale: GraphAxes.scales,
@@ -514,6 +516,7 @@ const ScienceData = (() => {
     'hideZ',
   ]
   const styleRanges = {
+    breakSpace: [8, 80],
     xDigits: [0, 12, 1],
     yDigits: [0, 12, 1],
     rightDigits: [0, 12, 1],
@@ -770,6 +773,10 @@ const ScienceData = (() => {
     ]),
   ]
   const scaleFields = [
+    'breakSpace',
+    'breakLayout',
+    'breakSymbol',
+    'axisBreaks',
     'secondAxis',
     'rightMin',
     'rightMax',
@@ -886,6 +893,21 @@ const ScienceData = (() => {
       }),
     )
     const anchor = { axis: choiceField(['x', 'y', 'right']), value: rangeField(), label: labelField(100) }
+    fields.axisBreaks = listField(
+      4,
+      objectField(
+        {
+          axis: choiceField(['x', 'y']),
+          from: rangeField(),
+          to: rangeField(),
+          step: rangeField(1e-100, 1e100),
+          lastStep: rangeField(1e-100, 1e100),
+          weight: rangeField(0.01, 100),
+          lastWeight: rangeField(0.01, 100),
+        },
+        ['axis', 'from', 'to'],
+      ),
+    )
     fields.extraTicks = listField(120, objectField(anchor, ['axis', 'value']))
     fields.references = listField(
       80,
@@ -991,6 +1013,16 @@ const ScienceData = (() => {
         op: 'chartStyle',
         options: {
           values: {
+            axisBreaks: [{ axis: 'x', from: 12, to: 65, step: 2, lastStep: 10 }],
+            breakSpace: 24,
+            breakSymbol: 'zigzag',
+          },
+        },
+      },
+      {
+        op: 'chartStyle',
+        options: {
+          values: {
             secondAxis: 'series',
             rightTitle: 'Signal',
             rightScale: 'log',
@@ -1049,7 +1081,7 @@ const ScienceData = (() => {
         ? { schema: objectField(Object.fromEntries(match.map((k) => [k, schema.properties[k]]))) }
         : {}),
       usage:
-        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Choose settings appropriate to the chart type.',
+        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Choose settings appropriate to the chart type.',
       examples,
     }
   }
@@ -1089,7 +1121,7 @@ const ScienceData = (() => {
         return tone
       })
     }
-    for (const k of ['extraTicks', 'references']) {
+    for (const k of ['extraTicks', 'references', 'axisBreaks']) {
       if (value[k] == null) continue
       validateField(value[k], styleSchema().properties[k], k)
       out[k] = value[k].map((entry) => ({ ...entry }))
