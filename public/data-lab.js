@@ -1356,6 +1356,13 @@ async function openDataLab({
     }
     return label
   }
+  function singleColumnDefaults() {
+    if (colIndices.length !== 1) return
+    if (key === 'calculate' && settings.worksheetMath === meta.controls.worksheetMath.default)
+      settings.worksheetMath = 'Centered = A - mean(A)'
+    if (key === 'select_rows' && settings.worksheetWhen === meta.controls.worksheetWhen.default)
+      settings.worksheetWhen = 'A >= mean(A)'
+  }
   function useSheet(t, { example = false, add = true, edit = true } = {}) {
     if (add) {
       const current = source()
@@ -1372,6 +1379,7 @@ async function openDataLab({
     if (!lookup()) return
     const preferred = !add && t.id === link?.sheet ? link.options?.columns : null
     colIndices = Worksheets.selectColumns(t.headers, lookup(), preferred, t.rows)
+    if (!preferred) singleColumnDefaults()
     if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
     drawSheetBar()
     grid.show(true)
@@ -1529,6 +1537,7 @@ async function openDataLab({
     methods()
     if (!source() || scratch.has(currentId)) return example()
     colIndices = Worksheets.selectColumns(source().headers, m, null, source().rows)
+    singleColumnDefaults()
     if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
     drawInspector()
     drawViews()
@@ -1646,11 +1655,57 @@ async function openDataLab({
         : '')
     icons()
   }
+  function mathExample(name, a) {
+    const second = colIndices.length > 1 ? 'B' : '1'
+    const pair = ['min', 'max', 'hypot', 'atan2', 'rowmean', 'rowmin', 'rowmax', 'rowsum']
+    const args = pair.includes(name)
+      ? [a, second]
+      : {
+          where: [a + ' > 0', a, 'blank'],
+          clip: [a, '0', '100'],
+          pow: [a, '2'],
+          round: [a, '2'],
+          mod: [a, '2'],
+          rolling: [a, '3'],
+          coalesce: [a, '0'],
+          percentile: [a, '95'],
+          matches: [a, '"Test"'],
+          contains: [a, '"Test"'],
+        }[name] || [a]
+    return name + '(' + args.join(', ') + ')'
+  }
+  function mathInsert(make) {
+    const input = q('#dlMath')
+    if (!input) return
+    const code = make(input.value.slice(input.selectionStart, input.selectionEnd))
+    if (input.value.length + code.length - (input.selectionEnd - input.selectionStart) > input.maxLength)
+      throw Error('Shorten the formula before inserting more text.')
+    input.setRangeText(code, input.selectionStart, input.selectionEnd, 'end')
+    input.focus()
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
   function controls() {
     const m = lookup(),
       t = source()
     if (!m || !t) return ''
+    const controlsFromColumns = settings.normAcross === 'controls'
+    const massUnit = (v) => ['mgL', 'ugml', 'ngml'].includes(v)
     const rules = {
+      normLow: () => !controlsFromColumns,
+      normHigh: () => !controlsFromColumns,
+      lowLevel: () => !controlsFromColumns && settings.normLow === 'given',
+      highLevel: () => !controlsFromColumns && settings.normHigh === 'given',
+      lowRows: () => !controlsFromColumns && ['start', 'end', 'row'].includes(settings.normLow),
+      highRows: () => !controlsFromColumns && ['start', 'end', 'row'].includes(settings.normHigh),
+      baselineN: () => ['range', 'row'].includes(settings.baselineFrom),
+      baselineValue: () => settings.baselineFrom === 'fixed',
+      molecularMass: () => massUnit(settings.inputUnit) !== massUnit(settings.outputUnit),
+      zeroDose: () => settings.doseInput === 'raw' && settings.doseTransform !== 'raw',
+      fillConstant: () => settings.fillMode === 'fixed',
+      extendEdges: () => ['linear', 'previous', 'next', 'nearest'].includes(settings.fillMode),
+      keyCount: () => settings.duplicates !== 'none',
+      gridStart: () => settings.gridRange === 'custom',
+      gridEnd: () => settings.gridRange === 'custom',
       showOutside: () => settings.memberType !== 'lists',
       cutRows: () => settings.clusterAxis !== 'columns',
       cutCols: () => settings.clusterAxis !== 'rows',
@@ -1739,6 +1794,48 @@ async function openDataLab({
           v = settings[k] ?? ctl.default
         const vectors = CurveUI.control(m, inputOptions(), meta, k)
         if (vectors !== null) return vectors
+        if (ctl.type === 'sheetExpression') {
+          return (
+            f('option.' + k, ctl.label, v, 'textarea', {
+              maxlength: ctl.maximum,
+              id: 'dlMath',
+              className: 'dl-formula dl-math',
+            }) +
+            '<div class="dl-insert">' +
+            colIndices
+              .map((j, i) =>
+                b(
+                  'insertHeading:' + j,
+                  '',
+                  Worksheets.column(i) + ' · ' + t.headers[j],
+                  'Insert ' + t.headers[j],
+                ),
+              )
+              .join('') +
+            '</div>' +
+            '<select aria-label="Insert a function" data-bind="insertFunc">' +
+            options(
+              [
+                ['', 'Insert a function…'],
+                ...meta.sheetFunctions
+                  .filter((x) => x !== 'col')
+                  .map((name) => [name, mathExample(name, 'A')]),
+              ],
+              '',
+            ) +
+            '</select>' +
+            help('Click a heading to insert it. Select part of a formula to wrap it in a function.') +
+            section(
+              'Formula reference',
+              help(meta.sheetGuide) +
+                help(
+                  'Use one named calculation per line. E.g. Change = B - A, then Scaled = col("Change") * 100 on a new line.',
+                ),
+              false,
+              'reference',
+            )
+          )
+        }
         if (ctl.type === 'formula') {
           const labels = CurveUI.names(inputOptions(), meta)
           return (
@@ -1847,6 +1944,9 @@ async function openDataLab({
       '<select aria-label="Preview output" data-bind="output">' +
       options(choices, kind + ':' + ordinal) +
       '</select><div class="spacer"></div>' +
+      (kind === 'table'
+        ? b('makeSheet', 'sheet', 'Use as data', 'Create a linked worksheet from this table')
+        : '') +
       b('style', 'palette', 'Style', 'Change appearance', side === 'style' ? 'is-on' : '') +
       b('svg', 'download', '', 'Download graph or table as SVG') +
       b(
@@ -2283,6 +2383,10 @@ async function openDataLab({
       return
     }
     if (event !== 'change') return
+    if (bind === 'insertFunc' && v) {
+      el.value = ''
+      return mathInsert((selected) => mathExample(v, selected || 'A'))
+    }
     if (bind === 'category') {
       if (v === 'search') return
       category = v
@@ -2508,9 +2612,12 @@ async function openDataLab({
         'trash-2',
       )
     }
+    if (action === 'insertHeading' && colIndices.includes(+arg))
+      return mathInsert(() => 'col(' + JSON.stringify(source().headers[+arg]) + ')')
     if (action === 'run') return schedule(0)
     if (action === 'defaults') {
       settings = controlsFor()
+      singleColumnDefaults()
       drawInspector()
       schedule(0)
       return
@@ -2524,7 +2631,10 @@ async function openDataLab({
       return
     }
     if (action === 'resetColumns' || action === 'clearColumns') {
-      colIndices = action === 'resetColumns' ? Worksheets.selectColumns(source().headers, lookup()) : []
+      colIndices =
+        action === 'resetColumns'
+          ? Worksheets.selectColumns(source().headers, lookup(), null, source().rows)
+          : []
       drawInspector()
       schedule()
       return
@@ -2539,9 +2649,17 @@ async function openDataLab({
       side = 'style'
       return showOutput('table', tableIndex)
     }
-    if (action === 'useResult') {
+    if (action === 'useResult' || action === 'makeSheet') {
+      if (!result || q('#dlPreview').classList.contains('is-pending'))
+        throw Error('Wait for the result to finish updating.')
       const parent = source()
-      const sheet = Worksheets.fromResult(result, tableIndex, parent, inputOptions(), id())
+      const sheet = Worksheets.fromResult(
+        result,
+        action === 'makeSheet' ? ordinal : tableIndex,
+        parent,
+        inputOptions(),
+        id(),
+      )
       scratch.delete(parent.id)
       view = 'data'
       drawViews()

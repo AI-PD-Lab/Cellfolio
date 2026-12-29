@@ -8,6 +8,7 @@ import displays
 import multiview
 import flows
 import spatial_views
+import preparation
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -288,6 +289,7 @@ displays.register(CONTROLS, ALIASES, select, number, check, vector)
 multiview.register(CONTROLS, ALIASES, select, number, check, vector)
 flows.register(CONTROLS, ALIASES, select, number, check, vector)
 spatial_views.register(CONTROLS, ALIASES, select, number, check, vector)
+preparation.register(CONTROLS, ALIASES, select, number, check, vector)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
@@ -301,7 +303,12 @@ GALLERY = {
     "Flows and sets": "sankey alluvial chord network_map arc_graph venn upset mosaic",
     "Spatial and density": "scatter3d trajectory3d surface3d bars3d vectors3d ridges3d contours density_contours hexbin bins2d",
 }
-for category, names in GALLERY.items():
+DATA_GALLERY = {
+    "Calculate and scale": "calculate transform normalize baseline fractions concentration date_values",
+    "Organize tables": "select_rows clean_rows sort_rows summarize_by pivot_table unpivot thin_rows swap_xy reshape",
+    "Fill and interpolate": "fill_missing bin_xy resample_xy smooth",
+}
+for category, names in {**GALLERY, **DATA_GALLERY}.items():
     for key in names.split():
         require("category" not in METHODS[key], "Duplicate gallery entry: " + key)
         METHODS[key]["category"] = category
@@ -360,6 +367,7 @@ def sample(name):
         or multiview.sample(name, rng)
         or flows.sample(name, rng)
         or spatial_views.sample(name, rng)
+        or preparation.sample(name, rng)
     )
     if custom:
         h, rows = custom
@@ -574,6 +582,8 @@ def analysis_catalog():
     return dict(
         methods=list(METHODS.values()),
         controls=CONTROLS,
+        sheetFunctions=preparation.FUNCS,
+        sheetGuide=preparation.GUIDE,
         equations=EQUATIONS,
         functions=list(FUNCTIONS),
         expressionGuide="Write a numeric expression in x with +, −, *, /, ^, pi, e, parentheses and listed functions. Up to 10 parameter names, in order of first use. E.g. c+A*exp(-k*x).",
@@ -624,6 +634,10 @@ def analyze(body):
             require(
                 isinstance(val, (str, list)) and len(val) <= 500,
                 control["label"] + " requires a short list of numbers.",
+            )
+        if control["type"] == "sheetExpression":
+            require(
+                isinstance(val, str) and 1 <= len(val) <= control["maximum"], "Enter a valid worksheet formula."
             )
         if control["type"] == "formula":
             require(isinstance(val, str) and 1 <= len(val) <= 320, "Enter a formula up to 320 characters.")

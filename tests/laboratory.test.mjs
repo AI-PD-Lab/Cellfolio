@@ -64,6 +64,19 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     known.categories.reduce((n, c) => n + c.count, 0),
     known.available,
   )
+  const math = await api.execute('science_catalog', { area: 'analysis', id: 'calculate' })
+  assert.ok(math.functions.includes('rolling'))
+  assert.match(math.guide, /col\(/)
+  const calculated = await api.execute('analyze_data', {
+    method: 'calculate',
+    table: { headers: ['scores'], rows: [[2], [4], [6]] },
+    options: { worksheetMath: 'smooth = rolling(A, 2)' },
+  })
+  assert.deepEqual(calculated.tables[0].rows, [
+    [2, 2],
+    [4, 3],
+    [6, 5],
+  ])
   const auc = await api.execute('science_catalog', { area: 'analysis', query: 'AUC' })
   assert.ok(auc.commands.some((c) => c.id === 'roc'))
   const template = await api.execute('analysis_example', { method: 'welch' })

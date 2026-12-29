@@ -151,7 +151,11 @@ const Worksheets = (() => {
   function selectColumns(headers, method, preferred, rows) {
     // Leave label-only columns out of the default wide numeric selection.
     // Keep mixed columns in view so invalid numbers still surface as errors.
-    if (!preferred && rows?.length && ['groups', 'paired'].includes(method.design)) {
+    if (
+      !preferred &&
+      rows?.length &&
+      (['groups', 'paired'].includes(method.design) || method.id === 'xy')
+    ) {
       const candidates = headers
         .map((_, i) => i)
         .filter((i) =>
