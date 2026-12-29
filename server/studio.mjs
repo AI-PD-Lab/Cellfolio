@@ -251,7 +251,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     tools.push(
       make(
         'edit_worksheet',
-        'Import text or workbook data using file with action import. Create or edit worksheets. Use revise on a calculated sheet to change method, input, index or options. Options replace the old settings when given. Use repeat with an input sheet to copy its entire calculation chain onto another data source, matching by column heading or byPosition. Returns a revision only after all calculations succeed.',
+        'Import text or workbook data using file with action import. Use formulas with expression to add or edit in-table calculated columns. Use freeze to keep their values or removeFormulas to remove the columns. Use revise on a calculated sheet to change method, input, index or options. Options replace the old settings when given. Use repeat with an input sheet to copy its entire calculation chain onto another data source, matching by column heading or byPosition. Returns a revision only after all calculations succeed.',
         {
           ...base,
           sheet,
@@ -265,9 +265,15 @@ export function studioService({ engine, science, save, read, manage, summary, ob
             'duplicate',
             'unlink',
             'delete',
+            'formulas',
+            'freeze',
+            'removeFormulas',
             'revise',
             'repeat',
             'refresh',
+          ),
+          expression: text(
+            'Calculated worksheet columns, one per line. For example Change = B - A. See science_catalog for calculate.',
           ),
           input: text('Source sheet for revise, or new starting data for repeat'),
           method: text('New calculation for revise. Omit to keep the current method.'),
@@ -451,6 +457,9 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     headers: t.headers,
     revision: t.revision,
     source: t.source,
+    ...(t.formulas
+      ? { formulas: { text: t.formulas.text, count: t.formulas.count, revision: t.formulas.revision } }
+      : {}),
     imageResult: t.imageResult,
     example: !!t.example,
     origin: t.origin,
@@ -664,7 +673,15 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           updated: refreshed.logs,
         })
       }
-      if (action === 'duplicate')
+      if (['formulas', 'freeze', 'removeFormulas'].includes(action)) {
+        if (action === 'formulas')
+          check(a.expression?.trim(), 'Supply expression for the calculated columns.')
+        const next = await W.formulas(sheet, action === 'formulas' ? a.expression : '', analyze, {
+          freeze: action === 'freeze',
+        })
+        d.sheets[d.sheets.indexOf(sheet)] = next
+        sheet = next
+      } else if (action === 'duplicate')
         sheet = newSheet(d, sheet, a.title ?? (sheet.name + ' copy').slice(0, 120), {
           example: sheet.example,
           origin: 'Copy of ' + sheet.name,
@@ -690,6 +707,20 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         )
         if (action === 'replace') {
           check(a.table, 'Supply a replacement table.')
+          if (sheet.formulas) {
+            check(
+              a.table.headers.length === W.inputWidth(sheet) &&
+                a.table.headers.every((h, i) => h === sheet.headers[i]),
+              'Replace only the original input columns using their existing headings. To change the layout, remove or freeze formulas first.',
+            )
+            a = {
+              ...a,
+              table: {
+                headers: sheet.headers,
+                rows: a.table.rows.map((row) => [...row, ...Array(sheet.formulas.count).fill(null)]),
+              },
+            }
+          }
           Object.assign(
             sheet,
             W.asSheet(a.table, checkedName(a.title, sheet.name), sheet.id, {
@@ -705,7 +736,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
             'Paste a rectangular block of values.',
           )
           check(
-            rows[0].length + c <= sheet.headers.length &&
+            rows[0].length + c <= W.inputWidth(sheet) &&
               r + rows.length <= 100000 &&
               (r + rows.length) * sheet.headers.length <= 1000000,
             'The pasted cells exceed the worksheet dimensions.',

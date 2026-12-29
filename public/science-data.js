@@ -149,6 +149,7 @@ const ScienceData = (() => {
     valid(isObject(options) && JSON.stringify(options).length <= 50000, 'Check the analysis settings.')
     return {
       sheet: value.sheet,
+      ...(value.inputHeaders ? { inputHeaders: strings(value.inputHeaders, 256, 120) } : {}),
       method: value.method,
       index: value.index ?? 0,
       options,
@@ -168,6 +169,34 @@ const ScienceData = (() => {
       name: text(link.name, 160),
       ...(link.unit ? { unit: text(link.unit, 20) } : {}),
     }
+  }
+  function columnProgram(entry, t) {
+    const p = entry.formulas
+    valid(isObject(p) && !entry.source && !entry.imageResult, 'Use column formulas in an input worksheet.')
+    valid(
+      whole(p.count, 1, Math.min(12, t.headers.length - 1)) &&
+        typeof p.text === 'string' &&
+        p.text.length > 0 &&
+        p.text.length <= 1800 &&
+        whole(p.revision, 1, 1e9),
+      'Check calculated columns.',
+    )
+    valid(
+      Array.isArray(p.tokens) && p.tokens.length <= 1000 && JSON.stringify(p.tokens).length <= 96000,
+      'Check worksheet formula references.',
+    )
+    const tokens = p.tokens.map((k) => {
+      if (typeof k === 'string') return k
+      valid(
+        isObject(k) &&
+          ['letter', 'heading'].includes(k.kind) &&
+          typeof k.heading === 'string' &&
+          t.headers.includes(k.heading),
+        'A formula refers to a missing column.',
+      )
+      return { kind: k.kind, heading: k.heading }
+    })
+    return { text: p.text, count: p.count, revision: p.revision, tokens }
   }
   function sheets(values) {
     valid(Array.isArray(values) && values.length <= 120, 'Keep up to 120 worksheets in one project.')
@@ -189,6 +218,7 @@ const ScienceData = (() => {
         revision: whole(entry.revision, 1, 1e9) ? entry.revision : 1,
         ...(entry.origin ? { origin: note(entry.origin) } : {}),
         ...(entry.source ? { source: binding(entry.source) } : {}),
+        ...(entry.formulas ? { formulas: columnProgram(entry, t) } : {}),
         ...(entry.imageResult ? { imageResult: imageResult(entry.imageResult) } : {}),
         ...(entry.example === true ? { example: true } : {}),
       }
@@ -1256,6 +1286,7 @@ const ScienceData = (() => {
         options,
         index,
         sheet: source.id,
+        inputHeaders: source.headers,
         revision: source.revision,
         notes: result.notes,
         software: result.software,

@@ -72,13 +72,17 @@ function labWorksheet(ui, source, dirty) {
         .map((name, k) => {
           const j = k + col
           const value = title ? name : t.rows[i]?.[j]
+          const computed = j >= Worksheets.inputWidth(t)
           return (
             '<' +
             (title ? 'th' : 'td') +
+            (computed ? ' class="dl-derived" title="Double-click to edit worksheet formulas"' : '') +
             '>' +
             (title ? '<span>' + Worksheets.column(j) + '</span>' : '') +
             '<input ' +
-            (ui.root.classList.contains('wf-edit') || t.imageResult || t.source ? 'readonly ' : '') +
+            (computed || ui.root.classList.contains('wf-edit') || t.imageResult || t.source
+              ? 'readonly '
+              : '') +
             'autocomplete="off" spellcheck="false" aria-label="' +
             (title ? 'Heading ' + Worksheets.column(j) : Worksheets.column(j) + (i + 1)) +
             '" ' +
@@ -208,8 +212,24 @@ function labWorksheet(ui, source, dirty) {
         ui.check(err)
       }
     }
+    body.ondblclick = (e) => {
+      if (e.target.closest('.dl-derived')) ui.event(ui.action, 'columns')
+    }
     body.onkeydown = (e) => {
       const inp = e.target
+      if (
+        e.key === '=' &&
+        inp.dataset.rc &&
+        !e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !inp.value &&
+        !inp.readOnly
+      ) {
+        e.preventDefault()
+        ui.event(ui.action, 'columns:begin')
+        return
+      }
       if (!inp.dataset.rc) return
       const [i, j] = pos(inp)
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
@@ -272,10 +292,19 @@ function labWorksheet(ui, source, dirty) {
     const [i, , j] = normalize()
     if (replace) {
       const fragment = Worksheets.fromGrid(grid, headers)
+      if (t.formulas) {
+        const n = Worksheets.inputWidth(t)
+        if (fragment.headers.length !== n)
+          throw Error('Replace just the input columns, or add this table as a new worksheet.')
+        fragment.headers = [...(headers ? fragment.headers : t.headers.slice(0, n)), ...t.headers.slice(n)]
+        fragment.rows = fragment.rows.map((r) => r.concat(Array(t.formulas.count).fill(null)))
+      }
       dirty((s) => Object.assign(s, fragment), true)
       show(true)
       return
     }
+    if (t.formulas && grid.some((row) => j + row.length > Worksheets.inputWidth(t)))
+      throw Error('Paste values into the input columns. Calculated columns are read only.')
     const width = Math.max(t.headers.length, j + grid.reduce((a, r) => Math.max(a, r.length), 0))
     const height = Math.max(t.rows.length, i + grid.length)
     if (width > 256 || height > 100000 || width * height > 1000000)
@@ -315,10 +344,12 @@ function labWorksheet(ui, source, dirty) {
       focus(at, 0)
     } else if (cmd === 'addCol') {
       dirty((s) => {
-        s.headers = Worksheets.unique([...s.headers, ''])
-        s.rows.forEach((r) => r.push(null))
+        const index = Worksheets.inputWidth(s)
+        const name = Worksheets.unique([...s.headers, '']).at(-1)
+        s.headers.splice(index, 0, name)
+        s.rows.forEach((r) => r.splice(index, 0, null))
       }, true)
-      focus(0, source().headers.length - 1)
+      focus(0, Worksheets.inputWidth(source()) - 1)
     } else if (cmd === 'prevRows' || cmd === 'nextRows') {
       row += cmd === 'nextRows' ? pageSize : -pageSize
       show()
@@ -366,19 +397,21 @@ function labWorksheet(ui, source, dirty) {
             s.headers.map(() => null),
           )
         if (cmd === 'insertCol') {
-          s.headers.splice(c0, 0, '')
-          s.headers = Worksheets.unique(s.headers)
-          s.rows.forEach((r) => r.splice(c0, 0, null))
+          const index = Math.min(c0, Worksheets.inputWidth(s))
+          const name = Worksheets.unique([...s.headers, '']).at(-1)
+          s.headers.splice(index, 0, name)
+          s.rows.forEach((r) => r.splice(index, 0, null))
         }
         if (cmd === 'deleteRows') s.rows.splice(r0, r1 - r0 + 1)
         if (cmd === 'deleteCols') {
+          if (c1 >= Worksheets.inputWidth(s)) throw Error('Remove calculated columns in Formulas.')
           if (c0 === 0 && c1 >= s.headers.length - 1) throw Error('Keep at least one column.')
           s.headers.splice(c0, c1 - c0 + 1)
           s.rows.forEach((r) => r.splice(c0, c1 - c0 + 1))
         }
         if (cmd === 'clearCells')
           for (let r = r0; r <= r1 && r < s.rows.length; r++)
-            for (let j = c0; j <= c1; j++) s.rows[r][j] = null
+            for (let j = c0; j <= c1 && j < Worksheets.inputWidth(s); j++) s.rows[r][j] = null
         if (cmd.startsWith('sort')) {
           const order = cmd === 'sortUp' ? 1 : -1
           s.rows.sort((a, b) => {
@@ -399,7 +432,13 @@ function labWorksheet(ui, source, dirty) {
     } else return false
     return true
   }
-  return { show, action, copy, paste, focus }
+  function showCalculated(t) {
+    for (const input of all('#dlGrid .dl-derived input[data-rc]')) {
+      const [i, j] = pos(input)
+      input.value = showNumber(t.rows[i]?.[j])
+    }
+  }
+  return { show, action, copy, paste, focus, showCalculated }
 }
 
 function plotAppearance(c) {
@@ -1307,6 +1346,7 @@ async function openDataLab({
       throw Error('This worksheet is linked. Unlink it or duplicate it to edit values independently.')
     const next = clone(t)
     fn(next)
+    if (headers) Worksheets.rebind(t, next)
     const clean = ScienceData.sheets([next])[0]
     remember()
     clean.revision = t.revision + 1
@@ -1381,7 +1421,8 @@ async function openDataLab({
     currentId = t.id
     if (edit && !example) changed = true
     if (!lookup()) return
-    const preferred = !add && t.id === link?.sheet ? link.options?.columns : null
+    const preferred =
+      !add && t.id === link?.sheet && !workflow ? Worksheets.linkedOptions(t, link).columns : null
     colIndices = Worksheets.selectColumns(t.headers, lookup(), preferred, t.rows)
     if (!preferred) singleColumnDefaults()
     if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
@@ -1578,6 +1619,15 @@ async function openDataLab({
           )
         : '') +
       '<div class="spacer"></div>' +
+      (!t.imageResult && !t.source
+        ? b(
+            'columns',
+            'sigma',
+            t.formulas ? 'Formulas · ' + t.formulas.count : 'Formula',
+            'Calculate columns in this sheet',
+            t.formulas ? 'lab-link' : '',
+          )
+        : '') +
       (t.source ? b('editStep', 'sliders-horizontal', '', 'Edit calculation') : '') +
       b('duplicateSheet', 'copy', '', 'Duplicate worksheet') +
       b('copyData', 'clipboard-copy', '', 'Copy full worksheet') +
@@ -1703,6 +1753,42 @@ async function openDataLab({
     return { ...doc, sheets }
   }
   const calculateStep = (input) => request('analyze', input, ui.events.signal)
+  function columnDialog(sheetId = currentId, begin = false) {
+    if (workflow) return
+    const t = sheets.find((v) => v.id === sheetId)
+    if (!t) return
+    const stamp = runNumber
+    WorkflowUI.columns(
+      ui,
+      t,
+      meta,
+      calculateStep,
+      async (next, active) => {
+        if (stamp !== runNumber || !valid())
+          throw Error('Reopen the formula editor to use the latest data.')
+        const edited = { ...doc, sheets: sheets.map((sheet) => (sheet.id === t.id ? next : sheet)) }
+        const checked = await Worksheets.refresh(edited, calculateStep)
+        if (!active() || !valid()) return
+        if (stamp !== runNumber) throw Error('The worksheet changed. Check the preview and try again.')
+        remember(t, sheetId !== currentId)
+        changed = true
+        scratch.delete(t.id)
+        sheets = checked.doc.sheets
+        if (t.id === currentId) {
+          const ids = colIndices
+            .map((j) => t.headers[j])
+            .map((h) => next.headers.indexOf(h))
+            .filter((i) => i >= 0)
+          colIndices = Worksheets.selectColumns(next.headers, lookup(), ids, next.rows)
+        }
+        drawSheetBar()
+        grid.show(true)
+        drawInspector()
+        schedule(0)
+      },
+      begin,
+    )
+  }
   function workbook() {
     if (!source() || !meta) return
     WorkflowUI.open(ui, workspace(), currentId, meta, {
@@ -1715,6 +1801,7 @@ async function openDataLab({
         else if (t.source) schedule(0)
       },
       revise: startRevision,
+      formulas: columnDialog,
       async repeat(sheetId, other, positional, form) {
         const stamp = runNumber
         const batch = await Worksheets.repeat(workspace(), sheetId, other, calculateStep, id, positional)
@@ -2296,13 +2383,16 @@ async function openDataLab({
     if (!ui.alive() || stamp !== runNumber) return
     let t = source()
     try {
-      if (t.source && Worksheets.lineage(workspace()).find((v) => v.id === t.id)?.stale) {
+      if ((t.source || t.formulas) && Worksheets.lineage(workspace()).find((v) => v.id === t.id)?.stale) {
         const refreshed = await Worksheets.refresh(workspace(), calculateStep, { only: [t.id] })
         if (!valid() || stamp !== runNumber) return
         sheets = refreshed.doc.sheets
         t = source()
-        grid.show(true)
-        drawInspector()
+        if (t.formulas) grid.showCalculated(t)
+        else {
+          grid.show(true)
+          drawInspector()
+        }
       }
       const data = Worksheets.contents(t)
       const independent = ['simulate', 'power', 'simulate_counts'].includes(key)
@@ -2719,6 +2809,7 @@ async function openDataLab({
       )
         return
     }
+    if (action === 'columns') return columnDialog(currentId, arg === 'begin')
     if (action === 'workbook') return workbook()
     if (action === 'editStep') return startRevision(currentId)
     if (action === 'accept' || action === 'saveOnly') return commit(action === 'saveOnly')

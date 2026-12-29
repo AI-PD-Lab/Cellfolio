@@ -765,3 +765,79 @@ test(
     assert.deepEqual((await api.read(id)).doc, stored)
   },
 )
+
+test(
+  'Inline formulas produce live worksheet columns in MCP, including paste, replace, freeze, detach and graph refresh',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const api = memory(sci)
+    const edit = (a) => api.execute('edit_worksheet', a)
+    const table = {
+      headers: ['X', 'Count'],
+      rows: [
+        [1, 3],
+        [2, 9],
+        [3, 12],
+      ],
+    }
+    const raw = await edit({ action: 'create', table })
+    const sheet = raw.sheet
+    const calculated = await edit({
+      id: raw.id,
+      sheet,
+      action: 'formulas',
+      expression: 'Ratio = B / A\nDouble = C*2',
+    })
+    const doc = async (r) => (await api.read(r.id)).doc
+    const read = async (r) => (await doc(r)).sheets[0]
+    assert.deepEqual((await read(calculated)).rows, [
+      [1, 3, 3, 6],
+      [2, 9, 4.5, 9],
+      [3, 12, 4, 8],
+    ])
+    const plotted = await api.execute('analyze_figure', {
+      id: calculated.id,
+      sheet,
+      method: 'xy',
+      options: { columns: [0, 3] },
+    })
+    const pasted = await edit({
+      id: plotted.id,
+      sheet,
+      action: 'paste',
+      at: { row: 1, column: 1 },
+      values: [[16]],
+    })
+    assert.deepEqual(
+      pasted.updated.map((s) => s.type),
+      ['formulas', 'chart'],
+    )
+    assert.deepEqual((await doc(pasted)).things[0].chart.plot.series[0].points[1], [2, 16])
+    const replaced = await edit({
+      id: pasted.id,
+      sheet,
+      action: 'replace',
+      table: {
+        ...table,
+        rows: [
+          [5, 100],
+          [10, 300],
+          [8, 40],
+        ],
+      },
+    })
+    assert.equal((await read(replaced)).rows[1][3], 60)
+    await assert.rejects(edit({ id: plotted.id, sheet, action: 'paste', at: { column: 2 }, values: [[8]] }))
+    await assert.rejects(
+      edit({ id: plotted.id, sheet, action: 'formulas', expression: 'Bad = B + __import__("os")' }),
+    )
+    await assert.rejects(edit({ id: plotted.id, sheet, action: 'removeFormulas' }), /Double/)
+    const frozen = await edit({ id: replaced.id, sheet, action: 'freeze' })
+    assert.equal((await read(frozen)).formulas, undefined)
+    const original = await edit({ id: calculated.id, sheet, action: 'removeFormulas' })
+    assert.deepEqual((await read(original)).headers, table.headers)
+    assert.deepEqual((await read(raw)).rows, table.rows)
+  },
+)

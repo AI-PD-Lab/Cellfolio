@@ -209,7 +209,30 @@ class Formula:
         )
         with np.errstate(all="ignore"):
             result = self.visit(root.body)
+        if self.data.key == "calculate":
+            self.tokens = self.bound_code(root, s.strip())
         return broadcast(result, self.n)
+
+    def bound_code(self, root, expression):
+        # Record the exact locations of column references. The worksheet can
+        # then move a column without altering matching text in quoted strings.
+        raw = expression.encode("utf-8")
+        refs = []
+        for node in ast.walk(root):
+            if isinstance(node, ast.Name) and node.id in self.aliases:
+                refs.append((node.col_offset, node.end_col_offset, "letter", self.names[self.aliases[node.id]]))
+            elif isinstance(node, ast.Call) and node.func.id == "col":
+                refs.append((node.col_offset, node.end_col_offset, "heading", node.args[0].value))
+        parts = []
+        start = 0
+        for offset, end, kind, heading in sorted(refs):
+            if offset > start:
+                parts.append(raw[start:offset].decode("utf-8"))
+            parts.append(dict(kind=kind, heading=heading))
+            start = end
+        if start < len(raw):
+            parts.append(raw[start:].decode("utf-8"))
+        return parts
 
     def visit(self, x):
         if isinstance(x, ast.Constant):
@@ -370,6 +393,7 @@ def calculated(a):
         "Too many result cells. Omit the input columns or use fewer rows.",
     )
     f = Formula(a)
+    tokens = []
     out = []
     for j, line in enumerate(lines):
         match = re.fullmatch(r"([^=<>!]+?)\s*=(?!=)\s*(.+)", line)
@@ -377,6 +401,7 @@ def calculated(a):
         try:
             values = f.read(expr)
             f.append(name, values)
+            tokens.extend([("\n" if j else "") + (name + " = " if match else ""), *f.tokens])
         except ValueError as exc:
             raise ValueError(f"Formula {j + 1}: {exc}") from None
         column_data = [result(x) for x in values]
@@ -384,6 +409,7 @@ def calculated(a):
         if omitted:
             a.note(f"{name} has {omitted} blank or undefined value(s).")
         out.append(column_data)
+    a.out["columnCode"] = tokens
     a.table(
         "Calculated columns",
         f.names if keep else f.names[a.k :],

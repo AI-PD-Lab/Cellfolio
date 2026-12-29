@@ -118,6 +118,92 @@ const Worksheets = (() => {
       rows: Array.from({ length: rows }, () => Array(width).fill(null)),
     }
   }
+  function inputWidth(t) {
+    return t.headers.length - (t.formulas?.count || 0)
+  }
+  function rawColumns(t) {
+    if (!t.formulas) return { ...t }
+    const { formulas, ...base } = t
+    const n = inputWidth(t)
+    return { ...base, headers: base.headers.slice(0, n), rows: base.rows.map((r) => r.slice(0, n)) }
+  }
+  function rebind(prior, next) {
+    if (!prior.formulas || !next.formulas) return
+    if (
+      prior.headers.length === next.headers.length &&
+      prior.headers.every((s, i) => s === next.headers[i])
+    )
+      return
+    const from = inputWidth(prior),
+      to = inputWidth(next)
+    check(to > 0, 'Keep at least one source column.')
+    check(
+      prior.headers.slice(from).every((s, i) => s === next.headers[i + to]),
+      'Edit calculated columns with Formulas.',
+    )
+    const renamed = from === to
+    const tokens = prior.formulas.tokens.map((k) => {
+      if (typeof k === 'string') return k
+      const heading = renamed ? next.headers[prior.headers.indexOf(k.heading)] : k.heading
+      check(
+        next.headers.includes(heading),
+        'A formula still uses “' + k.heading + '”. Change the formula before removing that input.',
+      )
+      return { ...k, heading }
+    })
+    const text = tokens
+      .map((k) =>
+        typeof k === 'string'
+          ? k
+          : k.kind === 'heading'
+            ? 'col(' + JSON.stringify(k.heading) + ')'
+            : column(next.headers.indexOf(k.heading)),
+      )
+      .join('')
+    check(
+      text.length <= 1800,
+      'The new headings make the formulas too long. Use shorter names or column letters.',
+    )
+    next.formulas = { ...next.formulas, tokens, text }
+  }
+  async function formulas(t, script, calculate, { refresh = false, freeze = false } = {}) {
+    check(
+      !t.source && !t.imageResult,
+      'Add formulas to an input sheet, or duplicate the calculated sheet first.',
+    )
+    const base = rawColumns(t)
+    const revision = t.revision + (refresh ? 0 : 1)
+    if (freeze) {
+      check(
+        t.formulas && t.formulas.revision === t.revision,
+        'Refresh the calculated columns before converting them to values.',
+      )
+      const { formulas, ...frozen } = t
+      return { ...frozen, revision }
+    }
+    const text = script?.trim()
+    if (!text) {
+      check(t.formulas, 'Enter at least one formula.')
+      return { ...base, revision }
+    }
+    const n = base.headers.length
+    const blank = !base.rows.length
+    const payload = {
+      method: 'calculate',
+      options: { worksheetMath: text, includeInput: false },
+      table: { headers: base.headers, rows: blank ? [base.headers.map(() => null)] : base.rows },
+    }
+    const result = await calculate(payload)
+    const values = result.tables[0]
+    check(
+      values.headers.length + n <= 256,
+      'Make space for the calculated columns. A worksheet holds up to 256 columns.',
+    )
+    const headers = [...base.headers, ...values.headers]
+    const rows = base.rows.map((r, i) => [...r, ...values.rows[i]])
+    const program = { text, count: values.headers.length, tokens: result.columnCode, revision }
+    return ScienceData.sheets([{ ...base, headers, rows, revision, formulas: program }])[0]
+  }
   function contents(t) {
     const blank = (row) => row.every((v) => v == null || !String(v).trim())
     let end = t.rows.length
@@ -138,6 +224,7 @@ const Worksheets = (() => {
     return asSheet(t, t.name, id, {
       source: {
         sheet: source.id,
+        inputHeaders: source.headers,
         revision: source.revision,
         index: key,
         method: r.method,
@@ -261,15 +348,13 @@ const Worksheets = (() => {
     for (const layer of Artboards.items(d)) {
       const link = layer.chart?.link
       if (link)
-        display
-          .get(link.sheet)
-          ?.push({
-            id: layer.id,
-            kind: layer.chart.table ? 'table' : 'plot',
-            method: link.method,
-            title: layer.layerName || layer.chart.title || link.method,
-            stale: link.revision !== map.get(link.sheet)?.revision,
-          })
+        display.get(link.sheet)?.push({
+          id: layer.id,
+          kind: layer.chart.table ? 'table' : 'plot',
+          method: link.method,
+          title: layer.layerName || layer.chart.title || link.method,
+          stale: link.revision !== map.get(link.sheet)?.revision,
+        })
     }
     const ancestors = new Map(),
       output = []
@@ -286,6 +371,7 @@ const Worksheets = (() => {
         stale ||= node?.revision !== ref.revision
         if (!node) missing = true
       }
+      if (node?.formulas) stale ||= node.formulas.revision !== node.revision
       ancestors.set(t.id, { path, stale, missing })
     }
     function visit(id) {
@@ -389,6 +475,36 @@ const Worksheets = (() => {
     }
     return { doc: { ...d, sheets: ScienceData.sheets([...d.sheets, ...next]) }, created }
   }
+  function linkedOptions(sheet, link) {
+    const previous = link.inputHeaders,
+      options = link.options || {}
+    if (
+      !previous ||
+      !previous.length ||
+      (previous.length === sheet.headers.length && previous.every((h, i) => h === sheet.headers[i]))
+    )
+      return options
+    const columns = options.columns || previous.map((_, i) => i)
+    check(Array.isArray(columns), 'Choose input columns for ' + sheet.name + '.')
+    const mapped = columns.map((i) => {
+      if (typeof i === 'string') return i
+      const old = previous[i]
+      const to = sheet.headers.indexOf(old)
+      if (to >= 0) return to
+      // An in-place header rename can keep its position. A removed or
+      // shifted input must never silently select an unrelated measurement.
+      if (old != null && sheet.headers.length === previous.length && !previous.includes(sheet.headers[i]))
+        return i
+      throw Error(
+        'The input “' +
+          (old ?? i) +
+          '” is missing in ' +
+          sheet.name +
+          '. Restore it or edit the calculation.',
+      )
+    })
+    return { ...options, columns: mapped }
+  }
   async function refresh(d, calculate, { force = false, skip = [], rebuild = [], only = null } = {}) {
     const sheets = ScienceData.sheets(d.sheets || [])
     const cache = new Map(),
@@ -402,25 +518,32 @@ const Worksheets = (() => {
         sheet,
         'The linked worksheet is no longer available. Save a separate copy or restore the sheet.',
       )
-      const key = JSON.stringify([sheet.id, sheet.revision, link.method, link.options])
+      const options = linkedOptions(sheet, link)
+      const key = JSON.stringify([sheet.id, sheet.revision, link.method, options])
       if (!cache.has(key))
-        cache.set(
-          key,
-          await calculate({ method: link.method, options: link.options, table: contents(sheet) }),
-        )
-      return [sheet, cache.get(key)]
+        cache.set(key, await calculate({ method: link.method, options, table: contents(sheet) }))
+      return [sheet, cache.get(key), options]
     }
     async function update(t) {
       if (completed.has(t.id)) return
       completed.add(t.id)
+      if (t.formulas && (force || t.formulas.revision !== t.revision)) {
+        try {
+          const next = await formulas(t, t.formulas.text, calculate, { refresh: !force })
+          Object.assign(t, next)
+          logs.push({ type: 'formulas', id: t.id })
+        } catch (error) {
+          throw Error(t.name + ' · ' + error.message)
+        }
+      }
       if (!t.source) return
       const parent = index.get(t.source.sheet)
       check(parent, 'A source sheet for ' + t.name + ' is missing.')
       await update(parent)
       if (!force && !rebuild.includes(t.id) && parent.revision === t.source.revision) return
       try {
-        const [sheet, result] = await run(t.source)
-        const generated = fromResult(result, t.source.index, sheet, t.source.options, t.id)
+        const [sheet, result, options] = await run(t.source)
+        const generated = fromResult(result, t.source.index, sheet, options, t.id)
         if (!generated.example) delete t.example
         Object.assign(t, { ...generated, name: t.name, revision: t.revision + 1 })
         logs.push({ type: 'sheet', id: t.id })
@@ -440,13 +563,13 @@ const Worksheets = (() => {
         continue
       }
       try {
-        const [upstream, result] = await run(link)
+        const [upstream, result, options] = await run(link)
         const chart = ScienceData.linked(
           upstream,
           result,
           link.index,
           o.chart.table ? 'table' : 'plot',
-          link.options,
+          options,
           o.chart.style,
         )
         ScientificDrawing.render(chart)
@@ -473,6 +596,11 @@ const Worksheets = (() => {
     asSheet,
     fromResult,
     selectColumns,
+    inputWidth,
+    rawColumns,
+    rebind,
+    formulas,
+    linkedOptions,
     lineage,
     revise,
     repeat,

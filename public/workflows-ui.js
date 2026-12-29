@@ -76,7 +76,8 @@ const WorkflowUI = (() => {
         )
         .join('')
       const earlier = node.path.map((k) => sources.get(k)).filter(Boolean)
-      const code = entry.source?.options?.worksheetWhen || entry.source?.options?.worksheetMath
+      const code =
+        entry.formulas?.text || entry.source?.options?.worksheetWhen || entry.source?.options?.worksheetMath
       const titleText = entry.source
         ? title(entry.source.method)
         : entry.imageResult
@@ -104,6 +105,7 @@ const WorkflowUI = (() => {
           ? '<div class="wf-trail">' + earlier.map(child).join(ico('chevron-right')) + '</div>'
           : '') +
         (code ? '<pre>' + esc(code) + '</pre>' : summary ? help(summary) : '') +
+        (entry.formulas ? b('wfFormulas', 'sigma', 'Edit formulas', '', 'border') : '') +
         (entry.source
           ? '<div class="lab-row lab-wrap">' +
             b(
@@ -185,6 +187,8 @@ const WorkflowUI = (() => {
           item = cmd.slice(11)
           render()
           ui.query('#wfDetail').scrollTop = 0
+        } else if (cmd === 'wfFormulas') {
+          handlers.formulas(item)
         } else if (cmd === 'wfRevise') {
           handlers.revise(item)
           ui.dismiss()
@@ -196,5 +200,174 @@ const WorkflowUI = (() => {
     render()
     ui.query('#wfList [aria-current=true]')?.scrollIntoView({ block: 'nearest' })
   }
-  return { open }
+  function columns(ui, entry, meta, calculate, apply, example) {
+    const { button: b, help, field: f, resultTable, section } = LabUI
+    if (entry.source || entry.imageResult)
+      throw Error('Use an input sheet or a copy for in-table formulas.')
+    const raw = Worksheets.inputWidth(entry)
+    const headers = entry.headers.slice(0, raw)
+    const defaults = [
+      'Centered = A - mean(A)',
+      'Ratio = B / A',
+      'Change = B - A',
+      'Average = rowmean(A, B)',
+      'Cumulative = cumsum(A)',
+      'Rank = rank(A)',
+      'Smoothed = rolling(A, 3)',
+      'Log = log10(A)',
+      'Adjusted = zscore(A)',
+    ]
+    const presets = defaults.filter((t) => raw > 1 || !/\bB\b/.test(t))
+    let work = 0,
+      timer,
+      pending
+    const text = entry.formulas?.text ?? (example ? 'Result = ' : '')
+    const body =
+      '<div id="cfCalc"><div class="fc-code">' +
+      (entry.formulas
+        ? f('inlineMode', 'Apply to this worksheet', 'edit', 'select', {
+            choices: [
+              ['edit', 'Edit calculated columns'],
+              ['freeze', 'Keep values and remove formulas'],
+              ['drop', 'Delete calculated columns'],
+            ],
+          })
+        : '') +
+      '<div id="fcFields">' +
+      f('inlineText', 'One calculation per line', text, 'textarea', {
+        id: 'fcText',
+        maxlength: 1800,
+        placeholder: 'Adjusted = A - mean(A)',
+        className: 'dl-formula',
+      }) +
+      '<div class="dl-insert">' +
+      headers
+        .map((h, i) => b('inlineHeading:' + i, '', Worksheets.column(i) + ' · ' + h, 'Insert ' + h))
+        .join('') +
+      '</div>' +
+      f('inlineExample', 'Insert a calculation', '', 'select', {
+        choices: [['', 'Choose an example…'], ...presets],
+      }) +
+      help(
+        'Use letters in worksheet order or insert a heading. An expression can refer to an earlier calculated column.',
+      ) +
+      section(
+        'Functions and conditions',
+        help(meta.sheetGuide) + help(meta.sheetFunctions.join(', ')),
+        false,
+        'inlineGuide',
+      ) +
+      '</div><div id="fcNotice" hidden></div></div><div class="fc-preview"><h4>Preview</h4><div id="fcOutput" aria-live="polite"></div></div></div>'
+    ui.overlay(
+      'Worksheet formulas',
+      body,
+      'Apply columns',
+      async (layer) => {
+        const stamp = work
+        clearTimeout(timer)
+        const next = await (pending || render(stamp))
+        if (!next || stamp !== work || !ui.root.contains(panel)) return false
+        await apply(next, () => stamp === work && ui.root.contains(panel))
+      },
+      'check',
+    )
+    const panel = ui.query('#cfCalc'),
+      input = ui.query('#fcText'),
+      output = ui.query('#fcOutput')
+    const mode = () => panel.querySelector('[data-bind=inlineMode]')?.value || 'edit'
+    const submit = ui.query('#labOverlay button[type=submit]')
+    const choose = panel.querySelector('[data-bind=inlineExample]')
+    const update = () => {
+      const edit = mode() === 'edit'
+      const remove = mode() === 'drop'
+      ui.query('#fcFields').hidden = !edit
+      const notice = ui.query('#fcNotice')
+      notice.hidden = edit
+      notice.innerHTML = help(
+        remove
+          ? 'The calculated columns will be deleted. Linked results will be checked when saving.'
+          : 'The displayed values will become ordinary cells and stop recalculating.',
+      )
+      submit.innerHTML =
+        ico(remove ? 'trash-2' : 'check') +
+        (edit ? 'Apply columns' : remove ? 'Delete columns' : 'Keep values')
+      icons()
+      schedule(0)
+    }
+    function schedule(delay = 240) {
+      const stamp = ++work
+      pending = null
+      clearTimeout(timer)
+      submit.disabled = true
+      output.innerHTML = help('Updating preview…')
+      timer = setTimeout(() => {
+        if (ui.root.contains(panel)) pending = render(stamp)
+      }, delay)
+    }
+    async function render(stamp) {
+      try {
+        const edit = mode() === 'edit'
+        if (edit && !input.value.trim()) {
+          output.innerHTML = help(
+            'Enter a formula to see the first rows. Up to 12 columns can be calculated together.',
+          )
+          return
+        }
+        const next = await Worksheets.formulas(entry, edit ? input.value : '', calculate, {
+          freeze: mode() === 'freeze',
+        })
+        if (stamp !== work || !ui.root.contains(panel)) return
+        const first = edit ? raw : 0
+        const show = next.headers.slice(first)
+        const sample = { headers: show, rows: next.rows.slice(0, 12).map((row) => row.slice(first)) }
+        output.innerHTML =
+          (show.length ? '<div class="wf-table">' + resultTable(sample, 0, 12) + '</div>' : '') +
+          help(
+            next.rows.length +
+              ' rows · ' +
+              show.length +
+              ' ' +
+              (edit ? 'calculated ' : '') +
+              'column' +
+              (show.length === 1 ? '' : 's'),
+          ) +
+          (edit && sample.rows.some((row) => row.some((v) => v == null))
+            ? help('Blank cells can include undefined operations and missing inputs.')
+            : '')
+        submit.disabled = false
+        return next
+      } catch (error) {
+        if (stamp === work && ui.root.contains(panel))
+          output.innerHTML = '<div class="fc-error">' + esc(error.message) + '</div>'
+      }
+    }
+    panel.addEventListener('click', (e) => {
+      const cmd = e.target.closest('[data-cmd]')?.dataset.cmd
+      if (!cmd?.startsWith('inlineHeading:')) return
+      e.stopPropagation()
+      input.setRangeText(
+        'col(' + JSON.stringify(headers[Number(cmd.split(':')[1])]) + ')',
+        input.selectionStart,
+        input.selectionEnd,
+        'end',
+      )
+      input.focus()
+      schedule()
+    })
+    choose.onchange = () => {
+      if (!choose.value) return
+      const prev = input.value.trim()
+      input.value = (prev && prev !== 'Result =' ? prev + '\n' : '') + choose.value
+      choose.value = ''
+      input.focus()
+      input.setSelectionRange(input.value.length, input.value.length)
+      schedule(0)
+    }
+    if (entry.formulas) panel.querySelector('[data-bind=inlineMode]').onchange = update
+    input.oninput = () => schedule()
+    input.focus()
+    input.setSelectionRange(input.value.length, input.value.length)
+    update()
+  }
+  return { open, columns }
 })()

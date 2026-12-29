@@ -361,3 +361,15 @@ test('The workbook records source paths and updates only the requested branch du
   await assert.rejects(W.revise(model, 'A', { sheet: 'B' }, step), /Circular/)
   assert.throws(() => W.lineage(scene([], [{ ...a, source: { sheet: 'B' } }, b])), /Circular/)
 })
+
+test('Saved numeric column choices move with the measurements across structural edits', () => {
+  const table = { headers: ['x', 'y', 'value'] }
+  const link = { inputHeaders: table.headers, options: { columns: [0, 2] } }
+  assert.deepEqual(W.linkedOptions({ headers: ['x', 'y', 'id', 'value'] }, link).columns, [0, 3])
+  assert.deepEqual(W.linkedOptions({ headers: ['x', 'y', 'value2'] }, link).columns, [0, 2])
+  assert.throws(() => W.linkedOptions({ headers: ['x', 'y'] }, link), /value/)
+  assert.throws(
+    () => S.sheets([{ ...sheet(), formulas: { text: 'A', count: 1, revision: 1, tokens: [] } }]),
+    /calculated/,
+  )
+})

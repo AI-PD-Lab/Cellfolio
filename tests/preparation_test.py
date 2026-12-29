@@ -61,6 +61,25 @@ class Preparation(unittest.TestCase):
         self.assertEqual(data("select_rows", rows, worksheetWhen="isblank(A)", keepFailed=True), rows[:3])
         self.assertRaises(ValueError, data, "select_rows", rows, worksheetWhen="row > 9")
 
+    def test_bindings_preserve_quoted_text(self):
+        ans = run("calculate", [[2, 3]], worksheetMath='Σ = B * A\nP = where(matches("µ", "A"), C, col("b"))')
+        self.assertEqual(
+            ans["columnCode"],
+            [
+                "Σ = ",
+                {"kind": "letter", "heading": "b"},
+                " * ",
+                {"kind": "letter", "heading": "a"},
+                "\nP = ",
+                'where(matches("µ", "A"), ',
+                {"kind": "letter", "heading": "Σ"},
+                ", ",
+                {"kind": "heading", "heading": "b"},
+                ")",
+            ],
+        )
+        self.assertEqual(ans["tables"][0]["rows"], [[2, 3, 6, 3]])
+
     def test_formula_series(self):
         rows = [[1], [None], [5], [2]]
         self.assertEqual(
