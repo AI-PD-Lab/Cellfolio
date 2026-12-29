@@ -2146,6 +2146,18 @@ async function openDataLab({
       baseline: () =>
         (!settings.peakBase || settings.peakBase === 'constant') &&
         (!settings.peakOffset || settings.peakOffset === 'fixed'),
+      changePenalty: () => settings.changeCriterion === 'penalty',
+      changeK: () => settings.changeCriterion === 'fixed',
+      seasonOther: () => settings.seriesSeason === 'mstl',
+      seasonRobust: () => ['stl', 'mstl'].includes(settings.seriesSeason),
+      seasonalWindow: () => ['stl', 'mstl'].includes(settings.seriesSeason),
+      seasonLength: () =>
+        settings.holtSeason ? settings.holtSeason !== 'none' : settings.arSeason !== false,
+      seasonAR: () => settings.arSeason,
+      seasonDiff: () => settings.arSeason,
+      seasonMA: () => settings.arSeason,
+      seriesHorizon: () => !settings.seriesReserve,
+      holtDamped: () => settings.holtTrend !== 'none',
       signalSegment: () => !settings.signalMode || settings.signalMode === 'welch',
       signalOverlap: () => !settings.signalMode || settings.signalMode === 'welch',
       filterHigh: () => ['bandpass', 'bandstop'].includes(settings.filterPass),
@@ -3091,7 +3103,7 @@ async function openDataLab({
       }
       if (k === 'curveWeights' && v !== 'equal') settings.absolute = false
       changed = true
-      if (el.tagName === 'SELECT' || el.type === 'checkbox') drawInspector()
+      if (el.tagName === 'SELECT' || el.type === 'checkbox' || k === 'seriesReserve') drawInspector()
       schedule()
     } else if (bind.startsWith('col.')) {
       const i = +bind.slice(4)

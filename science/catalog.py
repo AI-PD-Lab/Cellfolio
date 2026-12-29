@@ -19,6 +19,7 @@ import evidence
 import diagnostics
 import peaks
 import spectral
+import temporal
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -323,6 +324,7 @@ evidence.register(CONTROLS, ALIASES, select, number, check, vector)
 diagnostics.register(CONTROLS, ALIASES, select, number, check, vector)
 peaks.register(CONTROLS, ALIASES, select, number, check, vector)
 spectral.register(CONTROLS, ALIASES, select, number, check, vector)
+temporal.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -414,6 +416,7 @@ def sample(name):
         or diagnostics.sample(name, rng)
         or peaks.sample(name, rng)
         or spectral.sample(name, rng)
+        or temporal.sample(name, rng)
     )
     if custom:
         h, rows = custom
