@@ -36,6 +36,12 @@ const properties = {
   h: num,
   key: str('Library icon ID'),
   layerName: str('Layer name', 100),
+  tag: {
+    type: 'integer',
+    minimum: 0,
+    maximum: 7,
+    description: 'Nonprinting layer color tag. 0 removes the tag.',
+  },
   d: str('Vector path data', 1000000),
   matrix: { type: 'array', items: num, minItems: 6, maxItems: 6 },
   evenOdd: { type: 'boolean' },

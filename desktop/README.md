@@ -32,8 +32,8 @@ The desktop editor calls two optional local MCP servers over standard input and 
 
 | Import | Requirements | Optional executable override |
 | --- | --- | --- |
-| **My icons → ChemDraw** | ChemDraw and `chemdraw-mcp` with desktop automation. Allow automation if macOS asks. | `CELLFOLIO_CHEMDRAW_MCP` |
-| **My icons → PyMOL** | `pymol-mcp` and a PyMOL session with its mol-mcp bridge running | `CELLFOLIO_PYMOL_MCP` |
+| **Icons → My icons → ChemDraw** | ChemDraw and `chemdraw-mcp` with desktop automation. Allow automation if macOS asks. | `CELLFOLIO_CHEMDRAW_MCP` |
+| **Icons → My icons → PyMOL** | `pymol-mcp` and a PyMOL session with its mol-mcp bridge running | `CELLFOLIO_PYMOL_MCP` |
 
 Set an override to the absolute path of the executable before starting Cellfolio. Otherwise the app searches its PATH, the user's `.local/bin`, Homebrew, `/usr/local/bin` and the local virtual environments under `~/Coding/mol-mcp` and `~/Coding/chemdraw-mcp`. Restart after changing connector paths.
 

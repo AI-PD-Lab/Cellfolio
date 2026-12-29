@@ -9,17 +9,17 @@
 Combine editable illustrations, graphs and captions on a single page. Start with one of 25 templates or assemble panels from existing projects.
 Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.9.0-6947dc)
+![Version](https://img.shields.io/badge/version-2.10.0-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 ![Library](https://img.shields.io/badge/library-6%2C432%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-5144aa)](#connect-an-assistant)
 
-[Quick start](#quick-start) · [Assembly](#assemble-a-figure) · [Graphs](#scientific-graphs) · [DNA](#dna-brushes) · [Icon parts](#edit-icon-parts) · [Vector tools](#vector-tools) · [Machine learning](#machine-learning) · [Layout](#figure-layout) · [Affinity](#affinity-projects) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
+[Quick start](#quick-start) · [Assembly](#assemble-a-figure) · [Graphs](#scientific-graphs) · [DNA](#dna-brushes) · [Icon parts](#edit-icon-parts) · [Vector tools](#vector-tools) · [Machine learning](#machine-learning) · [Precision layout](#precision-layout) · [Affinity](#affinity-projects) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
 
 </div>
 
-<p align="center"><img src="docs/images/studio.png" width="1060" alt="Cellfolio editor showing the CAR-T cell recognition template, the Bio icons library and the ML icons switch"></p>
+<p align="center"><img src="docs/images/icon-libraries.png" width="1060" alt="Cellfolio with Bio icons, ML icons and My icons together above the library"></p>
 
 ## Quick start
 
@@ -31,9 +31,11 @@ cd Cellfolio
 npm start
 ```
 
-Open [Cellfolio on this computer](http://127.0.0.1:4173). Choose **Templates → CAR-T cell recognition** and click the T cell. The selection bar shows its name, hue, rotation and opacity. Change a label with a double-click, then choose **Export → SVG**. Use **File → Save project file** to keep an editable copy.
+Open [Cellfolio on this computer](http://127.0.0.1:4173). Choose **Layout → Templates → CAR-T cell recognition** and click the T cell. The selection bar shows its name, hue, rotation and opacity. Change a label with a double-click, then choose **Export → SVG**. Use **File → Save project file** to keep an editable copy.
 
 For the desktop app, follow the [Mac, Windows and Linux build guide](desktop/README.md). Desktop adds in-app chat, a connection to running molecular viewers and a local project folder. Drawing, searching the built-in library and exporting work offline.
+
+The **Icons** switcher contains **Bio icons**, **ML icons** and **My icons**. Open **Templates** from the home page or from **Layout** in the editor.
 
 ## Assemble a figure
 
@@ -129,6 +131,26 @@ Open **Icons → ML icons → Templates** and choose [U-Net](examples/ml/unet.ce
 
 The chart examples contain synthetic data. See the [illustrated guide and paper references](docs/ml.md) or browse [all 16 example projects](examples/ml). Run `node scripts/export-ml.mjs` to create a searchable offline gallery and 315 individual SVG files in `output/Cellfolio-ML`.
 
+## Precision layout
+
+**Layout → Layout guides** previews rows and columns with a common margin and gutter. Add custom horizontal and vertical lines at exact coordinates. With Smart guides on and Snap to grid off, drag an object near a guide to snap its center or edge into position. Hold Ctrl or ⌘ to bypass snapping. Guide settings stay in the project and never appear in the exported artwork.
+
+<p align="center"><img src="docs/images/layout-guides.png" width="960" alt="Column and row guides with a margin, gutters and three custom lines"></p>
+
+| Tool | Try it |
+| --- | --- |
+| **Arrange → Transform** | Pick one of nine reference points. Pin the center to resize a graph in place, or pin a corner to rotate a label around it. The reference applies to numeric edits. |
+| **Arrange → Align to** | Select two or more objects and use the first or last selection as the alignment reference. The same choices appear on right-click. |
+| **Arrange → Select matching** | Select one object, then choose a property such as typeface, fill, graph type or DNA style. Selecting a match includes its group. |
+| **Layers** | Select related objects, assign a color tag and filter by that color, name or type. **Select matches** skips locked and hidden objects. Tags leave the artwork colors unchanged. |
+| **Copy style / Paste style** | Reuse a graph’s colors and line settings while retaining the target data and axis limits. Copy a DNA style without changing the target strand lengths. |
+
+<details>
+<summary>Preview layer tags and transform controls</summary>
+<img src="docs/images/layer-tags.png" width="960" alt="Two chart layers selected with a blue tag filter">
+<img src="docs/images/transform-origin.png" width="960" alt="Graph rotated ten degrees around its center">
+</details>
+
 ## Figure layout
 
 Select the artwork for each panel and group it. In **Layout → Figure panels**, choose the rows, columns, spacing and labels. Fit the selected groups into the grid in layer order, or start with empty frames. Every label, frame and object remains editable.
@@ -160,7 +182,7 @@ The home screen shows the current canvas, earlier drafts and saved copies, inclu
 
 ### Turn an image into a vector icon
 
-Choose **My icons → Image to icon**, or select an uploaded image and choose **Restyle**. The five previews use your image. Choose **Scientific** for a shaded illustration with an outer contour, **Flat color** for simplified fills, **Line art** for outlines or **Silhouette** for a single shape. **Original** keeps the pixels.
+Choose **Icons → My icons → Image to icon**, or select an uploaded image and choose **Restyle**. The five previews use your image. Choose **Scientific** for a shaded illustration with an outer contour, **Flat color** for simplified fills, **Line art** for outlines or **Silhouette** for a single shape. **Original** keeps the pixels.
 
 <p align="center"><img src="docs/images/restyle.png" width="960" alt="Five style previews of a T cell with a large vector preview, editable swatches and controls for detail and outline"></p>
 
@@ -178,13 +200,13 @@ Drag a blue point to reshape the path. Click a white dot to add a point or Optio
 
 ### Turn a structure into a protein icon
 
-Open **My icons → Import protein**. Try the PDB code [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin, or choose a local PDB file. Select a chain, rotate and tilt the structure, and adjust the palette and stroke width. **Save icon** adds it to your personal library and optionally places it on the canvas.
+Open **Icons → My icons → Import protein**. Try the PDB code [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin, or choose a local PDB file. Select a chain, rotate and tilt the structure, and adjust the palette and stroke width. **Save icon** adds it to your personal library and optionally places it on the canvas.
 
 <p align="center"><img src="docs/images/protein.png" width="960" alt="Style protein dialog with a preview of the 76 alpha-carbon positions in ubiquitin, palette, angle, tilt and stroke controls"></p>
 
 ### Import an open ChemDraw or PyMOL view
 
-Open **My icons** in the desktop app. These commands use the [local app connectors](desktop/README.md#local-app-imports).
+Open **Icons → My icons** in the desktop app. These commands use the [local app connectors](desktop/README.md#local-app-imports).
 
 - **ChemDraw** lets you choose an open drawing. Use **Entire drawing** for a complete scheme or **Selection** for the selected structure.
 - **PyMOL → Current view** captures the full scene in the current orientation with a transparent background. **Protein icon** reads coordinates for the chosen object or selection and opens the Cα styling controls.
@@ -228,7 +250,7 @@ Open **Icons** and switch between **Bio icons** (6,090 illustrations) and **ML i
 | Find artwork | Search **Icons** by name, synonym or PDB ID. Pin the categories you use most. The initial shortcut list is empty. |
 | Crop an icon or image | Choose **Crop**. Use a rectangle, ellipse, rounded frame, hexagon, diamond or custom polygon. Drag the handles or use a square or half-frame preset. **Reset crop** restores the full image. |
 | Change the viewing angle | Enter a rotation in **Arrange**. Use **Slant** for a horizontal shear of up to 55° in either direction, or flip either axis. |
-| Reuse an image | Open **My icons → Image to icon**. Compare the styles, adjust the palette, then save an icon or place it directly on your canvas. |
+| Reuse an image | Open **Icons → My icons → Image to icon**. Compare the styles, adjust the palette, then save an icon or place it directly on your canvas. |
 | Compare layouts | **Build** previews two to eight steps as a pathway, comparison, grid or cycle. Change an icon by clicking its thumbnail. |
 | Prepare a figure | Hide or lock objects in **Layers**. Export SVG or PNG, print to PDF or save an editable `.cellfolio` project. Hidden objects are omitted from exports. |
 

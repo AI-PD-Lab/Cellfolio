@@ -103,7 +103,7 @@ async function withClient(app, fn) {
     await rpc('initialize', {
       protocolVersion: '2025-03-26',
       capabilities: {},
-      clientInfo: { name: 'Cellfolio', version: '2.9.0' },
+      clientInfo: { name: 'Cellfolio', version: '2.10.0' },
     })
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
     return await fn(call)

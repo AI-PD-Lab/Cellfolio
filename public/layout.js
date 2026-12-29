@@ -291,6 +291,28 @@ function createEngine(library) {
     })
     return { name, w, h, things }
   }
+  function guideData(settings) {
+    requireValue(settings && typeof settings === 'object', 'Invalid guide settings.')
+    const { cols = 1, rows = 1, gutter = 0, margin = 0, x = [], y = [], visible = true } = settings
+    requireValue(
+      [cols, rows].every((n) => Number.isInteger(n) && n >= 1 && n <= 24),
+      'Choose between 1 and 24 rows and columns.',
+    )
+    requireValue(
+      [gutter, margin].every((n) => Number.isFinite(n) && n >= 0 && n <= 2500),
+      'Choose a valid margin and gutter.',
+    )
+    requireValue(
+      [x, y].every(
+        (list) =>
+          Array.isArray(list) &&
+          list.length <= 64 &&
+          list.every((v) => Number.isFinite(v) && v >= 0 && v <= 5000),
+      ),
+      'Use up to 64 guide positions per axis.',
+    )
+    return { cols, rows, gutter, margin, x: [...x], y: [...y], visible: !!visible }
+  }
   function validate(d) {
     const number = (n, min = -50000, max = 50000) => Number.isFinite(n) && n >= min && n <= max
     const color = (s) => typeof s === 'string' && /^#[a-fA-F0-9]{6}$/.test(s)
@@ -330,6 +352,7 @@ function createEngine(library) {
       requireValue(!ids.has(a.id), 'Duplicate object ID')
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
+      if (Number.isInteger(o.tag) && o.tag > 0 && o.tag <= 7) a.tag = o.tag
       if (typeof o.layerName === 'string' && o.layerName.trim())
         a.layerName = o.layerName.trim().slice(0, 100)
       if (o.kind === 'text' && color(o.originalInk)) a.originalInk = o.originalInk
@@ -630,6 +653,7 @@ function createEngine(library) {
       w: d.w,
       h: d.h,
       things,
+      ...(d.guides ? { guides: guideData(d.guides) } : {}),
       ...(typeof d.importCredit === 'string' ? { importCredit: d.importCredit.slice(0, 32000) } : {}),
     }
   }
@@ -1531,6 +1555,7 @@ function createEngine(library) {
     neuralDiagram,
     chartData,
     duplexData,
+    guideData,
     plotDomain,
     moduleParts,
     styleBlock,

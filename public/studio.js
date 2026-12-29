@@ -128,7 +128,7 @@ function snapshot() {
 function finish() {
   paint()
   save()
-  if (panel === 'layers') panelUI()
+  if (panel === 'layers' || panel === 'tools') panelUI()
   updateContext()
 }
 function change(fn) {
@@ -339,11 +339,9 @@ const tabs = [
   ['assistant', 'sparkles', 'Assistant'],
   ['tools', 'panels-top-left', 'Layout'],
   ['graphs', 'chart-column', 'Graphs'],
-  ['templates', 'layout-template', 'Templates'],
   ['text', 'type', 'Text'],
   ['brushes', 'paintbrush', 'Brushes'],
   ['shapes', 'square-dashed', 'Shapes'],
-  ['personal', 'image-plus', 'My icons'],
   ['uploads', 'upload', 'Uploads'],
   ['layers', 'layers', 'Layers'],
   ['projects', 'folder-open', 'Projects'],
@@ -384,8 +382,9 @@ function panelUI() {
     toolbar()
   }
   $('aside').hidden = !panel
+  const primary = panel === 'personal' ? 'icons' : panel === 'templates' ? 'tools' : panel
   $('#nav').innerHTML = tabs
-    .map(([key, i, n]) => btn('panel-' + key, i, n, n, panel === key ? 'active' : ''))
+    .map(([key, i, n]) => btn('panel-' + key, i, n, n, primary === key ? 'active' : ''))
     .join('')
   let p = $('#panel')
   if (!panel) {
@@ -395,28 +394,43 @@ function panelUI() {
     return
   }
   const title =
-    panel === 'icons'
+    primary === 'icons'
       ? '<div class="iconSwitch" role="group" aria-label="Icon library">' +
         [
-          ['bio', 'dna', 'Bio icons'],
-          ['ml', 'network', 'ML icons'],
+          ['bio', 'Bio icons'],
+          ['ml', 'ML icons'],
+          ['personal', 'My icons'],
         ]
           .map(
-            ([key, icon, label]) =>
+            ([key, label]) =>
               '<button type="button" data-library="' +
               key +
               '" aria-pressed="' +
-              (activeLibrary.id === key) +
+              ((panel === 'personal' ? 'personal' : activeLibrary.id) === key) +
               '">' +
-              ico(icon) +
               label +
               '</button>',
           )
           .join('') +
         '</div>'
-      : '<h2>' + tabs.find((a) => a[0] === panel)[2] + '</h2>'
+      : panel === 'templates'
+        ? btn('panel-tools', 'arrow-left', 'Templates', 'Back to Layout')
+        : '<h2>' + tabs.find((a) => a[0] === panel)[2] + '</h2>'
   p.innerHTML =
     '<div class="row">' + title + btn('collapse', 'panel-left-close', '', 'Collapse sidebar') + '</div>'
+  for (const b of p.querySelectorAll('[data-library]'))
+    b.onclick = () => {
+      if (b.dataset.library === 'personal') return openPanel('personal')
+      const next = iconLibraries[b.dataset.library]
+      if (panel === 'icons' && next === activeLibrary) return
+      panel = 'icons'
+      activeLibrary = next
+      try {
+        localStorage.cfIconLibrary = next.id
+      } catch {}
+      panelUI()
+      p.querySelector('[data-library="' + next.id + '"]').focus({ preventScroll: true })
+    }
   if (panel === 'arrange') {
     p.insertAdjacentHTML('beforeend', '<div id="inspector" class="scroll"></div>')
     inspector()
@@ -501,17 +515,6 @@ function iconPanel(p) {
   const lib = activeLibrary
   const { items, group, categories, pins, query, cat, simpleOnly, favOnly } = lib
   const ml = lib.id === 'ml'
-  for (const b of p.querySelectorAll('[data-library]'))
-    b.onclick = () => {
-      const next = iconLibraries[b.dataset.library]
-      if (next === lib) return
-      activeLibrary = next
-      try {
-        localStorage.cfIconLibrary = next.id
-      } catch {}
-      panelUI()
-      p.querySelector('[data-library="' + next.id + '"]').focus({ preventScroll: true })
-    }
   p.insertAdjacentHTML(
     'beforeend',
     '<div class="field">' +
@@ -809,6 +812,7 @@ stage.onpointerdown = (e) => {
   if (d.orig.length) d.box = geo.box(d.orig)
   if (d.mode === 'move')
     d.targets = [
+      ...layoutGuides(doc).map((g) => ({ axis: g.axis, [g.axis]: g.pos, w: 0, h: 0 })),
       { x: 0, y: 0, w: doc.w, h: doc.h },
       ...geo.units(doc.things.filter((o) => !(d.dragIds || sel).includes(o.id) && !o.hidden && !o.from)),
     ]

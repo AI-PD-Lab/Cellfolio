@@ -88,6 +88,9 @@ function setScaleMode(keep) {
   paint()
 }
 function handles() {
+  return guideOverlay(doc, 1 / scale) + selectionHandles()
+}
+function selectionHandles() {
   if (strokeGesture?.preview) return brushHandles(strokeGesture.preview)
   if (panel === 'brushes' && activeBrush()) return brushHandles(one())
   const list = current()
@@ -305,6 +308,7 @@ const styleFields = [
   'underline',
   'family',
   'leading',
+  'tracking',
   'opacity',
   'gradient',
   'blend',
@@ -326,6 +330,7 @@ function applyStyle() {
     for (const v of current()) {
       const p = styleClip
       v.opacity = p.opacity
+      copyDiagramStyle(v, p)
       if (v.color && p.color) v.color = p.color
       if (v.key && v.key === p.key) v.parts = p.parts ? clone(p.parts) : undefined
       if (v.kind === p.kind || (isLine(v) && isLine(p))) {
@@ -439,7 +444,9 @@ function quickArrange() {
     (count === 1 ? 'disabled' : '') +
     '>Selection</option><option value="page" ' +
     (target === 'page' ? 'selected' : '') +
-    '>Canvas</option></select></label><div class="shortRow">' +
+    '>Canvas</option>' +
+    alignmentTargets(count, target) +
+    '</select></label><div class="shortRow">' +
     alignmentButtons.map((a) => btn(...a)).join('') +
     '</div>' +
     (count > 1
@@ -567,9 +574,11 @@ function inspector() {
       ? esc(selectionName(o))
       : n + ' objects · ' + count + ' selection' + (count === 1 ? '' : 's')) +
     '</div>' +
-    '<h3>Transform <small>px</small></h3><div class="metrics">' +
-    field('x', 'X', b.x) +
-    field('y', 'Y', b.y) +
+    '<h3>Transform <small>px</small></h3>' +
+    anchorButtons() +
+    '<div class="metrics">' +
+    field('x', 'X', anchorPosition(b)[0]) +
+    field('y', 'Y', anchorPosition(b)[1]) +
     field('w', 'Width', b.w, 0) +
     field('h', 'Height', b.h, 0) +
     field('rot', n === 1 ? 'Rotation °' : 'Rotate by °', n === 1 ? o.rot : 0, -3600, 3600) +
@@ -581,7 +590,9 @@ function inspector() {
     '</div><p class="scaleHint">Drag a side to resize one dimension. Shift reverses the corner setting.</p>' +
     '<h3>Align to</h3><select id="relative" aria-label="Align to"><option value="selection" ' +
     (count === 1 ? 'disabled' : '') +
-    '>Selection</option><option value="page">Canvas</option></select>' +
+    '>Selection</option><option value="page">Canvas</option>' +
+    alignmentTargets(count, relative) +
+    '</select>' +
     buttons(alignmentButtons, 'six')
   if (count > 1)
     html +=
@@ -661,7 +672,18 @@ function inspector() {
       ['copyStyle', 'paintbrush', 'Copy style'],
       ['pasteStyle', 'paint-bucket', 'Paste style'],
     ])
-  el.innerHTML = html + curveCommands()
+  el.innerHTML = html + (n === 1 ? matchOptions(o) : '') + curveCommands()
+  if (n === 1)
+    $('#styleMatch').onchange = (e) => {
+      if (e.target.value) selectMatching(o, e.target.value)
+    }
+  el.querySelectorAll('[data-pivot]').forEach(
+    (button) =>
+      (button.onclick = () => {
+        anchorIndex = Number(button.dataset.pivot)
+        inspector()
+      }),
+  )
   $('#relative').value = count === 1 ? 'page' : relative
   $('#relative').onchange = (e) => (relative = e.target.value)
   if ($('[data-field=brush]')) $('[data-field=brush]').value = o.brush || ''
@@ -680,13 +702,14 @@ function inspector() {
     if (!input.checkValidity() || input.value === '') {
       if (k !== 'tip' && k !== 'brush') return inspector()
     }
+    const pin = anchorPosition(b)
     change(() => {
       if (o.from && ['x', 'y', 'w', 'h', 'rot'].includes(k)) {
         delete o.from
         delete o.to
       }
       if (k === 'x' || k === 'y') {
-        const diff = v - b[k]
+        const diff = v - pin[k === 'x' ? 0 : 1]
         items.forEach((a) => (a[k] += diff))
       } else if (k === 'opacity') items.forEach((a) => (a.opacity = v / 100))
       else if (k === 'rot' && n === 1) o.rot = v
@@ -712,6 +735,14 @@ function inspector() {
         if (k === 'bend' || k === 'brush') delete o.controls
         o[k] = v
       }
+      if (anchorIndex >= 0 && ['w', 'h', 'rot'].includes(k)) {
+        let next = n === 1 ? anchorPosition(o) : anchorPosition(geo.box(items))
+        if (n > 1 && k === 'rot') next = anchorPosition({ ...b, rot: v })
+        items.forEach((item) => {
+          item.x += pin[0] - next[0]
+          item.y += pin[1] - next[1]
+        })
+      }
     })
   }
   icons()
@@ -730,7 +761,7 @@ for (const [action, axis, type] of [
   ['gapY', 'y', 'gap'],
 ]) {
   acts[action] = () => {
-    const page = geo.units(current()).length === 1 || relative === 'page' ? pageBox() : null
+    const page = alignmentBox(type)
     const gap = Number($('[data-field=gap]')?.value ?? 16)
     if (!Number.isFinite(gap) || Math.abs(gap) > 5000) return toast('Choose a gap from −5000 to 5000 px.')
     change(() => geo.arrange(current(), axis, type, page, gap))

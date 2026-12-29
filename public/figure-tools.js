@@ -263,11 +263,14 @@ function renameLayer(o) {
 function figureTools(el) {
   el.innerHTML =
     btn('figureStudio', 'panels-top-left', 'Assemble figure', '', 'border wide') +
+    btn('panel-templates', 'layout-template', 'Templates') +
     btn('placeFigure', 'file-plus-2', 'Place figure') +
     btn('typography', 'baseline', 'Format text boxes') +
     btn('addKey', 'list', 'Add a color key') +
     '<h3>Compose</h3>' +
     btn('panels', 'panels-top-left', 'Figure panels') +
+    btn('pageGuides', 'columns-3', 'Layout guides') +
+    (doc.guides ? btn('guideVisibility', 'eye', doc.guides.visible ? 'Hide guides' : 'Show guides') : '') +
     btn('scaleBar', 'ruler', 'Scale bar') +
     btn('pages', 'scan', 'Canvas size') +
     '<h3>Selection</h3>' +

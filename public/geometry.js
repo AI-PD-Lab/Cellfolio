@@ -133,13 +133,14 @@ function createGeometry() {
     const size = axis === 'x' ? 'w' : 'h'
     let best
     for (const target of others)
-      for (const f of [0.5, 0, 1])
-        for (const g of [0.5, 0, 1]) {
-          const at = target[axis] + target[size] * g
-          const diff = at - (source[axis] + source[size] * f + delta)
-          if (Math.abs(diff) <= tolerance && (!best || Math.abs(diff) < Math.abs(best.diff)))
-            best = { diff, at, target }
-        }
+      if (!target.axis || target.axis === axis)
+        for (const f of [0.5, 0, 1])
+          for (const g of [0.5, 0, 1]) {
+            const at = target[axis] + target[size] * g
+            const diff = at - (source[axis] + source[size] * f + delta)
+            if (Math.abs(diff) <= tolerance && (!best || Math.abs(diff) < Math.abs(best.diff)))
+              best = { diff, at, target }
+          }
     return best
   }
   function connect(items) {

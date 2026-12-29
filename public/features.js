@@ -350,9 +350,12 @@ function duplicateItems(arr) {
   })
 }
 function layerUI(el) {
+  const filter = layerFilters(el)
   const fragment = document.createDocumentFragment()
   for (const o of doc.things.slice().reverse()) {
     const row = document.createElement('div')
+    row.dataset.layerId = o.id
+    if (o.tag) row.style.borderLeft = '5px solid ' + tagColors[o.tag]
     row.className = 'row layer' + (sel.includes(o.id) ? ' selected' : '')
     row.innerHTML =
       '<button class="layerName" ' +
@@ -362,7 +365,7 @@ function layerUI(el) {
         ? '<img alt="" src="' + esc(partURI(o)) + '">'
         : ico(o.kind === 'text' ? 'type' : 'shapes')) +
       '<span class="clip">' +
-      esc(o.layerName || o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.kind)) +
+      esc(layerCaption(o)) +
       '</span></button><button title="' +
       (o.hidden ? 'Show' : 'Hide') +
       '">' +
@@ -391,8 +394,8 @@ function layerUI(el) {
     lock.onclick = () => flip('locked')
     fragment.append(row)
   }
-  if (!doc.things.length) el.textContent = 'No layers yet'
   el.append(fragment)
+  filter()
 }
 function advancedOptions(o) {
   if (sel.length > 1) {
