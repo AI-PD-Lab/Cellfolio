@@ -605,7 +605,76 @@ const DisplayUI = (() => {
       }
     })
   }
+  function forest(c, tools) {
+    const {
+      section,
+      both,
+      theme,
+      ratio,
+      appearance,
+      numbers,
+      labels,
+      num,
+      picker,
+      txt,
+      select,
+      check,
+      reset,
+    } = tools
+    const first = c.plot.series[0]
+    const reference = first.points[0][5] ? 1 : 0
+    return (
+      section(
+        'Forest plot',
+        theme +
+          ratio +
+          check('forestValues', 'Show interval column', true) +
+          (c.style?.forestValues === false
+            ? ''
+            : txt('forestHeading', 'Interval heading', c.plot.rowLabels?.[0] || 'Estimate [interval]')) +
+          check('forestWeights', 'Show weights', true) +
+          check('forestBands', 'Shade alternate rows', true),
+        true,
+      ) +
+      section(
+        'Estimates',
+        both(
+          select('symbol', 'Symbol', ScienceData.markers, 'square'),
+          num('dot', 'Radius', 7.4, 0.25, 18, 0.25),
+        ) +
+          both(picker('accent', 'Estimates', '#2469b5'), picker('high', 'Summary', '#138669')) +
+          num('weight', 'Line width', 1.55, 0.1, 10, 0.05) +
+          check('forestArea', 'Scale area by weight', true) +
+          check('forestCaps', 'End caps', true) +
+          check('hollow', 'Open markers'),
+        true,
+      ) +
+      section(
+        'Axis',
+        check('forestNull', 'Reference line', true) +
+          (c.style?.forestNull === false ? '' : num('forestReference', 'Reference', reference)) +
+          both(num('xMin', 'Minimum', ''), num('xMax', 'Maximum', '')) +
+          select(
+            'grid',
+            'Grid',
+            [
+              ['none', 'None'],
+              ['major', 'Major ticks'],
+            ],
+            'none',
+          ) +
+          check('invertX', 'Reverse direction') +
+          txt('x', 'Axis title', c.plot.x) +
+          txt('y', 'Row heading', c.plot.y),
+      ) +
+      section('Titles and text', labels) +
+      section('Numbers', numbers) +
+      section('Page', appearance) +
+      reset
+    )
+  }
   function controls(c, tools) {
+    if (c.plot.series[0].shape === 'forestRows') return forest(c, tools)
     if (['orthographic', 'field'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
       return spatial(c, tools)
     if (['flows', 'sets', 'mosaic'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
@@ -751,6 +820,18 @@ const DisplayUI = (() => {
   }
   function thumbnail(key, { path, dot, a, r, z, k }) {
     const id = key.id
+    if (id === 'forest' || id.startsWith('meta'))
+      return (
+        path('M19 3V24', '#b2b6cb') +
+        [
+          [11, 5],
+          [21, 10],
+          [14, 15],
+        ]
+          .map(([x, y]) => path('M' + (x - 7) + ' ' + y + 'h14', a) + dot(x, y, a, 2.4))
+          .join('') +
+        path('M10 21L17 18L24 21L17 24Z', z, z)
+      )
     if (['color_scatter', 'color_bubble', 'color_3d'].includes(id)) {
       const air = id === 'color_bubble'
       return (

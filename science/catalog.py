@@ -15,6 +15,7 @@ import planning
 import clustering
 import components
 import prediction
+import evidence
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -312,6 +313,7 @@ planning.register(CONTROLS, ALIASES, select, number, check, vector)
 clustering.register(CONTROLS, ALIASES, select, number, check, vector)
 components.register(CONTROLS, ALIASES, select, number, check, vector)
 prediction.register(CONTROLS, ALIASES, select, number, check, vector)
+evidence.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -319,7 +321,7 @@ GALLERY = {
     "XY and trends": "xy replicates replicates_long bubble color_scatter color_bubble sequence_plot candles rank function vector_field parallel_plot biplot dual_axis combo",
     "Compare groups": "dotplot meanbar bars long_groups nested_scatter before_after paired_change dumbbell",
     "Distributions": "boxplot violin beeswarm raincloud density_plot ridge hist cumulative qq",
-    "Intervals and change": "intervals summary_columns error_xy quantile_band residuals_plot waterfall floating gantt butterfly tornado",
+    "Intervals and change": "intervals forest summary_columns error_xy quantile_band residuals_plot waterfall floating gantt butterfly tornado",
     "Parts of a whole": "pie rings waffle stack_area treemap sunburst stage_funnel ternary",
     "Circular profiles": "radar polar rose polar_area radial_bars",
     "Matrices and maps": "heatmap volcano cluster_map distance_map dot_matrix correlogram scatter_matrix",
@@ -399,6 +401,7 @@ def sample(name):
         or clustering.sample(name, rng)
         or components.sample(name, rng)
         or prediction.sample(name, rng)
+        or evidence.sample(name, rng)
     )
     if custom:
         h, rows = custom

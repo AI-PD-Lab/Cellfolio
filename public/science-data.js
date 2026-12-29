@@ -484,6 +484,7 @@ const ScienceData = (() => {
     'z',
     'rampTitle',
     'areaTitle',
+    'forestHeading',
     'subtitle',
     'footnote',
     'prefix',
@@ -503,6 +504,12 @@ const ScienceData = (() => {
   ]
   const styleBools = [
     'areaKey',
+    'forestValues',
+    'forestWeights',
+    'forestNull',
+    'forestArea',
+    'forestBands',
+    'forestCaps',
     'valueMatch',
     'valueBacking',
     'invertRight',
@@ -620,6 +627,7 @@ const ScienceData = (() => {
     xStep: [1e-100, 1e100],
     yStep: [1e-100, 1e100],
     baseline: [],
+    forestReference: [],
     rowHeight: [12, 80],
   }
   // Permanent, public style keys. MCP, the sidebar and saved projects use
@@ -1352,6 +1360,22 @@ const ScienceData = (() => {
       portrait: [475, 600],
       strip: [800, 300],
     }[s.ratio] || [640, 400]
+    if (c.plot?.series?.[0]?.shape === 'forestRows') {
+      const size = s.size ?? 14
+      return [
+        box[0] + 120,
+        Math.max(
+          box[1],
+          Math.ceil(
+            122 +
+              size * 1.64 * c.plot.series[0].points.length +
+              Math.max(0, size - 14) * 7 +
+              (s.footnote ? 24 : 0) +
+              (s.subtitle ? 26 : 0),
+          ),
+        ),
+      ]
+    }
     return [box[0], box[1] + riskPanel(c).height]
   }
   // Find open space beside existing panels without moving existing artwork.

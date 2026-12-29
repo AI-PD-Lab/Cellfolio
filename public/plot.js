@@ -1028,7 +1028,7 @@ const ScientificDrawing = (() => {
       if (colorKey) ramp.legend(x, topY, barHeight, keyWidth, s.rampTitle ?? mapped[0].name)
       if (areaKey) {
         const name =
-          s.areaTitle ?? (bubbles.shape === 'heatBubble' ? p.rowLabels?.[0] || 'Area' : bubbles.name)
+          s.areaTitle ?? (p.rowLabels?.[0] || (bubbles.shape === 'heatBubble' ? 'Area' : bubbles.name))
         let y = topY + barHeight + (colorKey ? fs * 1.35 : 0)
         if (name) {
           label(x, y + fs * 0.8, name, fs * 0.84, 'start', ink, true, keyWidth)

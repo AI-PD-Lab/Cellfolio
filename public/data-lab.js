@@ -954,7 +954,7 @@ function plotAppearance(c) {
             txt(
               'areaTitle',
               'Area title',
-              p.series.find((v) => v.shape === 'bubble')?.name || p.rowLabels?.[0] || 'Area',
+              p.rowLabels?.[0] || p.series.find((v) => v.shape === 'bubble')?.name || 'Area',
             ) +
             help(
               'Area is proportional to the measured value. Adjust Radius under Series to scale all symbols.',
@@ -2129,6 +2129,8 @@ async function openDataLab({
     }
     const rules = {
       ...DesignUI.rules(settings),
+      poolTest: () => settings.poolKind !== 'common',
+      poolPrediction: () => settings.poolKind !== 'common',
       foldCount: () => !['set', 'assigned'].includes(settings.modelValidate),
       forecastGap: () => settings.modelValidate === 'forecast',
       permutationTimes: () => settings.modelInspect,

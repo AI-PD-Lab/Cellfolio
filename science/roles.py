@@ -56,6 +56,12 @@ def register(methods):
         assigned="Response|Fold|Predictor+",
         set="Response|Train or test|Predictor+",
     )
+    assign("forest", "Label|Effect|Lower|Upper|Weight?")
+    assign("meta", "Study|Estimate|SE")
+    assign("meta_binary", "Study|Events A|Total A|Events B|Total B")
+    assign("meta_means", "Study|Mean A|SD A|N A|Mean B|SD B|N B")
+    assign("meta_correlation", "Study|Correlation|N")
+    assign("meta_moderators", "Study|Estimate|SE|Moderator")
     assign("cluster_map", "Row label|Measure+")
     assign("pie", "Category|Value")
     assign("waterfall", "Category|Change")
