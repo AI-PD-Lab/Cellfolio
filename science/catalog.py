@@ -5,7 +5,9 @@ from core import METHODS, Analysis, require, clean, finite
 import plots  # noqa: F401
 import comparisons  # noqa: F401
 import survival  # noqa: F401
+import fit  # noqa: F401
 from regression import EQUATIONS
+from curve_library import MODELS, FUNCTIONS
 
 
 def options(s):
@@ -91,10 +93,28 @@ CONTROLS = {
     "span": number("LOWESS fraction", 0.5, 0.01, 1),
     "equation": select(
         "Model",
-        "exp_decay=Exponential decay|exp_rise=Exponential rise|exp_zero=Rise from zero|exponential=Exponential growth|biphasic=Two-phase decay|saturation=Michaelis–Menten|saturation_offset=Saturation with baseline|logistic4=Logistic · 4 parameters|hill4=Hill · 4 parameters|hill3=Hill · 3 parameters|gaussian=Gaussian|power=Power law|logarithm=Logarithmic|gompertz=Gompertz|weibull=Weibull|sine=Sinusoidal",
+        "exp_decay=Exponential decay|exp_rise=Exponential rise|exp_zero=Rise from zero|exponential=Exponential growth|biphasic=Two-phase decay|saturation=Michaelis–Menten|saturation_offset=Saturation with baseline|logistic4=Logistic · 4 parameters|hill4=Hill · 4 parameters|hill3=Hill · 3 parameters|gaussian=Gaussian|power=Power law|logarithm=Logarithmic|gompertz=Gompertz|weibull=Weibull|sine=Sinusoidal"
+        + "".join("|" + k + "=" + m["title"] for k, m in MODELS.items()),
     ),
     "initial": vector("Initial values"),
     "lower": vector("Lower bounds"),
+    "fixed": vector("Fixed values"),
+    "shared": dict(label="Share across curves", type="parameters", default="all"),
+    "curveCompare": check("Compare with separate fits", True),
+    "formula": dict(label="Equation for y", type="formula", default="c + A*exp(-k*x)"),
+    "plotFormula": dict(label="Equation for y", type="formula", default="A * sin(x) * exp(-k*x)"),
+    "xLow": number("First X", 0),
+    "xHigh": number("Last X", 10),
+    "steps": number("Sample points", 300, 2, 10000, 1),
+    "xLog": check("Geometric X spacing"),
+    "curveWeights": select(
+        "Weights", "equal=Equal or supplied SD|relative=1 / observed Y²|poisson=1 / observed Y"
+    ),
+    "curveLoss": select(
+        "Loss", "linear=Least squares|soft_l1=Soft L1|huber=Huber|cauchy=Cauchy|arctan=Arctangent"
+    ),
+    "lossScale": number("Robust loss scale", 1, 1e-12, 1e12),
+    "profile": check("Profile parameter intervals"),
     "upper": vector("Upper bounds"),
     "parameters": vector("Parameters"),
     "weighting": select("Compare groups", "logrank=Log-rank|gb=Gehan–Breslow|tw=Tarone–Ware"),
@@ -125,6 +145,7 @@ CONTROLS = {
     "bandwidth": select("Bandwidth", "scott=Scott|silverman=Silverman"),
 }
 
+CONTROLS["secondModel"] = {**CONTROLS["equation"], "label": "Second model", "default": "line"}
 for name, meta in METHODS.items():
     require(all(c in CONTROLS for c in meta["controls"]), name)
     if "posthoc" in meta["controls"]:
@@ -176,6 +197,21 @@ def sample(name):
     if design == "curve":
         h = ["Time", "Response"]
         rows = [[i, 2 + 8 * np.exp(-0.4 * i) + rng.normal(0, 0.15)] for i in range(13)]
+    if design == "global_fit":
+        h = ["Time", "Control", "Treatment"]
+        rows = [
+            [i, *[2 + 8 * np.exp(-rate * i) + rng.normal(0, 0.12) for rate in (0.32, 0.65)]]
+            for i in np.linspace(0, 12, 25)
+        ]
+    if design == "fit_standard":
+        h = ["X", "Reading", "Unknown Y"]
+        rows = [
+            [i, 2 + 8 * np.exp(-0.4 * i) + rng.normal(0, 0.04), [4, 6, 9, 15][i] if i <= 3 else None]
+            for i in range(13)
+        ]
+    if design == "function":
+        h = ["x"]
+        rows = [[i] for i in range(11)]
     if design == "calibration":
         h = ["X", "Reading", "Unknown Y"]
         rows = [[i, i**1.5 + 1, u] for i, u in enumerate([2.5, 5.1, 10.4, None, None, None])]
@@ -259,6 +295,8 @@ def analysis_catalog():
         methods=list(METHODS.values()),
         controls=CONTROLS,
         equations=EQUATIONS,
+        functions=list(FUNCTIONS),
+        expressionGuide="Write a numeric expression in x with +, −, *, /, ^, pi, e, parentheses and listed functions. Up to 10 parameter names, in order of first use. E.g. c+A*exp(-k*x).",
         parameterOrder={
             "exp_decay": "Start, Plateau, k",
             "exp_rise": "Start, Plateau, k",
@@ -276,6 +314,7 @@ def analysis_catalog():
             "gompertz": "Bottom, Top, Midpoint, k",
             "weibull": "Plateau, Scale, Shape",
             "sine": "Offset, Amplitude, Frequency, Phase",
+            **{k: ", ".join(m["names"]) for k, m in MODELS.items()},
         },
     )
 
@@ -305,6 +344,15 @@ def analyze(body):
             require(
                 isinstance(val, (str, list)) and len(val) <= 500,
                 control["label"] + " requires a short list of numbers.",
+            )
+        if control["type"] == "formula":
+            require(isinstance(val, str) and 1 <= len(val) <= 320, "Enter a formula up to 320 characters.")
+        if control["type"] == "parameters":
+            require(
+                isinstance(val, (str, list))
+                and len(val) <= 300
+                and (isinstance(val, str) or all(isinstance(k, str) for k in val)),
+                "Supply the names to share, or all.",
             )
         if control["type"] == "select":
             allowed = analysis.meta.get("choices", {}).get(k, [v for v, label in control["choices"]])

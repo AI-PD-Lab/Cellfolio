@@ -1538,3 +1538,62 @@
   margin-top: 3px;
   color: #6a6f87;
 }
+
+#lab .lab-pop:has(.dl-coeff) {
+  width: min(660px, 100%);
+}
+#lab .dl-coeff-wrap {
+  margin: 12px 0;
+  border-radius: 9px;
+  border: 1px solid var(--rule);
+}
+#lab .dl-coeff {
+  width: 100%;
+  border-collapse: collapse;
+}
+#lab .dl-coeff td,
+#lab .dl-coeff th {
+  padding: 8px;
+  border-bottom: 1px solid #eceef5;
+  text-align: left;
+  font-size: 12px;
+}
+#lab .dl-coeff th {
+  font-weight: 600;
+}
+#lab .dl-coeff thead {
+  background: #f6f7fc;
+  color: #555976;
+}
+#lab .dl-coeff tr:last-child td,
+#lab .dl-coeff tr:last-child th {
+  border-bottom: 0;
+}
+#lab .dl-coeff input[type='number'] {
+  width: 100%;
+  min-width: 65px;
+  padding: 7px;
+}
+#lab .dl-coeff input[type='checkbox'] {
+  display: block;
+  margin: auto;
+}
+#lab .dl-coeff input:disabled {
+  background: #f1f2f7;
+}
+#lab .dl-param {
+  padding: 5px 0 10px;
+}
+#lab .dl-param button {
+  width: 100%;
+  justify-content: center;
+}
+#lab .dl-param p {
+  margin: 4px 0 0;
+  text-align: center;
+}
+#lab .dl-formula textarea {
+  height: 72px;
+  line-height: 1.55;
+  font-family: ui-monospace, monospace;
+}

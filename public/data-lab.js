@@ -1154,6 +1154,12 @@ async function openDataLab({
   function inputOptions() {
     const m = lookup()
     const out = Object.fromEntries(m.controls.map((k) => [k, settings[k] ?? meta.controls[k].default]))
+    if (
+      m.controls.includes('curveWeights') &&
+      colIndices.length === 3 &&
+      !['global_fit', 'fit_standard'].includes(m.id)
+    )
+      out.curveWeights = 'equal'
     out.columns = colIndices.slice()
     return out
   }
@@ -1367,7 +1373,12 @@ async function openDataLab({
       stop: () => settings.reshape === 'prune',
       every: () => settings.reshape === 'prune',
       groups: () => key !== 'power' || settings.powerTest === 'anova',
-      absolute: () => colIndices.length === 3,
+      absolute: () => colIndices.length === 3 && (!settings.curveLoss || settings.curveLoss === 'linear'),
+      curveWeights: () => key === 'global_fit' || key === 'fit_standard' || colIndices.length === 2,
+      lossScale: () => settings.curveLoss !== 'linear',
+      curveCompare: () => settings.curveLoss === 'linear',
+      profile: () => settings.curveLoss === 'linear',
+      band: () => !settings.curveLoss || settings.curveLoss === 'linear',
     }
     const inputRows = t.headers
       .map((v, j) => [j, v])
@@ -1418,6 +1429,23 @@ async function openDataLab({
         if (rules[k] && !rules[k]()) return ''
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
+        const vectors = CurveUI.control(m, inputOptions(), meta, k)
+        if (vectors !== null) return vectors
+        if (ctl.type === 'formula') {
+          const labels = CurveUI.names(inputOptions(), meta)
+          return (
+            f('option.' + k, ctl.label, v, 'textarea', { maxlength: 320, className: 'dl-formula' }) +
+            help(
+              labels.length ? 'Parameters · ' + labels.join(', ') : 'Use x for the independent variable.',
+            ) +
+            section(
+              'Formula reference',
+              help(meta.expressionGuide) + help(meta.functions.join(', ')),
+              false,
+              'reference',
+            )
+          )
+        }
         if (ctl.type === 'check') return f('option.' + k, ctl.label, v, 'check')
         if (ctl.type === 'number') {
           if (k === 'confidence')
@@ -1433,14 +1461,13 @@ async function openDataLab({
             placeholder: 'Automatic · comma-separated',
           })
         const choices = m.choices?.[k] ? ctl.choices.filter(([c]) => m.choices[k].includes(c)) : ctl.choices
-        const extra =
-          k === 'equation'
-            ? '<div class="lab-hint">' +
-              esc(meta.equations[v]) +
-              '<br>' +
-              esc(meta.parameterOrder[v]) +
-              '</div>'
-            : ''
+        const extra = ['equation', 'secondModel'].includes(k)
+          ? '<div class="lab-hint">' +
+            esc(meta.equations[v]) +
+            '<br>' +
+            esc(meta.parameterOrder[v]) +
+            '</div>'
+          : ''
         return f('option.' + k, ctl.label, v, 'select', { choices }) + extra
       })
       .join('')
@@ -1457,7 +1484,7 @@ async function openDataLab({
       '</h3>' +
       help(m.help) +
       '</div>' +
-      columns +
+      (key === 'function' ? '' : columns) +
       (fields ? section('Settings', fields, true, 'controls') : '') +
       '<div class="lab-pad"><div class="lab-row">' +
       b('run', 'play', 'Run again', '', 'border') +
@@ -1841,7 +1868,15 @@ async function openDataLab({
         return
       }
       settings[k] = k === 'confidence' ? v / 100 : v
-      if (k === 'equation') for (const x of ['initial', 'lower', 'upper', 'parameters']) delete settings[x]
+      if (['equation', 'formula', 'plotFormula'].includes(k)) {
+        for (const x of CurveUI.fields) delete settings[x]
+        drawInspector()
+      }
+      if (k === 'curveLoss' && v !== 'linear') {
+        settings.profile = false
+        settings.absolute = false
+      }
+      if (k === 'curveWeights' && v !== 'equal') settings.absolute = false
       changed = true
       if (el.tagName === 'SELECT' || el.type === 'checkbox') drawInspector()
       schedule()
@@ -1924,6 +1959,13 @@ async function openDataLab({
       q('#dlMethods').scrollTop = 0
       return
     }
+    if (action === 'fitEdit')
+      return CurveUI.edit(ui, lookup(), inputOptions(), meta, (next) => {
+        Object.assign(settings, next)
+        changed = true
+        drawInspector()
+        schedule(0)
+      })
     if (action === 'method') return choose(arg)
     if (action === 'undo') return undoEdit(redo, undo)
     if (action === 'redo') return undoEdit(undo, redo)

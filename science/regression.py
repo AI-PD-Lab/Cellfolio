@@ -2,6 +2,7 @@
 
 import numpy as np
 from scipy import stats, optimize, interpolate, special
+from curve_library import MODELS, extra_equation
 from core import method, require, interval, ci_header, series, finite, missing
 
 REG = "Regression & curves"
@@ -310,6 +311,7 @@ EQUATIONS = {
     "gompertz": "Bottom + (Top − Bottom) exp(−exp(−k (x − midpoint)))",
     "weibull": "Plateau (1 − exp(−(x / Scale)^Shape))",
     "sine": "Offset + Amplitude sin(2π Frequency x + Phase)",
+    **{k: m["formula"] for k, m in MODELS.items()},
 }
 
 
@@ -328,6 +330,8 @@ def equation(mode, x, y):
         require(x.min() >= 0, "This equation needs nonnegative X values.")
     if mode in ("logarithm", "power"):
         require(x.min() > 0, "This equation needs positive X values.")
+    if mode in MODELS:
+        return extra_equation(mode, x, y)
     if mode == "exp_zero":
         return lambda x, t, k: t * (-np.expm1(np.clip(-k * x, -500, 500))), ["Plateau", "k"], [end, k], [1]
     if mode in ("exp_decay", "exp_rise"):

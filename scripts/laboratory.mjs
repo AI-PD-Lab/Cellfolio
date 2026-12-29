@@ -250,6 +250,9 @@ export async function scienceCall(service, name, args) {
       return {
         command,
         controls,
+        ...(controls.formula || controls.plotFormula
+          ? { functions: catalog.functions, expressionGuide: catalog.expressionGuide }
+          : {}),
         ...(controls.equation
           ? { equations: catalog.equations, parameterOrder: catalog.parameterOrder }
           : {}),
