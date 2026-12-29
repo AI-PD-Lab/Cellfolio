@@ -2367,7 +2367,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         data.file.bytes,
         data.file.type,
         data.file.ext || 'ome.tif',
-        name() + (data.file.ext ? ' regions' : ''),
+        name() + (data.file.ext && format !== 'imagej' ? ' regions' : ''),
       )
     message('Export prepared.')
   }
@@ -2379,13 +2379,14 @@ async function openImageLab({ target = null, files = null } = {}) {
         choices: [
           ['png', recipe.presentation ? 'PNG · panel grid' : 'PNG · current view'],
           ['tiff', 'OME-TIFF · complete image'],
+          ['imagej', 'Fiji / ImageJ TIFF · stack and regions'],
           ...regionFormats(),
           ['recipe', 'Recipe · processing steps'],
           ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
         ],
       }) +
         help(
-          'PNG includes your display settings and artwork overlays. OME-TIFF keeps the full processed stack and calibration. Recipes do not include source files.',
+          'PNG includes your display settings and artwork overlays. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
         ),
       'Export',
       (layer) => saveFile(layer.querySelector('select').value),

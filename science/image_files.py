@@ -119,6 +119,7 @@ def open_tiff(raw, name, index, level, notes):
 
     cal = Calibration()
     names = None
+    ij = None
     with tifffile.TiffFile(io.BytesIO(raw), _multifile=False) as file:
         # Never follow references to external data from microscopy metadata.
         root = fromstring(file.ome_metadata) if file.ome_metadata else None
@@ -166,9 +167,12 @@ def open_tiff(raw, name, index, level, notes):
                     cal.time_unit = px.get("TimeIncrementUnit", "s")[:20]
         elif file.is_imagej:
             ij = file.imagej_metadata or {}
-            cal.pixel_depth = float(ij.get("spacing", 1) or 1)
-            cal.frame_interval = float(ij.get("finterval", 0) or 0)
+            cal.pixel_depth = finite(ij.get("spacing", 1) or 1, "Plane spacing", 1e-15, 1e12)
+            cal.frame_interval = finite(ij.get("finterval", 0) or 0, "Time interval", 0, 1e12)
+            cal.time_unit = str(ij.get("tunit", "sec"))[:20]
             cal.unit = str(ij.get("unit", "pixel"))[:20]
+            if cal.unit in ("um", "micron", "microns", "μm"):
+                cal.unit = "µm"
             for tag, field in [("XResolution", "pixel_width"), ("YResolution", "pixel_height")]:
                 if tag in file.pages[0].tags:
                     a, b = file.pages[0].tags[tag].value
@@ -205,7 +209,9 @@ def open_tiff(raw, name, index, level, notes):
         ):
             if data.dtype != np.float32:
                 notes.append("Processing uses 32-bit floating point samples.")
-        img = LumenImage(data, name, axes=axes, rgb=rgb, calibration=cal, channel_names=names)
+        img = LumenImage(data, name, axes=axes, rgb=rgb, calibration=cal, channel_names=None if rgb else names)
+        if ij is not None:
+            restore_imagej(img, ij, notes)
         return img, {
             "series": len(file.series),
             "levels": len(parent.levels),
@@ -334,6 +340,9 @@ def encode_tiff(img):
 
     cal = img.calibration
     meta = {"axes": "TZCYX", "Channel": {"Name": [str(ch.name)[:120] for ch in img.display.channels]}}
+    rgb = img.rgb and img.nc == 3 and img.data.dtype == np.uint8
+    if rgb:
+        meta = {"axes": "TZYXS"}
     if cal.scaled:
         for axis, value in zip("XYZ", [cal.pixel_width, cal.pixel_height, cal.pixel_depth]):
             meta["PhysicalSize" + axis] = value
@@ -347,7 +356,151 @@ def encode_tiff(img):
         img.data.nbytes <= MAX_BATCH_BYTES * 3, "The image is too large to export here. Make a substack first."
     )
     tifffile.imwrite(
-        file, img.data, metadata=meta, ome=True, compression="zlib", photometric="minisblack", maxworkers=1
+        file,
+        np.moveaxis(img.data, 2, -1) if rgb else img.data,
+        metadata=meta,
+        ome=True,
+        compression="zlib",
+        photometric="rgb" if rgb else "minisblack",
+        maxworkers=1,
     )
-    require(file.tell() <= MAX_BATCH_BYTES, "Export exceeds 64 MiB. Select a smaller stack.")
+    require(file.getbuffer().nbytes <= MAX_BATCH_BYTES, "Export exceeds 64 MiB. Select a smaller stack.")
     return base64.b64encode(file.getvalue()).decode("ascii")
+
+
+def _imagej_lut(ch):
+    from lumen.core.luts import apply_lut
+
+    return np.ascontiguousarray(apply_lut(np.arange(256), ch.lut, 0, 255, ch.inverted, ch.gamma).T)
+
+
+def _ij_unit(unit, fallback):
+    # Avoid injecting extra key/value lines into the plain text ImageDescription.
+    unit = {"µm": "micron", "μm": "micron", "µs": "us", "μs": "us"}.get(unit, unit) or fallback
+    require(
+        unit.isascii() and unit.isprintable() and "=" not in unit and "\\" not in unit,
+        "Choose a simple unit like µm, mm or s before saving an ImageJ TIFF.",
+    )
+    return unit
+
+
+def encode_imagej(img, annotations):
+    import json
+    import tifffile
+
+    require(
+        img.data.nbytes < MAX_BATCH_BYTES, "ImageJ TIFF is uncompressed. Use a smaller stack or save OME-TIFF."
+    )
+    require(
+        img.data.dtype in (np.uint8, np.uint16, np.float32),
+        "Convert to 8, 16 or 32-bit float before sending to Fiji.",
+    )
+    cal = img.calibration
+    rgb = img.rgb and img.nc == 3 and img.data.dtype == np.uint8
+    metadata = dict(
+        axes="TZYXS" if rgb else "TZCYX",
+        unit=_ij_unit(cal.unit, "pixel"),
+        spacing=cal.pixel_depth,
+        finterval=cal.frame_interval,
+        tunit=_ij_unit(cal.time_unit, "sec"),
+        **annotations,
+    )
+    if not rgb:
+        channels = img.display.channels
+        metadata.update(
+            mode={"single": "color"}.get(img.display.mode, img.display.mode),
+            Labels=[str(ch.name)[:120] for ch in channels] * img.nz * img.nt,
+            Ranges=[float(v) for ch in channels for v in (ch.min, ch.max)],
+            LUTs=[_imagej_lut(ch) for ch in channels],
+            min=float(channels[img.display.c].min),
+            max=float(channels[img.display.c].max),
+            Properties={
+                "Cellfolio.display": json.dumps(
+                    [[ch.lut, float(ch.gamma), bool(ch.inverted), bool(ch.visible)] for ch in channels],
+                    ensure_ascii=True,
+                    separators=(",", ":"),
+                )
+            },
+        )
+    f = io.BytesIO()
+    tifffile.imwrite(
+        f,
+        np.moveaxis(img.data, 2, -1) if rgb else img.data,
+        imagej=True,
+        metadata=metadata,
+        software="Cellfolio",
+        resolution=(1 / cal.pixel_width, 1 / cal.pixel_height),
+        photometric="rgb" if rgb else "minisblack",
+        maxworkers=1,
+    )
+    require(f.getbuffer().nbytes <= MAX_BATCH_BYTES, "Export exceeds 64 MiB. Select a smaller stack.")
+    return base64.b64encode(f.getvalue()).decode("ascii")
+
+
+def restore_imagej(img, ij, notes):
+    import json
+    from lumen.core.luts import get_lut, LUT_NAMES
+    from regions import tiff_regions
+
+    img._cf_regions = tiff_regions(ij, img, notes)
+    if img.rgb:
+        return
+    mode = {"color": "single", "composite": "composite", "grayscale": "grayscale"}.get(ij.get("mode"))
+    if mode and (img.nc > 1 or mode != "grayscale"):
+        img.display.mode = mode
+    labels = ij.get("Labels", [])
+    if isinstance(labels, str):
+        labels = [labels]
+    limits = ij.get("Ranges") or [ij.get("min"), ij.get("max")]
+    tables = ij.get("LUTs", [])
+    if isinstance(tables, np.ndarray):
+        tables = [tables]
+    props = ij.get("Properties", {})
+    try:
+        extra = props.get("Cellfolio.display", "[]") if isinstance(props, dict) else "[]"
+        settings = json.loads(extra) if isinstance(extra, str) and len(extra) < 24000 else []
+        if not isinstance(settings, list):
+            settings = []
+    except (ValueError, RecursionError):
+        settings = []
+    for i, ch in enumerate(img.display.channels):
+        if i < len(labels) and isinstance(labels[i], str) and labels[i].strip():
+            label = labels[i].splitlines()[0].replace("\\", "/").rsplit("/", 1)[-1]
+            if label.strip():
+                ch.name = label.strip()[:80]
+        try:
+            lo, hi = map(float, limits[2 * i : 2 * i + 2])
+            if math.isfinite(lo) and math.isfinite(hi) and lo < hi:
+                ch.min, ch.max = lo, hi
+        except (TypeError, ValueError, OverflowError):
+            pass
+        if i >= len(tables):
+            continue
+        table = tables[i]
+        # Cellfolio gamma is recorded as a sampled LUT. Trust these optional
+        # settings only when the embedded palette still matches exactly.
+        if i < len(settings) and isinstance(settings[i], list) and len(settings[i]) == 4:
+            name, gamma, inverted, visible = settings[i]
+            if (
+                isinstance(name, str)
+                and name in LUT_NAMES
+                and type(gamma) in (float, int)
+                and 0.01 <= gamma <= 100
+                and type(inverted) == type(visible) == bool
+            ):
+                from types import SimpleNamespace
+
+                test = SimpleNamespace(lut=name, gamma=gamma, inverted=inverted)
+                if np.array_equal(table, _imagej_lut(test)):
+                    ch.lut, ch.gamma, ch.inverted, ch.visible = name, gamma, inverted, visible
+                    continue
+        for name in LUT_NAMES:
+            lut = get_lut(name).T
+            if np.array_equal(table, lut) or np.array_equal(table, lut[:, ::-1]):
+                ch.lut = name
+                ch.inverted = not np.array_equal(table, lut)
+                break
+        else:
+            notes.append(
+                f"Channel {i + 1} uses a custom ImageJ palette. Choose a matching lookup table in Display."
+            )

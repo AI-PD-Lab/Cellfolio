@@ -482,7 +482,7 @@ export function service(engine, store, origin, science = null) {
             uri:
               'cellfolio://export/' +
               (data.file.ext
-                ? (data.sequence ? 'series.' : 'regions.') + data.file.ext
+                ? (data.sequence ? 'series.' : data.file.ext === 'tif' ? 'processed.' : 'regions.') + data.file.ext
                 : 'processed.ome.tif'),
             mimeType: data.file.type || 'image/tiff',
             blob: data.file.bytes,

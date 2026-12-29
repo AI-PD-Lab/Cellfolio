@@ -311,6 +311,7 @@ export const laboratoryTools = [
           'preview',
           'png',
           'tiff',
+          'imagej',
           'roi',
           'rois',
           'regions',
@@ -321,7 +322,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],

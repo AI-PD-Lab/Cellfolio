@@ -21,10 +21,11 @@ from PIL import Image
 
 from core import clean, finite, integer, require, series
 import sequence
-from regions import attributes, mask_data, export_regions, record
+from regions import attributes, mask_data, export_regions, record, tiff_annotations
 from image_files import (
     decode,
     encode_tiff,
+    encode_imagej,
     check_size,
     EXAMPLES,
     FORMATS,
@@ -721,6 +722,17 @@ def image_job(body):
     for i, source in enumerate(sources):
         img, meta = decode(source, output["notes"])
         session.add_image(img, activate=i == 0)
+        if hasattr(img, "_cf_regions"):
+            if img._cf_regions:
+                meta["embeddedRegions"] = len(img._cf_regions)
+                if i == 0:
+                    configure(session, {"rois": img._cf_regions})
+                    output["notes"].append(
+                        "ImageJ annotations are available as saved regions. Select a region to use it."
+                    )
+                else:
+                    output["notes"].append("Open the secondary ImageJ image on its own to load its regions.")
+            del img._cf_regions
         require(
             sum(im.data.size for im in session.images.values()) <= MAX_SAMPLES,
             "Choose fewer or smaller images.",
@@ -765,7 +777,7 @@ def image_job(body):
         output["pixels"] = samples
     kind = choice(
         body.get("export", "preview"),
-        ["preview", "png", "tiff", "roi", "rois", "regions", *sequence.KINDS],
+        ["preview", "png", "tiff", "imagej", "roi", "rois", "regions", *sequence.KINDS],
         "export format",
     )
     panels = kind == "png" and recipe.get("presentation") is not None
@@ -792,6 +804,12 @@ def image_job(body):
         output["preview"] = png(image, limit)
     if kind in ("roi", "rois", "regions"):
         output["file"] = export_regions(kind, session, active_roi)
+    if kind == "imagej":
+        annotations = tiff_annotations(img, active_roi, session.roi_manager.rois)
+        output["file"] = {"type": "image/tiff", "ext": "tif", "bytes": encode_imagej(img, annotations)}
+        output["notes"].append(
+            "ImageJ TIFF preserves the processed pixels, calibration and region overlays. Decorative overlays and cutouts are available in PNG."
+        )
     if kind == "tiff":
         output["file"] = {"type": "image/tiff", "bytes": encode_tiff(img)}
         output["notes"].append(

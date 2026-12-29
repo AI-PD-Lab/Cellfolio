@@ -410,3 +410,58 @@ def import_regions(data):
         require(size < 3_900_000 and items < 290000, "Split these regions into smaller sets.")
         result.append(r)
     return clean({"regions": result, "count": len(result), "notes": list(dict.fromkeys(notes))})
+
+
+def tiff_annotations(img, active, saved):
+    """ImageJ reads the current selection and the overlay as separate binary tags."""
+    from core import require
+
+    data = {}
+    saved = [r for r in saved if not r.get("image_id") or r["image_id"] == img.id]
+    require(len(saved) <= MAX_ITEMS, "Use a smaller region set or export an OME-TIFF.")
+    selected = [active] if active else []
+    require(
+        sum(r["w"] * r["h"] for r in saved + selected if r.get("type") == "mask") <= MAX_WORK,
+        "Export fewer or smaller mask regions.",
+    )
+    total = 0
+    for i, r in enumerate(selected + saved):
+        raw = encode(r)
+        total += len(raw)
+        require(total <= MAX_BYTES, "Use fewer regions or export the raw stack as OME-TIFF.")
+        if selected and i == 0:
+            data["ROI"] = raw
+        else:
+            data.setdefault("Overlays", []).append(raw)
+    return data
+
+
+def tiff_regions(metadata, img, notes):
+    """Skip unrecognized annotations without losing the underlying TIFF pixels."""
+    shape = dict(x=img.width, y=img.height, c=img.nc, z=img.nz, t=img.nt)
+    saved = metadata.get("Overlays") or []
+    if isinstance(saved, bytes):
+        saved = [saved]
+    if metadata.get("ROI") and metadata["ROI"] not in saved:
+        saved = [*saved, metadata["ROI"]]
+    result = []
+    size = score = skipped = 0
+    budget = [MAX_WORK]
+    for i, payload in enumerate(saved):
+        if not isinstance(payload, bytes):
+            skipped += 1
+            continue
+        size += len(payload)
+        if size > MAX_BYTES or i >= MAX_ITEMS or score > 290000:
+            skipped += len(saved) - i
+            break
+        try:
+            r = _decode(payload, f"Region {i + 1}", img, shape, notes, budget)
+        except (ValueError, KeyError, TypeError, IndexError, struct.error, ArithmeticError):
+            skipped += 1
+            continue
+        score += len(r.get("rle", [])) + 3 * len(r.get("points", [])) + 20
+        result.append(r)
+    if skipped:
+        notes.append(f"Skipped {skipped} unsupported or oversized ImageJ annotations. Pixels are unchanged.")
+    return result
