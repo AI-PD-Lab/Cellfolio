@@ -98,7 +98,8 @@ CONTROLS = {
     "anchorX": select("Reference point", "mean=Mean of X|custom=Choose a value"),
     "randomSlope": check("Allow subject-specific slopes"),
     "contrastFactor": select(
-        "Compare levels of", "first=First factor|second=Second factor|third=Third factor|all=All factors"
+        "Compare levels of",
+        "first=First factor|second=Second factor|third=Third factor|fourth=Fourth factor|fifth=Fifth factor|sixth=Sixth factor|seventh=Seventh factor|all=All factors",
     ),
     "compareAt": select("Compare", "simple=Within each combination|marginal=Marginal means"),
     "contrastSet": select(
@@ -107,6 +108,10 @@ CONTROLS = {
     ),
     "family": select("Adjust p values", "study=Across all contrasts|slice=Within each comparison set"),
     "estimateMethod": select("Estimation", "reml=Restricted maximum likelihood|ml=Maximum likelihood"),
+    "modelTerms": select(
+        "Model terms",
+        "all=All interactions|main=Main effects|two=Through two-way interactions|three=Through three-way interactions",
+    ),
     "ssType": select("Sums of squares", "2=Type II|3=Type III|1=Type I"),
     "split": number("Columns in A", 3, 2, 118, 1),
     "yates": check("Yates correction for 2 × 2"),
@@ -354,6 +359,8 @@ for name, meta in METHODS.items():
                 else ["tukey", "games", "dunnett"]
             )
         }
+    if "contrastFactor" in meta["controls"] and name != "factorial":
+        meta.setdefault("choices", {})["contrastFactor"] = ["first", "second", "third", "all"]
     if name == "interpolate":
         meta["choices"] = {"smoother": ["pchip", "linear"]}
 

@@ -79,7 +79,16 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
     if requested == "none":
         return
     key = a.opt("contrastFactor", "first")
-    target = {"first": 0, "second": 1, "third": 2, "all": -1}[key]
+    target = {
+        "first": 0,
+        "second": 1,
+        "third": 2,
+        "fourth": 3,
+        "fifth": 4,
+        "sixth": 5,
+        "seventh": 6,
+        "all": -1,
+    }[key]
     require(target < len(factors), "Choose a contrast factor included in this design.")
     family = a.opt("family", "study")
     correction = a.opt("adjust", "holm")
@@ -289,6 +298,9 @@ def repeated(a):
         )
     cov = linalg.block_diag(*[pool / size for size in sizes])
     contrasts(a, a.names[1:-1], ([gl] if between else []) + lev, means.ravel(), cov, n - g)
+    from effects import within_effects
+
+    within_effects(a, [(r[0], r[5], r[6], r[2], r[3]) for r in result])
     if len(lev) == 1 and n <= 160:
         plots = [
             series(a.names[0] + " " + v, "link", np.arange(d), row, paint=gl.index(key))

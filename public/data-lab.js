@@ -1461,7 +1461,7 @@ async function openDataLab({
       out.curveWeights = 'equal'
     if (
       m.controls.includes('contrastFactor') &&
-      ['first', 'second', 'third'].indexOf(out.contrastFactor) >=
+      ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh'].indexOf(out.contrastFactor) >=
         colIndices.length - (m.id === 'factorial' ? 1 : 2)
     )
       out.contrastFactor = 'first'

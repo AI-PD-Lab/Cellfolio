@@ -1,6 +1,8 @@
 """Comparisons are explicit about matching, testing family and uncertainty."""
 
-from itertools import combinations
+from itertools import combinations, product
+import math
+from effects import standardized, fixed_effects, count_effects, within_effects
 import numpy as np
 from scipy import stats
 from core import method, require, interval, adjust, ci_header, series, missing, finite
@@ -90,6 +92,7 @@ def ttest(a):
     if a.k == 2:
         a.pair(0, 1, row[6])
     a.compare(groups, paired)
+    standardized(a, *groups, paired=paired, welch=a.key == "welch", reference=a.number("reference", 0))
 
 
 @method("mann_whitney", "Mann–Whitney U", COMPARE, "groups", INDEP, ["alternative"], 2, 2)
@@ -451,6 +454,9 @@ def one_way(a):
                 ]
             ],
         )
+        fixed_effects(
+            a, [("Between", between, df1, f)], between + within, within, df2, df1 + df2 + 1, extend=True
+        )
     else:
         from statsmodels.stats.oneway import anova_oneway
 
@@ -460,17 +466,19 @@ def one_way(a):
     if a.key != "variance":
         post_hoc(a, groups, paired, rank)
     a.compare(groups, paired)
+    if a.key == "repeated":
+        within_effects(a, [("Condition", treatment, error, df1, df2)])
 
 
 @method(
     "factorial",
-    "Two- or three-way ANOVA",
+    "Multifactor ANOVA",
     ANOVA,
     "factorial",
-    "Two or three categorical factors, then a numeric outcome. One row per independent observation.",
-    ["ssType", *FOLLOW],
+    "Two to seven categorical factors, then a numeric outcome. Use one row per independent observation. Compare marginal means or levels within the other factors.",
+    ["modelTerms", "ssType", *FOLLOW],
     3,
-    4,
+    8,
 )
 def factorial(a):
     import pandas as pd
@@ -479,17 +487,25 @@ def factorial(a):
 
     factors = [f"F{i}" for i in range(a.k - 1)]
     *xs, y = a.complete(text=range(len(factors)), minimum=6)
-    cells = np.prod([len(np.unique(v)) for v in xs])
+    cells = math.prod(len(np.unique(v)) for v in xs)
     require(all(len(np.unique(v)) >= 2 for v in xs), "Each factor must have at least two levels.")
     require(cells <= 150 and cells * len(y) <= 2000000, "Reduce factor levels or rows for a manageable design.")
+    terms_mode = a.opt("modelTerms", "all")
+    degree = {"all": len(factors), "main": 1, "two": 2, "three": 3}[terms_mode]
+    full = degree >= len(factors)
     require(
-        len(set(zip(*xs))) == cells and len(y) > cells,
+        not full or len(set(zip(*xs))) == cells and len(y) > cells,
         "A full factorial design needs all combinations and residual degrees of freedom.",
     )
     df = pd.DataFrame({**dict(zip(factors, xs)), "outcome": y})
     typ = a.int("ssType", 2, 1, 3)
     terms = [f"C({f}, Sum)" for f in factors]
-    model = smf.ols("outcome ~ " + "*".join(terms), data=df).fit()
+    expression = "*".join(terms) if full else "(" + "+".join(terms) + ")**" + str(degree)
+    model = smf.ols("outcome ~ " + expression, data=df).fit()
+    require(
+        model.df_resid > 0 and model.model.rank == model.model.exog.shape[1],
+        "The model needs replication and independent factor combinations. Reduce the interaction order or add missing combinations.",
+    )
     require(model.ssr > 1e-25 * np.sum((y - y.mean()) ** 2), "No remaining variation for an F test.")
     rows = []
     for term, r in anova_lm(model, typ=typ).iterrows():
@@ -510,14 +526,64 @@ def factorial(a):
             ]
         )
     a.table("Factorial ANOVA", ["Term", "SS", "df", "MS", "F", "p", "Partial eta²"], rows)
-    a.note(f"Fixed factors with all interactions. Type {typ} sums of squares and sum-to-zero contrasts.")
+    mode = (
+        "all interactions"
+        if full
+        else "main effects only"
+        if degree == 1
+        else f"interactions through order {degree}"
+    )
+    a.note(f"Fixed factors with {mode}. Type {typ} sums of squares and sum-to-zero contrasts.")
+    if len(set(zip(*xs))) < cells:
+        a.note(
+            "Some cells have no observations. Estimated means for these combinations rely on the reduced model."
+        )
     grouped = df.groupby(factors, sort=False)["outcome"].agg(["count", "mean", "std"])
     a.table(
         "Cell summaries",
         [*a.names[:-1], "N", "Mean", "SD"],
         [[*levels, *r.tolist()] for levels, r in grouped.iterrows()],
     )
-    independent_contrasts(a, xs, grouped, model.mse_resid, model.df_resid)
+    if full:
+        independent_contrasts(a, xs, grouped, model.mse_resid, model.df_resid)
+    else:
+        from patsy import build_design_matrices
+        from designs import levels, contrasts
+
+        lev = levels(xs)
+        grid = pd.DataFrame(list(product(*lev)), columns=factors)
+        m = np.asarray(build_design_matrices([model.model.data.model_spec], grid)[0])
+        contrasts(
+            a,
+            a.names[:-1],
+            lev,
+            m @ np.asarray(model.params),
+            m @ np.asarray(model.cov_params()) @ m.T,
+            model.df_resid,
+        )
+    fixed_effects(
+        a,
+        [(r[0], r[1], r[2], r[4]) for r in rows[:-1]],
+        np.sum((y - y.mean()) ** 2),
+        model.ssr,
+        model.df_resid,
+        len(y),
+    )
+    a.table(
+        "Model residuals",
+        [*a.names[:-1], "Observed", "Fitted", "Residual"],
+        list(zip(*xs, y, model.fittedvalues, model.resid)),
+    )
+    a.plot(
+        "Residuals and fitted values",
+        "Fitted",
+        "Residual",
+        [
+            series("Observations", "points", model.fittedvalues, model.resid),
+            series("Zero", "dash", [min(model.fittedvalues), max(model.fittedvalues)], [0, 0]),
+        ],
+        legend=False,
+    )
 
 
 @method(
@@ -735,6 +801,7 @@ def contingency(a):
         [series(n, "bar", np.arange(len(table)), table[:, j]) for j, n in enumerate(a.names)],
         categories=[str(i + 1) for i in range(len(table))],
     )
+    count_effects(a, table, t0, df)
 
 
 @method("mcnemar", "McNemar’s exact test", COUNTS, "counts", "A matched 2 × 2 table of counts.", [], 2, 2)
