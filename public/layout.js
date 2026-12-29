@@ -386,6 +386,11 @@ function createEngine(library) {
           a.to = o.to
         }
         if (o.kind === 'line' && ['membrane', 'helix'].includes(o.brush)) a.brush = o.brush
+        if(o.route && !a.brush && typeof Routes!=='undefined'){
+          a.route=Routes.validate(o.route)
+          if(key(o.from)&&o.from!==o.id)a.from=o.from
+          if(key(o.to)&&o.to!==o.id&&o.to!==o.from)a.to=o.to
+        }
         if (
           a.brush &&
           Array.isArray(o.controls) &&

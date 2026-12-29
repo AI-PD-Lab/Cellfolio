@@ -13,6 +13,7 @@ export const extensions = [
   'public/artboards.js',
   'public/links.js',
   'public/worksheets.js',
+  'public/routes.js',
   'public/geometry.js',
   'public/authoring.js',
   'public/press.js',

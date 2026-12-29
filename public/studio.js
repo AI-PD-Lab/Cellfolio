@@ -242,6 +242,7 @@ function paint() {
       (sel.length === 1 && isCurveShape(o)
         ? btn('nodes', 'spline', 'Nodes', 'Edit curve nodes', 'toolCaption')
         : '') +
+      (sel.length===1&&isLine(o)&&!o.brush?btn('route','route','Line','Edit line, endpoints and label','toolCaption'):'')+
       btn('effects', 'blend', '', 'Layer effects') +
       (sel.length > 1
         ? btn(
@@ -402,6 +403,7 @@ function toolbar() {
   icons()
 }
 function tool(t) {
+  routeHover=null
   mode = t
   sel = []
   paint()
@@ -793,11 +795,14 @@ stage.onpointerdown = (e) => {
   }
   const [x, y] = pos(e),
     node = e.target.closest('[data-id]'),
-    handle = e.target.dataset.h
+    handle = e.target.dataset.h || (e.target.closest('[data-route-label]')&&node&&sel.length===1&&sel.includes(node.dataset.id)?'route:label':null)
   const d = { x, y, sx: e.clientX, sy: e.clientY, dx, dy, mode }
   if (mode === 'hand' || e.button === 1 || spaceDown) d.mode = 'pan'
   else if (mode === 'select') {
-    if (handle != null) {
+    if (handle?.startsWith('route:')) {
+      d.mode='route'
+      d.route=handle.slice(6)
+    }else if (handle != null) {
       d.mode = handle.startsWith('curve') ? 'curve' : handle === 'turn' ? 'turn' : 'resize'
       d.handle = d.mode === 'curve' ? handle : +handle
     } else if (node) {
@@ -816,10 +821,11 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand'].includes(clicked?.kind) || hasParts(clicked))
+        (['text', 'path', 'chart', 'strand'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
-        if (one().kind === 'text') editText(one())
+        if(isLine(one()))acts.route()
+        else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
         else if (one().duplex) acts.editBrush()
         else if (one().kind === 'path') acts.nodes()
@@ -907,7 +913,7 @@ stage.onpointermove = (e) => {
     }
     if (['move', 'resize', 'turn'].includes(d.mode))
       for (const o of current()) {
-        if (o.from && !(sel.includes(o.from) && sel.includes(o.to))) {
+        if ((o.from||o.to) && !(sel.includes(o.from) && sel.includes(o.to))) {
           delete o.from
           delete o.to
         }
@@ -935,6 +941,8 @@ stage.onpointermove = (e) => {
       o.x = d.orig[i].x + a
       o.y = d.orig[i].y + b
     })
+  } else if (d.mode==='route'){
+    moveRoute(d,x,y,e)
   } else if (d.mode === 'curve') {
     shapeBrush(d, x, y)
   } else if (d.mode === 'turn' || (d.mode === 'resize' && d.orig.length > 1)) {
@@ -964,6 +972,7 @@ stage.onpointermove = (e) => {
     }
     const tmp = shape(d.mode, d.x, d.y, x, y)
     if (d.tmp) doc.things.pop()
+    if(isLine(tmp)&&!tmp.brush)attachDrawnLine(tmp,d,x,y,e)
     d.tmp = tmp
     doc.things.push(tmp)
   }
@@ -972,6 +981,7 @@ stage.onpointermove = (e) => {
 stage.onpointercancel = stage.onpointerup = (e) => {
   const d = drag
   if (!d) return
+  routeHover=null
   if (e.type === 'pointercancel') return cancelDrag()
   drag = null
   if (d.toggle && !d.moved) {
@@ -992,7 +1002,8 @@ stage.onpointercancel = stage.onpointerup = (e) => {
     else editText(null, d.x, d.y, 28, { w: Math.min(300, doc.w * 0.5), h: 0 })
     return
   }
-  if (!['move', 'resize', 'turn', 'curve'].includes(d.mode)) {
+  if(d.mode==='route'&&!d.moved)return tapRoute(d,e)
+  if (!['move', 'resize', 'turn', 'curve','route'].includes(d.mode)) {
     if (!d.tmp) {
       inserted(defaultShape(d.mode, d.x, d.y))
       return

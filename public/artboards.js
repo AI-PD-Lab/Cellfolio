@@ -126,6 +126,10 @@ const Artboards = (() => {
       doc.board = board
       doc.artboards = pages
     } else ok(!raw.board, 'The list of artboards is missing.')
+    if (typeof Routes !== 'undefined') {
+      const geo = createGeometry()
+      for (const page of records(doc)) if (page.things.some((o) => o.route)) geo.connect(page.things)
+    }
     const all = items(doc)
     const ids = new Set(all.map((o) => o.id))
     ok(ids.size === all.length, 'Each layer needs a unique ID across all artboards.')
@@ -180,7 +184,13 @@ const Artboards = (() => {
         if (!groups.has(o.group)) groups.set(o.group, id())
         o.group = groups.get(o.group)
       }
-      if (o.from) {
+      if (o.route) {
+        for (const k of ['from', 'to'])
+          if (o[k]) {
+            if (ids.has(o[k])) o[k] = ids.get(o[k])
+            else delete o[k]
+          }
+      } else if (o.from) {
         if (ids.has(o.from) && ids.has(o.to)) {
           o.from = ids.get(o.from)
           o.to = ids.get(o.to)

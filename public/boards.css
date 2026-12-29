@@ -912,3 +912,40 @@
     height: 34px;
   }
 }
+
+#dialog:has(.rtInputs) {
+  width: min(1010px, 94vw);
+  max-height: 92vh;
+  overflow: auto;
+}
+#dialog .rtInputs {
+  max-height: 61vh;
+  overflow: auto;
+  padding-right: 8px;
+  display: block;
+}
+#dialog .rtInputs .plotRow {
+  align-items: flex-end;
+}
+#dialog .rtInputs input:disabled,
+#dialog .rtInputs select:disabled {
+  opacity: 0.55;
+}
+#dialog .rtInputs .saveLook {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+#dialog .rtUtility {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 2px;
+}
+#dialog .rtUtility button {
+  font-size: 12px;
+}
+#paper [data-route-label] text {
+  pointer-events: all;
+}

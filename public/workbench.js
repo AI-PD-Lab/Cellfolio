@@ -88,12 +88,18 @@ function setScaleMode(keep) {
   paint()
 }
 function handles() {
-  return guideOverlay(doc, 1 / scale) + selectionHandles()
+  return (
+    guideOverlay(doc, 1 / scale) +
+    selectionHandles() +
+    (typeof routeFocus === 'function' ? routeFocus() : '')
+  )
 }
 function selectionHandles() {
   if (strokeGesture?.preview) return brushHandles(strokeGesture.preview)
   if (panel === 'brushes' && activeBrush()) return brushHandles(one())
   const list = current()
+  if (list.length === 1 && isLine(list[0]) && !list[0].brush && typeof routeHandleOverlay === 'function')
+    return routeHandleOverlay(list[0])
   const b = list.length === 1 ? list[0] : list.length ? geo.box(list) : null
   const purple = '#714aea',
     r = 5 / scale
@@ -278,6 +284,7 @@ function transformDrag(d, x, y, shift) {
   }
 }
 function cancelDrag() {
+  routeHover = null
   $('#textDraft')?.remove()
   const d = drag
   drag = null
@@ -369,6 +376,7 @@ function connectSelection() {
   const list = sel.map((k) => doc.things.find((o) => o.id === k))
   if (list.length !== 2 || list.some(isLine)) return
   const arrow = line(0, 0, 1, 1, 'arrow', '#6551bb', 3)
+  arrow.route = {}
   arrow.from = list[0].id
   arrow.to = list[1].id
   inserted(arrow)
@@ -467,6 +475,9 @@ stage.oncontextmenu = (e) => {
   const menu = sel.length
     ? [
         ...(partTargets().length ? [['parts', 'layers', 'Edit icon parts…']] : []),
+        ...(sel.length === 1 && isLine(one()) && !one().brush
+          ? [['route', 'route', 'Line & connector…']]
+          : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ['effects', 'blend', 'Layer effects…'],
         ...(sel.length === 1 && isCurveShape(one()) ? [['nodes', 'spline', 'Edit nodes…']] : []),
@@ -618,7 +629,11 @@ function inspector() {
       field('spacing', 'Spacing', o.spacing || 1, 0.5, 2.5) +
       '</div>' +
       btn('straighten', 'minus', 'Straighten brush', '', 'border')
-  if (n === 1 && isLine(o))
+  if (n === 1 && isLine(o) && !o.brush)
+    html +=
+      btn('route', 'route', 'Line, ends & label', '', 'border wide') +
+      (o.from || o.to ? btn('unlink', 'unlink', 'Detach endpoints') : '')
+  if (n === 1 && isLine(o) && (o.brush || !o.route))
     html +=
       (o.brush ? '<h3>Brush</h3>' : '<h3>Connector</h3>') +
       '<label>Curvature<input type="range" min="-1" max="1" step=".05" data-field="bend" value="' +
@@ -627,7 +642,7 @@ function inspector() {
       (o.kind === 'arrow'
         ? '<select data-field="tip" aria-label="Arrow tip"><option value="">Arrow</option><option value="open">Open arrow</option><option value="double">Double arrow</option><option value="bar">Inhibition bar</option></select>'
         : '') +
-      (o.from ? btn('unlink', 'unlink', 'Detach endpoints') : '')
+      (o.from && o.brush ? btn('unlink', 'unlink', 'Detach endpoints') : '')
   if (n === 1 && ['rect', 'ellipse', 'path'].includes(o.kind))
     html +=
       '<h3>Appearance</h3><div class="metrics"><label>Outline<input type="color" data-field="stroke" value="' +
@@ -712,7 +727,7 @@ function inspector() {
     }
     const pin = anchorPosition(b)
     change(() => {
-      if (o.from && ['x', 'y', 'w', 'h', 'rot'].includes(k)) {
+      if ((o.from || o.to) && ['x', 'y', 'w', 'h', 'rot'].includes(k)) {
         delete o.from
         delete o.to
       }
@@ -741,6 +756,7 @@ function inspector() {
         if (k === 'weight') o.stroke ??= '#344764'
         if (k === 'stroke') o.weight ??= 2
         if (k === 'bend' || k === 'brush') delete o.controls
+        if (k === 'brush' && v) delete o.route
         o[k] = v
       }
       if (anchorIndex >= 0 && ['w', 'h', 'rot'].includes(k)) {

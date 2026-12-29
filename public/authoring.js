@@ -48,9 +48,9 @@ function createAuthoring(engine, library) {
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     chart: 'chart',
     strand: 'key points unit spacing offset smooth follow closed hue duplex parts',
-    arrow: 'color weight dashed rx ry from to bend tip',
-    leader: 'color weight dashed rx ry from to bend tip',
-    line: 'color weight dashed rx ry from to bend tip brush spacing controls',
+    arrow: 'color weight dashed rx ry from to bend tip route',
+    leader: 'color weight dashed rx ry from to bend tip route',
+    line: 'color weight dashed rx ry from to bend tip brush spacing controls route',
   }
   const common = 'x y w h rot opacity flip flipY locked hidden group layerName tag blend blur shadow'
   const styleFields =
@@ -114,8 +114,12 @@ function createAuthoring(engine, library) {
     ],
     network: ['widths color x y w h group', 'Build 2–8 fully connected layers of 1–12 nodes each.'],
     template: ['template x y w h style', 'Place a complete named template in a box on this page.'],
+    route: [
+      'from to values waypoints clear',
+      'Edit a line, leader or arrow. Optionally connect from and/or to object IDs. Pass null to detach an endpoint. waypoints is an array of absolute [x,y] pairs on the artboard. values accepts mode straight, arc, elbow, step, avoid, nodes or smooth. Anchor sides are auto, left, right, top, bottom, center or point. Turn the label with placement along. Add margins with startPad, endPad and clearance. clear=true restores the basic line.',
+    ],
     connect: [
-      'from to id kind color weight tip bend dashed layerName',
+      'from to id kind color weight tip bend dashed layerName route',
       'Attach an arrow, leader or line to two object IDs. Moving an endpoint updates the connector.',
     ],
     select: [
@@ -200,6 +204,21 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
+    route: {
+      values: {
+        mode: 'step',
+        start: 'ring',
+        end: 'arrow',
+        axis: 'x',
+        startPad: 6,
+        endPad: 9,
+        round: 10,
+        label: 'Signal',
+        labelSize: 15,
+        labelOffset: -12,
+      },
+    },
+
     symbol: { action: 'create', id: 'panel', name: 'Labeled panel', local: ['size', 'wording'] },
     swatch: { action: 'add', id: 'control', name: 'Control', color: '#2974B0', apply: true },
     add: {
@@ -280,6 +299,18 @@ function createAuthoring(engine, library) {
         command,
         description,
         options: names.split(' ').filter(Boolean),
+        ...(['route', 'connect'].includes(command)
+          ? {
+              route: {
+                keys: Routes.names,
+                modes: Routes.modes,
+                tips: Routes.tips,
+                anchors: Routes.anchors,
+                units:
+                  'Anchor points use fractions of object width and height. Node pairs are fractions along and perpendicular to the endpoint chord. Use route.waypoints for absolute artboard coordinates.',
+              },
+            }
+          : {}),
         ...(examples[command] ? { example: { op: command, options: examples[command] } } : {}),
       }
     }
@@ -1018,7 +1049,10 @@ function createAuthoring(engine, library) {
           to = key(a.to),
           kind = a.kind || 'arrow'
         check(
-          ['line', 'arrow', 'leader'].includes(kind) && from !== to && !from.from && !to.from,
+          ['line', 'arrow', 'leader'].includes(kind) &&
+            from !== to &&
+            !Routes.line(from) &&
+            !Routes.line(to),
           'Connect two distinct objects with an arrow, leader or line.',
         )
         const connector = engine.line(
@@ -1036,6 +1070,7 @@ function createAuthoring(engine, library) {
         if (a.tip) connector.tip = a.tip
         if (a.layerName) connector.layerName = title(a.layerName)
         if (a.dashed) connector.dashed = true
+        if (a.route) connector.route = Routes.validate(a.route)
         connector.from = from.id
         connector.to = to.id
         return add([connector])
@@ -1049,6 +1084,42 @@ function createAuthoring(engine, library) {
       check(items.length, 'Select at least one layer.')
       if (!['lock', 'hide', 'duplicate'].includes(op))
         check(!items.some((o) => o.locked), 'Unlock the selected layers first.')
+      if (op === 'route') {
+        if (a.values != null) only(a.values, Routes.names, 'connector')
+        for (const o of items) {
+          check(Routes.line(o) && !o.brush, 'Choose ordinary lines, leaders or arrows.')
+          if (a.clear) {
+            delete o.route
+            if (!o.from || !o.to) {
+              delete o.from
+              delete o.to
+            }
+            continue
+          }
+          o.route = Routes.validate({ ...o.route, ...a.values })
+          for (const k of ['from', 'to'])
+            if (Object.hasOwn(a, k)) {
+              if (a[k] == null) delete o[k]
+              else {
+                const anchor = key(a[k])
+                check(!Routes.line(anchor), 'Connect a shape, icon, image, graph or text.')
+                o[k] = anchor.id
+              }
+            }
+          check(!o.from || o.from !== o.to, 'Choose two different targets.')
+          if (a.waypoints != null) {
+            check(Array.isArray(a.waypoints) && a.waypoints.length <= 64, 'Use up to 64 waypoint pairs.')
+            geometry.connect(d.things)
+            const [start, end] = Routes.ends(o)
+            o.route.mode = o.route.mode === 'smooth' ? 'smooth' : 'nodes'
+            o.route.nodes = a.waypoints.map((p) => {
+              check(Array.isArray(p) && p.length === 2, 'Use [x, y] waypoint pairs.')
+              return Routes.along(start, end, [n(p[0]), n(p[1])])
+            })
+          }
+        }
+        return items
+      }
       if (op === 'lock' || op === 'hide') {
         if (a.value != null) check(typeof a.value === 'boolean', 'Choose true or false.')
         for (const o of items) o[op === 'lock' ? 'locked' : 'hidden'] = a.value ?? true
@@ -1184,7 +1255,7 @@ function createAuthoring(engine, library) {
             if (o.chart) {
               delete o.chart.link
               delete o.chart.imageResult
-            } else if (o.from) {
+            } else if (o.from || o.to) {
               delete o.from
               delete o.to
             } else throw Error('Select a linked graph or connector.')
@@ -1247,7 +1318,8 @@ function createAuthoring(engine, library) {
       ...(o.key ? { key: o.key } : {}),
       ...(o.color ? { color: o.color } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
-      ...(o.from ? { from: o.from, to: o.to } : {}),
+      ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
+      ...(o.route ? { route: o.route } : {}),
       ...(o.chart?.link ? { source: o.chart.link.sheet, method: o.chart.link.method } : {}),
       ...(o.chart?.imageResult ? { imageResult: o.chart.imageResult } : {}),
       ...(o.imageLab
@@ -1276,6 +1348,7 @@ function createAuthoring(engine, library) {
     Worksheets,
     Artboards,
     FigureLinks,
+    Routes,
   }
   return studio
 }

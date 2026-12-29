@@ -18,6 +18,7 @@ function createGeometry() {
     [o.x + o.w, o.y + o.h],
   ]
   function bounds(o) {
+    if (o.route && typeof Routes !== 'undefined') return Routes.bounds(o)
     const { w, h, x, y } = o
     const points = ['line', 'arrow', 'leader'].includes(o.kind)
       ? [
@@ -92,6 +93,18 @@ function createGeometry() {
       o.y = center[1] + y * ratio - o.h / 2
       o.rot = (p.rot + angle) % 360
       if (p.fs) o.fs = p.fs * ratio
+      if (p.route) {
+        o.route = { ...p.route }
+        for (const [k, min, max] of [
+          ['startPad', 0, 1000],
+          ['endPad', 0, 1000],
+          ['round', 0, 500],
+          ['labelSize', 4, 300],
+          ['labelOffset', -2000, 2000],
+          ['clearance', 0, 500],
+        ])
+          if (p.route[k] != null) o.route[k] = Math.min(max, Math.max(min, p.route[k] * ratio))
+      }
       if (p.unit) o.unit = Math.max(1, Math.min(1000, p.unit * ratio))
       if (p.weight) o.weight = Math.max(0.1, Math.min(100, p.weight * ratio))
     }
@@ -146,6 +159,10 @@ function createGeometry() {
   function connect(items) {
     const index = new Map(items.map((o) => [o.id, o]))
     for (const o of items) {
+      if (o.route && typeof Routes !== 'undefined') {
+        Routes.update(o, index, items, bounds)
+        continue
+      }
       if (!o.from || !o.to) continue
       const a = index.get(o.from),
         b = index.get(o.to)
@@ -180,5 +197,5 @@ function createGeometry() {
       })
     }
   }
-  return { bounds, box, units, marquee, arrange, transform, resizedBox, stretch, guide, connect }
+  return { bounds, box, units, marquee, arrange, transform, resizedBox, stretch, guide, connect, rotate }
 }

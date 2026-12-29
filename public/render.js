@@ -1076,7 +1076,8 @@ function svgThing(o, edit) {
       '/>'
   if (o.kind === 'rect')
     b = '<rect width="' + w + '" height="' + h + '" rx="' + (o.radius ?? 6) + '"' + appearance + '/>'
-  if (['arrow', 'line', 'leader'].includes(o.kind)) {
+  if(o.route && !o.brush && typeof Routes!=='undefined') b=Routes.draw(o,edit)
+  else if (['arrow', 'line', 'leader'].includes(o.kind)) {
     let x = o.rx ? w : 0,
       y = o.ry ? h : 0,
       u = w - x,
@@ -1104,7 +1105,7 @@ function svgThing(o, edit) {
         (edit ? path(trace, 'none', 'transparent', Math.max(14, o.brush ? sw * 10 : sw)) : ''),
     )
   }
-  if (o.dashed) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
+  if (o.dashed && !o.route) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
   if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
   const hit =
     edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
