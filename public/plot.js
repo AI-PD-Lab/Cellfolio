@@ -378,12 +378,12 @@ const ScientificDrawing = (() => {
         )
       }
     }
-    const tone = (id) => {
+    const tone = (id, pointRadius) => {
       const t = s.tones?.[id] || {}
       return {
         ...t,
         color: t.color || (dark ? mix(colors[id % colors.length], ink, 0.27) : colors[id % colors.length]),
-        dot: t.dot ?? s.dot ?? 4.1,
+        dot: t.dot ?? s.dot ?? pointRadius ?? 4.1,
         marker: t.marker || s.symbol || (mono ? ScienceData.markers[id % 6] : 'circle'),
         pattern: t.pattern || s.pattern || 'solid',
         weight: t.weight ?? weight,
@@ -850,7 +850,12 @@ const ScientificDrawing = (() => {
     const xTitle = s.x ?? p.x,
       yTitle = s.y ?? p.y
     const groups = p.series
-      .map((a, i) => ({ ...a, ...tone(a.paint), name: tone(a.paint).name || a.name, rawIndex: i }))
+      .map((a, i) => ({
+        ...a,
+        ...tone(a.paint, a.pointRadius),
+        name: tone(a.paint).name || a.name,
+        rawIndex: i,
+      }))
       .filter((a) => !a.hidden)
     if (!groups.length) throw Error('Leave at least one series visible.')
     const legendItems = [],

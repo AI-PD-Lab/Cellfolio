@@ -17,6 +17,7 @@ import components
 import prediction
 import evidence
 import diagnostics
+import peaks
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -319,6 +320,7 @@ components.register(CONTROLS, ALIASES, select, number, check, vector)
 prediction.register(CONTROLS, ALIASES, select, number, check, vector)
 evidence.register(CONTROLS, ALIASES, select, number, check, vector)
 diagnostics.register(CONTROLS, ALIASES, select, number, check, vector)
+peaks.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -408,6 +410,7 @@ def sample(name):
         or prediction.sample(name, rng)
         or evidence.sample(name, rng)
         or diagnostics.sample(name, rng)
+        or peaks.sample(name, rng)
     )
     if custom:
         h, rows = custom

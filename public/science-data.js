@@ -329,6 +329,7 @@ const ScienceData = (() => {
         points: s.points.map((p) => p.slice()),
         paint: whole(s.paint, 0, 1000) ? s.paint : i,
       }
+      if (numeric(s.pointRadius, 0.25, 18)) out.pointRadius = s.pointRadius
       if (s.labels?.length) {
         valid(s.labels.length === s.points.length, 'Check point labels.')
         out.labels = strings(s.labels, 50000)

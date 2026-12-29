@@ -56,6 +56,9 @@ def register(methods):
         assigned="Response|Fold|Predictor+",
         set="Response|Train or test|Predictor+",
     )
+    assign("peak_area auc_replicates", "X|Signal+", "peakBase", column="X|Baseline|Signal+")
+    assign("peak_find", "X|Signal")
+    assign("peak_fit", "X|Signal", "peakSD", **{"true": "X|Signal|SD"})
     assign("rout_curve rout_equation", "X|Y")
     assign("forest", "Label|Effect|Lower|Upper|Weight?")
     assign("meta", "Study|Estimate|SE")

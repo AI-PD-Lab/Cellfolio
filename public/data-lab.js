@@ -613,7 +613,13 @@ function plotAppearance(c) {
           ) +
           both(
             prop('weight', 'Width', 'number', s.weight ?? 2.3, { min: 0.1, max: 10 }),
-            prop('dot', 'Radius', 'number', s.dot ?? 4.1, { min: 0.25, max: 18 }),
+            prop(
+              'dot',
+              'Radius',
+              'number',
+              s.dot ?? p.series.find((v) => v.paint === i && v.pointRadius)?.pointRadius ?? 4.1,
+              { min: 0.25, max: 18 },
+            ),
           )
     return (
       '<details class="dl-tone" data-fold="tone' +
@@ -2129,6 +2135,11 @@ async function openDataLab({
     }
     const rules = {
       ...DesignUI.rules(settings),
+      baseline: () =>
+        (!settings.peakBase || settings.peakBase === 'constant') &&
+        (!settings.peakOffset || settings.peakOffset === 'fixed'),
+      peakFrom: () => settings.peakClip,
+      peakTo: () => settings.peakClip,
       poolTest: () => settings.poolKind !== 'common',
       poolPrediction: () => settings.poolKind !== 'common',
       foldCount: () => !['set', 'assigned'].includes(settings.modelValidate),
