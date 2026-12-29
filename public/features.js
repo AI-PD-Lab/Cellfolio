@@ -330,24 +330,7 @@ function toggleGroup() {
   )
 }
 function duplicateItems(arr) {
-  const groups = new Map()
-  const keys = new Map(arr.map((o) => [o.id, id()]))
-  return clone(arr).map((o) => {
-    if (o.from && o.to) {
-      if (keys.has(o.from) && keys.has(o.to)) {
-        o.from = keys.get(o.from)
-        o.to = keys.get(o.to)
-      } else {
-        delete o.from
-        delete o.to
-      }
-    }
-    if (o.group) {
-      if (!groups.has(o.group)) groups.set(o.group, id())
-      o.group = groups.get(o.group)
-    }
-    return { ...o, id: keys.get(o.id), x: o.x + 24, y: o.y + 24 }
-  })
+  return Artboards.copy(arr).map((o) => ({ ...o, x: o.x + 24, y: o.y + 24 }))
 }
 function layerUI(el) {
   const filter = layerFilters(el)
@@ -355,6 +338,10 @@ function layerUI(el) {
   for (const o of doc.things.slice().reverse()) {
     const row = document.createElement('div')
     row.dataset.layerId = o.id
+    if (o.symbol) {
+      row.style.boxShadow = 'inset 3px 0 ' + (o.symbol.paused ? '#edb573' : '#7652de')
+      row.title = o.symbol.name + (o.symbol.paused ? ' · sync paused' : ' · linked symbol')
+    }
     if (o.tag) row.style.borderLeft = '5px solid ' + tagColors[o.tag]
     row.className = 'row layer' + (sel.includes(o.id) ? ' selected' : '')
     row.innerHTML =

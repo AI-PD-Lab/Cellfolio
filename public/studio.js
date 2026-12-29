@@ -143,13 +143,17 @@ function save() {
     toast('Storage full. Download your project to keep changes.')
   })
 }
+let linkSnapshot=null
 function snapshot() {
   past.push(clone(doc))
+  linkSnapshot=past.at(-1)
   const max=largeDraft(doc)?8:60
   if (past.length > max) past.splice(0,past.length-max)
   future = []
 }
 function finish() {
+  if(linkSnapshot && linkSnapshot===past.at(-1))FigureLinks.sync(linkSnapshot,doc)
+  linkSnapshot=null
   paint()
   save()
   if (panel === 'layers' || panel === 'tools') panelUI()
@@ -161,6 +165,7 @@ function change(fn) {
   finish()
 }
 function historyStep(redo) {
+  linkSnapshot=null
   let a = redo ? future : past,
     b = redo ? past : future
   if (!a.length) return
@@ -1202,6 +1207,7 @@ const acts = {
       btn('affinity', 'layers-3', 'Affinity projects…') +
       btn('project', 'save', 'Save project file') +
       btn('artboards', 'panels-top-left', 'Artboards & slices') +
+      btn('links', 'component', 'Symbols & colors') +
       btn('pages', 'scan', 'Canvas size') +
       btn('dataLab','chart-spline','Data & graphs') + btn('imageLab','scan-line','Image Lab') +
       btn('credits', 'book-open', 'Artwork credits') +

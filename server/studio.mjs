@@ -353,6 +353,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       count: doc.things.length,
       board: B.active(doc),
       boards: B.list(doc),
+      ...editor.FigureLinks.summary(doc),
       totalLayers: B.items(doc).length,
       sheets: (doc.sheets || []).map(meta),
       guides: doc.guides,

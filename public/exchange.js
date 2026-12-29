@@ -37,6 +37,7 @@ function selectionFigure() {
     w,
     h,
     paper: doc.paper,
+    swatches: doc.swatches,
     importCredit: doc.importCredit,
     sheets: sheets.filter((t) => needed.has(t.id)),
     name: doc.name.slice(0, 86) + ' selection',

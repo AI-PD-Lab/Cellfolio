@@ -88,6 +88,37 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     await run('doc.things.map(o=>o.id)'),
     serialized.things.map((o) => o.id),
   )
+  await run('setSelection([doc.things[0].id])')
+  const lc = (a) => click('#linkEditor [data-link="' + a + '"]')
+  const openLinks = async () => {
+    await click('#file')
+    await click('#popup [data-a=links]')
+  }
+  await openLinks()
+  await p.locator('#lkName').fill('Receptor cell')
+  await lc('create')
+  await lc('place')
+  await wait('!$("#linkEditor")')
+  assert.equal(await run('FigureLinks.summary(doc).symbols[0].instances.length'), 2)
+  await run('change(()=>{one().hue=39;one().opacity=.6})')
+  assert.equal(await run('doc.things[0].hue'), 39)
+  await openLinks()
+  await lc('pause')
+  await lc('done')
+  await wait('!$("#linkEditor")')
+  await run('change(()=>{one().hue=74})')
+  assert.equal(await run('doc.things[0].hue'), 39)
+  await run('setSelection([doc.things.find(o=>o.kind==="text").id])')
+  await openLinks()
+  await lc('colors')
+  await lc('sample')
+  await lc('use')
+  await p.locator('#lkHex').fill('#A03C24')
+  await lc('saveColor')
+  await lc('done')
+  assert.equal(await run('one().color'), '#A03C24')
+  await run('acts.undo()')
+  assert.equal(await run('doc.swatches'), undefined)
   console.log(
     'PASS · Multi-artboard editing, selection, crop, undo, redo, project, PNG, SVG, PDF, PowerPoint and batch export',
   )

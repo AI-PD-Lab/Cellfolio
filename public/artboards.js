@@ -129,6 +129,7 @@ const Artboards = (() => {
     const all = items(doc)
     const ids = new Set(all.map((o) => o.id))
     ok(ids.size === all.length, 'Each layer needs a unique ID across all artboards.')
+    if (typeof FigureLinks !== 'undefined') FigureLinks.validate(raw, doc, all)
     const sources = new Set(all.filter((o) => o.imageLab).map((o) => o.id))
     for (const entry of [...(doc.sheets || []), ...all.map((o) => o.chart).filter(Boolean)])
       if (entry.imageResult && !sources.has(entry.imageResult.image)) delete entry.imageResult
@@ -142,6 +143,7 @@ const Artboards = (() => {
       name: d.artboards ? slot.name : d.name,
       ...(d.importCredit ? { importCredit: d.importCredit } : {}),
       ...(d.sheets ? { sheets: d.sheets } : {}),
+      ...(d.swatches ? { swatches: d.swatches } : {}),
     }
   }
   function choose(d, board) {
@@ -190,7 +192,7 @@ const Artboards = (() => {
       const image = o.chart?.imageResult
       if (image && ids.has(image.image)) image.image = ids.get(image.image)
     }
-    return out
+    return typeof FigureLinks === 'undefined' ? out : FigureLinks.remap(out)
   }
   function edit(d, settings, selection = [], geometry = createGeometry()) {
     const { action, board = active(d) } = settings
@@ -246,6 +248,10 @@ const Artboards = (() => {
         geometry.connect(first.things)
       }
       const pasted = move ? objects : copy(objects)
+      if (move && typeof FigureLinks !== 'undefined') {
+        const remain = new Set(first.things.map((o) => o.symbol?.instance).filter(Boolean))
+        FigureLinks.remap(pasted.filter((o) => remain.has(o.symbol?.instance)))
+      }
       if (settings.center) {
         const box = geometry.box(pasted),
           dx = (target.w - box.w) / 2 - box.x,

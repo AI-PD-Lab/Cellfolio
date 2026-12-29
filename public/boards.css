@@ -572,3 +572,343 @@
     padding: 14px;
   }
 }
+
+#linkEditor {
+  padding: 0;
+  width: min(890px, 95vw);
+  max-height: 95vh;
+  height: min(675px, 92vh);
+  font-size: 13px;
+}
+#linkEditor[open] {
+  display: flex;
+  flex-direction: column;
+}
+#linkEditor button {
+  font-size: 13px;
+  padding: 8px 11px;
+  gap: 7px;
+  min-width: 0;
+}
+#linkEditor button svg.lucide {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+#linkEditor button.primary {
+  margin-top: 0;
+  width: auto;
+  padding-inline: 16px;
+}
+#linkEditor h2 {
+  margin: 0;
+  font-size: 17px;
+}
+#linkEditor h3 {
+  margin: 0;
+  font-size: 13px;
+  color: #2f3549;
+  text-transform: none;
+  font-weight: 630;
+  letter-spacing: 0;
+}
+#linkEditor p {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--dim);
+  margin: 0;
+}
+#linkEditor .bdFoot button {
+  padding-inline: 19px;
+}
+#linkEditor input {
+  accent-color: var(--purple);
+}
+#lkNote {
+  font-size: 12px;
+  color: var(--dim);
+  max-height: 48px;
+  overflow: auto;
+}
+#lkNote.bdError {
+  color: #aa3c43;
+}
+.lkTabs,
+.lkRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.lkTabs {
+  padding: 3px;
+  border-radius: 9px;
+  background: #eff0f6;
+  gap: 0;
+}
+#linkEditor .lkTabs button {
+  background: transparent;
+}
+#linkEditor .lkTabs button.active {
+  background: white;
+  box-shadow: 0 1px 5px #29284815;
+  color: var(--purple);
+}
+.lkBody {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+.lkLibrary {
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #fafaff;
+}
+#lkList {
+  overflow: auto;
+  flex: 1;
+  padding: 12px 9px;
+}
+#lkList .lkCard {
+  width: 100%;
+  margin-bottom: 5px;
+  text-align: left;
+  justify-content: flex-start;
+  background: none;
+  padding: 9px;
+  gap: 10px;
+  font-weight: 560;
+}
+#lkList .lkCard:hover {
+  background: #eeeef5;
+}
+#lkList .lkCard.active {
+  box-shadow: inset 0 0 0 1px #cec2fb;
+  background: #f0edff;
+  color: #543ac6;
+}
+.lkCard small {
+  display: block;
+  color: var(--dim);
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 450;
+}
+.lkIcon,
+.lkCard i {
+  display: block;
+  height: 45px;
+  width: 50px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 0 0 1px #23234715;
+}
+.lkCard i {
+  width: 32px;
+  height: 32px;
+}
+.lkIcon > svg,
+.lkArtwork > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.lkEmpty {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--dim);
+  padding: 16px 10px;
+}
+#lkShelf {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+#lkMain {
+  overflow: auto;
+  padding: 21px 23px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#lkMain > * {
+  flex-shrink: 0;
+}
+#lkMain .lkLabel {
+  font-size: 12px;
+  color: #535970;
+  flex: 1;
+  font-weight: 540;
+  min-width: 0;
+}
+#linkEditor .lkLabel input,
+#linkEditor select {
+  font-size: 13px;
+  margin: 6px 0 0;
+  font-weight: 450;
+  padding-block: 9px;
+}
+#linkEditor select {
+  padding-right: 28px;
+}
+#lkMain .lkRow:has(> .lkLabel) {
+  align-items: flex-end;
+}
+.lkIntro > div:last-child {
+  flex: 1;
+}
+.lkIntro .lkRow {
+  margin-top: 11px;
+}
+.lkArtwork {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: radial-gradient(#d8dbe5 0.8px, transparent 1px) #f7f8fb;
+  background-size: 16px 16px;
+  height: 188px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 13px;
+}
+.lkIntro .lkArtwork {
+  width: 43%;
+  height: 125px;
+  margin-right: 12px;
+}
+#linkEditor .lkChannels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 8px;
+  padding: 12px;
+  background: #f7f8fc;
+  border-radius: 8px;
+}
+.lkChannels label {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 4px;
+  white-space: nowrap;
+}
+#linkEditor .lkDanger {
+  color: #b33942;
+}
+#linkEditor .lkDanger:hover {
+  background: #fff1f4;
+}
+#linkEditor .lkBlank {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 15% 11% 22px;
+  text-align: center;
+}
+.lkBlank > svg {
+  color: var(--purple);
+  width: 45px;
+  height: 45px;
+}
+#linkEditor .lkPalette label:nth-child(2) {
+  flex: 0 0 142px;
+}
+#linkEditor .lkHex {
+  display: flex;
+  border: 1px solid #dedfe8;
+  border-radius: 8px;
+  margin-top: 6px;
+  height: 36px;
+}
+#linkEditor .lkHex input {
+  margin: 0;
+  border: 0;
+  padding: 0 4px;
+  min-width: 0;
+  height: 100%;
+}
+#linkEditor .lkHex input[type='color'] {
+  width: 49px;
+  flex-shrink: 0;
+  background: white;
+  cursor: pointer;
+}
+#linkEditor .lkHex input[type='text'] {
+  font-variant-numeric: tabular-nums;
+}
+.lkPaletteGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#linkEditor .lkPaletteGrid button {
+  width: 23px;
+  height: 23px;
+  min-height: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #25254918;
+  padding: 0;
+}
+#linkEditor .lkPaletteGrid button:hover {
+  outline: 2px solid #6646dc;
+  outline-offset: 1px;
+}
+.lkReplace {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#linkEditor .lkReplace select {
+  flex: 0 0 126px;
+  margin: 0;
+}
+.lkReplace .bdInline,
+#linkEditor .bdInline {
+  display: flex;
+  gap: 7px;
+  font-size: 12px;
+}
+.lkApply {
+  flex-wrap: wrap;
+}
+#linkEditor .lkApply button {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+#inspector .linkAccess {
+  margin-top: 9px;
+}
+@media (max-width: 900px) {
+  .lkBody {
+    grid-template-columns: 179px minmax(0, 1fr);
+  }
+  #lkMain {
+    padding: 15px;
+    gap: 12px;
+  }
+  #linkEditor .lkChannels {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .lkRow {
+    flex-wrap: wrap;
+  }
+  .lkIntro .lkArtwork {
+    height: 94px;
+    width: 34%;
+  }
+  #linkEditor .lkIntro .lkRow button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .lkCard .lkIcon {
+    width: 34px;
+    height: 34px;
+  }
+}

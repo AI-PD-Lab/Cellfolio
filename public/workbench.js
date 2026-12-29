@@ -496,6 +496,7 @@ stage.oncontextmenu = (e) => {
         ['repeatCopies', 'repeat', 'Repeat selection…'],
         ['selectionExport', 'download', 'Export selection…'],
         ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),
+        ['links', 'component', 'Symbols & colors…'],
         ['copyStyle', 'paintbrush', 'Copy style'],
         ...(styleClip ? [['pasteStyle', 'paint-bucket', 'Paste style']] : []),
         ...(sel.length > 1
@@ -672,6 +673,13 @@ function inspector() {
       ['copyStyle', 'paintbrush', 'Copy style'],
       ['pasteStyle', 'paint-bucket', 'Paste style'],
     ])
+  html += btn(
+    'links',
+    'component',
+    o?.symbol ? 'Symbol · ' + esc(o.symbol.name) : 'Symbols & colors',
+    'Edit linked artwork and colors',
+    'border wide linkAccess',
+  )
   el.innerHTML = html + (n === 1 ? matchOptions(o) : '') + curveCommands()
   if (n === 1)
     $('#styleMatch').onchange = (e) => {

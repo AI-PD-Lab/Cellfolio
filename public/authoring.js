@@ -56,6 +56,14 @@ function createAuthoring(engine, library) {
   const styleFields =
     'color stroke weight noFill radius gradient opacity blend blur shadow hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
   const help = {
+    symbol: [
+      'action id name instance x y scale group local channels',
+      'Create linked artwork with create. Reuse it with place, select, rename, pause, resume, push, pull, options, detach, or remove (keeps the artwork). Use id for the symbol ID and optional instance to choose a copy. Place uses top-left x,y and scale. local is the array of independent channels. Channels are paint, stroke, wording, type, geometry, effects, crop, size. Only size defaults to local. Position is always independent.',
+    ],
+    swatch: [
+      'action id name color target from apply all',
+      'Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard.',
+    ],
     artboard: [
       'action board id name width height paper bleed printWidth keepGuides scale center index',
       'Actions: new, duplicate, switch, delete, rename, setup, reorder, copySelection or moveSelection. board is an existing board ID, id assigns a new ID. width, height and bleed in px, printWidth in mm, paper in #rrggbb. index starts at zero. scale fits the artwork, center preserves size. New and copied boards become active.',
@@ -192,6 +200,8 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
+    symbol: { action: 'create', id: 'panel', name: 'Labeled panel', local: ['size', 'wording'] },
+    swatch: { action: 'add', id: 'control', name: 'Control', color: '#2974B0', apply: true },
     add: {
       objects: [{ id: 'p1', kind: 'rect', x: 70, y: 110, w: 240, h: 120, color: '#316EAB', radius: 8 }],
     },
@@ -652,6 +662,7 @@ function createAuthoring(engine, library) {
         if (o.chart?.imageResult && ids.has(o.chart.imageResult.image))
           o.chart.imageResult.image = ids.get(o.chart.imageResult.image)
       }
+      FigureLinks.remap(copies)
       transform(copies, { dx: dx * i, dy: dy * i, scale: scale ** i, angle: angle * i })
       d.things.push(...copies)
       made.push(...copies)
@@ -956,6 +967,8 @@ function createAuthoring(engine, library) {
       check(own(help, op), 'Unknown editor command.')
       only(a, help[op][0], 'command')
       safeOptions(a)
+      if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
+      if (op === 'swatch') return FigureLinks.swatch(d, a, resolve(ids ?? selected))
       if (op === 'artboard') {
         const result = Artboards.edit(
           d,
@@ -1182,7 +1195,14 @@ function createAuthoring(engine, library) {
     for (const [i, cmd] of commands.entries()) {
       try {
         only(cmd, 'op options as ids', 'editor command')
+        const links =
+          cmd.op === 'artboard' ||
+          cmd.op === 'symbol' ||
+          (['swatch'].includes(cmd.op) && ['update', 'delete', 'sample'].includes(cmd.options?.action))
+            ? null
+            : FigureLinks.capture(d)
         const result = perform(cmd)
+        if (links) FigureLinks.sync(links, d)
         if (result) selected = result.map((o) => o.id)
         if (cmd.as != null) {
           check(validId(cmd.as) && !named.has(cmd.as), 'Name each selection once, without the @ prefix.')
@@ -1219,6 +1239,8 @@ function createAuthoring(engine, library) {
       rot: o.rot || 0,
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group } : {}),
+      ...(o.symbol ? { symbol: o.symbol } : {}),
+      ...(o.inks ? { inks: o.inks } : {}),
       ...(o.tag ? { tag: o.tag } : {}),
       ...(o.locked ? { locked: true } : {}),
       ...(o.hidden ? { hidden: true } : {}),
@@ -1253,6 +1275,7 @@ function createAuthoring(engine, library) {
     ScientificDrawing,
     Worksheets,
     Artboards,
+    FigureLinks,
   }
   return studio
 }

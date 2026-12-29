@@ -219,7 +219,9 @@ function layerFilters(el) {
   if (!kinds.includes(layerView.kind)) layerView.kind = ''
   const tagOptions = tagNames.map((name, i) => '<option value="' + i + '">' + name + '</option>').join('')
   el.innerHTML =
-    '<div class="layerTools"><input id="layerSearch" type="search" aria-label="Find layers" placeholder="Find layers"><div class="plotRow"><select id="layerKind" aria-label="Filter by object type"><option value="">All types</option>' +
+    '<div class="layerTools">' +
+    btn('links', 'component', 'Symbols & colors', '', 'border wide') +
+    '<input id="layerSearch" type="search" aria-label="Find layers" placeholder="Find layers"><div class="plotRow"><select id="layerKind" aria-label="Filter by object type"><option value="">All types</option>' +
     kinds
       .map((k) => '<option value="' + esc(k) + '">' + esc(k[0].toUpperCase() + k.slice(1)) + '</option>')
       .join('') +
@@ -265,7 +267,9 @@ function layerFilters(el) {
       const match =
         (!kind.value || kind.value === o.kind) &&
         (!tag.value || Number(tag.value) === (o.tag || 0)) &&
-        layerCaption(o).toLowerCase().includes(input.value.toLowerCase().trim())
+        (layerCaption(o) + ' ' + (o.symbol?.name || ''))
+          .toLowerCase()
+          .includes(input.value.toLowerCase().trim())
       row.hidden = !match
       if (match) shown.push(o)
     }

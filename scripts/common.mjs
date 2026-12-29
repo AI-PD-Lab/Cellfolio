@@ -11,6 +11,7 @@ export const extensions = [
   'public/science-data.js',
   'public/plot.js',
   'public/artboards.js',
+  'public/links.js',
   'public/worksheets.js',
   'public/geometry.js',
   'public/authoring.js',
