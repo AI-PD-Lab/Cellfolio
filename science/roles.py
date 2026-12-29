@@ -149,6 +149,17 @@ def register(methods):
     assign("prediction", "Observed|Prediction+")
     factors = "|Group?|Factor 2?|Factor 3?|Factor 4?|Factor 5?|Factor 6?"
     assign("survival rmst", "Time|Event 0/1" + factors)
+    predictors = "".join("|Predictor " + str(i) + "?" for i in range(1, 10))
+    for k, outcome in [("aft", "Time|Event 0/1"), ("aft_interval", "Lower|Upper")]:
+        assign(
+            k,
+            outcome + predictors,
+            "aftEntry",
+            **{"true": outcome + "|Entry" + predictors[: predictors.rfind("|")]},
+        )
+    assign("turnbull", "Lower|Upper")
+    assign("aft_groups", "Time|Event 0/1" + factors)
+    methods["aft_groups"]["groupFields"] = True
     assign("competing", "Time|Event code" + factors)
     for k in ("survival", "rmst", "competing"):
         methods[k]["groupFields"] = True
