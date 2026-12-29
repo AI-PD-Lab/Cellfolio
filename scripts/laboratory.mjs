@@ -376,7 +376,7 @@ export const laboratoryTools = [
   ),
   def(
     'process_image',
-    'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for image settings.',
+    'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for settings. Commands starting with fiji. require a compatible local Fiji installation. Inspect fiji.components and the command’s unavailable reason.',
     {
       sources: list(sourceImage, 12),
       recipe,
@@ -528,6 +528,7 @@ export async function scienceCall(service, name, args) {
         return {
           command,
           scopes: catalog.scopes,
+          fiji: catalog.fiji,
           luts: catalog.luts,
           formats: catalog.formats,
           pixelTypes: catalog.pixelTypes,
@@ -573,11 +574,14 @@ export async function scienceCall(service, name, args) {
       categories,
       total: matches.length,
       available: all.length,
+      ...(images ? { fiji: catalog.fiji, ready: all.filter((m) => !m.unavailable).length } : {}),
       next: offset + limit < matches.length ? offset + limit : null,
       commands: matches.slice(offset, offset + limit).map((m) => ({
         id: m.id,
         name: m.name || m.title,
         category: m.category || m.section,
+        ...(m.source ? { source: m.source } : {}),
+        ...(m.unavailable ? { unavailable: m.unavailable } : {}),
         ...(m.requires_roi ? { selection: m.requires_roi } : {}),
       })),
     }

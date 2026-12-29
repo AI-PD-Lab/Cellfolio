@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait, temp }) => {
+  await run('openImageLab()')
+  const step = (cmd) => click('#lab [data-cmd="' + cmd + '"]:visible')
+  const valid = async () => {
+    await p.waitForTimeout(330)
+    await wait('!$("#labStatus").classList.contains("lab-busy")')
+    const err = await run('$("#labStatus").textContent')
+    assert(!(await run('$("#labStatus").classList.contains("lab-error")')), err)
+  }
+  await wait('$("#ilBitmap").naturalWidth>0')
+  await p.locator('#lab [data-bind=category]').selectOption('fiji')
+  assert.equal((await p.locator('#ilCommands .lab-choice').count()) >= 30, true)
+  if (!(await p.locator('.il-fiji-note strong').count())) return
+  await step('op:fiji.gaussian')
+  await p.locator('[data-bind="arg.sigma_x"]').fill('2.25')
+  await p.keyboard.press('Tab')
+  await p.locator('[data-bind=scope]').selectOption('plane')
+  await step('preview')
+  await valid()
+
+  await step('apply')
+  await valid()
+  await step('op:fiji.projection')
+  await step('apply')
+  await valid()
+  await step('op:fiji.measure')
+  await step('apply')
+  await valid()
+
+  await step('leftView:history')
+  assert.equal(await p.locator('.il-step').count(), 3)
+  await step('accept')
+  await wait('!$("#lab").open')
+  const data = await run('doc.things.at(-1).imageLab')
+  assert.equal(data.recipe.steps[0].params.sigma_x, 2.25)
+  assert.equal(data.recipe.steps[0].scope, 'plane')
+  assert.equal(data.recipe.steps[1].op, 'fiji.projection')
+  assert.match(data.engine, /ImageJ/)
+  await run('openImageLab({target:doc.things.at(-1)})')
+  await wait('$("#ilBitmap").naturalWidth>0')
+  await valid()
+  await step('leftView:history')
+  assert.equal(await p.locator('.il-step').count(), 3)
+  await step('editStep:0')
+  await valid()
+  assert.equal(await p.locator('[data-bind="arg.sigma_x"]').inputValue(), '2.25')
+})

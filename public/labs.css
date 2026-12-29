@@ -2629,3 +2629,31 @@
 #lab #dlSpace[data-view='split'] #dlDesign span {
   display: inline;
 }
+
+#lab .il-fiji-note {
+  padding: 11px 12px;
+  margin: 4px 2px 6px;
+  border: 1px solid #e4e6ed;
+  border-radius: 9px;
+  background: #f7f8fb;
+  color: #596073;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+#lab .il-fiji-note strong,
+#lab .il-fiji-tag {
+  display: block;
+  color: var(--accent, #5a48c5);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+#lab .il-fiji-note.is-unavailable {
+  color: #82520c;
+  background: #fff7ea;
+  border-color: #efdebf;
+}
+#ilCommands [aria-disabled='true'] {
+  color: #737a8e;
+  cursor: help;
+}

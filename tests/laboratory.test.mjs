@@ -95,6 +95,27 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   )
   const images = await api.execute('science_catalog', { area: 'images', query: 'gaussian' })
   assert.ok(images.commands.some((c) => c.id === 'filters.gaussian'))
+  const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
+  assert.equal(fiji.command.source, 'Fiji')
+  assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
+  const native = await talk('process_image', {
+    sources: [{ sample: 'stack' }],
+    recipe: { steps: [{ op: 'fiji.projection' }, { op: 'fiji.measure' }] },
+    returnPreview: false,
+  })
+  if (images.fiji.available) {
+    assert.equal(native.isError, undefined, native.content[0].text.slice(0, 200))
+    const result = JSON.parse(native.content[0].text)
+    assert.equal(result.history[1].engine, 'ImageJ')
+    assert.ok(result.history[1].version)
+    assert.equal(result.tables[0].rows.length, 2)
+  } else assert.equal(native.isError, true)
+  const badAdapter = await talk('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: { steps: [{ op: 'fiji.measure', params: { path: 'image.tif' } }] },
+  })
+  assert.equal(badAdapter.isError, true)
+
   const r = await talk('process_image', {
     sources: [{ sample: 'spots' }],
     recipe: { steps: ['threshold.compute', 'threshold.apply', 'analyze.particles'].map((op) => ({ op })) },

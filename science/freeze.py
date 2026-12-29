@@ -82,6 +82,13 @@ def freeze():
     os.environ["LUMEN_HOME"] = str(WORK / "empty-lumen-home")
     os.environ.pop("LUMEN_PLUGINS", None)
     os.environ["PYINSTALLER_CONFIG_DIR"] = str(WORK / "cache")
+    sys.path.insert(0, str(HERE))
+    from ij_runtime import compile_classes
+
+    adapters = STAGED / "fiji"
+    shutil.copytree(HERE / "fiji", adapters, ignore=shutil.ignore_patterns("*.class", "*.pyc", "__pycache__"))
+    compiled = compile_classes(adapters)
+    print("Precompiled local Fiji adapters", compiled)
     cmd = [
         "--noconfirm",
         "--onedir",
@@ -100,6 +107,8 @@ def freeze():
         str(HERE),
         "--add-data",
         str(HERE / "image-operations.txt") + ":.",
+        "--add-data",
+        str(adapters) + ":fiji",
         "--collect-submodules",
         "lumen.core.ops",
         "--collect-submodules",

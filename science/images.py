@@ -51,6 +51,7 @@ SAFE_FIELDS = {
     "name",
     "seed",
 }
+LOCAL = ("pixel_ops", "fiji_ops")
 SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
 WORK = None
 
@@ -69,6 +70,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import fiji_ops  # noqa: F401
         from lumen.core.registry import REGISTRY
         from lumen.core.luts import LUT_NAMES
     except ImportError:
@@ -96,9 +98,7 @@ def runtime():
     commands = {}
     for key in sorted(REVIEWED):
         op = REGISTRY.ops.get(key)
-        if not op or not (
-            op.func.__module__.startswith("lumen.core.ops.") or op.func.__module__ == "pixel_ops"
-        ):
+        if not op or not (op.func.__module__.startswith("lumen.core.ops.") or op.func.__module__ in LOCAL):
             continue
         if any(
             re.search(r"(^|_)(file|folder|path|url|script|expression|command|save|macro)($|_)", p.name)
@@ -114,6 +114,8 @@ def image_catalog():
     from pixel_sources import DTYPES, CANVAS
 
     version, ops, luts = runtime()
+    import fiji_ops, ij_runtime
+
     commands = []
     for op in ops.values():
         d = op.to_dict()
@@ -135,13 +137,16 @@ def image_catalog():
                 )
             }
         )
-        commands[-1]["source"] = "Cellfolio" if op.func.__module__ == "pixel_ops" else "Lumen"
+        commands[-1]["source"] = "Cellfolio" if op.func.__module__ in LOCAL else "Lumen"
+        if d["id"] in fiji_ops.ADAPTERS:
+            commands[-1].update(fiji_ops.describe(d["id"]))
         if d["id"] in SEEDED:
             commands[-1]["seeded"] = True
     return clean(
         dict(
             version=version,
             layers=photo.catalog(),
+            fiji=ij_runtime.status(),
             pixelTypes=list(DTYPES),
             canvasTypes=CANVAS,
             commands=commands,
@@ -618,6 +623,15 @@ def run_step(session, step, index, ops, output, active_roi):
         output["notes"].append(op.name + " runs on whole planes. The selection does not restrict it.")
 
     def run():
+        if key.startswith("fiji."):
+            import fiji_ops
+
+            desc = fiji_ops.describe(key)
+            item["engine"] = "ImageJ"
+            item["component"] = desc["component"]
+            result = fiji_ops.scoped(session, key, params, scope, roi)
+            item["version"] = result.get("message", "").split(" · ")[0].removeprefix("ImageJ ")
+            return result
         return session.run_op(key, params, scope=scope, roi=roi, record=False)
 
     if key in SEEDED:
@@ -758,6 +772,13 @@ def image_job(body):
             active_roi = run_step(session, step, i, ops, output, active_roi)
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RuntimeError) as error:
             raise ValueError(f"Step {i + 1} · {str(error)[:350]}") from None
+    native_versions = list(
+        dict.fromkeys(
+            r["version"] for r in output["history"] if r.get("engine") == "ImageJ" and r.get("version")
+        )
+    )
+    if native_versions:
+        output["engine"] += " · Fiji / ImageJ " + ", ".join(native_versions)
     active_roi = configure(session, recipe, active_roi)
     img = session.active
     output["images"] = [brief(im) for im in session.images.values()]

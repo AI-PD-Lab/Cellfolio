@@ -89,6 +89,8 @@ export function scienceService() {
     }
     for (const k of ['SystemRoot', 'WINDIR', 'SYSTEMROOT']) if (process.env[k]) env[k] = process.env[k]
     if (args.length && process.env.CELLFOLIO_LUMEN) env.CELLFOLIO_LUMEN = process.env.CELLFOLIO_LUMEN
+    if (process.env.CELLFOLIO_FIJI_HOME && path.isAbsolute(process.env.CELLFOLIO_FIJI_HOME))
+      env.CELLFOLIO_FIJI_HOME = process.env.CELLFOLIO_FIJI_HOME
     const debug = args.length && process.env.CELLFOLIO_SCIENCE_DEBUG === '1'
     if (debug) env.CELLFOLIO_SCIENCE_DEBUG = '1'
     const proc = spawn(executable, args, {

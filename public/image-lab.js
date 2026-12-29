@@ -130,7 +130,8 @@ async function openImageLab({ target = null, files = null } = {}) {
   const stored = () => active(baseResult)
   const selection = () => drawing || result?.region
   const images = () => baseResult?.images || []
-  const lookup = (key) => commands.get(key)?.name || key
+  const lookup = (key) =>
+    (commands.get(key)?.source === 'Fiji' ? 'Fiji · ' : '') + (commands.get(key)?.name || key)
   const firstDoc = doc
   const ready = () => ui.alive() && doc === firstDoc
   const dirty = () => changed || !!trial
@@ -657,9 +658,11 @@ async function openImageLab({ target = null, files = null } = {}) {
     mask: ['threshold', 'binary', 'segment', 'segment3d'],
     series: ['stacks', 'tracking', 'timelapse', 'registration'],
     geometry: ['image'],
+    fiji: ['fiji'],
   }
   const iconsByType = {
     filters: 'sliders-horizontal',
+    fiji: 'microscope',
     math: 'calculator',
     adjust: 'sun-medium',
     binary: 'contrast',
@@ -710,8 +713,21 @@ async function openImageLab({ target = null, files = null } = {}) {
       items.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
     const list = q('#ilCommands')
     const quick = ['analyze.measure', 'analyze.particles', 'analyze.plot_profile', 'analyze.histogram']
+    const native = category === 'fiji' && !search
+    const engine = native
+      ? '<div class="il-fiji-note' +
+        (meta.fiji?.available ? '' : ' is-unavailable') +
+        '">' +
+        (meta.fiji?.available
+          ? '<strong>Fiji · ImageJ ' +
+            esc(meta.fiji.version) +
+            '</strong><span>Runs locally on a copy. Apply a step to keep it in your recipe.</span>'
+          : esc(meta.fiji?.help || 'Install Fiji to use these tools.')) +
+        '</div>'
+      : ''
     let prior = ''
     list.innerHTML =
+      engine +
       items
         .slice(0, listLimit)
         .map((op) => {
@@ -736,9 +752,10 @@ async function openImageLab({ target = null, files = null } = {}) {
               b(
                 'op:' + op.id,
                 iconsByType[op.id.split('.')[0]] || 'sliders-horizontal',
-                cleanTitle(op.name),
-                op.description || op.name,
+                cleanTitle(op.name) + (op.source === 'Fiji' && !native ? ' · Fiji' : ''),
+                op.unavailable || op.description || op.name,
                 trial?.op === op.id ? 'is-on' : '',
+                op.unavailable ? 'aria-disabled="true"' : '',
               ),
             )
           )
@@ -1361,6 +1378,12 @@ async function openImageLab({ target = null, files = null } = {}) {
       esc(cleanTitle(op.name)) +
       '</h3>' +
       editStep +
+      (op.source === 'Fiji'
+        ? '<div class="il-fiji-tag">Fiji · ' +
+          esc(op.component) +
+          (op.component === 'ImageJ' ? ' ' + esc(meta.fiji.version) : '') +
+          '</div>'
+        : '') +
       help(op.description || op.category) +
       hint +
       scope +
@@ -1546,6 +1569,8 @@ async function openImageLab({ target = null, files = null } = {}) {
       : [
             'analyze.measure',
             'analyze.measure_stack',
+            'fiji.particles',
+            'fiji.measure',
             'analyze.multi_measure',
             'analyze.particles',
             'analyze.summarize',
@@ -1587,6 +1612,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     if (!baseResult) return
     const op = commands.get(key)
     if (!op) throw Error('Choose a supported image command.')
+    if (op.unavailable) throw Error(op.unavailable)
     if (trial) discard()
     editing = at
     trial =
@@ -1608,6 +1634,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       trial.params.width = brush
     }
     autoPreview =
+      !key.startsWith('fiji.') &&
       !key.startsWith('registration.') &&
       !key.startsWith('segment') &&
       !key.startsWith('tracking.') &&
@@ -2848,6 +2875,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         ['measure', 'Measure and analyze'],
         ['series', 'Stacks and tracking'],
         ['regions', 'Regions and overlays'],
+        ['fiji', meta.fiji?.available ? 'Fiji · ImageJ' : 'Fiji · installation needed'],
       ],
       category,
     )
