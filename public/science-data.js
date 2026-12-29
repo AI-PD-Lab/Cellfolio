@@ -324,6 +324,7 @@ const ScienceData = (() => {
     }
     if (value.horizontal) out.horizontal = true
     if (value.invertY === true) out.invertY = true
+    if (value.dual === true) out.dual = true
     if (value.equal === true) out.equal = true
     if (value.legend === false) out.legend = false
     if (
@@ -407,8 +408,13 @@ const ScienceData = (() => {
     legend: ['auto', 'none', 'bottom', 'right', 'top', 'inside'],
     symbol: markers,
     fill: ['tint', 'solid', 'outline'],
-    xScale: ['linear', 'log', 'log2', 'sqrt'],
-    yScale: ['linear', 'log', 'log2', 'sqrt'],
+    xScale: GraphAxes.scales,
+    yScale: GraphAxes.scales,
+    rightScale: GraphAxes.scales,
+    secondAxis: ['none', 'series', 'units'],
+    rightFormat: GraphAxes.formats,
+    xFormat: GraphAxes.formats,
+    yFormat: GraphAxes.formats,
     format: ['auto', 'fixed', 'scientific', 'percent'],
     angle: ['auto', 'flat', 'diagonal', 'vertical'],
     riskMode: ['none', 'risk', 'events', 'censored', 'full'],
@@ -428,9 +434,40 @@ const ScienceData = (() => {
     spaceColor: ['value', 'series'],
     flowColor: ['source', 'target', 'neutral', 'mix'],
   }
-  const styleText = ['title', 'x', 'y', 'z', 'subtitle', 'footnote', 'prefix', 'suffix']
-  const styleColors = ['ink', 'background', 'lineColor', 'accent', 'low', 'high', 'middle']
+  const styleText = [
+    'rightPrefix',
+    'rightSuffix',
+    'rightTitle',
+    'xPrefix',
+    'xSuffix',
+    'yPrefix',
+    'ySuffix',
+    'title',
+    'x',
+    'y',
+    'z',
+    'subtitle',
+    'footnote',
+    'prefix',
+    'suffix',
+  ]
+  const styleColors = [
+    'rightColor',
+    'leftColor',
+    'ink',
+    'background',
+    'lineColor',
+    'accent',
+    'low',
+    'high',
+    'middle',
+  ]
   const styleBools = [
+    'invertRight',
+    'rightZero',
+    'xOnlyTicks',
+    'yOnlyTicks',
+    'rightOnlyTicks',
     'values',
     'transparent',
     'hideX',
@@ -477,6 +514,15 @@ const ScienceData = (() => {
     'hideZ',
   ]
   const styleRanges = {
+    xDigits: [0, 12, 1],
+    yDigits: [0, 12, 1],
+    rightDigits: [0, 12, 1],
+    rightTicks: [2, 30, 1],
+    rightStep: [1e-100, 1e100],
+    rightMin: [],
+    rightMax: [],
+    rightFactor: [],
+    rightOffset: [],
     azimuth: [-360, 360],
     elevation: [5, 85],
     height3d: [0.15, 3],
@@ -724,6 +770,33 @@ const ScienceData = (() => {
     ]),
   ]
   const scaleFields = [
+    'secondAxis',
+    'rightMin',
+    'rightMax',
+    'rightZero',
+    'rightStep',
+    'rightTicks',
+    'rightScale',
+    'invertRight',
+    'rightFactor',
+    'rightOffset',
+    'rightFormat',
+    'rightDigits',
+    'rightPrefix',
+    'rightSuffix',
+    'rightTitle',
+    'xDigits',
+    'yDigits',
+    'xFormat',
+    'yFormat',
+    'xPrefix',
+    'yPrefix',
+    'xSuffix',
+    'ySuffix',
+    'xOnlyTicks',
+    'yOnlyTicks',
+    'rightOnlyTicks',
+    'extraTicks',
     'xMin',
     'yMin',
     'xMax',
@@ -746,7 +819,10 @@ const ScienceData = (() => {
     const checked = style(source)
     const allowed = scales ? [...sharedFields, ...scaleFields] : sharedFields
     const copy = Object.fromEntries(Object.entries(checked).filter(([k]) => allowed.includes(k)))
-    if (checked.tones) copy.tones = checked.tones.map(({ name, hidden, ...v }) => v)
+    if (checked.tones)
+      copy.tones = checked.tones.map(({ name, hidden, axis, ...v }) =>
+        scales && axis ? { ...v, axis } : v,
+      )
     return copy
   }
   function matchStyle(current, source, { copyScales = false, copySeries = true } = {}) {
@@ -757,8 +833,13 @@ const ScienceData = (() => {
     if (copySeries && (tones || next.tones)) {
       const amount = Math.max(tones?.length || 0, next.tones?.length || 0)
       next.tones = Array.from({ length: amount }, (_, i) => {
-        const { name, hidden } = next.tones?.[i] || {}
-        return { ...tones?.[i], ...(name != null ? { name } : {}), ...(hidden != null ? { hidden } : {}) }
+        const { name, hidden, axis } = next.tones?.[i] || {}
+        return {
+          ...tones?.[i],
+          ...(!copyScales && axis ? { axis } : {}),
+          ...(name != null ? { name } : {}),
+          ...(hidden != null ? { hidden } : {}),
+        }
       })
     }
     return style({ ...next, ...visual })
@@ -797,11 +878,32 @@ const ScienceData = (() => {
         name: labelField(100),
         color: colorField,
         hidden: { type: 'boolean' },
+        axis: choiceField(['left', 'right']),
         marker: choiceField(markers),
         weight: fields.weight,
         dot: fields.dot,
         pattern: fields.pattern,
       }),
+    )
+    const anchor = { axis: choiceField(['x', 'y', 'right']), value: rangeField(), label: labelField(100) }
+    fields.extraTicks = listField(120, objectField(anchor, ['axis', 'value']))
+    fields.references = listField(
+      80,
+      objectField(
+        {
+          ...anchor,
+          end: rangeField(),
+          color: colorField,
+          textColor: colorField,
+          pattern: choiceField(['solid', 'dash', 'dot']),
+          width: rangeField(0.1, 10),
+          strength: rangeField(0, 1),
+          place: choiceField(['near', 'middle', 'far']),
+          front: { type: 'boolean' },
+          border: { type: 'boolean' },
+        },
+        ['axis', 'value'],
+      ),
     )
     fields.testPairs = listField(10, { type: 'string', pattern: '^\\d{1,3}-\\d{1,3}$' })
     fields.comparisons = listField(
@@ -888,6 +990,30 @@ const ScienceData = (() => {
       {
         op: 'chartStyle',
         options: {
+          values: {
+            secondAxis: 'series',
+            rightTitle: 'Signal',
+            rightScale: 'log',
+            tones: [{ axis: 'left' }, { axis: 'right' }],
+            references: [{ axis: 'right', value: 1, label: 'Threshold' }],
+          },
+        },
+      },
+      {
+        op: 'chartStyle',
+        options: {
+          values: {
+            secondAxis: 'units',
+            rightTitle: '°F',
+            rightFactor: 1.8,
+            rightOffset: 32,
+            extraTicks: [{ axis: 'y', value: 37, label: '37 °C' }],
+          },
+        },
+      },
+      {
+        op: 'chartStyle',
+        options: {
           preset: 'journal',
           values: {
             title: 'Response',
@@ -923,7 +1049,7 @@ const ScienceData = (() => {
         ? { schema: objectField(Object.fromEntries(match.map((k) => [k, schema.properties[k]]))) }
         : {}),
       usage:
-        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Choose settings appropriate to the chart type.',
+        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Choose settings appropriate to the chart type.',
       examples,
     }
   }
@@ -944,7 +1070,7 @@ const ScienceData = (() => {
       )
       out[name] = value[name]
     }
-    for (const k of ['x', 'y', 'heat'])
+    for (const k of ['x', 'y', 'heat', 'right'])
       if (out[k + 'Min'] != null && out[k + 'Max'] != null)
         valid(out[k + 'Min'] < out[k + 'Max'], 'Minimum must be below maximum.')
     if (value.tones) {
@@ -956,11 +1082,17 @@ const ScienceData = (() => {
         if (typeof v.name === 'string') tone.name = text(v.name, 100)
         if (markers.includes(v.marker)) tone.marker = v.marker
         if (['solid', 'dash', 'dot'].includes(v.pattern)) tone.pattern = v.pattern
+        if (['left', 'right'].includes(v.axis)) tone.axis = v.axis
         if (typeof v.hidden === 'boolean') tone.hidden = v.hidden
         if (numeric(v.dot, 0.25, 18)) tone.dot = v.dot
         if (numeric(v.weight, 0.1, 10)) tone.weight = v.weight
         return tone
       })
+    }
+    for (const k of ['extraTicks', 'references']) {
+      if (value[k] == null) continue
+      validateField(value[k], styleSchema().properties[k], k)
+      out[k] = value[k].map((entry) => ({ ...entry }))
     }
     if (value.testPairs) {
       valid(
@@ -1029,6 +1161,7 @@ const ScienceData = (() => {
     valid(isObject(c) && !!c.plot !== !!c.table, 'Choose one graph or table.')
     const d = c.plot ? { plot: plot(c.plot) } : { table: table(c.table) }
     const s = style(c.style)
+    if (d.plot?.dual && s.secondAxis == null) s.secondAxis = 'series'
     const result = {
       type: 'scientific',
       title: s.title ?? d.plot?.title ?? d.table?.name ?? '',

@@ -13,6 +13,16 @@ from plots import PLOTS, WIDE, XY, LABEL, summary_range, range_label
 
 def register(controls, aliases, select, number, check, vector):
     controls.update(
+        firstMark=select(
+            "First series",
+            "linepoints=Line and points|line=Line|points=Scatter|smooth=Smooth|stem=Stems|step=Steps",
+        ),
+        otherMark=select(
+            "Second series",
+            "linepoints=Line and points|line=Line|points=Scatter|smooth=Smooth|stem=Stems|step=Steps",
+        ),
+        pairX=check("Separate X columns · X1, Y1, X2, Y2"),
+        useTwoAxes=check("Use separate Y axes", True),
         graphOrientation=select("Layout", "normal=Vertical|horizontal=Horizontal"),
         rangeMode=select("Intervals", "endpoints=Lower and upper limits|delta=Asymmetric distances"),
         intervalFill=check("Fill the interval", True),
@@ -44,6 +54,8 @@ def register(controls, aliases, select, number, check, vector):
     )
     controls["groupGraph"]["choices"].extend([["beeswarm", "Beeswarm"], ["raincloud", "Raincloud"]])
     aliases.update(
+        dual_axis="double secondary second y axis two scales independent x variables left right",
+        combo="bar and line overlaid mixed combined columns two axes combo",
         raincloud="rain cloud half violin raw data individual dots boxplot distribution",
         beeswarm="swarm strip dot scatter individual observations non-overlapping spread",
         ridge="ridgelines joy plot kernel densities distributions mountain stacked",
@@ -73,6 +85,15 @@ def register(controls, aliases, select, number, check, vector):
 
 
 def sample(name, rng):
+    if name in {"dual_axis", "combo"}:
+        return ["Time (h)" if name == "dual_axis" else "Visit", "Response (%)", "Signal (a.u.)"], [
+            [
+                n if name == "dual_axis" else "V" + str(n + 1),
+                round(81 * (1 - np.exp(-(n + 1) * 0.23)), 2),
+                round(1540 * np.exp(-n * 0.35) + 310, 2),
+            ]
+            for n in range(10)
+        ]
     if name in {"raincloud", "beeswarm", "ridge", "density_plot", "hist", "cumulative", "sequence_plot"}:
         h = ["Reference", "Group A", "Group B"]
         v = rng.normal(size=(42, 3)) * [0.65, 1.3, 1.06] + [3.25, 4.22, 5.92]
@@ -960,3 +981,84 @@ def long_replicates(a):
         )
     a.table("Summaries", [a.names[0], a.names[1], "N", "Center", "Low", "High"], results)
     a.plot(range_label(a), a.names[0], a.names[2], out)
+
+
+@method(
+    "dual_axis",
+    "Two Y axes",
+    PLOTS,
+    "twoaxis",
+    "X, left Y, right Y. For independent sampling times, select X1, Y1, X2, Y2 and turn on separate X columns.",
+    ["pairX", "firstMark", "otherMark"],
+    3,
+    4,
+)
+@method(
+    "combo",
+    "Columns and line",
+    PLOTS,
+    "twoaxis",
+    "Label, column height and line height. Both may share a scale or use separate axes.",
+    ["otherMark", "useTwoAxes"],
+    3,
+    3,
+)
+def double_axis(a):
+    combo = a.key == "combo"
+    pair = not combo and a.opt("pairX", False)
+    require(a.k == (4 if pair else 3), "Use four columns for independent X values or three for a shared X.")
+    dual = not combo or a.opt("useTwoAxes", True)
+    kinds = ["linepoints", "line", "points", "smooth", "stem", "step"]
+    actions = [
+        "bar" if combo else a.choice("firstMark", "linepoints", kinds),
+        a.choice("otherMark", "linepoints", kinds),
+    ]
+    cats = []
+    if combo:
+        require(a.n <= 180, "Use up to 180 category labels.")
+        require(not any(missing(r[0]) for r in a.rows), "Provide a category name for every row.")
+        cats = [str(r[0])[:120] for r in a.rows]
+    marks = []
+    summary = []
+    for j, shape in enumerate(actions):
+        col = a.k - 1 if j else 1
+        xc = 2 if pair and j else 0
+        count = 0
+        runs = []
+        values = []
+        for i, row in enumerate(a.rows):
+            if missing(row[col]) or missing(row[xc]):
+                if values:
+                    runs.append(values)
+                    values = []
+                continue
+            u = i if combo else finite(row[xc], a.names[xc])
+            v = finite(row[col], a.names[col])
+            values.append([u, v])
+            count += 1
+        if values:
+            runs.append(values)
+        require(count, "Each Y series needs at least one complete pair.")
+        require(len(marks) + len(runs) <= 120, "Too many missing-data gaps. Choose a smaller range.")
+        for k, r in enumerate(runs):
+            if shape == "bar" and k:
+                # A category retains its X slot even when a height is missing.
+                marks[0]["points"].extend(r)
+            else:
+                marks.append(series(a.names[col], shape, *zip(*r), paint=j, continueSeries=bool(k)))
+        summary.append([a.names[col], a.names[xc], count, a.n - count, "Second" if dual and j else "First"])
+    a.table("Series", ["Y", "X", "Complete", "Omitted", "Default axis"], summary)
+    a.plot(
+        "Columns and line" if combo else "Two Y axes",
+        a.names[0],
+        a.names[1] if dual else "Value",
+        marks,
+        categories=cats,
+        dual=dual,
+    )
+    if pair:
+        a.note("Both X columns share one coordinate scale. Ensure their units are compatible.")
+    if dual:
+        a.note(
+            "The Y axes have independent ranges. Check their labels before comparing slopes or apparent intersections."
+        )

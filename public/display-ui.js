@@ -799,6 +799,18 @@ const DisplayUI = (() => {
         path('M12 16Q14 5 26 6Q34 10 20 18Q10 22 12 16Z', a, '#FFFFFF', 1) +
         dot(20, 12, r, 3)
       )
+    if (id === 'dual_axis' || id === 'combo')
+      return (
+        path('M4 3V23H36V3', k, 'none', 1) +
+        (id === 'combo'
+          ? path('M9 22V15M16 22V11M23 22V9M30 22V6', a, 'none', 5)
+          : path('M7 20L16 10L24 8L33 4', a)) +
+        path('M7 5L16 12L24 15L33 18', r) +
+        dot(7, 5, r) +
+        dot(24, 15, r) +
+        dot(16, 12, r) +
+        dot(33, 18, r)
+      )
     if (id === 'venn')
       return (
         dot(15, 9, '#abc8f1', 7) +

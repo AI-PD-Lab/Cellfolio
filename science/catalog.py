@@ -291,7 +291,7 @@ spatial_views.register(CONTROLS, ALIASES, select, number, check, vector)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
-    "XY and trends": "xy replicates replicates_long bubble sequence_plot candles rank function vector_field parallel_plot biplot",
+    "XY and trends": "xy replicates replicates_long bubble sequence_plot candles rank function vector_field parallel_plot biplot dual_axis combo",
     "Compare groups": "dotplot meanbar bars long_groups nested_scatter before_after paired_change dumbbell",
     "Distributions": "boxplot violin beeswarm raincloud density_plot ridge hist cumulative qq",
     "Intervals and change": "intervals summary_columns error_xy quantile_band residuals_plot waterfall floating gantt butterfly tornado",

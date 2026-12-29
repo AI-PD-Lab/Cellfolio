@@ -77,6 +77,20 @@ class ChartTests(unittest.TestCase):
         a = run("waterfall", [["A", 3], ["B", -5]], cumulativeStart=1)
         self.assertEqual(a["tables"][0]["rows"], [["A", 1, 3, 4], ["B", 4, -5, -1]])
 
+    def test_independent_sampling_and_overlay(self):
+        z = run("dual_axis", [[1, 2, 2, 9], [2, None, 3, 7], [3, 4, 4, 9]], pairX=True)
+        a, b, c = z["plots"][0]["series"]
+        self.assertEqual(a["points"], [[1, 2]])
+        self.assertEqual(b["paint"], 0)
+        self.assertEqual(c["points"], [[2, 9], [3, 7], [4, 9]])
+        self.assertTrue(z["plots"][0]["dual"])
+        bars = run("combo", [["A", 3, 1], ["B", None, 2], ["C", 4, 3]], useTwoAxes=False)["plots"][0]
+        self.assertEqual(bars["categories"], ["A", "B", "C"])
+        self.assertEqual(bars["series"][0]["points"], [[0, 3], [2, 4]])
+        self.assertFalse(bars["dual"])
+        self.assertRaises(ValueError, run, "dual_axis", [[1, 2, 3, 4]])
+        self.assertRaises(ValueError, run, "combo", [["", 4, 3]])
+
 
 if __name__ == "__main__":
     unittest.main()

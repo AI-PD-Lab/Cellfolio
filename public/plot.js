@@ -49,8 +49,35 @@ const ScientificDrawing = (() => {
     const log = scale === 'log' || scale === 'log2',
       base = scale === 'log2' ? 2 : 10,
       sqrt = scale === 'sqrt'
-    const transform = (x) => (log ? Math.log(x) / Math.log(base) : sqrt ? Math.sqrt(x) : x)
-    const inverse = (x) => (log ? base ** x : sqrt ? x * x : x)
+    const logit = scale === 'logit',
+      asinh = scale === 'asinh',
+      symmetric = scale === 'symlog'
+    const transform = (x) =>
+      logit
+        ? Math.log(x / (1 - x))
+        : asinh
+          ? Math.asinh(x)
+          : symmetric
+            ? (Math.sign(x) * Math.log1p(Math.abs(x))) / Math.LN10
+            : log
+              ? Math.log(x) / Math.log(base)
+              : sqrt
+                ? Math.sqrt(x)
+                : x
+    const inverse = (x) =>
+      logit
+        ? 1 / (1 + Math.exp(-x))
+        : asinh
+          ? Math.sinh(x)
+          : symmetric
+            ? Math.sign(x) * Math.expm1(Math.LN10 * Math.abs(x))
+            : log
+              ? base ** x
+              : sqrt
+                ? x * x
+                : x
+    if (logit && [min, max, options.min, options.max].some((x) => x != null && !(x > 0 && x < 1)))
+      throw Error('Use proportions strictly between 0 and 1 on a logit scale.')
     if (log && min <= 0) throw Error('Use positive values and interval limits for a log axis.')
     if (sqrt && min < 0) throw Error('Use nonnegative values for a square root axis.')
     let lo = transform(min),
@@ -80,7 +107,7 @@ const ScientificDrawing = (() => {
     let step = options.step || unit * ([1, 2, 2.5, 5, 10].find((x) => x * unit >= approx * 0.9) || 10)
     if (log) step = Math.max(1, Math.ceil(span / (target + 1)))
     if (!step || !Number.isFinite(step) || span / step > 120) throw Error('Choose a larger tick interval.')
-    if (!options.step && !log && !sqrt) {
+    if (!options.step && !log && !sqrt && !logit) {
       if (a == null && (min > 0 || (min === 0 && options.zero)) && lo < step * 0.32 && hi > 0) lo = 0
       if (b == null && (max < 0 || (max === 0 && options.zero)) && -hi < step * 0.32 && lo < 0) hi = 0
     }
@@ -96,6 +123,22 @@ const ScientificDrawing = (() => {
       if (n > hi + step * 1e-9) break
       const val = inverse(n)
       if (Number.isFinite(val)) ticks.push(+val.toPrecision(14))
+    }
+    if (logit && !options.step) {
+      const fractions = [
+        0.00001, 0.0001, 0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95,
+        0.975, 0.99, 0.995, 0.999, 0.9999, 0.99999,
+      ].filter((t) => transform(t) >= lo && transform(t) <= hi)
+      if (fractions.length >= 2) {
+        const keep = [fractions[0]]
+        for (const v of fractions.slice(1, -1))
+          if (
+            transform(v) - transform(keep.at(-1)) >= span / (target + 1) &&
+            transform(fractions.at(-1)) - transform(v) >= span / (target + 1)
+          )
+            keep.push(v)
+        ticks.splice(0, ticks.length, ...keep, fractions.at(-1))
+      }
     }
     if (ticks.length < 2) {
       ticks.length = 0
@@ -819,13 +862,19 @@ const ScientificDrawing = (() => {
     const positive = new Map(),
       negative = new Map()
     const base = s.baseline ?? 0
+    const dual = GraphAxes.dual(s, p, groups, base)
     const X = [],
-      Y = []
+      Y = [],
+      Y2 = []
+    let includeRight = s.rightZero
     let includeY = s.yZero,
       includeX = s.xZero,
       largest = 0
     for (const a of groups) {
       const shape = a.shape
+      const secondary = dual.pick(a)
+      const extentY = secondary ? Y2 : Y
+      const mode = secondary ? s.rightScale : s.yScale
       if (!['link', 'censor'].includes(shape) && !a.continueSeries && !seen.has(a.name)) {
         seen.add(a.name)
         legendItems.push(a)
@@ -835,22 +884,23 @@ const ScientificDrawing = (() => {
         X.push(x)
         if (shape === 'segments' || shape === 'vectors') {
           X.push(l)
-          Y.push(h)
+          extentY.push(h)
         }
         if (shape === 'xyerror' && s.errors !== 'none') {
           X.push(l, h)
-          Y.push(pt[4], pt[5])
+          extentY.push(pt[4], pt[5])
         }
-        if (shape === 'candle' || shape === 'fan') Y.push(...pt.slice(2))
-        if (shape === 'floating' || shape === 'stackArea') Y.push(l)
+        if (shape === 'candle' || shape === 'fan') extentY.push(...pt.slice(2))
+        if (shape === 'floating' || shape === 'stackArea') extentY.push(l)
         if (shape === 'hist') X.push(l, h)
-        if (shape === 'box') Y.push(...pt.slice(2))
+        if (shape === 'box') extentY.push(...pt.slice(2))
         if (['error', 'barerror', 'cap', 'band', 'lineerror'].includes(shape) && s.errors !== 'none')
-          Y.push(l, h)
+          extentY.push(l, h)
         if (['bar', 'barerror', 'hist', 'stem', 'area', 'stack'].includes(shape)) {
-          if (!['log', 'log2'].includes(s.yScale) || base > 0) {
-            Y.push(base)
-            includeY = base === 0
+          if (!['log', 'log2', 'logit'].includes(mode) || (base > 0 && (mode !== 'logit' || base < 1))) {
+            extentY.push(base)
+            if (secondary) includeRight = base === 0
+            else includeY = base === 0
           }
         }
         if (shape === 'stack') {
@@ -858,11 +908,11 @@ const ScientificDrawing = (() => {
           const lo = stack.get(x) ?? base,
             hi = lo + y
           stack.set(x, hi)
-          Y.push(lo, hi)
+          extentY.push(lo, hi)
           return [x, hi, lo, y]
         }
         if (shape === 'bubble') largest = Math.max(largest, l)
-        Y.push(y)
+        extentY.push(y)
         return pt
       })
       layers.push({ ...a, points: data })
@@ -926,13 +976,29 @@ const ScientificDrawing = (() => {
       },
       s.yTicks || 5,
     )
+    const xtick = GraphAxes.labels(xa, 'x', s, format, (t) => (cats.length ? cats[t] : null))
+    const ytick = GraphAxes.labels(ya, 'y', s, format)
+    const right = GraphAxes.other(
+      g,
+      s,
+      ya,
+      Y2,
+      dual,
+      includeRight,
+      { axis, format, estimate, yFlip: p.invertY },
+      horizontal,
+    )
     const chartLeg = legend(c, g, legendItems)
+    if (right) {
+      if (horizontal) chartLeg.top += right.space
+      else chartLeg.right -= right.space
+    }
+    const labelColorY = dual.left || mute,
+      titleColorY = dual.left || ink
     const hAxis = horizontal ? ya : xa,
       vAxis = horizontal ? xa : ya
     const hTitle = horizontal ? yTitle : xTitle,
       vTitle = horizontal ? xTitle : yTitle
-    const xtick = (t) => (cats.length ? cats[t] : format(t, { digits: s.digits }, true))
-    const ytick = (t) => format(t, s, true)
     const tickH = horizontal ? ytick : xtick,
       tickV = horizontal ? xtick : ytick
     const offH = horizontal ? s.hideY : s.hideX,
@@ -1008,7 +1074,9 @@ const ScientificDrawing = (() => {
         r = xFlip ? 1 - f : f
       return horizontal ? T + h * r : L + w * r
     }
+    let activeAxis = ya
     function Ypos(y) {
+      if (activeAxis !== ya) return right.place(y, L, R, T, B)
       const f = ya.map(y),
         r = yFlip ? 1 - f : f
       return horizontal ? L + w * r : B - h * r
@@ -1023,7 +1091,11 @@ const ScientificDrawing = (() => {
     const along = (x, y, x2, y2, stroke, sw, pattern) =>
       line(...swap(x, y), ...swap(x2, y2), stroke, sw, pattern)
     const slab = (x, y, b, d, fill, edge, sw) => rect(...swap(x, y), ...swap(b, d), fill, edge, sw)
-    const atBase = Ypos(clamp(base, ya.min, ya.max))
+    let atBase = Ypos(clamp(base, ya.min, ya.max))
+    function selectSeries(a) {
+      activeAxis = dual.pick(a) ? right.axis : ya
+      atBase = Ypos(clamp(base, activeAxis.min, activeAxis.max))
+    }
     const grid = s.grid ?? (g.classic || s.theme === 'clean' ? 'none' : 'major')
     const gridDash = grid === 'dotted' ? 'dot' : 'solid'
     const axisStart =
@@ -1059,6 +1131,26 @@ const ScientificDrawing = (() => {
         clip +
         ')">',
     )
+    const dodge = GraphAxes.occupancy(
+      g,
+      layers,
+      (a, [x, y]) => swap(Xpos(x), dual.pick(a) ? right.place(y, L, R, T, B) : Ypos(y)),
+      estimate,
+    )
+    const refs = (front) =>
+      GraphAxes.references(
+        g,
+        {
+          x: { axis: xa, pos: Xpos, horizontal: !horizontal },
+          y: { axis: ya, pos: Ypos, horizontal },
+          right: right ? { axis: right.axis, pos: (t) => right.place(t, L, R, T, B), horizontal } : null,
+        },
+        [L, T, R, B],
+        mix,
+        front,
+        dodge,
+      )
+    refs(false)
     if (s.zeroLine && ya.min < 0 && ya.max > 0)
       along(Xpos(xa.min), Ypos(0), Xpos(xa.max), Ypos(0), mute, 1.3)
     for (const [a, n] of p.rules || []) {
@@ -1122,7 +1214,9 @@ const ScientificDrawing = (() => {
     if (s.errors !== 'none') {
       const bands = layers
         .filter((a) => a.shape === 'band')
-        .map(({ points, color }) => {
+        .map((a) => {
+          selectSeries(a)
+          const { points, color } = a
           const boundary = points
             .map(([x, y, l]) => coord(x, l))
             .concat(points.map(([x, y, l, r]) => coord(x, r)).reverse())
@@ -1133,6 +1227,7 @@ const ScientificDrawing = (() => {
       for (const v of bands) path(v.d, mix(v.color, bg, 0.28), 0.7, 'none')
     }
     for (const a of layers.sort((u, v) => areaFirst(u) - areaFirst(v))) {
+      selectSeries(a)
       const { shape, points, color: col, dot, weight } = a
       const thickness = Math.min(weight, 2.1)
       const pattern = shape === 'dash' ? 'dash' : a.pattern
@@ -1343,8 +1438,10 @@ const ScientificDrawing = (() => {
         if (shape === 'stem') along(at, atBase, at, v, tint, weight)
         if (['error', 'cap', 'barerror', 'lineerror'].includes(shape)) {
           const stroke = shape === 'cap' || shape === 'barerror' ? ink : tint
+          const from = Ypos(l),
+            to = Ypos(m)
           later.push(() => {
-            whisker(at, Ypos(l), Ypos(m), stroke, thickness)
+            whisker(at, from, to, stroke, thickness)
             if (shape === 'cap')
               along(
                 at - Math.min(17, barWidth * 0.31),
@@ -1428,14 +1525,30 @@ const ScientificDrawing = (() => {
       }
     }
     later.forEach((f) => f())
+    activeAxis = ya
+    refs(true)
     add('</g>')
     g.clipTrace(null)
     above.forEach((f) => f())
     const hNudge = angle ? Math.min(16, fs) : 0
     if (s.frame === 'box') rect(L, T, w, h, 'none', s.lineColor || ink, pen)
     else if (s.frame !== 'none') {
-      if (!offH) line(L, horizontal ? B : axisStart, R, horizontal ? B : axisStart)
-      if (!offV) line(horizontal ? axisStart : L, T, horizontal ? axisStart : L, B)
+      if (!offH)
+        line(
+          L,
+          horizontal ? B : axisStart,
+          R,
+          horizontal ? B : axisStart,
+          horizontal ? dual.left || undefined : undefined,
+        )
+      if (!offV)
+        line(
+          horizontal ? axisStart : L,
+          T,
+          horizontal ? axisStart : L,
+          B,
+          horizontal ? undefined : dual.left || undefined,
+        )
     }
     if (!offH) {
       if (s.minor) for (const t of hAxis.minor) line(Hpos(t), B, Hpos(t), B + 3, mute, pen * 0.75)
@@ -1443,8 +1556,8 @@ const ScientificDrawing = (() => {
       const every = Math.max(1, Math.ceil((angle === 0 ? Math.min(lengthH + 7, 80) : fs * 1.13) / spacing))
       for (const [i, t] of hAxis.ticks.entries()) {
         const x = Hpos(t)
-        if (s.frame !== 'none') line(x, B, x, B + 4.4)
-        if (i % every) continue
+        if (s.frame !== 'none') line(x, B, x, B + 4.4, horizontal ? dual.left || undefined : undefined)
+        if (i % every && !hAxis.custom(t)) continue
         const max = angle
           ? Math.min((tickSpace - 5) / rotH, (x - 3) / Math.max(0.02, Math.cos((angle * Math.PI) / 180)))
           : spacing * every - 3
@@ -1454,7 +1567,7 @@ const ScientificDrawing = (() => {
           tickH(t),
           fs,
           angle ? 'end' : 'middle',
-          mute,
+          horizontal ? labelColorY : mute,
           s.bold,
           max,
           angle,
@@ -1467,7 +1580,7 @@ const ScientificDrawing = (() => {
           hTitle,
           fs * 1.08,
           'middle',
-          ink,
+          horizontal ? titleColorY : ink,
           true,
           w + 26,
         )
@@ -1477,12 +1590,33 @@ const ScientificDrawing = (() => {
       if (s.minor) for (const t of vAxis.minor) line(L - 3, Vpos(t), L, Vpos(t), mute, pen * 0.75)
       for (const [i, t] of vAxis.ticks.entries()) {
         const y = Vpos(t)
-        if (s.frame !== 'none') line(L - 4.4, y, L, y)
-        if (i % every === 0)
-          label(L - 10, y + fs * 0.35, tickV(t), fs, 'end', mute, s.bold, L - (vTitle ? fs * 1.6 : 0) - 13)
+        if (s.frame !== 'none') line(L - 4.4, y, L, y, horizontal ? undefined : dual.left || undefined)
+        if (i % every === 0 || vAxis.custom(t))
+          label(
+            L - 10,
+            y + fs * 0.35,
+            tickV(t),
+            fs,
+            'end',
+            horizontal ? mute : labelColorY,
+            s.bold,
+            L - (vTitle ? fs * 1.6 : 0) - 13,
+          )
       }
-      if (vTitle) label(fs + 3, (T + B) / 2, vTitle, fs * 1.08, 'middle', ink, true, h + 18, -90)
+      if (vTitle)
+        label(
+          fs + 3,
+          (T + B) / 2,
+          vTitle,
+          fs * 1.08,
+          'middle',
+          horizontal ? ink : titleColorY,
+          true,
+          h + 18,
+          -90,
+        )
     }
+    right?.draw(L, R, T, B)
     if (risk.height) {
       const size = risk.size,
         start = chartLeg.bottom - risk.height + size + 11

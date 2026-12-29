@@ -627,17 +627,7 @@ function plotAppearance(c) {
         ' axis</h4>' +
         (cats
           ? ''
-          : select(
-              k + 'Scale',
-              'Scale',
-              [
-                ['linear', 'Linear'],
-                ['log', 'Logarithmic · base 10'],
-                ['log2', 'Logarithmic · base 2'],
-                ['sqrt', 'Square root'],
-              ],
-              'linear',
-            ) +
+          : select(k + 'Scale', 'Scale', AxisUI.scales, 'linear') +
             both(num(k + 'Min', 'Minimum', ''), num(k + 'Max', 'Maximum', '')) +
             both(
               num(k + 'Ticks', 'Target ticks', k === 'x' ? 6 : 5, 2, 30, 1),
@@ -941,6 +931,20 @@ function plotAppearance(c) {
             axes +
             (!p.categories?.length ? check('equal', 'Equal lengths per unit', !!p.equal) : ''),
         ) +
+        AxisUI.settings(c, {
+          section,
+          both,
+          field,
+          b,
+          help,
+          txt,
+          select,
+          num,
+          check,
+          picker,
+          series,
+          swatches,
+        }) +
         section('Bars and intervals', decorations) +
         section('Labels and comparisons', annotations + brackets)) +
     section('Numbers', numbers) +
@@ -1252,6 +1256,7 @@ async function openDataLab({
     mode = 'plot',
     category = 'all',
     search = ''
+  let inspectorSource = null
   let value = null,
     result = null,
     kind = chart?.table ? 'table' : 'plot',
@@ -1830,7 +1835,7 @@ async function openDataLab({
     )
     const body =
       side === 'style'
-        ? value
+        ? value || inspectorSource
           ? '<div class="lab-pad">' +
             b(
               'chartLooks',
@@ -1840,7 +1845,7 @@ async function openDataLab({
               'border',
             ) +
             '</div>' +
-            plotAppearance(value)
+            plotAppearance(value || { ...inspectorSource, style })
           : '<div class="lab-pad">' + help('Choose a valid dataset to style the graph.') + '</div>'
         : controls()
     unfold(q('#dlInspector'), body)
@@ -1889,6 +1894,9 @@ async function openDataLab({
         if (!result) return
         value = ScienceData.linked(source(), result, ordinal, kind, inputOptions(), style)
       }
+      if (value.plot?.dual && style.secondAxis == null) style.secondAxis = 'series'
+      if (style.secondAxis === 'series' && value.plot) AxisUI.assign(style, value.plot)
+      inspectorSource = value
       const box = q('#dlPreview')
       box.innerHTML = ScientificDrawing.svg(value)
       const rotate = SpecialPlots.kind(value.plot?.series[0]?.shape) === 'orthographic'
@@ -1939,6 +1947,7 @@ async function openDataLab({
     if (frozen) return
     ui.wait(true)
     value = null
+    inspectorSource = null
     ui.message('Updating results…', false, true)
     q('#dlPreview').classList.add('is-pending')
     function compute() {
@@ -2176,13 +2185,20 @@ async function openDataLab({
     if (where === 'style') {
       if (v == null || (v === '' && el.type !== 'text')) delete style[a]
       else style[a] = v
+      if (a === 'secondAxis') AxisUI.assign(style, (value || inspectorSource)?.plot)
       if (a === 'theme' && v === 'mono') style.palette = 'slate'
       else if (a === 'theme' && style.palette === 'slate') delete style.palette
       if (a === 'palette') {
         delete style.accent
       }
     } else {
-      const slot = where === 'tone' ? 'tones' : where === 'compare' ? 'comparisons' : 'annotations'
+      const slot = {
+        tone: 'tones',
+        compare: 'comparisons',
+        ref: 'references',
+        tick: 'extraTicks',
+        label: 'annotations',
+      }[where]
       const entries = (style[slot] ??= [])
       while (entries.length <= +a) entries.push({})
       entries[a] ??= {}
@@ -2194,12 +2210,18 @@ async function openDataLab({
   }
   ui.field = (bind, el, event) => {
     const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value
-    if (/^(style|tone|label|compare)\./.test(bind)) {
+    if (/^(style|tone|label|compare|tick|ref)\./.test(bind)) {
       if (el.type === 'number' && !el.validity.valid) return
       if (event === 'input') setStyle(bind, el)
       if (event === 'change') {
         setStyle(bind, el)
-        if (value && (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'color'))
+        if (
+          (value || inspectorSource) &&
+          (el.tagName === 'SELECT' ||
+            el.type === 'checkbox' ||
+            el.type === 'color' ||
+            bind.endsWith('.end'))
+        )
           drawInspector()
       }
       return
@@ -2491,6 +2513,11 @@ async function openDataLab({
       const send = () => WorkbookUI.save(ui, sheets, source(), result?.tables || [], t, action === 'prism')
       if (action === 'prism') return DesktopExchange.sheet(ui, readData, send)
       send()
+      return
+    }
+    if (AxisUI.action((value || inspectorSource)?.plot, style, action, arg)) {
+      changed = true
+      preview(true)
       return
     }
     if (action === 'addAnnotation' || action === 'addCompare') {
