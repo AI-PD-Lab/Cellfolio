@@ -6,6 +6,8 @@ import plots  # noqa: F401
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
+import generalized  # noqa: F401
+import validation  # noqa: F401
 import fit  # noqa: F401
 from regression import EQUATIONS
 from curve_library import MODELS, FUNCTIONS
@@ -147,6 +149,27 @@ CONTROLS = {
         "Columns after event",
         "simple=Predictors|stratified=Stratum, predictors|delayed=Entry time, predictors|delayed_strata=Entry time, stratum, predictors",
     ),
+    "predictors": select(
+        "Predictor types",
+        "auto=Detect text categories|numeric=Numeric only|firstFactor=First predictor is categorical",
+    ),
+    "uncertainty": select("Standard errors", "model=Model-based|robust=Robust HC0|pearson=Pearson scale"),
+    "exposure": check("Exposure before counts"),
+    "dispersion": number("Dispersion α", 1, 1e-8, 1e6),
+    "binLink": select("Link", "logit=Logit|probit=Probit|cloglog=Complementary log–log"),
+    "geeFamily": select(
+        "Family", "gaussian=Gaussian|binomial=Binomial · logit|poisson=Poisson · log|gamma=Gamma · log"
+    ),
+    "workingCorrelation": select("Within clusters", "exchangeable=Exchangeable|independent=Independent"),
+    "ordinalLink": select("Link", "logit=Logit|probit=Probit"),
+    "decision": number("Classification threshold", 0.5),
+    "calibrationBins": number("Number of bins", 8, 2, 100, 1),
+    "binStrategy": select("Binning", "uniform=Equal widths|quantile=Quantiles"),
+    "normalization": select(
+        "Heatmap",
+        "none=Counts|true=Fraction of actual class|pred=Fraction of predicted class|all=Fraction of total",
+    ),
+    "kappaWeight": select("Cohen κ", "none=Unweighted|linear=Linear weights|quadratic=Quadratic weights"),
     "schoenfeld": check("Plot Schoenfeld residuals"),
     "ties": select("Tied events", "efron=Efron|breslow=Breslow"),
     "powerTest": select("Design", "independent=Independent t test|paired=Paired t test|anova=One-way ANOVA"),
@@ -348,6 +371,56 @@ def sample(name):
     if design == "roc":
         h = ["Class", "Model A", "Model B"]
         rows = [[i % 2, rng.normal(i % 2, 0.6), rng.normal(i % 2, 1)] for i in range(50)]
+    if design == "poisson":
+        h = ["Group", "Duration", "Count"]
+        rows = [
+            ["ABC"[i % 3], x, int(rng.poisson(np.exp(1 + 0.36 * x + 0.15 * (i % 3))))]
+            for i, x in enumerate(rng.uniform(0.25, 2.4, size=96))
+        ]
+    if design == "trials":
+        h = ["Score", "Successes", "Total"]
+        rows = [[x, int(rng.binomial(18, 1 / (1 + np.exp(-0.9 * x)))), 18] for x in np.linspace(-3, 3, 32)]
+    if design == "gamma":
+        h = ["Distance", "Duration"]
+        rows = [[x, rng.gamma(5, np.exp(0.6 * x))] for x in rng.uniform(0.1, 2.1, 96)]
+    if design == "gee":
+        h = ["Cluster", "Position", "Response"]
+        rows = []
+        for i in range(40):
+            shift = rng.normal()
+            rows.extend([[i + 1, j, shift + 0.55 * j + rng.normal(0, 0.6)] for j in range(5)])
+    if design == "ordinal":
+        h = ["Score", "Rating"]
+        rows = [[x, int(np.digitize(x + rng.logistic(), [-1.2, 0.25, 1.3])) + 1] for x in rng.normal(size=160)]
+    if design == "probability":
+        h = ["Class", "Model A", "Model B"]
+        rows = []
+        for i in range(220):
+            score = rng.normal()
+            rows.append(
+                [
+                    int(rng.random() < 1 / (1 + np.exp(-score))),
+                    1 / (1 + np.exp(-score)),
+                    1 / (1 + np.exp(-1.6 * score + rng.normal())),
+                ]
+            )
+    if design == "labels":
+        h = ["Observed", "Predicted"]
+        rows = [
+            ["ABCDE"[i % 5], "ABCDE"[i % 5] if rng.random() < 0.74 else "ABCDE"[int(rng.integers(0, 5))]]
+            for i in range(180)
+        ]
+    if design == "predictions":
+        h = ["Observed", "Model A", "Model B"]
+        rows = [
+            [v, v + rng.normal(0, 0.35), v * 0.85 + 0.3 + rng.normal(0, 0.7)] for v in rng.normal(3, 1.3, 96)
+        ]
+    if design == "ratings":
+        h = ["Rater 1", "Rater 2", "Rater 3"]
+        rows = [
+            [v + rng.normal(0, 0.75), v + rng.normal(0.5, 0.75), v + rng.normal(-0.5, 0.75)]
+            for v in rng.normal(4, 1.3, 22)
+        ]
     if design == "logistic":
         h = ["Score", "Outcome"]
         rows = [[x, int(rng.random() < 1 / (1 + np.exp(-x)))] for x in rng.normal(0, 1.15, 60)]

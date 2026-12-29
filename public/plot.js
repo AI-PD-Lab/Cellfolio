@@ -537,7 +537,12 @@ const ScientificDrawing = (() => {
         lo = Math.floor(a)
       return mix(colors[lo], colors[lo + 1] || colors[lo], a - lo)
     }
-    const left = s.hideY ? 12 : Math.min(W * 0.28, Math.max(...rowLabels.map((t) => estimate(t, fs))) + 24)
+    const titleX = s.x ?? c.plot.x,
+      titleY = s.y ?? c.plot.y
+    const axisRoom = titleY ? fs * 1.65 : 0
+    const left = s.hideY
+      ? 12
+      : axisRoom + Math.min(W * 0.28, Math.max(...rowLabels.map((t) => estimate(t, fs))) + 24)
     const right = W - (s.colorKey === false ? 16 : 82)
     const cw = (right - left) / categories.length
     const angle =
@@ -552,6 +557,7 @@ const ScientificDrawing = (() => {
               : 0
     const low =
       bottom -
+      (!s.hideX && titleX ? fs * 1.55 : 0) -
       (s.hideX
         ? 0
         : angle
@@ -586,7 +592,7 @@ const ScientificDrawing = (() => {
           angle ? 'end' : 'middle',
           ink,
           false,
-          angle ? bottom - low - 5 : cw - 3,
+          angle ? bottom - low - 5 - (titleX ? fs * 1.55 : 0) : cw - 3,
           angle,
         )
       })
@@ -594,8 +600,20 @@ const ScientificDrawing = (() => {
       rowLabels.forEach((v, k) => {
         if (k % Math.max(1, Math.ceil(10 / ch))) return
         const size = Math.min(fs, Math.max(9, ch * 0.7))
-        label(left - 9, top + (k + 0.5) * ch + 0.35 * size, v, size, 'end', ink, false, left - 14)
+        label(
+          left - 9,
+          top + (k + 0.5) * ch + 0.35 * size,
+          v,
+          size,
+          'end',
+          ink,
+          false,
+          left - 14 - axisRoom,
+        )
       })
+    if (!s.hideX && titleX)
+      label((left + right) / 2, bottom - 4, titleX, fs, 'middle', ink, true, right - left)
+    if (!s.hideY && titleY) label(fs + 3, (top + low) / 2, titleY, fs, 'middle', ink, true, low - top, -90)
     if (s.colorKey !== false) {
       const y = top + 9,
         h = low - top - 19

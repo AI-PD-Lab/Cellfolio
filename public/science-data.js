@@ -553,6 +553,8 @@ const ScienceData = (() => {
   function linked(source, result, index = 0, kind = 'plot', options = {}, s = {}) {
     const value = (kind === 'table' ? result.tables : result.plots)[index]
     valid(value, 'This analysis did not produce the selected ' + kind + '.')
+    if (kind === 'plot' && ['threshold', 'confusion'].includes(result.method))
+      s = { heat: 'sequential', heatValues: true, ratio: 'square', colorKey: false, ...s }
     return chart({
       [kind]: value,
       style: s,
