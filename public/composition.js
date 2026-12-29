@@ -1,6 +1,8 @@
 // Figure layouts produce standard objects and can be reopened in all other editors.
 function graphPanel(el) {
   el.innerHTML =
+    btn('dataLab','chart-spline','Data & graphs','Analyze data, edit worksheets and create graphs','primary wide labPanelButton')+
+    btn('sheetLab','table-2','Worksheets'+(doc.sheets?.length?' · '+doc.sheets.length:''),'Open saved data and results','border wide')+
     btn('figureStudio', 'panels-top-left', 'Assemble figure', '', 'border wide') +
     '<p class="sub">Choose a graph and paste your own data. Double-click a graph on the canvas to edit it.</p><div class="modelGallery graphGallery">' +
     Object.entries(chartNames)
@@ -255,14 +257,26 @@ acts.typography = () => {
 }
 acts.addKey = () => {
   const chart = one()?.chart
-  const colors = chart?.colors || plotPalettes[chart?.palette || 'ocean']
-  const names = !chart
-    ? ['Group A', 'Group B']
-    : ['box', 'strip'].includes(chart.type)
-      ? [...new Set(chart.rows.map((r) => r[0]))].slice(0, 4)
-      : ['error', 'band'].includes(chart.type)
-        ? [chart.headers[1]]
-        : chart.headers.slice(1, 5)
+  const modern = chart?.type === 'scientific' && chart?.plot
+  const lines = modern
+    ? modern.series
+        .filter((v) => !v.continueSeries && v.shape !== 'link' && v.shape !== 'censor')
+        .filter((s, i, a) => a.findIndex((z) => z.name === s.name) === i)
+        .slice(0, 12)
+    : []
+  const palette = ScienceData.paints[chart?.style?.palette || 'orchard']
+  const colors = modern
+    ? lines.map((s) => chart.style.tones?.[s.paint]?.color || palette[s.paint % palette.length])
+    : chart?.colors || plotPalettes[chart?.palette || 'ocean']
+  const names = modern
+    ? lines.map((s) => chart.style.tones?.[s.paint]?.name || s.name)
+    : !chart || chart.type === 'scientific'
+      ? ['Group A', 'Group B']
+      : ['box', 'strip'].includes(chart.type)
+        ? [...new Set(chart.rows.map((r) => r[0]))].slice(0, 4)
+        : ['error', 'band'].includes(chart.type)
+          ? [chart.headers[1]]
+          : chart.headers.slice(1, 5)
   modal(
     'Add a color key',
     '<div class="modelStudio figureTools"><div id="plotPreview"></div><div>' +

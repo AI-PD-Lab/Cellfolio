@@ -148,6 +148,45 @@ class Images(unittest.TestCase):
         self.assertEqual(png.getpixel((20, 20))[3], 0)
         self.assertEqual(lab(src=[source], probe=[[4, 4]])["pixels"], [[4, 4, 255, 255, 255]])
 
+    def test_plane_regions_and_scale_units(self):
+        plan = dict(
+            position={"z": 4},
+            rois=[
+                dict(type="rect", x=5, y=10, w=40, h=50, position={"z": 3}, name="First"),
+                dict(type="oval", x=160, y=150, w=30, h=30, name="Second"),
+            ],
+        )
+        result = lab(src="stack", settings=plan)
+        self.assertEqual([r["position"]["z"] for r in result["regions"]], [3, 4])
+        replay = lab(
+            {"op": "filters.gaussian", **plan},
+            src="stack",
+            settings=dict(rois=[dict(regionIndex=1, name="Renamed")], regionIndex=0),
+        )
+        self.assertEqual(replay["region"]["name"], "Renamed")
+        self.assertEqual(replay["region"]["position"]["z"], 4)
+        overlay = lab("stacks.z_project", "overlay.scale_bar", src="stack")
+        self.assertIn("µm", overlay["history"][-1]["message"])
+        from lumen.core.overlay_render import _font
+
+        self.assertNotEqual(bytes(_font(18).getmask("µ")), bytes(_font(18).getmask("�")))
+
+    def test_reproducible_noise(self):
+        factory = np.random.default_rng
+        source = [tiff(np.ones((2, 32, 32), dtype=np.uint8) * 125, "ZYX")]
+
+        def noise(seed):
+            output = lab(
+                dict(op="noise.add_specified", seed=seed), src=source, export="tiff", returnPreview=False
+            )
+            return tifffile.imread(io.BytesIO(base64.b64decode(output["file"]["bytes"])))
+
+        first = noise(12)
+        np.testing.assert_array_equal(first, noise(12))
+        self.assertFalse(np.array_equal(first[0], first[1]))
+        self.assertFalse(np.array_equal(first, noise(13)))
+        self.assertIs(np.random.default_rng, factory)
+
     def test_denials(self):
         for op in (
             "script.run_ij_macro",

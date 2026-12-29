@@ -739,6 +739,7 @@ const plotPalettes = {
   ember: ['#c85434', '#355fac', '#2e967d', '#934eab'],
 }
 function chartDrawing(c) {
+  if (c.type === 'scientific') return ScientificDrawing.render(c)
   const { type, title, y, headers, rows, palette } = c
   const colors = c.colors || plotPalettes[palette],
     weight = c.thickness ?? 3
@@ -1026,7 +1027,10 @@ function svgThing(o, edit) {
   if (o.kind === 'strand') b = drawStrand(o, edit)
   if (o.skew)
     b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
-  if (o.kind === 'chart') b = group('scale(' + w / 640 + ' ' + h / 400 + ')', chartDrawing(o.chart))
+  if (o.kind === 'chart') {
+    const [cw, ch] = o.chart.type === 'scientific' ? ScienceData.sizes(o.chart) : [640, 400]
+    b = group('scale(' + w / cw + ' ' + h / ch + ')', chartDrawing(o.chart))
+  }
   if (o.kind === 'text') b = drawTextBox(o)
   const rampID = o.gradient ? 'cf-gradient-' + ++shapeSerial : ''
   const appearance =

@@ -93,7 +93,7 @@ def survival(a):
         ["Group", "Time", "At risk", "Events", "Censored", "Survival", "SE", *ci_header(a.level)],
         table,
     )
-    a.plot("Kaplan–Meier", a.names[0], "Survival probability", lines)
+    a.plot("Kaplan–Meier", a.names[0], "Survival probability", lines, bounds=[0, None, 0, 1])
     a.note(
         "Right-censored data. At-risk counts precede each time. Events precede censoring at ties. Pointwise log–log confidence limits use Greenwood variance. Tick marks indicate censoring."
     )
@@ -193,6 +193,7 @@ def power(a):
             series("Power", "line", grid, achieved(grid)),
             series("Target", "dash", [grid.min(), grid.max()], [power, power]),
         ],
+        bounds=[None, None, 0, 1],
         legend=False,
     )
     a.note(

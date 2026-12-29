@@ -1,0 +1,2417 @@
+// An image placed in a figure contains its display PNG. Keeping the original
+// also retains a small replayable processing history, independent of Lumen windows.
+async function openImageLab({ target = null, files = null } = {}) {
+  if (target && (target.locked || target.kind !== 'image')) return toast('Select an unlocked image.')
+  const linkedResults = target ? Worksheets.dependents(doc, target.id) : []
+  let retainLinks = true
+  const {
+    show,
+    button: b,
+    options,
+    field: f,
+    both,
+    section,
+    help,
+    toggle,
+    unfold,
+    request,
+    catalog,
+    binary,
+    csv,
+  } = LabUI
+  const ui = show({
+    name: 'Image Lab',
+    icon: 'scan-line',
+    cls: 'il',
+    toolbar:
+      b('file', 'folder-open', 'Open', 'Open one or more images') +
+      b('append', 'image-plus', 'Add source', 'Add another image for merging or comparison') +
+      b('examples', 'flask-conical', 'Examples', 'Explore synthetic images') +
+      '<span class="lab-divider"></span>' +
+      b('undo', 'undo-2', '', 'Undo edit') +
+      b('redo', 'redo-2', '', 'Redo edit'),
+    left:
+      '<div class="lab-side-head" id="ilLeftNav"></div><div class="lab-methods" id="ilTools"><div class="il-search-area"><label class="lab-search">' +
+      ico('search') +
+      '<input type="search" aria-label="Find an image tool" placeholder="Search image tools…" id="ilSearch"></label><select data-bind="category" aria-label="Tools category"></select></div><div id="ilCommands" class="lab-list lab-scroll"></div></div>' +
+      '<div id="ilHistory" class="lab-scroll" hidden></div>',
+    center:
+      '<div class="il-top lab-row"><div id="ilViews"></div><div class="spacer"></div><div id="ilOutputs" class="lab-row"></div></div>' +
+      '<div id="ilArea"><div class="lab-card il-card"><div class="lab-card-head" id="ilToolBar"></div>' +
+      '<div id="ilViewport" tabindex="0" aria-label="Image preview. Draw a region, use the hand to pan or click with Inspect for raw pixel values.">' +
+      '<div id="ilFrame"><img id="ilBitmap" alt="Image preview" draggable="false"><svg id="ilMarks" xmlns="http://www.w3.org/2000/svg"></svg></div>' +
+      '<div id="ilHint"></div></div><div id="ilInfo" class="lab-row"></div><div id="ilPlanes"></div></div></div>' +
+      '<div id="ilTables" class="lab-card" hidden></div>',
+    right: '<div class="lab-side-head" id="ilTabs"></div><div id="ilSettings" class="lab-scroll"></div>',
+    bottom:
+      b('downloads', 'download', 'Export', 'Save pixels, a PNG view, results or a recipe') +
+      (linkedResults.length
+        ? b(
+            'linkedResults',
+            'link',
+            'Linked · ' + linkedResults.length,
+            'Review linked graphs and measurements',
+            'border',
+          )
+        : '') +
+      (target
+        ? b('copy', 'copy-plus', 'Place copy', 'Place a new image and keep the original object', 'border')
+        : '') +
+      '<label class="lab-check il-embed" title="Include original files and steps inside the editable project. Source metadata may contain private information."><input type="checkbox" data-bind="keep" checked>Keep source</label>',
+    accept: target ? 'Update image' : 'Add image',
+    extras:
+      '<input type="file" id="ilFile" multiple hidden><input type="file" id="ilRecipeFile" accept=".json,.cfrecipe" hidden>',
+  })
+  const { query: q, all } = ui
+  const overlay = q('#ilMarks'),
+    bitmap = q('#ilBitmap'),
+    frame = q('#ilFrame'),
+    viewport = q('#ilViewport')
+  const history = [],
+    future = []
+  let meta,
+    commands = new Map(),
+    index = 0,
+    requesting = null,
+    timer,
+    changed = false,
+    adding = false,
+    busy = false
+  let category = 'featured',
+    search = '',
+    side = 'display',
+    view = 'image',
+    left = 'tools',
+    tool = 'inspect'
+  let sources = [],
+    recipe = { steps: [] },
+    result = null,
+    baseResult = null,
+    trial = null,
+    editing = -1,
+    trialApplied = false
+  let stepResult = null
+  let keep = true,
+    showRegions = true,
+    zoom = 1,
+    dx = 0,
+    dy = 0,
+    scale = 1,
+    stroke = null,
+    hover = null,
+    drawing = null,
+    points = [],
+    brush = 8
+  let original = null,
+    showOriginal = false,
+    tablePage = 0,
+    tableIndex = 0,
+    graphIndex = 0,
+    readout = '',
+    listLimit = 80
+  let lastMessage = '',
+    lastError = false,
+    autoPreview = true,
+    lastResponseKey = null
+  const active = (data = result) => data?.images?.[data.image]
+  const command = () => commands.get(trial?.op)
+  const stored = () => active(baseResult)
+  const selection = () => drawing || result?.region
+  const images = () => baseResult?.images || []
+  const lookup = (key) => commands.get(key)?.name || key
+  const firstDoc = doc
+  const ready = () => ui.alive() && doc === firstDoc
+  const dirty = () => changed || !!trial
+  const name = () => String(active()?.name || 'Image').replace(/\.[^.]+$/, '')
+  const stateKey = () => JSON.stringify([recipe, trial, editing])
+  const sec = (s, k) => s?.[k] ?? null
+  const colorData = ['#83f0d7', '#ffd475', '#78c5ff', '#ff9d9a', '#b7a3ff', '#f4e3a9']
+  const unitTitle = (im) => (im.calibration.unit === 'pixel' ? 'px' : im.calibration.unit)
+  const cleanTitle = (v) =>
+    String(v || '')
+      .replaceAll('…', '')
+      .replace(/\.\.\.$/, '')
+  const inputOptions = () => [...commands.values()]
+  const metaFor = (op) => op.params.map((p) => [p.name, p.default]).filter(([k, v]) => v !== undefined)
+  const defaultArgs = (op) => Object.fromEntries(metaFor(op))
+  ui.dirty = dirty
+  ui.message('Opening the image engine…', false, true)
+  ui.wait(true)
+  function message(text, error = false, loading = false) {
+    lastMessage = text
+    lastError = error
+    ui.message(text, error, loading)
+  }
+  function disable(id, yes = true) {
+    const node = q('[data-cmd="' + id + '"]')
+    if (node) node.disabled = yes
+  }
+  function historyButtons() {
+    disable('undo', !history.length && !trial)
+    disable('redo', !future.length || !!trial)
+    disable('copy', busy || !result || !!trial)
+    const apply = q('[data-cmd=apply]')
+    if (apply) apply.disabled = busy || !trial
+    ui.wait(!ready() || busy || !result || !!trial || !!lastError)
+  }
+  function snapshot(input = recipe) {
+    history.push(clone(input))
+    while (history.length > 60) history.shift()
+    future.length = 0
+    changed = true
+  }
+  function closeTrial() {
+    trial = null
+    trialApplied = false
+    editing = -1
+    stepResult = null
+    readout = ''
+    result = baseResult
+    side = 'display'
+    lastError = false
+  }
+  function clearDrawing() {
+    stroke = hover = drawing = null
+    points = []
+  }
+  function draft() {
+    if (!trial) return clone(recipe)
+    if (editing >= 0) {
+      const next = clone(recipe)
+      next.steps[editing] = clone(trial)
+      return next
+    }
+    const { steps, overlays, cutout, ...before } = recipe
+    const next = { steps: [...steps, { ...before, ...clone(trial) }] }
+    if (overlays != null) next.overlays = overlays
+    if (cutout && trial.op !== 'image.crop') next.cutout = cutout
+    return next
+  }
+  function runtimeImage(data, extra = {}, signal) {
+    return request(
+      'image',
+      { sources, recipe: data, thresholdPreview: true, maxSide: 1600, ...extra },
+      signal || ui.events.signal,
+    )
+  }
+  function bounds() {
+    if (!result) return
+    const info = active(showOriginal && original ? original : result)
+    const { x, y } = info.shape
+    const margin = 20
+    const maxW = Math.max(40, viewport.clientWidth - margin * 2),
+      maxH = Math.max(40, viewport.clientHeight - margin * 2)
+    scale = Math.min(maxW / x, maxH / y) * zoom
+    dx = Math.max(
+      (-x * scale) / 2 - viewport.clientWidth / 2 + 40,
+      Math.min((x * scale) / 2 + viewport.clientWidth / 2 - 40, dx),
+    )
+    dy = Math.max(
+      (-y * scale) / 2 - viewport.clientHeight / 2 + 40,
+      Math.min((y * scale) / 2 + viewport.clientHeight / 2 - 40, dy),
+    )
+    frame.style.width = x * scale + 'px'
+    frame.style.height = y * scale + 'px'
+    frame.style.transform = 'translate(calc(-50% + ' + dx + 'px),calc(-50% + ' + dy + 'px))'
+    bitmap.style.imageRendering = scale > 2 ? 'pixelated' : 'auto'
+    overlay.setAttribute('viewBox', '0 0 ' + x + ' ' + y)
+    overlay.setAttribute('preserveAspectRatio', 'none')
+    const txt = q('[data-cmd=fit] span')
+    if (txt) txt.textContent = Math.round(scale * 100) + '%'
+    marks()
+  }
+  function center() {
+    zoom = 1
+    dx = dy = 0
+    bounds()
+  }
+  function magnify(ratio, pivot) {
+    const value = Math.max(0.15, Math.min(50, zoom * ratio))
+    const { width: w, height: h, left: x, top: y } = viewport.getBoundingClientRect()
+    const factor = value / zoom
+    const u = pivot ? pivot.clientX - x - w / 2 : 0,
+      v = pivot ? pivot.clientY - y - h / 2 : 0
+    dx = u + (dx - u) * factor
+    dy = v + (dy - v) * factor
+    zoom = value
+    bounds()
+  }
+  const compact = (s) => String(+Number(s).toPrecision(6))
+  function describeRoi(r) {
+    if (!r) return ''
+    if (r.type === 'line') {
+      const c = stored().calibration
+      const length = Math.hypot((r.x2 - r.x1) * c.pixel_width, (r.y2 - r.y1) * c.pixel_height)
+      return compact(length) + ' ' + unitTitle(stored())
+    }
+    if (r.w) return compact(r.w) + ' × ' + compact(r.h) + ' px'
+    return r.points?.length + ' points'
+  }
+  function markShape(r, color, width = 1.6) {
+    if (!r || !result) return ''
+    const numeric = (v) => (Number.isFinite(v) ? v : 0)
+    const n = (v) => String(numeric(v))
+    const attrs =
+      ' fill="none" stroke="' + color + '" stroke-width="' + n(width / scale) + '" stroke-linejoin="round"'
+    if (r.type === 'rect')
+      return (
+        '<rect x="' +
+        n(r.x) +
+        '" y="' +
+        n(r.y) +
+        '" width="' +
+        n(r.w) +
+        '" height="' +
+        n(r.h) +
+        '"' +
+        attrs +
+        '/>'
+      )
+    if (r.type === 'oval')
+      return (
+        '<ellipse cx="' +
+        n(r.x + r.w / 2) +
+        '" cy="' +
+        n(r.y + r.h / 2) +
+        '" rx="' +
+        n(r.w / 2) +
+        '" ry="' +
+        n(r.h / 2) +
+        '"' +
+        attrs +
+        '/>'
+      )
+    if (r.type === 'line')
+      return (
+        '<line x1="' +
+        n(r.x1) +
+        '" y1="' +
+        n(r.y1) +
+        '" x2="' +
+        n(r.x2) +
+        '" y2="' +
+        n(r.y2) +
+        '"' +
+        attrs +
+        '/>'
+      )
+    if (r.type === 'mask')
+      return (r.outlines || [])
+        .map((pts) => markShape({ type: 'polygon', points: pts }, color, width))
+        .join('')
+    if (r.type === 'point')
+      return (r.points || [])
+        .map(
+          ([x, y]) =>
+            '<circle cx="' + n(x) + '" cy="' + n(y) + '" r="' + n(4.5 / scale) + '"' + attrs + '/>',
+        )
+        .join('')
+    if (['polygon', 'polyline', 'freehand', 'stroke'].includes(r.type)) {
+      const closed = ['polygon', 'freehand'].includes(r.type)
+      return (
+        '<' +
+        (closed ? 'polygon' : 'polyline') +
+        ' points="' +
+        (r.points || []).map((pt) => pt.map(n).join(',')).join(' ') +
+        '"' +
+        attrs +
+        '/>'
+      )
+    }
+    return ''
+  }
+  function regionPlane(r) {
+    const plane = {},
+      im = active()
+    for (const k of ['t', 'z', 'c'])
+      if (r?.position?.[k] != null) plane[k] = Math.min(r.position[k], im.shape[k] - 1)
+    return plane
+  }
+  function marks() {
+    if (!result || showOriginal) {
+      overlay.innerHTML = ''
+      return
+    }
+    const regions = showRegions
+      ? (result.regions || []).filter(
+          (r) =>
+            !r.position ||
+            ['t', 'z'].every((k) => regionPlane(r)[k] == null || regionPlane(r)[k] === active().display[k]),
+        )
+      : []
+    const roi = selection()
+    const trialRoi = points.length ? { type: 'polyline', points: points.concat(hover ? [hover] : []) } : roi
+    overlay.innerHTML =
+      regions.map((r, i) => markShape(r, colorData[i % colorData.length], 1.3)).join('') +
+      (trialRoi?.type === 'stroke'
+        ? markShape(trialRoi, '#ffc946', brush * scale)
+        : markShape(trialRoi, '#251637', 3.3) + markShape(trialRoi, '#ffde5d', 1.8)) +
+      (points.length ? markShape({ type: 'point', points }, '#ffde5d', 1.5) : '')
+    const desc = q('#ilSelection')
+    if (desc)
+      desc.textContent = points.length
+        ? points.length + ' vertices · double-click to finish'
+        : describeRoi(roi)
+  }
+  function toolBar() {
+    const tools = [
+      ['inspect', 'scan-search', 'Inspect a pixel'],
+      ['hand', 'hand', 'Pan'],
+      ['rect', 'square-dashed', 'Rectangle'],
+      ['oval', 'circle-dashed', 'Ellipse'],
+      ['polygon', 'pentagon', 'Polygon · double-click to finish'],
+      ['freehand', 'lasso', 'Freehand region'],
+      ['line', 'minus', 'Line'],
+      ['polyline', 'spline', 'Polyline · double-click to finish'],
+      ['point', 'map-pin', 'Point · Shift adds points'],
+      ['paint', 'brush', 'Paint pixels'],
+      ['erase', 'eraser', 'Erase pixels'],
+    ]
+    const labels = {
+      inspect: 'Inspect',
+      hand: 'Pan',
+      rect: 'Rectangle',
+      oval: 'Ellipse',
+      line: 'Line',
+      point: 'Point',
+      polygon: 'Polygon',
+      polyline: 'Polyline',
+      freehand: 'Lasso',
+      paint: 'Brush',
+      erase: 'Erase',
+    }
+    q('#ilToolBar').innerHTML =
+      tools
+        .map(([id, icon, label]) => b('tool:' + id, icon, '', label, tool === id ? 'is-on' : ''))
+        .join('') +
+      b('clear', 'x', '', 'Clear selection') +
+      '<div class="spacer"></div>' +
+      b('zoomOut', 'minus', '', 'Zoom out') +
+      b('fit', null, Math.round(scale * 100) + '%', 'Fit image') +
+      b('zoomIn', 'plus', '', 'Zoom in') +
+      b('original', 'columns-2', '', 'Compare with unprocessed source', showOriginal ? 'is-on' : '')
+    viewport.dataset.tool = tool
+    const hints = {
+      polygon: 'Click vertices · Double-click or Enter to finish',
+      polyline: 'Click vertices · Double-click or Enter to finish',
+      hand: 'Drag to pan',
+      inspect: 'Click for pixel values',
+      paint: 'Paint a stroke',
+      erase: 'Erase a stroke',
+      line: 'Drag a line for profiles or calibration',
+      point: 'Shift-click to add points',
+    }
+    q('#ilHint').innerHTML = showOriginal
+      ? '<strong>Original</strong> · ' + b('original', 'arrow-left', 'Back to preview')
+      : ['paint', 'erase'].includes(tool)
+        ? '<span>' +
+          esc(labels[tool]) +
+          '</span><input aria-label="Brush size" type="range" min="1" max="200" value="' +
+          brush +
+          '" data-bind="brush"><output>' +
+          brush +
+          ' px</output>'
+        : esc(hints[tool] || 'Drag to draw · ' + labels[tool])
+    icons()
+  }
+  function info() {
+    if (!result) return
+    const im = active(showOriginal && original ? original : result)
+    const { x, y, c, z, t } = im.shape
+    q('#ilInfo').innerHTML =
+      '<span class="lab-quiet">' +
+      x +
+      ' × ' +
+      y +
+      ' px · ' +
+      (im.rgb ? 'RGB' : esc(im.dtype)) +
+      (c > 1 && !im.rgb ? ' · ' + c + ' channels' : '') +
+      (z > 1 ? ' · ' + z + ' slices' : '') +
+      (t > 1 ? ' · ' + t + ' frames' : '') +
+      '</span>' +
+      '<span id="ilSelection"></span><div class="spacer"></div><span id="ilPixel">' +
+      esc(readout) +
+      '</span>'
+    const sliders = [
+      ['z', 'Z'],
+      ['t', 'Time'],
+    ].filter(([i]) => im.shape[i] > 1)
+    if (!sliders.length || showOriginal) {
+      q('#ilPlanes').innerHTML = ''
+      return
+    }
+    q('#ilPlanes').innerHTML = sliders
+      .map(
+        ([i, title]) =>
+          '<div class="lab-row"><strong>' +
+          title +
+          '</strong>' +
+          b('prev:' + i, 'chevron-left', '', 'Previous ' + title) +
+          '<input type="range" min="1" max="' +
+          im.shape[i] +
+          '" data-bind="plane.' +
+          i +
+          '" aria-label="' +
+          title +
+          ' position" value="' +
+          (im.display[i] + 1) +
+          '"><output>' +
+          (im.display[i] + 1) +
+          ' / ' +
+          im.shape[i] +
+          '</output>' +
+          b('next:' + i, 'chevron-right', '', 'Next ' + title) +
+          '</div>',
+      )
+      .join('')
+    icons()
+  }
+  function drawImage(reset = false) {
+    if (!result) return
+    const im = active(result)
+    const image = showOriginal && original ? original.preview : result.preview
+    if (bitmap.getAttribute('src') !== image) bitmap.src = image
+    bitmap.alt = 'Preview of ' + im.name
+    toolBar()
+    info()
+    bounds()
+    if (reset) center()
+  }
+  const favorites = [
+    'analyze.measure',
+    'analyze.particles',
+    'analyze.plot_profile',
+    'analyze.histogram',
+    'threshold.compute',
+    'threshold.set',
+    'threshold.apply',
+    'process.subtract_background',
+    'process.enhance_contrast',
+    'filters.gaussian',
+    'filters.median',
+    'filters.unsharp',
+    'process.clahe',
+    'binary.watershed',
+    'image.crop',
+    'image.rotate',
+    'image.scale',
+    'image.flip_h',
+    'stacks.z_project',
+    'stacks.montage',
+    'stacks.orthogonal_views',
+    'color.split',
+    'color.merge',
+    'overlay.scale_bar',
+    'image.set_scale_from_line',
+    'image.properties',
+    'process.calculator',
+    'type.8bit',
+    'type.32bit',
+    'type.rgb',
+    'tracking.track',
+    'segment.label_filter',
+    'registration.align_stack',
+  ]
+  const groups = {
+    view: ['adjust', 'color', 'type'],
+    filter: ['filters', 'process', 'noise', 'math'],
+    measure: ['analyze', 'morpho', 'mesh'],
+    regions: ['selection', 'overlay', 'edit'],
+    mask: ['threshold', 'binary', 'segment', 'segment3d'],
+    series: ['stacks', 'tracking', 'timelapse', 'registration'],
+    geometry: ['image'],
+  }
+  const iconsByType = {
+    filters: 'sliders-horizontal',
+    math: 'calculator',
+    adjust: 'sun-medium',
+    binary: 'contrast',
+    noise: 'grid-3x3',
+    process: 'sparkles',
+    color: 'palette',
+    type: 'image',
+    image: 'scaling',
+    analyze: 'ruler',
+    overlay: 'layers-2',
+    stacks: 'layers',
+    registration: 'align-center',
+    tracking: 'route',
+    morpho: 'shapes',
+    selection: 'scan',
+    edit: 'pen-tool',
+    segment: 'scan-line',
+    segment3d: 'box',
+    threshold: 'blend',
+    timelapse: 'timer',
+  }
+  function leftTabs() {
+    q('#ilLeftNav').innerHTML = toggle(
+      'leftView:',
+      [
+        ['tools', 'Tools', 'sliders-horizontal'],
+        ['history', 'Steps · ' + recipe.steps.length, 'layers'],
+      ],
+      left,
+    )
+    q('#ilTools').hidden = left !== 'tools'
+    q('#ilHistory').hidden = left !== 'history'
+    icons()
+  }
+  function commandList() {
+    const words = search.toLowerCase().trim().split(/\s+/)
+    const filter = (op) => {
+      if (!search && category === 'featured') return favorites.includes(op.id)
+      if (!search && groups[category] && !groups[category].includes(op.id.split('.')[0])) return false
+      return words.every((w) =>
+        [op.id, op.name, op.category, op.description, op.keywords].join(' ').toLowerCase().includes(w),
+      )
+    }
+    let items = inputOptions().filter(filter)
+    if (category === 'featured' && !search)
+      items.sort((a, b) => favorites.indexOf(a.id) - favorites.indexOf(b.id))
+    else items.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
+    const list = q('#ilCommands')
+    const quick = ['analyze.measure', 'analyze.particles', 'analyze.plot_profile', 'analyze.histogram']
+    let prior = ''
+    list.innerHTML =
+      items
+        .slice(0, listLimit)
+        .map((op) => {
+          const group =
+            search || category !== 'featured'
+              ? op.category.split('/').at(-1)
+              : quick.includes(op.id)
+                ? 'Measure'
+                : ['threshold', 'binary', 'process', 'filters'].includes(op.id.split('.')[0])
+                  ? 'Adjust and segment'
+                  : 'Arrange and process'
+          const label = group !== prior ? '<div class="lab-group">' + esc(group) + '</div>' : ''
+          prior = group
+          return (
+            label +
+            b(
+              'op:' + op.id,
+              iconsByType[op.id.split('.')[0]] || 'sliders-horizontal',
+              cleanTitle(op.name),
+              op.description || op.name,
+              trial?.op === op.id ? 'is-on' : '',
+            )
+          )
+        })
+        .join('') +
+      (items.length > listLimit
+        ? b('more', 'chevrons-down', 'Show more · ' + (items.length - listLimit), '', 'lab-link')
+        : '') +
+      (items.length
+        ? ''
+        : '<div class="lab-pad">' +
+          help('No matches. Try “measure”, “threshold” or “Z project”.') +
+          '</div>')
+    icons()
+  }
+
+  function drawHistory() {
+    leftTabs()
+    if (left !== 'history') return
+    const list = q('#ilHistory')
+    list.innerHTML =
+      '<div class="lab-pad"><h4>Originals</h4>' +
+      sources
+        .map(
+          (s, i) =>
+            '<div class="il-source">' +
+            ico('image') +
+            '<span>' +
+            esc(s.name || meta.examples[s.sample]) +
+            '</span></div>',
+        )
+        .join('') +
+      '<div class="lab-row lab-wrap">' +
+      b('recipeSave', 'download', 'Save steps', '', 'lab-link') +
+      b('recipeOpen', 'folder-open', 'Load steps') +
+      '</div>' +
+      (recipe.steps.length
+        ? ''
+        : '<div class="lab-hint">Apply a tool to start a recipe. Reorder or edit steps here.</div>') +
+      '</div>' +
+      recipe.steps
+        .map(
+          (step, i) =>
+            '<div class="il-step' +
+            (step.enabled === false ? ' disabled' : '') +
+            (editing === i ? ' current' : '') +
+            '">' +
+            '<div class="lab-row">' +
+            b('enabled:' + i, step.enabled === false ? 'eye-off' : 'eye', '', 'Toggle operation') +
+            '<button class="il-step-title" data-cmd="editStep:' +
+            i +
+            '">' +
+            (i + 1) +
+            ' · ' +
+            esc(cleanTitle(lookup(step.op))) +
+            '</button></div>' +
+            '<div class="lab-row">' +
+            b('editStep:' + i, 'pencil', 'Edit') +
+            '<div class="spacer"></div>' +
+            b('stepUp:' + i, 'chevron-up', '', 'Move up', '', i ? '' : 'disabled') +
+            b(
+              'stepDown:' + i,
+              'chevron-down',
+              '',
+              'Move down',
+              '',
+              i < recipe.steps.length - 1 ? '' : 'disabled',
+            ) +
+            b('removeStep:' + i, 'trash-2', '', 'Remove step') +
+            '</div></div>',
+        )
+        .join('') +
+      (recipe.steps.length
+        ? '<div class="lab-pad">' +
+          b('restoreOriginal', 'rotate-ccw', 'Reset image', '', 'border') +
+          '</div>'
+        : '')
+    icons()
+  }
+  function views() {
+    q('#ilOutputs').innerHTML =
+      (sources.some((s) => s.sample)
+        ? '<span class="lab-tag il-example" title="Synthetic example. Choose Open to use your own files.">Example</span>'
+        : '') +
+      '<select aria-label="Active image" data-bind="image">' +
+      options(
+        result.images.map((image, i) => [i, image.name]),
+        result.image,
+      ) +
+      '</select>' +
+      (result.thresholdPreview
+        ? '<span class="lab-tag" title="Red overlay is for preview only">Threshold</span>'
+        : '') +
+      (trialApplied
+        ? '<span class="lab-tag">Preview</span>'
+        : editing >= 0
+          ? '<span class="lab-tag">Step ' + (editing + 1) + ' input</span>'
+          : '')
+    q('#ilOutputs select').disabled = !!trial || showOriginal
+
+    q('#ilViews').innerHTML = toggle(
+      'view:',
+      [
+        ['image', 'Image', 'image'],
+        ['table', 'Results' + (result?.tables.length ? ' · ' + result.tables.length : ''), 'table-2'],
+        ...(result?.plots.length ? [['plot', 'Plots', 'chart-line']] : []),
+      ],
+      view,
+    )
+    q('#ilArea').hidden = view !== 'image'
+    q('#ilTables').hidden = view === 'image'
+    if (view === 'image') {
+      drawImage()
+      return
+    }
+    const wrap = q('#ilTables')
+    if (view === 'plot' && result?.plots.length) {
+      graphIndex = Math.min(graphIndex, result.plots.length - 1)
+      const chart = ScienceData.chart({ plot: result.plots[graphIndex] })
+      wrap.innerHTML =
+        '<div class="lab-card-head"><select aria-label="Profile or plot" data-bind="plot">' +
+        options(
+          result.plots.map((v, i) => [i, v.title]),
+          graphIndex,
+        ) +
+        '</select><div class="spacer"></div>' +
+        b('chartSvg', 'download', 'SVG') +
+        b('placeGraph', 'plus', 'Add graph', '', 'lab-link') +
+        '</div><div class="il-graph">' +
+        ScientificDrawing.svg(chart) +
+        '</div>'
+    } else if (result?.tables.length) {
+      tableIndex = Math.min(result.tables.length - 1, tableIndex)
+      const t = result.tables[tableIndex],
+        start = tablePage * 200
+      wrap.innerHTML =
+        '<div class="lab-card-head"><select data-bind="table" aria-label="Measurements">' +
+        options(
+          result.tables.map((v, i) => [i, v.name]),
+          tableIndex,
+        ) +
+        '</select><div class="spacer"></div>' +
+        b('csv', 'download', 'CSV') +
+        b('copyResults', 'clipboard-copy', '', 'Copy results') +
+        b('data', 'chart-spline', 'Data & graphs', 'Save and analyze this table', 'lab-link') +
+        '</div>' +
+        '<div class="lab-scroll">' +
+        LabUI.resultTable(t, start) +
+        '</div><div class="lab-row dl-pages"><span class="lab-quiet">' +
+        (start + 1) +
+        '–' +
+        Math.min(start + 200, t.rows.length) +
+        ' of ' +
+        t.rows.length +
+        ' rows</span><div class="spacer"></div>' +
+        b('prevRows', 'chevron-left', '', 'Previous results', '', tablePage === 0 ? 'disabled' : '') +
+        b(
+          'nextRows',
+          'chevron-right',
+          '',
+          'Next results',
+          '',
+          start + 200 >= t.rows.length ? 'disabled' : '',
+        ) +
+        '</div>'
+    } else
+      wrap.innerHTML =
+        '<div class="lab-placeholder">' +
+        ico('ruler') +
+        '<h3>Measure pixels or a region</h3>' +
+        help(
+          'Choose a tool in the left panel. Measurements appear here and can be sent to a graph or worksheet.',
+        ) +
+        '<div class="lab-row lab-wrap">' +
+        b('op:analyze.measure', 'ruler', 'Measure', '', 'border') +
+        b('op:analyze.histogram', 'chart-column', 'Histogram', '', 'border') +
+        '</div></div>'
+    icons()
+  }
+  function displayPanel() {
+    const im = stored()
+    if (!im) return ''
+    const d = im.display,
+      c = d.c,
+      ch = d.channels[c],
+      hist = baseResult.histogram,
+      cal = im.calibration
+    const lookup = meta.luts
+    const selected = ch.lut
+    const sorted = lookup.includes(selected) ? lookup : [selected, ...lookup]
+    const max = Math.log1p(Math.max(0, ...(hist.counts || []))) || 1
+    const selectChannel =
+      im.shape.c > 1
+        ? f('position.c', 'Current channel', c, 'select', {
+            choices: d.channels.map((v, j) => [
+              j,
+              j + 1 + ' · ' + (im.rgb ? ['Red', 'Green', 'Blue'][j] : v.name),
+            ]),
+          })
+        : ''
+    const channelList =
+      im.shape.c > 1
+        ? '<div class="il-channel-list">' +
+          d.channels
+            .map(
+              (v, j) =>
+                '<div class="lab-row">' +
+                b(
+                  'channel:' + j,
+                  v.visible ? 'eye' : 'eye-off',
+                  '',
+                  'Toggle channel ' + (j + 1),
+                  '',
+                  d.mode !== 'composite' ? 'disabled' : '',
+                ) +
+                '<button data-cmd="selectChannel:' +
+                j +
+                '" class="' +
+                (c === j ? 'is-on' : '') +
+                '"><i style="background:' +
+                lutSwatch(im.rgb ? ['Red', 'Green', 'Blue'][j] : v.lut) +
+                '"></i><span>' +
+                esc(im.rgb ? ['Red', 'Green', 'Blue'][j] : v.name || 'Channel ' + (j + 1)) +
+                '</span></button></div>',
+            )
+            .join('') +
+          '</div>'
+        : ''
+    let report = hist.counts
+      ? '<div class="il-hist"><svg viewBox="0 0 256 73" aria-label="Current channel intensity histogram, log count">' +
+        hist.counts
+          .map((v, i) => {
+            const h = (65 * Math.log1p(v)) / max
+            return (
+              '<rect fill="#7B6ADA" width="1.85" height="' +
+              h +
+              '" x="' +
+              2 * i +
+              '" y="' +
+              (69 - h) +
+              '"/>'
+            )
+          })
+          .join('') +
+        '</svg><div class="lab-row lab-quiet"><span>' +
+        compact(hist.min) +
+        '</span><div class="spacer"></div><span>Mean ' +
+        compact(hist.mean) +
+        '</span><div class="spacer"></div><span>' +
+        compact(hist.max) +
+        '</span></div></div>'
+      : ''
+    const step = im.dtype.startsWith('float') ? Math.max(1e-10, (hist.max - hist.min) / 500) : 1
+    report += both(
+      f('channel.min', 'Minimum', ch.min, 'number'),
+      f('channel.max', 'Maximum', ch.max, 'number'),
+    )
+    if (hist.max > hist.min)
+      report +=
+        '<div class="il-window"><input type="range" min="' +
+        hist.min +
+        '" max="' +
+        hist.max +
+        '" step="' +
+        step +
+        '" value="' +
+        ch.min +
+        '" aria-label="Display black point" data-bind="window.min">' +
+        '<input type="range" min="' +
+        hist.min +
+        '" max="' +
+        hist.max +
+        '" step="' +
+        step +
+        '" value="' +
+        ch.max +
+        '" aria-label="Display white point" data-bind="window.max"></div>'
+    report +=
+      '<div class="lab-row">' +
+      b('auto', 'wand-sparkles', 'Auto range', '', 'border') +
+      b('range', 'rotate-ccw', 'Full range') +
+      '</div>' +
+      f('channel.gamma', 'Gamma', ch.gamma, 'range', { min: 0.1, max: 4, step: 0.05 }) +
+      (im.rgb && d.mode === 'composite'
+        ? ''
+        : f('channel.lut', 'Color map', ch.lut, 'select', { choices: sorted })) +
+      f('channel.inverted', 'Invert display', ch.inverted, 'check')
+    const channels =
+      (im.nc === 1 ? '' : channelList) +
+      selectChannel +
+      (im.shape.c > 1
+        ? f('display.mode', 'Show', d.mode, 'select', {
+            choices: [
+              ['composite', 'Composite'],
+              ['single', 'Current channel'],
+              ['grayscale', 'Grayscale'],
+            ],
+          })
+        : '')
+    const calibration =
+      both(
+        f('cal.pixel_width', 'Pixel width', cal.pixel_width, 'number', { min: 1e-15 }),
+        f('cal.pixel_height', 'Pixel height', cal.pixel_height, 'number', { min: 1e-15 }),
+      ) +
+      both(
+        f('cal.pixel_depth', 'Slice spacing', cal.pixel_depth, 'number', { min: 1e-15 }),
+        f('cal.unit', 'Unit', cal.unit, 'text', { maxlength: 20 }),
+      ) +
+      both(
+        f('cal.frame_interval', 'Frame interval', cal.frame_interval, 'number', { min: 0 }),
+        f('cal.time_unit', 'Time unit', cal.time_unit, 'text', { maxlength: 20 }),
+      ) +
+      b('op:image.set_scale_from_line', 'ruler', 'Set scale from line', '', 'lab-link') +
+      b('op:overlay.scale_bar', 'scaling', 'Add scale bar', '', 'lab-link')
+    return (
+      '<div class="lab-calculation"><h3>Display</h3>' +
+      help('Adjust how values look. Raw pixels stay unchanged.') +
+      '</div>' +
+      (channels ? section('Channels', channels, true, 'channels') : '') +
+      section('Levels and color', report, true, 'levels') +
+      section(
+        'Calibration · ' + compact(cal.pixel_width) + ' ' + unitTitle(im) + '/px',
+        calibration,
+        false,
+        'cal',
+      ) +
+      section(
+        'Overlays',
+        f('overlays', 'Show artwork overlays', recipe.overlays !== false, 'check') +
+          b('op:overlay.text', 'type', 'Text') +
+          b('op:overlay.arrow', 'move-up-right', 'Arrow') +
+          b('op:overlay.scale_bar', 'ruler', 'Scale bar'),
+      ) +
+      section(
+        'Source and processing',
+        help(result.engine) +
+          help(
+            'The project can retain the original bytes and editable steps. Remove private metadata before sharing source files.',
+          ) +
+          result.notes.map(help).join('') +
+          help(keep ? 'Original data will be embedded.' : 'Only the displayed PNG will be placed.'),
+      )
+    )
+  }
+  function lutSwatch(name) {
+    const lower = [
+      'Red',
+      'Green',
+      'Blue',
+      'Magenta',
+      'Cyan',
+      'Yellow',
+      'Grays',
+      'Orange',
+      'Fire',
+      'Viridis',
+      'Magma',
+      'Ice',
+    ].indexOf(name)
+    return (
+      [
+        '#ee5363',
+        '#2aba83',
+        '#4073e0',
+        '#de50d3',
+        '#2bbbd1',
+        '#e6b527',
+        '#818693',
+        '#e57a37',
+        '#ec4b19',
+        '#2c9f96',
+        '#a32f61',
+        '#50afd6',
+      ][lower] || '#7c6ec7'
+    )
+  }
+  function regionPanel() {
+    if (!result) return ''
+    const r = selection()
+    const fields =
+      r?.type === 'line'
+        ? [
+            ['x1', 'X start'],
+            ['y1', 'Y start'],
+            ['x2', 'X end'],
+            ['y2', 'Y end'],
+            ['width', 'Line width'],
+          ]
+        : ['rect', 'oval'].includes(r?.type)
+          ? [
+              ['x', 'X'],
+              ['y', 'Y'],
+              ['w', 'Width'],
+              ['h', 'Height'],
+            ]
+          : []
+    let body =
+      '<div class="lab-calculation"><h3>Regions</h3>' +
+      help('Measure a selection or save several regions. Coordinates are in image pixels.') +
+      '</div>'
+    const controls = fields
+      .map(([k, label]) => f('roi.' + k, label, r[k] ?? 1, 'number', { min: 0 }))
+      .reduce((str, v, i, a) => (i % 2 ? str : str + both(v, a[i + 1] || '')), '')
+    body += section(
+      r ? 'Selection · ' + r.type : 'New selection',
+      r
+        ? controls +
+            '<div class="lab-row lab-wrap">' +
+            b('op:analyze.measure', 'ruler', 'Measure', '', 'border') +
+            b('saveRegion', 'plus', 'Save region', '', 'lab-link') +
+            b('clear', 'x', 'Clear') +
+            '</div>' +
+            (!['point', 'line', 'polyline'].includes(r.type)
+              ? f('cutout', 'PNG cutout', recipe.cutout || '', 'select', {
+                  choices: [
+                    ['', 'Full image'],
+                    ['inside', 'Keep inside'],
+                    ['outside', 'Keep outside'],
+                  ],
+                }) + b('op:image.crop', 'crop', 'Crop to selection')
+              : '')
+        : '<div class="lab-row lab-wrap">' +
+            b('tool:rect', 'square-dashed', 'Rectangle') +
+            b('tool:line', 'minus', 'Line') +
+            b('op:selection.all', 'scan', 'Select all') +
+            '</div>',
+      true,
+      'regionEditor',
+    )
+    const rois = result.regions || []
+    const manager =
+      f('showRegions', 'Show region outlines', showRegions, 'check') +
+      (result.regionCount > 500 ? help('Showing first 500 regions. Measurements include all.') : '') +
+      '<div class="il-rois">' +
+      rois
+        .map(
+          (r, i) =>
+            '<div class="lab-row">' +
+            b('selectRegion:' + i, 'scan', r.name || 'Region ' + (i + 1), describeRoi(r), '') +
+            b('renameRegion:' + i, 'pencil', '', 'Rename region') +
+            b('removeRegion:' + i, 'trash-2', '', 'Remove region') +
+            '</div>',
+        )
+        .join('') +
+      '</div>' +
+      (rois.length
+        ? '<div class="lab-row lab-wrap">' +
+          b('op:analyze.multi_measure', 'ruler', 'Measure all') +
+          b('clearRegions', 'list-x', 'Clear all') +
+          '</div>'
+        : help('No saved regions yet.')) +
+      '<div class="lab-row lab-wrap">' +
+      b('roiSave', 'download', 'Export') +
+      b('roiOpen', 'folder-open', 'Import') +
+      '</div>'
+    return body + section('Saved regions · ' + result.regionCount, manager, true, 'regionManager')
+  }
+  function paramsPanel() {
+    const op = command()
+    if (!op)
+      return (
+        '<div class="lab-calculation"><h3>Choose a tool</h3>' +
+        help('Search on the left to filter, measure, segment or transform an image.') +
+        b('op:analyze.measure', 'ruler', 'Measure') +
+        b('op:filters.gaussian', 'blend', 'Gaussian blur') +
+        b('op:stacks.z_project', 'layers', 'Z projection') +
+        '</div>'
+      )
+    function control(p) {
+      const k = 'arg.' + p.name
+      const val = trial.params[p.name] ?? p.default
+      let type = 'text',
+        extra = { title: p.help, unit: p.unit }
+      if (p.type === 'choice' || p.type === 'image') {
+        type = 'select'
+        extra.choices =
+          p.type === 'image'
+            ? [
+                ['', 'Not set'],
+                ['active', 'Active image'],
+                ...images().map((v, i) => [i, i + 1 + ' · ' + v.name]),
+              ]
+            : p.choices || []
+      } else if (p.type === 'bool') type = 'check'
+      else if (p.type === 'float' || p.type === 'int') {
+        type = 'number'
+        Object.assign(extra, { min: p.min, max: p.max, step: p.type === 'int' ? 1 : 'any' })
+      } else if (p.type === 'multichoice') {
+        type = 'chips'
+        extra.choices = p.choices.map((name) => [name, name.replaceAll('_', ' ')])
+      } else if (p.type === 'text') type = 'textarea'
+      else if (p.type === 'color' || (p.type === 'string' && /^#[a-fA-F0-9]{6}$/.test(val))) type = 'color'
+      const el = f(k, p.label, val ?? '', type, extra)
+      return (
+        el +
+        (p.help && p.help.length < 124 && type !== 'check'
+          ? '<p class="lab-help il-param-note">' + esc(p.help) + '</p>'
+          : '')
+      )
+    }
+    const advanced = op.params.filter((p) => p.advanced)
+    const normal = op.params.filter((p) => !p.advanced)
+    const im = stored()
+    const scope =
+      op.scope_param && im.shape.t * im.shape.c * im.shape.z > 1
+        ? f('scope', 'Apply to', trial.scope || 'stack', 'select', {
+            choices: [
+              ['stack', 'Whole stack'],
+              ['plane', im.rgb ? 'Current RGB plane' : 'Current plane'],
+              ['slice', 'Current slice · all channels'],
+              ['channel', 'Current channel · all planes'],
+            ],
+          })
+        : ''
+    const editStep =
+      editing >= 0
+        ? '<div class="lab-hint">Step ' +
+          (editing + 1) +
+          ' of ' +
+          recipe.steps.length +
+          ' · ' +
+          (trialApplied ? 'Final preview' : 'Input image') +
+          '<div>' +
+          b('stepInput', 'scan', 'Edit input region', 'Return to this step before processing', 'lab-link') +
+          '</div></div>'
+        : ''
+    const roi = baseResult?.region
+    const hint =
+      op.requires_roi && !roi
+        ? '<div class="lab-hint lab-warning">Draw ' +
+          esc(
+            {
+              area: 'an area',
+              line: 'a line',
+              line_or_rect: 'a line or rectangle',
+              point: 'a point',
+              any: 'a region',
+            }[op.requires_roi] || 'a region',
+          ) +
+          ' in the preview.</div>'
+        : ''
+    return (
+      '<div class="lab-calculation"><h3>' +
+      esc(cleanTitle(op.name)) +
+      '</h3>' +
+      editStep +
+      help(op.description || op.category) +
+      hint +
+      scope +
+      (op.seeded
+        ? f('seed', 'Random seed', trial.seed ?? 42, 'number', { step: 1, min: 0, max: 2147483647 }) +
+          help('Use the same seed to reproduce this step.')
+        : '') +
+      normal.map(control).join('') +
+      '</div>' +
+      (advanced.length ? section('Advanced', advanced.map(control).join(''), false, 'advanced') : '') +
+      '<div class="lab-pad il-run">' +
+      f('autoPreview', 'Live preview', autoPreview, 'check') +
+      '<div class="lab-row">' +
+      b('preview', 'eye', 'Preview', '', 'border') +
+      b('apply', 'check', editing >= 0 ? 'Update step' : 'Apply', '', 'primary') +
+      '</div>' +
+      '<div class="lab-row">' +
+      b('discard', 'x', 'Cancel tool') +
+      b('params', 'rotate-ccw', 'Reset') +
+      '</div></div>' +
+      (trialApplied
+        ? '<div class="lab-pad"><div class="lab-hint">Preview only. Apply this tool to keep it in your recipe.</div></div>'
+        : '')
+    )
+  }
+  function rightPanel() {
+    if (!ready() || !result) return
+    q('#ilTabs').innerHTML = toggle(
+      'side:',
+      [
+        ['display', 'Display'],
+        ['adjust', 'Tool'],
+        ['region', 'Regions'],
+      ],
+      side,
+    )
+    unfold(
+      q('#ilSettings'),
+      side === 'adjust' ? paramsPanel() : side === 'region' ? regionPanel() : displayPanel(),
+    )
+    icons()
+    historyButtons()
+  }
+
+  function summary(data) {
+    const im = active(data)
+    if (data.threshold)
+      return (
+        'Threshold ' +
+        compact(data.threshold.lower) +
+        ' to ' +
+        compact(data.threshold.upper) +
+        ' · Red overlay is for preview only.'
+      )
+    const last = data.history.at(-1)
+    if (last?.message) return last.message
+    if (last) return cleanTitle(last.name) + ' · ' + data.history.length + ' applied steps'
+    return im.name + ' · ' + data.engine
+  }
+  function showState(reset = false) {
+    if (!ready() || !result) return
+    if (view === 'plot' && !result.plots.length) view = 'image'
+    if (view === 'table' && !result.tables.length) view = 'image'
+    drawHistory()
+    views()
+    if (reset) center()
+    rightPanel()
+  }
+  function primaryTable(data) {
+    const i = data.tables.findIndex((t) => t.name === 'Measurements')
+    if (data.history.at(-1)?.op === 'analyze.particles' && i >= 0) return i
+    return Math.max(0, data.tables.length - 1)
+  }
+  async function process(next, opts = {}) {
+    const task = ++index
+    clearTimeout(timer)
+    busy = true
+    lastError = false
+    message(
+      opts.preview ? 'Previewing ' + cleanTitle(command()?.name) + '…' : 'Updating image…',
+      false,
+      true,
+    )
+    historyButtons()
+    try {
+      const answer = await runtimeImage(next)
+      if (!ready() || task !== index) return false
+      if (opts.preview) {
+        trialApplied = true
+        lastResponseKey = stateKey()
+      } else {
+        if (opts.memorize !== false) snapshot()
+        baseResult = answer
+        recipe = next
+        if (!opts.preserveTool) closeTrial()
+        else trialApplied = false
+        if (opts.side) side = opts.side
+      }
+      result = answer
+      clearDrawing()
+      readout = ''
+      showOriginal = false
+      if (opts.reveal && answer.tables.length) {
+        tableIndex = primaryTable(answer)
+        graphIndex = Math.max(0, answer.plots.length - 1)
+        tablePage = 0
+        view = opts.reveal === 'plot' && answer.plots.length ? 'plot' : 'table'
+      }
+      if (opts.reveal === 'image') view = 'image'
+      busy = false
+      message(opts.preview ? 'Preview · ' + summary(answer) : summary(answer))
+      showState(opts.reset)
+      return true
+    } catch (error) {
+      if (!ui.alive() || task !== index) return false
+      busy = false
+      if (opts.preview) {
+        result = baseResult
+        trialApplied = false
+      }
+      if (!opts.preview && result) {
+        showState()
+        ui.message(error.message, true)
+      } else {
+        message(error.message, true)
+        showState()
+      }
+      historyButtons()
+      return false
+    }
+  }
+  function discard() {
+    ++index
+    clearTimeout(timer)
+    busy = false
+    showOriginal = false
+    if (stepResult) baseResult = stepResult
+    closeTrial()
+    clearDrawing()
+    if (result) {
+      view = 'image'
+      message(summary(result))
+      showState()
+    }
+    commandList()
+  }
+  function preview(delay = 240) {
+    clearTimeout(timer)
+    if (!trial || (!autoPreview && delay)) return
+    if (!delay) return process(draft(), { preview: true })
+    ++index
+    timer = setTimeout(() => {
+      if (trial && ready()) process(draft(), { preview: true })
+    }, delay)
+  }
+  async function apply() {
+    if (!trial) return
+    const op = command(),
+      next = draft()
+    const reveal = [
+      'analyze.plot_profile',
+      'stacks.z_profile',
+      'analyze.histogram',
+      'analyze.stack_histogram',
+    ].includes(op.id)
+      ? 'plot'
+      : [
+            'analyze.measure',
+            'analyze.measure_stack',
+            'analyze.multi_measure',
+            'analyze.particles',
+            'analyze.summarize',
+            'analyze.colocalization',
+            'analyze.coloc_costes',
+            'morpho.analyze_regions',
+            'tracking.track',
+            'analyze.skeleton',
+            'analyze.directionality',
+          ].includes(op.id)
+        ? 'table'
+        : 'image'
+    if (trialApplied && lastResponseKey === stateKey() && result) {
+      snapshot()
+      baseResult = result
+      recipe = next
+      closeTrial()
+      if (reveal !== 'image' && result.tables.length) {
+        tableIndex = primaryTable(result)
+        graphIndex = Math.max(0, result.plots.length - 1)
+        tablePage = 0
+        view = reveal === 'plot' && result.plots.length ? 'plot' : 'table'
+      } else view = 'image'
+      message(summary(result))
+      showState()
+    } else {
+      const ok = await process(next, { reveal })
+      if (!ok) return
+    }
+    commandList()
+    if (innerWidth < 890) ui.root.classList.remove('show-right')
+  }
+  function choose(key, at = -1) {
+    if (!baseResult) return
+    const op = commands.get(key)
+    if (!op) throw Error('Choose a supported image command.')
+    if (trial) discard()
+    editing = at
+    trial =
+      at >= 0
+        ? { ...clone(recipe.steps[at]), enabled: true }
+        : { op: key, scope: 'stack', params: defaultArgs(op) }
+    trial.params ||= {}
+    if (key === 'image.canvas_size' && at < 0)
+      Object.assign(trial.params, { width: stored().shape.x, height: stored().shape.y })
+    if (key === 'threshold.set' && at < 0)
+      Object.assign(trial.params, {
+        lower: baseResult.threshold?.lower ?? Math.round(baseResult.histogram.mean),
+        upper: baseResult.threshold?.upper ?? baseResult.histogram.max,
+      })
+    if (key === 'edit.paint_stroke' && at < 0) {
+      tool = 'paint'
+      trial.params.width = brush
+    }
+    autoPreview =
+      !key.startsWith('registration.') &&
+      !key.startsWith('segment') &&
+      !key.startsWith('tracking.') &&
+      !key.startsWith('morpho.') &&
+      !['stacks.to_images', 'filters.nlmeans', 'edit.paint_stroke', 'analyze.particles'].includes(key)
+    side = 'adjust'
+    view = 'image'
+    if (innerWidth < 890) {
+      ui.root.classList.remove('show-left')
+      ui.root.classList.add('show-right')
+    }
+    message('Choose settings, then apply ' + cleanTitle(op.name) + '.')
+    commandList()
+    showState()
+    q('#ilSettings').scrollTop = 0
+    if (editing >= 0) {
+      stepResult = baseResult
+      return loadStepInput(trial)
+    }
+    if (
+      autoPreview &&
+      (!op.requires_roi || baseResult.region) &&
+      (!op.params.some((p) => p.type === 'image' && p.name !== 'intensity_image') || at >= 0)
+    )
+      preview(80)
+  }
+  function inputOnly(step = trial) {
+    const settings = Object.fromEntries(
+      ['roi', 'rois', 'regionIndex', 'display', 'position', 'calibration', 'image']
+        .filter((k) => Object.hasOwn(step, k))
+        .map((k) => [k, step[k]]),
+    )
+    return { ...settings, steps: recipe.steps.slice(0, editing) }
+  }
+  async function loadStepInput(step, desiredSide = 'adjust') {
+    if (editing < 0 || !trial) return
+    const task = ++index
+    clearTimeout(timer)
+    message('Reading step ' + (editing + 1) + '…', false, true)
+    busy = true
+    historyButtons()
+    try {
+      const answer = await runtimeImage(inputOnly(step))
+      if (task !== index || !ready()) return
+      trial = step
+      trialApplied = false
+      lastResponseKey = null
+      showOriginal = false
+      view = 'image'
+      side = desiredSide
+      result = baseResult = answer
+      clearDrawing()
+      message(
+        'Step ' + (editing + 1) + ' input · Change the region or settings, then Preview or Update step.',
+      )
+      showState(true)
+      return true
+    } catch (error) {
+      if (task === index && ready()) message(error.message, true)
+      return false
+    } finally {
+      if (task === index && ready()) {
+        busy = false
+        historyButtons()
+      }
+    }
+  }
+  async function adjust(set, desiredSide = side, reset = false) {
+    if (!baseResult) return
+    if (editing >= 0 && trial) {
+      const step = clone(trial)
+      set(step)
+      if ('overlays' in step || 'cutout' in step)
+        throw Error('Apply the step before changing the final PNG settings.')
+      return loadStepInput(step, desiredSide)
+    }
+    const next = clone(recipe)
+    set(next)
+    const holding = !!trial
+    const ok = await process(next, { preserveTool: holding, side: desiredSide, reset, reveal: 'image' })
+    if (ok && holding && autoPreview) preview(70)
+    return ok
+  }
+  async function resetSteps(steps) {
+    if (trial) discard()
+    return process({ steps }, { reveal: 'image', reset: true })
+  }
+  async function open(incoming, plan = { steps: [] }, append = false) {
+    if (incoming.length > 12) throw Error('Choose up to 12 sources.')
+    if (trial) discard()
+    let originals = sources
+    const oldRecipe = recipe
+    if (append && originals.length) {
+      if (originals.length + incoming.length > 12) throw Error('A recipe can use up to 12 images.')
+      const offset = originals.length
+      plan = clone(recipe)
+      const reindex = (i) => (typeof i === 'number' && i >= offset ? i + incoming.length : i)
+      if ('image' in plan) plan.image = reindex(plan.image)
+      for (const step of plan.steps) {
+        if ('image' in step) step.image = reindex(step.image)
+        for (const p of commands.get(step.op).params)
+          if (p.type === 'image' && step.params?.[p.name] != null)
+            step.params[p.name] = reindex(step.params[p.name])
+      }
+      sources = [...originals, ...incoming]
+    } else sources = incoming
+    const ok = await process(plan, { memorize: false, reset: true, reveal: 'image' })
+    if (!ok) {
+      sources = originals
+      recipe = oldRecipe
+      if (result) views()
+      return
+    }
+    original = null
+    if (!plan.steps.length) original = result
+    changed = !!target || !!files
+    history.length = future.length = 0
+    historyButtons()
+  }
+  async function openFiles(chosen, append = false) {
+    if (!chosen.length) return
+    if (chosen.reduce((a, f) => a + f.size, 0) > meta.maxBytes || chosen.length > 12)
+      throw Error('Choose up to 12 images, 64 MiB total.')
+    const list = []
+    for (const file of chosen) {
+      const ext = file.name.split('.').at(-1).toLowerCase()
+      if (!meta.formats.includes(ext))
+        throw Error('Choose a supported image. Use PNG, JPEG, TIFF, ND2, CZI or another listed format.')
+      list.push({ name: file.name, bytes: await LabUI.fileBytes(file) })
+    }
+    if (!ui.alive()) return
+    if (!append && (changed || trial) && recipe.steps.length)
+      return ui.overlay(
+        'Open new images?',
+        help(
+          'Opening new images replaces the current recipe in Image Lab. Your figure will stay unchanged until you place the image.',
+        ),
+        'Open',
+        () => open(list),
+      )
+    await open(list, { steps: [] }, append)
+  }
+  function cleanRegions() {
+    if (result?.regionCount > 500)
+      throw Error('Export the measurements or reduce the number of regions before editing this list.')
+    const configured = editing >= 0 ? trial : recipe
+    if (configured.rois) return clone(configured.rois)
+    return (baseResult.regions || []).map((r, i) => ({ regionIndex: i, name: r.name }))
+  }
+  function addRegion(i = null) {
+    if (!baseResult.region && i == null) throw Error('Draw or choose a selection first.')
+    ui.overlay(
+      i == null ? 'Save region' : 'Rename region',
+      f(
+        'regionName',
+        'Name',
+        i == null
+          ? 'Region ' + (baseResult.regionCount + 1)
+          : baseResult.regions[i]?.name || 'Region ' + (i + 1),
+        'text',
+        { maxlength: 100 },
+      ) + help('Use names to identify measurements and label training regions.'),
+      'Save',
+      async (layer) => {
+        const title = layer.querySelector('input').value.trim()
+        if (!title) throw Error('Name the region.')
+        return adjust((s) => {
+          s.rois = cleanRegions()
+          if (i == null) {
+            const r = baseResult.region
+            if (r.type === 'mask') throw Error('Convert a mask to regions using a selection tool first.')
+            const { t, z, c } = stored().display
+            s.rois.push({ ...r, name: title, position: { t, z, c } })
+          } else s.rois[i].name = title
+        }, 'region')
+      },
+    )
+  }
+  function shiftPlane(k, value) {
+    const img = stored()
+    const n = Math.max(0, Math.min(img.shape[k] - 1, value))
+    if (n === img.display[k]) return
+    return adjust((s) => {
+      s.position = { ...(s.position || {}), [k]: n }
+    })
+  }
+  function displayChange(updates) {
+    const c = stored().display.c
+    return adjust((s) => {
+      const display = (s.display ||= {})
+      const chan = (display.channels ||= [])
+      while (chan.length <= c) chan.push({})
+      if (updates.auto) for (const key of ['min', 'max']) delete chan[c][key]
+      else if ('min' in updates || 'max' in updates) delete chan[c].auto
+      Object.assign(chan[c], updates)
+    })
+  }
+  function undo(redo = false) {
+    if (trial) return discard()
+    const from = redo ? future : history,
+      to = redo ? history : future
+    if (!from.length) return
+    const next = from.pop(),
+      previous = recipe
+    return process(next, { memorize: false, reveal: 'image' }).then((ok) => {
+      if (ok) to.push(previous)
+      else from.push(next)
+      historyButtons()
+    })
+  }
+  function toolsInput(e) {
+    search = e.target.value.trim()
+    listLimit = 80
+    commandList()
+    q('#ilCommands').scrollTop = 0
+  }
+  ui.field = (bind, el, event) => {
+    const [where, key] = bind.split('.')
+    if (where === 'brush') {
+      brush = +el.value
+      el.nextElementSibling.textContent = brush + ' px'
+      return
+    }
+    if (event === 'input') {
+      if (where === 'window') {
+        const number = q('[data-bind="channel.' + key + '"]')
+        if (number) number.value = el.value
+      }
+      if (where === 'plane') el.nextElementSibling.textContent = el.value + ' / ' + el.max
+      return
+    }
+    if (!baseResult && where !== 'category') return
+    if ((el.type === 'number' && !el.value) || !el.validity.valid) {
+      el.reportValidity()
+      return
+    }
+    const value =
+      el.type === 'checkbox' ? el.checked : ['range', 'number'].includes(el.type) ? +el.value : el.value
+    if (where === 'keep') {
+      keep = value
+      return
+    }
+    if (where === 'category') {
+      category = value
+      q('#ilSearch').value = search = ''
+      listLimit = 80
+      commandList()
+      q('#ilCommands').scrollTop = 0
+      return
+    }
+    if (where === 'autoPreview') {
+      autoPreview = value
+      if (value) preview(40)
+      return
+    }
+    if (where === 'arg') {
+      if (!trial) return
+      const p = command().params.find((p) => p.name === key)
+      if (p.type === 'image') {
+        if (!value) delete trial.params[key]
+        else trial.params[key] = value === 'active' ? value : +value
+      } else if (p.type === 'multichoice') {
+        trial.params[key] = all('[data-bind="' + bind + '"]:checked').map((node) => node.value)
+      } else trial.params[key] = value
+      trialApplied = false
+      if (autoPreview) preview()
+      else message('Preview to see the changed settings.')
+      return
+    }
+    if (where === 'seed') {
+      trial.seed = value
+      trialApplied = false
+      preview()
+      return
+    }
+    if (where === 'scope') {
+      trial.scope = value
+      trialApplied = false
+      preview()
+      return
+    }
+    if (where === 'table') {
+      tablePage = 0
+      tableIndex = +value
+      views()
+      return
+    }
+    if (where === 'plot') {
+      graphIndex = +value
+      views()
+      return
+    }
+    if (where === 'image')
+      return adjust(
+        (s) => {
+          for (const k of ['display', 'calibration', 'position', 'regionIndex', 'cutout']) delete s[k]
+          s.image = +value
+          s.roi = null
+        },
+        'display',
+        true,
+      )
+    if (where === 'channel' || where === 'window') return displayChange({ [key]: value })
+    if (where === 'position' || where === 'plane')
+      return shiftPlane(key, +value - (where === 'plane' ? 1 : 0))
+    if (where === 'display')
+      return adjust((s) => {
+        s.display = { ...(s.display || {}), [key]: value }
+      })
+    if (where === 'cal')
+      return adjust((s) => {
+        s.calibration = { ...(s.calibration || {}), [key]: value }
+      })
+    if (where === 'overlays')
+      return adjust((s) => {
+        s.overlays = value
+      })
+    if (where === 'showRegions') {
+      showRegions = value
+      marks()
+      return
+    }
+    if (where === 'roi')
+      return adjust((s) => {
+        delete s.regionIndex
+        s.roi = { ...baseResult.region, [key]: value }
+      })
+    if (where === 'cutout')
+      return adjust((s) => {
+        if (value) s.cutout = value
+        else delete s.cutout
+      })
+  }
+  async function compare() {
+    if (!showOriginal && !original) {
+      const before = baseResult.sources[0]
+      message('Reading original…', false, true)
+      const position = Object.fromEntries(
+        ['c', 't', 'z'].map((k) => [k, Math.min(before.shape[k] - 1, stored().display[k])]),
+      )
+      original = await request(
+        'image',
+        { sources: [sources[0]], recipe: { position }, maxSide: 1600 },
+        ui.events.signal,
+      )
+    }
+    showOriginal = !showOriginal
+    if (!showOriginal) original = null
+    view = 'image'
+    message(showOriginal ? 'Original input · Select Back to preview to continue editing.' : summary(result))
+    views()
+  }
+  function imagePosition(e) {
+    const bb = frame.getBoundingClientRect()
+    const im = active()
+    return [
+      Math.max(0, Math.min(im.shape.x, (e.clientX - bb.left) / scale)),
+      Math.max(0, Math.min(im.shape.y, (e.clientY - bb.top) / scale)),
+    ].map((x) => +x.toFixed(3))
+  }
+  async function probe(x, y) {
+    const current = index
+    const out = await runtimeImage(trialApplied ? draft() : editing >= 0 ? inputOnly() : recipe, {
+      probe: [[x, y]],
+      returnPreview: false,
+      includeRegions: false,
+    })
+    if (!ui.alive() || current !== index) return
+    readout = '(' + x + ', ' + y + ') · ' + out.pixels[0].slice(2).map(compact).join(', ')
+    q('#ilPixel').textContent = readout
+    message('Raw intensity at ' + readout)
+  }
+  function commitSelection(r) {
+    clearDrawing()
+    return adjust(
+      (s) => {
+        delete s.regionIndex
+        s.roi = r
+        if (!r || ['line', 'polyline', 'point'].includes(r.type)) delete s.cutout
+      },
+      trial ? 'adjust' : 'region',
+    )
+  }
+  function finishPoints() {
+    const coords = points.filter((p, i, all) => !i || p.join() !== all[i - 1].join())
+    if (coords.length < (tool === 'polygon' ? 3 : 2))
+      return message('Add more vertices to the selection.', true)
+    return commitSelection({ type: tool, points: coords })
+  }
+  viewport.onwheel = (e) => {
+    if (!result) return
+    e.preventDefault()
+    magnify(Math.exp(-Math.max(-120, Math.min(120, e.deltaY)) * 0.0026), e)
+  }
+  viewport.onpointerdown = (e) => {
+    if (!result || e.button > 1 || e.target.closest('button,input,output,#ilHint')) return
+    viewport.focus({ preventScroll: true })
+    if (tool === 'hand' || e.button === 1 || e.altKey || showOriginal) {
+      viewport.setPointerCapture(e.pointerId)
+      stroke = { type: 'hand', x: e.clientX, y: e.clientY, dx, dy }
+      return
+    }
+    const bb = frame.getBoundingClientRect()
+    if (e.clientX < bb.left || e.clientY < bb.top || e.clientX > bb.right || e.clientY > bb.bottom) return
+    if (trialApplied && JSON.stringify(active().shape) !== JSON.stringify(stored().shape))
+      return message('Apply the geometry change before making another selection.')
+    const [x, y] = imagePosition(e)
+    if (tool === 'inspect') {
+      ui.event(
+        probe,
+        Math.min(active().shape.x - 1, Math.floor(x)),
+        Math.min(active().shape.y - 1, Math.floor(y)),
+      )
+      return
+    }
+    if (tool === 'point') {
+      const prev = e.shiftKey && baseResult.region?.type === 'point' ? baseResult.region.points : []
+      ui.event(commitSelection, { type: 'point', points: [...prev, [x, y]] })
+      return
+    }
+    if (['polygon', 'polyline'].includes(tool)) {
+      if (e.detail >= 2) return
+      points.push([x, y])
+      marks()
+      return
+    }
+    viewport.setPointerCapture(e.pointerId)
+    stroke = { type: tool, x, y, points: [[x, y]] }
+  }
+  viewport.ondblclick = (e) => {
+    if (['polygon', 'polyline'].includes(tool)) {
+      e.preventDefault()
+      ui.event(finishPoints)
+    } else if (tool === 'hand') center()
+  }
+  viewport.onpointermove = (e) => {
+    if (!result) return
+    if (stroke?.type === 'hand') {
+      dx = stroke.dx + e.clientX - stroke.x
+      dy = stroke.dy + e.clientY - stroke.y
+      bounds()
+      return
+    }
+    let [x, y] = imagePosition(e)
+    if (points.length) {
+      hover = [x, y]
+      marks()
+      return
+    }
+    if (!stroke) {
+      if (!readout) q('#ilPixel').textContent = Math.floor(x) + ', ' + Math.floor(y) + ' px'
+      return
+    }
+    const { x: x0, y: y0, type } = stroke
+    if (e.shiftKey && ['oval', 'rect'].includes(type)) {
+      const d = Math.min(Math.abs(x - x0), Math.abs(y - y0))
+      x = x0 + Math.sign(x - x0) * d
+      y = y0 + Math.sign(y - y0) * d
+    }
+    if (type === 'rect' || type === 'oval') {
+      const [x1, y1, x2, y2] = [x0, y0, x, y].map(Math.round)
+      drawing = {
+        type,
+        x: Math.min(x1, x2),
+        y: Math.min(y1, y2),
+        w: Math.abs(x1 - x2),
+        h: Math.abs(y1 - y2),
+      }
+    } else if (type === 'line') drawing = { type, x1: x0, y1: y0, x2: x, y2: y, width: 1 }
+    else {
+      const [u, v] = stroke.points.at(-1)
+      if (Math.hypot(u - x, v - y) * scale > 1.3 && stroke.points.length < 4500) stroke.points.push([x, y])
+      drawing = { type: type === 'freehand' ? 'freehand' : 'stroke', points: stroke.points }
+    }
+    marks()
+  }
+  viewport.onpointercancel = () => {
+    clearDrawing()
+    marks()
+  }
+  viewport.onpointerup = (e) => {
+    if (!stroke) return
+    const prev = stroke
+    stroke = null
+    if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId)
+    if (prev.type === 'hand') return
+    if (['paint', 'erase'].includes(prev.type)) {
+      clearDrawing()
+      const op = {
+        op: 'edit.paint_stroke',
+        params: {
+          points: JSON.stringify(prev.points),
+          width: brush,
+          erase: prev.type === 'erase',
+          all_channels: !!stored()?.rgb,
+        },
+      }
+      if (trial?.op === op.op) {
+        trial.params = { ...trial.params, ...op.params }
+        ui.event(preview, 0)
+      } else {
+        if (trial) discard()
+        trial = op
+        ui.event(apply)
+      }
+      return
+    }
+    if (
+      !drawing ||
+      (drawing.type === 'freehand' && drawing.points.length < 3) ||
+      drawing.w === 0 ||
+      drawing.h === 0
+    ) {
+      clearDrawing()
+      marks()
+      return
+    }
+    ui.event(commitSelection, drawing)
+  }
+  const observer = new ResizeObserver(() => {
+    if (ui.alive() && view === 'image') bounds()
+  })
+  observer.observe(viewport)
+  ui.events.signal.addEventListener('abort', () => {
+    observer.disconnect()
+    index++
+    clearTimeout(timer)
+    requesting?.abort()
+  })
+
+  async function figureImage(next, asCopy) {
+    if (!ready() || !result || busy || trial)
+      throw Error('Apply or cancel the current tool before placing the image.')
+    busy = true
+    historyButtons()
+    message('Rendering the full-resolution image…', false, true)
+    const expected = index,
+      source = sources
+    try {
+      const data = await runtimeImage(recipe, {
+        export: 'png',
+        thresholdPreview: false,
+        includeRegions: false,
+      })
+      if (!ready() || index !== expected || sources !== source)
+        throw Error('The image changed. Check the preview and try again.')
+      const { x: w, y: h } = active(data).shape
+      const attrs = {
+        src: data.preview,
+        iconName: name(),
+        ...(keep ? { imageLab: ScienceData.imageLab({ sources, recipe, engine: data.engine }) } : {}),
+      }
+      let object
+      if (target && !asCopy) {
+        object = { ...target }
+        for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
+        const shape = (result.sources[0] || active(result)).shape
+        if (w / h !== shape.x / shape.y) {
+          const fit = Math.min(object.w / w, object.h / h)
+          object.x += (object.w - w * fit) / 2
+          object.y += (object.h - h * fit) / 2
+          object.w = w * fit
+          object.h = h * fit
+          delete object.crop
+        }
+        Object.assign(object, attrs)
+        next.things = next.things.map((o) => (o.id === target.id ? object : o))
+      } else {
+        object = item('image', ...LabUI.fitItem(w, h), attrs)
+        next.things = [...next.things, object]
+      }
+      if (target && !asCopy && linkedResults.length) {
+        message('Refreshing linked measurements and graphs…', false, true)
+        const refreshed = await Worksheets.imageUpdate(
+          next,
+          target.id,
+          data,
+          (payload) => request('analyze', payload, ui.events.signal),
+          { detach: !keep || !retainLinks },
+        )
+        if (!ready() || index !== expected || sources !== source)
+          throw Error('The image changed. Check the preview and try again.')
+        Object.assign(next, refreshed.doc)
+      }
+      return object.id
+    } finally {
+      if (ui.alive()) {
+        busy = false
+        historyButtons()
+      }
+    }
+  }
+  async function commit(asCopy = false) {
+    const next = { ...doc }
+    const inserted = await figureImage(next, asCopy)
+    LabUI.accept(next, [inserted])
+  }
+  function sendResults(graph = false) {
+    if (trial) throw Error('Apply the current tool to use its results.')
+    const entry = graph ? result.plots[graphIndex] : result.tables[tableIndex]
+    if (!entry) throw Error('Select a result.')
+    const title = graph ? 'Place profile or graph' : 'Open in Data & graphs'
+    ui.overlay(
+      title,
+      help(
+        graph
+          ? 'Place the current result as an editable graph.'
+          : 'Send all rows to a new worksheet. The image and table are saved together when you choose both.',
+      ) +
+        f(
+          'saveImage',
+          target ? 'Update image in the figure too' : 'Place image in the figure too',
+          true,
+          'check',
+        ) +
+        (keep
+          ? f(
+              'liveResult',
+              'Update this ' + (graph ? 'graph' : 'worksheet') + ' when the image changes',
+              true,
+              'check',
+            ) +
+            help(
+              'Live updates require an image placed with its source. Otherwise the result is a snapshot.',
+            )
+          : help('A snapshot keeps these values when the image changes.')),
+      'Continue',
+      async (layer) => {
+        const next = { ...doc }
+        const selected = []
+        if (layer.querySelector('[data-bind=saveImage]').checked)
+          selected.push(await figureImage(next, false))
+        const live = selected.length && keep && layer.querySelector('[data-bind=liveResult]')?.checked
+        const binding = live
+          ? {
+              imageResult: Worksheets.imageLink(
+                selected[0],
+                result,
+                graph ? graphIndex : tableIndex,
+                graph,
+              ),
+            }
+          : {}
+        if (graph) {
+          const chart = ScienceData.chart({ plot: entry, ...binding })
+          const obj = item('chart', ...LabUI.fitItem(...ScienceData.sizes(chart)), { chart })
+          next.things = [...next.things, obj]
+          selected.push(obj.id)
+        } else {
+          const sheet = Worksheets.asSheet(entry, entry.name, id(), {
+            ...binding,
+            origin: 'Image Lab · ' + name(),
+            example: sources.some((s) => s.sample),
+          })
+          next.sheets = [...(next.sheets || []), sheet]
+          LabUI.accept(next, selected)
+          await openDataLab({
+            view: 'data',
+            sheetId: sheet.id,
+            method: 'describe',
+            pairImage: !target && selected[0],
+          })
+          return
+        }
+        LabUI.accept(
+          !target && selected.length === 2 ? ScienceData.pairedPanels(next, ...selected) : next,
+          selected,
+        )
+      },
+      'arrow-right',
+    )
+  }
+  function saveRecipe() {
+    const body = { format: 'cellfolio.image.v1', engine: result.engine, recipe }
+    download(JSON.stringify(body, null, 2), 'application/json', 'cfrecipe', name())
+  }
+  function saveRegions() {
+    if (!result?.regions?.length) throw Error('Create a saved region to export.')
+    if (result.regionCount > 500) throw Error('Limit the saved region list to 500 objects for export.')
+    const objects = result.regions.map((r) => {
+      if (r.type !== 'mask') return r
+      if (!r.outlines?.length) throw Error('An empty mask cannot be exported.')
+      return { type: 'polygon', points: r.outlines[0], name: r.name }
+    })
+    download(
+      JSON.stringify({ format: 'cellfolio.regions.v1', regions: objects }, null, 2),
+      'application/json',
+      'json',
+      name() + ' regions',
+    )
+    if (result.regions.some((r) => r.type === 'mask'))
+      message('Masks exported as simplified outer polygons.')
+  }
+  async function saveFile(format) {
+    if (trial) throw Error('Apply the current tool before exporting.')
+    if (format === 'recipe') return saveRecipe()
+    if (format === 'csv') return csv(result.tables[tableIndex])
+    message('Preparing ' + format.toUpperCase() + '…', false, true)
+    const data = await runtimeImage(recipe, {
+      export: format,
+      returnPreview: format === 'png',
+      includeRegions: false,
+      thresholdPreview: false,
+    })
+    if (!ready()) return
+    if (format === 'png') binary(data.preview.split(',')[1], 'image/png', 'png', name())
+    else binary(data.file.bytes, 'image/tiff', 'ome.tif', name())
+    message('Export prepared.')
+  }
+  function downloads() {
+    if (trial) throw Error('Apply or cancel the current tool before exporting.')
+    ui.overlay(
+      'Export image',
+      f('exportFormat', 'File type', 'png', 'select', {
+        choices: [
+          ['png', 'PNG · current view'],
+          ['tiff', 'OME-TIFF · complete image'],
+          ['recipe', 'Recipe · processing steps'],
+          ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
+        ],
+      }) +
+        help(
+          'PNG includes your display settings and artwork overlays. OME-TIFF keeps the full processed stack and calibration. Recipes do not include source files.',
+        ),
+      'Export',
+      (layer) => saveFile(layer.querySelector('select').value),
+      'download',
+    )
+  }
+  async function pickExample() {
+    ui.overlay(
+      'Open example',
+      f('sample', 'Synthetic image', sources[0]?.sample || 'spots', 'select', {
+        choices: Object.entries(meta.examples),
+      }) +
+        help(
+          'This replaces the open image in Image Lab. The figure stays unchanged until you add the result.',
+        ),
+      'Open',
+      async (layer) => {
+        const sample = layer.querySelector('select').value
+        await open([{ sample }], sample === 'stack' ? { steps: [], position: { z: 4 } } : { steps: [] })
+        view = 'image'
+      },
+      'flask-conical',
+    )
+  }
+  function pickFile(append = false) {
+    adding = append
+    q('#ilFile').click()
+  }
+  function readPlan(regions) {
+    const file = q('#ilRecipeFile')
+    file.onchange = async (e) => {
+      const upload = e.target.files[0]
+      file.value = ''
+      if (!upload) return
+      try {
+        if (upload.size > 4_100_000) throw Error('Choose a smaller recipe or set of regions.')
+        const data = JSON.parse(await upload.text())
+        if (regions) {
+          if (data.format !== 'cellfolio.regions.v1' || !Array.isArray(data.regions))
+            throw Error('Choose a region file from Image Lab.')
+          await adjust((s) => {
+            delete s.regionIndex
+            s.rois = data.regions
+          }, 'region')
+          return
+        }
+        if (data.format !== 'cellfolio.image.v1') throw Error('Choose a Cellfolio recipe.')
+        const checked = ScienceData.imageLab({ recipe: data.recipe, sources })
+        if (!checked.recipe.steps.every((s) => commands.has(s.op)))
+          throw Error('The recipe uses an unavailable operation.')
+        ui.overlay(
+          'Load recipe?',
+          help(
+            'Apply ' + checked.recipe.steps.length + ' steps to these sources. You can undo this change.',
+          ),
+          'Apply',
+          async () => {
+            await process(checked.recipe, { reveal: 'image' })
+            left = 'history'
+            drawHistory()
+          },
+        )
+      } catch (error) {
+        ui.check(error)
+      }
+    }
+    file.click()
+  }
+  function selectTool(next) {
+    if (!baseResult) return
+    if (trial && trial.op !== 'edit.paint_stroke' && ['paint', 'erase'].includes(next)) discard()
+    if (editing >= 0 && trialApplied && !['inspect', 'hand'].includes(next)) {
+      trialApplied = false
+      result = baseResult
+      lastResponseKey = null
+      showState(true)
+    }
+    showOriginal = false
+    tool = next
+    view = 'image'
+    clearDrawing()
+    views()
+    viewport.focus({ preventScroll: true })
+  }
+  ui.keys = (e) => {
+    if (e.target.matches('input,textarea,select')) return
+    if (e.key === 'Escape' && (stroke || points.length || trial || showOriginal)) {
+      e.preventDefault()
+      if (stroke || points.length) {
+        clearDrawing()
+        marks()
+      } else if (showOriginal) ui.event(compare)
+      else discard()
+      return
+    }
+    if (!result) return
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      ui.event(undo, e.shiftKey)
+      return
+    }
+    if (e.ctrlKey || e.metaKey) return
+    if (e.key === 'Enter' && points.length) {
+      e.preventDefault()
+      ui.event(finishPoints)
+      return
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      ui.event(commitSelection, null)
+      return
+    }
+    if (e.key === '+' || e.key === '=') magnify(1.25)
+    if (e.key === '-') magnify(0.8)
+    if (e.key === '0') center()
+    const direct = {
+      v: 'inspect',
+      h: 'hand',
+      r: 'rect',
+      o: 'oval',
+      l: 'line',
+      p: 'polygon',
+      b: 'paint',
+      e: 'erase',
+    }[e.key.toLowerCase()]
+    if (direct) selectTool(direct)
+    if (e.key.toLowerCase() === 'm') choose('analyze.measure')
+  }
+  ui.action = async (cmd) => {
+    const [action, arg] = cmd.split(':')
+    if (!meta) return
+    if (action === 'file' || action === 'append') return pickFile(action === 'append')
+    if (action === 'examples') return pickExample()
+    if (action === 'leftView') {
+      left = arg
+      drawHistory()
+      return
+    }
+    if (action === 'more') {
+      listLimit += 100
+      commandList()
+      return
+    }
+    if (!baseResult) return
+    if (action === 'tool') return selectTool(arg)
+    if (action === 'clear') return commitSelection(null)
+    if (action === 'fit') return center()
+    if (action === 'zoomIn' || action === 'zoomOut') return magnify(action === 'zoomIn' ? 1.25 : 0.8)
+    if (action === 'original') return compare()
+    if (action === 'view') {
+      view = arg
+      views()
+      return
+    }
+    if (action === 'side') {
+      if (editing >= 0 && trialApplied && arg !== 'adjust') return loadStepInput(trial, arg)
+      side = arg
+      rightPanel()
+      return
+    }
+    if (action === 'op') return choose(arg)
+    if (action === 'params') {
+      trial.params = defaultArgs(command())
+      rightPanel()
+      preview()
+      return
+    }
+    if (action === 'preview') return preview(0)
+    if (action === 'apply') return apply()
+    if (action === 'discard') return discard()
+    if (action === 'undo' || action === 'redo') return undo(action === 'redo')
+    if (action === 'accept' || action === 'copy') return commit(action === 'copy')
+    if (action === 'recipeSave') return saveRecipe()
+    if (action === 'roiSave') return saveRegions()
+    if (action === 'recipeOpen' || action === 'roiOpen') return readPlan(action === 'roiOpen')
+    if (action === 'linkedResults')
+      return ui.overlay(
+        'Linked results',
+        help('Updating this image recalculates the following results and graphs that depend on them.') +
+          '<ul>' +
+          linkedResults.map((v) => '<li>' + esc(v) + '</li>').join('') +
+          '</ul>' +
+          f('retainLinks', 'Keep results linked', retainLinks, 'check') +
+          help(
+            'Turning off links or Keep source saves the last successful values as independent snapshots when you update the image.',
+          ),
+        'Done',
+        (layer) => {
+          retainLinks = layer.querySelector('[data-bind=retainLinks]').checked
+          const button = q('[data-cmd=linkedResults] span')
+          if (button)
+            button.textContent = retainLinks
+              ? 'Linked · ' + linkedResults.length
+              : 'Unlink · ' + linkedResults.length
+        },
+      )
+    if (action === 'downloads') return downloads()
+    if (action === 'stepInput') return loadStepInput(trial)
+    if (action === 'editStep') return choose(recipe.steps[+arg].op, +arg)
+    if (action === 'restoreOriginal') return resetSteps([])
+    if (['enabled', 'stepUp', 'stepDown', 'removeStep'].includes(action)) {
+      const steps = clone(recipe.steps),
+        k = +arg
+      if (action === 'enabled') steps[k].enabled = steps[k].enabled === false
+      else if (action === 'removeStep') steps.splice(k, 1)
+      else steps.splice(k + (action === 'stepUp' ? -1 : 1), 0, steps.splice(k, 1)[0])
+      if (trial) discard()
+      const next = { ...recipe, steps }
+      if (!steps.length || next.image >= sources.length) delete next.image
+      return process(next, { reveal: 'image' })
+    }
+    if (action === 'channel') {
+      const d = stored().display
+      return adjust((s) => {
+        if (!s.display) s.display = {}
+        const chans = (s.display.channels ||= [])
+        while (chans.length <= +arg) chans.push({})
+        chans[+arg].visible = !d.channels[+arg].visible
+      })
+    }
+    if (action === 'prev' || action === 'next')
+      return shiftPlane(arg, stored().display[arg] + (action === 'next' ? 1 : -1))
+    if (action === 'selectChannel') return shiftPlane('c', +arg)
+    if (action === 'auto') return displayChange({ auto: true })
+    if (action === 'range') {
+      const hist = baseResult.histogram
+      return displayChange({
+        min: hist.min,
+        max: hist.max === hist.min ? hist.min + 1 : hist.max,
+        gamma: 1,
+        inverted: false,
+      })
+    }
+    if (action === 'saveRegion' || action === 'renameRegion')
+      return addRegion(action === 'saveRegion' ? null : +arg)
+    if (action === 'selectRegion')
+      return adjust((s) => {
+        delete s.roi
+        s.regionIndex = +arg
+        s.position = { ...s.position, ...regionPlane(baseResult.regions[+arg]) }
+      }, 'region')
+    if (action === 'removeRegion' || action === 'clearRegions') {
+      return adjust((s) => {
+        s.rois = action === 'clearRegions' ? [] : cleanRegions()
+        if (action === 'removeRegion') s.rois.splice(+arg, 1)
+        delete s.regionIndex
+        s.roi = null
+      }, 'region')
+    }
+    if (action === 'csv') return csv(result.tables[tableIndex])
+    if (action === 'prevRows' || action === 'nextRows') {
+      tablePage += action === 'nextRows' ? 1 : -1
+      views()
+      return
+    }
+    if (action === 'copyResults') {
+      const t = result.tables[tableIndex]
+      await navigator.clipboard.writeText(Worksheets.delimited([t.headers, ...t.rows], '\t', true))
+      message('Measurements copied.')
+      return
+    }
+    if (action === 'data' || action === 'placeGraph') return sendResults(action === 'placeGraph')
+    if (action === 'chartSvg') {
+      const c = ScienceData.chart({ plot: result.plots[graphIndex] })
+      return download(ScientificDrawing.svg(c), 'image/svg+xml', 'svg', c.title)
+    }
+  }
+  ui.files = (files) => openFiles(files)
+  ui.paste = (e) => {
+    const images = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith('image/'))
+    if (images.length) {
+      e.preventDefault()
+      ui.event(openFiles, images)
+    }
+  }
+  q('#ilFile').onchange = (e) => {
+    const selected = Array.from(e.target.files)
+    e.target.value = ''
+    ui.event(openFiles, selected, adding)
+  }
+  q('#ilSearch').oninput = toolsInput
+  try {
+    meta = await catalog('image_catalog')
+    if (!ready()) return
+    commands = new Map(meta.commands.map((op) => [op.id, op]))
+    q('#ilFile').accept = meta.formats.map((k) => '.' + k).join(',')
+    q('[data-bind=category]').innerHTML = options(
+      [
+        ['featured', 'Common tools'],
+        ['all', 'All ' + meta.commands.length + ' tools'],
+        ['view', 'Color and adjustment'],
+        ['geometry', 'Transform and crop'],
+        ['filter', 'Process and filter'],
+        ['mask', 'Segment and threshold'],
+        ['measure', 'Measure and analyze'],
+        ['series', 'Stacks and tracking'],
+        ['regions', 'Regions and overlays'],
+      ],
+      category,
+    )
+    leftTabs()
+    commandList()
+    if (target?.imageLab) {
+      const lab = target.imageLab
+      await open(lab.sources, lab.recipe)
+    } else if (target?.src) {
+      const type = target.src.match(/^data:image\/(jpeg|png|webp);/i)?.[1] || 'png'
+      await open([{ name: (target.iconName || 'Placed image') + '.' + type, bytes: target.src }])
+    } else if (files) await openFiles(files)
+    else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
+    changed = false
+    if (ready()) historyButtons()
+  } catch (error) {
+    if (!ui.alive()) return
+    ui.check(error)
+    q('#labCenter').innerHTML =
+      '<div class="lab-placeholder">' +
+      ico('monitor') +
+      '<h3>Image Lab</h3>' +
+      help(error.message) +
+      b('close', 'arrow-left', 'Back to figure', '', 'border') +
+      '</div>'
+    q('#labToolbar').innerHTML = ''
+    q('#labBottom').innerHTML = ''
+    q('#labLeft').innerHTML = ''
+    q('#labRight').innerHTML = ''
+  }
+}

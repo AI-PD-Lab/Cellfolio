@@ -30,7 +30,7 @@ function db() {
   return archiveDB
 }
 async function archiveCurrent() {
-  if (!doc.things.length && doc.name === 'Untitled figure') return true
+  if (!doc.things.length && !doc.sheets?.length && doc.name === 'Untitled figure') return true
   try {
     await putDraft(activeDraft, doc, edited)
     return true
@@ -321,7 +321,6 @@ async function manageFigure(r, action, name) {
   if (action === 'duplicate') return putDraft(id(), { ...figure, name }, Date.now())
   if (action === 'rename') {
     if (r.source === 'Current') {
-      localStorage.cellfolio_v1 = JSON.stringify({ ...doc, name })
       change(() => (doc.name = name))
     } else await putDraft(r.id, { ...figure, name }, Date.now())
     return

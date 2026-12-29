@@ -1,0 +1,2135 @@
+// Paged worksheet editor. All computations use the full sheet, independently
+// of the visible window. Selection and clipboard addresses use original indices.
+function labWorksheet(ui, source, dirty) {
+  const { query, all } = ui,
+    { button: b } = LabUI
+  const pageSize = 100,
+    colLimit = 24
+  let row = 0,
+    col = 0,
+    anchor = [0, 0],
+    extent = [0, 0],
+    moving = false,
+    range = null
+  const key = (r, c) => '[data-rc="' + r + ',' + c + '"]'
+  const pos = (input) => input.dataset.rc.split(',').map(Number)
+  const normalize = () => [
+    Math.min(anchor[0], extent[0]),
+    Math.max(anchor[0], extent[0]),
+    Math.min(anchor[1], extent[1]),
+    Math.max(anchor[1], extent[1]),
+  ]
+  function mark() {
+    const t = source()
+    const [r0, r1, c0, c1] = normalize()
+    for (const input of all('[data-rc]')) {
+      const [r, c] = pos(input)
+      input.parentElement.classList.toggle('picked', r >= r0 && r <= r1 && c >= c0 && c <= c1)
+    }
+    const coords = (r, c) => Worksheets.column(c) + (r + 1)
+    const sheetRange = query('#dlRange')
+    if (!sheetRange) return
+    sheetRange.textContent = coords(r0, c0) + (r1 !== r0 || c1 !== c0 ? '–' + coords(r1, c1) : '')
+    sheetRange.title = t.headers[c0] || ''
+    const summary = query('#dlSelection')
+    if (summary) {
+      const size = (r1 + 1 - r0) * (c1 + 1 - c0)
+      let n = 0,
+        sum = 0
+      if (size > 1 && size < 200000) {
+        for (let i = r0; i <= r1; i++)
+          for (let j = c0; j <= c1; j++) {
+            const v = t.rows[i]?.[j]
+            if (v != null && String(v).trim() && Number.isFinite(+v)) {
+              sum += +v
+              n++
+            }
+          }
+      }
+      summary.textContent = n
+        ? 'N ' + n + '  ·  Mean ' + String(+(sum / n).toPrecision(5))
+        : t.rows.length + ' rows  ×  ' + t.headers.length + ' columns'
+    }
+  }
+  const showNumber = (v) => (typeof v === 'number' ? String(+v.toPrecision(10)) : (v ?? ''))
+  function show(reset = false) {
+    const t = source()
+    if (reset) {
+      row = col = 0
+      anchor = extent = [0, 0]
+    }
+    const height = Math.max(10, t.rows.length),
+      width = t.headers.length
+    if (row >= height) row = Math.floor((height - 1) / pageSize) * pageSize
+    if (col >= width) col = Math.floor((width - 1) / colLimit) * colLimit
+    const wrap = query('#dlGridWrap')
+    if (!wrap) return
+    const scroller = query('#dlGridBody'),
+      [oldX, oldY] = [scroller?.scrollLeft || 0, scroller?.scrollTop || 0]
+    const inputs = (i, title = false) =>
+      t.headers
+        .slice(col, col + colLimit)
+        .map((name, k) => {
+          const j = k + col
+          const value = title ? name : t.rows[i]?.[j]
+          return (
+            '<' +
+            (title ? 'th' : 'td') +
+            '>' +
+            (title ? '<span>' + Worksheets.column(j) + '</span>' : '') +
+            '<input autocomplete="off" spellcheck="false" aria-label="' +
+            (title ? 'Heading ' + Worksheets.column(j) : Worksheets.column(j) + (i + 1)) +
+            '" ' +
+            (title
+              ? 'data-heading="' + j + '" maxlength="120"'
+              : 'data-rc="' + i + ',' + j + '" maxlength="4096"') +
+            ' value="' +
+            esc(showNumber(value)) +
+            '"></' +
+            (title ? 'th' : 'td') +
+            '>'
+          )
+        })
+        .join('')
+    const rows = []
+    for (let i = row; i < Math.min(height, row + pageSize); i++)
+      rows.push(
+        '<tr><th scope="row"><button title="Select row" data-cmd="pickRow:' +
+          i +
+          '">' +
+          (i + 1) +
+          '</button></th>' +
+          inputs(i) +
+          '</tr>',
+      )
+    wrap.innerHTML =
+      '<div id="dlGridBody" class="lab-scroll"><table id="dlGrid"><thead><tr><th><button data-cmd="pickAll" title="Select all data">' +
+      ico('grid-2x2') +
+      '</button></th>' +
+      inputs(-1, true) +
+      '</tr></thead><tbody>' +
+      rows.join('') +
+      '</tbody></table></div><div class="lab-row dl-grid-foot"><span id="dlRange" class="lab-tag"></span><span id="dlSelection" class="lab-quiet"></span>' +
+      '<div class="spacer"></div>' +
+      (height > pageSize
+        ? b('prevRows', 'chevron-up', '', 'Previous rows', '', '' + (!row ? 'disabled' : '')) +
+          '<span class="lab-quiet">' +
+          (row + 1) +
+          '–' +
+          Math.min(height, row + pageSize) +
+          '</span>' +
+          b('nextRows', 'chevron-down', '', 'Next rows', '', row + pageSize >= height ? 'disabled' : '')
+        : '') +
+      (width > colLimit
+        ? b('prevCols', 'chevron-left', '', 'Previous columns', '', !col ? 'disabled' : '') +
+          b('nextCols', 'chevron-right', '', 'Next columns', '', col + colLimit >= width ? 'disabled' : '')
+        : '') +
+      b('addRow', 'list-plus', 'Row', 'Add a row') +
+      b('addCol', 'columns-3', 'Column', 'Add a column') +
+      b('sheetTools', 'ellipsis', '', 'Row and column tools') +
+      '</div>'
+    const body = query('#dlGridBody')
+    if (!reset) {
+      body.scrollLeft = oldX
+      body.scrollTop = oldY
+    }
+    body.onpointerdown = (e) => {
+      const input = e.target.closest('[data-rc]')
+      if (!input || e.button !== 0) return
+      const at = pos(input)
+      if (!e.shiftKey) anchor = at
+      extent = at
+      moving = true
+      mark()
+    }
+    body.onpointerover = (e) => {
+      const el = e.target.closest('[data-rc]')
+      if (!moving || !el || !e.buttons) return
+      extent = pos(el)
+      mark()
+    }
+    body.onfocusin = (e) => {
+      const input = e.target
+      if (input.dataset.rc) {
+        const [i, j] = pos(input)
+        const value = source().rows[i]?.[j]
+        if (typeof value === 'number') input.value = String(value)
+        if (!moving) {
+          anchor = extent = pos(input)
+          mark()
+        }
+        requestAnimationFrame(() => {
+          if (input === document.activeElement) input.select()
+        })
+      }
+      if (input.dataset.rc || input.dataset.heading) input.dataset.old = input.value
+    }
+    body.onfocusout = (e) => {
+      if (!e.target.dataset.rc) return
+      const [i, j] = pos(e.target)
+      const value = source().rows[i]?.[j]
+      if (typeof value === 'number' && String(value) === e.target.value) e.target.value = showNumber(value)
+    }
+    body.onchange = (e) => {
+      const input = e.target
+      if (!input.dataset.rc && input.dataset.heading == null) return
+      if (input.value === input.dataset.old) return
+      const t = source()
+      try {
+        if (input.dataset.heading != null) {
+          const j = +input.dataset.heading
+          const v = input.value.trim()
+          if (!v || t.headers.some((h, i) => j !== i && h === v))
+            throw Error('Use a unique, nonempty heading.')
+          dirty(
+            (sheet) => {
+              sheet.headers[j] = v
+            },
+            true,
+            false,
+          )
+          input.value = v
+        } else {
+          const [i, j] = pos(input)
+          dirty(
+            (sheet) => {
+              while (sheet.rows.length <= i) sheet.rows.push(sheet.headers.map(() => null))
+              sheet.rows[i][j] = input.value.trim() ? input.value : null
+            },
+            false,
+            false,
+          )
+        }
+        input.dataset.old = input.value
+      } catch (err) {
+        input.value = input.dataset.old || ''
+        ui.check(err)
+      }
+    }
+    body.onkeydown = (e) => {
+      const inp = e.target
+      if (!inp.dataset.rc) return
+      const [i, j] = pos(inp)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+        if (inp.selectionStart === 0 && inp.selectionEnd === inp.value.length) {
+          e.preventDefault()
+          action('pickAll')
+        }
+        return
+      }
+      if ((e.key === 'Backspace' || e.key === 'Delete') && anchor.join() !== extent.join()) {
+        e.preventDefault()
+        action('clearCells')
+        return
+      }
+      let dest
+      if (e.key === 'Enter' || e.key === 'ArrowDown' || e.key === 'ArrowUp')
+        dest = [Math.max(0, i + (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1)), j]
+      if (
+        e.key === 'Tab' ||
+        ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
+          inp.selectionStart === 0 &&
+          inp.selectionEnd === inp.value.length)
+      ) {
+        const dir = e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1
+        const n = Math.max(0, i * t.headers.length + j + dir)
+        dest = [Math.floor(n / t.headers.length), n % t.headers.length]
+      }
+      if (dest) {
+        e.preventDefault()
+        inp.blur()
+        if (dest[0] >= Math.max(10, t.rows.length) && dest[0] < 100000)
+          dirty((s) => s.rows.push(s.headers.map(() => null)), false, false)
+        focus(...dest)
+      }
+    }
+    body.onscroll = () => {
+      range = null
+    }
+    mark()
+    icons()
+  }
+  ui.on('pointerup', () => (moving = false))
+  ui.on('pointercancel', () => (moving = false))
+  function focus(r, c) {
+    r = Math.min(Math.max(0, r), Math.max(9, source().rows.length - 1))
+    c = Math.min(Math.max(0, c), source().headers.length - 1)
+    if (!query(key(r, c))) {
+      row = Math.floor(r / pageSize) * pageSize
+      col = Math.floor(c / colLimit) * colLimit
+      show()
+    }
+    anchor = extent = [r, c]
+    mark()
+    const el = query(key(r, c))
+    el?.focus()
+    el?.select()
+  }
+  function paste(grid, replace = false, headers = false) {
+    const t = source()
+    const [i, , j] = normalize()
+    if (replace) {
+      const fragment = Worksheets.fromGrid(grid, headers)
+      dirty((s) => Object.assign(s, fragment), true)
+      show(true)
+      return
+    }
+    const width = Math.max(t.headers.length, j + grid.reduce((a, r) => Math.max(a, r.length), 0))
+    const height = Math.max(t.rows.length, i + grid.length)
+    if (width > 256 || height > 100000 || width * height > 1000000)
+      throw Error('Paste a smaller block of cells.')
+    dirty((s) => {
+      while (s.headers.length < width) s.headers.push('')
+      s.headers = Worksheets.unique(s.headers)
+      while (s.rows.length < height) s.rows.push([])
+      for (const row of s.rows) while (row.length < width) row.push(null)
+      grid.forEach((vals, k) =>
+        vals.forEach((v, n) => {
+          s.rows[i + k][j + n] = v
+        }),
+      )
+    }, width !== t.headers.length)
+    extent = [i + grid.length - 1, j + grid[0].length - 1]
+    mark()
+  }
+  function copy(e) {
+    if (!e.target.dataset.rc || anchor.join() === extent.join()) return
+    const t = source(),
+      [r0, r1, c0, c1] = normalize()
+    e.preventDefault()
+    e.clipboardData.setData(
+      'text/plain',
+      Worksheets.delimited(t.rows.slice(r0, r1 + 1).map((r) => r.slice(c0, c1 + 1))),
+    )
+  }
+  function action(cmd) {
+    const t = source(),
+      [r0, r1, c0, c1] = normalize()
+    if (cmd === 'addRow') {
+      const at = t.rows.length
+      dirty((s) => {
+        s.rows.push(s.headers.map(() => null))
+      })
+      focus(at, 0)
+    } else if (cmd === 'addCol') {
+      dirty((s) => {
+        s.headers = Worksheets.unique([...s.headers, ''])
+        s.rows.forEach((r) => r.push(null))
+      }, true)
+      focus(0, source().headers.length - 1)
+    } else if (cmd === 'prevRows' || cmd === 'nextRows') {
+      row += cmd === 'nextRows' ? pageSize : -pageSize
+      show()
+      focus(row, col)
+    } else if (cmd === 'prevCols' || cmd === 'nextCols') {
+      col += cmd === 'nextCols' ? colLimit : -colLimit
+      show()
+      focus(row, col)
+    } else if (cmd === 'pickAll' || cmd.startsWith('pickRow:')) {
+      const i = cmd === 'pickAll' ? 0 : +cmd.split(':')[1]
+      query(key(i, 0))?.focus()
+      anchor = [i, 0]
+      extent = [cmd === 'pickAll' ? Math.max(0, t.rows.length - 1) : i, t.headers.length - 1]
+      mark()
+    } else if (cmd === 'sheetTools') {
+      const tools = [
+        ['insertRow', 'rows-3', 'Insert a row above'],
+        ['insertCol', 'columns-3', 'Insert a column before'],
+        ['sortUp', 'arrow-up-narrow-wide', 'Sort by ' + Worksheets.column(c0) + ' ascending'],
+        ['sortDown', 'arrow-down-wide-narrow', 'Sort by ' + Worksheets.column(c0) + ' descending'],
+        ['clearCells', 'eraser', 'Clear selected cells'],
+        ['deleteRows', 'list-minus', 'Delete selected rows'],
+        ['deleteCols', 'columns-2', 'Delete selected columns'],
+      ]
+      ui.overlay(
+        'Rows and columns',
+        LabUI.help('Selection · ' + query('#dlRange').textContent) +
+          '<div class="lab-list">' +
+          tools.map(([k, a, v]) => b(k, a, v)).join('') +
+          '</div>',
+        'Back',
+        () => {},
+      )
+    } else if (
+      ['insertRow', 'insertCol', 'sortUp', 'sortDown', 'clearCells', 'deleteRows', 'deleteCols'].includes(
+        cmd,
+      )
+    ) {
+      ui.dismiss()
+      dirty((s) => {
+        if (cmd === 'insertRow')
+          s.rows.splice(
+            r0,
+            0,
+            s.headers.map(() => null),
+          )
+        if (cmd === 'insertCol') {
+          s.headers.splice(c0, 0, '')
+          s.headers = Worksheets.unique(s.headers)
+          s.rows.forEach((r) => r.splice(c0, 0, null))
+        }
+        if (cmd === 'deleteRows') s.rows.splice(r0, r1 - r0 + 1)
+        if (cmd === 'deleteCols') {
+          if (c0 === 0 && c1 >= s.headers.length - 1) throw Error('Keep at least one column.')
+          s.headers.splice(c0, c1 - c0 + 1)
+          s.rows.forEach((r) => r.splice(c0, c1 - c0 + 1))
+        }
+        if (cmd === 'clearCells')
+          for (let r = r0; r <= r1 && r < s.rows.length; r++)
+            for (let j = c0; j <= c1; j++) s.rows[r][j] = null
+        if (cmd.startsWith('sort')) {
+          const order = cmd === 'sortUp' ? 1 : -1
+          s.rows.sort((a, b) => {
+            const x = a[c0],
+              y = b[c0]
+            if (!String(x ?? '').trim() || !String(y ?? '').trim())
+              return Number(!String(x ?? '').trim()) - Number(!String(y ?? '').trim())
+            return (
+              order *
+              (Number.isFinite(+x) && Number.isFinite(+y)
+                ? +x - +y
+                : String(x).localeCompare(String(y), undefined, { numeric: true }))
+            )
+          })
+        }
+      }, cmd.includes('Col'))
+      focus(r0, c0)
+    } else return false
+    return true
+  }
+  return { show, action, copy, paste, focus }
+}
+
+function plotAppearance(c) {
+  const { field, section, both, button: b, help, options } = LabUI
+  const s = c.style || {},
+    t = c.table,
+    p = c.plot
+  const ctl = (k, label, type, val, cfg = {}) => field('style.' + k, label, s[k] ?? val, type, cfg)
+  const txt = (k, label, val) => ctl(k, label, 'text', val, { maxlength: 120 })
+  const select = (k, label, choices, val) => ctl(k, label, 'select', val, { choices })
+  const check = (k, label, val = false) => ctl(k, label, 'check', val)
+  const num = (k, label, val, min, max, step = 'any') =>
+    ctl(k, label, 'number', val, { min, max, step, placeholder: val === '' ? 'Auto' : '' })
+  const picker = (k, label, val) => ctl(k, label, 'color', val)
+  const colors = ScienceData.paints
+  const palette = s.palette || 'orchard',
+    swatches = colors[palette]
+  const theme =
+    both(
+      select(
+        'theme',
+        'Appearance',
+        [
+          ['paper', 'Paper'],
+          ['classic', 'Classic'],
+          ['clean', 'Minimal'],
+          ['mono', 'Monochrome'],
+          ['dark', 'Dark'],
+        ],
+        'paper',
+      ),
+      select(
+        'palette',
+        'Palette',
+        Object.keys(colors).map((k) => [k, k[0].toUpperCase() + k.slice(1)]),
+        palette,
+      ),
+    ) +
+    '<div class="dl-strip">' +
+    swatches.map((color) => '<i style="background:' + color + '"></i>').join('') +
+    '</div>'
+  const labels =
+    check('showTitle', 'Show title', true) +
+    txt('title', 'Title', c.title) +
+    txt('subtitle', 'Subtitle', '') +
+    (!t && !['pie', 'donut', 'heat'].includes(p.series[0].shape)
+      ? both(txt('x', 'X title', p.x), txt('y', 'Y title', p.y))
+      : '') +
+    ctl('footnote', 'Footnote', 'text', '', { maxlength: 240 }) +
+    both(select('font', 'Font', ScienceData.fonts, 'Arial'), num('size', 'Type size', 14, 7, 32)) +
+    num('titleSize', 'Title size', t ? 19 : 22, 9, 46)
+  const numbers =
+    both(
+      select(
+        'format',
+        'Format',
+        [
+          ['auto', 'Automatic'],
+          ['fixed', 'Decimal'],
+          ['scientific', 'Scientific'],
+          ['percent', 'Percent'],
+        ],
+        'auto',
+      ),
+      num(
+        'digits',
+        s.format === 'auto' || !s.format ? 'Significant digits' : 'Decimal places',
+        '',
+        0,
+        12,
+        1,
+      ),
+    ) + both(txt('prefix', 'Prefix', ''), txt('suffix', ''))
+  const appearance =
+    both(
+      picker('ink', 'Text', s.theme === 'dark' ? '#f0f3fe' : '#202d46'),
+      picker('background', 'Page', s.theme === 'dark' ? '#19203a' : '#ffffff'),
+    ) + check('transparent', 'Transparent background')
+  const reset = b('styleReset', 'rotate-ccw', 'Reset style', '', 'lab-link')
+  if (t)
+    return (
+      section(
+        'Table',
+        theme +
+          both(
+            num('startRow', 'Start row · index', 0, 0, t.rows.length - 1, 1),
+            num('rowCount', 'Rows', Math.min(10, t.rows.length) || 1, 1, 60, 1),
+          ) +
+          both(
+            num('startCol', 'Start column · index', 0, 0, t.headers.length - 1, 1),
+            num('colCount', 'Columns', Math.min(6, t.headers.length), 1, 24, 1),
+          ) +
+          help('Row and column indices start at zero. The CSV keeps all values.') +
+          both(
+            select(
+              'stripes',
+              'Dividers',
+              [
+                ['rows', 'Banded rows'],
+                ['columns', 'Banded columns'],
+                ['rules', 'Horizontal rules'],
+                ['none', 'None'],
+              ],
+              'rows',
+            ),
+            select(
+              'heading',
+              'Header',
+              [
+                ['dark', 'Solid'],
+                ['light', 'Pale'],
+                ['plain', 'Rule'],
+              ],
+              'dark',
+            ),
+          ) +
+          picker('accent', 'Accent', swatches[0]) +
+          both(
+            num('rowHeight', 'Row height', 30, 12, 80),
+            select(
+              'align',
+              'Alignment',
+              [
+                ['', 'Automatic'],
+                ['left', 'Left'],
+                ['center', 'Center'],
+                ['right', 'Right'],
+              ],
+              '',
+            ),
+          ) +
+          check('showHeader', 'Show column headings', true) +
+          check('firstBold', 'Bold first column') +
+          check('showRowNumbers', 'Show row numbers'),
+        true,
+      ) +
+      section('Titles and text', labels) +
+      section('Numbers', numbers) +
+      section('Page', appearance) +
+      reset
+    )
+  const heat = p.series[0].shape === 'heat',
+    pie = ['pie', 'donut'].includes(p.series[0].shape)
+  const series = new Map()
+  if (pie) p.series[0].points.forEach((v, i) => series.set(i, p.categories?.[i] || 'Slice ' + (i + 1)))
+  else
+    p.series.forEach((a) => {
+      if (!['link', 'censor'].includes(a.shape) && !series.has(a.paint)) series.set(a.paint, a.name)
+    })
+  function lineStyle(i, name) {
+    const t = s.tones?.[i] || {}
+    const prop = (k, label, type, v, opt = {}) => field('tone.' + i + '.' + k, label, t[k] ?? v, type, opt)
+    const detail = pie
+      ? ''
+      : both(
+          prop('marker', 'Symbol', 'select', s.symbol || 'circle', { choices: ScienceData.markers }),
+          prop('pattern', 'Line', 'select', 'solid', { choices: ['solid', 'dash', 'dot'] }),
+        ) +
+        both(
+          prop('weight', 'Width', 'number', s.weight ?? 2.3, { min: 0.1, max: 10 }),
+          prop('dot', 'Radius', 'number', s.dot ?? 4.1, { min: 0.25, max: 18 }),
+        )
+    return (
+      '<details class="dl-tone" data-fold="tone' +
+      i +
+      '"><summary><i style="background:' +
+      (t.color || swatches[i % swatches.length]) +
+      '"></i><span>' +
+      esc(t.name || name) +
+      '</span>' +
+      ico('chevron-down') +
+      '</summary><div>' +
+      prop('name', 'Label', 'text', name, { maxlength: 100 }) +
+      prop('color', 'Color', 'color', swatches[i % swatches.length]) +
+      detail +
+      prop('hidden', 'Hide this series', 'check', false) +
+      '</div></details>'
+    )
+  }
+  const lines = Array.from(series, ([i, name]) => lineStyle(i, name)).join('')
+  const ratio = select(
+    'ratio',
+    'Shape',
+    [
+      ['landscape', 'Landscape'],
+      ['classic', '4 ∶ 3'],
+      ['square', 'Square'],
+      ['portrait', 'Portrait'],
+      ['wide', 'Wide'],
+      ['strip', 'Strip'],
+    ],
+    'landscape',
+  )
+  const legend = select(
+    'legend',
+    'Legend',
+    pie
+      ? [
+          ['right', 'Right'],
+          ['none', 'None'],
+        ]
+      : [
+          ['auto', 'Automatic'],
+          ['none', 'None'],
+          ['bottom', 'Below'],
+          ['right', 'Right'],
+          ['top', 'Above'],
+          ['inside', 'Inside'],
+        ],
+    pie ? 'right' : 'auto',
+  )
+  const axes = ['x', 'y']
+    .map((k) => {
+      const f = k.toUpperCase(),
+        cats = k === 'x' && p.categories?.length > 0
+      return (
+        '<h4>' +
+        f +
+        ' axis</h4>' +
+        (cats
+          ? ''
+          : select(
+              k + 'Scale',
+              'Scale',
+              [
+                ['linear', 'Linear'],
+                ['log', 'Logarithmic · base 10'],
+                ['log2', 'Logarithmic · base 2'],
+                ['sqrt', 'Square root'],
+              ],
+              'linear',
+            ) +
+            both(num(k + 'Min', 'Minimum', ''), num(k + 'Max', 'Maximum', '')) +
+            both(
+              num(k + 'Ticks', 'Target ticks', k === 'x' ? 6 : 5, 2, 30, 1),
+              num(k + 'Step', 'Tick interval', '', 1e-100, 1e100),
+            ) +
+            check(k + 'Zero', 'Include zero')) +
+        both(check('invert' + f, 'Reverse'), check('hide' + f, 'Hide axis'))
+      )
+    })
+    .join('')
+  const labelsMode = select(
+    'angle',
+    'Label angle',
+    [
+      ['auto', 'Automatic'],
+      ['flat', 'Horizontal'],
+      ['diagonal', 'Angled'],
+      ['vertical', 'Vertical'],
+    ],
+    'auto',
+  )
+  const frame = both(
+    select(
+      'grid',
+      'Grid',
+      [
+        ['none', 'None'],
+        ['major', 'Major'],
+        ['both', 'Both'],
+        ['vertical', 'Vertical'],
+        ['dotted', 'Dotted'],
+      ],
+      s.theme === 'clean' || s.theme === 'classic' ? 'none' : 'major',
+    ),
+    select(
+      'frame',
+      'Axes',
+      [
+        ['left', 'Left & bottom'],
+        ['box', 'Box'],
+        ['origin', 'At zero'],
+        ['none', 'None'],
+      ],
+      'left',
+    ),
+  )
+  const geometry =
+    ratio +
+    both(
+      select(
+        'fill',
+        'Fill',
+        [
+          ['', 'Automatic'],
+          ['solid', 'Solid'],
+          ['tint', 'Tint'],
+          ['outline', 'Outline'],
+        ],
+        '',
+      ),
+      select('symbol', 'Symbol', ScienceData.markers, 'circle'),
+    ) +
+    both(num('weight', 'Line width', 2.3, 0.1, 10), num('dot', 'Point radius', 4.1, 0.25, 18)) +
+    check('hollow', 'Open symbols') +
+    check('horizontal', 'Horizontal orientation', !!p.horizontal)
+  const decorations =
+    both(
+      select(
+        'errors',
+        'Error bars',
+        [
+          ['caps', 'With caps'],
+          ['lines', 'Lines'],
+          ['none', 'None'],
+        ],
+        'caps',
+      ),
+      num('caps', 'Cap size', 6, 0, 24),
+    ) +
+    both(num('barWidth', 'Bar width', 0.66, 0.1, 1, 0.05), num('jitter', 'Jitter', 0.42, 0, 0.9, 0.03)) +
+    num('band', 'Ribbon color strength', 0.18, 0, 1, 0.01) +
+    check('zeroLine', 'Reference line at zero')
+  const annotations =
+    (s.annotations || [])
+      .map(
+        (v, i) =>
+          '<div class="dl-annotation">' +
+          both(
+            field('label.' + i + '.x', 'X', v.x, 'number'),
+            field('label.' + i + '.y', 'Y', v.y, 'number'),
+          ) +
+          field('label.' + i + '.label', 'Text', v.label, 'text') +
+          '<div class="lab-row">' +
+          field('label.' + i + '.arrow', 'Pointer', v.arrow, 'check') +
+          '<div class="spacer"></div>' +
+          b('removeAnnotation:' + i, 'trash-2', '', 'Remove label') +
+          '</div></div>',
+      )
+      .join('') + b('addAnnotation', 'plus', 'Data label', '', 'lab-link')
+  const brackets =
+    (s.comparisons || [])
+      .map((v, i) => {
+        const choose = (k) =>
+          field(
+            'compare.' + i + '.' + k,
+            k === 'a' ? 'First' : 'Second',
+            v[k],
+            p.categories?.length ? 'select' : 'number',
+            { choices: p.categories?.map((q, n) => [n, q]) },
+          )
+        return (
+          '<div class="dl-annotation">' +
+          both(choose('a'), choose('b')) +
+          '<div class="lab-row">' +
+          field('compare.' + i + '.label', 'Label', v.label, 'text') +
+          b('removeCompare:' + i, 'trash-2', '', 'Remove bracket') +
+          '</div></div>'
+        )
+      })
+      .join('') + b('addCompare', 'plus', 'Comparison bracket', '', 'lab-link')
+  if (heat)
+    return (
+      section(
+        'Color scale',
+        select(
+          'heat',
+          'Palette',
+          [
+            ['diverge', 'Blue · white · red'],
+            ['sequential', 'Blues'],
+            ['viridis', 'Viridis'],
+            ['fire', 'Fire'],
+            ['gray', 'Grayscale'],
+          ],
+          'diverge',
+        ) +
+          both(num('heatMin', 'Low value', ''), num('heatMax', 'High value', '')) +
+          both(picker('low', 'Low', '#255fad'), picker('high', 'High', '#c94650')) +
+          check('colorKey', 'Show color scale', true) +
+          check('heatValues', 'Show cell values') +
+          ratio +
+          labelsMode,
+        true,
+      ) +
+      section('Titles and text', labels) +
+      section('Numbers', numbers) +
+      section('Page', appearance) +
+      reset
+    )
+  return (
+    section(
+      'Graph',
+      theme +
+        legend +
+        (pie ? ratio : geometry) +
+        check('values', pie ? 'Show percentages' : 'Show values') +
+        (!pie ? check('labels', 'Show point labels', true) : ''),
+      true,
+    ) +
+    section('Series', lines) +
+    section('Titles and text', labels) +
+    (pie
+      ? ''
+      : section(
+          'Axes and grid',
+          frame +
+            labelsMode +
+            check('minor', 'Minor ticks') +
+            num('axisWidth', 'Axis width', 1.55, 0.1, 7) +
+            axes,
+        ) +
+        section('Bars and intervals', decorations) +
+        section('Labels and comparisons', annotations + brackets)) +
+    section('Numbers', numbers) +
+    section('Page', appearance) +
+    reset
+  )
+}
+
+function methodThumb(key) {
+  // Tiny drawings make the gallery scannable without calculation or a network request.
+  const path = (d, c = '#5870c2', fill = 'none', w = 1.6) =>
+    '<path d="' + d + '" stroke="' + c + '" stroke-width="' + w + '" fill="' + fill + '"/>'
+  const dot = (x, y, c, r = 1.7) => '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + c + '"/>'
+  const a = '#4969bd',
+    z = '#1d9985',
+    r = '#e66d48',
+    k = '#4f5970'
+  const lines = path('M4 3V24H36', '#b6bed0')
+  const bars = Array.from(
+    { length: 3 },
+    (_, i) =>
+      '<rect x="' +
+      (8 + i * 9) +
+      '" y="' +
+      [12, 6, 9][i] +
+      '" width="6" height="' +
+      [11, 17, 14][i] +
+      '" rx="1" fill="' +
+      [a, r, z][i] +
+      '"/>',
+  ).join('')
+  const dots = [
+    [10, 16],
+    [13, 13],
+    [11, 9],
+    [18, 10],
+    [21, 6],
+    [20, 12],
+    [30, 14],
+    [28, 19],
+    [29, 10],
+  ]
+    .map(([x, y], i) => dot(x, y, [a, r, z][Math.floor(i / 3)]))
+    .join('')
+  const types = {
+    xy: path('M6 17L15 10L24 15L33 5', a) + dot(6, 17, a) + dot(15, 10, a) + dot(24, 15, a) + dot(33, 5, a),
+    replicates: path('M6 17L15 10L24 15L33 6M6 12V21M15 5V15M24 10V20M33 2V11'),
+    intervals:
+      path('M6 16L15 7L24 10L33 3V11L24 19L15 15L6 22Z', '#a7c7ed', '#c2d7f0') +
+      path('M6 19L15 11L24 14L33 7'),
+    before_after:
+      path('M10 19L29 10M10 8L29 5M10 12L29 18', '#8a99b6') +
+      dot(10, 19, a) +
+      dot(29, 10, z) +
+      dot(10, 8, a) +
+      dot(29, 5, z) +
+      dot(10, 12, a) +
+      dot(29, 18, z),
+    meanbar: bars + path('M11 8V16M9 8H13M20 3V9M18 3H22M29 5V12M27 5H31', k, undefined, 1.3),
+    bars,
+    dotplot: dots,
+    qq: dots + path('M6 21L34 4', k, undefined, 1),
+    bubble: dot(12, 18, a, 3) + dot(20, 8, z, 4) + dot(29, 16, r, 5),
+    boxplot:
+      path('M12 5V20M26 3V20', k) +
+      path('M8 9H16V16H8ZM8 12H16', a, '#bed2f8') +
+      path('M22 6H30V14H22ZM22 10H30', z, '#ace4d4'),
+    violin:
+      path('M12 4Q13 7 16 11C23 20 2 23 8 12Q11 8 12 4Z', a, '#c7d7f9') +
+      path('M27 21Q26 16 23 11C16 1 36 2 31 12Q28 15 27 21Z', r, '#f3c1b6'),
+    heatmap: Array.from(
+      { length: 12 },
+      (_, i) =>
+        '<rect x="' +
+        (4 + 8 * (i % 4)) +
+        '" y="' +
+        (3 + 7 * Math.floor(i / 4)) +
+        '" width="7" height="6" fill="' +
+        [a, '#94cbd9', z, r, '#bfd0ef'][(i * 7) % 5] +
+        '"/>',
+    ).join(''),
+    pie:
+      '<circle cx="20" cy="13" r="8" fill="none" stroke="' +
+      a +
+      '" stroke-width="6"/>' +
+      path('M20 5A8 8 0 0 1 28 13', z, 'none', 6),
+    volcano:
+      path('M7 4L20 21L33 4', '#abb4c9', 'none', 1) +
+      [
+        [8, 5],
+        [11, 7],
+        [12, 13],
+        [17, 16],
+        [23, 16],
+        [28, 11],
+        [29, 6],
+        [34, 5],
+      ]
+        .map(([x, y], i) => dot(x, y, i < 3 ? a : i < 5 ? k : r))
+        .join(''),
+  }
+  const category = {
+    groups: 'chart-column',
+    paired: 'git-compare',
+    binary: 'binary',
+    xy: 'chart-spline',
+    curve: 'chart-spline',
+    survival: 'chart-no-axes-combined',
+    replicates: 'table-2',
+    multivariate: 'scatter-chart',
+    roc: 'chart-line',
+  }
+  if (!types[key.id]) return ico(category[key.design] || 'calculator')
+  return (
+    '<svg class="mini" viewBox="0 0 40 27" aria-hidden="true">' +
+    (['pie', 'heatmap'].includes(key.id) ? '' : lines) +
+    types[key.id] +
+    '</svg>'
+  )
+}
+
+async function openDataLab({
+  target = null,
+  view = 'split',
+  method,
+  table: initial,
+  origin = '',
+  sheetId = null,
+  pairImage = null,
+} = {}) {
+  if (target?.locked) return toast('Unlock this graph before editing.')
+  const {
+    show,
+    button: b,
+    options,
+    field: f,
+    both,
+    section,
+    help,
+    toggle,
+    unfold,
+    request,
+    catalog,
+    csv,
+  } = LabUI
+  const chart = target?.chart,
+    link = chart?.link
+  const ui = show({
+    name: 'Data & graphs',
+    icon: 'chart-spline',
+    cls: 'dl',
+    toolbar:
+      b('file', 'folder-open', 'Import', 'Import CSV, TSV or Excel') +
+      b('paste', 'clipboard-paste', 'Paste', 'Paste a table') +
+      b('example', 'flask-conical', 'Example', 'Try this method on an example') +
+      '<span class="lab-divider"></span>' +
+      b('undo', 'undo-2', '', 'Undo worksheet edit') +
+      b('redo', 'redo-2', '', 'Redo worksheet edit'),
+    left:
+      '<div class="lab-side-head"><div id="dlModes"></div><label class="lab-search">' +
+      ico('search') +
+      '<input id="dlSearch" type="search" placeholder="Find a graph or analysis…" aria-label="Search graphs and analyses"></label></div><div class="lab-list lab-scroll" id="dlMethods"></div>',
+    center:
+      '<div class="dl-nav"><div id="dlViews"></div><div class="spacer"></div><div id="dlSource" class="lab-row"></div></div>' +
+      '<div id="dlSpace"><div id="dlChart" class="lab-card"><div class="lab-card-head" id="dlPlotBar"></div><div class="dl-visual" id="dlPreview"></div></div>' +
+      '<div id="dlResult" class="lab-card" hidden></div>' +
+      '<div id="dlWorksheet" class="lab-card"><div class="lab-card-head" id="dlSheetBar"></div><div id="dlGridWrap"></div></div></div>',
+    right: '<div class="lab-side-head" id="dlTabs"></div><div class="lab-scroll" id="dlInspector"></div>',
+    bottom:
+      (pairImage
+        ? '<label class="lab-check il-embed"><input type="checkbox" data-bind="pairImage" checked>Pair with image</label>'
+        : '') +
+      b('exportData', 'download', 'CSV', 'Export the worksheet or selected result as CSV') +
+      b('saveOnly', 'save', 'Save data', 'Save worksheets without adding another object', 'border'),
+    accept: target ? 'Update graph' : 'Add graph',
+    extras: '<input id="dlFile" type="file" accept=".csv,.tsv,.txt,.xlsx" hidden>',
+  })
+  const { query: q, all } = ui
+  let sheets = clone(doc.sheets || []),
+    currentId = link?.sheet || sheetId || sheets[0]?.id
+  let key = method || link?.method || 'meanbar',
+    settings = clone(link?.options || {}),
+    style = clone(chart?.style || {})
+  let colIndices = [],
+    meta = null,
+    details = [],
+    side = chart ? 'style' : 'setup',
+    mode = 'plot',
+    search = ''
+  let value = null,
+    result = null,
+    kind = chart?.table ? 'table' : 'plot',
+    ordinal = link?.index || 0,
+    tableIndex = 0,
+    tablePage = 0
+  let runNumber = 0,
+    task = null,
+    timer,
+    changed = false,
+    frozen = false,
+    loadId = 0,
+    publishing = false
+  const undo = [],
+    redo = [],
+    scratch = new Set(),
+    cache = new Map()
+  const source = () => sheets.find((t) => t.id === currentId)
+  const lookup = (id = key) => details.find((m) => m.id === id)
+  const area = (m) =>
+    m.section === 'Make a graph'
+      ? 'plot'
+      : ['Transform data', 'Simulate & plan'].includes(m.section)
+        ? 'prepare'
+        : 'stats'
+  const controlsFor = () => Object.fromEntries(lookup().controls.map((k) => [k, meta.controls[k].default]))
+  const grid = labWorksheet(ui, source, edit)
+  ui.dirty = () => changed
+  const initialId = doc
+  const valid = () => ui.alive() && initialId === doc
+  const noData = () => !source()?.rows?.some((r) => r.some((v) => String(v ?? '').trim()))
+  ui.events.signal.addEventListener('abort', () => {
+    clearTimeout(timer)
+    runNumber++
+    loadId++
+  })
+  ui.message('Opening the scientific workspace…', false, true)
+  ui.wait(true)
+  function actionDisabled(cmd, on) {
+    const node = q('[data-cmd="' + cmd + '"]')
+    if (node) node.disabled = on
+  }
+  function historyButtons() {
+    actionDisabled('undo', !undo.length)
+    actionDisabled('redo', !redo.length)
+  }
+  function remember() {
+    const t = source()
+    if (t) undo.push({ sheet: clone(t), columns: colIndices.slice() })
+    redo.length = 0
+    const limit = t && t.headers.length * t.rows.length > 150000 ? 5 : 40
+    if (undo.length > limit) undo.splice(0, undo.length - limit)
+    historyButtons()
+  }
+  function edit(fn, headers = false, draw = true) {
+    const t = source()
+    if (!t) return
+    if (t.source || t.imageResult)
+      throw Error('This worksheet is linked. Unlink it or duplicate it to edit values independently.')
+    const next = clone(t)
+    fn(next)
+    const clean = ScienceData.sheets([next])[0]
+    remember()
+    clean.revision = t.revision + 1
+    sheets[sheets.indexOf(t)] = clean
+    scratch.delete(t.id)
+    changed = true
+    if (headers) {
+      const ids = colIndices
+        .map((j) => t.headers[j])
+        .map((v, i) => (clean.headers.includes(v) ? clean.headers.indexOf(v) : colIndices[i]))
+        .filter((n, i, arr) => n < clean.headers.length && arr.indexOf(n) === i)
+      colIndices = Worksheets.selectColumns(
+        clean.headers,
+        lookup(),
+        colIndices.length === t.headers.length && lookup().max >= clean.headers.length ? null : ids,
+      )
+      drawInspector()
+    }
+    if (draw) {
+      drawSheetBar()
+      grid.show()
+    }
+    schedule()
+  }
+  function undoEdit(to, from) {
+    if (!from.length) return
+    const entry = from.pop(),
+      old = sheets.find((t) => t.id === entry.sheet.id)
+    if (!old) return
+    to.push({ sheet: clone(old), columns: colIndices.slice() })
+    currentId = old.id
+    sheets[sheets.indexOf(old)] = { ...entry.sheet, revision: old.revision + 1 }
+    colIndices = entry.columns
+    changed = true
+    historyButtons()
+    drawSheetBar()
+    grid.show(true)
+    drawInspector()
+    schedule()
+  }
+  function newName(name) {
+    let label = name || 'Worksheet',
+      n = 1
+    while (sheets.some((t) => t.name === label)) label = name + ' ' + ++n
+    return label
+  }
+  function useSheet(t, { example = false, add = true, edit = true } = {}) {
+    if (add) {
+      const current = source()
+      if (current && scratch.has(current.id) && current.id !== t.id) {
+        sheets = sheets.filter((d) => d !== current)
+        scratch.delete(current.id)
+      }
+      t.name = newName(t.name)
+      sheets.push(t)
+      if (example) scratch.add(t.id)
+    }
+    currentId = t.id
+    if (edit && !example) changed = true
+    if (!lookup()) return
+    const preferred = !add && t.id === link?.sheet ? link.options?.columns : null
+    colIndices = Worksheets.selectColumns(t.headers, lookup(), preferred, t.rows)
+    if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
+    drawSheetBar()
+    grid.show(true)
+    drawInspector()
+    schedule(0)
+  }
+  async function example(custom = false) {
+    const m = lookup(),
+      pending = ++loadId
+    ui.message('Loading example data…', false, true)
+    ui.wait(true)
+    if (!cache.has(key)) cache.set(key, await request('sample', { method: key }, ui.events.signal))
+    if (!ui.alive() || pending !== loadId || m !== lookup()) return
+    const t = Worksheets.asSheet(cache.get(key), m.title, id(), {
+      example: true,
+      origin: 'Synthetic example',
+    })
+    if (custom) {
+      settings = controlsFor()
+      kind = 'plot'
+      ordinal = 0
+      style = {}
+    }
+    useSheet(t, { example: true })
+  }
+  function inputOptions() {
+    const m = lookup()
+    const out = Object.fromEntries(m.controls.map((k) => [k, settings[k] ?? meta.controls[k].default]))
+    out.columns = colIndices.slice()
+    return out
+  }
+  function methods() {
+    q('#dlModes').innerHTML = toggle(
+      'mode:',
+      [
+        ['plot', 'Graphs'],
+        ['stats', 'Analyze'],
+        ['prepare', 'Prepare'],
+      ],
+      search ? '' : mode,
+    )
+    const list = q('#dlMethods')
+    const query = search.trim().toLowerCase().split(/\s+/)
+    const filtered = details.filter((m) => {
+      if (!search) return mode === area(m)
+      return query.every((word) =>
+        [m.title, m.id, m.section, m.design, m.help].join(' ').toLowerCase().includes(word),
+      )
+    })
+    const cats = [...new Set(filtered.map((m) => m.section))]
+    list.innerHTML =
+      cats
+        .map(
+          (cat) =>
+            (cats.length > 1 ? '<div class="lab-group">' + esc(cat) + '</div>' : '') +
+            filtered
+              .filter((m) => m.section === cat)
+              .map(
+                (m) =>
+                  '<button data-cmd="method:' +
+                  esc(m.id) +
+                  '" class="' +
+                  (key === m.id ? 'is-on' : '') +
+                  '" title="' +
+                  esc(m.help) +
+                  '">' +
+                  methodThumb(m) +
+                  '<span>' +
+                  esc(m.title) +
+                  '</span></button>',
+              )
+              .join(''),
+        )
+        .join('') ||
+      '<div class="lab-pad">' + help('No matches. Try “paired”, “curve” or “distribution”.') + '</div>'
+    icons()
+  }
+  async function choose(next) {
+    const m = lookup(next)
+    if (!m) return
+    key = next
+    settings = controlsFor()
+    mode = area(m)
+    ordinal = 0
+    kind = 'plot'
+    tableIndex = tablePage = 0
+    side = 'setup'
+    const keep = [
+      'palette',
+      'theme',
+      'font',
+      'ratio',
+      'ink',
+      'background',
+      'size',
+      'transparent',
+      'fill',
+      'weight',
+      'dot',
+    ]
+    style = Object.fromEntries(Object.entries(style).filter(([k]) => keep.includes(k)))
+    if (view === 'results' || view === 'data') view = 'split'
+    if (innerWidth < 890) ui.root.classList.remove('show-left')
+    methods()
+    if (!source() || scratch.has(currentId)) return example()
+    colIndices = Worksheets.selectColumns(source().headers, m, null, source().rows)
+    if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
+    drawInspector()
+    drawViews()
+    schedule(0)
+  }
+  function drawSheetBar() {
+    const t = source()
+    if (!t) return
+    q('#dlSheetBar').innerHTML =
+      ico('sheet') +
+      '<input type="text" data-bind="sheetName" value="' +
+      esc(t.name) +
+      '" maxlength="120" aria-label="Worksheet name">' +
+      (t.example
+        ? '<span class="lab-tag" title="This worksheet contains illustrative values.">Example data</span>'
+        : '') +
+      (t.source || t.imageResult
+        ? b(
+            'unlink',
+            'link',
+            t.imageResult ? 'Image Lab' : 'Calculated',
+            'Review the link or edit independently',
+            'lab-link',
+          )
+        : '') +
+      '<div class="spacer"></div>' +
+      b('duplicateSheet', 'copy', '', 'Duplicate worksheet') +
+      b('copyData', 'clipboard-copy', '', 'Copy full worksheet') +
+      b('deleteSheet', 'trash-2', '', 'Delete worksheet')
+    if (pairImage) q('[data-bind=pairImage]').parentElement.hidden = t.id !== sheetId
+    q('#dlSource').innerHTML =
+      '<select data-bind="sheetSelect" aria-label="Current worksheet">' +
+      options(
+        sheets.map((s) => [s.id, s.name]),
+        t.id,
+      ) +
+      '</select>' +
+      b('blank', 'plus', '', 'New worksheet', 'border')
+    historyButtons()
+    icons()
+  }
+  function drawViews() {
+    q('#dlViews').innerHTML = toggle(
+      'view:',
+      [
+        ['split', 'Split', 'columns-2'],
+        ['data', 'Data', 'table-2'],
+        ['graph', kind === 'table' ? 'Table' : 'Graph', 'chart-no-axes-combined'],
+        ['results', 'Results', 'list-checks'],
+      ],
+      view,
+    )
+    q('#dlSpace').dataset.view = view
+    q('#dlChart').hidden = !['graph', 'split'].includes(view)
+    q('#dlWorksheet').hidden = !['data', 'split'].includes(view)
+    q('#dlResult').hidden = view !== 'results'
+    if (view === 'results') drawResults()
+    icons()
+  }
+  function drawResults() {
+    if (!result?.tables?.length) {
+      q('#dlResult').innerHTML =
+        '<div class="lab-placeholder">' +
+        ico('table') +
+        '<h3>No numerical tables</h3>' +
+        help('Choose an analysis to view result tables, or return to the data and graph.') +
+        b('view:split', 'arrow-left', 'Back to workspace') +
+        '</div>'
+      return
+    }
+    const idx = (tableIndex = Math.min(result.tables.length - 1, tableIndex))
+    const t = result.tables[idx]
+    const start = tablePage * 200
+    q('#dlResult').innerHTML =
+      '<div class="lab-card-head">' +
+      ico('table-2') +
+      '<select data-bind="result" aria-label="Result table">' +
+      options(
+        result.tables.map((v, i) => [i, v.name]),
+        idx,
+      ) +
+      '</select><div class="spacer"></div>' +
+      b('copyResult', 'clipboard-copy', '', 'Copy result') +
+      b(
+        'useResult',
+        'table-properties',
+        'Use as data',
+        'Create a linked worksheet from all result rows',
+        'border',
+      ) +
+      b('placeResult', 'plus', 'Format table', 'Format this table to add to your figure', 'lab-link') +
+      '</div>' +
+      '<div class="lab-scroll">' +
+      LabUI.resultTable(t, start, 200) +
+      '</div>' +
+      '<div class="lab-row dl-pages"><span class="lab-quiet">' +
+      (start + 1) +
+      '–' +
+      Math.min(start + 200, t.rows.length) +
+      ' of ' +
+      t.rows.length +
+      ' rows</span><div class="spacer"></div>' +
+      b('prevResult', 'chevron-left', '', 'Previous results', '', tablePage === 0 ? 'disabled' : '') +
+      b(
+        'nextResult',
+        'chevron-right',
+        '',
+        'Next results',
+        '',
+        t.rows.length <= start + 200 ? 'disabled' : '',
+      ) +
+      '</div>' +
+      (result.notes.length
+        ? '<div class="dl-notes"><h4>Method notes</h4>' + result.notes.map(help).join('') + '</div>'
+        : '')
+    icons()
+  }
+  function controls() {
+    const m = lookup(),
+      t = source()
+    if (!m || !t) return ''
+    const rules = {
+      adjust: () =>
+        !m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc),
+      precision: () => settings.transform === 'round',
+      factor: () => ['linear', 'power', 'reciprocalX'].includes(settings.transform),
+      offset: () => ['linear', 'reciprocalX'].includes(settings.transform),
+      span: () => settings.smoother === 'lowess',
+      seed: () => !m.controls.includes('posthoc') || settings.posthoc === 'dunnett',
+      window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
+      order: () => settings.operation === 'savgol',
+      start: () => settings.reshape === 'prune',
+      stop: () => settings.reshape === 'prune',
+      every: () => settings.reshape === 'prune',
+      groups: () => key !== 'power' || settings.powerTest === 'anova',
+      absolute: () => colIndices.length === 3,
+    }
+    const inputRows = t.headers
+      .map((v, j) => [j, v])
+      .sort(
+        ([i], [j]) =>
+          (colIndices.includes(i) ? colIndices.indexOf(i) : 1000 + i) -
+          (colIndices.includes(j) ? colIndices.indexOf(j) : 1000 + j),
+      )
+    const inputs =
+      '<div class="dl-columns">' +
+      inputRows
+        .map(([i, h]) => {
+          const idx = colIndices.indexOf(i)
+          return (
+            '<div class="lab-row"><label class="lab-check"><input type="checkbox" data-bind="col.' +
+            i +
+            '" ' +
+            (idx >= 0 ? 'checked' : '') +
+            '><span title="' +
+            esc(h) +
+            '">' +
+            esc(h) +
+            '</span></label>' +
+            (idx >= 0
+              ? '<span class="lab-quiet">' +
+                (idx + 1) +
+                '</span>' +
+                b('upCol:' + i, 'chevron-up', '', 'Move ' + h + ' earlier', '', idx ? '' : 'disabled') +
+                b(
+                  'downCol:' + i,
+                  'chevron-down',
+                  '',
+                  'Move ' + h + ' later',
+                  '',
+                  idx === colIndices.length - 1 ? 'disabled' : '',
+                )
+              : '') +
+            '</div>'
+          )
+        })
+        .join('') +
+      '</div><div class="lab-row">' +
+      b('resetColumns', 'rotate-ccw', 'Default') +
+      b('clearColumns', 'x', 'Clear') +
+      '</div>'
+    const fields = m.controls
+      .map((k) => {
+        if (rules[k] && !rules[k]()) return ''
+        const ctl = meta.controls[k],
+          v = settings[k] ?? ctl.default
+        if (ctl.type === 'check') return f('option.' + k, ctl.label, v, 'check')
+        if (ctl.type === 'number') {
+          if (k === 'confidence')
+            return f('option.confidence', 'Confidence level', +(100 * v).toPrecision(8), 'number', {
+              min: 50,
+              max: 99.999,
+              unit: '%',
+            })
+          return f('option.' + k, ctl.label, v, 'number', ctl)
+        }
+        if (ctl.type === 'vector')
+          return f('option.' + k, ctl.label, Array.isArray(v) ? v.join(', ') : v, 'text', {
+            placeholder: 'Automatic · comma-separated',
+          })
+        const choices = m.choices?.[k] ? ctl.choices.filter(([c]) => m.choices[k].includes(c)) : ctl.choices
+        const extra =
+          k === 'equation'
+            ? '<div class="lab-hint">' +
+              esc(meta.equations[v]) +
+              '<br>' +
+              esc(meta.parameterOrder[v]) +
+              '</div>'
+            : ''
+        return f('option.' + k, ctl.label, v, 'select', { choices }) + extra
+      })
+      .join('')
+    const columns = section(
+      'Input columns · ' + colIndices.length,
+      inputs,
+      t.headers.length !== colIndices.length,
+      'columns',
+    )
+    const notes = result?.notes?.length ? section('Method notes', result.notes.map(help).join('')) : ''
+    return (
+      '<div class="lab-calculation"><h3>' +
+      esc(m.title) +
+      '</h3>' +
+      help(m.help) +
+      '</div>' +
+      columns +
+      (fields ? section('Settings', fields, true, 'controls') : '') +
+      '<div class="lab-pad"><div class="lab-row">' +
+      b('run', 'play', 'Run again', '', 'border') +
+      b('defaults', 'rotate-ccw', 'Reset') +
+      '</div></div>' +
+      notes
+    )
+  }
+  function drawInspector() {
+    q('#dlTabs').innerHTML = toggle(
+      'side:',
+      [
+        ['setup', 'Setup', 'sliders-horizontal'],
+        ['style', 'Style', 'palette'],
+      ],
+      side,
+    )
+    const body =
+      side === 'style'
+        ? value
+          ? plotAppearance(value)
+          : '<div class="lab-pad">' + help('Choose a valid dataset to style the graph.') + '</div>'
+        : controls()
+    unfold(q('#dlInspector'), body)
+    if (frozen) actionDisabled('side:setup', true)
+    icons()
+  }
+  function drawOutputBar() {
+    if (!result) return
+    const choices = [
+      ...result.plots.map((v, i) => ['plot:' + i, v.title || 'Graph ' + (i + 1)]),
+      ...result.tables.map((v, i) => ['table:' + i, 'Table · ' + v.name]),
+    ]
+    q('#dlPlotBar').innerHTML =
+      ico(kind === 'table' ? 'table-2' : 'chart-no-axes-combined') +
+      '<select aria-label="Preview output" data-bind="output">' +
+      options(choices, kind + ':' + ordinal) +
+      '</select><div class="spacer"></div>' +
+      b('style', 'palette', 'Style', 'Change appearance', side === 'style' ? 'is-on' : '') +
+      b('svg', 'download', '', 'Download graph or table as SVG') +
+      b(
+        view === 'graph' ? 'view:split' : 'view:graph',
+        view === 'graph' ? 'minimize-2' : 'maximize-2',
+        '',
+        'Toggle full preview',
+      )
+    icons()
+  }
+  function preview(focusStyle = false) {
+    if (!ui.alive()) return
+    try {
+      if (frozen) value = ScienceData.chart({ ...chart, style })
+      else {
+        if (!result) return
+        value = ScienceData.linked(source(), result, ordinal, kind, inputOptions(), style)
+      }
+      q('#dlPreview').innerHTML = ScientificDrawing.svg(value)
+      ui.acceptEl.querySelector('span').textContent =
+        (target ? 'Update ' : 'Add ') + (kind === 'table' ? 'table' : 'graph')
+      const linked = doc.things.filter((o) => o.chart?.link?.sheet === currentId).length
+      let info = frozen
+        ? 'Saved result · Style only'
+        : result.rows +
+          ' rows · ' +
+          result.columns.length +
+          (result.columns.length === 1 ? ' column' : ' columns') +
+          (linked ? ' · ' + linked + ' linked object' + (linked === 1 ? '' : 's') : '')
+      if (kind === 'table') {
+        const t = value.table
+        if (t.rows.length > (style.rowCount || 10) || t.headers.length > (style.colCount || 6))
+          info = 'Table preview shows a subset. Choose rows and columns in Style.'
+      }
+      ui.message(info)
+      ui.wait(false)
+    } catch (error) {
+      value = null
+      ui.wait(true)
+      q('#dlPreview').innerHTML =
+        '<div class="lab-placeholder">' +
+        ico('triangle-alert') +
+        '<h3>Check the graph settings</h3>' +
+        help(error.message) +
+        b('styleReset', 'rotate-ccw', 'Reset style') +
+        '</div>'
+      ui.check(error)
+    }
+    if (focusStyle) drawInspector()
+  }
+
+  function schedule(delay = 320) {
+    const stamp = ++runNumber
+    clearTimeout(timer)
+    if (frozen) return
+    ui.wait(true)
+    value = null
+    ui.message('Updating results…', false, true)
+    q('#dlPreview').classList.add('is-pending')
+    function compute() {
+      task = calculate(stamp).finally(() => {
+        if (stamp === runNumber) task = null
+      })
+      return task
+    }
+    if (!delay) return compute()
+    timer = setTimeout(compute, delay)
+  }
+  async function calculate(stamp) {
+    if (!ui.alive() || stamp !== runNumber) return
+    const t = source()
+    try {
+      const data = Worksheets.contents(t)
+      const independent = ['simulate', 'power', 'simulate_counts'].includes(key)
+      if (!data.rows.length && independent) data.rows = [data.headers.map(() => null)]
+      if (!data.rows.length) throw Error('Enter observations below, paste a table or try the example.')
+      const answer = await request(
+        'analyze',
+        { method: key, table: data, options: inputOptions() },
+        ui.events.signal,
+      )
+      if (!valid() || stamp !== runNumber) return
+      result = answer
+      if (!result.plots.length) kind = 'table'
+      if (!result.tables.length) kind = 'plot'
+      if ((kind === 'table' && !result.tables[ordinal]) || (kind === 'plot' && !result.plots[ordinal]))
+        ordinal = 0
+      tableIndex = Math.max(0, Math.min(tableIndex, result.tables.length - 1))
+      tablePage = 0
+      preview()
+      drawOutputBar()
+      drawViews()
+      if (!q('#dlInspector').contains(document.activeElement) || side === 'style') drawInspector()
+      const warning = result.notes.find((t) =>
+        /incomplete|omitted|missing observations|unstable|small samples|may be unreliable|failed|did not converge|invalid|singular|ignored/i.test(
+          t,
+        ),
+      )
+      if (warning && value) ui.message(warning)
+    } catch (error) {
+      if (!ui.alive() || stamp !== runNumber) return
+      value = null
+      result = null
+      q('#dlPlotBar').innerHTML = '<h4>' + esc(lookup()?.title || 'Data') + '</h4>'
+      q('#dlPreview').innerHTML =
+        '<div class="lab-placeholder">' +
+        ico('table-properties') +
+        '<h3>' +
+        (noData() ? 'Start with data' : 'Check the input') +
+        '</h3>' +
+        help(error.message) +
+        '<div class="lab-row lab-wrap">' +
+        b('paste', 'clipboard-paste', 'Paste') +
+        b('side:setup', 'sliders-horizontal', 'Setup') +
+        b('example', 'flask-conical', 'Try example', '', 'border') +
+        '</div></div>'
+      ui.wait(true)
+      drawViews()
+      ui.check(error)
+    } finally {
+      if (ui.alive() && stamp === runNumber) q('#dlPreview').classList.remove('is-pending')
+    }
+  }
+  function showOutput(k, i) {
+    kind = k
+    ordinal = i
+    style = Object.fromEntries(
+      Object.entries(style).filter(([k]) =>
+        ['ink', 'background', 'palette', 'theme', 'font', 'transparent', 'ratio', 'size'].includes(k),
+      ),
+    )
+    preview(true)
+    drawOutputBar()
+    drawViews()
+  }
+  function importText(text) {
+    const grid = Worksheets.parse(text)
+    ui.overlay(
+      'Paste data',
+      help('Paste a table from a spreadsheet, or use comma, semicolon or tab separators.') +
+        '<textarea id="dlPaste" spellcheck="false" aria-label="Pasted table">' +
+        esc(text) +
+        '</textarea>' +
+        f('hasHeader', 'First row contains headings', Worksheets.hasLabels(grid), 'check') +
+        f('pasteTarget', 'Destination', 'new', 'select', {
+          choices: [
+            ['new', 'New worksheet'],
+            ['replace', 'Replace current data'],
+            ['at', 'At selected cell'],
+          ],
+        }),
+      'Use data',
+      (layer) => pasteBlock(layer.querySelector('#dlPaste').value, layer),
+      'clipboard-paste',
+    )
+  }
+  function pasteBlock(text, layer) {
+    const gridData = Worksheets.parse(text)
+    const header = layer.querySelector('[data-bind=hasHeader]').checked
+    const destination = layer.querySelector('[data-bind=pasteTarget]').value
+    if (destination === 'new')
+      useSheet(Worksheets.asSheet(Worksheets.fromGrid(gridData, header), 'Pasted data', id()))
+    else if (destination === 'replace') grid.paste(gridData, true, header)
+    else grid.paste(gridData.slice(header ? 1 : 0))
+    if (view === 'results' || view === 'graph') view = 'split'
+    drawViews()
+  }
+  function pasteDialog() {
+    ui.overlay(
+      'Paste data',
+      help('Copy cells from Excel or another spreadsheet. Blanks stay empty.') +
+        '<textarea id="dlPaste" spellcheck="false" aria-label="Pasted table" placeholder="Control&#9;Group B&#10;5.1&#9;6.4&#10;4.8&#9;7.2"></textarea>' +
+        f('hasHeader', 'First row contains headings', true, 'check') +
+        f('pasteTarget', 'Destination', 'new', 'select', {
+          choices: [
+            ['new', 'New worksheet'],
+            ['replace', 'Replace current data'],
+            ['at', 'At selected cell'],
+          ],
+        }),
+      'Use data',
+      (layer) => pasteBlock(layer.querySelector('#dlPaste').value, layer),
+      'clipboard-paste',
+    )
+    q('#dlPaste').oninput = (e) => {
+      try {
+        q('[data-bind=hasHeader]').checked = Worksheets.hasLabels(Worksheets.parse(e.target.value))
+      } catch {}
+    }
+  }
+  async function readData(file) {
+    if (!file) return
+    if (file.size > 35 * 1024 * 1024)
+      throw Error('Use an Excel file under 35 MiB, or export the sheet as CSV.')
+    const name = file.name.replace(/\.[^.]+$/, '')
+    ui.message('Reading ' + file.name + '…', false, true)
+    if (/\.xlsx$/i.test(file.name)) {
+      const bytes = await LabUI.fileBytes(file)
+      const get = (sheet) => request('import', { format: 'xlsx', bytes, sheet }, ui.events.signal)
+      const initial = await get(0)
+      if (!ui.alive()) return
+      if (initial.sheets.length > 1) {
+        ui.message('Choose a sheet.')
+        ui.overlay(
+          'Import workbook',
+          f('xlsx', 'Worksheet', 0, 'select', { choices: initial.sheets.map((v, i) => [i, v]) }) +
+            help('The first row contains the column headings. Formula cells use their saved values.'),
+          'Import',
+          async (layer) => {
+            const index = +layer.querySelector('select').value
+            const t = index ? (await get(index)).table : initial.table
+            if (ui.alive())
+              useSheet(Worksheets.asSheet(t, initial.sheets[index], id(), { origin: file.name }))
+          },
+          'folder-open',
+        )
+        return
+      }
+      useSheet(Worksheets.asSheet(initial.table, name, id(), { origin: file.name }))
+    } else {
+      const text = await file.text()
+      const grid = Worksheets.parse(text, /\.tsv$/i.test(file.name) ? '\t' : null)
+      if (!ui.alive()) return
+      if (!Worksheets.hasLabels(grid)) return importText(text)
+      useSheet(Worksheets.asSheet(Worksheets.fromGrid(grid), name, id(), { origin: file.name }))
+    }
+    if (view === 'results') view = 'split'
+    drawViews()
+  }
+  async function commit(only = false) {
+    if (publishing) return
+    if (!valid()) throw Error('This project has changed. Close this window and reopen the graph.')
+    if (!only && !value) throw Error('Wait for a valid result before placing it.')
+    publishing = true
+    const revision = runNumber
+    ui.wait(true)
+    actionDisabled('saveOnly', true)
+    ui.message('Checking linked results…', false, true)
+    try {
+      let next = { ...doc, sheets }
+      const selected = []
+      if (!frozen) {
+        const refreshed = await Worksheets.refresh(
+          next,
+          (payload) => request('analyze', payload, ui.events.signal),
+          { skip: target && !only ? [target.id] : [] },
+        )
+        if (!valid() || revision !== runNumber)
+          throw Error('The worksheet changed. Check the preview and try again.')
+        next = refreshed.doc
+      }
+      if (!only) {
+        let final = value
+        if (!frozen) {
+          const upstream = next.sheets.find((t) => t.id === currentId)
+          if (upstream.revision !== value.link.revision) {
+            const r = await request(
+              'analyze',
+              { method: key, table: Worksheets.contents(upstream), options: inputOptions() },
+              ui.events.signal,
+            )
+            final = ScienceData.linked(upstream, r, ordinal, kind, inputOptions(), style)
+          }
+        }
+        const [cw, ch] = ScienceData.sizes(final)
+        if (target) {
+          const [oldW, oldH] = ScienceData.sizes(target.chart)
+          const resize = oldW * ch !== oldH * cw
+          next.things = next.things.map((o) =>
+            o.id === target.id ? { ...o, chart: final, ...(resize ? { h: (o.w * ch) / cw } : {}) } : o,
+          )
+          selected.push(target.id)
+        } else {
+          const obj = item('chart', ...LabUI.fitItem(cw, ch), { chart: final })
+          next.things = [...next.things, obj]
+          selected.push(obj.id)
+          if (pairImage && currentId === sheetId && q('[data-bind=pairImage]')?.checked)
+            next = ScienceData.pairedPanels(next, pairImage, obj.id)
+        }
+      }
+      if (!valid() || revision !== runNumber) throw Error('Check the current preview and try again.')
+      LabUI.accept(next, only ? sel : selected)
+      if (only) toast('Worksheets saved with the figure.')
+    } finally {
+      publishing = false
+      if (ui.alive()) {
+        ui.wait(!value)
+        actionDisabled('saveOnly', false)
+      }
+    }
+  }
+  function setStyle(bind, el) {
+    const [where, a, k] = bind.split('.')
+    let v =
+      el.type === 'checkbox'
+        ? el.checked
+        : el.type === 'number'
+          ? el.value === ''
+            ? undefined
+            : +el.value
+          : el.value
+    if (where === 'style') {
+      if (v == null || (v === '' && el.type !== 'text')) delete style[a]
+      else style[a] = v
+      if (a === 'theme' && v === 'mono') style.palette = 'slate'
+      else if (a === 'theme' && style.palette === 'slate') delete style.palette
+      if (a === 'palette') {
+        delete style.accent
+      }
+    } else {
+      const slot = where === 'tone' ? 'tones' : where === 'compare' ? 'comparisons' : 'annotations'
+      const entries = (style[slot] ??= [])
+      while (entries.length <= +a) entries.push({})
+      entries[a] ??= {}
+      if (v == null) delete entries[a][k]
+      else entries[a][k] = k === 'a' || k === 'b' ? Number(v) : v
+    }
+    changed = true
+    preview()
+  }
+  ui.field = (bind, el, event) => {
+    const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value
+    if (/^(style|tone|label|compare)\./.test(bind)) {
+      if (el.type === 'number' && !el.validity.valid) return
+      if (event === 'input') setStyle(bind, el)
+      if (event === 'change') {
+        setStyle(bind, el)
+        if (value && (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'color'))
+          drawInspector()
+      }
+      return
+    }
+    if (event !== 'change') return
+    if (bind === 'sheetName') {
+      source().name = v.trim().slice(0, 120) || 'Worksheet'
+      drawSheetBar()
+      changed = true
+    } else if (bind === 'sheetSelect') {
+      const t = sheets.find((t) => t.id === v)
+      if (t) useSheet(t, { add: false, edit: false })
+    } else if (bind === 'result') {
+      tableIndex = +v
+      tablePage = 0
+      drawResults()
+    } else if (bind === 'output') {
+      const [k, i] = v.split(':')
+      showOutput(k, +i)
+    } else if (bind.startsWith('option.')) {
+      const k = bind.slice(7)
+      if (el.type === 'number' && (!el.value || !el.validity.valid)) {
+        el.reportValidity()
+        el.value = k === 'confidence' ? settings[k] * 100 : settings[k]
+        return
+      }
+      settings[k] = k === 'confidence' ? v / 100 : v
+      if (k === 'equation') for (const x of ['initial', 'lower', 'upper', 'parameters']) delete settings[x]
+      changed = true
+      if (el.tagName === 'SELECT' || el.type === 'checkbox') drawInspector()
+      schedule()
+    } else if (bind.startsWith('col.')) {
+      const i = +bind.slice(4)
+      if (v && colIndices.length >= lookup().max) {
+        if (lookup().max === 1) colIndices = []
+        else {
+          el.checked = false
+          throw Error('Deselect a column first. Use up to ' + lookup().max + ' inputs.')
+        }
+      }
+      colIndices = v ? [...colIndices, i] : colIndices.filter((j) => j !== i)
+      drawInspector()
+      schedule()
+    }
+  }
+  ui.keys = (e) => {
+    if (
+      (e.metaKey || e.ctrlKey) &&
+      e.key.toLowerCase() === 'z' &&
+      (!e.target.matches('input,textarea') ||
+        (e.target.dataset.rc && e.target.value === e.target.dataset.old))
+    ) {
+      e.preventDefault()
+      ui.action(e.shiftKey ? 'redo' : 'undo')
+    }
+  }
+  ui.copy = grid.copy
+  ui.paste = (e) => {
+    const text = e.clipboardData?.getData('text/plain')
+    if (!text) return
+    if (e.target.dataset.rc && !/[\n\t]/.test(text)) return
+    if (e.target.matches('input,textarea') && !e.target.dataset.rc) return
+    e.preventDefault()
+    ui.event(() => {
+      const fragment = Worksheets.parse(text)
+      if (e.target.dataset.rc && !Worksheets.hasLabels(fragment)) grid.paste(fragment)
+      else importText(text)
+    })
+  }
+  ui.files = (files) => readData(files[0])
+  q('#dlFile').onchange = (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    ui.event(readData, file)
+  }
+  q('#dlSearch').oninput = (e) => {
+    search = e.target.value
+    methods()
+  }
+  ui.action = async (cmd) => {
+    const [action, arg] = cmd.split(':')
+    if (action === 'accept' || action === 'saveOnly') return commit(action === 'saveOnly')
+    if (action === 'styleReset') {
+      style = {}
+      preview(true)
+      return
+    }
+    if (action === 'svg')
+      return download(ScientificDrawing.svg(value), 'image/svg+xml', 'svg', value.title || doc.name)
+    if (action === 'style' || action === 'side') {
+      side = arg || 'style'
+      drawInspector()
+      drawOutputBar()
+      if (innerWidth < 890) ui.root.classList.add('show-right')
+      return
+    }
+    if (frozen) return
+    if (action === 'view') {
+      view = arg
+      drawViews()
+      drawOutputBar()
+      return
+    }
+    if (action === 'mode') {
+      search = q('#dlSearch').value = ''
+      mode = arg
+      methods()
+      q('#dlMethods').scrollTop = 0
+      return
+    }
+    if (action === 'method') return choose(arg)
+    if (action === 'undo') return undoEdit(redo, undo)
+    if (action === 'redo') return undoEdit(undo, redo)
+    if (action === 'example') return example(true)
+    if (action === 'file') {
+      q('#dlFile').click()
+      return
+    }
+    if (action === 'paste') return pasteDialog()
+    if (action === 'blank') {
+      view = 'split'
+      drawViews()
+      return useSheet(Worksheets.asSheet(Worksheets.empty(), 'Worksheet', id()))
+    }
+    if (action === 'unlink') {
+      const t = source(),
+        ref = t.imageResult
+      const linked = ref
+        ? doc.things.find((o) => o.id === ref.image && o.imageLab)
+        : sheets.find((v) => v.id === t.source?.sheet)
+      const name = ref ? linked?.iconName : linked?.name
+      return ui.overlay(
+        'Worksheet source',
+        help(
+          (ref ? 'Image Lab' : 'Worksheet') +
+            ' · ' +
+            (name || 'Source unavailable') +
+            (ref?.unit ? ' · ' + ref.unit : ''),
+        ) +
+          help(
+            'Unlink to edit these values independently. Graphs using this worksheet will stay linked to it.',
+          ),
+        'Unlink',
+        () => {
+          remember()
+          delete t.source
+          delete t.imageResult
+          changed = true
+          drawSheetBar()
+          grid.show()
+          historyButtons()
+        },
+        'unlink',
+      )
+    }
+    if (action === 'duplicateSheet')
+      return useSheet(
+        Worksheets.asSheet(source(), source().name + ' copy', id(), { origin: 'Copy of ' + source().name }),
+      )
+    if (action === 'deleteSheet') {
+      const t = source()
+      if (
+        doc.things.some((o) => o.chart?.link?.sheet === t.id) ||
+        sheets.some((v) => v.source?.sheet === t.id)
+      )
+        throw Error('This worksheet is used by a graph or calculation. Remove the dependent results first.')
+      return ui.overlay(
+        'Delete worksheet?',
+        help('Remove “' + t.name + '” from this workbook. The figure stays unchanged until you save.'),
+        'Remove',
+        () => {
+          sheets = sheets.filter((d) => d !== t)
+          if (sheets.length) useSheet(sheets[0], { add: false })
+          else useSheet(Worksheets.asSheet(Worksheets.empty(), 'Worksheet', id()))
+        },
+        'trash-2',
+      )
+    }
+    if (action === 'run') return schedule(0)
+    if (action === 'defaults') {
+      settings = controlsFor()
+      drawInspector()
+      schedule(0)
+      return
+    }
+    if (action === 'upCol' || action === 'downCol') {
+      const at = colIndices.indexOf(+arg)
+      colIndices.splice(at, 1)
+      colIndices.splice(at + (action === 'upCol' ? -1 : 1), 0, +arg)
+      drawInspector()
+      schedule()
+      return
+    }
+    if (action === 'resetColumns' || action === 'clearColumns') {
+      colIndices = action === 'resetColumns' ? Worksheets.selectColumns(source().headers, lookup()) : []
+      drawInspector()
+      schedule()
+      return
+    }
+    if (action === 'prevResult' || action === 'nextResult') {
+      tablePage += action === 'nextResult' ? 1 : -1
+      drawResults()
+      return
+    }
+    if (action === 'placeResult') {
+      view = 'graph'
+      side = 'style'
+      return showOutput('table', tableIndex)
+    }
+    if (action === 'useResult') {
+      const parent = source()
+      const sheet = Worksheets.fromResult(result, tableIndex, parent, inputOptions(), id())
+      scratch.delete(parent.id)
+      view = 'data'
+      drawViews()
+      key = 'describe'
+      mode = 'stats'
+      settings = controlsFor()
+      style = {}
+      side = 'setup'
+      methods()
+      useSheet(sheet)
+      return
+    }
+    if (action === 'copyData' || action === 'copyResult') {
+      const t = action === 'copyResult' ? result.tables[tableIndex] : source()
+      await navigator.clipboard.writeText(Worksheets.delimited([t.headers, ...t.rows], '\t', true))
+      ui.message('Table copied.')
+      return
+    }
+    if (action === 'exportData') {
+      const t =
+        (view === 'results' && result?.tables[tableIndex]) ||
+        (value?.table && view === 'graph' && value.table) ||
+        source()
+      csv(t)
+      return
+    }
+    if (action === 'addAnnotation' || action === 'addCompare') {
+      const list = value?.plot?.series.flatMap((a) => a.points) || []
+      if (action === 'addCompare') {
+        const groups = [...new Set(list.map((v) => v[0]))]
+        if (groups.length < 2) throw Error('Select a graph with at least two X positions.')
+        const cols = result.tables.find((t) => t.headers.some((h) => /^(adjusted )?p$/i.test(h)))
+        const index = cols?.headers.findIndex((h) => /^(adjusted )?p$/i.test(h))
+        const pv =
+          cols && ['welch', 'student', 'paired', 'wilcoxon', 'mann_whitney'].includes(key)
+            ? cols.rows[0][index]
+            : null
+        ;(style.comparisons ??= []).push({
+          a: groups[0],
+          b: groups[1],
+          label:
+            typeof pv === 'number' ? 'p = ' + ScientificDrawing.format(pv, { digits: 3 }) : 'Comparison',
+        })
+      } else {
+        const p = list[Math.floor(list.length / 2)] || [0, 0]
+        ;(style.annotations ??= []).push({ x: p[0], y: p[1], label: 'Label', arrow: true })
+      }
+      changed = true
+      preview(true)
+      return
+    }
+    if (action === 'removeCompare' || action === 'removeAnnotation') {
+      style[action === 'removeCompare' ? 'comparisons' : 'annotations'].splice(+arg, 1)
+      changed = true
+      preview(true)
+      return
+    }
+    grid.action(cmd)
+  }
+  try {
+    if (chart && !link)
+      throw Error(
+        chart.imageResult
+          ? 'Live Image Lab result · Edit the image to update values.'
+          : 'Saved result · Style only',
+      )
+    meta = await catalog('catalog')
+    if (!valid()) return
+    details = meta.methods
+    if (!lookup()) throw Error('The saved analysis is unavailable in this version.')
+    if (link && !source()) throw Error('The source sheet was not included with this result.')
+    mode = area(lookup())
+    settings = { ...controlsFor(), ...settings }
+    methods()
+    q('#dlMethods .is-on')?.scrollIntoView({ block: 'nearest' })
+    drawViews()
+    if (initial) useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), { origin }))
+    else if (source()) useSheet(source(), { add: false, edit: false })
+    else await example()
+    if (valid() && view === 'graph') drawViews()
+  } catch (error) {
+    if (!ui.alive()) return
+    if (chart) {
+      frozen = true
+      side = 'style'
+      view = 'graph'
+      ui.root.classList.add('hide-left')
+      q('#labToolbar').innerHTML = '<span class="lab-quiet">Saved result</span>'
+      q('#dlSource').innerHTML = ''
+      drawViews()
+      q('#dlViews').innerHTML = help(error.message)
+      q('#dlPlotBar').innerHTML = b('svg', 'download', 'Save SVG')
+      q('#labBottom').innerHTML = ''
+      preview(true)
+    } else {
+      ui.check(error)
+      q('#labCenter').innerHTML =
+        '<div class="lab-placeholder">' +
+        ico('monitor') +
+        '<h3>Data & graphs</h3>' +
+        help(error.message) +
+        b('close', 'arrow-left', 'Back to figure', '', 'border') +
+        '</div>'
+      q('#labToolbar').innerHTML = ''
+      q('#labBottom').innerHTML = ''
+      q('#labLeft').innerHTML = ''
+      q('#labRight').innerHTML = ''
+    }
+  }
+}

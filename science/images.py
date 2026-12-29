@@ -39,13 +39,16 @@ SAFE_FIELDS = {
     "scope",
     "image",
     "roi",
+    "regionIndex",
     "rois",
     "display",
     "position",
     "calibration",
     "enabled",
     "name",
+    "seed",
 }
+SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
 WORK = None
 
 
@@ -69,6 +72,23 @@ def runtime():
             "Image Lab requires the Lumen engine. Install the science edition or set CELLFOLIO_LUMEN to the parent of the lumen package."
         ) from None
     require(not lumen.core.ops.PLUGIN_OPS, "Additional plugins cannot run in Image Lab.")
+    # Pillow's built-in bitmap alphabet misses µ, Greek letters and superscripts.
+    # Route Lumen's scale and time labels to the bundled scientific font. This
+    # affects only this private worker, never a user's running Lumen application.
+    from importlib.util import find_spec
+    from PIL import ImageFont
+    from lumen.core import overlay_render
+
+    spec = find_spec("matplotlib")
+    require(spec and spec.origin, "The image engine needs the Matplotlib fonts.")
+    path = Path(spec.origin).parent / "mpl-data/fonts/ttf/DejaVuSans.ttf"
+    require(path.is_file(), "The science runtime is missing DejaVu Sans.")
+
+    @functools.lru_cache(maxsize=32)
+    def scientific_font(size):
+        return ImageFont.truetype(str(path), size=max(1, min(600, int(size))))
+
+    overlay_render._font = scientific_font
     commands = {}
     for key in sorted(REVIEWED):
         op = REGISTRY.ops.get(key)
@@ -106,6 +126,8 @@ def image_catalog():
                 )
             }
         )
+        if d["id"] in SEEDED:
+            commands[-1]["seeded"] = True
     return clean(
         dict(
             version=version,
@@ -231,12 +253,30 @@ def configure(session, settings, roi=None):
     if "rois" in settings:
         rois = settings["rois"]
         require(isinstance(rois, list) and len(rois) <= 1000, "Provide up to 1,000 named regions.")
+        preserved = list(session.roi_manager.rois)
         session.roi_manager.rois.clear()
         for item in rois:
-            selected = region(item, img)
+            if isinstance(item, dict) and "regionIndex" in item:
+                selected = preserved[
+                    integer(item.get("regionIndex"), "region index", 0, len(preserved) - 1)
+                ].copy()
+                if "name" in item:
+                    selected["name"] = str(item["name"])[:120]
+            else:
+                selected = region(item, img)
             require(selected is not None, "Choose a complete region.")
-            session.roi_manager.add(selected, img.id, dict(t=d.t, z=d.z, c=d.c))
-    if "roi" in settings:
+            position = item.get("position", selected.get("position")) or {}
+            fields(position, {"t", "z", "c"})
+            coords = {
+                k: min(limit - 1, integer(position.get(k, getattr(d, k)), "region " + k, 0, 1000000))
+                for k, limit in zip("tzc", [img.nt, img.nz, img.nc])
+            }
+            session.roi_manager.add(selected, img.id, coords)
+    if "regionIndex" in settings:
+        require("roi" not in settings, "Select a saved region or draw a new one.")
+        index = integer(settings["regionIndex"], "region index", 0, len(session.roi_manager.rois) - 1)
+        roi = session.roi_manager.rois[index]
+    elif "roi" in settings:
         roi = region(settings["roi"], img)
     return roi
 
@@ -542,13 +582,26 @@ def run_step(session, step, index, ops, output, active_roi):
     old_shape = img.data.shape
     params = params_for(op, step.get("params", {}), session)
     item = {"op": key, "name": op.name}
-    if key in ("noise.add", "noise.add_specified", "noise.salt_pepper"):
-        output["notes"].append(
-            "This noise operation draws new random values on replay. Export TIFF to preserve this realization."
-        )
     if roi and not op.roi_aware and not op.requires_roi and op.kind == "plane":
         output["notes"].append(op.name + " runs on whole planes. The selection does not restrict it.")
-    response = session.run_op(key, params, scope=scope, roi=roi, record=False)
+
+    def run():
+        return session.run_op(key, params, scope=scope, roi=roi, record=False)
+
+    if key in SEEDED:
+        # These Lumen tools construct a fresh generator on every plane. Share
+        # one seeded stream per step so planes differ and replay is exact.
+        # Jobs are serial in a private worker. Always restore the factory.
+        item["seed"] = integer(step.get("seed", 42), "random seed", 0, 2147483647)
+        factory = np.random.default_rng
+        stream = factory(item["seed"])
+        try:
+            np.random.default_rng = lambda seed=None: stream if seed is None else factory(seed)
+            response = run()
+        finally:
+            np.random.default_rng = factory
+    else:
+        response = run()
     require(
         session.active is not None and 1 <= len(session.images) <= MAX_IMAGES,
         "That operation exceeds 128 open images.",
@@ -624,7 +677,19 @@ def image_job(body):
     )
     recipe = body.get("recipe", {})
     fields(
-        recipe, {"steps", "image", "display", "position", "calibration", "roi", "rois", "cutout", "overlays"}
+        recipe,
+        {
+            "steps",
+            "image",
+            "display",
+            "position",
+            "calibration",
+            "roi",
+            "rois",
+            "regionIndex",
+            "cutout",
+            "overlays",
+        },
     )
     steps = recipe.get("steps", [])
     require(isinstance(steps, list) and len(steps) <= 80, "Use up to 80 steps per recipe.")

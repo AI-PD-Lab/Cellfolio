@@ -1,0 +1,1211 @@
+// Resolution-independent scientific charts and tables. All coordinates and
+// markup are generated here from validated numeric data, never from worksheet HTML.
+const ScientificDrawing = (() => {
+  let serial = 0
+  const fmt = (v) => (Math.abs(v) < 0.00001 ? '0' : String(+v.toFixed(3)))
+  const xml = (s) =>
+    String(s ?? '').replace(
+      /[<>"'&\x00-\x08\x0B-\x1F]/g,
+      (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c] || ' ',
+    )
+  const clamp = (n, lo, hi) => Math.min(Math.max(n, lo), hi)
+  function mix(a, b, t) {
+    return (
+      '#' +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(
+            parseInt(a.slice(i, i + 2), 16) * (1 - clamp(t, 0, 1)) +
+              parseInt(b.slice(i, i + 2), 16) * clamp(t, 0, 1),
+          )
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')
+    )
+  }
+  function shade(a) {
+    const c = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16))
+    return c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114 > 152 ? '#141B2D' : '#FFFFFF'
+  }
+  function format(v, s = {}, axis = false) {
+    if (v == null) return '–'
+    if (typeof v !== 'number') return String(v)
+    const n = s.digits ?? (axis ? 4 : 5)
+    let z = v
+    if (s.format === 'percent') z *= 100
+    let label
+    if (s.format === 'fixed' || s.format === 'percent')
+      label = z.toFixed(s.digits ?? (s.format === 'percent' ? 0 : 2))
+    else if (z === 0) label = '0'
+    else if (s.format === 'scientific' || Math.abs(z) < 0.0001 || Math.abs(z) >= 1e6)
+      label = z.toExponential(s.digits ?? 2).replace('e+', 'e')
+    else label = String(+z.toPrecision(Math.max(1, n)))
+    return (
+      (s.prefix || '') + label.replace(/^-/, '−') + (s.format === 'percent' ? '%' : '') + (s.suffix || '')
+    )
+  }
+  function axis(min, max, scale, options, target) {
+    const log = scale === 'log' || scale === 'log2',
+      base = scale === 'log2' ? 2 : 10,
+      sqrt = scale === 'sqrt'
+    const transform = (x) => (log ? Math.log(x) / Math.log(base) : sqrt ? Math.sqrt(x) : x)
+    const inverse = (x) => (log ? base ** x : sqrt ? x * x : x)
+    if (log && min <= 0) throw Error('Use positive values and interval limits for a log axis.')
+    if (sqrt && min < 0) throw Error('Use nonnegative values for a square root axis.')
+    let lo = transform(min),
+      hi = transform(max)
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) throw Error('Check the axis values.')
+    if (lo === hi) {
+      const ext = log ? 0.4 : Math.abs(lo) * 0.12 || 1
+      lo -= ext
+      hi += ext
+    }
+    const a = options.min,
+      b = options.max
+    if ((log && ((a != null && a <= 0) || (b != null && b <= 0))) || (sqrt && (a < 0 || b < 0)))
+      throw Error('Check the limits for the selected axis scale.')
+    const delta = hi - lo
+    const pad = delta * (options.padding ?? 0.05)
+    if (a != null) lo = transform(a)
+    else if (min !== 0 || !options.zero) lo -= pad
+    if (b != null) hi = transform(b)
+    else if (max !== 0 || !options.zero) hi += pad
+    if (sqrt) lo = Math.max(0, lo)
+    if (!(hi > lo)) throw Error('Choose axis limits that cover the data.')
+    const span = hi - lo
+    let approx = span / target
+    if (!(approx > 0)) throw Error('Rescale very small values to show distinct ticks.')
+    const unit = 10 ** Math.floor(Math.log10(approx))
+    let step = options.step || unit * ([1, 2, 2.5, 5, 10].find((x) => x * unit >= approx * 0.9) || 10)
+    if (log) step = Math.max(1, Math.ceil(span / (target + 1)))
+    if (!step || !Number.isFinite(step) || span / step > 120) throw Error('Choose a larger tick interval.')
+    if (!options.step && !log && !sqrt) {
+      if (a == null && min >= 0 && lo < step * 0.32 && hi > 0) lo = 0
+      if (b == null && max <= 0 && -hi < step * 0.32 && lo < 0) hi = 0
+    }
+    if (!options.compact && (options.nice || log)) {
+      if (a == null) lo = Math.floor(lo / step + 1e-10) * step
+      if (b == null) hi = Math.ceil(hi / step - 1e-10) * step
+    }
+    const ticks = [],
+      minor = []
+    const first = Math.ceil(lo / step - 1e-9)
+    for (let i = 0; i < 122; i++) {
+      const n = (first + i) * step
+      if (n > hi + step * 1e-9) break
+      const val = inverse(n)
+      if (Number.isFinite(val)) ticks.push(+val.toPrecision(14))
+    }
+    if (ticks.length < 2) {
+      ticks.length = 0
+      for (let j = 0; j <= 4; j++) ticks.push(+inverse(lo + ((hi - lo) * j) / 4).toPrecision(8))
+    }
+    if (log && step === 1 && base === 10) {
+      for (let i = Math.floor(lo); i <= Math.ceil(hi); i++)
+        for (let v = 2; v <= 9; v++) {
+          const m = 10 ** i * v
+          if (transform(m) > lo && transform(m) < hi) minor.push(m)
+        }
+    } else if (!log) {
+      for (let i = 1; i < ticks.length; i++) {
+        const from = transform(ticks[i - 1]),
+          to = transform(ticks[i])
+        for (let j = 1; j <= 4; j++) minor.push(inverse(from + ((to - from) * j) / 5))
+      }
+    }
+    return {
+      map: (x) => clamp((transform(x) - lo) / (hi - lo), -50, 51),
+      ticks,
+      minor,
+      min: inverse(lo),
+      max: inverse(hi),
+    }
+  }
+  const estimate = (str, fs) =>
+    Array.from(String(str)).reduce(
+      (w, c) =>
+        w +
+        (/[il.,:' |!]/.test(c)
+          ? 0.29
+          : /[A-ZMW%]/.test(c)
+            ? 0.73
+            : /[^\u0000-\u02FF]/.test(c)
+              ? 0.85
+              : 0.57),
+      0,
+    ) * fs
+  function shorten(value, fs, width) {
+    const label = String(value ?? '')
+    if (!width || estimate(label, fs) <= width) return label
+    let n = 0,
+      s = 0
+    for (const c of label) {
+      if ((s += estimate(c, fs)) > width - fs) break
+      n += c.length
+    }
+    return n ? label.slice(0, n).trimEnd() + '…' : '…'
+  }
+  function context(c) {
+    const s = c.style || {},
+      [W, H] = ScienceData.sizes(c)
+    const dark = s.theme === 'dark',
+      classic = s.theme === 'classic',
+      mono = s.theme === 'mono'
+    const bg = s.background || (dark ? '#19203A' : '#FFFFFF'),
+      ink = s.ink || (dark ? '#F0F3FE' : classic || mono ? '#15171D' : '#202D46')
+    const mute = mix(ink, bg, classic ? 0.08 : 0.18),
+      hair = mix(ink, bg, 0.84),
+      lineColor = s.lineColor || ink
+    const colors = ScienceData.paints[s.palette || (mono ? 'slate' : 'orchard')]
+    const accent = s.accent || colors[0],
+      fs = s.size ?? 14,
+      titleSize = s.titleSize ?? (c.table ? 19 : 22),
+      weight = s.weight ?? 2.3
+    const pen = s.axisWidth ?? (classic ? 2 : 1.55)
+    const out = [
+      '<g font-family="' +
+        xml(s.font || 'Arial') +
+        '" fill="' +
+        ink +
+        '" stroke="none" stroke-linecap="round" stroke-linejoin="round">',
+    ]
+    const add = (v) => out.push(v)
+    function rect(x, y, w, h, fill, stroke = 'none', sw = 0, r = 0) {
+      if (w < 0) {
+        x += w
+        w = -w
+      }
+      if (h < 0) {
+        y += h
+        h = -h
+      }
+      add(
+        '<rect x="' +
+          fmt(x) +
+          '" y="' +
+          fmt(y) +
+          '" width="' +
+          fmt(w) +
+          '" height="' +
+          fmt(h) +
+          '" rx="' +
+          fmt(Math.min(w / 2, h / 2, r)) +
+          '" fill="' +
+          fill +
+          '" stroke="' +
+          stroke +
+          '" stroke-width="' +
+          sw +
+          '"/>',
+      )
+    }
+    function path(d, stroke, sw = 1, fill = 'none', pattern = 'solid') {
+      if (!d) return
+      const dash =
+        pattern === 'dash' ? ' stroke-dasharray="6 5"' : pattern === 'dot' ? ' stroke-dasharray="1 4"' : ''
+      add(
+        '<path d="' +
+          d +
+          '" stroke="' +
+          stroke +
+          '" stroke-width="' +
+          sw +
+          '" fill="' +
+          fill +
+          '"' +
+          dash +
+          '/>',
+      )
+    }
+    const xy = (x, y) => fmt(x) + ' ' + fmt(y)
+    const line = (x, y, x2, y2, stroke = lineColor, sw = pen, pattern) =>
+      path('M' + xy(x, y) + 'L' + xy(x2, y2), stroke, sw, 'none', pattern)
+    const label = (x, y, value, size = fs, align = 'middle', fill = ink, bold = false, max, rotate = 0) => {
+      if (value == null || value === '') return
+      const valueText = shorten(value, size, max)
+      add(
+        '<text x="' +
+          fmt(x) +
+          '" y="' +
+          fmt(y) +
+          '" text-anchor="' +
+          align +
+          '" fill="' +
+          fill +
+          '" font-size="' +
+          fmt(size) +
+          '"' +
+          (bold ? ' font-weight="700"' : '') +
+          (rotate ? ' transform="rotate(' + rotate + ' ' + xy(x, y) + ')"' : '') +
+          '>' +
+          (valueText !== String(value) ? '<title>' + xml(value) + '</title>' : '') +
+          xml(valueText) +
+          '</text>',
+      )
+    }
+    const marker = (x, y, r, symbol, color, hollow = false) => {
+      if (symbol === 'none' || r <= 0) return
+      const fill = hollow ? bg : color,
+        sw = hollow ? Math.min(r * 0.5, 1.8) : 0.5
+      if (symbol === 'square') rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8, fill, color, sw)
+      else if (symbol === 'circle')
+        add(
+          '<circle cx="' +
+            fmt(x) +
+            '" cy="' +
+            fmt(y) +
+            '" r="' +
+            fmt(r) +
+            '" fill="' +
+            fill +
+            '" stroke="' +
+            color +
+            '" stroke-width="' +
+            sw +
+            '"/>',
+        )
+      else if (symbol === 'plus' || symbol === 'cross') {
+        if (symbol === 'plus') {
+          line(x - r, y, x + r, y, color, 1.7)
+          line(x, y - r, x, y + r, color, 1.7)
+        } else {
+          line(x - r * 0.85, y - r * 0.85, x + r * 0.85, y + r * 0.85, color, 1.7)
+          line(x - r * 0.85, y + r * 0.85, x + r * 0.85, y - r * 0.85, color, 1.7)
+        }
+      } else if (symbol === 'diamond')
+        path(
+          'M' +
+            xy(x - r * 1.25, y) +
+            'L' +
+            xy(x, y - r * 1.25) +
+            'L' +
+            xy(x + r * 1.25, y) +
+            'L' +
+            xy(x, y + r * 1.25) +
+            'Z',
+          color,
+          sw,
+          fill,
+        )
+      else {
+        const d = symbol === 'down' ? -1 : 1
+        path(
+          'M' +
+            xy(x, y - r * 1.3 * d) +
+            'L' +
+            xy(x - r * 1.18, y + r * 0.9 * d) +
+            'L' +
+            xy(x + r * 1.18, y + r * 0.9 * d) +
+            'Z',
+          color,
+          sw,
+          fill,
+        )
+      }
+    }
+    const tone = (id) => {
+      const t = s.tones?.[id] || {}
+      return {
+        ...t,
+        color: t.color || colors[id % colors.length],
+        dot: t.dot ?? s.dot ?? 4.1,
+        marker: t.marker || s.symbol || (mono ? ScienceData.markers[id % 6] : 'circle'),
+        pattern: t.pattern || s.pattern || 'solid',
+        weight: t.weight ?? weight,
+      }
+    }
+    if (!s.transparent) rect(0, 0, W, H, bg)
+    const heading = s.showTitle !== false && c.title
+    let top = c.table ? 9 : 15
+    if (heading) {
+      label(W / 2, top + titleSize * 0.85, c.title, titleSize, 'middle', ink, true, W - 22)
+      top += titleSize + 9
+    }
+    if (s.subtitle) {
+      label(W / 2, top + fs * 0.75, s.subtitle, fs, 'middle', mute, false, W - 22)
+      top += fs + 8
+    }
+    let bottom = H - 12
+    if (s.footnote) {
+      label(W / 2, H - 9, s.footnote, fs * 0.84, 'middle', mute, false, W - 22)
+      bottom -= fs + 5
+    }
+    return {
+      s,
+      W,
+      H,
+      top,
+      bottom,
+      ink,
+      bg,
+      accent,
+      fs,
+      titleSize,
+      mute,
+      hair,
+      pen,
+      classic,
+      dark,
+      tone,
+      add,
+      rect,
+      path,
+      line,
+      label,
+      marker,
+      xy,
+      out,
+    }
+  }
+  function table(c, g) {
+    const { s, W, top, ink, bg, fs, mute, hair, accent, rect, label, line } = g
+    const data = c.table
+    const from = Math.min(s.startRow || 0, Math.max(data.rows.length - 1, 0)),
+      start = Math.min(s.startCol || 0, Math.max(data.headers.length - 1, 0))
+    const headers = data.headers.slice(start, start + (s.colCount || 6)),
+      rows = data.rows
+        .slice(from, from + (s.rowCount || 10))
+        .map((r) => r.slice(start, start + headers.length))
+    if (s.showRowNumbers) {
+      headers.unshift('#')
+      rows.forEach((r, i) => r.unshift(from + i + 1))
+    }
+    const lineH = s.rowHeight || 30,
+      size = Math.min(fs, lineH * 0.74)
+    const lengths = headers.map((h, j) =>
+      Math.max(3, estimate(h, size) / size, ...rows.map((row) => estimate(format(row[j], s), size) / size)),
+    )
+    const min = lengths.map((l, j) => (s.showRowNumbers && !j ? 3.5 : Math.min(24, l) + 3))
+    const width = W - 18,
+      total = min.reduce((a, b) => a + b, 0)
+    const draw = (row, y, header, idx) => {
+      const dark = header && (!s.heading || s.heading === 'dark')
+      const stripe = s.stripes || 'rows'
+      let x = 9
+      row.forEach((v, j) => {
+        const w = (width * min[j]) / total
+        const shadeCell =
+          !header && ((stripe === 'rows' && idx % 2 === 1) || (stripe === 'columns' && j % 2 === 1))
+        const col = header
+          ? dark
+            ? accent
+            : s.heading === 'plain'
+              ? bg
+              : mix(accent, bg, 0.84)
+          : shadeCell
+            ? mix(accent, bg, 0.93)
+            : bg
+        if (col !== bg || !s.transparent) rect(x, y, w + 0.1, lineH, col)
+        const anchor = header
+          ? 'start'
+          : s.align === 'left'
+            ? 'start'
+            : s.align === 'right'
+              ? 'end'
+              : s.align === 'center'
+                ? 'middle'
+                : typeof v === 'number'
+                  ? 'end'
+                  : 'start'
+        const xx = x + (anchor === 'middle' ? w / 2 : anchor === 'end' ? w - 8 : 8)
+        label(
+          xx,
+          y + lineH / 2 + size * 0.35,
+          header ? v : format(v, s),
+          size,
+          anchor,
+          header ? (dark ? shade(accent) : ink) : v == null ? mute : ink,
+          header || (s.firstBold && j === 0),
+          w - 14,
+        )
+        x += w
+      })
+      if (header || stripe === 'rules')
+        line(9, y + lineH, W - 9, y + lineH, header ? accent : hair, header ? 1.4 : 1)
+    }
+    let y = top
+    if (s.showHeader !== false) {
+      draw(headers, y, true, 0)
+      y += lineH
+    }
+    rows.forEach((row, i) => {
+      draw(row, y, false, i)
+      y += lineH
+    })
+    line(9, y, W - 9, y, hair, 1)
+  }
+  function circular(c, g) {
+    const { s, W, top, bottom, fs, ink, mute, bg, path, xy, label, marker, tone } = g
+    const series = c.plot.series[0],
+      wedges = series.points
+        .map((p, i) => ({ name: c.plot.categories?.[i] || String(i + 1), value: p[1], ...tone(i) }))
+        .filter((w) => !w.hidden)
+    const total = wedges.reduce((a, b) => a + b.value, 0)
+    if (!total) throw Error('Leave a category visible.')
+    let start = -Math.PI * 0.5
+    const legend = s.legend !== 'none',
+      side = legend
+        ? Math.min(W * 0.48, Math.max(180, ...wedges.map((w) => estimate(w.name, fs) + 100)))
+        : 0
+    const cx = (W - side) / 2,
+      cy = (top + bottom) / 2,
+      r = Math.min(cx - 14, (bottom - top - 14) / 2),
+      inner = series.shape === 'donut' ? r * 0.55 : 0
+    const xyPolar = (d, a) => xy(cx + d * Math.cos(a), cy + d * Math.sin(a))
+    const rowHeight = Math.min(fs * 1.8, (bottom - top - 10) / wedges.length)
+    const size = Math.min(fs, rowHeight * 0.72)
+    wedges.forEach((w, i) => {
+      const amount = w.value / total,
+        end = start + Math.PI * 2 * Math.min(amount, 0.999999)
+      const arc = (a, b, d, fwd) =>
+        'A' + fmt(d) + ' ' + fmt(d) + ' 0 ' + (amount > 0.5 ? 1 : 0) + ' ' + fwd + ' ' + xyPolar(d, b)
+      const d =
+        'M' +
+        xyPolar(r, start) +
+        arc(start, end, r, 1) +
+        (inner ? 'L' + xyPolar(inner, end) + arc(end, start, inner, 0) : 'L' + xy(cx, cy)) +
+        'Z'
+      path(d, bg, wedges.length === 1 ? 0 : 1.8, w.color)
+      const angle = (start + end) / 2
+      if ((s.values || !legend) && amount > 0.055) {
+        const distance = inner ? r * 0.77 : r * 0.67
+        label(
+          cx + distance * Math.cos(angle),
+          cy + distance * Math.sin(angle) + fs * 0.34,
+          (amount * 100).toFixed(s.digits ?? 1) + '%',
+          fs * 0.98,
+          'middle',
+          shade(w.color),
+          true,
+          r * 0.6,
+        )
+      }
+      if (legend) {
+        const y = cy + (i - (wedges.length - 1) / 2) * rowHeight
+        marker(W - side + 11, y, size * 0.36, 'circle', w.color)
+        label(W - side + 25, y + size * 0.34, w.name, size, 'start', ink, false, side - 108)
+        label(
+          W - 16,
+          y + size * 0.34,
+          (100 * amount).toFixed(s.digits ?? 1) + '%',
+          size,
+          'end',
+          mute,
+          false,
+          72,
+        )
+      }
+      start = end
+    })
+    if (inner) {
+      label(cx, cy + fs * 0.15, format(total, s), fs * 1.4, 'middle', ink, true, inner * 1.7)
+      label(cx, cy + fs * 1.28, 'Total', fs * 0.93, 'middle', mute, false, inner * 1.7)
+    }
+  }
+  function heatmap(c, g) {
+    const { s, W, top, bottom, fs, ink, mute, bg, rect, label } = g
+    const { series, categories, rowLabels, domain } = c.plot
+    const values = series.flatMap((t) => t.points)
+    let min = s.heatMin ?? domain?.[0] ?? Math.min(...values.map((p) => p[2])),
+      max = s.heatMax ?? domain?.[1] ?? Math.max(...values.map((p) => p[2]))
+    if (
+      (!s.heat || s.heat === 'diverge') &&
+      s.heatMin == null &&
+      s.heatMax == null &&
+      !domain &&
+      min < 0 &&
+      max > 0
+    ) {
+      max = Math.max(-min, max)
+      min = -max
+    }
+    if (min > max) throw Error('Check the heatmap color limits.')
+    const palettes = {
+      diverge: ['#255FAD', '#F7F9FC', '#C94650'],
+      sequential: ['#EEF7FF', '#7DC6DF', '#183D85'],
+      viridis: ['#440154', '#3B518B', '#20908C', '#60C95F', '#FDE725'],
+      fire: ['#371349', '#9B2B61', '#EC6337', '#FFDA72'],
+      gray: ['#FFFFFF', '#222222'],
+    }
+    const colors = palettes[s.heat || 'diverge'].slice()
+    if (s.low) colors[0] = s.low
+    if (s.high) colors[colors.length - 1] = s.high
+    if (s.middle) colors[Math.floor(colors.length / 2)] = s.middle
+    const color = (t) => {
+      const a = clamp(t, 0, 1) * (colors.length - 1),
+        lo = Math.floor(a)
+      return mix(colors[lo], colors[lo + 1] || colors[lo], a - lo)
+    }
+    const left = s.hideY ? 12 : Math.min(W * 0.28, Math.max(...rowLabels.map((t) => estimate(t, fs))) + 24)
+    const right = W - (s.colorKey === false ? 16 : 82)
+    const cw = (right - left) / categories.length
+    const angle =
+      s.angle === 'vertical'
+        ? -90
+        : s.angle === 'diagonal'
+          ? -45
+          : s.angle === 'flat'
+            ? 0
+            : Math.max(...categories.map((v) => estimate(v, fs))) > cw - 6
+              ? -55
+              : 0
+    const low =
+      bottom -
+      (s.hideX
+        ? 0
+        : angle
+          ? Math.min(100, Math.max(...categories.map((v) => estimate(v, fs))) + 14)
+          : fs + 14)
+    const ch = (low - top) / rowLabels.length
+    const pad = Math.min(1.25, Math.min(cw, ch) * 0.04)
+    const colorValue = (v) => (max === min ? 0.5 : (v - min) / (max - min))
+    for (const [x, y, v] of values) {
+      const col = color(colorValue(v))
+      rect(left + x * cw, top + y * ch, cw - pad, ch - pad, col)
+      if ((s.heatValues || s.values) && cw > 22 && ch >= 10)
+        label(
+          left + (x + 0.5) * cw,
+          top + (y + 0.5) * ch + Math.min(fs, ch * 0.6) * 0.31,
+          format(v, s),
+          Math.min(fs, ch * 0.6),
+          'middle',
+          shade(col),
+          false,
+          cw - 6,
+        )
+    }
+    if (!s.hideX)
+      categories.forEach((v, k) => {
+        if (k % Math.max(1, Math.ceil(10 / cw))) return
+        label(
+          left + (k + 0.5) * cw,
+          low + fs + 1,
+          v,
+          Math.min(fs, Math.max(9, cw * 0.83)),
+          angle ? 'end' : 'middle',
+          ink,
+          false,
+          angle ? bottom - low - 5 : cw - 3,
+          angle,
+        )
+      })
+    if (!s.hideY)
+      rowLabels.forEach((v, k) => {
+        if (k % Math.max(1, Math.ceil(10 / ch))) return
+        const size = Math.min(fs, Math.max(9, ch * 0.7))
+        label(left - 9, top + (k + 0.5) * ch + 0.35 * size, v, size, 'end', ink, false, left - 14)
+      })
+    if (s.colorKey !== false) {
+      const y = top + 9,
+        h = low - top - 19
+      for (let i = 0; i < 128; i++)
+        rect(right + 16, y + (i * h) / 128, 12, h / 128 + 0.3, color(1 - i / 127))
+      for (const v of [0, 0.5, 1])
+        label(
+          right + 34,
+          y + h * v + fs * 0.3,
+          format(max - (max - min) * v, { ...s, digits: s.digits ?? 3 }),
+          fs * 0.87,
+          'start',
+          mute,
+          false,
+          46,
+        )
+    }
+  }
+
+  function pathLine(points, shape, swapped) {
+    const xy = (p) => fmt(p[0]) + ' ' + fmt(p[1])
+    let d = 'M' + xy(points[0])
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1],
+        b = points[i]
+      if (shape === 'step') d += 'L' + xy(swapped ? [a[0], b[1]] : [b[0], a[1]])
+      if (shape === 'smooth') {
+        // Keep interpolation inside the two bounding samples.
+        const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+        d +=
+          'C' +
+          xy(swapped ? [a[0], m[1]] : [m[0], a[1]]) +
+          ' ' +
+          xy(swapped ? [b[0], m[1]] : [m[0], b[1]]) +
+          ' ' +
+          xy(b)
+      } else d += 'L' + xy(b)
+    }
+    return d
+  }
+  function legend(c, g, items) {
+    const { W, top, bottom, fs, ink, marker, line, label, s } = g
+    const placement =
+      s.legend === 'auto' || !s.legend
+        ? c.plot.legend === false || items.length < 2
+          ? 'none'
+          : 'bottom'
+        : s.legend
+    const space = { top, bottom, right: W - 22, draw: () => {} }
+    if (placement === 'none' || !items.length) return space
+    const sz = fs * 0.91
+    const entries = items.filter((m) => m.name)
+    if (!entries.length) return space
+    const width = Math.min(W * 0.36, Math.max(...entries.map((m) => estimate(m.name, sz))) + 45)
+    const right = placement === 'right' || placement === 'inside'
+    const columns = right ? 1 : Math.max(1, Math.floor((W - 24) / width))
+    const rowCount = Math.ceil(entries.length / columns)
+    const rowHeight = Math.min(sz * 1.65, ((bottom - top) * (right ? 0.96 : 0.29)) / rowCount)
+    const size = Math.min(sz, rowHeight * 0.8)
+    if (size < 7.5) throw Error('Use a side legend, fewer series, or turn the legend off.')
+    const content = rowHeight * rowCount
+    let y0 = bottom - content
+    if (placement === 'top') {
+      y0 = top
+      space.top += content + 8
+    }
+    if (placement === 'bottom') space.bottom -= content + 8
+    if (placement === 'right') {
+      space.right -= width
+      y0 = (top + bottom - content) / 2
+    }
+    if (placement === 'inside') y0 = top + 10
+    space.draw = () => {
+      if (placement === 'inside') g.rect(W - width - 20, y0 - 4, width, content + 8, g.bg)
+      entries.forEach((v, i) => {
+        const col = i % columns,
+          row = Math.floor(i / columns),
+          len = Math.min(entries.length - row * columns, columns)
+        const x = right
+          ? W - width - (placement === 'inside' ? 12 : 0)
+          : (W - len * width) / 2 + col * width + 6
+        const y = y0 + rowHeight * (row + 0.5)
+        if (['line', 'smooth', 'step', 'lineerror', 'linepoints', 'dash', 'band', 'area'].includes(v.shape))
+          line(x, y, x + 19, y, v.color, v.weight, v.shape === 'dash' ? 'dash' : v.pattern)
+        if (!['line', 'step', 'smooth', 'dash', 'band', 'area'].includes(v.shape))
+          marker(
+            x + 9,
+            y,
+            Math.min(5, size * 0.35),
+            ['bar', 'stack', 'barerror', 'box', 'hist', 'violin'].includes(v.shape) ? 'square' : v.marker,
+            v.color,
+            s.hollow,
+          )
+        label(x + 26, y + size * 0.36, v.name, size, 'start', ink, false, width - 37)
+      })
+    }
+    return space
+  }
+  function cartesian(c, g) {
+    const {
+      s,
+      W,
+      H,
+      top,
+      bottom,
+      ink,
+      mute,
+      bg,
+      hair,
+      fs,
+      pen,
+      tone,
+      add,
+      rect,
+      path,
+      line,
+      label,
+      marker,
+      xy,
+    } = g
+    const p = c.plot,
+      cats = p.categories || [],
+      horizontal = s.horizontal ?? p.horizontal ?? false
+    const xTitle = s.x ?? p.x,
+      yTitle = s.y ?? p.y
+    const groups = p.series
+      .map((a, i) => ({ ...a, ...tone(a.paint), name: tone(a.paint).name || a.name, rawIndex: i }))
+      .filter((a) => !a.hidden)
+    if (!groups.length) throw Error('Leave at least one series visible.')
+    const legendItems = [],
+      seen = new Set()
+    const layers = [],
+      barSeries = groups.filter((v) => v.shape === 'bar')
+    const paired = groups.some((v) => v.shape === 'link'),
+      histogramCount = groups.filter((v) => v.shape === 'hist').length
+    const positive = new Map(),
+      negative = new Map()
+    const base = s.baseline ?? 0
+    const X = [],
+      Y = []
+    let includeY = s.yZero,
+      includeX = s.xZero,
+      largest = 0
+    for (const a of groups) {
+      const shape = a.shape
+      if (!['link', 'censor'].includes(shape) && !a.continueSeries && !seen.has(a.name)) {
+        seen.add(a.name)
+        legendItems.push(a)
+      }
+      const data = a.points.map((pt) => {
+        const [x, y, l, h] = pt
+        X.push(x)
+        if (shape === 'hist') X.push(l, h)
+        if (shape === 'box') Y.push(...pt.slice(2))
+        if (['error', 'barerror', 'cap', 'band', 'lineerror'].includes(shape) && s.errors !== 'none')
+          Y.push(l, h)
+        if (['bar', 'barerror', 'hist', 'stem', 'area', 'stack'].includes(shape)) {
+          if (!['log', 'log2'].includes(s.yScale) || base > 0) {
+            Y.push(base)
+            includeY = base === 0
+          }
+        }
+        if (shape === 'stack') {
+          const stack = y >= 0 ? positive : negative
+          const lo = stack.get(x) ?? base,
+            hi = lo + y
+          stack.set(x, hi)
+          Y.push(lo, hi)
+          return [x, hi, lo, y]
+        }
+        if (shape === 'bubble') largest = Math.max(largest, l)
+        Y.push(y)
+        return pt
+      })
+      layers.push({ ...a, points: data })
+    }
+    const minMax = (v) =>
+      v.reduce(([lo, hi], x) => [Math.min(lo, x), Math.max(hi, x)], [Infinity, -Infinity])
+    if (s.xZero) X.push(0)
+    if (s.yZero) Y.push(0)
+    let [xmin, xmax] = minMax(X),
+      [ymin, ymax] = minMax(Y)
+    const stackLog = (s.yScale === 'log' || s.yScale === 'log2') && positive.size + negative.size
+    if (stackLog) throw Error('Stacked bars use a linear value scale.')
+    if (cats.length && s.xScale && s.xScale !== 'linear') throw Error('Category axes use equal spacing.')
+    const xa = cats.length
+      ? {
+          ticks: cats.map((_, j) => j),
+          minor: [],
+          min: -0.5,
+          max: cats.length - 0.5,
+          map: (x) => (x + 0.5) / cats.length,
+        }
+      : axis(
+          xmin,
+          xmax,
+          s.xScale,
+          {
+            min: s.xMin ?? p.bounds?.[0],
+            max: s.xMax ?? p.bounds?.[1],
+            step: s.xStep,
+            padding: largest ? 0.09 : 0.048,
+            zero: includeX,
+          },
+          s.xTicks || 6,
+        )
+    const ya = axis(
+      ymin,
+      ymax,
+      s.yScale,
+      {
+        min: s.yMin ?? p.bounds?.[2],
+        max: s.yMax ?? p.bounds?.[3],
+        step: s.yStep,
+        padding: largest ? 0.105 : 0.055,
+        zero: includeY,
+        nice: true,
+      },
+      s.yTicks || 5,
+    )
+    const chartLeg = legend(c, g, legendItems)
+    const hAxis = horizontal ? ya : xa,
+      vAxis = horizontal ? xa : ya
+    const hTitle = horizontal ? yTitle : xTitle,
+      vTitle = horizontal ? xTitle : yTitle
+    const xtick = (t) => (cats.length ? cats[t] : format(t, { digits: s.digits }, true))
+    const ytick = (t) => format(t, s, true)
+    const tickH = horizontal ? ytick : xtick,
+      tickV = horizontal ? xtick : ytick
+    const offH = horizontal ? s.hideY : s.hideX,
+      offV = horizontal ? s.hideX : s.hideY
+    const maxW = Math.max(...vAxis.ticks.map((t) => estimate(tickV(t), fs)))
+    const lengthH = Math.max(...hAxis.ticks.map((t) => estimate(tickH(t), fs)))
+    const padL = offV ? 12 : (vTitle ? fs * 1.6 : 0) + Math.min(maxW, W * (horizontal ? 0.32 : 0.22)) + 23
+    const padR = Math.min(
+      W - 16,
+      chartLeg.right - (offH || (cats.length && !horizontal) ? 0 : Math.min(lengthH * 0.48, 44)),
+    )
+    const angle =
+      s.angle === 'vertical'
+        ? -90
+        : s.angle === 'diagonal'
+          ? -45
+          : s.angle === 'flat' || offH
+            ? 0
+            : lengthH > (padR - padL) / hAxis.ticks.length - 5
+              ? -45
+              : 0
+    const rotH = angle === -90 ? 1 : 0.7071
+    const tickSpace = offH ? 0 : angle ? Math.min(H * 0.25, rotH * lengthH) + fs + 8 : fs + 13
+    const brackets = s.comparisons || []
+    const topSpace = brackets.length ? brackets.length * (fs + 10) + 7 : 0
+    if (horizontal && brackets.length) throw Error('Use vertical orientation for comparison brackets.')
+    const L = padL,
+      R = padR,
+      T = chartLeg.top + 8 + topSpace,
+      B = chartLeg.bottom - tickSpace - (!offH && hTitle ? fs * 1.65 : 0)
+    const w = R - L,
+      h = B - T
+    if (w < 90 || h < 65) throw Error('Give the graph more room. Reduce the type size, brackets or legend.')
+    const xFlip = !!s.invertX,
+      yFlip = !!s.invertY
+    function Xpos(x) {
+      const f = xa.map(x),
+        r = xFlip ? 1 - f : f
+      return horizontal ? T + h * r : L + w * r
+    }
+    function Ypos(y) {
+      const f = ya.map(y),
+        r = yFlip ? 1 - f : f
+      return horizontal ? L + w * r : B - h * r
+    }
+    const Hpos = horizontal ? Ypos : Xpos,
+      Vpos = horizontal ? Xpos : Ypos
+    const coord = (x, y) => (horizontal ? [Ypos(y), Xpos(x)] : [Xpos(x), Ypos(y)])
+    const swap = (a, b) => (horizontal ? [b, a] : [a, b])
+    const xLength = horizontal ? h : w
+    const groupWidth = xLength / Math.max(1, cats.length)
+    const barWidth = groupWidth * (s.barWidth ?? 0.66)
+    const along = (x, y, x2, y2, stroke, sw, pattern) =>
+      line(...swap(x, y), ...swap(x2, y2), stroke, sw, pattern)
+    const slab = (x, y, b, d, fill, edge, sw) => rect(...swap(x, y), ...swap(b, d), fill, edge, sw)
+    const atBase = Ypos(clamp(base, ya.min, ya.max))
+    const grid = s.grid ?? (g.classic || s.theme === 'clean' ? 'none' : 'major')
+    const gridDash = grid === 'dotted' ? 'dot' : 'solid'
+    const axisStart =
+      s.frame === 'origin'
+        ? clamp(Ypos(clamp(0, ya.min, ya.max)), horizontal ? L : T, horizontal ? R : B)
+        : horizontal
+          ? L
+          : B
+    if (
+      ['both', 'vertical'].includes(grid) ||
+      (grid === 'major' && horizontal) ||
+      (grid === 'dotted' && horizontal)
+    ) {
+      for (const tick of hAxis.ticks) line(Hpos(tick), T, Hpos(tick), B, hair, 1, gridDash)
+    }
+    if (['both'].includes(grid) || ((grid === 'major' || grid === 'dotted') && !horizontal)) {
+      for (const tick of vAxis.ticks) line(L, Vpos(tick), R, Vpos(tick), hair, 1, gridDash)
+    }
+    const clip = 'cfplot' + ++serial
+    add(
+      '<defs><clipPath id="' +
+        clip +
+        '"><rect x="' +
+        fmt(L - 0.25) +
+        '" y="' +
+        fmt(T - 0.25) +
+        '" width="' +
+        fmt(w + 0.5) +
+        '" height="' +
+        fmt(h + 0.5) +
+        '"/></clipPath></defs><g clip-path="url(#' +
+        clip +
+        ')">',
+    )
+    if (s.zeroLine && ya.min < 0 && ya.max > 0)
+      along(Xpos(xa.min), Ypos(0), Xpos(xa.max), Ypos(0), mute, 1.3)
+    for (const [a, n] of p.rules || []) {
+      if (a === 'x' && xa.min <= n && xa.max >= n)
+        along(Xpos(n), Ypos(ya.min), Xpos(n), Ypos(ya.max), mute, 1.25, 'dash')
+      if (a === 'y' && ya.min <= n && ya.max >= n)
+        along(Xpos(xa.min), Ypos(n), Xpos(xa.max), Ypos(n), mute, 1.25, 'dash')
+    }
+    const later = [],
+      above = []
+    const fillFor = (col, amount = 0.27) =>
+      s.fill === 'outline' ? 'none' : s.fill === 'solid' ? col : mix(bg, col, amount)
+    const densityWidth = barWidth * 0.57
+    const dist = (x, y, amount) => swap(Xpos(x) + amount, Ypos(y))
+    const jitter = (k, i) => {
+      const r = Math.sin((i + 1) * 137.93 + k * 74.091) * 12345.6789
+      return r - Math.floor(r) - 0.5
+    }
+    const caps = s.caps ?? 6
+    function whisker(x, lo, hi, col, thick, width = caps) {
+      if (s.errors === 'none') return
+      along(x, lo, x, hi, col, thick)
+      if (s.errors === 'lines' || width === 0 || lo === hi) return
+      along(x - width, lo, x + width, lo, col, thick)
+      along(x - width, hi, x + width, hi, col, thick)
+    }
+    const areaFirst = (v) =>
+      ['band', 'area', 'violin', 'barerror'].includes(v.shape)
+        ? -1
+        : ['strip', 'points', 'censor', 'error'].includes(v.shape)
+          ? 1
+          : 0
+    for (const a of layers.sort((u, v) => areaFirst(u) - areaFirst(v))) {
+      const { shape, points, color: col, dot, weight } = a
+      const thickness = Math.min(weight, 2.1)
+      const pattern = shape === 'dash' ? 'dash' : a.pattern
+      const fill = fillFor(col, shape === 'violin' ? 0.34 : 0.24)
+      const px = points.map(([x, y]) => coord(x, y))
+      if (shape === 'link') {
+        path(pathLine(px, 'line', horizontal), mix(mute, bg, 0.51), Math.max(0.7, weight * 0.58))
+        continue
+      }
+      const isLine = ['line', 'linepoints', 'lineerror', 'smooth', 'dash', 'step', 'band', 'area'].includes(
+        shape,
+      )
+      if (shape === 'band' && s.errors !== 'none') {
+        const boundary = points
+          .map(([x, y, l]) => coord(x, l))
+          .concat(points.map(([x, y, l, r]) => coord(x, r)).reverse())
+        const edge = mix(col, bg, 0.28)
+        path(
+          pathLine(boundary, 'line', horizontal) + 'Z',
+          edge,
+          0.7,
+          s.fill === 'outline' ? 'none' : mix(bg, col, s.band ?? 0.18),
+        )
+      }
+      if (shape === 'area') {
+        path(
+          pathLine(px, 'line', horizontal) +
+            'L' +
+            xy(...swap(Xpos(points.at(-1)[0]), atBase)) +
+            'L' +
+            xy(...swap(Xpos(points[0][0]), atBase)) +
+            'Z',
+          'none',
+          0,
+          fill,
+        )
+      }
+      if (isLine) path(pathLine(px, shape, horizontal), col, weight, 'none', pattern)
+      if (shape === 'hist' && histogramCount > 1) {
+        const stairs = points.flatMap(([x, y, a, b]) => [coord(a, y), coord(b, y)])
+        stairs.unshift(swap(Xpos(points[0][2]), atBase))
+        stairs.push(swap(Xpos(points.at(-1)[3]), atBase))
+        path(pathLine(stairs, 'line', horizontal), col, weight, 'none', pattern)
+        continue
+      }
+      if (shape === 'violin') {
+        const side = (sign) => points.map(([x, y, v]) => dist(x, y, v * sign * densityWidth))
+        path(
+          pathLine(side(1).concat(side(-1).reverse()), 'line', horizontal) + 'Z',
+          col,
+          Math.min(1.7, weight),
+          fill,
+        )
+        continue
+      }
+      for (let j = 0; j < points.length; j++) {
+        const [x, y, l, m, low, high] = points[j],
+          u = Xpos(x),
+          v = Ypos(y)
+        const tint = s.colorByPoint ? tone(cats.length ? Math.round(x) : j).color : col
+        const edge = mix(tint, ink, 0.28)
+        let at = u
+        const extent = shape === 'bar' ? barWidth / barSeries.length : barWidth
+        const bb = shape === 'bar' ? barSeries.findIndex((d) => d.rawIndex === a.rawIndex) : 0
+        if (shape === 'bar') at += -barWidth / 2 + extent * (bb + 0.5)
+        if (shape === 'strip' && !paired)
+          at += jitter(a.paint, j) * Math.min(60, groupWidth * (s.jitter ?? 0.42))
+        const point = swap(at, v)
+        if (['bar', 'barerror', 'stack', 'hist'].includes(shape)) {
+          const from = shape === 'stack' ? Ypos(l) : atBase
+          const width =
+            shape === 'hist'
+              ? Math.abs(Xpos(m) - Xpos(l)) * (1 - (s.gap ?? 0.03))
+              : extent * (shape === 'bar' ? 1 - (s.gap ?? 0.06) : 1)
+          const drawFill =
+            s.fill === 'outline'
+              ? 'none'
+              : s.fill === 'tint' || (shape === 'barerror' && s.fill !== 'solid')
+                ? mix(bg, tint, 0.32)
+                : tint
+          slab(
+            at - width / 2,
+            from,
+            width,
+            v - from,
+            drawFill,
+            s.fill === 'outline' || shape === 'barerror' ? tint : bg,
+            s.fill === 'outline' || shape === 'barerror' ? 1.5 : shape === 'hist' ? 0.4 : 0.7,
+          )
+        }
+        if (shape === 'stem') along(at, atBase, at, v, tint, weight)
+        if (['error', 'cap', 'barerror', 'lineerror'].includes(shape)) {
+          const stroke = shape === 'cap' || shape === 'barerror' ? ink : tint
+          later.push(() => {
+            whisker(at, Ypos(l), Ypos(m), stroke, thickness)
+            if (shape === 'cap')
+              along(
+                at - Math.min(17, barWidth * 0.31),
+                v,
+                at + Math.min(17, barWidth * 0.31),
+                v,
+                stroke,
+                weight + 0.8,
+              )
+            else if (shape !== 'barerror') marker(...point, dot, a.marker, tint, s.hollow)
+          })
+        }
+        if (shape === 'censor') {
+          along(at, v - dot * 1.6, at, v + dot * 1.6, col, weight * 0.88)
+        }
+        if (shape === 'box') {
+          const breadth = barWidth * (a.narrow ? 0.235 : 0.84)
+          whisker(u, Ypos(low), Ypos(high), edge, thickness, breadth * 0.24)
+          slab(
+            u - breadth / 2,
+            Ypos(l),
+            breadth,
+            Ypos(m) - Ypos(l),
+            s.fill === 'outline' || a.narrow ? bg : fill,
+            edge,
+            thickness,
+          )
+          along(u - breadth / 2, v, u + breadth / 2, v, ink, weight + 0.45)
+        }
+        if (
+          ['strip', 'points', 'linepoints', 'stem', 'bubble'].includes(shape) ||
+          (isLine && points.length === 1)
+        ) {
+          const radius = shape === 'bubble' ? Math.sqrt(l / largest) * dot * 4.4 : dot
+          marker(...point, radius, a.marker, tint, s.hollow)
+        }
+        const dataLabel = s.labels === false ? '' : a.labels?.[j]
+        const showValue = s.values && (!isLine || points.length < 60) && !['censor', 'box'].includes(shape)
+        if (dataLabel || showValue) {
+          const z = dataLabel || format(shape === 'stack' ? m : y, s)
+          const leftward = horizontal && v > R - 45
+          const tx = point[0] + (horizontal ? (leftward ? -1 : 1) * (dot + 6) : 0)
+          const ty = point[1] + (horizontal ? fs * 0.3 : point[1] < T + fs ? fs + dot + 2 : -dot - 5)
+          if (point[0] >= L - 0.05 && point[0] <= R + 0.05 && point[1] >= T - 0.05 && point[1] <= B + 0.05)
+            above.push(() =>
+              label(
+                tx,
+                ty,
+                z,
+                fs * 0.84,
+                horizontal ? (leftward ? 'end' : 'start') : 'middle',
+                ink,
+                !!dataLabel,
+                Math.max(36, Math.min(145, cats.length && !horizontal ? groupWidth - 5 : 120)),
+              ),
+            )
+        }
+      }
+    }
+    later.forEach((f) => f())
+    add('</g>')
+    above.forEach((f) => f())
+    const hNudge = angle ? Math.min(16, fs) : 0
+    if (s.frame === 'box') rect(L, T, w, h, 'none', s.lineColor || ink, pen)
+    else if (s.frame !== 'none') {
+      if (!offH) line(L, horizontal ? B : axisStart, R, horizontal ? B : axisStart)
+      if (!offV) line(horizontal ? axisStart : L, T, horizontal ? axisStart : L, B)
+    }
+    if (!offH) {
+      if (s.minor) for (const t of hAxis.minor) line(Hpos(t), B, Hpos(t), B + 3, mute, pen * 0.75)
+      const spacing = w / Math.max(1, hAxis.ticks.length)
+      const every = Math.max(1, Math.ceil((angle === 0 ? Math.min(lengthH + 7, 80) : fs * 1.13) / spacing))
+      for (const [i, t] of hAxis.ticks.entries()) {
+        const x = Hpos(t)
+        if (s.frame !== 'none') line(x, B, x, B + 4.4)
+        if (i % every) continue
+        const max = angle
+          ? Math.min((tickSpace - 5) / rotH, (x - 3) / Math.max(0.02, Math.cos((angle * Math.PI) / 180)))
+          : spacing * every - 3
+        label(
+          x - (angle === -90 ? fs * 0.28 : angle ? 1 : 0),
+          B + fs + 6 - hNudge * 0.34,
+          tickH(t),
+          fs,
+          angle ? 'end' : 'middle',
+          mute,
+          s.bold,
+          max,
+          angle,
+        )
+      }
+      if (hTitle) label((L + R) / 2, chartLeg.bottom - 2, hTitle, fs * 1.08, 'middle', ink, true, w + 26)
+    }
+    if (!offV) {
+      const every = Math.max(1, Math.ceil((fs * 1.1 * vAxis.ticks.length) / h))
+      if (s.minor) for (const t of vAxis.minor) line(L - 3, Vpos(t), L, Vpos(t), mute, pen * 0.75)
+      for (const [i, t] of vAxis.ticks.entries()) {
+        const y = Vpos(t)
+        if (s.frame !== 'none') line(L - 4.4, y, L, y)
+        if (i % every === 0)
+          label(L - 10, y + fs * 0.35, tickV(t), fs, 'end', mute, s.bold, L - (vTitle ? fs * 1.6 : 0) - 13)
+      }
+      if (vTitle) label(fs + 3, (T + B) / 2, vTitle, fs * 1.08, 'middle', ink, true, h + 18, -90)
+    }
+    for (const [k, q] of brackets.entries()) {
+      const x1 = Xpos(q.a),
+        x2 = Xpos(q.b),
+        y = T - 8 - k * (fs + 10)
+      if (Math.min(x1, x2) < L || Math.max(x1, x2) > R)
+        throw Error('Bracket positions must be inside the X axis.')
+      path('M' + xy(x1, y + 5) + 'L' + xy(x1, y) + 'L' + xy(x2, y) + 'L' + xy(x2, y + 5), ink, 1.5)
+      label((x1 + x2) / 2, y - 4, q.label, fs, 'middle', ink, true, Math.max(65, Math.abs(x1 - x2)))
+    }
+    for (const q of s.annotations || []) {
+      if (q.x < xa.min || q.x > xa.max || q.y < ya.min || q.y > ya.max) continue
+      const [x, y] = coord(q.x, q.y),
+        col = q.color || ink
+      const dy = q.arrow ? 24 : 0
+      if (q.arrow)
+        path(
+          'M' +
+            xy(x, y - 20) +
+            'L' +
+            xy(x, y - 2) +
+            'M' +
+            xy(x - 4, y - 8) +
+            'L' +
+            xy(x, y - 2) +
+            'L' +
+            xy(x + 4, y - 8),
+          col,
+          1.7,
+        )
+      label(x, y - dy, q.label, fs, 'middle', col, true, Math.max(50, Math.min(w, x * 1.9, (W - x) * 1.9)))
+    }
+    chartLeg.draw()
+  }
+  function render(c) {
+    const g = context(c)
+    if (c.table) table(c, g)
+    else if (c.plot.series[0].shape === 'heat') heatmap(c, g)
+    else if (['donut', 'pie'].includes(c.plot.series[0].shape)) circular(c, g)
+    else cartesian(c, g)
+    const out = g.out.join('') + '</g>'
+    if (/(?:d|x|y|cx|cy|width|height|r)="[^"]*(?:NaN|Infinity)/.test(out))
+      throw Error('Check the axis values and scale.')
+    return out
+  }
+  function svg(c) {
+    const [w, h] = ScienceData.sizes(c)
+    return (
+      '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+      w +
+      '" height="' +
+      h +
+      '" viewBox="0 0 ' +
+      w +
+      ' ' +
+      h +
+      '" role="img" aria-label="' +
+      xml(c.title || 'Chart') +
+      '">' +
+      render(c) +
+      '</svg>'
+    )
+  }
+  return { render, svg, format }
+})()

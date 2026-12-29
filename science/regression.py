@@ -182,7 +182,7 @@ def linear(a):
             )
         else:
             lines.append(series("Fit", "line", grid, pred, paint=1))
-        a.plot(a.meta["title"], a.names[0], label, lines)
+        a.plot(a.meta["title"], a.names[0], label, lines, **({"bounds": [None, None, 0, 1]} if logit else {}))
     else:
         lo = min(y.min(), predictions.min())
         hi = max(y.max(), predictions.max())

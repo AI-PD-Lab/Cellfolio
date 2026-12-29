@@ -5,7 +5,16 @@ import { gunzipSync } from 'node:zlib'
 export const root = fileURLToPath(new URL('../', import.meta.url))
 export const read = (file) => fs.readFileSync(root + file, 'utf8')
 export const layout = read('public/layout.js')
-export const createEngine = vm.runInThisContext('(' + layout + ')')
+export const extensions = ['public/science-data.js', 'public/plot.js', 'public/worksheets.js']
+  .map(read)
+  .join(';\n')
+export const { createEngine, ScienceData, ScientificDrawing, Worksheets } = vm.runInThisContext(
+  '(()=>{' +
+    extensions +
+    ';return {ScienceData,ScientificDrawing,Worksheets,createEngine:(' +
+    layout +
+    ')}})()',
+)
 export const catalog = vm.runInNewContext(
   read('public/data.js') +
     ';' +

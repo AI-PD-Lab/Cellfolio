@@ -1,0 +1,621 @@
+// Portable data contracts for the editor, renderer, Worker and MCP.
+// A chart stores the last successful drawing as well as an optional live binding.
+// Readers without local scientific processing can still inspect, style and export it.
+const ScienceData = (() => {
+  const valid = (ok, message) => {
+    if (!ok) throw Error(message)
+  }
+  const numeric = (n, min = -1e150, max = 1e150) => Number.isFinite(n) && n >= min && n <= max
+  const whole = (n, lo, hi) => Number.isInteger(n) && numeric(n, lo, hi)
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+  const key = (s) =>
+    typeof s === 'string' &&
+    /^[\w.-]{1,100}$/.test(s) &&
+    !['__proto__', 'prototype', 'constructor'].includes(s)
+  const color = (s) => typeof s === 'string' && /^#[a-fA-F0-9]{6}$/.test(s)
+  const text = (s, n = 120) =>
+    String(s ?? '')
+      .replace(/[\x00-\x08\x0B-\x1F]/g, ' ')
+      .slice(0, n)
+  const strings = (list, max = 1000, len = 120) => {
+    valid(
+      Array.isArray(list) &&
+        list.length <= max &&
+        list.every((v) => typeof v === 'string' || Number.isFinite(v)),
+      'Check the list of labels.',
+    )
+    return list.map((v) => text(v, len))
+  }
+  const paints = {
+    orchard: ['#2469B5', '#D64C38', '#138669', '#8E58A6', '#D68A0C', '#778697', '#CC5082', '#29A5B8'],
+    colorblind: ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#282C39', '#F0E442'],
+    slate: ['#202532', '#737D91', '#AAB3C1', '#4F596E', '#BEC4CD', '#333B4A', '#949EAF', '#666E79'],
+    cobalt: ['#3A51A7', '#319EBB', '#03A67C', '#E98243', '#C24455', '#673F7D', '#8AB44E', '#797F95'],
+    meadow: ['#087F71', '#D18324', '#5376CC', '#B15377', '#374A63', '#60A684', '#BC5449', '#9B83BD'],
+    plum: ['#6B42C5', '#0D9488', '#D25875', '#A87712', '#3E6FB2', '#AB69AE', '#508B60', '#5E6577'],
+    flare: ['#A83136', '#E36F35', '#E9AE3F', '#4D75AB', '#184D64', '#954C7A', '#97733B', '#549385'],
+    deep: ['#152B4A', '#23609D', '#439BC3', '#75C0CA', '#A6D4CF', '#8AA6C0', '#3D5768', '#3B7A77'],
+  }
+  const shapes = {
+    link: 2,
+    line: 2,
+    points: 2,
+    linepoints: 2,
+    smooth: 2,
+    dash: 2,
+    area: 2,
+    step: 2,
+    censor: 2,
+    stem: 2,
+    bar: 2,
+    stack: 2,
+    hist: 4,
+    error: 4,
+    cap: 4,
+    lineerror: 4,
+    barerror: 4,
+    band: 4,
+    heat: 3,
+    strip: 2,
+    violin: 3,
+    box: 6,
+    bubble: 3,
+    donut: 2,
+    pie: 2,
+  }
+  const markers = ['circle', 'square', 'diamond', 'triangle', 'plus', 'cross', 'down', 'none']
+  const fonts = ['Arial', 'Helvetica', 'Georgia', 'Times New Roman', 'Verdana', 'Courier New']
+  const families = ['landscape', 'classic', 'wide', 'square', 'portrait', 'strip']
+  const note = (v) => text(v, 450)
+  function plain(data, max = 20000) {
+    let n = 0
+    function copy(v, depth) {
+      valid(++n <= max && depth < 12, 'Settings are too large or deeply nested.')
+      if (isObject(v)) {
+        const names = Object.keys(v)
+        valid(names.length <= 500 && names.every(key), 'Invalid setting name.')
+        return Object.fromEntries(names.map((k) => [k, copy(v[k], depth + 1)]))
+      }
+      if (Array.isArray(v)) return v.map((c) => copy(c, depth + 1))
+      valid(
+        v == null || typeof v === 'boolean' || numeric(v) || (typeof v === 'string' && v.length <= 120000),
+        'Invalid setting value.',
+      )
+      return v
+    }
+    return copy(data, 0)
+  }
+  function table(t, strict = false) {
+    valid(
+      isObject(t) &&
+        Array.isArray(t.headers) &&
+        t.headers.length >= 1 &&
+        t.headers.length <= (strict ? 256 : 512),
+      'Check column headings.',
+    )
+    const headers = strings(t.headers, 512, strict ? 120 : 240).map((v) => v.trim())
+    if (strict)
+      valid(
+        headers.every(Boolean) && new Set(headers).size === headers.length,
+        'Use a unique name for every column.',
+      )
+    valid(
+      Array.isArray(t.rows) &&
+        t.rows.length <= (strict ? 100000 : 1000000) &&
+        t.rows.length * headers.length <= 1000000,
+      'Use up to one million cells per table.',
+    )
+    const rows = t.rows.map((r, i) => {
+      valid(
+        Array.isArray(r) && r.length === headers.length,
+        'Check the number of cells in row ' + (i + 1) + '.',
+      )
+      return r.map((v) => {
+        valid(
+          v == null ||
+            Number.isFinite(v) ||
+            (typeof v === 'string' && v.length <= 4096) ||
+            typeof v === 'boolean',
+          'Use numbers or text in each cell.',
+        )
+        return v == null ? null : typeof v === 'boolean' ? (strict ? Number(v) : v) : v
+      })
+    })
+    return { name: text(t.name || 'Worksheet'), headers, rows }
+  }
+  function binding(value) {
+    valid(isObject(value) && key(value.sheet) && key(value.method), 'Check the worksheet and method.')
+    valid(whole(value.index ?? 0, 0, 500), 'Check the selected result.')
+    const options = plain(value.options || {})
+    valid(isObject(options) && JSON.stringify(options).length <= 50000, 'Check the analysis settings.')
+    return {
+      sheet: value.sheet,
+      method: value.method,
+      index: value.index ?? 0,
+      options,
+      revision: whole(value.revision, 1, 1e9) ? value.revision : 1,
+      ...(value.software ? { software: plain(value.software, 60) } : {}),
+      ...(value.notes ? { notes: strings(value.notes, 200, 500) } : {}),
+    }
+  }
+  function imageResult(link) {
+    valid(
+      isObject(link) && key(link.image) && whole(link.index, 0, 100000),
+      'Check the linked image and result index.',
+    )
+    return {
+      image: link.image,
+      index: link.index,
+      name: text(link.name, 160),
+      ...(link.unit ? { unit: text(link.unit, 20) } : {}),
+    }
+  }
+  function sheets(values) {
+    valid(Array.isArray(values) && values.length <= 120, 'Keep up to 120 worksheets in one project.')
+    const ids = new Set()
+    let count = 0
+    const list = values.map((entry) => {
+      valid(
+        isObject(entry) && key(entry.id) && !ids.has(entry.id),
+        'Every worksheet needs a unique identifier.',
+      )
+      ids.add(entry.id)
+      valid(!entry.source || !entry.imageResult, 'Each sheet can have only one source.')
+      const t = table(entry, true)
+      count += t.headers.length * t.rows.length
+      valid(count <= 2500000, 'The workbook has more than 2.5 million cells.')
+      return {
+        ...t,
+        id: entry.id,
+        revision: whole(entry.revision, 1, 1e9) ? entry.revision : 1,
+        ...(entry.origin ? { origin: note(entry.origin) } : {}),
+        ...(entry.source ? { source: binding(entry.source) } : {}),
+        ...(entry.imageResult ? { imageResult: imageResult(entry.imageResult) } : {}),
+        ...(entry.example === true ? { example: true } : {}),
+      }
+    })
+    const byId = new Map(list.map((t) => [t.id, t]))
+    for (const entry of list) {
+      const seen = new Set([entry.id])
+      for (let ref = entry.source; ref; ref = byId.get(ref.sheet)?.source) {
+        valid(!seen.has(ref.sheet), 'Circular worksheet reference.')
+        seen.add(ref.sheet)
+      }
+    }
+    return list
+  }
+  function imageLab(value) {
+    valid(
+      isObject(value) &&
+        Array.isArray(value.sources) &&
+        value.sources.length >= 1 &&
+        value.sources.length <= 12,
+      'Choose up to 12 sources.',
+    )
+    let bytes = 0
+    const sources = value.sources.map((src) => {
+      if (['stack', 'spots', 'rgb', 'timelapse'].includes(src.sample)) return { sample: src.sample }
+      valid(
+        typeof src.bytes === 'string' &&
+          /^(?:data:image\/[\w.+-]+;base64,)?[A-Za-z0-9+/]+=*$/.test(src.bytes),
+        'Check the stored image data.',
+      )
+      bytes += src.bytes.length
+      valid(bytes <= 91 * 1024 * 1024, 'The original images exceed the total image size limit.')
+      const name = text(src.name || 'Image.png', 180)
+        .split(/[\\/]/)
+        .at(-1)
+      valid(
+        whole(src.series ?? 0, 0, 5000) && whole(src.level ?? 0, 0, 100),
+        'Check image series and resolution.',
+      )
+      return { name, bytes: src.bytes, series: src.series ?? 0, level: src.level ?? 0 }
+    })
+    const recipe = plain(value.recipe || {}, 300000)
+    valid(
+      isObject(recipe) &&
+        Array.isArray(recipe.steps || []) &&
+        (recipe.steps || []).length <= 80 &&
+        (recipe.steps || []).every((step) => isObject(step) && key(step.op)) &&
+        JSON.stringify(recipe).length <= 4000000,
+      'Invalid Image Lab recipe.',
+    )
+    return { sources, recipe, ...(value.engine ? { engine: text(value.engine) } : {}) }
+  }
+  function plot(value) {
+    valid(
+      isObject(value) &&
+        Array.isArray(value.series) &&
+        value.series.length > 0 &&
+        value.series.length <= 384,
+      'Choose a plot with at least one series.',
+    )
+    let count = 0
+    const series = value.series.map((s, i) => {
+      valid(
+        isObject(s) && Object.hasOwn(shapes, s.shape) && Array.isArray(s.points) && s.points.length > 0,
+        'Choose a valid series type and data points.',
+      )
+      const n = shapes[s.shape]
+      count += s.points.length
+      valid(count <= 50000, 'Use up to 50,000 points in a plot.')
+      valid(
+        s.points.every((p) => Array.isArray(p) && p.length === n && p.every((v) => numeric(v))),
+        'Check the numeric values in ' + text(s.name || 'series ' + (i + 1)) + '.',
+      )
+      if (s.shape === 'bubble' || s.shape === 'violin')
+        valid(
+          s.points.every((p) => p[2] >= 0),
+          'Use nonnegative sizes.',
+        )
+      if (s.shape === 'pie' || s.shape === 'donut')
+        valid(
+          s.points.every((p) => p[1] > 0),
+          'Pie values must be positive.',
+        )
+      const out = {
+        name: text(s.name || 'Series ' + (i + 1)),
+        shape: s.shape,
+        points: s.points.map((p) => p.slice()),
+        paint: whole(s.paint, 0, 1000) ? s.paint : i,
+      }
+      if (s.labels?.length) {
+        valid(s.labels.length === s.points.length, 'Check point labels.')
+        out.labels = strings(s.labels, 50000)
+      }
+      for (const field of ['continueSeries', 'narrow']) if (s[field]) out[field] = true
+      return out
+    })
+    const out = { title: text(value.title), x: text(value.x), y: text(value.y), series }
+    for (const k of ['categories', 'rowLabels']) if (value[k]?.length) out[k] = strings(value[k], 2000)
+    if (value.horizontal) out.horizontal = true
+    if (value.legend === false) out.legend = false
+    if (
+      Array.isArray(value.domain) &&
+      value.domain.length === 2 &&
+      value.domain.every((v) => numeric(v)) &&
+      value.domain[0] < value.domain[1]
+    )
+      out.domain = [...value.domain]
+    if (value.bounds) {
+      valid(
+        Array.isArray(value.bounds) &&
+          value.bounds.length === 4 &&
+          value.bounds.every((v) => v == null || numeric(v)),
+        'Check the plot bounds.',
+      )
+      out.bounds = [...value.bounds]
+    }
+    if (value.rules?.length) {
+      valid(Array.isArray(value.rules) && value.rules.length <= 40, 'Use at most 40 reference lines.')
+      out.rules = value.rules.map((r) => {
+        valid(Array.isArray(r) && ['x', 'y'].includes(r[0]) && numeric(r[1]), 'Check reference lines.')
+        return [r[0], r[1], text(r[2], 48)]
+      })
+    }
+    if (series[0].shape === 'heat')
+      valid(
+        out.categories &&
+          out.rowLabels &&
+          series.every(
+            (s) =>
+              s.shape === 'heat' &&
+              s.points.every(
+                (p) =>
+                  whole(p[0], 0, out.categories.length - 1) && whole(p[1], 0, out.rowLabels.length - 1),
+              ),
+          ),
+        'Check the heatmap labels.',
+      )
+    return out
+  }
+  function style(value = {}) {
+    valid(isObject(value), 'Check graph style.')
+    const out = {}
+    for (const [name, options] of Object.entries({
+      palette: Object.keys(paints),
+      font: fonts,
+      ratio: families,
+      grid: ['none', 'major', 'both', 'vertical', 'dotted'],
+      frame: ['left', 'box', 'none', 'origin'],
+      legend: ['auto', 'none', 'bottom', 'right', 'top', 'inside'],
+      symbol: markers,
+      fill: ['tint', 'solid', 'outline'],
+      xScale: ['linear', 'log', 'log2', 'sqrt'],
+      yScale: ['linear', 'log', 'log2', 'sqrt'],
+      format: ['auto', 'fixed', 'scientific', 'percent'],
+      angle: ['auto', 'flat', 'diagonal', 'vertical'],
+      theme: ['paper', 'clean', 'classic', 'dark', 'mono'],
+      heat: ['diverge', 'sequential', 'viridis', 'fire', 'gray'],
+      stripes: ['none', 'rows', 'columns', 'rules'],
+      align: ['left', 'right', 'center'],
+      heading: ['dark', 'light', 'plain'],
+      pattern: ['solid', 'dash', 'dot'],
+      errors: ['caps', 'lines', 'none'],
+    }))
+      if (options.includes(value[name])) out[name] = value[name]
+    for (const name of ['title', 'x', 'y', 'subtitle', 'footnote', 'prefix', 'suffix'])
+      if (typeof value[name] === 'string') out[name] = text(value[name], name === 'footnote' ? 240 : 120)
+    for (const name of ['ink', 'background', 'lineColor', 'accent', 'low', 'high', 'middle'])
+      if (color(value[name])) out[name] = value[name]
+    for (const name of [
+      'values',
+      'transparent',
+      'hideX',
+      'hideY',
+      'invertX',
+      'invertY',
+      'horizontal',
+      'xZero',
+      'yZero',
+      'bold',
+      'hollow',
+      'minor',
+      'colorByPoint',
+      'showLegendTitle',
+      'labels',
+      'showTitle',
+      'zeroLine',
+      'compact',
+      'showRowNumbers',
+      'showHeader',
+      'firstBold',
+      'heatValues',
+      'showN',
+      'colorKey',
+    ])
+      if (typeof value[name] === 'boolean') out[name] = value[name]
+    for (const [name, range] of Object.entries({
+      size: [7, 32],
+      titleSize: [9, 46],
+      weight: [0.1, 10],
+      dot: [0.25, 18],
+      barWidth: [0.1, 1],
+      caps: [0, 24],
+      axisWidth: [0.1, 7],
+      jitter: [0, 0.9],
+      gap: [0, 1],
+      band: [0, 1],
+      digits: [0, 12, 1],
+      xTicks: [2, 30, 1],
+      yTicks: [2, 30, 1],
+      startRow: [0, 1000000, 1],
+      rowCount: [1, 60, 1],
+      startCol: [0, 512, 1],
+      colCount: [1, 24, 1],
+      xMin: [],
+      xMax: [],
+      yMin: [],
+      yMax: [],
+      heatMin: [],
+      heatMax: [],
+      xStep: [1e-100, 1e100],
+      yStep: [1e-100, 1e100],
+      baseline: [],
+      rowHeight: [12, 80],
+    })) {
+      if (value[name] == null || value[name] === '') continue
+      valid(
+        numeric(value[name], ...range) && (!range[2] || Number.isInteger(value[name])),
+        'Check ' + name + '.',
+      )
+      out[name] = value[name]
+    }
+    for (const k of ['x', 'y', 'heat'])
+      if (out[k + 'Min'] != null && out[k + 'Max'] != null)
+        valid(out[k + 'Min'] < out[k + 'Max'], 'Minimum must be below maximum.')
+    if (value.tones) {
+      valid(Array.isArray(value.tones) && value.tones.length <= 384, 'Check series colors.')
+      out.tones = value.tones.map((v) => {
+        if (!isObject(v)) return {}
+        const tone = {}
+        if (color(v.color)) tone.color = v.color
+        if (typeof v.name === 'string') tone.name = text(v.name, 100)
+        if (markers.includes(v.marker)) tone.marker = v.marker
+        if (['solid', 'dash', 'dot'].includes(v.pattern)) tone.pattern = v.pattern
+        if (typeof v.hidden === 'boolean') tone.hidden = v.hidden
+        if (numeric(v.dot, 0.25, 18)) tone.dot = v.dot
+        if (numeric(v.weight, 0.1, 10)) tone.weight = v.weight
+        return tone
+      })
+    }
+    if (value.comparisons) {
+      valid(
+        Array.isArray(value.comparisons) && value.comparisons.length <= 10,
+        'Show at most ten comparisons.',
+      )
+      out.comparisons = value.comparisons.map((item) => {
+        valid(
+          isObject(item) && numeric(item.a) && numeric(item.b) && item.a !== item.b,
+          'Choose two different groups for each bracket.',
+        )
+        return { a: item.a, b: item.b, label: text(item.label, 60) }
+      })
+    }
+    if (value.annotations) {
+      valid(Array.isArray(value.annotations) && value.annotations.length <= 80, 'Use up to 80 annotations.')
+      out.annotations = value.annotations.map((p) => {
+        valid(isObject(p) && numeric(p.x) && numeric(p.y), 'Check annotation coordinates.')
+        return {
+          x: p.x,
+          y: p.y,
+          label: text(p.label, 100),
+          ...(color(p.color) ? { color: p.color } : {}),
+          ...(p.arrow ? { arrow: true } : {}),
+        }
+      })
+    }
+    return out
+  }
+  function chart(c) {
+    valid(isObject(c) && !!c.plot !== !!c.table, 'Choose one graph or table.')
+    const d = c.plot ? { plot: plot(c.plot) } : { table: table(c.table) }
+    const s = style(c.style)
+    const result = {
+      type: 'scientific',
+      title: s.title ?? d.plot?.title ?? d.table?.name ?? '',
+      style: s,
+      ...d,
+    }
+    if (c.link) result.link = binding(c.link)
+    else if (c.imageResult) result.imageResult = imageResult(c.imageResult)
+    return result
+  }
+  function linked(source, result, index = 0, kind = 'plot', options = {}, s = {}) {
+    const value = (kind === 'table' ? result.tables : result.plots)[index]
+    valid(value, 'This analysis did not produce the selected ' + kind + '.')
+    return chart({
+      [kind]: value,
+      style: s,
+      link: {
+        method: result.method,
+        options,
+        index,
+        sheet: source.id,
+        revision: source.revision,
+        notes: result.notes,
+        software: result.software,
+      },
+    })
+  }
+  function sizes(c) {
+    const s = c.style || {}
+    if (c.table) {
+      const rows = Math.max(1, Math.min(s.rowCount || 10, c.table.rows.length - (s.startRow || 0)))
+      const columns = Math.max(1, Math.min(s.colCount || 6, c.table.headers.length - (s.startCol || 0)))
+      return [
+        Math.max(310, Math.min(1800, columns * 125 + (s.showRowNumbers ? 32 : 0))),
+        Math.max(
+          80,
+          (s.showTitle !== false && c.title ? 44 : 12) +
+            (s.subtitle ? 22 : 0) +
+            (rows + (s.showHeader === false ? 0 : 1)) * (s.rowHeight || 30) +
+            (s.footnote ? 30 : 12),
+        ),
+      ]
+    }
+    return (
+      {
+        landscape: [640, 400],
+        classic: [600, 450],
+        wide: [800, 400],
+        square: [520, 520],
+        portrait: [475, 600],
+        strip: [800, 300],
+      }[s.ratio] || [640, 400]
+    )
+  }
+  // Find open space beside existing panels without moving existing artwork.
+  // Limit candidate growth for illustrations containing many small elements.
+  function placement(d, w, h, options = {}) {
+    const bounds = options.bounds || { x: 0, y: 0, w: d.w, h: d.h }
+    const { x, y, w: W, h: H } = bounds
+    const pad = Math.min(W, H) * 0.045,
+      space = [x + pad, y + pad, x + W - pad, y + H - pad]
+    const boxes = d.things
+      .filter((o) => !o.hidden && !options.ignore?.includes(o.id))
+      .map((o) => {
+        const r = ((o.angle ?? o.rot ?? 0) * Math.PI) / 180
+        const c = Math.abs(Math.cos(r)),
+          s = Math.abs(Math.sin(r))
+        const halfW = (o.w * c + o.h * s) * 0.5 + pad * 0.65,
+          halfH = (o.h * c + o.w * s) * 0.5 + pad * 0.65
+        const x = o.x + o.w * 0.5,
+          y = o.y + o.h * 0.5
+        return [x - halfW, y - halfH, x + halfW, y + halfH]
+      })
+      .filter(
+        ([l, t, r, b]) =>
+          r > x &&
+          b > y &&
+          l < x + W &&
+          t < y + H &&
+          !(l <= x + pad && r >= x + W - pad && t <= y + pad && b >= y + H - pad),
+      )
+    const limit = Math.min((W * (options.width ?? 0.61)) / w, (H * (options.height ?? 0.78)) / h)
+    const size = ([l, t, r, b]) => Math.min((r - l) / w, (b - t) / h)
+    const bySize = (a, b) => size(b) - size(a) || a[1] - b[1] || a[0] - b[0]
+    let free = [space]
+    for (const [x0, y0, x1, y1] of boxes) {
+      if (!free.length) break
+      const possible = []
+      for (const area of free) {
+        const [l, t, r, b] = area
+        if (x0 >= r || y0 >= b || x1 <= l || y1 <= t) {
+          possible.push(area)
+          continue
+        }
+        if (l < x0) possible.push([l, t, x0, b])
+        if (x1 < r) possible.push([x1, t, r, b])
+        if (t < y0) possible.push([l, t, r, y0])
+        if (y1 < b) possible.push([l, y1, r, b])
+      }
+      free = []
+      for (const cell of possible.sort(bySize)) {
+        if (free.length >= 72) break
+        if (size(cell) < limit * 0.3) break
+        if (!free.some(([l, t, r, b]) => l <= cell[0] && t <= cell[1] && r >= cell[2] && b >= cell[3]))
+          free.push(cell)
+      }
+    }
+    const area = free[0] || space,
+      scale = Math.min(size(area), limit * (free.length ? 1 : 0.75))
+    const [l, t, r, b] = area
+    return [(l + r - w * scale) / 2, (t + b - h * scale) / 2, w * scale, h * scale]
+  }
+  function pairedPanels(d, first, second) {
+    const a = d.things.find((o) => o.id === first),
+      b = d.things.find((o) => o.id === second)
+    if (!a || !b || a.locked || b.locked || !a.h || !b.h || !a.w || !b.w) return d
+    const ratios = [a.w / a.h, b.w / b.h],
+      gap = 0.065
+    const areas = [true, false].map((horizontal) => {
+      const [u, v] = ratios.map((r) => (horizontal ? r : 1 / r)),
+        distance = u + gap + v
+      const [x, y, w, h] = placement(d, horizontal ? distance : 1, horizontal ? 1 : distance, {
+        ignore: [first, second],
+        width: 0.92,
+        height: 0.88,
+      })
+      const side = horizontal ? h : w
+      return {
+        area: (u + v) * side * side,
+        positions: horizontal
+          ? [
+              [x, y, u * side, h],
+              [x + w - v * side, y, v * side, h],
+            ]
+          : [
+              [x, y, w, u * side],
+              [x, y + h - v * side, w, v * side],
+            ],
+      }
+    })
+    const { positions } = areas.sort((a, b) => b.area - a.area)[0]
+    const things = d.things.map((o) => {
+      const i = [first, second].indexOf(o.id)
+      if (i < 0) return o
+      const [x, y, w, h] = positions[i]
+      return { ...o, x, y, w, h }
+    })
+    return { ...d, things }
+  }
+  return {
+    placement,
+    pairedPanels,
+    imageResult,
+    sheets,
+    table,
+    plot,
+    chart,
+    linked,
+    style,
+    sizes,
+    paints,
+    markers,
+    shapes,
+    fonts,
+    imageLab,
+    binding,
+  }
+})()

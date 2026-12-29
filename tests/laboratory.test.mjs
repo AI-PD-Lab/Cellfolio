@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { scienceService } from '../scripts/science.mjs'
-import { engine } from '../scripts/common.mjs'
+import { Resvg } from '@resvg/resvg-js'
+import { engine, ScienceData, ScientificDrawing } from '../scripts/common.mjs'
 import { handle, service } from '../server/api.mjs'
 
 const available = scienceService()
@@ -98,6 +99,14 @@ test('Every registered method can run its example through the packaged transport
       const options = Object.fromEntries(m.controls.map((id) => [id, catalog.controls[id].default]))
       const result = await science.run('analyze', { method: m.id, table: data, options })
       assert.equal(result.method, m.id)
+      for (const field of ['table', 'plot']) {
+        for (const item of result[field + 's']) {
+          const chart = ScienceData.chart({ [field]: item })
+          const svg = ScientificDrawing.svg(chart)
+          assert.doesNotMatch(svg, /\b(NaN|Infinity|undefined)\b/)
+          assert.ok(new Resvg(svg, { fitTo: { mode: 'width', value: 160 } }).render().height > 0)
+        }
+      }
     } catch (e) {
       failures.push([m.id, e.message])
     }

@@ -1,7 +1,7 @@
 import vm from 'node:vm'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { engine, read, sourceSvg, catalog } from './common.mjs'
+import { engine, read, sourceSvg, catalog, extensions } from './common.mjs'
 import { service } from '../server/api.mjs'
 
 const [input, prefix = 'output/figure'] = process.argv.slice(2)
@@ -28,6 +28,7 @@ const renderer = vm.runInNewContext(
     read('public/data.js'),
     read('public/art.js'),
     read('public/ml-art.js'),
+    extensions,
     read('public/render.js'),
     '({art,exportSvg,credits,framedArtwork})',
   ].join('\n'),

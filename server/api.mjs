@@ -379,7 +379,7 @@ export function service(engine, store, origin, science = null) {
         ...summary(r),
         width: r.doc.w,
         height: r.doc.h,
-        objects: r.doc.things.map(({ src, trace, vector, ...o }) => o),
+        objects: r.doc.things.map(({ src, trace, vector, imageLab, ...o }) => o),
       }
     }
     const cleanAdd = (arr) => {

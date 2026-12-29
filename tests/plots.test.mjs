@@ -1,0 +1,219 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Resvg } from '@resvg/resvg-js'
+import { ScienceData as S, Worksheets as W, ScientificDrawing as D, engine } from '../scripts/common.mjs'
+
+const sheet = (id = 'original', value = 2) =>
+  W.asSheet({ headers: ['Recorded'], rows: [[value], [value + 2]] }, 'Values', id)
+const results = (v, method = 'plot') => ({
+  method,
+  title: 'Example',
+  software: { Cellfolio: '3.0' },
+  notes: ['Synthetic test'],
+  plots: [
+    {
+      title: 'Record <angle>',
+      x: 'Time',
+      y: 'Value',
+      series: [
+        {
+          name: 'Series',
+          shape: 'linepoints',
+          points: [
+            [1, v],
+            [3, v + 2],
+          ],
+        },
+      ],
+    },
+  ],
+  tables: [{ name: 'Summary', headers: ['Mean'], rows: [[v + 1]] }],
+})
+const diagram = (chart) => ({ id: 'graph', kind: 'chart', x: 10, y: 15, w: 440, h: 290, chart })
+const scene = (things = [], sheets = []) => ({ name: 'Labeled data', w: 1000, h: 700, things, sheets })
+
+test('Spreadsheet parsing preserves quotes, multiline cells, missing values and duplicate labels', () => {
+  const text = '\uFEFFGroup,Score,Score,\r\n"ab,cd",2,"say ""hi""",\r\n"N\n2",4,,5'
+  const rows = W.parse(text)
+  assert.deepEqual(rows[1], ['ab,cd', '2', 'say "hi"', ''])
+  assert.deepEqual(rows[2], ['N\n2', '4', '', '5'])
+  assert.deepEqual(W.parse(W.delimited(rows, ',')), rows)
+  assert.deepEqual(W.fromGrid(rows).headers, ['Group', 'Score', 'Score (2)', 'D'])
+  assert.equal(W.column(0), 'A')
+  assert.equal(W.column(25), 'Z')
+  assert.equal(W.column(26), 'AA')
+  assert.equal(W.column(255), 'IV')
+  assert.equal(W.delimited([[' =TEST()', '-1.42', '@func()']], ',', true), "' =TEST(),-1.42,'@func()")
+  assert.throws(() => W.parse('"test'), /closing/)
+  assert.throws(() => W.parse('x'.repeat(4097)), /cell/)
+  const method = { design: 'groups', min: 1, max: 4 }
+  assert.deepEqual(
+    W.selectColumns(['Name', 'A', 'B'], method, null, [
+      ['T', 2, '1'],
+      ['Q', 4, null],
+    ]),
+    [1, 2],
+  )
+  assert.deepEqual(W.selectColumns(['Name', 'A', 'B'], method, ['B', 'A']), [2, 1])
+})
+
+test('Saved plots and tables are real vector graphics with escaped labels', () => {
+  const source = sheet()
+  const r = results(5)
+  r.tables[0].rows.push(['<script>alert(1)</script>'])
+  const graph = S.linked(
+    source,
+    r,
+    0,
+    'plot',
+    { columns: [0] },
+    { theme: 'mono', xScale: 'log', ratio: 'wide' },
+  )
+  const doc = engine.validate(scene([diagram(graph)], [source]))
+  const round = engine.validate(JSON.parse(JSON.stringify(doc)))
+  assert.deepEqual(round, doc)
+  const svg = D.svg(round.things[0].chart)
+  assert.match(svg, /&lt;angle&gt;/)
+  assert.doesNotMatch(svg, /NaN|Infinity|<image|<script/)
+  assert.equal(new Resvg(svg).render().width, 800)
+  const table = D.svg(S.linked(source, r, 0, 'table'))
+  assert.doesNotMatch(table, /<script/)
+  assert.match(table, /&lt;script/)
+  assert.ok(new Resvg(table).render().height > 0)
+})
+
+test('Chart, workbook and image contracts reject unsafe settings while preserving valid snapshots', () => {
+  const graph = results(1).plots[0]
+  assert.throws(() => S.chart({ plot: graph, table: {} }), /one graph/)
+  assert.throws(() => S.chart({ plot: { series: [{ shape: 'box', points: [[1, 2]] }] } }), /numeric/)
+  assert.throws(
+    () => S.chart({ plot: { series: [{ shape: 'points', points: [[1, Infinity]] }] } }),
+    /numeric/,
+  )
+  assert.throws(() => D.svg(S.chart({ plot: results(-1).plots[0], style: { yScale: 'log' } })), /positive/)
+  assert.throws(() => S.sheets([sheet(), sheet()]), /unique/)
+  assert.throws(() => S.sheets([{ ...sheet(), headers: ['A', 'A'] }]), /unique/)
+  assert.throws(() => S.sheets([{ ...sheet(), rows: [[1, 2]] }]), /number of cells/)
+  const data = S.imageLab({
+    sources: [{ name: '/data/run/frame.png', bytes: 'aGVsbG8=' }],
+    recipe: { position: { z: 1 }, steps: [{ op: 'filters.gaussian', params: { sigma: 2 } }] },
+  })
+  assert.equal(data.sources[0].name, 'frame.png')
+  assert.equal(data.recipe.steps[0].params.sigma, 2)
+  assert.throws(() => S.imageLab({ sources: [{ bytes: 'file:///tmp/other' }] }), /stored image/)
+  assert.throws(
+    () => S.imageLab({ sources: [{ sample: 'stack' }], recipe: { steps: Array(81).fill({ op: 'foo' }) } }),
+    /recipe/,
+  )
+  assert.throws(() =>
+    S.binding({ sheet: 'd', method: 'meanbar', options: JSON.parse('{"__proto__":{"bad":1}}') }),
+  )
+})
+
+test('Chained tables, plots and analyses update atomically and reuse identical calculations', async () => {
+  const t = sheet()
+  const derived = W.fromResult(results(2, 'prepare'), 0, t, {}, 'second')
+  const result = results(3, 'graph')
+  const graph = S.linked(derived, result, 0, 'plot', {}, { palette: 'orchard', subtitle: 'Recalculate' })
+  const table = S.linked(derived, result, 0, 'table')
+  const d = scene([diagram(graph), { ...diagram(table), id: 'table' }], [derived, t])
+  const calls = []
+  const calculate = async ({ method, table }) => {
+    calls.push(method)
+    return results(table.rows[0][0], method)
+  }
+  assert.deepEqual((await W.refresh(d, calculate)).logs, [])
+  t.revision++
+  t.rows[0][0] = 42
+  const baseline = JSON.stringify(d)
+  const { doc, logs } = await W.refresh(d, calculate)
+  assert.deepEqual(calls, ['prepare', 'graph'])
+  assert.equal(logs.length, 3)
+  assert.equal(doc.sheets[0].rows[0][0], 43)
+  assert.equal(doc.things[0].chart.plot.series[0].points[0][1], 43)
+  assert.equal(doc.things[1].chart.table.rows[0][0], 44)
+  assert.equal(doc.things[1].chart.link.revision, 2)
+  assert.equal(doc.things[0].chart.style.subtitle, 'Recalculate')
+  assert.deepEqual((await W.refresh(doc, calculate)).logs, [])
+  assert.equal(JSON.stringify(d), baseline)
+  await assert.rejects(
+    W.refresh(d, async () => {
+      throw Error('Insufficient data')
+    }),
+    /Insufficient data/,
+  )
+  assert.equal(JSON.stringify(d), baseline)
+  assert.throws(
+    () => S.sheets([derived, { ...t, source: { sheet: 'second', method: 'circular' } }]),
+    /Circular/,
+  )
+})
+
+test('Automatic panel placement respects earlier artwork, locks and portrait pages', () => {
+  const left = { id: 'a', kind: 'rect', x: 10, y: 10, w: 360, h: 650 }
+  const doc = scene([left])
+  const [x, y, w, h] = S.placement(doc, 650, 430)
+  assert.ok(x > left.x + left.w && x + w < doc.w && y > 0 && y + h < doc.h)
+  const first = { id: 'image', kind: 'image', x: 12, y: 14, w: 400, h: 300 }
+  const second = diagram(S.chart({ plot: results(2).plots[0] }))
+  for (const [width, height] of [
+    [1200, 650],
+    [620, 900],
+  ]) {
+    const value = { ...scene([first, second]), w: width, h: height }
+    const {
+      things: [a, b],
+    } = S.pairedPanels(value, 'image', 'graph')
+    assert.ok(width > height ? a.x + a.w < b.x : a.y + a.h < b.y)
+    assert.ok(Math.abs(a.w / a.h - first.w / first.h) < 1e-10)
+    assert.ok(a.x >= 0 && a.y >= 0 && b.x + b.w <= width && b.y + b.h <= height)
+  }
+  const both = scene([{ ...first, locked: true }, second])
+  assert.equal(S.pairedPanels(both, 'image', 'graph'), both)
+  assert.equal(first.x, 12)
+})
+
+test('Editable images feed dependent sheets and figures, with safe detach and rollback', async () => {
+  const result = { image: 0, images: [{ calibration: { unit: 'µm' } }], ...results(3, 'measure') }
+  const image = {
+    id: 'img',
+    kind: 'image',
+    src: 'data:image/png;base64,QQ==',
+    x: 20,
+    y: 10,
+    w: 400,
+    h: 300,
+    imageLab: { sources: [{ sample: 'spots' }], recipe: { steps: [] } },
+  }
+  const link = W.imageLink('img', result, 0)
+  const measured = W.asSheet(result.tables[0], 'ROI means', 'data', { imageResult: link })
+  const copy = W.asSheet(measured, 'Copy', 'independent')
+  assert.equal(copy.imageResult, undefined)
+  const profile = diagram(
+    S.chart({ plot: result.plots[0], imageResult: W.imageLink('img', result, 0, true) }),
+  )
+  const chart = { ...diagram(S.linked(measured, result)), id: 'linked' }
+  const doc = engine.validate(scene([image, profile, chart], [measured, copy]))
+  const names = W.dependents(doc, 'img')
+  assert.deepEqual(names, ['ROI means', 'Record <angle>'])
+  const recalc = async ({ table }) => results(table.rows[0][0])
+  const next = await W.imageUpdate(doc, 'img', results(9), recalc)
+  assert.equal(next.doc.sheets[0].revision, 2)
+  assert.equal(next.doc.sheets[0].rows[0][0], 10)
+  assert.equal(next.doc.sheets[1].rows[0][0], 4)
+  assert.equal(next.doc.things[1].chart.plot.series[0].points[0][1], 9)
+  assert.equal(next.doc.things[2].chart.plot.series[0].points[0][1], 10)
+  await assert.rejects(W.imageUpdate(doc, 'img', { tables: [], plots: [] }, recalc), /missing/)
+  await assert.rejects(
+    W.imageUpdate(doc, 'img', { tables: [{ name: 'Summary', headers: ['Count'] }] }, recalc),
+    /columns/,
+  )
+  assert.equal(doc.sheets[0].rows[0][0], 4)
+  const { doc: detached } = await W.imageUpdate(doc, 'img', {}, recalc, { detach: true })
+  assert.equal(detached.sheets[0].imageResult, undefined)
+  assert.equal(detached.things[1].chart.imageResult, undefined)
+  assert.deepEqual(detached.things[1].chart.plot, doc.things[1].chart.plot)
+  assert.deepEqual(detached.things[2].chart, doc.things[2].chart)
+  const removed = engine.validate({ ...doc, things: doc.things.slice(1) })
+  assert.deepEqual(W.dependents(removed, 'img'), [])
+})

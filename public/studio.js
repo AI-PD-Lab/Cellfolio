@@ -107,22 +107,44 @@ const current = () => doc.things.filter((o) => sel.includes(o.id)),
   clone = structuredClone
 const status = (s) => {
   $('#save').innerHTML = ico(s === 'Saved' ? 'cloud' : 'cloud-off') + s
-  $('#save').title = s === 'Saved' ? 'Saved locally on this device' : 'Export a project file to save'
+  $('#save').title = s === 'Saved' ? 'Saved locally on this device' : s==='Saving…'?'Saving on this device':'Export a project file to save'
   icons()
+}
+let saveIteration=0
+function largeDraft(value){
+  const n=(value.sheets||[]).reduce((a,t)=>a+t.headers.length*t.rows.length,0)
+  return n>50000||value.things.reduce((a,t)=>a+(t.src?.length||0)+(t.imageLab?.sources||[]).reduce((sum,im)=>sum+(im.bytes?.length||0),0),0)>1200000
 }
 function save() {
   if (ready) markEdited()
-  try {
-    localStorage.cellfolio_v1 = JSON.stringify(doc)
+  const iteration=++saveIteration
+  if(!largeDraft(doc)){
+    try {
+      localStorage.cellfolio_v1 = JSON.stringify(doc)
+      localStorage.removeItem('cfStoredDraft')
+      status('Saved')
+      return
+    }catch{}
+  }
+  // IndexedDB preserves large editable sources when Web Storage is full.
+  const key=activeDraft
+  status('Saving…')
+  return putDraft(key,doc,edited).then(()=>{
+    if(iteration!==saveIteration||activeDraft!==key)return
+    localStorage.removeItem('cellfolio_v1')
+    localStorage.cfActive=key
+    localStorage.cfStoredDraft=key
     status('Saved')
-  } catch {
+  }).catch(()=>{
+    if(iteration!==saveIteration)return
     status('Unsaved')
     toast('Storage full. Download your project to keep changes.')
-  }
+  })
 }
 function snapshot() {
   past.push(clone(doc))
-  if (past.length > 60) past.shift()
+  const max=largeDraft(doc)?8:60
+  if (past.length > max) past.splice(0,past.length-max)
   future = []
 }
 function finish() {
@@ -232,6 +254,7 @@ function paint() {
             'toolCaption',
           )
         : '') +
+      (sel.length===1&&o.kind==='image'?btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
       (sel.length === 1 && ['icon', 'image'].includes(o.kind)
         ? btn('crop', 'crop', 'Crop', 'Crop or mask artwork', 'toolCaption')
         : '') +
@@ -342,7 +365,7 @@ const tabs = [
   ['text', 'type', 'Text'],
   ['brushes', 'paintbrush', 'Brushes'],
   ['shapes', 'square-dashed', 'Shapes'],
-  ['uploads', 'upload', 'Uploads'],
+  ['uploads', 'images', 'Images'],
   ['layers', 'layers', 'Layers'],
   ['projects', 'folder-open', 'Projects'],
 ]
@@ -448,6 +471,7 @@ function panelUI() {
     if (panel === 'personal') personalPanel(l)
     if (panel === 'uploads')
       l.innerHTML =
+        btn('imageLab', 'scan-line', 'Image Lab', 'Edit and measure scientific images', 'primary labPanelButton') +
         btn('upload', 'image-plus', 'Upload images', '', 'border') +
         btn('createIcon', 'wand-sparkles', 'Image to icon') +
         '<p class="sub">PNG, JPEG, WebP or SVG. Saved copies include placed images.</p><div class="grid">' +
@@ -1220,6 +1244,7 @@ const acts = {
       btn('affinity', 'layers-3', 'Affinity projects…') +
       btn('project', 'save', 'Save project file') +
       btn('pages', 'scan', 'Canvas size') +
+      btn('dataLab','chart-spline','Data & graphs') + btn('imageLab','scan-line','Image Lab') +
       btn('credits', 'book-open', 'Artwork credits') +
       btn('help', 'circle-help', 'Help and shortcuts')
     popup.style.left = $('#file').getBoundingClientRect().left + 'px'
@@ -1298,6 +1323,8 @@ const acts = {
     if (sel.length)
       change(() => {
         doc.things = doc.things.filter((o) => !sel.includes(o.id))
+        for(const entry of [...(doc.sheets||[]),...doc.things.map(o=>o.chart).filter(Boolean)])
+          if(entry.imageResult&&sel.includes(entry.imageResult.image))delete entry.imageResult
         sel = []
       })
   },
@@ -1413,7 +1440,7 @@ $('#options').onchange = (e) => {
   })
 }
 document.addEventListener('keydown', (e) => {
-  if (typeSession) return
+  if (typeSession||$('#lab')?.open) return
   if (!home.hidden && e.key === 'Escape' && !dialog.open && e.target.tagName !== 'INPUT') {
     if (closeFigureMenu(true)) return
     closeHome()

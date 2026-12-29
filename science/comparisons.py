@@ -929,7 +929,7 @@ def roc(a):
             )
         a.table("Paired DeLong comparisons", ["First", "Second", "Difference", "SE", "Unadjusted p"], pairs)
     a.table("Thresholds", ["Score", "Threshold ≥", "Sensitivity", "Specificity", "Youden J"], thresholds)
-    a.plot("ROC curves", "1 − specificity", "Sensitivity", lines)
+    a.plot("ROC curves", "1 − specificity", "Sensitivity", lines, bounds=[0, 1, 0, 1])
     a.note(
         "DeLong placement-value variance with half credit for ties. Normal intervals are clipped to [0, 1]. Zero estimated variance, especially with perfect separation, does not imply certainty."
     )

@@ -467,6 +467,7 @@ function createEngine(library) {
           'Invalid image',
         )
         a.src = o.src
+        if (o.imageLab) a.imageLab = ScienceData.imageLab(o.imageLab)
         if (typeof o.pdbCode === 'string' && /^[0-9][A-Z0-9]{3}$/.test(o.pdbCode)) a.pdbCode = o.pdbCode
         if (o.vector) {
           const { w, h, ink, layers, outline } = o.vector
@@ -648,11 +649,16 @@ function createEngine(library) {
       }
       return a
     })
+    const sheets=d.sheets?.length?ScienceData.sheets(d.sheets):[]
+    const sources=new Set(things.filter(o=>o.imageLab).map(o=>o.id))
+    for(const entry of [...sheets,...things.map(o=>o.chart).filter(Boolean)])
+      if(entry.imageResult&&!sources.has(entry.imageResult.image))delete entry.imageResult
     return {
       name: text(d.name, 100),
       w: d.w,
       h: d.h,
       things,
+      ...(sheets.length ? { sheets } : {}),
       ...(d.guides ? { guides: guideData(d.guides) } : {}),
       ...(typeof d.importCredit === 'string' ? { importCredit: d.importCredit.slice(0, 32000) } : {}),
     }
@@ -886,6 +892,12 @@ function createEngine(library) {
     return [Math.min(...values), Math.max(...values)]
   }
   function chartData(c) {
+    if (c?.type === 'scientific') {
+      const chart = ScienceData.chart(c)
+      // Reject combinations that cannot render (for example log scales with zeros).
+      ScientificDrawing.render(chart)
+      return chart
+    }
     const str = (s, max) => typeof s === 'string' && s.length <= max && !/[\r\n\t]/.test(s)
     requireValue(
       c &&

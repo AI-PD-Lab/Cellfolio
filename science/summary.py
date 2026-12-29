@@ -202,7 +202,7 @@ def hist(a):
         data,
     )
     a.plot("Histogram", "Value", "Density" if density else "Count", bars)
-    a.plot("Empirical distribution", "Value", "Cumulative fraction", ecdf)
+    a.plot("Empirical distribution", "Value", "Cumulative fraction", ecdf, bounds=[None, None, 0, 1])
     a.note("Intervals include their lower bound. Only the last bin includes its upper bound.")
 
 
