@@ -479,8 +479,8 @@ export function service(engine, store, origin, science = null) {
         content.push({
           type: 'resource',
           resource: {
-            uri: 'cellfolio://export/processed.ome.tif',
-            mimeType: 'image/tiff',
+            uri: 'cellfolio://export/' + (data.file.ext ? 'regions.' + data.file.ext : 'processed.ome.tif'),
+            mimeType: data.file.type || 'image/tiff',
             blob: data.file.bytes,
           },
         })

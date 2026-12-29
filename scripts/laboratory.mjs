@@ -50,12 +50,23 @@ export const sourceImage = obj({
 const pointList = list({ type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 }, 12000)
 const roi = obj(
   {
-    type: { enum: ['rect', 'oval', 'line', 'point', 'polygon', 'freehand', 'polyline'] },
+    type: { enum: ['rect', 'oval', 'line', 'point', 'polygon', 'freehand', 'polyline', 'mask'] },
     name: { type: 'string' },
     ...Object.fromEntries(
       ['x', 'y', 'w', 'h', 'x1', 'y1', 'x2', 'y2', 'width'].map((k) => [k, { type: 'number' }]),
     ),
     points: pointList,
+    rle: {
+      ...list(index, 180000),
+      description: 'Flattened mask counts starting with background. Must sum to w × h.',
+    },
+    color: { type: 'string', pattern: '^#[a-fA-F0-9]{6}$' },
+    group: { type: 'integer', minimum: 0, maximum: 255 },
+    axes: {
+      type: 'string',
+      pattern: '^c?z?t?$',
+      description: 'Position axes bound to this ROI. Empty applies to all planes.',
+    },
     position: obj({ t: index, z: index, c: index }),
   },
   ['type'],
@@ -212,6 +223,16 @@ export const laboratoryTools = [
     ['method', 'table'],
   ),
   def(
+    'read_regions',
+    'Read an ImageJ or Fiji .roi file or ROI Manager ZIP. Optionally provide image shape for bounds and legacy stack positions. Use returned regions as recipe.rois, or in one processing step.',
+    {
+      name: optionalText('Original filename.'),
+      bytes: optionalText('Base64 region file, up to 4 MB.'),
+      shape: obj({ x: index, y: index, c: index, z: index, t: index }),
+    },
+    ['bytes'],
+  ),
+  def(
     'process_image',
     'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for image settings.',
     {
@@ -222,7 +243,11 @@ export const laboratoryTools = [
       thresholdPreview: { type: 'boolean' },
       returnPreview: { type: 'boolean' },
       includeRegions: { type: 'boolean' },
-      export: { enum: ['preview', 'png', 'tiff'] },
+      export: {
+        enum: ['preview', 'png', 'tiff', 'roi', 'rois', 'regions'],
+        description:
+          'roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list.',
+      },
     },
     ['sources'],
   ),
@@ -297,6 +322,7 @@ export async function scienceCall(service, name, args) {
     if (!includePlots) delete result.plots
     return result
   }
+  if (name === 'read_regions') return service.run('read_regions', args)
   if (name === 'process_image') return service.run('image', args)
   throw Error('Unknown science tool.')
 }

@@ -100,6 +100,10 @@ def calculate(data):
         if op == "image_catalog":
             return images.image_catalog()
         return images.image_job(params)
+    if op == "read_regions":
+        from regions import import_regions
+
+        return import_regions(params)
     if op == "workbook":
         from workbooks import write_workbook
 

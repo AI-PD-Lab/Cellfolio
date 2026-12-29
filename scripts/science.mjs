@@ -15,6 +15,7 @@ const actions = new Set([
   'analyze',
   'import',
   'workbook',
+  'read_regions',
   'image_catalog',
   'image',
 ])

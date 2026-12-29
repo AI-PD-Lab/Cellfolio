@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image
 
 from core import clean, finite, integer, require, series
+from regions import attributes, mask_data, export_regions, record
 from image_files import (
     decode,
     encode_tiff,
@@ -171,7 +172,9 @@ def region(raw, img):
     require(isinstance(raw, dict), "Provide a region in image coordinates.")
     w, h = img.width, img.height
     t = choice(
-        raw.get("type"), ["rect", "oval", "polygon", "freehand", "polyline", "line", "point"], "selection type"
+        raw.get("type"),
+        ["rect", "oval", "polygon", "freehand", "polyline", "line", "point", "mask"],
+        "selection type",
     )
     r = {"type": t}
     if "name" in raw:
@@ -180,7 +183,9 @@ def region(raw, img):
     def pt(x, y):
         return [finite(x, "X", 0, w), finite(y, "Y", 0, h)]
 
-    if t in ("rect", "oval"):
+    if t == "mask":
+        r.update(mask_data(raw, w, h))
+    elif t in ("rect", "oval"):
         r["x"], r["y"] = pt(raw.get("x"), raw.get("y"))
         r["w"] = finite(raw.get("w"), "width", 0.01, w - r["x"] + 1e-6)
         r["h"] = finite(raw.get("h"), "height", 0.01, h - r["y"] + 1e-6)
@@ -200,7 +205,7 @@ def region(raw, img):
         r["points"] = [pt(*p) for p in points]
     if t in ("line", "polyline"):
         r["width"] = finite(raw.get("width", 1), "line width", 0.01, 400)
-    return normalize(r)
+    return normalize(attributes(raw, r))
 
 
 def configure(session, settings, roi=None):
@@ -260,6 +265,7 @@ def configure(session, settings, roi=None):
                 selected = preserved[
                     integer(item.get("regionIndex"), "region index", 0, len(preserved) - 1)
                 ].copy()
+                attributes(item, selected)
                 if "name" in item:
                     selected["name"] = str(item["name"])[:120]
             else:
@@ -555,8 +561,8 @@ def add_graph(output, response):
 def selection_for_ui(roi):
     if not roi:
         return None
-    keys = ("name", "type", "points", "width", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "position")
-    value = {k: v for k, v in roi.items() if k in keys}
+    value = record(roi)
+    value.pop("rle", None)
     if roi.get("type") == "mask":
         from lumen.core.roi import outlines
 
@@ -725,6 +731,8 @@ def image_job(body):
     output["image"] = list(session.images).index(img.id)
     output["histogram"] = histogram(img)
     output["region"] = selection_for_ui(active_roi)
+    if active_roi and active_roi.get("type") == "mask" and len(active_roi.get("rle", [])) <= 180000:
+        output["region"]["rle"] = active_roi["rle"]
     output["regionCount"] = len(session.roi_manager.rois)
     if body.get("includeRegions", True):
         output["regions"] = [selection_for_ui(r) for r in session.roi_manager.rois[:500]]
@@ -748,7 +756,9 @@ def image_job(body):
             y = integer(pos[1], "Y", 0, img.height - 1)
             samples.append([x, y, *img.data[img.display.t, img.display.z, :, y, x]])
         output["pixels"] = samples
-    kind = choice(body.get("export", "preview"), ["preview", "png", "tiff"], "export format")
+    kind = choice(
+        body.get("export", "preview"), ["preview", "png", "tiff", "roi", "rois", "regions"], "export format"
+    )
     if body.get("returnPreview", True) or kind == "png":
         limit = integer(body.get("maxSide", 1400), "preview resolution", 64, 8192) if kind != "png" else None
         image = draw(img, session, {**recipe, "_roi": active_roi}, output["notes"])
@@ -760,6 +770,8 @@ def image_job(body):
             image = Image.composite(overlay, image.convert("RGB"), Image.fromarray(mask.astype("u1") * 160))
             output["thresholdPreview"] = True
         output["preview"] = png(image, limit)
+    if kind in ("roi", "rois", "regions"):
+        output["file"] = export_regions(kind, session, active_roi)
     if kind == "tiff":
         output["file"] = {"type": "image/tiff", "bytes": encode_tiff(img)}
         output["notes"].append(

@@ -94,6 +94,7 @@ async function openImageLab({ target = null, files = null } = {}) {
   let stepResult = null
   let keep = true,
     showRegions = true,
+    showNames = false,
     zoom = 1,
     dx = 0,
     dy = 0,
@@ -325,8 +326,72 @@ async function openImageLab({ target = null, files = null } = {}) {
     const plane = {},
       im = active()
     for (const k of ['t', 'z', 'c'])
-      if (r?.position?.[k] != null) plane[k] = Math.min(r.position[k], im.shape[k] - 1)
+      if ((r.axes ?? 'czt').includes(k) && r?.position?.[k] != null)
+        plane[k] = Math.min(r.position[k], im.shape[k] - 1)
     return plane
+  }
+  function nameLabels(regions) {
+    if (!showNames || !regions.length) return ''
+    const used = []
+    const { x: width, y: height } = active().shape
+    const size = 12 / scale,
+      gap = 1.36 * size
+    if (width < 4 * size || height < gap) return ''
+    const max = Math.min(32, Math.floor(width / (size * 0.68)))
+    return regions
+      .map((r, i) => {
+        if (!r.name) return ''
+        const edgeX = r.x ?? r.x1 ?? r.points?.[0]?.[0],
+          edgeY = r.y ?? r.y1 ?? r.points?.[0]?.[1]
+        if (!Number.isFinite(edgeX) || !Number.isFinite(edgeY)) return ''
+        const label = r.name.length > max ? r.name.slice(0, max - 1) + '…' : r.name
+        const w = (0.6 + label.length * 0.65) * size
+        let x = Math.max(2 / scale, Math.min(edgeX, width - w))
+        const anchorY = Math.max(size, Math.min(edgeY - 4 / scale, height - 3 / scale))
+        const ink = /^#[a-fA-F0-9]{6}$/.test(r.color) ? r.color : colorData[i % colorData.length]
+        for (let j = 0; j <= 16; j++) {
+          const y = anchorY + (j % 2 ? 1 : -1) * Math.ceil(j / 2) * gap
+          if (
+            y < size ||
+            y >= height - 2 / scale ||
+            used.some((p) => Math.abs(p.y - y) < 0.98 * gap && x + w > p.x && x < p.x + p.w)
+          )
+            continue
+          used.push({ x, y, w })
+          const callout =
+            j || x !== edgeX
+              ? '<path d="M' +
+                edgeX +
+                ' ' +
+                edgeY +
+                'L' +
+                x +
+                ' ' +
+                (y - 0.4 * size) +
+                '" fill="none" stroke="' +
+                ink +
+                '" stroke-width="' +
+                1 / scale +
+                '"/>'
+              : ''
+          return (
+            callout +
+            '<text x="' +
+            x +
+            '" y="' +
+            y +
+            '" font-size="' +
+            size +
+            '" fill="#fff" stroke="#151529" stroke-width="' +
+            2 / scale +
+            '" stroke-linejoin="round" paint-order="stroke">' +
+            esc(label) +
+            '</text>'
+          )
+        }
+        return ''
+      })
+      .join('')
   }
   function marks() {
     if (!result || showOriginal) {
@@ -337,17 +402,24 @@ async function openImageLab({ target = null, files = null } = {}) {
       ? (result.regions || []).filter(
           (r) =>
             !r.position ||
-            ['t', 'z'].every((k) => regionPlane(r)[k] == null || regionPlane(r)[k] === active().display[k]),
+            (active().display.mode === 'composite' ? ['t', 'z'] : ['t', 'z', 'c']).every(
+              (k) => regionPlane(r)[k] == null || regionPlane(r)[k] === active().display[k],
+            ),
         )
       : []
     const roi = selection()
     const trialRoi = points.length ? { type: 'polyline', points: points.concat(hover ? [hover] : []) } : roi
     overlay.innerHTML =
-      regions.map((r, i) => markShape(r, colorData[i % colorData.length], 1.3)).join('') +
+      regions
+        .map((r, i) =>
+          markShape(r, /^#[a-fA-F0-9]{6}$/.test(r.color) ? r.color : colorData[i % colorData.length], 1.3),
+        )
+        .join('') +
       (trialRoi?.type === 'stroke'
         ? markShape(trialRoi, '#ffc946', brush * scale)
         : markShape(trialRoi, '#251637', 3.3) + markShape(trialRoi, '#ffde5d', 1.8)) +
-      (points.length ? markShape({ type: 'point', points }, '#ffde5d', 1.5) : '')
+      (points.length ? markShape({ type: 'point', points }, '#ffde5d', 1.5) : '') +
+      nameLabels(regions)
     const desc = q('#ilSelection')
     if (desc)
       desc.textContent = points.length
@@ -1032,14 +1104,21 @@ async function openImageLab({ target = null, files = null } = {}) {
     const rois = result.regions || []
     const manager =
       f('showRegions', 'Show region outlines', showRegions, 'check') +
+      f('showNames', 'Show names in preview', showNames, 'check') +
       (result.regionCount > 500 ? help('Showing first 500 regions. Measurements include all.') : '') +
       '<div class="il-rois">' +
       rois
         .map(
           (r, i) =>
             '<div class="lab-row">' +
-            b('selectRegion:' + i, 'scan', r.name || 'Region ' + (i + 1), describeRoi(r), '') +
-            b('renameRegion:' + i, 'pencil', '', 'Rename region') +
+            b(
+              'selectRegion:' + i,
+              'scan',
+              (r.group ? r.group + ' · ' : '') + (r.name || 'Region ' + (i + 1)),
+              describeRoi(r),
+              '',
+            ) +
+            b('renameRegion:' + i, 'pencil', '', 'Edit region, group or color') +
             b('removeRegion:' + i, 'trash-2', '', 'Remove region') +
             '</div>',
         )
@@ -1053,7 +1132,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         : help('No saved regions yet.')) +
       '<div class="lab-row lab-wrap">' +
       b('roiSave', 'download', 'Export') +
-      b('roiOpen', 'folder-open', 'Import') +
+      b('roiOpen', 'folder-open', 'Import', 'Import Fiji ROI, ZIP or Cellfolio JSON') +
       '</div>'
     return body + section('Saved regions · ' + result.regionCount, manager, true, 'regionManager')
   }
@@ -1522,29 +1601,58 @@ async function openImageLab({ target = null, files = null } = {}) {
   }
   function addRegion(i = null) {
     if (!baseResult.region && i == null) throw Error('Draw or choose a selection first.')
+    const selected = i == null ? baseResult.region : baseResult.regions[i]
+    const img = stored()
+    const c = i ?? baseResult.regionCount
+    const bindings = [
+      ['z', 'Slice'],
+      ['t', 'Time'],
+      ['c', 'Channel'],
+    ].filter(([key]) => img.shape[key] > 1)
+    const pinned = selected.axes ?? 'czt'
     ui.overlay(
-      i == null ? 'Save region' : 'Rename region',
+      i == null ? 'Save region' : 'Edit region',
       f(
         'regionName',
         'Name',
-        i == null
-          ? 'Region ' + (baseResult.regionCount + 1)
-          : baseResult.regions[i]?.name || 'Region ' + (i + 1),
+        i == null ? 'Region ' + (c + 1) : selected.name || 'Region ' + (c + 1),
         'text',
         { maxlength: 100 },
-      ) + help('Use names to identify measurements and label training regions.'),
+      ) +
+        both(
+          f('roiGroup', 'Group · 0 for none', selected.group || 0, 'number', { min: 0, max: 255, step: 1 }),
+          f('roiColor', 'Outline', selected.color || colorData[c % colorData.length], 'color'),
+        ) +
+        (bindings.length
+          ? f('axes', 'Pin to', pinned.split(''), 'chips', { choices: bindings }) +
+            help(
+              'Uncheck an axis to see the region on every plane along that axis. In Fiji, a group can override the outline color.',
+            )
+          : help('A group can override the outline color in Fiji.')),
       'Save',
       async (layer) => {
-        const title = layer.querySelector('input').value.trim()
+        const get = (k) => layer.querySelector('[data-bind="' + k + '"]').value
+        const title = get('regionName').trim()
         if (!title) throw Error('Name the region.')
+        const group = Number(get('roiGroup'))
+        if (!Number.isInteger(group) || group < 0 || group > 255) throw Error('Use a group from 0 to 255.')
+        const axes = [...'czt']
+          .filter((k) =>
+            bindings.some(([a]) => k === a)
+              ? layer.querySelector('[data-bind="axes"][value="' + k + '"]').checked
+              : pinned.includes(k),
+          )
+          .join('')
+        const changes = { name: title, group, color: get('roiColor'), axes }
         return adjust((s) => {
           s.rois = cleanRegions()
           if (i == null) {
-            const r = baseResult.region
-            if (r.type === 'mask') throw Error('Convert a mask to regions using a selection tool first.')
-            const { t, z, c } = stored().display
-            s.rois.push({ ...r, name: title, position: { t, z, c } })
-          } else s.rois[i].name = title
+            if (selected.type === 'mask' && !selected.rle)
+              throw Error('This mask is too detailed to save. Export the pixels or simplify the selection.')
+            const { t, z, c } = img.display
+            const { outlines, ...geometry } = selected
+            s.rois.push({ ...geometry, ...changes, position: { t, z, c } })
+          } else Object.assign(s.rois[i], changes)
         }, 'region')
       },
     )
@@ -1689,6 +1797,11 @@ async function openImageLab({ target = null, files = null } = {}) {
       return adjust((s) => {
         s.overlays = value
       })
+    if (where === 'showNames') {
+      showNames = value
+      marks()
+      return
+    }
     if (where === 'showRegions') {
       showRegions = value
       marks()
@@ -2048,22 +2161,27 @@ async function openImageLab({ target = null, files = null } = {}) {
     const body = { format: 'cellfolio.image.v1', engine: result.engine, recipe }
     download(JSON.stringify(body, null, 2), 'application/json', 'cfrecipe', name())
   }
+  function regionFormats() {
+    const choices = []
+    if (result.region || result.regionCount === 1) choices.push(['roi', 'ImageJ ROI · selection'])
+    if (result.regionCount || result.region)
+      choices.push(['rois', 'Fiji ROI Manager · ZIP'], ['regions', 'Cellfolio regions · JSON'])
+    return choices
+  }
   function saveRegions() {
-    if (!result?.regions?.length) throw Error('Create a saved region to export.')
-    if (result.regionCount > 500) throw Error('Limit the saved region list to 500 objects for export.')
-    const objects = result.regions.map((r) => {
-      if (r.type !== 'mask') return r
-      if (!r.outlines?.length) throw Error('An empty mask cannot be exported.')
-      return { type: 'polygon', points: r.outlines[0], name: r.name }
-    })
-    download(
-      JSON.stringify({ format: 'cellfolio.regions.v1', regions: objects }, null, 2),
-      'application/json',
-      'json',
-      name() + ' regions',
+    const choices = regionFormats()
+    if (!choices.length) throw Error('Save or select a region first.')
+    if (trial) throw Error('Apply or cancel the current tool before exporting.')
+    ui.overlay(
+      'Export regions',
+      f('exportFormat', 'File type', result.regionCount ? 'rois' : 'roi', 'select', { choices }) +
+        help(
+          'An ROI file saves the current selection. ZIP and JSON export all saved regions, including masks with holes and separate pieces.',
+        ),
+      'Export',
+      (layer) => saveFile(layer.querySelector('select').value),
+      'download',
     )
-    if (result.regions.some((r) => r.type === 'mask'))
-      message('Masks exported as simplified outer polygons.')
   }
   async function saveFile(format) {
     if (trial) throw Error('Apply the current tool before exporting.')
@@ -2078,7 +2196,13 @@ async function openImageLab({ target = null, files = null } = {}) {
     })
     if (!ready()) return
     if (format === 'png') binary(data.preview.split(',')[1], 'image/png', 'png', name())
-    else binary(data.file.bytes, 'image/tiff', 'ome.tif', name())
+    else
+      binary(
+        data.file.bytes,
+        data.file.type,
+        data.file.ext || 'ome.tif',
+        name() + (data.file.ext ? ' regions' : ''),
+      )
     message('Export prepared.')
   }
   function downloads() {
@@ -2089,6 +2213,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         choices: [
           ['png', 'PNG · current view'],
           ['tiff', 'OME-TIFF · complete image'],
+          ...regionFormats(),
           ['recipe', 'Recipe · processing steps'],
           ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
         ],
@@ -2125,22 +2250,64 @@ async function openImageLab({ target = null, files = null } = {}) {
   }
   function readPlan(regions) {
     const file = q('#ilRecipeFile')
+    file.accept = regions ? '.roi,.zip,.json' : '.json,.cfrecipe'
     file.onchange = async (e) => {
       const upload = e.target.files[0]
       file.value = ''
       if (!upload) return
       try {
         if (upload.size > 4_100_000) throw Error('Choose a smaller recipe or set of regions.')
-        const data = JSON.parse(await upload.text())
         if (regions) {
-          if (data.format !== 'cellfolio.regions.v1' || !Array.isArray(data.regions))
-            throw Error('Choose a region file from Image Lab.')
-          await adjust((s) => {
-            delete s.regionIndex
-            s.rois = data.regions
-          }, 'region')
+          const data = /\.(zip|roi)$/i.test(upload.name)
+            ? await request(
+                'read_regions',
+                { name: upload.name, bytes: await LabUI.fileBytes(upload), shape: stored().shape },
+                ui.events.signal,
+              )
+            : JSON.parse(await upload.text())
+          if (
+            !Array.isArray(data.regions) ||
+            !data.regions.length ||
+            (!/\.(zip|roi)$/i.test(upload.name) && data.format !== 'cellfolio.regions.v1')
+          )
+            throw Error('Choose a Fiji ROI, ROI Manager ZIP or Cellfolio region set.')
+          const count = data.regions.length
+          ui.overlay(
+            'Import ' + count + ' region' + (count === 1 ? '' : 's') + '?',
+            help(upload.name) +
+              (result.regionCount
+                ? f('roiMerge', 'Existing regions', 'append', 'select', {
+                    choices: [
+                      ['append', 'Keep and add to the list'],
+                      ['replace', 'Replace saved regions'],
+                    ],
+                  })
+                : '') +
+              (data.notes || []).map(help).join('') +
+              help(
+                'Coordinates are in image pixels. Check the outlines and plane assignments before measuring.',
+              ),
+            'Import',
+            async (layer) => {
+              const keep = layer.querySelector('select')?.value === 'append'
+              const ok = await adjust((s) => {
+                const next = keep ? cleanRegions() : []
+                if (next.length + count > 1000) throw Error('Save up to 1,000 regions in a set.')
+                delete s.regionIndex
+                s.roi = null
+                s.rois = next.concat(data.regions)
+              }, 'region')
+              if (!ok) throw Error(lastMessage || 'Check image and region dimensions.')
+              showRegions = true
+              marks()
+              rightPanel()
+              message('Imported ' + count + ' region' + (count === 1 ? '' : 's') + '.')
+            },
+            'folder-open',
+          )
           return
         }
+        const data = JSON.parse(await upload.text())
         if (data.format !== 'cellfolio.image.v1') throw Error('Choose a Cellfolio recipe.')
         const checked = ScienceData.imageLab({ recipe: data.recipe, sources })
         if (!checked.recipe.steps.every((s) => commands.has(s.op)))

@@ -413,6 +413,8 @@ const LabUI = (() => {
     const on = (name, fn) => root.addEventListener(name, fn, { signal: events.signal })
     api.on = on
     on('cancel', (e) => {
+      // Cancelling the system file picker bubbles a separate cancel event.
+      if (e.target !== root) return
       e.preventDefault()
       api.event(attemptClose)
     })

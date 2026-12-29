@@ -83,6 +83,17 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(JSON.parse(r.content[0].text).regionCount, 30)
   assert.equal(r.content[1].mimeType, 'image/png')
   assert.equal(Buffer.from(r.content[1].data, 'base64').toString('ascii', 1, 4), 'PNG')
+  const region = { type: 'line', name: 'Probe', x1: 12, y1: 90, x2: 49, y2: 5, width: 3 }
+  const rois = await talk('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: { rois: [region] },
+    returnPreview: false,
+    export: 'rois',
+  })
+  assert.equal(rois.content[1]?.resource?.mimeType, 'application/zip')
+  const imported = await api.execute('read_regions', { bytes: rois.content[1].resource.blob })
+  assert.equal(imported.count, 1)
+  for (const [k, v] of Object.entries(region)) assert.equal(imported.regions[0][k], v)
   const no = await talk('process_image', {
     sources: [{ sample: 'spots' }],
     recipe: { steps: [{ op: 'script.run_ij_macro' }] },
