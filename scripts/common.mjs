@@ -13,6 +13,7 @@ export const extensions = [
   'public/artboards.js',
   'public/links.js',
   'public/worksheets.js',
+  'public/batch.js',
   'public/routes.js',
   'public/geometry.js',
   'public/authoring.js',
@@ -21,14 +22,21 @@ export const extensions = [
 ]
   .map(read)
   .join(';\n')
-export const { createEngine, createAuthoring, Artboards, ScienceData, ScientificDrawing, Worksheets } =
-  vm.runInThisContext(
-    '(()=>{' +
-      extensions +
-      ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,createEngine:(' +
-      layout +
-      ')}})()',
-  )
+export const {
+  createEngine,
+  createAuthoring,
+  Artboards,
+  ScienceData,
+  ScientificDrawing,
+  Worksheets,
+  ImageBatch,
+} = vm.runInThisContext(
+  '(()=>{' +
+    extensions +
+    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,createEngine:(' +
+    layout +
+    ')}})()',
+)
 export const catalog = vm.runInNewContext(
   read('public/data.js') +
     ';' +

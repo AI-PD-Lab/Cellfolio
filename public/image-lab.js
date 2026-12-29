@@ -27,6 +27,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       b('file', 'folder-open', 'Open', 'Open one or more images') +
       b('append', 'image-plus', 'Add source', 'Add another image for merging or comparison') +
       b('examples', 'flask-conical', 'Examples', 'Explore synthetic images') +
+      b('batch', 'files', 'Batch', 'Apply this recipe to independent images') +
       '<span class="lab-divider"></span>' +
       b('undo', 'undo-2', '', 'Undo edit') +
       b('redo', 'redo-2', '', 'Redo edit'),
@@ -761,6 +762,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       '<div class="lab-row lab-wrap">' +
       b('recipeSave', 'download', 'Save steps', '', 'lab-link') +
       b('recipeOpen', 'folder-open', 'Load steps') +
+      b('batch', 'files', 'Run batch') +
       '</div>' +
       (recipe.steps.length
         ? ''
@@ -2220,6 +2222,32 @@ async function openImageLab({ target = null, files = null } = {}) {
     const inserted = await figureImage(next, asCopy)
     LabUI.accept(next, [inserted])
   }
+  function batch() {
+    if (!baseResult || busy || trial || showOriginal)
+      throw Error('Apply tools and return to the processed view first.')
+    batchDialog(ui, {
+      recipe,
+      sources,
+      meta,
+      canPlace: true,
+      needsPlacement: dirty(),
+      send: async (data, place) => {
+        if (!ready()) throw Error('Reopen Image Lab to work with the current figure.')
+        const next = { ...doc }
+        const sheets = data.tables.map((t) =>
+          Worksheets.asSheet(t, t.name, id(), {
+            origin: 'Image Lab batch · ' + data.completed + ' inputs',
+            example: data.example,
+          }),
+        )
+        const selected = place ? [await figureImage(next, false)] : []
+        if (!ready() || !q('.il-batch')) return
+        next.sheets = [...(next.sheets || []), ...sheets]
+        LabUI.accept(next, selected)
+        await openDataLab({ view: 'data', sheetId: sheets[0].id, method: 'describe' })
+      },
+    })
+  }
   function sendResults(graph = false) {
     if (trial) throw Error('Apply the current tool to use its results.')
     const entry = graph ? result.plots[graphIndex] : result.tables[tableIndex]
@@ -2623,6 +2651,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         },
       )
     if (action === 'play' || action === 'panels') return seriesPreview(arg)
+    if (action === 'batch') return batch()
     if (action === 'downloads') return downloads()
     if (action === 'stepInput') return loadStepInput(trial)
     if (action === 'editStep') return choose(recipe.steps[+arg].op, +arg)

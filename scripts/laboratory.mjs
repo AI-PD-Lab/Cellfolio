@@ -1,4 +1,4 @@
-import { ScienceData } from './common.mjs'
+import { ScienceData, ImageBatch, engine } from './common.mjs'
 
 // MCP discovery uses the same live descriptors as the editor. Compact search
 // pages plus an exact-id lookup avoid embedding hundreds of forms on each turn.
@@ -259,6 +259,42 @@ export const laboratoryTools = [
     ['bytes'],
   ),
   def(
+    'batch_images',
+    'Apply one Image Lab recipe independently to up to 200 sets of files or examples. Pools matching tables with file and group identifiers and returns a per-job log. Request an optional ZIP with CSV, recipe and processed files. Only supplied images are used.',
+    {
+      jobs: list(
+        obj(
+          {
+            label: optionalText('Source identifier'),
+            group: optionalText('Group identifier'),
+            sources: list(sourceImage, 12),
+          },
+          ['sources'],
+        ),
+        200,
+      ),
+      recipe,
+      measure: {
+        type: 'boolean',
+        description: 'Append a final measurement of the selection or current plane.',
+      },
+      assets: { enum: ['none', 'png', 'tiff', 'rois', 'frames'] },
+      includeArchive: {
+        type: 'boolean',
+        description: 'Return a ZIP as an embedded resource. Defaults on when assets are requested.',
+      },
+      includeTables: {
+        type: 'boolean',
+        description: 'Return pooled rows in JSON. Set false for summary only.',
+      },
+      continueOnError: {
+        type: 'boolean',
+        description: 'Default true. Failed inputs are listed in the report and excluded from pooled data.',
+      },
+    },
+    ['jobs'],
+  ),
+  def(
     'process_image',
     'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for image settings.',
     {
@@ -359,6 +395,24 @@ export async function scienceCall(service, name, args) {
     const { includePlots = true, ...input } = args
     const result = await service.run('analyze', input)
     if (!includePlots) delete result.plots
+    return result
+  }
+  if (name === 'batch_images') {
+    for (const k of ['measure', 'includeArchive', 'includeTables', 'continueOnError'])
+      if (args[k] !== undefined && typeof args[k] !== 'boolean')
+        throw Error('Use true or false for ' + k + '.')
+    const codec = args.includeArchive || (args.assets && args.assets !== 'none') ? engine.press() : null
+    const result = await ImageBatch.run(args, { codec, process: (input) => service.run('image', input) })
+    if (args.includeTables === false)
+      result.tables = result.tables.map((t) => ({ ...t, rows: t.rows.length }))
+    if (result.archive) {
+      result.resource = {
+        uri: 'cellfolio://export/batch.zip',
+        mimeType: 'application/zip',
+        blob: codec.base64(result.archive),
+      }
+      delete result.archive
+    }
     return result
   }
   if (name === 'read_regions') return service.run('read_regions', args)

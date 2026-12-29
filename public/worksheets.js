@@ -160,7 +160,14 @@ const Worksheets = (() => {
             return v != null && String(v).trim() !== '' && Number.isFinite(Number(v))
           }),
         )
-      if (candidates.length >= method.min) preferred = candidates.slice(0, method.max)
+      const isBatch = headers.slice(0, 4).join('|') === 'Batch index|Source file|Batch group|Spatial unit'
+      const measurements = isBatch
+        ? candidates.filter(
+            (i) => i > 3 && !/^(Index|Frame|Slice|C|Channel|Group|Label)$/i.test(headers[i]),
+          )
+        : candidates
+      if (measurements.length) preferred = measurements.slice(0, method.max)
+      if (isBatch && measurements.length) return preferred
     }
     const indices = (preferred || [])
       .map((v) => (typeof v === 'string' ? headers.indexOf(v) : v))

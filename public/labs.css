@@ -1778,3 +1778,124 @@
     min-height: 220px;
   }
 }
+
+#lab .lab-pop:has(.il-batch) {
+  width: min(935px, 92vw);
+  max-height: calc(95vh - 45px);
+}
+#lab .il-batch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  gap: 20px;
+  align-items: stretch;
+}
+#lab .il-queue-main,
+#lab .il-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#lab .il-plan {
+  background: #f6f7fc;
+  padding: 14px;
+  border: 1px solid #e6e9f2;
+  border-radius: 12px;
+}
+#lab .il-plan ol {
+  padding: 0 6px 0 16px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  max-height: 120px;
+  overflow: auto;
+}
+#lab .il-jobs {
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  overflow: auto;
+  position: relative;
+  min-height: 214px;
+  max-height: 45vh;
+  flex: 1;
+}
+#lab .il-jobs > div:not(.il-no-files) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(27%, 135px) 80px 26px;
+  gap: 9px;
+  min-height: 39px;
+  align-items: center;
+  padding: 5px 8px 5px 11px;
+  font-size: 12px;
+  border-bottom: 1px solid #eef0f6;
+}
+#lab .il-jobs > div span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lab .il-jobs input {
+  font-size: 12px;
+  padding: 4px 7px;
+  min-height: 28px;
+}
+#lab .il-jobs button {
+  padding: 4px;
+  min-height: 24px;
+}
+#lab .il-jobs .il-queue-head {
+  background: #f6f7fc;
+  position: sticky;
+  top: 0;
+  font-weight: 625;
+  color: var(--subtle);
+}
+#lab .il-jobs .job-complete output {
+  color: #087964;
+}
+#lab .il-jobs .job-running output {
+  color: var(--purple);
+}
+#lab .il-jobs .job-failed output {
+  color: #bc2937;
+}
+#lab .il-no-files {
+  display: grid;
+  gap: 9px;
+  text-align: center;
+  padding: 32px 20px;
+  position: absolute;
+  inset: 0;
+  place-content: center;
+}
+#lab .il-no-files .lucide {
+  color: var(--purple);
+  height: 32px;
+  width: 32px;
+  margin: 0 auto 6px;
+}
+#lab .il-no-files p {
+  max-width: 320px;
+}
+#lab .il-progress {
+  font-size: 12px;
+  color: var(--subtle);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 20px;
+}
+#lab .il-progress progress {
+  flex: 1;
+  accent-color: var(--purple);
+  height: 8px;
+}
+#lab .il-delivery {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+@media (max-width: 810px) {
+  #lab .il-batch {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

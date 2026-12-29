@@ -432,3 +432,57 @@ test('Linked test brackets update through MCP worksheet revisions', { skip: !ena
   const svg = await execute('export_figure', { id: update.id, format: 'svg' })
   assert.match(svg.resource.text, /ns  adj\. p = 0\.965/)
 })
+
+test(
+  'Batches preserve source labels, report individual failures and save pooled tables atomically',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const { execute, read, rpc, entries } = memory(sci)
+    const sources = [{ sample: 'spots' }]
+    const bad = { sources: [{ name: 'bad.png', bytes: 'bXg=' }] }
+    const jobs = [{ label: 'A', group: 'Pre', sources }, bad, { label: 'B', group: 'Post', sources }]
+    const base = {
+      jobs,
+      recipe: { steps: [{ op: 'filters.gaussian', params: { sigma: 1.6 } }] },
+      measure: true,
+    }
+    const data = await execute('batch_images', base)
+    assert.equal(data.completed, 2)
+    assert.equal(data.failed, 1)
+    assert.equal(data.report[1].status, 'Failed')
+    assert.deepEqual(
+      data.tables[0].rows.map((r) => r.slice(0, 3)),
+      [
+        [1, 'A', 'Pre'],
+        [3, 'B', 'Post'],
+      ],
+    )
+    const archive = await rpc({
+      id: 42,
+      method: 'tools/call',
+      params: { name: 'batch_images', arguments: { ...base, assets: 'png' } },
+    })
+    assert.equal(archive.result.content[1].resource.mimeType, 'application/zip')
+    const bytes = Buffer.from(archive.result.content[1].resource.blob, 'base64')
+    assert.ok(bytes.includes(Buffer.from('Run log.csv')))
+    assert.ok(bytes.includes(Buffer.from('003 B.png')))
+    assert.equal(entries.size, 0)
+    await assert.rejects(execute('batch_figure', base), /Image 2/)
+    assert.equal(entries.size, 0)
+    const layer = await execute('edit_image', { sources })
+    const placed = await execute('batch_figure', {
+      id: layer.id,
+      jobs: [{ object: layer.object, label: 'Original' }, jobs[0]],
+    })
+    assert.equal(placed.outputs[0].rows, 2)
+    const { doc } = await read(placed.id)
+    assert.equal(doc.sheets[0].rows[0][1], 'Original')
+    assert.equal(doc.things.length, 1)
+    assert.ok(doc.sheets[0].example)
+    const none = await execute('batch_images', { jobs: [bad] })
+    assert.equal(none.completed, 0)
+    assert.equal(none.tables.length, 0)
+  },
+)

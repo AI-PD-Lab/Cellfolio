@@ -260,6 +260,29 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         'write',
       ),
       make(
+        'batch_figure',
+        'Run the same processing steps independently on saved image layers or supplied images. Save combined measurements in new worksheets. Existing images are untouched. By default all inputs must succeed.',
+        {
+          ...base,
+          jobs: array(
+            record({
+              object: layerId,
+              label: text('Source label'),
+              group: text('Group identifier'),
+              sources: image.sources,
+            }),
+            200,
+          ),
+          recipe: image.recipe,
+          measure: bool,
+          continueOnError: bool,
+          dryRun: bool,
+          includeResults: bool,
+        },
+        ['jobs'],
+        'write',
+      ),
+      make(
         'edit_image',
         'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. Linked outputs refresh together.',
         {
@@ -700,6 +723,35 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     }
     return { target, sources, recipe }
   }
+  async function batchFigure(a) {
+    const d = await root(a)
+    const jobs = a.jobs.map((item, i) => {
+      check(
+        !!item.object != !!item.sources,
+        'Provide either an existing image or a set of sources per job.',
+      )
+      const { target, sources } = setupImage(d, item)
+      return {
+        label:
+          item.label || target?.layerName || target?.iconName || sources[0]?.name || 'Image ' + (i + 1),
+        group: item.group,
+        sources,
+      }
+    })
+    const { report, tables, example, completed, failed } = await science.execute('batch_images', {
+      jobs,
+      recipe: a.recipe || {},
+      measure: a.measure ?? true,
+      continueOnError: a.continueOnError ?? false,
+    })
+    check(completed && tables.length, 'No measurements to add. Check inputs or enable measure.')
+    const outputs = tables.map((t) => ({
+      name: t.name,
+      sheet: newSheet(d, t, t.name, { origin: 'Image Lab batch · ' + completed + ' inputs', example }).id,
+      rows: t.rows.length,
+    }))
+    return finish(d, a, { outputs, completed, failed, report, ...(a.includeResults ? { tables } : {}) })
+  }
   async function image(a, readonly) {
     const d = await root(a),
       { target, sources, recipe } = setupImage(d, a)
@@ -980,6 +1032,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       const { doc, selection, named, log } = editor.edit(d, a.commands)
       return finish(doc, a, { selection, named, log })
     }
+    if (name === 'batch_figure') return batchFigure(a)
     if (name === 'edit_worksheet') return workbook(a)
     if (name === 'analyze_figure') return analysis(a)
     if (name === 'edit_image' || name === 'read_image') return image(a, name === 'read_image')
