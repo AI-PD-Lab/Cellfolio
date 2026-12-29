@@ -123,6 +123,10 @@ def plot_group(a):
 
 
 def group_drawing(a, groups, kind):
+    if kind in {"raincloud", "beeswarm"}:
+        from charts import grouped
+
+        return grouped(a, groups, a.names, kind, tests=a.pairs)
     require(min(map(len, groups)) >= 2, "Use at least two observations per group for summaries.")
     curves = []
     details = []

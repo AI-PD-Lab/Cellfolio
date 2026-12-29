@@ -60,6 +60,24 @@ const ScienceData = (() => {
     violin: 3,
     box: 6,
     bubble: 3,
+    swarm: 2,
+    rainLeft: 2,
+    rainRight: 2,
+    cloudLeft: 3,
+    cloudRight: 3,
+    ridge: 3,
+    rug: 2,
+    rugBottom: 2,
+    xyerror: 6,
+    stackArea: 4,
+    floating: 4,
+    candle: 5,
+    bridges: 2,
+    segments: 4,
+    vectors: 4,
+    nested: 2,
+    groupMean: 2,
+    fan: 6,
     donut: 2,
     pie: 2,
   }
@@ -257,7 +275,12 @@ const ScienceData = (() => {
         s.points.every((p) => Array.isArray(p) && p.length === n && p.every((v) => numeric(v))),
         'Check the numeric values in ' + text(s.name || 'series ' + (i + 1)) + '.',
       )
-      if (s.shape === 'bubble' || s.shape === 'violin')
+      if (['ridge', 'cloudLeft', 'cloudRight', 'violin'].includes(s.shape))
+        valid(
+          s.points.every((p) => p[2] >= 0 && p[2] <= 1.00001),
+          'Use a relative density between zero and one.',
+        )
+      if (s.shape === 'bubble')
         valid(
           s.points.every((p) => p[2] >= 0),
           'Use nonnegative sizes.',
@@ -299,6 +322,8 @@ const ScienceData = (() => {
       })
     }
     if (value.horizontal) out.horizontal = true
+    if (value.invertY === true) out.invertY = true
+    if (value.equal === true) out.equal = true
     if (value.legend === false) out.legend = false
     if (
       Array.isArray(value.domain) &&
@@ -411,6 +436,7 @@ const ScienceData = (() => {
       'invertX',
       'invertY',
       'horizontal',
+      'equal',
       'xZero',
       'yZero',
       'bold',
@@ -439,6 +465,11 @@ const ScienceData = (() => {
       caps: [0, 24],
       axisWidth: [0.1, 7],
       jitter: [0, 0.9],
+      swarmWidth: [0.1, 1],
+      swarmGap: [0, 5],
+      densityWidth: [0.1, 1],
+      whiskerWidth: [0.04, 1],
+      groupPoint: [0.08, 1.5],
       gap: [0, 1],
       band: [0, 1],
       riskSize: [7, 24],

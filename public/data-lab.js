@@ -636,7 +636,7 @@ function plotAppearance(c) {
               num(k + 'Step', 'Tick interval', '', 1e-100, 1e100),
             ) +
             check(k + 'Zero', 'Include zero')) +
-        both(check('invert' + f, 'Reverse'), check('hide' + f, 'Hide axis'))
+        both(check('invert' + f, 'Reverse', k === 'y' && !!p.invertY), check('hide' + f, 'Hide axis'))
       )
     })
     .join('')
@@ -695,6 +695,29 @@ function plotAppearance(c) {
     both(num('weight', 'Line width', 2.3, 0.1, 10), num('dot', 'Point radius', 4.1, 0.25, 18)) +
     check('hollow', 'Open symbols') +
     check('horizontal', 'Horizontal orientation', !!p.horizontal)
+  const shapes = new Set(p.series.map((v) => v.shape))
+  const has = (...keys) => keys.some((k) => shapes.has(k))
+  const distribution =
+    (has('swarm', 'rainLeft', 'rainRight')
+      ? both(
+          num('swarmWidth', 'Swarm width', 0.88, 0.1, 1, 0.02),
+          num('swarmGap', 'Dot gap', 0.6, 0, 5, 0.1),
+        )
+      : '') +
+    (has('cloudLeft', 'cloudRight', 'violin', 'ridge')
+      ? num('densityWidth', 'Density width', 0.76, 0.1, 1, 0.01)
+      : '') +
+    (has('box')
+      ? num(
+          'whiskerWidth',
+          'Box width',
+          p.series.find((v) => v.shape === 'box')?.narrow ? 0.235 : 0.84,
+          0.04,
+          1,
+          0.02,
+        )
+      : '') +
+    (has('nested') ? num('groupPoint', 'Replicate dot size', 0.6, 0.08, 1.5, 0.04) : '')
   const decorations =
     both(
       select(
@@ -870,6 +893,7 @@ function plotAppearance(c) {
         )
       : '') +
     liveTests() +
+    (distribution ? section('Distribution', distribution, true) : '') +
     section('Series', lines) +
     section('Titles and text', labels) +
     (pie
@@ -880,7 +904,8 @@ function plotAppearance(c) {
             labelsMode +
             check('minor', 'Minor ticks') +
             num('axisWidth', 'Axis width', 1.55, 0.1, 7) +
-            axes,
+            axes +
+            (!p.categories?.length ? check('equal', 'Equal lengths per unit', !!p.equal) : ''),
         ) +
         section('Bars and intervals', decorations) +
         section('Labels and comparisons', annotations + brackets)) +
@@ -1021,6 +1046,76 @@ function methodThumb(key) {
   })
   for (const name of ['constrained', 'formula_fit', 'fit_standard']) types[name] = types.nonlinear
   types.curve_compare = types.global_fit
+  Object.assign(types, {
+    error_xy: dots + path('M7 16H13 M10 12V20 M18 6H24 M21 2V10 M26 19H32 M29 15V23', k, 'none', 1),
+    ridge: [0, 1, 2]
+      .map((j) =>
+        path(
+          'M6 ' + (8 + j * 7) + ' q3 0 6 -3 t8 1 t14 2Z',
+          [a, r, z][j],
+          ['#8baaea', '#faae98', '#a6dbc7'][j],
+          1,
+        ),
+      )
+      .join(''),
+    beeswarm:
+      dots +
+      dot(9, 12, a) +
+      dot(15, 9, a) +
+      dot(17, 10, r) +
+      dot(20, 15, r) +
+      dot(24, 18, z) +
+      dot(33, 14, z),
+    raincloud:
+      path('M13 5Q2 9 10 18L13 19Z', a, '#a4c4e7') +
+      path('M28 6Q15 16 28 20Z', r, '#efaa89') +
+      dot(16, 12, a) +
+      dot(16, 8, a) +
+      dot(16, 16, a) +
+      dot(31, 13, r) +
+      dot(31, 17, r),
+    waterfall: path('M9 22V10 M17 10V6 M33 22V12', a, 'none', 6) + path('M25 6V12', r, 'none', 6),
+    gantt: path('M6 6H21M12 12H30M20 18H35', z, 'none', 4),
+    candles:
+      path('M11 3V20M21 7V22M30 7V17', k, 'none', 1) +
+      path('M11 7V16M30 10V14', a, 'none', 5) +
+      path('M21 10V17', r, 'none', 5),
+    density_plot:
+      path('M5 22C13 22 9 4 17 4S21 21 34 22', a) + path('M5 22C18 22 15 9 25 9S31 21 34 22', r),
+    cumulative: path('M5 22H10V19H16V12H23V7H28V5H35') + path('M5 22H14V20H21V16H24V9H30V5H34', r),
+    stack_area:
+      path('M6 22V11L16 16L25 13L35 11V22Z', a, a) + path('M6 11V6L16 11L25 5L35 3V11L25 13L16 16Z', z, z),
+    rank:
+      path('M6 5H14L24 17L34 11', a) + path('M6 17L14 10L24 5H34', r) + path('M6 10L14 17L24 11L34 17', z),
+    tornado:
+      path('M6 6H19M11 12H19M15 18H19', a, 'none', 4) + path('M20 6H35M20 12H32M20 18H25', r, 'none', 4),
+    vector_field: path(
+      'M6 8L10 3L11 7M15 8L21 5L20 9M24 7L31 8L29 11M6 14L11 12L11 16M14 14L19 17L15 18M25 12L28 19L25 18',
+      z,
+    ),
+    dumbbell: [0, 1, 2]
+      .map(
+        (i) =>
+          path('M' + (7 + i * 3) + ' ' + (5 + i * 7) + 'H' + (34 - i * 2), k) +
+          dot(7 + i * 3, 5 + i * 7, a) +
+          dot(34 - i * 2, 5 + i * 7, z),
+      )
+      .join(''),
+  })
+  for (const [name, like] of Object.entries({
+    summary_columns: 'meanbar',
+    replicates_long: 'replicates',
+    paired_change: 'before_after',
+    nested_scatter: 'beeswarm',
+    long_groups: 'dotplot',
+    sequence_plot: 'xy',
+    floating: 'candles',
+    butterfly: 'tornado',
+    quantile_band: 'intervals',
+    hist: 'bars',
+    residuals_plot: 'dotplot',
+  }))
+    types[name] = types[like]
   types.qq = types.linear
   types.rmst = types.survival
   const category = {
@@ -1548,10 +1643,12 @@ async function openDataLab({
       curveWeights: () => key === 'global_fit' || key === 'fit_standard' || colIndices.length === 2,
       showData: () =>
         !m.controls.includes('groupGraph') ||
-        ['meanbar', 'boxplot', 'violin'].includes(settings.groupGraph),
-      bandwidth: () => !m.controls.includes('groupGraph') || settings.groupGraph === 'violin',
+        ['meanbar', 'boxplot', 'violin', 'raincloud'].includes(settings.groupGraph),
+      bandwidth: () =>
+        !m.controls.includes('groupGraph') || ['violin', 'raincloud'].includes(settings.groupGraph),
       error: () =>
-        !m.controls.includes('groupGraph') || ['dotplot', 'meanbar'].includes(settings.groupGraph),
+        !m.controls.includes('groupGraph') ||
+        ['dotplot', 'meanbar', 'beeswarm'].includes(settings.groupGraph),
       lossScale: () => settings.curveLoss !== 'linear',
       curveCompare: () => settings.curveLoss === 'linear',
       profile: () => settings.curveLoss === 'linear',
@@ -1635,7 +1732,7 @@ async function openDataLab({
         }
         if (ctl.type === 'vector')
           return f('option.' + k, ctl.label, Array.isArray(v) ? v.join(', ') : v, 'text', {
-            placeholder: 'Automatic · comma-separated',
+            placeholder: k.startsWith('histogram') ? 'Automatic' : 'Automatic · comma-separated',
           })
         if (k === 'contrastFactor') {
           const names = colIndices.slice(m.id === 'factorial' ? 0 : 1, -1).map((j) => t.headers[j])

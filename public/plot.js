@@ -81,8 +81,8 @@ const ScientificDrawing = (() => {
     if (log) step = Math.max(1, Math.ceil(span / (target + 1)))
     if (!step || !Number.isFinite(step) || span / step > 120) throw Error('Choose a larger tick interval.')
     if (!options.step && !log && !sqrt) {
-      if (a == null && min >= 0 && lo < step * 0.32 && hi > 0) lo = 0
-      if (b == null && max <= 0 && -hi < step * 0.32 && lo < 0) hi = 0
+      if (a == null && (min > 0 || (min === 0 && options.zero)) && lo < step * 0.32 && hi > 0) lo = 0
+      if (b == null && (max < 0 || (max === 0 && options.zero)) && -hi < step * 0.32 && lo < 0) hi = 0
     }
     if (!options.compact && (options.nice || log)) {
       if (a == null) lo = Math.floor(lo / step + 1e-10) * step
@@ -712,6 +712,38 @@ const ScientificDrawing = (() => {
     }
     return space
   }
+  // A deterministic packing of symbols in screen space. Only the categorical
+  // coordinate moves. Shrink the common radius before allowing collisions.
+  function packDots(ys, requested, room, direction = 0, gap = 0.6) {
+    const order = ys.map((y, i) => i).sort((a, b) => ys[a] - ys[b] || a - b)
+    const minimum = Math.min(0.48, requested)
+    let r = Math.max(minimum, Math.min(room * 0.5, requested))
+    for (;;) {
+      const step = 2 * r + gap
+      const count = Math.max(0, Math.min(256, Math.floor((room - r) / step)))
+      const lanes = direction
+        ? Array.from({ length: count + 1 }, (_, i) => direction * i)
+        : [0, ...Array.from({ length: count }, (_, i) => [-1 - i, 1 + i]).flat()]
+      const last = lanes.map(() => -Infinity)
+      const offsets = ys.map(() => 0)
+      let crowded = false
+      for (const i of order) {
+        const y = ys[i]
+        let index = last.findIndex((v) => y - v >= step)
+        if (index < 0) {
+          if (r > minimum) {
+            crowded = true
+            break
+          }
+          index = i % last.length
+        }
+        last[index] = y
+        offsets[i] = lanes[index] * step
+      }
+      if (!crowded) return { r, offsets }
+      r = Math.max(minimum, r * 0.84)
+    }
+  }
   function cartesian(c, g) {
     const {
       s,
@@ -766,6 +798,16 @@ const ScientificDrawing = (() => {
       const data = a.points.map((pt) => {
         const [x, y, l, h] = pt
         X.push(x)
+        if (shape === 'segments' || shape === 'vectors') {
+          X.push(l)
+          Y.push(h)
+        }
+        if (shape === 'xyerror' && s.errors !== 'none') {
+          X.push(l, h)
+          Y.push(pt[4], pt[5])
+        }
+        if (shape === 'candle' || shape === 'fan') Y.push(...pt.slice(2))
+        if (shape === 'floating' || shape === 'stackArea') Y.push(l)
         if (shape === 'hist') X.push(l, h)
         if (shape === 'box') Y.push(...pt.slice(2))
         if (['error', 'barerror', 'cap', 'band', 'lineerror'].includes(shape) && s.errors !== 'none')
@@ -890,15 +932,27 @@ const ScientificDrawing = (() => {
     const tickSpace = offH ? 0 : angle ? Math.min(H * 0.25, rotH * lengthH) + fs + 8 : fs + 13
     const brackets = ScienceData.testsFor(p, s).brackets
     const topSpace = brackets.length ? brackets.length * (fs + 10) + 7 : 0
-    const L = padL,
+    let L = padL,
       R = padR - (horizontal ? topSpace : 0),
       T = chartLeg.top + 8 + (horizontal ? 0 : topSpace),
       B = chartLeg.bottom - risk.height - tickSpace - (!offH && hTitle ? fs * 1.65 : 0)
+    if ((s.equal ?? p.equal) && !cats.length) {
+      if ((s.xScale || 'linear') !== 'linear' || (s.yScale || 'linear') !== 'linear')
+        throw Error('Use two linear axes for equal distances.')
+      const ratio = (hAxis.max - hAxis.min) / (vAxis.max - vAxis.min)
+      const dx = Math.max(0, (R - L - (B - T) * ratio) / 2),
+        dy = Math.max(0, (B - T - (R - L) / ratio) / 2)
+      L += dx
+      R -= dx
+      T += dy
+      B -= dy
+      chartLeg.bottom -= dy
+    }
     const w = R - L,
       h = B - T
     if (w < 90 || h < 65) throw Error('Give the graph more room. Reduce the type size, brackets or legend.')
     const xFlip = !!s.invertX,
-      yFlip = !!s.invertY
+      yFlip = s.invertY ?? p.invertY ?? false
     function Xpos(x) {
       const f = xa.map(x),
         r = xFlip ? 1 - f : f
@@ -966,7 +1020,7 @@ const ScientificDrawing = (() => {
       above = []
     const fillFor = (col, amount = 0.27) =>
       s.fill === 'outline' ? 'none' : s.fill === 'solid' ? col : mix(bg, col, amount)
-    const densityWidth = barWidth * 0.57
+    const densityWidth = groupWidth * (s.densityWidth ?? 0.76) * 0.5
     const dist = (x, y, amount) => swap(Xpos(x) + amount, Ypos(y))
     const jitter = (k, i) => {
       const r = Math.sin((i + 1) * 137.93 + k * 74.091) * 12345.6789
@@ -981,9 +1035,34 @@ const ScientificDrawing = (() => {
       along(x - width, hi, x + width, hi, col, thick)
     }
     const areaFirst = (v) =>
-      ['band', 'area', 'violin', 'barerror'].includes(v.shape)
+      [
+        'band',
+        'area',
+        'violin',
+        'barerror',
+        'stackArea',
+        'fan',
+        'cloudLeft',
+        'cloudRight',
+        'ridge',
+        'segments',
+        'bridges',
+        'nested',
+      ].includes(v.shape)
         ? -1
-        : ['strip', 'points', 'censor', 'error'].includes(v.shape)
+        : [
+              'strip',
+              'points',
+              'censor',
+              'error',
+              'rainLeft',
+              'rainRight',
+              'swarm',
+              'groupMean',
+              'xyerror',
+              'rug',
+              'rugBottom',
+            ].includes(v.shape)
           ? 1
           : 0
     // Paint uncertainty before the curves, so crossing bands cannot obscure
@@ -1007,6 +1086,52 @@ const ScientificDrawing = (() => {
       const pattern = shape === 'dash' ? 'dash' : a.pattern
       const fill = fillFor(col, shape === 'violin' ? 0.34 : 0.24)
       const px = points.map(([x, y]) => coord(x, y))
+      if (['cloudLeft', 'cloudRight', 'ridge'].includes(shape)) {
+        const sign = shape === 'cloudRight' ? 1 : -1
+        const base = shape === 'ridge' ? groupWidth * 0.35 : sign * barWidth * 0.15
+        const amp = shape === 'ridge' ? densityWidth * 1.95 : densityWidth * 0.92
+        const hull = points.map(([x, y, d]) => dist(x, y, base + sign * amp * d))
+        const foot = points
+          .slice()
+          .reverse()
+          .map(([x, y]) => dist(x, y, base))
+        path(
+          pathLine(hull.concat(foot), 'line', horizontal) + 'Z',
+          col,
+          Math.min(1.7, weight),
+          fillFor(col, 0.45),
+        )
+        continue
+      }
+      if (shape === 'stackArea' || shape === 'fan') {
+        const ribbon = (lower, upper, fill, edge, sw) => {
+          const ps = points
+            .map((p) => coord(p[0], p[upper]))
+            .concat(
+              points
+                .slice()
+                .reverse()
+                .map((p) => coord(p[0], p[lower])),
+            )
+          path(pathLine(ps, 'line', horizontal) + 'Z', edge, sw, fill)
+        }
+        if (shape === 'stackArea')
+          ribbon(
+            2,
+            1,
+            s.fill === 'outline' ? 'none' : s.fill === 'tint' ? mix(bg, col, 0.42) : col,
+            s.fill === 'outline' ? col : bg,
+            1,
+          )
+        else {
+          if (s.errors !== 'none') {
+            ribbon(2, 3, fillFor(col, s.band ?? 0.17), mix(bg, col, 0.57), 0.65)
+            ribbon(4, 5, fillFor(col, Math.min(0.95, (s.band ?? 0.17) * 2.12)), mix(bg, col, 0.77), 0.85)
+          }
+          path(pathLine(px, 'line', horizontal), s.fill === 'solid' ? ink : col, weight, 'none', a.pattern)
+        }
+        continue
+      }
       if (shape === 'link') {
         path(pathLine(px, 'line', horizontal), mix(mute, bg, 0.51), Math.max(0.7, weight * 0.58))
         continue
@@ -1027,7 +1152,9 @@ const ScientificDrawing = (() => {
           fill,
         )
       }
-      if (isLine) path(pathLine(px, shape, horizontal), col, weight, 'none', pattern)
+      if (shape === 'area')
+        later.push(() => path(pathLine(px, shape, horizontal), col, weight, 'none', pattern))
+      else if (isLine) path(pathLine(px, shape, horizontal), col, weight, 'none', pattern)
       if (shape === 'hist' && histogramCount > 1) {
         const stairs = points.flatMap(([x, y, a, b]) => [coord(a, y), coord(b, y)])
         stairs.unshift(swap(Xpos(points[0][2]), atBase))
@@ -1045,6 +1172,19 @@ const ScientificDrawing = (() => {
         )
         continue
       }
+      const swarm = shape === 'swarm',
+        rain = shape === 'rainLeft' || shape === 'rainRight',
+        side = shape === 'rainLeft' ? -1 : 1
+      const packed =
+        swarm || rain
+          ? packDots(
+              points.map((p) => Ypos(p[1])),
+              dot,
+              groupWidth * (s.swarmWidth ?? 0.88) * (rain ? 0.365 : 0.5),
+              swarm ? 0 : side,
+              s.swarmGap ?? 0.6,
+            )
+          : null
       for (let j = 0; j < points.length; j++) {
         const [x, y, l, m, low, high] = points[j],
           u = Xpos(x),
@@ -1057,7 +1197,75 @@ const ScientificDrawing = (() => {
         if (shape === 'bar') at += -barWidth / 2 + extent * (bb + 0.5)
         if (shape === 'strip' && !paired)
           at += jitter(a.paint, j) * Math.min(60, groupWidth * (s.jitter ?? 0.42))
+        if (packed) at += packed.offsets[j] + (rain ? side * (barWidth * 0.15 + packed.r + 1) : 0)
         const point = swap(at, v)
+        if (packed) marker(...point, packed.r, a.marker, tint, s.hollow)
+        if (shape === 'nested')
+          marker(...point, dot * (s.groupPoint ?? 0.6), a.marker, mix(tint, bg, 0.41), s.hollow)
+        if (shape === 'groupMean') {
+          marker(...point, dot * 1.65, a.marker, ink)
+          marker(...point, dot * 1.33, a.marker, tint, s.hollow)
+        }
+        if (shape === 'rug')
+          along(u + groupWidth * 0.35, v, u + groupWidth * 0.435, v, tint, Math.min(1.45, weight))
+        if (shape === 'rugBottom') along(u, v, u, v + (horizontal ? 8 : -8), tint, Math.min(1.4, weight))
+        if (shape === 'xyerror') {
+          if (s.errors !== 'none') {
+            const ex1 = Xpos(l),
+              ex2 = Xpos(m)
+            along(ex1, v, ex2, v, tint, thickness)
+            if (s.errors !== 'lines')
+              for (const q of [ex1, ex2]) along(q, v - caps, q, v + caps, tint, thickness)
+            whisker(at, Ypos(low), Ypos(high), tint, thickness)
+          }
+          marker(...point, dot, a.marker, tint, s.hollow)
+        }
+        if (shape === 'bridges') {
+          const u2 = Xpos(x + 1),
+            direction = Math.sign(u2 - u)
+          along(u + (direction * barWidth) / 2, v, u2 - (direction * barWidth) / 2, v, mute, 1, 'dash')
+        }
+        if (shape === 'floating' || shape === 'candle') {
+          const v2 = Ypos(l)
+          if (shape === 'candle') along(at, Ypos(m), at, Ypos(low), edge, thickness)
+          const block = s.fill === 'outline' ? bg : s.fill === 'tint' ? mix(bg, tint, 0.35) : tint
+          if (Math.abs(v - v2) < 0.01) along(at - extent / 2, v, at + extent / 2, v, tint, weight)
+          else
+            slab(
+              at - extent / 2,
+              v,
+              extent,
+              v2 - v,
+              block,
+              s.fill === 'outline' || shape === 'candle' ? edge : bg,
+              shape === 'candle' ? 1.1 : 0.7,
+            )
+        }
+        if (shape === 'segments' || shape === 'vectors') {
+          const [x1, y1] = point,
+            [x2, y2] = coord(l, m)
+          const len = Math.hypot(x2 - x1, y2 - y1)
+          if (len < 0.1) marker(x1, y1, Math.min(2, dot), a.marker, tint)
+          else if (shape === 'segments') line(x1, y1, x2, y2, mix(tint, bg, 0.53), weight, pattern)
+          else {
+            const r = Math.min(len * 0.53, Math.max(dot * 2, weight * 3.4)),
+              dx = (x2 - x1) / len,
+              dy = (y2 - y1) / len
+            line(x1, y1, x2 - dx * r * 0.65, y2 - dy * r * 0.65, tint, weight, pattern)
+            path(
+              'M' +
+                xy(x2, y2) +
+                'L' +
+                xy(x2 - dx * r + dy * r * 0.42, y2 - dy * r - dx * r * 0.42) +
+                'L' +
+                xy(x2 - dx * r - dy * r * 0.42, y2 - dy * r + dx * r * 0.42) +
+                'Z',
+              'none',
+              0,
+              tint,
+            )
+          }
+        }
         if (['bar', 'barerror', 'stack', 'hist'].includes(shape)) {
           const from = shape === 'stack' ? Ypos(l) : atBase
           const width =
@@ -1101,7 +1309,7 @@ const ScientificDrawing = (() => {
           along(at, v - dot * 1.6, at, v + dot * 1.6, col, weight * 0.88)
         }
         if (shape === 'box') {
-          const breadth = barWidth * (a.narrow ? 0.235 : 0.84)
+          const breadth = barWidth * (s.whiskerWidth ?? (a.narrow ? 0.235 : 0.84))
           whisker(u, Ypos(low), Ypos(high), edge, thickness, breadth * 0.24)
           slab(
             u - breadth / 2,
@@ -1118,13 +1326,13 @@ const ScientificDrawing = (() => {
           ['strip', 'points', 'linepoints', 'stem', 'bubble'].includes(shape) ||
           (isLine && points.length === 1)
         ) {
-          const radius = shape === 'bubble' ? Math.sqrt(l / largest) * dot * 4.4 : dot
+          const radius = shape === 'bubble' ? Math.sqrt(l / (largest || 1)) * dot * 4.4 : dot
           marker(...point, radius, a.marker, tint, s.hollow)
         }
         const dataLabel = s.labels === false ? '' : a.labels?.[j]
         const showValue = s.values && (!isLine || points.length < 60) && !['censor', 'box'].includes(shape)
         if (dataLabel || showValue) {
-          const z = dataLabel || format(shape === 'stack' ? m : y, s)
+          const z = dataLabel || format(['stack', 'floating'].includes(shape) ? m : y, s)
           const leftward = horizontal && v > R - 45
           const tx = point[0] + (horizontal ? (leftward ? -1 : 1) * (dot + 6) : 0)
           const ty = point[1] + (horizontal ? fs * 0.3 : point[1] < T + fs ? fs + dot + 2 : -dot - 5)
@@ -1307,5 +1515,5 @@ const ScientificDrawing = (() => {
       '</svg>'
     )
   }
-  return { render, svg, format }
+  return { render, svg, format, packDots }
 })()

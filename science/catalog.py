@@ -3,6 +3,7 @@
 import numpy as np
 from core import METHODS, Analysis, require, clean, finite
 import plots  # noqa: F401
+import charts
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -278,6 +279,8 @@ ALIASES = {
     "power": "sample size planning",
 }
 
+charts.register(CONTROLS, ALIASES, select, number, check, vector)
+
 for name, meta in METHODS.items():
     keywords = ALIASES.get(name, "")
     if "equation" in meta["controls"]:
@@ -326,6 +329,10 @@ def sample(name):
     require(name in METHODS, "Unknown example.")
     design = METHODS[name]["design"]
     rng = np.random.default_rng(42)
+    custom = charts.sample(name, rng)
+    if custom:
+        h, rows = custom
+        return clean(dict(headers=h, rows=rows))
     groups = [
         [4, 7, 10],
         [3, 5, 8],

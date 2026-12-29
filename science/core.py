@@ -289,6 +289,9 @@ class Analysis:
     def plot(self, title, x, y, series_list, **style):
         if not series_list:
             return
+        if any(len(style.get(key, [])) > 2000 for key in ("categories", "rowLabels")):
+            self.note("Reduce the plot to 2,000 categories per axis.")
+            return
         if (
             sum(len(s["points"]) for s in series_list) > MAX_OUTPUT
             or len(series_list) > 384
