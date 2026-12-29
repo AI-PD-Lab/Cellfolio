@@ -2,47 +2,10 @@
 // project paths so the renderer and assistant never need to load Paper.js.
 const isCurveShape = (o) => o && ['rect', 'ellipse', 'path'].includes(o.kind)
 const canCombine = () => sel.length >= 2 && current().every((o) => isCurveShape(o) && !o.locked)
-let penScope
-function curveScope() {
-  if (!penScope) {
-    penScope = new paper.PaperScope()
-    penScope.setup(new penScope.Size(1, 1))
-    penScope.settings.insertItems = false
-  }
-  penScope.activate()
-  return penScope
-}
-function pageCurve(o) {
-  const s = curveScope()
-  let shape
-  if (o.kind === 'path') {
-    shape = s.PathItem.create(o.d)
-    const [a, b, c, d, e, f] = o.matrix
-    shape.transform(new s.Matrix(a * o.w, b * o.h, c * o.w, d * o.h, e * o.w + o.x, f * o.h + o.y))
-  } else {
-    const rect = new s.Rectangle(o.x, o.y, o.w, o.h)
-    shape =
-      o.kind === 'rect'
-        ? new s.Path.Rectangle(rect, new s.Size(o.radius ?? 6, o.radius ?? 6))
-        : new s.Path.Ellipse(rect)
-  }
-  if (o.rot) shape.rotate(o.rot, new s.Point(o.x + o.w / 2, o.y + o.h / 2))
-  if (o.evenOdd) shape.fillRule = 'evenodd'
-  return shape
-}
+const curveScope = () => PathStudio.scope()
+const pageCurve = (o) => PathStudio.from(o)
 function pathObject(shape, base) {
-  const { x, y, width, height } = shape.bounds,
-    w = Math.max(width, 0.01),
-    h = Math.max(height, 0.01)
-  if (!shape.pathData || !Number.isFinite(w + h)) throw Error('The operation returned an empty shape.')
-  const matrix = [1 / w, 0, 0, 1 / h, -x / w, -y / h]
-  const o = { ...base, x, y, w, h, kind: 'path', rot: 0, d: shape.pathData, matrix }
-  if (base.kind === 'path' && base.matrix) {
-    const [a, b, c, d] = base.matrix
-    const scale = Math.sqrt(Math.abs((a * d - b * c) * base.w * base.h))
-    o.weight = Math.min(100, Math.max(0.1, (base.weight ?? 3) * scale))
-    if (base.dashes) o.dashes = base.dashes.map((n) => n * scale)
-  }
+  const o = PathStudio.data(shape, base)
   return engine.validate({ name: 'Curve', w: doc.w, h: doc.h, things: [o] }).things[0]
 }
 function replaceShapes(items, result) {
@@ -63,17 +26,15 @@ function replaceShapes(items, result) {
   })
 }
 const booleanOps = { unite: 'Union', subtract: 'Subtract', intersect: 'Intersect', exclude: 'XOR' }
-for (const [op, title] of Object.entries(booleanOps))
+for (const op of Object.keys(booleanOps))
   acts[op] = () => {
     if (!canCombine()) return toast('Select at least two unlocked rectangles, ellipses or closed curves.')
     try {
-      const items = current(),
-        shapes = items.map(pageCurve)
-      if (shapes.some((shape) => (shape.children || [shape]).some((p) => !p.closed)))
-        return toast('Close open paths before combining.')
-      const shape = shapes.reduce((a, b) => a[op](b, { insert: false }))
-      const result = pathObject(shape, { ...items[0], layerName: title })
-      replaceShapes(items, result)
+      const result = engine.author.edit(doc, [{ op: 'curve', ids: sel, options: { action: op } }])
+      change(() => {
+        doc = result.doc
+        sel = result.selection
+      })
     } catch (e) {
       toast(e.message)
     }
@@ -83,6 +44,10 @@ function curveCommands() {
     '<h3>Vector tools</h3>' +
     btn('pen', 'pen-tool', 'Pen tool') +
     btn('nodes', 'spline', 'Edit nodes') +
+    btn('pathStudio', 'spline', 'Curve studio') +
+    btn('knife', 'scissors', 'Knife') +
+    btn('shapeBuilder', 'shapes', 'Shape builder') +
+    btn('pressure', 'pen-tool', 'Stroke pressure') +
     btn('appearance', 'blend', 'Appearance') +
     btn('shapeMask', 'scan', 'Mask with top shape') +
     '<h3>Combine shapes</h3>' +
@@ -149,6 +114,9 @@ function nodeEditor(o, part) {
         layerName: 'Pen curve',
       })
   $('#nodeLook').hidden = !!part
+  if (base.construction)
+    el.querySelector('p.sub').textContent =
+      'Applying node edits converts this construction to a plain path. To keep the sources, use Curve studio.'
   $('#nodeFilled').checked = !base.noFill
   $('#nodeBorder').checked = !!base.stroke
   $('#nodeFill').value = base.gradient?.fill || base.color

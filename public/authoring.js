@@ -57,6 +57,10 @@ function createAuthoring(engine, library) {
   const styleFields =
     'color stroke weight noFill radius gradient opacity blend blur shadow appearance hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
   const help = {
+    curve: [
+      PathStudio.settings,
+      'Convert shapes, apply boolean operations, build regions or live compounds, expand or vary strokes, offset contours, cut, blend, warp and edit nodes. Ask for the guide examples.',
+    ],
     appearance: [
       'action section index to from values hideSource',
       'Edit, reorder or remove vector paints, non-destructive effects or masks. Use shapeMask with from to clip to the exact outline of a separate curve, rectangle or ellipse.',
@@ -209,6 +213,7 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
+    curve: { action: 'contour', amount: 8, join: 'round', live: true },
     appearance: {
       action: 'add',
       section: 'effects',
@@ -310,6 +315,7 @@ function createAuthoring(engine, library) {
         description,
         options: names.split(' ').filter(Boolean),
         ...(command === 'appearance' ? Appearance.guide() : {}),
+        ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
               route: {
@@ -1100,6 +1106,7 @@ function createAuthoring(engine, library) {
       check(items.length, 'Select at least one layer.')
       if (!['lock', 'hide', 'duplicate'].includes(op))
         check(!items.some((o) => o.locked), 'Unlock the selected layers first.')
+      if (op === 'curve') return PathStudio.edit(d, items, a)
       if (op === 'appearance') {
         const source = a.action === 'shapeMask' ? key(a.from) : null
         if (a.hideSource) check(source && !source.locked, 'Choose an unlocked mask layer.')
@@ -1345,6 +1352,7 @@ function createAuthoring(engine, library) {
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.route ? { route: o.route } : {}),
+      ...(o.construction ? { construction: o.construction.settings.action } : {}),
       ...(o.appearance
         ? {
             appearance: Object.fromEntries(
@@ -1380,6 +1388,7 @@ function createAuthoring(engine, library) {
     Worksheets,
     Artboards,
     FigureLinks,
+    PathStudio,
     Routes,
   }
   return studio

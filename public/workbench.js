@@ -481,6 +481,8 @@ stage.oncontextmenu = (e) => {
           : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ['appearance', 'blend', 'Appearance…'],
+        ...(current().every(PathStudio.shape) ? [['pathStudio','spline','Curve studio…']] : []),
+        ...(canCombine() ? [['shapeBuilder','shapes','Shape builder…']] : []),
         ...(sel.length > 1 && current().some(Appearance.shape) ? [['shapeMask', 'scan', 'Mask with top shape']] : []),
         ...(sel.length === 1 && isCurveShape(one()) ? [['nodes', 'spline', 'Edit nodes…']] : []),
         ...(canCombine() ? Object.entries(booleanOps).map(([k, v]) => [k, 'combine', v]) : []),

@@ -368,6 +368,7 @@ function createEngine(library) {
           'Invalid path transform',
         )
         a.d = o.d
+        if(o.construction)a.construction=PathStudio.validate(o.construction)
         a.matrix = o.matrix.slice()
         if (o.evenOdd) a.evenOdd = true
         if (

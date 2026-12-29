@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { root, read, library, layout, extensions, drawingSource } from './common.mjs'
+import { root, read, library, layout, extensions, headlessPaths, drawingSource } from './common.mjs'
 const staticFiles = {}
 for (const name of fs.readdirSync(root + 'public')) {
   if (name === 'icons') continue
@@ -29,6 +29,7 @@ if (fs.existsSync(manifest)) {
   fs.rmSync(root + 'dist/.openai/hosting.json', { force: true })
 }
 const worker = [
+  headlessPaths,
   extensions,
   layout,
   'const serviceLibrary=' +

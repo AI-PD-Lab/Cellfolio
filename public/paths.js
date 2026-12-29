@@ -1,0 +1,1256 @@
+// Path commands use page coordinates. Each output is a plain SVG path, so
+// opening, publishing or printing the project never requires the geometry engine.
+const PathStudio = (() => {
+  let owner
+  function scope() {
+    if (!owner) {
+      owner = new paper.PaperScope()
+      owner.setup(new owner.Size(1, 1))
+      owner.settings.insertItems = false
+    }
+    owner.activate()
+    return owner
+  }
+  const ops = ['unite', 'subtract', 'intersect', 'exclude']
+  const live = ['compound', 'contour', 'expand', 'profile', 'corners', 'warp']
+  const basic = [
+    'convert',
+    'close',
+    'open',
+    'reverse',
+    'smooth',
+    'flatten',
+    'simplify',
+    'join',
+    'break',
+    'combine',
+    'separate',
+    'divide',
+    'build',
+    'knife',
+    'release',
+    'bake',
+    'revise',
+    'node',
+    'split',
+    'removeNodes',
+    'alignNodes',
+    'distributeNodes',
+    'transformNodes',
+    'blend',
+  ]
+  const actions = [...ops, ...live, ...basic]
+  const joins = ['round', 'miter', 'bevel'],
+    caps = ['round', 'butt', 'square']
+  const modes = ['bend', 'arc', 'bulge', 'wave', 'twist', 'flag', 'mesh', 'perspective']
+  const settings =
+    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner width profile join cap side miter amount mesh warp nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase'
+  const check = (condition, message = 'Check the curve settings.') => {
+    if (!condition) throw Error(message)
+  }
+  const one = (v, a) => {
+    check(a.includes(v), 'Choose one of ' + a.join(', ') + '.')
+    return v
+  }
+  const num = (v, min = -50000, max = 50000) => {
+    check(Number.isFinite(v) && v >= min && v <= max, 'Choose a value between ' + min + ' and ' + max + '.')
+    return v
+  }
+  const int = (v, lo, hi) => {
+    check(Number.isInteger(v), 'Choose a whole number.')
+    return num(v, lo, hi)
+  }
+  const coord = (p, max = 50000) => {
+    check(Array.isArray(p) && p.length === 2, 'Use a coordinate pair.')
+    return p.map((n) => num(n, -max, max))
+  }
+  const pair = (p) => [p.x, p.y]
+  const clamp = (a, b, v) => Math.max(a, Math.min(b, v))
+  const id = () => crypto.randomUUID()
+  const items = (o) => o.children || [o]
+  const paths = (o) => Array.from(items(o))
+  const segments = (o) => paths(o).flatMap((p) => p.segments)
+  const shape = (o) => Appearance.shape(o) || (Routes.line(o) && !o.brush)
+  // Signed path areas cancel on disconnected shapes with opposite winding.
+  // Keep the exact Bézier integral unless there are crossings. In that case
+  // reconstruct filled rings according to the object's SVG fill rule.
+  function area(p) {
+    if (p.children && !p.children.length) return 0
+    const l = paths(p)
+    const crossing =
+      l.length > 120 ||
+      l.some(
+        (t, i) =>
+          t.segments.length > 4000 ||
+          t.getCrossings().length ||
+          l.some((u, j) => j < i && t.bounds.intersects(u.bounds) && t.intersects(u)),
+      )
+    if (!crossing)
+      return Math.abs(
+        p.children ? p.clone({ insert: false }).reorient(p.fillRule !== 'evenodd', true).area : p.area,
+      )
+    const C = CurveClip,
+      k = 10000
+    const a = asLines(p, 0.002).map((t) =>
+      t.points.map(([x, y]) => ({ X: Math.round(x * k), Y: Math.round(y * k) })),
+    )
+    const rings = C.Clipper.SimplifyPolygons(
+      a,
+      p.fillRule === 'evenodd' ? C.PolyFillType.pftEvenOdd : C.PolyFillType.pftNonZero,
+    )
+    return Math.abs(rings.reduce((n, t) => n + C.Clipper.Area(t), 0)) / (k * k)
+  }
+  function boundsCheck(p) {
+    const l = segments(p)
+    check(l.length >= 2, 'The result is empty. Try a different distance or overlapping shapes.')
+    check(l.length <= 16000, 'Simplify the path to fewer than 16,000 nodes.')
+    for (const s of l)
+      for (const key of ['point', 'handleIn', 'handleOut']) {
+        const t = s[key]
+        check(
+          Number.isFinite(t.x + t.y) && Math.max(Math.abs(t.x), Math.abs(t.y)) < 1e6,
+          'Path coordinates are too far from the artboard.',
+        )
+      }
+    return p
+  }
+  function parse(d) {
+    const s = scope()
+    check(
+      typeof d === 'string' && d.length <= 420000 && /^[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/.test(d),
+      'Choose a valid SVG path of up to 420,000 characters.',
+    )
+    try {
+      return s.PathItem.create(d)
+    } catch {
+      throw Error('This path could not be opened. Check the command coordinates.')
+    }
+  }
+  function from(o) {
+    check(shape(o), 'Choose rectangles, ellipses, curves or ordinary lines.')
+    const s = scope()
+    let p
+    if (o.kind === 'path') {
+      p = parse(o.d)
+      const [a, b, c, d, e, f] = o.matrix
+      p.transform(new s.Matrix(a * o.w, b * o.h, c * o.w, d * o.h, e * o.w + o.x, f * o.h + o.y))
+    } else if (Routes.line(o)) {
+      if (o.route) p = parse(Routes.trace(o).d)
+      else {
+        const x = o.rx ? o.w : 0,
+          y = o.ry ? o.h : 0
+        const dx = o.w - x * 2,
+          dy = o.h - y * 2
+        p = new s.Path()
+        p.moveTo([x, y])
+        p.quadraticCurveTo([o.w / 2 - (o.bend || 0) * dy, o.h / 2 + (o.bend || 0) * dx], [o.w - x, o.h - y])
+      }
+      p.translate([o.x, o.y])
+    } else {
+      const r = new s.Rectangle(o.x, o.y, o.w, o.h)
+      p =
+        o.kind === 'rect'
+          ? new s.Path.Rectangle(r, new s.Size(o.radius ?? 6, o.radius ?? 6))
+          : new s.Path.Ellipse(r)
+    }
+    if (o.rot) p.rotate(o.rot, new s.Point(o.x + o.w / 2, o.y + o.h / 2))
+    if (o.evenOdd) p.fillRule = 'evenodd'
+    return boundsCheck(p)
+  }
+  function compound(ps, winding = 'evenodd') {
+    const s = scope(),
+      l = ps.flatMap(paths).filter((p) => p.segments.length > 1)
+    check(l.length, 'The result has no remaining paths.')
+    const p =
+      l.length === 1
+        ? l[0].clone({ insert: false })
+        : new s.CompoundPath({ children: l.map((k) => k.clone({ insert: false })), insert: false })
+    p.fillRule = winding
+    return p
+  }
+  function data(shape, base, extra = {}) {
+    boundsCheck(shape)
+    const b = shape.bounds,
+      x = b.x,
+      y = b.y,
+      w = Math.max(0.01, b.width),
+      h = Math.max(0.01, b.height)
+    const d = shape.getPathData(null, 6)
+    check(d && d.length < 1e6 && Number.isFinite(w + h + x + y), 'Choose a smaller path.')
+    const o = {
+      ...base,
+      kind: 'path',
+      x,
+      y,
+      w,
+      h,
+      d,
+      matrix: [1 / w, 0, 0, 1 / h, -x / w, -y / h],
+      rot: 0,
+      evenOdd: shape.fillRule === 'evenodd',
+    }
+    delete o.construction
+    delete o.parametric
+    if (base.kind !== 'path') delete o.symbol
+    if (Routes.line(base)) {
+      o.noFill = true
+      o.stroke = base.color
+      if (base.dashed) o.dashes = [(base.weight || 3) * 3, (base.weight || 3) * 2]
+      for (const k of ['route', 'bend', 'from', 'to', 'rx', 'ry', 'dashed', 'tip']) delete o[k]
+    }
+    if (base.kind === 'path') {
+      const scale = Appearance.strokeFactor(base)
+      if (base.weight != null) o.weight = clamp(0.1, 100, base.weight * scale)
+      if (base.dashes) o.dashes = base.dashes.map((v) => clamp(0, 50000, v * scale))
+    }
+    if (extra.filled) {
+      o.color = base.stroke || base.color || '#5e5cab'
+      for (const k of ['noFill', 'stroke', 'dashes', 'gradient', 'inks', 'weight']) delete o[k]
+      if (o.appearance) {
+        o.appearance = { ...o.appearance }
+        delete o.appearance.paints
+      }
+    }
+    if (extra.title) o.layerName = extra.title
+    return o
+  }
+  const closed = (p) => paths(p).every((k) => k.closed)
+  const needClosed = (ps) => check(ps.every(closed), 'Close the paths before using this operation.')
+  function selectNodes(p, indices, all = false) {
+    const l = segments(p)
+    if (indices == null && all) return l
+    check(
+      Array.isArray(indices) && indices.length > 0 && indices.length <= 16000,
+      'Select one or more node numbers.',
+    )
+    return [...new Set(indices)].map((i) => l[int(i, 0, l.length - 1)])
+  }
+  const nodeType = (s) =>
+    s.handleIn.isZero() && s.handleOut.isZero() ? 'corner' : s.isSmooth() ? 'smooth' : 'independent'
+  function inspect(o, a = {}) {
+    const p = from(o),
+      offset = int(a.offset ?? 0, 0, 20000),
+      limit = int(a.limit ?? 100, 1, 1000)
+    const summary = paths(p).map((t) => ({
+      closed: t.closed,
+      length: t.length,
+      area: t.closed ? area(t) : null,
+      nodes: t.segments.length,
+    }))
+    const l = segments(p)
+    return {
+      id: o.id,
+      coordinates: 'Page pixels. In/out handles are vectors relative to the anchor.',
+      total: l.length,
+      paths: summary,
+      area: closed(p) ? area(p) : null,
+      length: summary.reduce((s, v) => s + v.length, 0),
+      nodes: l.slice(offset, offset + limit).map((s, i) => ({
+        index: offset + i,
+        path: s.path.parent === p ? s.path.index : 0,
+        point: pair(s.point),
+        handleIn: pair(s.handleIn),
+        handleOut: pair(s.handleOut),
+        type: nodeType(s),
+      })),
+      ...(offset + limit < l.length ? { nextOffset: offset + limit } : {}),
+      ...(o.construction
+        ? {
+            construction: {
+              ...o.construction,
+              parts: o.construction.parts.map(({ name, operator, hidden }) => ({ name, operator, hidden })),
+            },
+          }
+        : {}),
+    }
+  }
+  const asLines = (p, flat) => {
+    const copy = p.clone({ insert: false })
+    copy.flatten(flat)
+    const all = segments(copy)
+    check(all.length <= 20000, 'Increase the curve tolerance for this outline.')
+    return paths(copy)
+      .filter((t) => t.segments.length >= 2)
+      .map((t) => ({ closed: t.closed, points: t.segments.map((v) => pair(v.point)) }))
+  }
+  function polygons(
+    contours,
+    tolerance,
+    delta = 0,
+    { cap, join, miter, fill = true, stroke = false, evenOdd = false } = {},
+  ) {
+    const C = CurveClip,
+      s = scope(),
+      k = 1000
+    const toPath = (l) => l.map(([x, y]) => ({ X: Math.round(x * k), Y: Math.round(y * k) }))
+    const pathList = contours.map((t) => toPath(t.points))
+    const closed =
+      fill || stroke
+        ? C.Clipper.SimplifyPolygons(
+            pathList,
+            evenOdd ? C.PolyFillType.pftEvenOdd : C.PolyFillType.pftNonZero,
+          )
+        : pathList
+    let result = closed
+    if (delta !== 0) {
+      const offset = new C.ClipperOffset(num(miter ?? 4, 1, 100), tolerance * k)
+      const j =
+        C.JoinType['jt' + { round: 'Round', miter: 'Miter', bevel: 'Square' }[one(join ?? 'round', joins)]]
+      const e =
+        C.EndType['etOpen' + { round: 'Round', butt: 'Butt', square: 'Square' }[one(cap ?? 'round', caps)]]
+      if (fill) offset.AddPaths(closed, j, C.EndType.etClosedPolygon)
+      else pathList.forEach((v, i) => offset.AddPath(v, j, contours[i].closed ? C.EndType.etClosedLine : e))
+      result = new C.Paths()
+      offset.Execute(result, delta * k)
+    }
+    const l = C.Clipper.CleanPolygons(result, Math.max(1, (tolerance * k) / 6)).filter((t) => t.length >= 3)
+    check(
+      l.reduce((n, t) => n + t.length, 0) <= 16000,
+      'This contour has too many nodes. Increase the tolerance.',
+    )
+    return compound(
+      l.map((v) => new s.Path({ segments: v.map((p) => [p.X / k, p.Y / k]), closed: true, insert: false })),
+    )
+  }
+  function offset(p, a, width, expand = false) {
+    const tolerance = num(a.tolerance ?? 0.18, 0.01, 8)
+    const list = asLines(p, tolerance)
+    if (!expand) needClosed([p])
+    const side = one(a.side || 'center', ['center', 'inside', 'outside'])
+    if (!expand || side === 'center')
+      return polygons(list, tolerance, expand ? width / 2 : width, {
+        ...a,
+        fill: !expand,
+        evenOdd: p.fillRule === 'evenodd',
+      })
+    needClosed([p])
+    const q = polygons(list, tolerance, width * (side === 'outside' ? 1 : -1), {
+      ...a,
+      evenOdd: p.fillRule === 'evenodd',
+    })
+    return side === 'outside' ? q.subtract(p, { insert: false }) : p.subtract(q, { insert: false })
+  }
+  const profiles = {
+    taper: [
+      [0, 1],
+      [1, 0.04],
+    ],
+    brush: [
+      [0, 0.08],
+      [0.2, 0.9],
+      [0.5, 1.35],
+      [0.85, 0.61],
+      [1, 0],
+    ],
+    pressure: [
+      [0, 0.04],
+      [0.15, 0.88],
+      [0.4, 1],
+      [0.64, 0.52],
+      [0.8, 1.15],
+      [1, 0.15],
+    ],
+    ends: [
+      [0, 1],
+      [0.5, 0.15],
+      [1, 1],
+    ],
+    pulse: [
+      [0, 0.35],
+      [0.25, 1.5],
+      [0.5, 0.35],
+      [0.75, 1.5],
+      [1, 0.35],
+    ],
+    uniform: [
+      [0, 1],
+      [1, 1],
+    ],
+  }
+  function profile(a) {
+    const l =
+      typeof a.profile === 'string'
+        ? profiles[one(a.profile, Object.keys(profiles))]
+        : a.profile || profiles.brush
+    check(Array.isArray(l) && l.length >= 2 && l.length <= 64, 'Set two to 64 pressure handles.')
+    return l.map((v, i) => {
+      const [x, y] = coord(v)
+      check(i ? x > l[i - 1][0] : x === 0, 'Set pressure handles in increasing order from 0 to 1.')
+      if (i === l.length - 1) check(x === 1, 'End the profile at 1.')
+      return [num(x, 0, 1), num(y, 0, 8)]
+    })
+  }
+  function variable(path, a) {
+    const width = num(a.width ?? 12, 0.1, 1000),
+      l = profile(a)
+    const outlines = []
+    const factor = (x) => {
+      if (a.reverse) x = 1 - x
+      const j = l.findIndex((v, i) => i > 0 && x <= v[0])
+      const [x0, y0] = l[j - 1],
+        [x1, y1] = l[j]
+      let t = (x - x0) / (x1 - x0)
+      if (a.smooth !== false) t = t * t * (3 - 2 * t)
+      return ((y0 + t * (y1 - y0)) * width) / 2
+    }
+    let count = 0
+    for (const p of paths(path)) {
+      const n = int(a.samples ?? Math.min(1400, Math.max(64, Math.ceil(p.length / 1.6))), 8, 2400)
+      count += n
+      check(count <= 7500, 'Use fewer samples or fewer subpaths.')
+      const a1 = [],
+        b1 = []
+      for (let i = 0; i <= n; i++) {
+        const d = (p.length * i) / n,
+          t = p.getPointAt(d),
+          normal = p.getNormalAt(d)
+        if (!t || !normal) continue
+        const v = normal.multiply(factor(i / n))
+        a1.push(pair(t.add(v)))
+        b1.push(pair(t.subtract(v)))
+      }
+      outlines.push({ closed: true, points: a1.concat(b1.reverse()) })
+    }
+    return polygons(outlines, num(a.tolerance ?? 0.15, 0.01, 8))
+  }
+  function corners(p, a) {
+    const s = scope()
+    const l = selectNodes(p, a.nodes, true)
+    const r = num(a.radius ?? 12, 0, 5000),
+      type = one(a.corner || 'round', ['round', 'chamfer', 'concave', 'notch'])
+    if (!r) return p
+    const selected = new Set(l)
+    const rounded = []
+    for (const path of paths(p)) {
+      const result = new s.Path({ insert: false })
+      let cuts = 0
+      for (const seg of path.segments) {
+        const prev = seg.previous,
+          next = seg.next
+        if (
+          !prev ||
+          !next ||
+          !selected.has(seg) ||
+          !seg.handleIn.isZero() ||
+          !seg.handleOut.isZero() ||
+          !prev.handleOut.isZero() ||
+          !next.handleIn.isZero()
+        ) {
+          result.add(seg.clone())
+          continue
+        }
+        const u = prev.point.subtract(seg.point),
+          v = next.point.subtract(seg.point)
+        const alpha = (Math.abs(u.getDirectedAngle(v)) * Math.PI) / 180
+        if (alpha < 1e-5 || Math.abs(alpha - Math.PI) < 1e-5) {
+          result.add(seg.clone())
+          continue
+        }
+        const tan = Math.tan(alpha / 2)
+        const d = Math.min(u.length * 0.4999, v.length * 0.4999, type === 'round' ? r / tan : r)
+        const A = u.normalize(d),
+          B = v.normalize(d),
+          a1 = seg.point.add(A),
+          b1 = seg.point.add(B)
+        const k = (4 / 3) * Math.tan((Math.PI - alpha) / 4) * tan
+        if (type === 'round') {
+          result.add(new s.Segment(a1, null, A.multiply(-k)))
+          result.add(new s.Segment(b1, B.multiply(-k), null))
+        } else if (type === 'concave') {
+          result.add(new s.Segment(a1, null, B.multiply(0.55)))
+          result.add(new s.Segment(b1, A.multiply(0.55), null))
+        } else {
+          result.add(a1)
+          if (type === 'notch') result.add(a1.add(B))
+          result.add(b1)
+        }
+        cuts++
+      }
+      result.closed = path.closed
+      rounded.push({ path: result, cuts })
+    }
+    check(
+      rounded.some((v) => v.cuts),
+      'Select a corner between two straight segments. For a rectangle, set its original radius to zero first.',
+    )
+    return compound(
+      rounded.map((v) => v.path),
+      p.fillRule,
+    )
+  }
+
+  const defaultMesh = (n = 3, m = n) =>
+    Array.from({ length: n }, (_, j) => Array.from({ length: m }, (_, i) => [i / (m - 1), j / (n - 1)]))
+  function readMesh(m) {
+    check(
+      Array.isArray(m) && m.length >= 2 && m.length <= 9 && m[0]?.length >= 2 && m[0].length <= 9,
+      'Use a mesh of 2–9 rows and columns.',
+    )
+    return m.map((row) => {
+      check(Array.isArray(row) && row.length === m[0].length, 'Give each row the same length.')
+      return row.map((p) => coord(p, 10))
+    })
+  }
+  const lerp = (a, b, t) => a + (b - a) * t
+  const pointLerp = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)]
+  function mapped(a) {
+    const type = one(a.warp ?? 'bend', modes),
+      u = num(a.amount ?? 0.21, -4, 4)
+    const m = readMesh(a.mesh || defaultMesh(type === 'perspective' ? 2 : 3))
+    if (type === 'perspective') {
+      check(m.length === 2 && m[0].length === 2, 'Use a 2 × 2 corner grid for perspective.')
+      const [[[x0, y0], [x1, y1]], [[x3, y3], [x2, y2]]] = m
+      const A = x1 - x2,
+        B = x3 - x2,
+        C = y1 - y2,
+        D = y3 - y2,
+        E = x0 - x1 + x2 - x3,
+        F = y0 - y1 + y2 - y3
+      const den = A * D - B * C
+      check(Math.abs(den) > 1e-8, 'Separate the perspective corners.')
+      const g = (E * D - B * F) / den,
+        h = (A * F - E * C) / den
+      check(Math.min(1 + g, 1 + h, 1 + g + h) > 0.0001, 'Keep the perspective corners in order.')
+      return (x, y) => [
+        (x0 + x * ((1 + g) * x1 - x0) + y * ((1 + h) * x3 - x0)) / (1 + g * x + h * y),
+        (y0 + x * ((1 + g) * y1 - y0) + y * ((1 + h) * y3 - y0)) / (1 + g * x + h * y),
+      ]
+    }
+    return (x, y) => {
+      if (type === 'mesh') {
+        const v = clamp(0, 1, x) * (m[0].length - 1),
+          w = clamp(0, 1, y) * (m.length - 1)
+        const i = Math.min(Math.floor(v), m[0].length - 2),
+          j = Math.min(Math.floor(w), m.length - 2)
+        return pointLerp(
+          pointLerp(m[j][i], m[j][i + 1], v - i),
+          pointLerp(m[j + 1][i], m[j + 1][i + 1], v - i),
+          w - j,
+        )
+      }
+      if (type === 'wave') return [x, y + u * Math.sin(Math.PI * 2 * x)]
+      if (type === 'bend') return [x, y - u * 4 * x * (1 - x)]
+      if (type === 'flag') return [x, y + u * x * Math.sin(2 * Math.PI * x)]
+      if (type === 'bulge') {
+        const a = 4 * x * (1 - x),
+          b = 4 * y * (1 - y)
+        return [x + u * b * (x - 0.5), y + u * a * (y - 0.5)]
+      }
+      if (type === 'arc') {
+        if (!u) return [x, y]
+        const angle = (x - 0.5) * Math.PI * u,
+          r = 1 / (Math.PI * u)
+        return [0.5 + Math.sin(angle) * (r + 0.5 - y), 0.5 + r - (r + 0.5 - y) * Math.cos(angle)]
+      }
+      const t = u * Math.PI * Math.max(0, 1 - Math.hypot(x - 0.5, y - 0.5) * Math.SQRT2)
+      return [
+        0.5 + (x - 0.5) * Math.cos(t) - (y - 0.5) * Math.sin(t),
+        0.5 + (x - 0.5) * Math.sin(t) + (y - 0.5) * Math.cos(t),
+      ]
+    }
+  }
+  function warp(p, a) {
+    const s = scope()
+    const { x, y, width: w, height: h } = p.bounds
+    const map = mapped(a)
+    const n = int(a.samples ?? 90, 4, 512)
+    const convert = ([u, v]) => {
+      let xx = (u - x) / Math.max(w, 0.0001),
+        yy = (v - y) / Math.max(h, 0.0001)
+      if (a.flip) [xx, yy] = map(yy, xx).reverse()
+      else [xx, yy] = map(xx, yy)
+      return [x + xx * w, y + yy * h]
+    }
+    let count = 0
+    const out = asLines(p, num(a.tolerance ?? 0.15, 0.01, 8)).map(({ points, closed }) => {
+      const list = []
+      if (closed) points.push(points[0])
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1],
+          b = points[i]
+        const parts = Math.max(
+          1,
+          Math.ceil(
+            n *
+              Math.max(
+                Math.abs(b[0] - a[0]) / Math.max(w, 0.01),
+                Math.abs(b[1] - a[1]) / Math.max(h, 0.01),
+              ),
+          ),
+        )
+        count += parts
+        check(count <= 16000, 'Lower the sample count for this warp.')
+        for (let j = 0; j < parts; j++) list.push(convert(pointLerp(a, b, j / parts)))
+      }
+      if (!closed) list.push(convert(points.at(-1)))
+      const path = new s.Path({ segments: list, closed, insert: false })
+      path.reduce({ simplify: true })
+      return path
+    })
+    return compound(out, p.fillRule)
+  }
+  function bool(ps, actions) {
+    check(ps.length >= 2 && ps.length <= 80, 'Use 2–80 closed shapes.')
+    needClosed(ps)
+    let result = ps[0].clone({ insert: false })
+    for (let i = 1; i < ps.length; i++) {
+      const cmd = one(Array.isArray(actions) ? actions[i - 1] : actions, ops)
+      result = result[cmd](ps[i], { insert: false })
+      check(segments(result).length <= 16000, 'This path has too many segments.')
+    }
+    return boundsCheck(result)
+  }
+  // Separate disconnected islands but retain nested holes within their islands.
+  function islands(p) {
+    const l = paths(p)
+      .filter((v) => v.closed && area(v) > 0.000001)
+      .sort((a, b) => area(b) - area(a))
+    const roots = [],
+      info = []
+    for (const t of l) {
+      const inside = t.getInteriorPoint()
+      const parent = info.findLast((v) => v.path.contains(inside))
+      const depth = (parent?.depth ?? -1) + 1
+      const root = depth % 2 ? parent.root : []
+      if (depth % 2 === 0) roots.push(root)
+      root.push(t)
+      info.push({ path: t, root, depth })
+    }
+    return roots.map((l) => compound(l))
+  }
+  const rect = (p) => ({ x: p.bounds.x, y: p.bounds.y, w: p.bounds.width, h: p.bounds.height })
+  function regions(ps) {
+    check(ps.length >= 2 && ps.length <= 12, 'Use 2–12 overlapping shapes.')
+    needClosed(ps)
+    check(ps.reduce((n, p) => n + segments(p).length, 0) <= 2600, 'Simplify these shapes first.')
+    let cells = []
+    for (const [index, shape] of ps.entries()) {
+      const next = []
+      let pending = shape.clone({ insert: false })
+      const add = (p, members) => {
+        for (const v of islands(p)) {
+          next.push({ path: v, members })
+          check(next.length <= 240, 'Select fewer intersecting shapes.')
+        }
+      }
+      for (const row of cells) {
+        if (!row.path.bounds.intersects(shape.bounds)) {
+          next.push(row)
+          continue
+        }
+        const both = row.path.intersect(shape, { insert: false })
+        if (area(both) < 1e-7) {
+          next.push(row)
+          continue
+        }
+        add(row.path.subtract(shape, { insert: false }), row.members)
+        add(both, [...row.members, index])
+        if (segments(pending).length) pending = pending.subtract(row.path, { insert: false })
+      }
+      add(pending, [index])
+      cells = next
+    }
+    return cells.map((v, index) => ({ ...v, index, area: area(v.path), bounds: rect(v.path) }))
+  }
+  function knife(p, a) {
+    const s = scope()
+    check(
+      Array.isArray(a.cuts) && a.cuts.length >= 2 && a.cuts.length <= 1500,
+      'Draw a cut with two or more points.',
+    )
+    const points = a.cuts.map((v) => new s.Point(coord(v)))
+    const start = points[0],
+      end = points.at(-1)
+    const dir = end.subtract(start)
+    check(dir.length > 0.01, 'Extend the cut across the object.')
+    const n = dir.normalize(),
+      normal = n.rotate(90)
+    const r = p.bounds.width + p.bounds.height + dir.length + start.getDistance(p.bounds.center) + 100
+    const before = start.subtract(n.multiply(r)),
+      after = end.add(n.multiply(r))
+    const tool = new s.Path({ segments: points, insert: false })
+    if (a.smooth && tool.segments.length > 2) tool.simplify(num(a.tolerance ?? 1, 0.01, 20))
+    if (a.step !== false) {
+      tool.insert(0, before)
+      tool.add(after)
+    }
+    if (!closed(p)) {
+      const all = []
+      for (const t of paths(p)) {
+        const offsets = t
+          .getIntersections(tool)
+          .map((v) => v.offset)
+          .filter((v) => v > 0.0001 && v < t.length - 0.0001)
+          .sort((a, b) => b - a)
+        const split = []
+        for (const offset of offsets) {
+          const rest = t.splitAt(offset)
+          if (rest?.length > 0.0001 && rest !== t) split.unshift(rest)
+        }
+        all.push(t, ...split)
+      }
+      return all
+    }
+    if (a.step === false) {
+      check(!p.contains(start) && !p.contains(end), 'A finite cut must begin and end outside the shape.')
+      tool.insert(0, before)
+      tool.add(after)
+    }
+    tool.add(after.add(normal.multiply(2 * r)))
+    tool.add(before.add(normal.multiply(2 * r)))
+    tool.closed = true
+    return [
+      ...islands(p.intersect(tool, { insert: false })),
+      ...islands(p.subtract(tool, { insert: false })),
+    ]
+  }
+  function join(ps, match) {
+    for (const p of ps) for (const t of paths(p)) check(!t.closed, 'Open each path before joining.')
+    const l = ps.flatMap(paths)
+    check(l.length >= 2, 'Select two or more open curves.')
+    const a = l.shift().clone({ insert: false })
+    while (l.length) {
+      let index = 0,
+        reverse = false,
+        best = Infinity
+      if (match !== false)
+        l.forEach((v, i) => {
+          for (const inv of [false, true]) {
+            const d = a.lastSegment.point.getDistance((inv ? v.lastSegment : v.firstSegment).point)
+            if (d < best) {
+              best = d
+              index = i
+              reverse = inv
+            }
+          }
+        })
+      const b = l.splice(index, 1)[0].clone({ insert: false })
+      if (reverse) b.reverse()
+      a.join(b, 0.00001)
+    }
+    return a
+  }
+  function changeNodes(p, a) {
+    const s = scope(),
+      action = a.action
+    if (['close', 'open', 'reverse', 'smooth', 'flatten', 'simplify'].includes(action)) {
+      const ps = paths(p)
+      for (const t of a.index == null ? ps : [ps[int(a.index, 0, ps.length - 1)]]) {
+        if (action === 'close') t.closed = true
+        else if (action === 'open') t.closed = false
+        else if (action === 'reverse') t.reverse()
+        else if (action === 'smooth')
+          t.smooth({
+            type: one(a.type || 'catmull-rom', ['catmull-rom', 'geometric', 'continuous', 'asymmetric']),
+            factor: num(a.amount ?? 0.5, 0, 1),
+          })
+        else t[action](num(a.tolerance ?? (action === 'simplify' ? 1.5 : 0.25), 0.01, 100))
+      }
+      return [p]
+    }
+    const l = selectNodes(p, a.nodes ?? (a.index != null ? [a.index] : null))
+    if (action === 'node') {
+      for (const node of l) {
+        if (a.point) node.point = new s.Point(coord(a.point))
+        if (a.type === 'corner') node.handleIn = node.handleOut = new s.Point(0, 0)
+        if (a.type === 'smooth') node.smooth({ type: 'catmull-rom' })
+        if (a.handleIn) node.handleIn = new s.Point(coord(a.handleIn))
+        if (a.handleOut) node.handleOut = new s.Point(coord(a.handleOut))
+        if (a.dx || a.dy) node.point = node.point.add([num(a.dx ?? 0), num(a.dy ?? 0)])
+        if (a.type === 'symmetric') {
+          const u = node.handleOut.isZero() ? node.handleIn.multiply(-1) : node.handleOut
+          node.handleOut = u
+          node.handleIn = u.multiply(-1)
+        }
+      }
+    } else if (action === 'split') {
+      for (const node of l) {
+        check(node.next, 'Choose a segment that has a following node.')
+        const curve = node.curve
+        check(curve.divideAtTime(num(a.t ?? 0.5, 0.000001, 0.999999)), 'This segment cannot be split.')
+      }
+    } else if (action === 'break') {
+      const ps = paths(p)
+      for (const node of l.slice().reverse()) {
+        const t = node.path
+        if (!t.closed && (!node.previous || !node.next)) continue
+        const part = t.splitAt(node.location)
+        if (part && part !== t) ps.push(part)
+      }
+      return ps
+    } else if (action === 'removeNodes') {
+      const before = paths(p)
+      for (const node of l) node.remove()
+      for (const path of before)
+        check(
+          path.segments.length >= (path.closed ? 3 : 2),
+          'Leave at least two nodes per path or three for a closed shape.',
+        )
+    } else if (action === 'transformNodes') {
+      const xy = l.map((v) => v.point)
+      const xs = xy.map((v) => v.x),
+        ys = xy.map((v) => v.y)
+      const center = a.point
+        ? new s.Point(coord(a.point))
+        : new s.Point((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2)
+      const factor = Array.isArray(a.scale)
+        ? new s.Point(coord(a.scale, 100))
+        : new s.Point(num(a.scale ?? 1, -100, 100), num(a.scale ?? 1, -100, 100))
+      const angle = num(a.angle ?? 0, -36000, 36000),
+        delta = new s.Point(num(a.dx ?? 0), num(a.dy ?? 0))
+      for (const v of l) {
+        v.point = v.point.subtract(center).multiply(factor).rotate(angle).add(center).add(delta)
+        for (const k of ['handleIn', 'handleOut']) v[k] = v[k].multiply(factor).rotate(angle)
+      }
+    } else if (action === 'alignNodes' || action === 'distributeNodes') {
+      const axis = one(a.axis || 'x', ['x', 'y'])
+      l.sort((a, b) => a.point[axis] - b.point[axis])
+      const lo = l[0].point[axis],
+        hi = l.at(-1).point[axis]
+      const v = a.to != null ? num(a.to) : a.edge === 'min' ? lo : a.edge === 'max' ? hi : (lo + hi) / 2
+      check(
+        l.length >= (action === 'alignNodes' ? 2 : 3),
+        'Select at least two nodes to align or three to distribute.',
+      )
+      l.forEach((node, i) => {
+        node.point[axis] = action === 'alignNodes' ? v : lerp(lo, hi, i / (l.length - 1))
+      })
+    } else throw Error('Choose a node operation.')
+    return [p]
+  }
+
+  // A construction keeps source curves in a local unit square. The visible path
+  // is a complete fallback, and editing recreates geometry after resize/rotation.
+  function recipe(a, type = a.action) {
+    const c = { action: one(type, live) }
+    if (['expand', 'profile'].includes(type)) c.width = num(a.width ?? 10, 0.1, 1000)
+    if (['expand', 'contour'].includes(type)) {
+      c.join = one(a.join ?? 'round', joins)
+      c.miter = num(a.miter ?? 4, 1, 100)
+      c.cap = one(a.cap ?? 'round', caps)
+      c.side = one(a.side ?? 'center', ['center', 'inside', 'outside'])
+    }
+    if (['expand', 'contour', 'profile', 'warp'].includes(type))
+      c.tolerance = num(a.tolerance ?? 0.15, 0.01, 8)
+    if (['profile', 'warp'].includes(type) && a.samples != null)
+      c.samples = int(a.samples, type === 'warp' ? 4 : 8, type === 'warp' ? 512 : 2400)
+    if (type === 'contour') c.amount = num(a.amount ?? 10, -5000, 5000)
+    if (type === 'corners') {
+      c.radius = num(a.radius ?? 12, 0, 5000)
+      c.corner = one(a.corner || 'round', ['round', 'chamfer', 'concave', 'notch'])
+      if (a.nodes) {
+        check(Array.isArray(a.nodes) && a.nodes.length <= 16000, 'Choose a list of node numbers.')
+        c.nodes = a.nodes.map((i) => int(i, 0, 16000))
+      }
+    }
+    if (type === 'profile') {
+      c.profile = profile(a)
+      c.reverse = !!a.reverse
+      c.smooth = a.smooth !== false
+    }
+    if (type === 'warp') {
+      c.warp = one(a.warp ?? 'bend', modes)
+      if (a.mesh) c.mesh = readMesh(a.mesh)
+      c.amount = num(a.amount ?? 0.21, -4, 4)
+      c.flip = !!a.flip
+    }
+    return c
+  }
+  function validate(v) {
+    check(
+      v && Array.isArray(v.parts) && v.parts.length > 0 && v.parts.length <= 80,
+      'Check the source paths.',
+    )
+    const settings = recipe(v.settings || {})
+    check(settings.action === 'compound' || v.parts.length === 1, 'This operation uses one source.')
+    let size = 0
+    const parts = v.parts.map((p, i) => {
+      check(
+        typeof p.d === 'string' && /^[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/.test(p.d),
+        'Invalid source path.',
+      )
+      size += p.d.length
+      check(size <= 420000, 'Simplify the source paths.')
+      check(Array.isArray(p.matrix) && p.matrix.length === 6, 'Check the source path placement.')
+      const t = {
+        matrix: p.matrix.map((v) => num(v, -1e9, 1e9)),
+        d: p.d,
+        evenOdd: !!p.evenOdd,
+        hidden: !!p.hidden,
+        operator: one(p.operator || 'unite', ops),
+        name: typeof p.name === 'string' ? p.name.slice(0, 100) : 'Source ' + (i + 1),
+        opacity: num(p.opacity ?? 1, 0, 1),
+        noFill: !!p.noFill,
+        weight: num(p.weight ?? 3, 0.1, 100),
+      }
+      for (const field of ['color', 'stroke'])
+        if (p[field] != null) {
+          check(typeof p[field] === 'string' && /^#[a-f\d]{6}$/i.test(p[field]), 'Invalid source color.')
+          t[field] = p[field]
+        }
+      return t
+    })
+    return { settings, parts }
+  }
+  function inputs(o) {
+    check(o.construction, 'Choose a live shape or compound.')
+    return o.construction.parts.map((v, i) => ({
+      ...v,
+      layerName: v.name,
+      kind: 'path',
+      id: o.id + '-' + i,
+      x: o.x,
+      y: o.y,
+      w: o.w,
+      h: o.h,
+      rot: o.rot,
+    }))
+  }
+  function build(ps, settings, parts) {
+    const a = recipe(settings)
+    const p = ps[0]
+    if (a.action === 'compound') {
+      const enabled = ps.map((t, i) => ({ path: t, ...parts[i] })).filter((v) => !v.hidden)
+      check(enabled.length, 'Show at least one source shape.')
+      if (enabled.length === 1) return enabled[0].path.clone({ insert: false })
+      return bool(
+        enabled.map((v) => v.path),
+        enabled.slice(1).map((v) => v.operator),
+      )
+    }
+    if (a.action === 'corners') return corners(p, a)
+    if (a.action === 'profile') return variable(p, a)
+    if (a.action === 'warp') return warp(p, a)
+    if (a.action === 'expand') return offset(p, a, a.width, true)
+    return offset(p, a, a.amount)
+  }
+  function constructed(base, sources, ps, a, store) {
+    const settings = recipe(a)
+    const parts = sources.map((o, i) => {
+      const line = Routes.line(o)
+      return {
+        d: ps[i].getPathData(null, 6),
+        operator: o.operator || a.operations?.[i - 1] || a.operator || 'unite',
+        hidden: !!o.hidden,
+        name: o.layerName || o.name || 'Source ' + (i + 1),
+        color: o.color || '#39425e',
+        noFill: line || o.noFill,
+        stroke: line ? o.color : o.stroke,
+        weight: clamp(0.1, 100, (o.weight ?? 3) * Appearance.strokeFactor(o)),
+        opacity: o.opacity ?? 1,
+        evenOdd: !!o.evenOdd,
+      }
+    })
+    const result = build(ps, settings, parts)
+    const filled =
+      ['expand', 'profile'].includes(settings.action) &&
+      settings.action !== base.construction?.settings?.action
+    const item = data(result, base, { filled })
+    if (store) {
+      const matrix = item.matrix.slice()
+      item.construction = validate({ parts: parts.map((v) => ({ ...v, matrix })), settings })
+    }
+    return item
+  }
+  function adjust(sources, paths, settings) {
+    const s = scope()
+    const l = settings.components ?? (settings.index != null ? [settings] : [])
+    check(Array.isArray(l) && l.length <= 160, 'Edit up to 160 sources at once.')
+    for (const a of l) {
+      if (a.index != null) {
+        const i = int(a.index, 0, sources.length - 1)
+        if (a.enabled != null) sources[i].hidden = !a.enabled
+        if (a.operator) sources[i].operator = one(a.operator, ops)
+        const p = paths[i]
+        if (a.scale != null) {
+          const [u, v] = Array.isArray(a.scale) ? coord(a.scale, 100) : [num(a.scale, -100, 100), a.scale]
+          check(Math.abs(u * v) > 1e-8, 'Choose a nonzero scale.')
+          p.scale(u, v, p.bounds.center)
+        }
+        if (a.angle) p.rotate(num(a.angle, -36000, 36000), p.bounds.center)
+        p.translate(new s.Point(num(a.dx ?? 0), num(a.dy ?? 0)))
+        if (a.to != null) {
+          const j = int(a.to, 0, paths.length - 1)
+          for (const v of [sources, paths]) v.splice(j, 0, v.splice(i, 1)[0])
+        }
+      }
+    }
+  }
+  function revise(o, a) {
+    const { settings } = o.construction
+    const sources = inputs(o)
+    const paths = sources.map(from)
+    adjust(sources, paths, a)
+    return constructed(o, sources, paths, { ...settings, ...a, action: settings.action }, true)
+  }
+  function blend(os, ps, a) {
+    const s = scope()
+    check(ps.length === 2, 'Select two paths to blend.')
+    check(
+      ps.every((p) => paths(p).length === 1) && closed(ps[0]) === closed(ps[1]),
+      'Choose two simple curves, both open or both closed.',
+    )
+    const samples = int(a.samples ?? 96, 4, 1600)
+    const steps = int(a.steps ?? 5, 1, 200)
+    check(samples * (steps + 2) <= 48000, 'Reduce the number of steps or samples.')
+    const [x, y] = ps.map((p) => paths(p)[0])
+    if (a.reverse) y.reverse()
+    if (a.match !== false && x.closed && x.clockwise !== y.clockwise) y.reverse()
+    const at = (p, t) => p.getPointAt(clamp(0, p.length, t * p.length)) || p.lastSegment.point
+    const line = (p) =>
+      Array.from({ length: samples }, (_, i) => at(p, i / (p.closed ? samples : samples - 1)))
+    const l = line(x),
+      r = line(y)
+    let j = 0
+    if (a.phase != null) j = int(a.phase, 0, samples - 1)
+    else if (x.closed && a.match !== false) {
+      const u = l[0].subtract(x.bounds.center).normalize(1)
+      let best = Infinity
+      for (const [i, t] of r.entries()) {
+        const d = t.subtract(y.bounds.center).normalize(1).getDistance(u)
+        if (d < best) {
+          best = d
+          j = i
+        }
+      }
+    }
+    const ink = (x, y, t) =>
+      '#' +
+      [1, 3, 5]
+        .map((i) =>
+          Math.round(lerp(parseInt(x.slice(i, i + 2), 16), parseInt(y.slice(i, i + 2), 16), t))
+            .toString(16)
+            .padStart(2, '0'),
+        )
+        .join('')
+    const easing = one(a.ease || 'linear', ['linear', 'in', 'out', 'smooth'])
+    const results = []
+    for (let i = 1; i <= steps; i++) {
+      const u = i / (steps + 1),
+        t =
+          easing === 'in'
+            ? u * u
+            : easing === 'out'
+              ? 1 - (1 - u) ** 2
+              : easing === 'smooth'
+                ? u * u * (3 - 2 * u)
+                : u
+      const p = new s.Path({
+        segments: l.map((v, i) => pointLerp(pair(v), pair(r[(i + j) % samples]), t)),
+        closed: x.closed,
+        insert: false,
+      })
+      if (a.smooth) p.smooth({ type: 'catmull-rom', factor: 0.5 })
+      const o = data(p, os[0], { title: 'Blend ' + i })
+      delete o.inks
+      delete o.gradient
+      if (o.appearance) {
+        o.appearance = { ...o.appearance }
+        delete o.appearance.paints
+      }
+      o.color = ink(os[0].color, os[1].color, t)
+      o.opacity = lerp(os[0].opacity, os[1].opacity, t)
+      if (o.stroke) o.stroke = ink(o.stroke, os[1].stroke || os[1].color, t)
+      if (o.stroke)
+        o.weight = clamp(0.1, 100, lerp(...os.map((v) => (v.weight ?? 3) * Appearance.strokeFactor(v)), t))
+      results.push(o)
+    }
+    return results
+  }
+  function create(os, a) {
+    const action = one(a.action, actions)
+    check(os.length && os.every(shape), 'Select vector shapes or ordinary lines first.')
+    check(
+      os.every((o) => !o.locked),
+      'Unlock the source shapes first.',
+    )
+    const ps = os.map(from)
+    const base = os[0]
+    if (ops.includes(action))
+      return [
+        a.live
+          ? constructed(base, os, ps, { ...a, operator: action, action: 'compound' }, true)
+          : data(bool(ps, action), base),
+      ]
+    if (action === 'blend') return blend(os, ps, a)
+    if (action === 'combine')
+      return [data(compound(ps, one(a.winding || 'evenodd', ['evenodd', 'nonzero'])), base)]
+    if (action === 'join') {
+      const t = join(ps, a.match)
+      if (a.closed) t.closed = true
+      return [data(t, base)]
+    }
+    if (action === 'divide' || action === 'build') {
+      const l = regions(ps)
+      const out = []
+      if (action === 'build') {
+        check(Array.isArray(a.regions) && a.regions.length, 'Choose regions from the shape builder.')
+        const indices = new Set(a.regions.map((i) => int(i, 0, l.length - 1)))
+        const selected = l.filter((v) => indices.has(v.index))
+        const choices = selected.map((t) => t.path)
+        if (!a.discard)
+          out.push(
+            data(
+              choices.length === 1 ? choices[0] : bool(choices, 'unite'),
+              os[int(a.base ?? 0, 0, os.length - 1)],
+            ),
+          )
+        if (a.separate)
+          for (const { path, members, index } of l)
+            if (!indices.has(index)) out.push(data(path, os[members.at(-1)]))
+      } else for (const v of l) out.push(data(v.path, os[v.members.at(-1)]))
+      check(out.length, 'Keep at least one region.')
+      return out
+    }
+    if (action === 'compound') {
+      check(ps.length >= 2, 'Select at least two shapes for a compound.')
+      const sources = os.map((o) => ({ ...o }))
+      adjust(sources, ps, a)
+      return [constructed(base, sources, ps, a, true)]
+    }
+    const results = os.flatMap((o, i) => {
+      const p = ps[i]
+      if (action === 'revise' || action === 'release' || action === 'bake') {
+        check(o.construction, 'Choose a shape with a live construction.')
+        if (action === 'bake') {
+          const { construction, ...copy } = o
+          return [copy]
+        }
+        if (action === 'release')
+          return inputs(o).map((v) => {
+            const p = from(v)
+            const res = data(
+              p,
+              { ...v, weight: clamp(0.1, 100, v.weight / Math.max(1e-10, Appearance.strokeFactor(v))) },
+              { title: v.layerName },
+            )
+            res.hidden = false
+            res.weight = v.weight
+            return res
+          })
+        return [revise(o, a)]
+      }
+      if (action === 'convert') return [data(p, o)]
+      if (action === 'separate') {
+        const l = a.separate || !closed(p) ? paths(p) : islands(p)
+        check(l.length, 'There are no paths to separate.')
+        return l.map((v) => data(v, o))
+      }
+      if (action === 'knife') return knife(p, a).map((v) => data(v, o))
+      if (live.includes(action)) {
+        const width = a.width ?? clamp(0.1, 1000, (o.weight ?? 4) * Appearance.strokeFactor(o))
+        if (action === 'corners' && o.kind === 'rect') ps[i] = from({ ...o, radius: 0 })
+        return [constructed(o, [o], [ps[i]], { ...a, width }, a.live !== false)]
+      }
+      return changeNodes(p, a).map((t) => data(t, o))
+    })
+    if (action === 'knife')
+      check(results.length > os.length, 'Draw a cut through at least one selected object.')
+    return results
+  }
+  function edit(doc, os, a) {
+    const result = create(os, a)
+    const keep = a.keep || a.action === 'blend'
+    const oneToOne =
+      result.length === os.length && !['divide', 'build', 'release', 'break', 'separate'].includes(a.action)
+    const selected = new Set(os)
+    if (!keep && oneToOne) {
+      for (const [i, v] of result.entries()) v.id = os[i].id
+      const map = new Map(os.map((o, i) => [o, result[i]]))
+      doc.things = doc.things.map((o) => map.get(o) || o)
+    } else {
+      const k = doc.things.indexOf(a.action === 'blend' ? os.at(-1) : keep ? os.at(-1) : os[0])
+      for (const [i, v] of result.entries()) {
+        v.id = keep || i ? id() : os[0].id
+        if (keep || i || os.length > 1) delete v.symbol
+        if (keep) delete v.group
+      }
+      const addAt = k + (keep && a.action !== 'blend' ? 1 : 0)
+      doc.things.splice(addAt, 0, ...result)
+      if (!keep) doc.things = doc.things.filter((o) => !selected.has(o))
+      const gone = new Set(os.slice(1).map((v) => v.id))
+      if (!keep)
+        for (const o of doc.things) {
+          for (const end of ['from', 'to']) if (gone.has(o[end])) o[end] = result[0].id
+          if (o.from && o.from === o.to) {
+            delete o.from
+            delete o.to
+          }
+        }
+    }
+    return result
+  }
+  function guide() {
+    return {
+      actions,
+      operations: ops,
+      joins,
+      caps,
+      live,
+      profiles,
+      modes,
+      coordinates:
+        'Use artboard pixels. Curves are converted to paths. Node numbers are zero-based across the subpaths in order. Get coordinates, region indexes and handles with inspect_curve. A line converts to its centerline without labels, terminals or live connections. Use keep to create a copy.',
+      construction:
+        'Contour, expanded and variable strokes, corners, warps and compounds store their sources by default. Choose revise to edit the same settings, bake to discard the sources or release to recover paths. A compound combines the first shape with the next ones using operations in stacking order. Use revise with index to set operator, move by dx/dy, rotate by angle, set enabled or reorder to a zero-based position. Use components as a list of these edits for a single transaction.',
+      shapes:
+        'Boolean operations use closed paths. Divide splits at intersections. For build, supply regions by index. separate=true retains unselected regions as individual shapes. discard=true removes selected regions. join joins open paths. separate with separate=true separates every subpath, otherwise holes stay with their parent.',
+      examples: [
+        { action: 'compound', operations: ['unite', 'subtract'] },
+        { action: 'revise', index: 1, operator: 'subtract', dx: 10, angle: 15 },
+        { action: 'contour', amount: 8, join: 'round', tolerance: 0.15 },
+        { action: 'expand', width: 10, cap: 'round', side: 'center' },
+        {
+          action: 'profile',
+          width: 12,
+          profile: [
+            [0, 0],
+            [0.5, 1.3],
+            [1, 0.1],
+          ],
+        },
+        { action: 'corners', radius: 8, corner: 'chamfer', nodes: [0, 1] },
+        { action: 'warp', warp: 'mesh', mesh: defaultMesh() },
+        {
+          action: 'knife',
+          cuts: [
+            [15, 50],
+            [100, 180],
+            [240, 60],
+          ],
+        },
+        { action: 'blend', steps: 6, ease: 'smooth', samples: 125 },
+        { action: 'build', regions: [0, 2], separate: true },
+        { action: 'split', index: 0, t: 0.5 },
+        { action: 'node', index: 1, point: [30, 75], handleOut: [24, 0] },
+        { action: 'transformNodes', nodes: [0, 1], angle: 20, scale: [2, 1.5], dx: 1 },
+        { action: 'alignNodes', axis: 'x', edge: 'min', nodes: [2, 5] },
+        { action: 'distributeNodes', nodes: [0, 2, 4], axis: 'y' },
+        { action: 'break', index: 1 },
+      ],
+    }
+  }
+  return {
+    scope,
+    adjust,
+    settings,
+    guide,
+    inspect,
+    regions,
+    from,
+    data,
+    paths,
+    shape,
+    create,
+    edit,
+    validate,
+    recipe,
+    inputs,
+    defaultMesh,
+    profiles,
+    ops,
+    modes,
+    actions,
+    live,
+  }
+})()

@@ -7,6 +7,14 @@ import { gunzipSync } from 'node:zlib'
 export const root = fileURLToPath(new URL('../', import.meta.url))
 export const read = (file) => fs.readFileSync(root + file, 'utf8')
 export const layout = read('public/layout.js')
+// Paper is used here solely for in-memory geometry. The worker has no DOM
+// or animation loop. Do not initialize a timer or Node's optional canvas bindings.
+export const headlessPaths =
+  'const paper=((self,setInterval,module,define)=>{' +
+  read('public/paper-core.min.js') +
+  ";return paper})({navigator:{userAgent:'Cellfolio'}},()=>1);\n" +
+  read('public/clipper.js') +
+  ';\n'
 export const extensions = [
   'public/science-data.js',
   'public/plot.js',
@@ -17,6 +25,7 @@ export const extensions = [
   'public/appearance.js',
   'public/routes.js',
   'public/geometry.js',
+  'public/paths.js',
   'public/authoring.js',
   'public/press.js',
   'public/slides.js',
@@ -32,10 +41,12 @@ export const {
   Worksheets,
   ImageBatch,
   Appearance,
+  PathStudio,
 } = vm.runInThisContext(
   '(()=>{' +
+    headlessPaths +
     extensions +
-    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,createEngine:(' +
+    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,PathStudio,createEngine:(' +
     layout +
     ')}})()',
 )

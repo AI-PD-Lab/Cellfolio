@@ -75,3 +75,15 @@ writeFileSync(
   root + 'public/press-licenses.txt',
   notices.join('\n\n---------------------------\n\n') + '\n',
 )
+
+// Keep path geometry available before the optional publishing module is loaded.
+// Distribution notices for both Clipper and its bundled integer operations are
+// in public/clipper-license.txt.
+const contour = await minify(read('clipper-lib/clipper.js'), { mangle: true, compress: { passes: 1 } })
+writeFileSync(
+  root + 'public/clipper.js',
+  '/*! Clipper 6.4.2 (Boost). See clipper-license.txt. Built by scripts/vendor.mjs */\n' +
+    'const CurveClip=(()=>{const module={exports:{}},alert=(message)=>{throw Error(message)};\n' +
+    contour.code +
+    '\nreturn module.exports})()\n',
+)

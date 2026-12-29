@@ -101,6 +101,12 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       },
     ),
     make(
+      'inspect_curve',
+      'Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines.',
+      { id, board, ids: array(layerId, 80), offset: index, limit: index, regions: bool, paths: bool },
+      ['id', 'ids'],
+    ),
+    make(
       'inspect_figure',
       'Inspect layers, bounds, graph links and worksheets. Select a sheet to page through its rows or specific layer IDs for exact native values. Uploaded bytes are omitted.',
       {
@@ -1026,6 +1032,26 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       check(a.key ? !a.id && !a.object : !!a.object && !!a.id, 'Provide key, or a project and layer ID.')
       const o = a.key ? { key: a.key } : resolve(B.choose((await read(a.id)).doc, a.board), a.object)
       return engine.graphics().inspect(o, a)
+    }
+    if (name === 'inspect_curve') {
+      const d = B.choose((await read(a.id)).doc, a.board)
+      const P = editor.PathStudio
+      const ids = new Set(a.ids)
+      const l = d.things.filter((o) => ids.has(o.id))
+      check(l.length && l.length === ids.size, 'Choose existing layers.')
+      if (a.regions) {
+        const cells = P.regions(l.map(P.from))
+        return {
+          ids: l.map((o) => o.id),
+          regions: cells.map(({ path, members, ...props }) => ({
+            ...props,
+            ids: members.map((i) => l[i].id),
+            ...(a.paths ? { d: path.pathData } : {}),
+          })),
+        }
+      }
+      check(l.length * (a.limit ?? 100) <= 5000, 'Request fewer curves or fewer nodes per curve.')
+      return { curves: l.map((o) => P.inspect(o, a)) }
     }
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
     if (name === 'manage_figure') return manage(a.id, a)

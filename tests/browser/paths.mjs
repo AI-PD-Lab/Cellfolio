@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait, temp }) => {
+  await run(
+    'replaceDoc(engine.validate({name:"Vector lab",w:840,h:500,things:[{kind:"rect",id:"a",x:200,y:90,w:240,h:216,radius:12,color:"#4D9BD8",stroke:"#3967B4",weight:5},{kind:"ellipse",id:"b",x:332,y:118,w:260,h:240,color:"#48CCBC"},{kind:"line",id:"l",x:60,y:260,w:405,h:80,ry:true,bend:0.5,weight:16,color:"#F1A45D"}]}))',
+  )
+  const go = (k) => click('#lab [data-cmd="' + k + '"]'),
+    field = (k) => p.locator('#lab [data-bind="' + k + '"]')
+  const open = async (ids) => {
+    await run('setSelection(' + JSON.stringify(ids) + ')')
+    await click('#options [data-a=pathStudio]')
+    await wait('!!$("#ptTools")')
+  }
+  const drag = async (selector, dx, dy) => {
+    const box = await p
+      .locator('#lab ' + selector)
+      .first()
+      .boundingBox()
+    assert.ok(box, selector)
+    await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 10 })
+    await p.mouse.up()
+  }
+  await open(['a', 'b'])
+  await go('part:1')
+  await field('part.operator').selectOption('subtract')
+  await drag('[data-point=part]', -55, 35)
+
+  await go('accept')
+  await wait('!$("#lab").open')
+  assert.equal(await run('doc.things.length'), 2)
+  assert.equal(await run('one().construction.parts[1].operator'), 'subtract')
+  await open(['a'])
+  await go('part:1')
+  await field('part.operator').selectOption('intersect')
+  await go('accept')
+  assert.ok(await run('one().w<220'))
+  await open(['a'])
+  await go('mode:release')
+  await go('accept')
+  assert.equal(await run('doc.things.length'), 3)
+  await run('acts.undo();acts.undo();acts.undo()')
+  await open(['a', 'b'])
+  await go('mode:build')
+  await click('#lab [data-region="1"]')
+
+  await go('accept')
+  assert.equal(await run('sel.length'), 3)
+  await run('acts.undo()')
+  await open(['a'])
+
+  await go('mode:warp')
+  await field('warp').selectOption('mesh')
+  await drag('[data-point="mesh-1-0"]', 85, 0)
+  await drag('[data-point="mesh-1-2"]', -65, -10)
+
+  await go('accept')
+  assert.ok(await run('one().construction.settings.mesh[1][0][0]>.05'))
+  await run('acts.undo()')
+  await open(['l'])
+  await drag('[data-pressure="2"]', 10, 20)
+
+  await go('accept')
+  assert.equal(await run('one().construction.settings.action'), 'profile')
+  await open(['a'])
+  await go('mode:knife')
+  await drag('#ptSurface svg', 300, 50)
+
+  await go('accept')
+  assert.equal(await run('sel.length'), 2)
+  await run('acts.undo()')
+  await open(['a'])
+  await go('mode:nodes')
+  await go('nodeAll')
+  await field('dx').fill('37')
+
+  await go('accept')
+  assert.ok(await run('Math.abs(one().x-237)<0.001'))
+  console.log(
+    'PASS · Compound revisions, region picking, interactive mesh, stroke pressure, knife and node transforms',
+  )
+})
