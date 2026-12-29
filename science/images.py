@@ -52,7 +52,7 @@ SAFE_FIELDS = {
     "name",
     "seed",
 }
-LOCAL = ("pixel_ops", "fiji_ops")
+LOCAL = ("pixel_ops", "volume_mesh", "fiji_ops")
 SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
 WORK = None
 
@@ -71,6 +71,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import volume_mesh  # noqa: F401
         import fiji_ops  # noqa: F401
         from lumen.core.registry import REGISTRY
         from lumen.core.luts import LUT_NAMES
@@ -698,6 +699,8 @@ def image_job(body):
             "thresholdPreview",
             "showMask",
             "sequence",
+            "volume",
+            "draft3d",
             "probe",
             "returnPreview",
             "includeRegions",
@@ -818,14 +821,41 @@ def image_job(body):
             y = integer(pos[1], "Y", 0, img.height - 1)
             samples.append([x, y, *img.data[img.display.t, img.display.z, :, y, x]])
         output["pixels"] = samples
+    import volume_view, volume_mesh
+
     kind = choice(
         body.get("export", "preview"),
-        ["preview", "png", "tiff", "imagej", "lut", "raw", "matrix", "roi", "rois", "regions", *sequence.KINDS],
+        [
+            "preview",
+            "png",
+            "tiff",
+            "imagej",
+            "lut",
+            "raw",
+            "matrix",
+            "roi",
+            "rois",
+            "regions",
+            *sequence.KINDS,
+            *volume_view.KINDS,
+        ],
         "export format",
     )
     panels = kind == "png" and recipe.get("presentation") is not None
-    if kind in sequence.KINDS or panels:
-        options = body.get("sequence", recipe.get("presentation", {}))
+    presentation = recipe.get("presentation") or {}
+    require(isinstance(presentation, dict), "Choose panel grid or 3D settings.")
+    configured = presentation.get("view") == "3d"
+    if kind in volume_view.KINDS or panels and configured:
+        options = body.get("volume", presentation if configured else {})
+        require(isinstance(options, dict), "Provide 3D settings.")
+        if kind in volume_mesh.FORMATS:
+            volume_mesh.export(img, options, kind, output)
+        else:
+            limit = integer(body.get("maxSide", 720), "3D preview size", 64, 4096) if kind == "volume" else None
+            draft = kind == "volume" and bool_value(body.get("draft3d", False), "Fast preview")
+            volume_view.render(img, options, output, limit, draft)
+    elif kind in sequence.KINDS or panels:
+        options = body.get("sequence", {} if configured else presentation)
         limit = (
             integer(body.get("maxSide", 1000), "preview resolution", 64, 8192)
             if kind == "player" or kind == "sheet" and body.get("maxSide") is not None

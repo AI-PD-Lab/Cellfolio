@@ -2829,3 +2829,145 @@
     grid-column: span 2;
   }
 }
+
+/* Linked stack viewer and surface export. */
+#lab .lab-pop:has(.vol-root) {
+  width: min(1076px, 92vw);
+  max-height: calc(95vh - 45px);
+}
+#lab .vol-root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) min(265px, 33%);
+  gap: 19px;
+  height: clamp(355px, calc(92vh - 198px), 706px);
+}
+#lab .vol-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+#lab .vol-modes {
+  gap: 2px;
+  padding: 3px;
+  background: var(--stage);
+  border-radius: 9px;
+  overflow: auto;
+}
+#lab .vol-modes button {
+  flex: 1 0 auto;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 6px 7px;
+  min-height: 28px;
+}
+#lab .vol-modes button.is-on {
+  background: white;
+  box-shadow: 0 1px 5px #1f275828;
+  color: #5c3ed1;
+}
+#lab .vol-screen {
+  display: grid;
+  place-items: center;
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  background: #0b1020;
+  min-height: 163px;
+  flex: 1;
+  outline-offset: 2px;
+  cursor: grab;
+  touch-action: none;
+}
+#lab .vol-screen:active {
+  cursor: grabbing;
+}
+#lab .vol-screen.is-ortho {
+  cursor: crosshair;
+}
+#lab .vol-screen.is-transparent {
+  background-image: conic-gradient(white 25%, #eceff6 0 50%, white 0 75%, #eceff6 0);
+  background-size: 20px 20px;
+}
+#lab .vol-screen img,
+#lab .vol-screen canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+#lab .vol-status {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  pointer-events: none;
+  background: #fff;
+  border-radius: 6px;
+  color: #5942bb;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 550;
+}
+#lab .vol-side {
+  min-width: 0;
+  border-left: 1px solid var(--rule);
+  padding: 1px 4px 8px;
+  overflow: auto;
+}
+#lab .vol-fields {
+  padding: 0 12px 4px;
+}
+#lab .vol-side details[open] > summary {
+  color: #5d41ce;
+}
+#lab .vol-save select {
+  max-width: 85px;
+}
+#lab .vol-save label {
+  margin: 0 5px;
+}
+#lab .vol-save,
+#lab .vol-angles {
+  flex-wrap: wrap;
+}
+#lab .vol-meta span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lab #ilOutputs:has([data-cmd='volume']) {
+  max-width: 66%;
+  min-width: 0;
+}
+#lab #ilOutputs button {
+  flex-shrink: 0;
+}
+#lab #ilOutputs:has([data-cmd='volume']) select {
+  min-width: 65px;
+}
+@media (max-width: 1160px) {
+  #lab #ilOutputs:has([data-cmd='volume']) .il-example {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  #lab .vol-root {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #lab .vol-main {
+    height: min(495px, 65vh);
+    min-height: 375px;
+  }
+  #lab .vol-side {
+    border-top: 1px solid var(--rule);
+    border-left: none;
+    padding-top: 12px;
+  }
+  #lab .vol-save {
+    min-height: 30px;
+  }
+}

@@ -308,6 +308,36 @@ test(
         arguments: { id: stack.id, object: stack.object, export: 'tiff', returnPreview: false },
       },
     })
+    const presentation = {
+      view: '3d',
+      mode: 'surface',
+      height: 220,
+      largest: true,
+      channel: 0,
+      threshold: 10240,
+      transparent: true,
+    }
+    const view = await call('edit_image', {
+      sources: [{ sample: 'volume' }],
+      recipe: {
+        presentation,
+        steps: [{ op: 'volume.measure', params: { level: 'Raw value', threshold: 10240, largest: true } }],
+      },
+      measurements: [0],
+    })
+    const saved = await call('read_image', {
+      id: view.id,
+      object: view.object,
+      export: 'volume',
+      maxSide: 180,
+    })
+    assert.equal(saved.volume.threshold, presentation.threshold)
+    assert.equal(Math.max(...saved.volume.size), 180)
+    assert.equal(saved.volume.voxels, saved.tables[0].rows[0][3])
+    const mesh = await call('read_image', { id: view.id, object: view.object, export: 'stl' })
+    assert.equal(mesh.surface.voxels, saved.volume.voxels)
+    assert.equal(mesh.file.type, 'model/stl')
+    assert.equal(Buffer.from(mesh.file.bytes, 'base64').length, 84 + mesh.surface.triangles * 50)
     const attachment = read.result.content[1].resource
     assert.equal(attachment.mimeType, 'image/tiff')
     assert.ok(attachment.blob.length > 100000)

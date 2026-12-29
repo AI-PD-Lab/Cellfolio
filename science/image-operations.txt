@@ -392,3 +392,4 @@ type.lab_stack
 type.rgb
 type.rgb_stack
 type.slices_to_rgb
+volume.measure

@@ -843,12 +843,47 @@ async function openImageLab({ target = null, files = null } = {}) {
         : '')
     icons()
   }
+  function view3D() {
+    if (!baseResult || busy || trial || showOriginal)
+      throw Error('Apply tools and return to the processed view first.')
+    return volumeDialog(ui, {
+      image: stored(),
+      meta,
+      initial: recipe.presentation,
+      name: name(),
+      run: (volume, options) =>
+        runtimeImage(recipe, { volume, thresholdPreview: false, includeRegions: false, ...options }),
+      apply: async (layout, measurement) => {
+        const next = clone(recipe)
+        if (layout) next.presentation = layout
+        else delete next.presentation
+        if (measurement) {
+          const { position, display, calibration, image } = recipe
+          next.steps.push({
+            ...measurement,
+            image,
+            display,
+            calibration,
+            position: { ...position, ...measurement.position },
+          })
+          next.position = { ...position, c: stored().display.c }
+        }
+        const ok = await process(next, { reveal: measurement ? 'table' : 'image' })
+        if (!ok) throw Error(lastMessage || 'Could not apply the 3D settings.')
+        if (layout)
+          message(
+            '3D view ready for placement. Open 3D to adjust it or keep working on individual planes here.',
+          )
+        return ok
+      },
+    })
+  }
   function seriesPreview(axis) {
     if (!baseResult || busy || trial || showOriginal)
       throw Error('Apply tools and return to the processed view first.')
     sequenceDialog(ui, {
       image: stored(),
-      recipe,
+      recipe: recipe.presentation?.view === '3d' ? { ...recipe, presentation: undefined } : recipe,
       axis,
       player: !!axis,
       name: name(),
@@ -874,8 +909,10 @@ async function openImageLab({ target = null, files = null } = {}) {
   function views() {
     const canPlay = stored()?.shape && ['t', 'c', 'z'].some((k) => stored().shape[k] > 1)
 
+    const volume = recipe.presentation?.view === '3d'
+    const grid = recipe.presentation && !volume
     ui.acceptEl.querySelector('span').textContent =
-      (target ? 'Update ' : 'Add ') + (recipe.presentation ? 'grid' : 'image')
+      (target ? 'Update ' : 'Add ') + (volume ? '3D view' : grid ? 'grid' : 'image')
     q('#ilOutputs').innerHTML =
       (!showOriginal && !trial
         ? b(
@@ -886,13 +923,22 @@ async function openImageLab({ target = null, files = null } = {}) {
             recipe.layers?.length ? 'is-on' : 'border',
           )
         : '') +
+      (stored()?.shape.z > 1 && !showOriginal && !trial
+        ? b(
+            'volume',
+            'box',
+            '3D',
+            'Explore slices, render a volume or export a calibrated surface',
+            volume ? 'is-on' : 'border',
+          )
+        : '') +
       (canPlay && !showOriginal && !trial
         ? b(
             'panels',
             'layout-grid',
-            recipe.presentation ? 'Edit grid' : 'Panels',
+            grid ? 'Edit grid' : 'Panels',
             'Create channel panels or play image sequences',
-            recipe.presentation ? 'is-on' : 'border',
+            grid ? 'is-on' : 'border',
           )
         : '') +
       (sources.some((s) => s.sample)
@@ -1439,12 +1485,23 @@ async function openImageLab({ target = null, files = null } = {}) {
     if (!layout) return
     const dims = stored().shape,
       n = dims[layout.axis]
+    if (layout.view === '3d') {
+      if (dims.z < 2) {
+        delete recipe.presentation
+        baseResult.volumeReset = true
+      } else {
+        for (const k of ['x', 'y', 'z']) if (layout[k] >= dims[k]) layout[k] = dims[k] - 1
+        if (layout.channel >= dims.c) layout.channel = 'display'
+      }
+      return
+    }
     if (!n || n < 2 || (layout.first || 0) >= n || layout.last >= n || (layout.width || 0) > dims.x) {
       delete recipe.presentation
       baseResult.gridReset = true
     }
   }
   function summary(data) {
+    if (data.volumeReset) return 'The result has a single Z plane. The 3D view was removed.'
     if (data.gridReset)
       return 'The new image size or plane range no longer fits the grid. Open Panels to rebuild it.'
     const im = active(data)
@@ -1587,6 +1644,7 @@ async function openImageLab({ target = null, files = null } = {}) {
             'analyze.skeleton',
             'analyze.directionality',
             'regions.stats',
+            'volume.measure',
             'regions.bands',
             'regions.overlap',
           ].includes(op.id)
@@ -2257,7 +2315,8 @@ async function openImageLab({ target = null, files = null } = {}) {
       })
       if (!ready() || index !== expected || sources !== source)
         throw Error('The image changed. Check the preview and try again.')
-      const [w, h] = data.sequence?.size || [active(data).shape.x, active(data).shape.y]
+      const [w, h] = data.volume?.size ||
+        data.sequence?.size || [active(data).shape.x, active(data).shape.y]
       const attrs = {
         src: data.preview,
         iconName: name(),
@@ -2468,7 +2527,21 @@ async function openImageLab({ target = null, files = null } = {}) {
       'Export image',
       f('exportFormat', 'File type', 'png', 'select', {
         choices: [
-          ['png', recipe.presentation ? 'PNG · panel grid' : 'PNG · current view'],
+          [
+            'png',
+            recipe.presentation?.view === '3d'
+              ? 'PNG · 3D view'
+              : recipe.presentation
+                ? 'PNG · panel grid'
+                : 'PNG · current view',
+          ],
+          ...(recipe.presentation?.mode === 'surface'
+            ? [
+                ['stl', '3D surface · STL'],
+                ['obj', '3D surface · OBJ'],
+                ['ply', '3D surface · PLY'],
+              ]
+            : []),
           ['tiff', 'OME-TIFF · complete image'],
           ['imagej', 'Fiji / ImageJ TIFF · stack and regions'],
           ['lut', 'Color map · ImageJ LUT for current channel'],
@@ -2755,6 +2828,7 @@ async function openImageLab({ target = null, files = null } = {}) {
               : 'Unlink · ' + linkedResults.length
         },
       )
+    if (action === 'volume') return view3D()
     if (action === 'play' || action === 'panels') return seriesPreview(arg)
     if (action === 'exchange') {
       if (busy || trial) throw Error('Apply or cancel the current tool before exchanging images.')

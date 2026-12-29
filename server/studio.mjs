@@ -395,6 +395,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           maxSide: image.maxSide,
           export: image.export,
           sequence: image.sequence,
+          volume: image.volume,
           thresholdPreview: bool,
           showMask: image.showMask,
           includeRegions: bool,
@@ -905,6 +906,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         thresholdPreview,
         showMask: a.showMask,
         sequence: a.sequence,
+        volume: a.volume,
         export: a.export ?? 'preview',
       })
     }
@@ -918,8 +920,8 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       includeRegions: false,
     })
     const active = result.images[result.image],
-      w = result.sequence?.size?.[0] ?? active.shape.x,
-      h = result.sequence?.size?.[1] ?? active.shape.y
+      w = result.volume?.size?.[0] ?? result.sequence?.size?.[0] ?? active.shape.x,
+      h = result.volume?.size?.[1] ?? result.sequence?.size?.[1] ?? active.shape.y
     const keep = a.keepSource !== false,
       link = keep && a.link !== false
     const attrs = {

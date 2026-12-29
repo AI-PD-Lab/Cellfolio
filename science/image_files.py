@@ -46,6 +46,7 @@ EXAMPLES = {
     "spots": "Fluorescent spots · 16-bit",
     "stack": "Two-channel Z stack",
     "timelapse": "Moving spots · time series",
+    "volume": "Fluorescent beads · 3D phantom",
     "rgb": "RGB color chart",
 }
 
@@ -69,6 +70,45 @@ def example(key):
     rng = np.random.default_rng(954)
     y, x = np.mgrid[:300, :400].astype("f")
     calibration = Calibration(pixel_width=0.35, pixel_height=0.35, pixel_depth=1.5, unit="µm")
+    if key == "volume":
+        # Synthetic 3D calibration target. Varying depths, paired shell / core
+        # channels, counters and voids make orientation and clipping visible.
+        zz, yy, xx = np.ogrid[:56, :128, :144]
+        a = np.zeros((1, 56, 2, 128, 144), dtype="f")
+        for i, (cx, cy, cz, radius) in enumerate(
+            [
+                (51, 49, 26, 34),
+                (100, 54, 30, 27),
+                (87, 87, 18, 24),
+                (36, 92, 36, 19),
+                (45, 39, 43, 11),
+                (84, 21, 32, 12),
+                (107, 85, 40, 13),
+                (118, 84, 20, 10),
+                (108, 42, 12, 10),
+            ]
+        ):
+            r2 = (xx - cx) ** 2 + (yy - cy) ** 2 + ((zz - cz) * 2.1) ** 2
+            shell = np.exp(-(((np.sqrt(r2) - radius) / 2.3) ** 2))
+            a[0, :, 1] += shell * (29000 + 3000 * (i % 4))
+            center = (
+                (xx - cx + radius * 0.12) ** 2 + (yy - cy - radius * 0.08) ** 2 + ((zz - cz) * 2.1) ** 2
+            ) / radius**2
+            a[0, :, 0] += 39000 * np.exp(-((center / 0.23) ** 2))
+        a += rng.normal(350, 120, a.shape).astype("f")
+        cal = Calibration(pixel_width=0.21, pixel_height=0.21, pixel_depth=0.441, unit="µm")
+        img = LumenImage(
+            np.clip(a, 0, 65535).astype("u2"),
+            name=EXAMPLES[key],
+            calibration=cal,
+            channel_names=["Core", "Shell"],
+        )
+        for ch, lut in zip(img.display.channels, ["Cyan", "Magenta"]):
+            ch.lut = lut
+            ch.min = 500
+            ch.max = 44000
+        img.display.z = 26
+        return img
     if key == "rgb":
         from skimage.color import hsv2rgb
 

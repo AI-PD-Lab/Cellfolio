@@ -245,7 +245,7 @@ const ScienceData = (() => {
     )
     let bytes = 0
     const sources = value.sources.map((src) => {
-      if (['stack', 'spots', 'rgb', 'timelapse'].includes(src.sample)) return { sample: src.sample }
+      if (['stack', 'spots', 'rgb', 'timelapse', 'volume'].includes(src.sample)) return { sample: src.sample }
       if (src.canvas) {
         valid(
           isObject(src.canvas) && whole(src.canvas.width, 1, 16384) && whole(src.canvas.height, 1, 16384),

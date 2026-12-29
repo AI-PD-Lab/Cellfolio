@@ -80,7 +80,7 @@ const sourceImage = obj({
   name: optionalText('Filename including suffix for uploaded bytes. Never a path.'),
   bytes: optionalText('Base64 image bytes, not a URL. Up to 64 MiB combined.'),
   sample: {
-    enum: ['spots', 'stack', 'timelapse', 'rgb'],
+    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume'],
     description: 'Use a synthetic example instead of uploaded bytes.',
   },
   series: index,
@@ -192,6 +192,68 @@ const sequence = obj({
   zOrigin: { type: 'number' },
   prefix: optionalText('Label prefix'),
 })
+const fraction = { type: 'number', minimum: 0, maximum: 1 }
+const degrees = { type: 'number', minimum: -360, maximum: 360 }
+const volume = obj({
+  view: { const: '3d', description: 'Use view 3d when storing a 3D view as recipe.presentation.' },
+  mode: { enum: ['volume', 'maximum', 'surface', 'depth', 'slice', 'ortho'] },
+  channel: {
+    anyOf: [index, { const: 'display' }],
+    description: 'Select a channel or use the visible channels. Surface and depth use one channel.',
+  },
+  azimuth: degrees,
+  elevation: degrees,
+  roll: degrees,
+  zoom: { type: 'number', minimum: 0.2, maximum: 6 },
+  zScale: {
+    type: 'number',
+    minimum: 0.01,
+    maximum: 100,
+    description: 'Visual Z exaggeration only. Mesh coordinates always use the physical voxel spacing.',
+  },
+  cutoff: {
+    ...fraction,
+    description: 'Fraction of display range at which rendering starts. A surface defaults to 0.35.',
+  },
+  threshold: {
+    type: 'number',
+    description: 'For surface mode or mesh export, use this raw lower bound instead of cutoff.',
+  },
+  density: { type: 'number', minimum: 0.01, maximum: 80 },
+  section: {
+    ...fraction,
+    description: 'Relative position along the viewing direction for oblique slice mode.',
+  },
+  x: index,
+  y: index,
+  z: index,
+  depthMap: optionalText('Named lookup table for depth coloring.'),
+  crosshair: { type: 'boolean' },
+  axes: { type: 'boolean' },
+  scaleBar: { type: 'boolean' },
+  background: optionalText('Hex background color'),
+  transparent: { type: 'boolean' },
+  color: optionalText('Hex surface color'),
+  lighting: fraction,
+  fit: {
+    type: 'boolean',
+    description: 'Fit to the projected dimensions, false keeps the same square frame at every angle.',
+  },
+  height: {
+    type: 'integer',
+    minimum: 96,
+    maximum: 4096,
+    description: 'Size of the longer edge in pixels.',
+  },
+  clipFront: fraction,
+  clipBack: fraction,
+  depthFade: fraction,
+  interpolation: { enum: ['linear', 'nearest'] },
+  minSize: { type: 'integer', minimum: 1, maximum: 80000000 },
+  edges: { type: 'boolean', description: 'Exclude foreground objects touching the image boundary.' },
+  largest: { type: 'boolean' },
+  connectivity: { enum: [6, 18, 26] },
+})
 const layerSchema = obj(
   {
     kind: { enum: ['adjust', 'paint', 'image', 'fill', 'opacity', 'transform'] },
@@ -235,9 +297,9 @@ const layers = {
 export const recipe = obj({
   layers,
   presentation: {
-    ...sequence,
+    anyOf: [sequence, { ...volume, required: ['view'] }],
     description:
-      'Optional editable channel, time or Z panel grid for placement and PNG. Raw data and single-plane previews are unaffected.',
+      'An editable channel, time or Z grid, or a calibrated 3D stack view with view set to 3d. Applies on placement and PNG export. Raw data and single-plane previews are unaffected.',
   },
   ...state,
   cutout: { enum: ['inside', 'outside'] },
@@ -404,6 +466,7 @@ export const laboratoryTools = [
       recipe,
       probe: pointList,
       sequence,
+      volume,
       maxSide: { type: 'integer', minimum: 64, maximum: 8192 },
       thresholdPreview: { type: 'boolean' },
       showMask: { ...index, description: 'Preview this layer mask (zero based).' },
@@ -416,6 +479,10 @@ export const laboratoryTools = [
           'tiff',
           'imagej',
           'lut',
+          'volume',
+          'obj',
+          'ply',
+          'stl',
           'raw',
           'matrix',
           'roi',
@@ -428,7 +495,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],
