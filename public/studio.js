@@ -99,7 +99,8 @@ let doc = template(0),
   drag = null,
   ready = false
 try {
-  doc = JSON.parse(localStorage.cellfolio_v1 || 'null') || doc
+  const storedDoc = JSON.parse(localStorage.cellfolio_v1 || 'null')
+  if(storedDoc)doc = engine.validate(storedDoc)
   favs = JSON.parse(localStorage.cfFav || '[]')
   uploads = JSON.parse(localStorage.cfUploads || '[]')
 } catch {}
@@ -114,7 +115,7 @@ const status = (s) => {
 let saveIteration=0
 function largeDraft(value){
   const n=(value.sheets||[]).reduce((a,t)=>a+t.headers.length*t.rows.length,0)
-  return n>50000||value.things.reduce((a,t)=>a+(t.src?.length||0)+(t.imageLab?.sources||[]).reduce((sum,im)=>sum+(im.bytes?.length||0),0),0)>1200000
+  return n>50000||Artboards.items(value).reduce((a,t)=>a+(t.src?.length||0)+(t.imageLab?.sources||[]).reduce((sum,im)=>sum+(im.bytes?.length||0),0),0)>1200000
 }
 function save() {
   if (ready) markEdited()
@@ -207,6 +208,7 @@ function paint() {
   rename()
   $('[data-a=undo]').disabled = !past.length
   $('[data-a=redo]').disabled = !future.length
+  if(typeof boardNavigation==='function')boardNavigation()
   $('#size').innerHTML = ico('scan') + doc.w + ' × ' + doc.h + ' px'
   const o = one()
   $('#options').innerHTML = !o
@@ -1069,44 +1071,6 @@ async function output(kind, ratio, bg, figure = doc, dpi) {
     toast('Export failed. Try SVG or a lower resolution.')
   }
 }
-function exportBox(figure = doc) {
-  modal(
-    figure === doc ? 'Export figure' : 'Export selection',
-    '<label>File format<select id="format"><option value="png">PNG image</option><option value="print">Publication PNG · mm and dpi…</option><option value="svg">SVG vector</option><option value="layered">Layered SVG · Affinity</option><option value="affinity">Affinity project (.af)…</option><option value="json">Editable Cellfolio project</option><option value="credits">Artwork credits (.txt)</option></select></label><div id="res">Resolution<select id="ratio">' +
-      [1, 2, 3]
-        .filter((i) => i * figure.w <= 9000 && i * figure.h <= 9000)
-        .map(
-          (i) =>
-            '<option value="' +
-            i +
-            '" ' +
-            (i === 2 ? 'selected' : '') +
-            '>' +
-            i +
-            '×   ·   ' +
-            i * figure.w +
-            ' × ' +
-            i * figure.h +
-            ' px</option>',
-        )
-        .join('') +
-      '</select></div><label id="trans"><input type="checkbox" id="bg"> Transparent background</label><p class="sub">SVG includes credit metadata. For PNG, download artwork credits separately and include required attributions.</p>',
-    'Download',
-    () => {
-      const fmt = $('#format').value
-      if (fmt === 'print') queueMicrotask(() => printDialog(figure))
-      else if (fmt === 'affinity') queueMicrotask(() => affinityDialog(figure))
-      else output(fmt, +$('#ratio').value, $('#bg').checked, figure)
-    },
-  )
-  $('#format').onchange = (e) => {
-    $('#res').hidden = e.target.value !== 'png'
-    $('#trans').hidden = !['png', 'svg', 'layered'].includes(e.target.value)
-    $('#dialog form button.primary').textContent = ['affinity', 'print'].includes(e.target.value)
-      ? 'Continue'
-      : 'Download'
-  }
-}
 async function loadDoc(d) {
   await Promise.all(d.things.filter((o) => o.key).map((o) => loadIcon(o.key)))
 }
@@ -1180,15 +1144,8 @@ $('#open').onchange = async (e) => {
     if (/\.af(design|photo|pub)?$/i.test(file.name)) return affinityDialog(doc, file)
     const d = engine.validate(JSON.parse(await file.text()))
     if (!valid(d)) throw Error()
-    const keys = new Map(d.things.map((o) => [o.id, id()]))
-    d.things.forEach((o) => {
-      o.id = keys.get(o.id)
-      if (o.from) {
-        o.from = keys.get(o.from)
-        o.to = keys.get(o.to)
-      }
-      if (o.kind !== 'image') delete o.src
-    })
+    // A project opens in its own document. Preserve IDs so references across
+    // artboards, image sources and linked worksheets survive a file round-trip.
     await replaceDoc(d)
   } catch {
     toast('Choose a valid Cellfolio project file.')
@@ -1244,6 +1201,7 @@ const acts = {
       btn('open', 'folder-open', 'Open project') +
       btn('affinity', 'layers-3', 'Affinity projects…') +
       btn('project', 'save', 'Save project file') +
+      btn('artboards', 'panels-top-left', 'Artboards & slices') +
       btn('pages', 'scan', 'Canvas size') +
       btn('dataLab','chart-spline','Data & graphs') + btn('imageLab','scan-line','Image Lab') +
       btn('credits', 'book-open', 'Artwork credits') +
@@ -1269,33 +1227,6 @@ const acts = {
   close: () => dialog.close(),
   undo: () => historyStep(false),
   redo: () => historyStep(true),
-  pages: () =>
-    modal(
-      'Canvas size',
-      '<label>Width (px)<input id="cw" type="number" min="200" max="5000" value="' +
-        doc.w +
-        '" required></label><label>Height (px)<input id="ch" type="number" min="200" max="5000" value="' +
-        doc.h +
-        '" required></label><label><input id="autoscale" type="checkbox" checked> Scale artwork to fit</label>',
-      'Resize canvas',
-      () =>
-        change(() => {
-          let w = +$('#cw').value,
-            h = +$('#ch').value,
-            s = $('#autoscale').checked ? Math.min(w / doc.w, h / doc.h) : 1
-          doc.things.forEach((o) => {
-            o.x = o.x * s + (w - doc.w * s) / 2
-            o.y = o.y * s + (h - doc.h * s) / 2
-            o.w *= s
-            o.h *= s
-            if (o.weight) o.weight *= s
-            if (o.fs) o.fs *= s
-          })
-          doc.w = w
-          doc.h = h
-          fit()
-        }),
-    ),
   export: exportBox,
   upload: () => $('#upload').click(),
   collapse: () => {
@@ -1324,7 +1255,7 @@ const acts = {
     if (sel.length)
       change(() => {
         doc.things = doc.things.filter((o) => !sel.includes(o.id))
-        for(const entry of [...(doc.sheets||[]),...doc.things.map(o=>o.chart).filter(Boolean)])
+        for(const entry of [...(doc.sheets||[]),...Artboards.items(doc).map(o=>o.chart).filter(Boolean)])
           if(entry.imageResult&&sel.includes(entry.imageResult.image))delete entry.imageResult
         sel = []
       })
@@ -1441,7 +1372,7 @@ $('#options').onchange = (e) => {
   })
 }
 document.addEventListener('keydown', (e) => {
-  if (typeSession||$('#lab')?.open) return
+  if (typeSession||$('dialog[open]')) return
   if (!home.hidden && e.key === 'Escape' && !dialog.open && e.target.tagName !== 'INPUT') {
     if (closeFigureMenu(true)) return
     closeHome()
@@ -1456,6 +1387,9 @@ document.addEventListener('keydown', (e) => {
     return
   }
   if (!home.hidden || dialog.open || drag || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+  if((e.key==='PageUp'||e.key==='PageDown')&&doc.artboards&&!e.ctrlKey&&!e.metaKey){
+    e.preventDefault();return boardJump(e.key==='PageUp'?-1:1)
+  }
   const k = e.key.toLowerCase(),
     mod = e.ctrlKey || e.metaKey
   if (mod) {

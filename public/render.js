@@ -1144,7 +1144,7 @@ function svgDoc(d, edit = false, transparent = false) {
     ' ' +
     d.h +
     '">' +
-    (!edit && !transparent ? '<rect width="100%" height="100%" fill="white"/>' : '') +
+    (!transparent && (!edit || d.paper) ? '<rect width="100%" height="100%" fill="'+(d.paper || 'white')+'"/>' : '') +
     d.things
       .map((o) => svgThing(gesture?.target === o && gesture.preview ? gesture.preview : o, edit))
       .join('') +
@@ -1225,7 +1225,7 @@ function credits(figure = doc) {
 
 function exportSvg(figure, transparent = false) {
   return svgDoc(figure, false, transparent).replace(
-    '</svg>',
+    /<\/svg>$/,
     () => '<desc>' + esc(credits(figure)) + '</desc></svg>',
   )
 }

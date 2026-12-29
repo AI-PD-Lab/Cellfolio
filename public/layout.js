@@ -314,6 +314,10 @@ function createEngine(library) {
     return { cols, rows, gutter, margin, x: [...x], y: [...y], visible: !!visible }
   }
   function validate(d) {
+    const doc = validatePage(d)
+    return typeof Artboards === 'undefined' ? doc : Artboards.validate(d, doc, validatePage)
+  }
+  function validatePage(d) {
     const number = (n, min = -50000, max = 50000) => Number.isFinite(n) && n >= min && n <= max
     const color = (s) => typeof s === 'string' && /^#[a-fA-F0-9]{6}$/.test(s)
     requireValue(
@@ -650,9 +654,6 @@ function createEngine(library) {
       return a
     })
     const sheets=d.sheets?.length?ScienceData.sheets(d.sheets):[]
-    const sources=new Set(things.filter(o=>o.imageLab).map(o=>o.id))
-    for(const entry of [...sheets,...things.map(o=>o.chart).filter(Boolean)])
-      if(entry.imageResult&&!sources.has(entry.imageResult.image))delete entry.imageResult
     return {
       name: text(d.name, 100),
       w: d.w,

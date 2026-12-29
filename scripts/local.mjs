@@ -52,7 +52,7 @@ http
         return res.end(Buffer.from(await response.arrayBuffer()))
       }
       const file = url.pathname === '/' ? '/index.html' : url.pathname
-      if (!/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|txt)|icons\/\d+\.bin)$/.test(file))
+      if (!/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|ttf|txt)|icons\/\d+\.bin)$/.test(file))
         throw Error('Unknown file')
       const data = await readFile(root + 'public' + file)
       res.setHeader(
@@ -62,6 +62,7 @@ http
           css: 'text/css',
           html: 'text/html',
           woff2: 'font/woff2',
+          ttf: 'font/ttf',
           txt: 'text/plain',
         }[file.split('.').pop()] || 'application/octet-stream',
       )

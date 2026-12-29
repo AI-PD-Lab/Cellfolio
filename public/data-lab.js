@@ -1504,7 +1504,7 @@ async function openDataLab({
       q('#dlPreview').innerHTML = ScientificDrawing.svg(value)
       ui.acceptEl.querySelector('span').textContent =
         (target ? 'Update ' : 'Add ') + (kind === 'table' ? 'table' : 'graph')
-      const linked = doc.things.filter((o) => o.chart?.link?.sheet === currentId).length
+      const linked = Artboards.items(doc).filter((o) => o.chart?.link?.sheet === currentId).length
       let info = frozen
         ? 'Saved result · Style only'
         : result.rows +
@@ -1939,7 +1939,7 @@ async function openDataLab({
       const t = source(),
         ref = t.imageResult
       const linked = ref
-        ? doc.things.find((o) => o.id === ref.image && o.imageLab)
+        ? Artboards.items(doc).find((o) => o.id === ref.image && o.imageLab)
         : sheets.find((v) => v.id === t.source?.sheet)
       const name = ref ? linked?.iconName : linked?.name
       return ui.overlay(
@@ -1973,7 +1973,7 @@ async function openDataLab({
     if (action === 'deleteSheet') {
       const t = source()
       if (
-        doc.things.some((o) => o.chart?.link?.sheet === t.id) ||
+        Artboards.items(doc).some((o) => o.chart?.link?.sheet === t.id) ||
         sheets.some((v) => v.source?.sheet === t.id)
       )
         throw Error('This worksheet is used by a graph or calculation. Remove the dependent results first.')

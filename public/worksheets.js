@@ -177,7 +177,9 @@ const Worksheets = (() => {
   function dependents(d, image) {
     const links = (d.sheets || []).filter((s) => s.imageResult?.image === image).map((s) => s.name)
     return links.concat(
-      d.things.filter((o) => o.chart?.imageResult?.image === image).map((o) => o.chart.title || 'Profile'),
+      Artboards.items(d)
+        .filter((o) => o.chart?.imageResult?.image === image)
+        .map((o) => o.chart.title || 'Profile'),
     )
   }
   async function imageUpdate(d, image, result, calculate, { detach = false } = {}) {
@@ -219,7 +221,7 @@ const Worksheets = (() => {
         ? { ...values, revision: t.revision }
         : values
     })
-    const things = d.things.map((o) => {
+    const things = Artboards.items(d).map((o) => {
       if (o.chart?.imageResult?.image !== image) return o
       const { imageResult, ...snapshot } = o.chart
       logs.push({ type: detach ? 'detach' : 'profile', id: o.id })
@@ -230,7 +232,7 @@ const Worksheets = (() => {
       ScientificDrawing.render(chart)
       return { ...o, chart }
     })
-    const next = { ...d, sheets, things }
+    const next = { ...Artboards.replaceItems(d, things), sheets }
     if (detach || !logs.length) return { doc: next, logs }
     const refreshed = await refresh(next, calculate)
     return { doc: refreshed.doc, logs: logs.concat(refreshed.logs) }
@@ -277,7 +279,7 @@ const Worksheets = (() => {
     }
     for (const t of sheets) await update(t)
     const things = []
-    for (const o of d.things) {
+    for (const o of Artboards.items(d)) {
       const link = o.chart?.link
       const sheet = link && index.get(link.sheet)
       if (!link || !sheet || skipped.has(o.id) || (!force && sheet.revision === link.revision)) {
@@ -301,7 +303,7 @@ const Worksheets = (() => {
         throw Error((o.chart.title || 'Linked graph') + ' · ' + error.message)
       }
     }
-    return { doc: { ...d, things, sheets }, logs }
+    return { doc: { ...Artboards.replaceItems(d, things), sheets }, logs }
   }
   return {
     imageLink,

@@ -30,7 +30,13 @@ function db() {
   return archiveDB
 }
 async function archiveCurrent() {
-  if (!doc.things.length && !doc.sheets?.length && doc.name === 'Untitled figure') return true
+  if (
+    !Artboards.items(doc).length &&
+    !doc.artboards &&
+    !doc.sheets?.length &&
+    doc.name === 'Untitled figure'
+  )
+    return true
   try {
     await putDraft(activeDraft, doc, edited)
     return true
@@ -82,7 +88,11 @@ function previewCard(record, fetchDoc, open, tag, detail) {
   card.preview = async () => {
     const thumb = card.querySelector('.thumb')
     try {
-      const figure = await fetchOnce()
+      let figure = await fetchOnce()
+      if (!figure.things.length && figure.artboards) {
+        const filled = Artboards.records(figure).find((p) => p.things.length)
+        if (filled) figure = Artboards.choose(figure, filled.id)
+      }
       await loadDoc(figure)
       if (card.isConnected) thumb.innerHTML = miniSvg(figure)
     } catch {
@@ -128,9 +138,18 @@ async function showHome() {
     '</div>' +
     '<div id="galleryNotice" role="status"></div><div id="cards"></div><div id="starterRow"></div></div>'
   const records =
-    localStorage.cfVacant === activeDraft && !doc.things.length
+    localStorage.cfVacant === activeDraft && !Artboards.items(doc).length && !doc.artboards
       ? []
-      : [{ id: activeDraft, name: doc.name, created: edited, count: doc.things.length, source: 'Current' }]
+      : [
+          {
+            id: activeDraft,
+            name: doc.name,
+            created: edited,
+            count: Artboards.items(doc).length,
+            boardCount: doc.artboards?.length,
+            source: 'Current',
+          },
+        ]
   const starters = engine.templates.map((t) => ({
     ...t,
     source: 'Template',
@@ -214,7 +233,10 @@ async function showHome() {
           await replaceDoc(clone(d), local ? r.id : undefined)
         },
         recent ? 'Current' : local ? 'Draft' : r.source === 'MCP' ? 'MCP' : 'Saved',
-        trash ? 'Trashed ' + dateLabel(r.trashedAt) : r.count + ' objects · ' + dateLabel(r.created),
+        trash
+          ? 'Trashed ' + dateLabel(r.trashedAt)
+          : (r.boardCount > 1 ? r.boardCount + ' artboards · ' : r.count + ' objects · ') +
+              dateLabel(r.created),
       )
       grid.append(withActions(card, r, records))
     }
@@ -287,7 +309,15 @@ async function putDraft(key, figure, created, trashedAt) {
     const tx = store.transaction(['list', 'docs'], 'readwrite')
     tx.objectStore('docs').put(figure, key)
     tx.objectStore('list').put(
-      { id: key, name: figure.name, created, count: figure.things.length, source: 'Draft', trashedAt },
+      {
+        id: key,
+        name: figure.name,
+        created,
+        count: Artboards.items(figure).length,
+        boardCount: figure.artboards?.length,
+        source: 'Draft',
+        trashedAt,
+      },
       key,
     )
     tx.oncomplete = resolve

@@ -10,17 +10,20 @@ export const layout = read('public/layout.js')
 export const extensions = [
   'public/science-data.js',
   'public/plot.js',
+  'public/artboards.js',
   'public/worksheets.js',
   'public/geometry.js',
   'public/authoring.js',
+  'public/press.js',
+  'public/slides.js',
 ]
   .map(read)
   .join(';\n')
-export const { createEngine, createAuthoring, ScienceData, ScientificDrawing, Worksheets } =
+export const { createEngine, createAuthoring, Artboards, ScienceData, ScientificDrawing, Worksheets } =
   vm.runInThisContext(
     '(()=>{' +
       extensions +
-      ';return {createAuthoring,ScienceData,ScientificDrawing,Worksheets,createEngine:(' +
+      ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,createEngine:(' +
       layout +
       ')}})()',
   )
@@ -97,3 +100,20 @@ engine.graphics = () => {
   return graphics
 }
 engine.graphics.png = !!png
+let press
+engine.press = () => {
+  if (!press) {
+    const make = vm.runInThisContext(
+      '(()=>{const location={href:"https://cellfolio.invalid/assets/"};' +
+        read('public/press-lib.js') +
+        ';' +
+        extensions +
+        ';return (renderer,fonts)=>createPress(PressLib,renderer,fonts)})()',
+    )
+    press = make(engine.graphics(), (file) => {
+      if (!['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'].includes(file)) throw Error('Unknown font.')
+      return new Uint8Array(fs.readFileSync(root + 'public/' + file))
+    })
+  }
+  return press
+}

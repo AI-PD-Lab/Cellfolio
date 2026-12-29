@@ -296,7 +296,8 @@ export function service(engine, store, origin, science = null) {
     source: record.source,
     ...(record.trashedAt ? { trashedAt: record.trashedAt } : {}),
     parent: record.parent,
-    count: record.doc.things.length,
+    count: engine.author?.Artboards?.items(record.doc).length ?? record.doc.things.length,
+    ...(record.doc.artboards ? { boardCount: record.doc.artboards.length } : {}),
     url: origin + '/#figure=' + record.id,
   })
   const studio = studioService({ engine, science, save, read, manage, summary, objectSpec })

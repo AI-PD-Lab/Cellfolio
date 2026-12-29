@@ -1,0 +1,445 @@
+// An OOXML package with editable text runs, shapes and connectors. Individual
+// drawings carry an SVG plus a PNG fallback for older PowerPoint readers.
+async function createSlides(lib, project, pages, a, report) {
+  const { archive, xml, visible, special, layer, raster, bytes, vectors, credits, renderer, check } = lib
+  const out = archive()
+  const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  const main = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+  const drawing = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+  const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+  const container = 'http://schemas.openxmlformats.org/package/2006'
+  const ns = ' xmlns:a="' + drawing + '" xmlns:p="' + main + '" xmlns:r="' + rel + '"'
+  const ppt = 'application/vnd.openxmlformats-officedocument.presentationml.'
+  const tile = 'application/vnd.openxmlformats-officedocument.'
+  const custom = []
+  const file = (path, body, type) => {
+    out.put(path, declaration + body)
+    if (type) custom.push('<Override PartName="/' + path + '" ContentType="' + type + '"/>')
+  }
+  const rels = (path, items) =>
+    file(
+      path,
+      '<Relationships xmlns="' +
+        container +
+        '/relationships">' +
+        items
+          .map(
+            ([t, to], i) =>
+              '<Relationship Id="rId' +
+              (i + 1) +
+              '" Type="' +
+              (t.startsWith('http') ? t : rel + '/' + t) +
+              '" Target="' +
+              to +
+              '"/>',
+          )
+          .join('') +
+        '</Relationships>',
+    )
+  const data = (name, text) => '<' + name + '>' + xml(text) + '</' + name + '>'
+  const emptyGroup =
+    '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
+  const map =
+    '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>'
+  const inherited = '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>'
+  const color = (rgb, opacity = 1) =>
+    '<a:srgbClr val="' +
+    (rgb || '#232638').slice(1).toUpperCase() +
+    '">' +
+    (opacity < 1 ? '<a:alpha val="' + Math.round(100000 * opacity) + '"/>' : '') +
+    '</a:srgbClr>'
+  const solid = (rgb, opacity = 1) => '<a:solidFill>' + color(rgb, opacity) + '</a:solidFill>'
+  const nofill = '<a:noFill/>'
+  const emptyLine = '<a:ln>' + nofill + '</a:ln>'
+  const angle = (v) => Math.round(((((v || 0) % 360) + 360) % 360) * 60000)
+  const title = (o) =>
+    (o.layerName || o.iconName || o.text || o.chart?.title || o.key || o.kind).slice(0, 125)
+  const themeColors = {
+    dk1: '#22283d',
+    lt1: '#ffffff',
+    dk2: '#4c5061',
+    lt2: '#f0effb',
+    accent1: '#6646dc',
+    accent2: '#197d92',
+    accent3: '#e3734e',
+    accent4: '#4f91cc',
+    accent5: '#197e61',
+    accent6: '#ac5094',
+    hlink: '#3755c8',
+    folHlink: '#764298',
+  }
+  const scheme = Object.entries(themeColors)
+    .map(([k, v]) => '<a:' + k + '>' + color(v) + '</a:' + k + '>')
+    .join('')
+  const face = '<a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/>'
+  const fill = '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'
+  const style =
+    '<a:fillStyleLst>' +
+    fill.repeat(3) +
+    '</a:fillStyleLst><a:lnStyleLst>' +
+    [6350, 12700, 19050]
+      .map((n) => '<a:ln w="' + n + '">' + fill + '<a:prstDash val="solid"/></a:ln>')
+      .join('') +
+    '</a:lnStyleLst><a:effectStyleLst>' +
+    '<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3) +
+    '</a:effectStyleLst><a:bgFillStyleLst>' +
+    fill.repeat(3) +
+    '</a:bgFillStyleLst>'
+  file(
+    'ppt/theme/theme1.xml',
+    '<a:theme xmlns:a="' +
+      drawing +
+      '" name="Cellfolio"><a:themeElements><a:clrScheme name="Cellfolio">' +
+      scheme +
+      '</a:clrScheme><a:fontScheme name="Cellfolio"><a:majorFont>' +
+      face +
+      '</a:majorFont><a:minorFont>' +
+      face +
+      '</a:minorFont></a:fontScheme><a:fmtScheme name="Cellfolio">' +
+      style +
+      '</a:fmtScheme></a:themeElements></a:theme>',
+    tile + 'theme+xml',
+  )
+  file(
+    'ppt/slideMasters/slideMaster1.xml',
+    '<p:sldMaster' +
+      ns +
+      '><p:cSld><p:spTree>' +
+      emptyGroup +
+      '</p:spTree></p:cSld>' +
+      map +
+      '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>',
+    ppt + 'slideMaster+xml',
+  )
+  rels('ppt/slideMasters/_rels/slideMaster1.xml.rels', [
+    ['slideLayout', '../slideLayouts/slideLayout1.xml'],
+    ['theme', '../theme/theme1.xml'],
+  ])
+  file(
+    'ppt/slideLayouts/slideLayout1.xml',
+    '<p:sldLayout' +
+      ns +
+      ' type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>' +
+      emptyGroup +
+      '</p:spTree></p:cSld>' +
+      inherited +
+      '</p:sldLayout>',
+    ppt + 'slideLayout+xml',
+  )
+  rels('ppt/slideLayouts/_rels/slideLayout1.xml.rels', [
+    ['slideMaster', '../slideMasters/slideMaster1.xml'],
+  ])
+  const first = pages[0],
+    ratio = first.w / first.h
+  const W = Math.round(Math.max(914400, Math.min(12192000, 12192000 * ratio)))
+  const H = Math.round(Math.max(914400, Math.min(12192000, 12192000 / ratio)))
+  const slideIds = pages
+    .map((p, i) => '<p:sldId id="' + (256 + i) + '" r:id="rId' + (i + 2) + '"/>')
+    .join('')
+  file(
+    'ppt/presentation.xml',
+    '<p:presentation' +
+      ns +
+      '><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>' +
+      slideIds +
+      '</p:sldIdLst><p:sldSz cx="' +
+      W +
+      '" cy="' +
+      H +
+      '" type="custom"/><p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle/></p:presentation>',
+    ppt + 'presentation.main+xml',
+  )
+  rels('ppt/_rels/presentation.xml.rels', [
+    ['slideMaster', 'slideMasters/slideMaster1.xml'],
+    ...pages.map((_, i) => ['slide', 'slides/slide' + (i + 1) + '.xml']),
+  ])
+  file(
+    'docProps/core.xml',
+    '<cp:coreProperties xmlns:cp="' +
+      container +
+      '/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">' +
+      data('dc:title', project.name) +
+      data('dc:creator', 'Cellfolio') +
+      data('dc:description', credits(pages)) +
+      '</cp:coreProperties>',
+    'application/vnd.openxmlformats-package.core-properties+xml',
+  )
+  file(
+    'docProps/app.xml',
+    '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Cellfolio</Application><Slides>' +
+      pages.length +
+      '</Slides></Properties>',
+    tile + 'extended-properties+xml',
+  )
+  rels('_rels/.rels', [
+    ['officeDocument', 'ppt/presentation.xml'],
+    [container + '/relationships/metadata/core-properties', 'docProps/core.xml'],
+    ['extended-properties', 'docProps/app.xml'],
+  ])
+
+  function paragraphs(o, pt) {
+    const flags = (o.bold ? 1 : 0) | (o.italic ? 2 : 0) | (o.underline ? 4 : 0)
+    const runs = o.runs?.length ? o.runs : [[0, o.text.length, flags]]
+    const wrap = new Set(o.wraps || [])
+    const lines = [[]]
+    const sz = Math.max(100, Math.min(400000, Math.round(o.fs * pt * 100)))
+    const spacing = o.tracking ? ' spc="' + Math.round(o.fs * pt * o.tracking * 100) + '"' : ''
+    for (const [from, to, f] of runs) {
+      const offset = f & 8 ? ' baseline="35000"' : f & 16 ? ' baseline="-20000"' : ''
+      const style =
+        ' lang="en-US" sz="' +
+        (offset ? Math.max(100, Math.round(sz * 0.7)) : sz) +
+        '" b="' +
+        (f & 1 ? 1 : 0) +
+        '" i="' +
+        (f & 2 ? 1 : 0) +
+        '" u="' +
+        (f & 4 ? 'sng' : 'none') +
+        '"' +
+        spacing +
+        offset
+      let buffer = ''
+      const flush = () => {
+        if (buffer)
+          lines
+            .at(-1)
+            .push(
+              '<a:r><a:rPr' +
+                style +
+                '>' +
+                solid(o.color, o.opacity) +
+                '<a:latin typeface="' +
+                xml(o.family || 'Arial') +
+                '"/></a:rPr>' +
+                data('a:t', buffer) +
+                '</a:r>',
+            )
+        buffer = ''
+      }
+      for (let i = from; i < to; i++) {
+        if (o.text[i] === '\n' || wrap.has(i)) {
+          flush()
+          lines.push([])
+        }
+        if (o.text[i] !== '\n') buffer += o.text[i]
+      }
+      flush()
+    }
+    const align = { start: 'l', end: 'r', middle: 'ctr' }[o.align] || 'ctr'
+    const lineSpace = Math.min(158400, Math.round(sz * (o.leading || 1.25)))
+    const props =
+      '<a:pPr algn="' +
+      align +
+      '"><a:lnSpc><a:spcPts val="' +
+      lineSpace +
+      '"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>'
+    return (
+      '<p:txBody><a:bodyPr wrap="none" lIns="0" rIns="0" tIns="0" bIns="0" anchor="ctr" vertOverflow="overflow" horzOverflow="overflow"><a:noAutofit/></a:bodyPr><a:lstStyle/>' +
+      lines
+        .map((row) => '<a:p>' + props + row.join('') + '<a:endParaRPr sz="' + sz + '"/></a:p>')
+        .join('') +
+      '</p:txBody>'
+    )
+  }
+  let serial = 0
+  for (const [index, p] of pages.entries()) {
+    a.progress?.(index, pages.length, p.name)
+    const scale = Math.min(W / p.w, H / p.h),
+      x = (W - p.w * scale) / 2,
+      y = (H - p.h * scale) / 2
+    const to = (v) => Math.round(v * scale)
+    const links = [['slideLayout', '../slideLayouts/slideLayout1.xml']]
+    const media = (type, data) => {
+      const name = 'illustration' + ++serial + '.' + type
+      out.put('ppt/media/' + name, data, type === 'png' ? 0 : 6)
+      links.push(['image', '../media/' + name])
+      return 'rId' + links.length
+    }
+    const transform = (o, extra = '') =>
+      '<a:xfrm rot="' +
+      angle(o.rot) +
+      '"' +
+      extra +
+      '><a:off x="' +
+      Math.round(x + scale * o.x) +
+      '" y="' +
+      Math.round(y + scale * o.y) +
+      '"/><a:ext cx="' +
+      Math.max(1, to(o.w)) +
+      '" cy="' +
+      Math.max(1, to(o.h)) +
+      '"/></a:xfrm>'
+    const native = (o, id) => {
+      const isLine = ['line', 'arrow', 'leader'].includes(o.kind)
+      if (
+        special(o) ||
+        o.brush ||
+        o.bend ||
+        o.controls ||
+        o.crop ||
+        o.textPath ||
+        o.route ||
+        o.skew ||
+        (!isLine && !['rect', 'ellipse', 'text'].includes(o.kind))
+      )
+        return ''
+      const text = o.kind === 'text'
+      const head = '<p:cNvPr id="' + id + '" name="' + xml(title(o)) + '"/>'
+      const pen = solid(isLine ? o.color : o.stroke, o.opacity)
+      const width = Math.max(1, Math.min(20116800, to(o.weight ?? 3)))
+      const dash = '<a:prstDash val="' + (o.dashed ? 'dash' : 'solid') + '"/>'
+      if (isLine) {
+        const flip = (o.rx ? ' flipH="1"' : '') + (o.ry ? ' flipV="1"' : '')
+        const end =
+          o.kind === 'leader'
+            ? 'oval'
+            : o.kind === 'arrow'
+              ? o.tip === 'open'
+                ? 'arrow'
+                : o.tip === 'bar'
+                  ? 'none'
+                  : 'triangle'
+              : 'none'
+        if (o.tip === 'bar') return ''
+        const markers =
+          '<a:headEnd type="' + (o.tip === 'double' ? end : 'none') + '"/><a:tailEnd type="' + end + '"/>'
+        return (
+          '<p:cxnSp><p:nvCxnSpPr>' +
+          head +
+          '<p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>' +
+          transform(o, flip) +
+          '<a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="' +
+          width +
+          '" cap="rnd">' +
+          pen +
+          dash +
+          markers +
+          '</a:ln></p:spPr></p:cxnSp>'
+        )
+      }
+      const radius = o.kind === 'rect' ? (o.radius ?? 6) : 0
+      const geom = radius ? 'roundRect' : o.kind === 'ellipse' ? 'ellipse' : 'rect'
+      const adjust = radius
+        ? '<a:gd name="adj" fmla="val ' +
+          Math.min(50000, Math.round((100000 * radius) / Math.max(1, Math.min(o.w, o.h)))) +
+          '"/>'
+        : ''
+      const outline = !text && o.stroke ? '<a:ln w="' + width + '">' + pen + dash + '</a:ln>' : emptyLine
+      const geometry = '<a:prstGeom prst="' + geom + '"><a:avLst>' + adjust + '</a:avLst></a:prstGeom>'
+      if (o.gradient?.ramp === 'radial') return ''
+      let paint = text || o.noFill ? nofill : solid(o.color, o.opacity)
+      if (o.gradient && !text && !o.noFill)
+        paint =
+          '<a:gradFill><a:gsLst><a:gs pos="0">' +
+          color(o.gradient.fill, o.opacity) +
+          '</a:gs><a:gs pos="100000">' +
+          color(o.gradient.end, o.opacity) +
+          '</a:gs></a:gsLst><a:lin ang="' +
+          angle(o.gradient.angle) +
+          '" scaled="1"/></a:gradFill>'
+      return (
+        '<p:sp><p:nvSpPr>' +
+        head +
+        '<p:cNvSpPr' +
+        (text ? ' txBox="1"' : '') +
+        '/><p:nvPr/></p:nvSpPr><p:spPr>' +
+        transform(o) +
+        geometry +
+        paint +
+        outline +
+        '</p:spPr>' +
+        (text ? paragraphs(o, scale / 12700) : '') +
+        '</p:sp>'
+      )
+    }
+    const picture = async (frame, o, id, allowVector) => {
+      const preview = await raster(frame.d, a.ratio || 2, true)
+      const fallback = media('png', bytes(preview.bytes))
+      let vector = ''
+      if (allowVector) {
+        const art = vectors(await renderer.svg(frame.d, true))
+        const ref = media('svg', art)
+        vector =
+          '<a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" r:embed="' +
+          ref +
+          '"/></a:ext></a:extLst>'
+      } else report.rasterLayers++
+      return (
+        '<p:pic><p:nvPicPr><p:cNvPr id="' +
+        id +
+        '" name="' +
+        xml(title(o)) +
+        '" descr="' +
+        xml(title(o)) +
+        '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="' +
+        fallback +
+        '">' +
+        vector +
+        '</a:blip><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>' +
+        transform(frame) +
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+        emptyLine +
+        '</p:spPr></p:pic>'
+      )
+    }
+    const things = visible(p)
+    let serialId = 1
+    const body = []
+    if (a.flatten || things.some((o) => o.blend)) {
+      report.rasterPages++
+      body.push(
+        await picture({ x: 0, y: 0, w: p.w, h: p.h, d: p }, { layerName: p.name }, ++serialId, false),
+      )
+    } else {
+      check(things.length < 1501, 'Use 1,500 layers or fewer per slide.')
+      for (const o of things) {
+        const frame = layer(p, o)
+        if (!frame) continue
+        const direct = native(o, ++serialId)
+        if (direct) {
+          body.push(direct)
+          report.editable++
+          continue
+        }
+        const vector = !special(o) && (o.kind !== 'image' || o.trace || o.vector)
+        body.push(await picture(frame, o, serialId, vector))
+      }
+    }
+    const background = '<p:bg><p:bgPr>' + solid(p.paper || '#ffffff') + '<a:effectLst/></p:bgPr></p:bg>'
+    file(
+      'ppt/slides/slide' + (index + 1) + '.xml',
+      '<p:sld' +
+        ns +
+        '><p:cSld name="' +
+        xml(p.name) +
+        '">' +
+        background +
+        '<p:spTree>' +
+        emptyGroup +
+        body.join('') +
+        '</p:spTree></p:cSld>' +
+        inherited +
+        '</p:sld>',
+      ppt + 'slide+xml',
+    )
+    rels('ppt/slides/_rels/slide' + (index + 1) + '.xml.rels', links)
+  }
+  const types = {
+    rels: 'application/vnd.openxmlformats-package.relationships+xml',
+    xml: 'application/xml',
+    svg: 'image/svg+xml',
+    png: 'image/png',
+  }
+  file(
+    '[Content_Types].xml',
+    '<Types xmlns="' +
+      container +
+      '/content-types">' +
+      Object.entries(types)
+        .map(([k, v]) => '<Default Extension="' + k + '" ContentType="' + v + '"/>')
+        .join('') +
+      custom.join('') +
+      '</Types>',
+  )
+  return out.finish()
+}

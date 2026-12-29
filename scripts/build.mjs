@@ -8,10 +8,11 @@ for (const name of fs.readdirSync(root + 'public')) {
     js: 'application/javascript; charset=utf-8',
     css: 'text/css; charset=utf-8',
     woff2: 'font/woff2',
+    ttf: 'font/ttf',
     txt: 'text/plain',
   }[name.split('.').pop()]
   if (!type) continue
-  const base64 = name.endsWith('.woff2')
+  const base64 = /\.(woff2|ttf)$/.test(name)
   staticFiles['/' + name] = {
     type,
     base64,

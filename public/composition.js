@@ -452,11 +452,13 @@ function printDialog(figure) {
     '<div class="modelStudio figureTools"><div id="plotPreview">' +
       miniSvg(figure) +
       '</div><div><label>Width preset<select id="printPreset"><option value="180">Double column · 180 mm</option><option value="85">Single column · 85 mm</option><option value="">Custom</option></select></label><div class="plotRow">' +
-      numericField('printWidth', 'Width (mm)', 180, 5, 1000, 0.1) +
+      numericField('printWidth', 'Width (mm)', figure.printWidth ? Math.max(1,Math.round(figure.printWidth*100)/100) : 180, 1, 2500, 0.01) +
       numericField('printDpi', 'DPI', 300, 72, 2400) +
       '</div><label>Background<select id="printBg"><option>White</option><option>Transparent</option></select></label><p class="sub" id="printHint"></p><p class="iconError"></p></div></div>',
     'Download PNG',
   )
+  if(figure.printWidth)$('#printPreset').value = [85,180].includes(figure.printWidth)?String(figure.printWidth):''
+  if(figure.paper)$('#printBg').options[0].text='Artboard paper'
   $('#printPreset').oninput = (e) => {
     if (e.target.value) $('#printWidth').value = e.target.value
   }

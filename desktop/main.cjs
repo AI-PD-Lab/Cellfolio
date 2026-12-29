@@ -83,7 +83,7 @@ async function setup() {
       }
       if (
         request.method !== 'GET' ||
-        !/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|txt|png)|icons\/\d+\.bin)$/.test(name)
+        !/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|ttf|txt|png)|icons\/\d+\.bin)$/.test(name)
       )
         return new Response('Not found', { status: 404 })
       const bytes = await fs.readFile(path.join(__dirname, '..', 'public', name))
@@ -93,6 +93,7 @@ async function setup() {
           css: 'text/css',
           html: 'text/html; charset=utf-8',
           woff2: 'font/woff2',
+          ttf: 'font/ttf',
           txt: 'text/plain',
           png: 'image/png',
         }[name.split('.').pop()] || 'application/octet-stream'

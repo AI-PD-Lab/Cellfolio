@@ -27,7 +27,21 @@ function selectionFigure() {
       delete o.to
     }
   }
-  return engine.validate({ ...doc, w, h, name: doc.name.slice(0, 86) + ' selection', things })
+  const sheets = doc.sheets || [],
+    needed = new Set(things.map((o) => o.chart?.link?.sheet).filter(Boolean))
+  for (const key of needed) {
+    const upstream = sheets.find((t) => t.id === key)?.source?.sheet
+    if (upstream) needed.add(upstream)
+  }
+  return engine.validate({
+    w,
+    h,
+    paper: doc.paper,
+    importCredit: doc.importCredit,
+    sheets: sheets.filter((t) => needed.has(t.id)),
+    name: doc.name.slice(0, 86) + ' selection',
+    things,
+  })
 }
 acts.selectionExport = () => {
   try {

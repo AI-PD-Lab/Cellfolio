@@ -56,6 +56,14 @@ function createAuthoring(engine, library) {
   const styleFields =
     'color stroke weight noFill radius gradient opacity blend blur shadow hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
   const help = {
+    artboard: [
+      'action board id name width height paper bleed printWidth keepGuides scale center index',
+      'Actions: new, duplicate, switch, delete, rename, setup, reorder, copySelection or moveSelection. board is an existing board ID, id assigns a new ID. width, height and bleed in px, printWidth in mm, paper in #rrggbb. index starts at zero. scale fits the artwork, center preserves size. New and copied boards become active.',
+    ],
+    slice: [
+      'action id name x y w h padding selection',
+      'Save a named export rectangle on this artboard. Use add, set, delete or clear. For selection bounds, pass selection=true and optionally padding. For manual bounds supply x y w h in pixels.',
+    ],
     canvas: [
       'name width height scale',
       'Name or resize the page, optionally scaling the artwork. Use 200–5000 px per dimension.',
@@ -222,6 +230,15 @@ function createAuthoring(engine, library) {
     align: { edge: 'left', relative: 'page' },
     distribute: { axis: 'x', gap: 24 },
     panels: { rows: 2, cols: 2, labels: 'lower', margin: 32, gap: 18, fit: true },
+    artboard: {
+      action: 'new',
+      name: 'Extended data',
+      id: 'supplement',
+      width: 1600,
+      height: 1000,
+      printWidth: 183,
+    },
+    slice: { action: 'add', id: 'plot', name: 'Panel a', selection: true, padding: 12 },
     duplicate: { dx: 100, dy: 0, count: 3 },
     order: { to: 'back' },
     group: { id: 'input' },
@@ -291,18 +308,16 @@ function createAuthoring(engine, library) {
     return {
       total: result.length,
       categories: Object.fromEntries([...categories].sort(([a], [b]) => a.localeCompare(b))),
-      icons: result
-        .slice(offset, offset + limit)
-        .map((a) => ({
-          id: a.id,
-          name: a.label || a.name,
-          category: a.category,
-          topic: a.mlTopic,
-          width: a.w,
-          height: a.h,
-          author: a.author,
-          license: a.license,
-        })),
+      icons: result.slice(offset, offset + limit).map((a) => ({
+        id: a.id,
+        name: a.label || a.name,
+        category: a.category,
+        topic: a.mlTopic,
+        width: a.w,
+        height: a.h,
+        author: a.author,
+        license: a.license,
+      })),
       ...(result.length > offset + limit ? { nextOffset: offset + limit } : {}),
     }
   }
@@ -904,7 +919,7 @@ function createAuthoring(engine, library) {
       Array.isArray(commands) && commands.length && commands.length <= 500,
       'Use 1–500 editor commands.',
     )
-    const d = structuredClone(engine.validate(source))
+    let d = structuredClone(engine.validate(source))
     let selected = selection.slice(),
       log = []
     const named = new Map()
@@ -941,7 +956,28 @@ function createAuthoring(engine, library) {
       check(own(help, op), 'Unknown editor command.')
       only(a, help[op][0], 'command')
       safeOptions(a)
+      if (op === 'artboard') {
+        const result = Artboards.edit(
+          d,
+          a,
+          resolve(ids ?? selected).map((o) => o.id),
+          geometry,
+        )
+        d = result.doc
+        if (['setup', 'rename', 'reorder'].includes(a.action)) return null
+        return resolve(result.selection)
+      }
+      if (op === 'slice') {
+        Artboards.slice(d, a, resolve(ids ?? selected), geometry)
+        return null
+      }
       if (op === 'canvas') {
+        if (d.artboards || d.slices) {
+          const { name, ...size } = a
+          if (name != null) d.name = title(name, 100)
+          d = Artboards.edit(d, { ...size, action: 'setup' }, [], geometry).doc
+          return null
+        }
         if (a.name != null) d.name = title(a.name, 100)
         const prior = { x: 0, y: 0, w: d.w, h: d.h }
         if (a.width != null) d.w = n(a.width, 200, 5000, 'width')
@@ -1216,6 +1252,7 @@ function createAuthoring(engine, library) {
     ScienceData,
     ScientificDrawing,
     Worksheets,
+    Artboards,
   }
   return studio
 }

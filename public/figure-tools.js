@@ -272,6 +272,7 @@ function figureTools(el) {
     btn('pageGuides', 'columns-3', 'Layout guides') +
     (doc.guides ? btn('guideVisibility', 'eye', doc.guides.visible ? 'Hide guides' : 'Show guides') : '') +
     btn('scaleBar', 'ruler', 'Scale bar') +
+    btn('artboards','panels-top-left','Artboards & slices') +
     btn('pages', 'scan', 'Canvas size') +
     '<h3>Selection</h3>' +
     btn('transformSelection', 'scaling', 'Transform selection') +

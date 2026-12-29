@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile, readdir, rename, unlink } from 'node:fs/promises'
 import path from 'node:path'
-import { root } from './common.mjs'
+import { root, Artboards } from './common.mjs'
 export function diskStore(folder = process.env.CELLFOLIO_DIR || path.join(root, '.figures')) {
   const target = (id) => {
     if (!/^[0-9]{13}-[a-f0-9-]{36}$/.test(id)) throw Error('Invalid project id')
@@ -38,7 +38,12 @@ export function diskStore(folder = process.env.CELLFOLIO_DIR || path.join(root, 
       const figures = []
       for (const f of ids.slice(offset, offset + 40)) {
         const { doc, ...meta } = await this.read(f.slice(0, -5))
-        figures.push({ ...meta, name: doc.name, count: doc.things.length })
+        figures.push({
+          ...meta,
+          name: doc.name,
+          count: Artboards.items(doc).length,
+          boardCount: doc.artboards?.length,
+        })
       }
       return { figures, cursor: ids.length > offset + 40 ? String(offset + 40) : null }
     },

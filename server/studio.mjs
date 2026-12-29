@@ -3,7 +3,15 @@
 export function studioService({ engine, science, save, read, manage, summary, objectSpec }) {
   const editor = engine.author
   if (!editor) return { tools: [] }
-  const { Worksheets: W, ScienceData: S, ScientificDrawing: D, geometry, check, validId } = editor
+  const {
+    Artboards: B,
+    Worksheets: W,
+    ScienceData: S,
+    ScientificDrawing: D,
+    geometry,
+    check,
+    validId,
+  } = editor
   const record = (properties, required = []) => ({
     type: 'object',
     properties,
@@ -50,9 +58,11 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     },
     ['op'],
   )
-  const base = { id, name, width: number, height: number }
+  const board = text('Artboard ID from inspect_figure. Omit for the active artboard.')
+  const base = { id, name, width: number, height: number, board }
   const available = ['project', 'svg', 'credits', 'csv', 'image', 'recipe', 'chart_svg']
   if (engine.graphics?.png) available.push('png')
+  if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
   const tools = [
     make(
@@ -82,6 +92,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       {
         key: text('Library icon key'),
         id,
+        board,
         object: layerId,
         offset: index,
         limit: index,
@@ -93,6 +104,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       'Inspect layers, bounds, graph links and worksheets. Select a sheet to page through its rows or specific layer IDs for exact native values. Uploaded bytes are omitted.',
       {
         id,
+        board,
         ids: array(layerId, 1500),
         sheet,
         offset: index,
@@ -127,9 +139,21 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     ),
     make(
       'export_figure',
-      'Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true.',
+      'Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance.',
       {
         id,
+        board,
+        slice: text('Named export region ID on this board.'),
+        bleed: bool,
+        ...(engine.press
+          ? {
+              boards: array(board, 64),
+              slices: oneOf('none', 'only', 'also'),
+              assets: oneOf('svg', 'png', 'both'),
+              ratio: number,
+              flatten: bool,
+            }
+          : {}),
         format: oneOf(...available),
         object: layerId,
         sheet,
@@ -241,6 +265,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Uses only this project’s image data.',
         {
           id,
+          board,
           object: layerId,
           recipe: image.recipe,
           append: image.recipe.properties.steps,
@@ -326,6 +351,9 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       width: doc.w,
       height: doc.h,
       count: doc.things.length,
+      board: B.active(doc),
+      boards: B.list(doc),
+      totalLayers: B.items(doc).length,
       sheets: (doc.sheets || []).map(meta),
       guides: doc.guides,
       outside: outside(doc),
@@ -351,7 +379,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     }
   }
   function inspect(r, a) {
-    const doc = r.doc,
+    const doc = B.choose(r.doc, a.board),
       offset = a.offset ?? 0
     const info = { ...summary(r), ...view(doc) }
     if (a.sheet) {
@@ -394,7 +422,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         { op: 'canvas', options: { width: a.width ?? input.w, height: a.height ?? input.h, scale: true } },
       ]).doc
     }
-    return engine.validate(input)
+    return B.choose(engine.validate(input), a.board)
   }
   async function finish(d, a, extra = {}) {
     geometry.connect(d.things)
@@ -495,7 +523,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       } else if (action === 'delete') {
         check(
           !d.sheets.some((s) => s.source?.sheet === sheet.id) &&
-            !d.things.some((o) => o.chart?.link?.sheet === sheet.id),
+            !B.items(d).some((o) => o.chart?.link?.sheet === sheet.id),
           'Detach dependent calculations or charts before removing their source.',
         )
         d.sheets = d.sheets.filter((s) => s !== sheet)
@@ -762,7 +790,29 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         ['png', 'svg', 'credits'].includes(type),
         'Selection export is available for SVG, PNG and credits.',
       )
-    const d = a.selection ? selectArea(original, a.selection, a.padding) : original
+    const collection = ['pdf', 'pptx', 'zip'].includes(type)
+    if (collection) {
+      check(!a.selection && !a.object && !a.sheet, 'For page collections use boards and slices.')
+      check(!(a.board && a.boards), 'Choose one board or a list of boards.')
+    } else {
+      check(
+        !a.boards && !a.slices && !a.assets && !a.ratio && !a.flatten,
+        'Use collection export settings for PDF, PowerPoint or ZIP.',
+      )
+    }
+    if (!collection && (a.slice || a.bleed))
+      check(
+        ['png', 'svg', 'credits'].includes(type) && !a.selection && !(a.bleed && a.slice),
+        'Choose a single artboard area for PNG, SVG or credits.',
+      )
+    const project = B.choose(original, a.board)
+    const single = B.page(project)
+    const d =
+      type === 'project' || collection
+        ? project
+        : a.selection
+          ? selectArea(single, a.selection, a.padding)
+          : B.cropped(single, a.slice, a.bleed)
     const base =
       String(d.name)
         .replace(/[^\w -]/g, '')
@@ -778,10 +828,20 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       }
     }
     const graphics = engine.graphics()
+    if (collection) {
+      const worker = engine.press()
+      const out = await worker.publish(d, a)
+      return { ...file(type, out.mimeType, worker.base64(out.data), true), ...out.report }
+    }
     if (type === 'project') {
       if (!a.includeSources) {
-        for (const o of d.things) delete o.imageLab
-        for (const x of [...(d.sheets || []), ...d.things.map((o) => o.chart).filter(Boolean)])
+        for (const o of B.items(d)) delete o.imageLab
+        for (const x of [
+          ...(d.sheets || []),
+          ...B.items(d)
+            .map((o) => o.chart)
+            .filter(Boolean),
+        ])
           delete x.imageResult
       }
       return {
@@ -852,7 +912,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     if (name === 'browse_icons') return editor.browse(a)
     if (name === 'inspect_artwork') {
       check(a.key ? !a.id && !a.object : !!a.object && !!a.id, 'Provide key, or a project and layer ID.')
-      const o = a.key ? { key: a.key } : resolve((await read(a.id)).doc, a.object)
+      const o = a.key ? { key: a.key } : resolve(B.choose((await read(a.id)).doc, a.board), a.object)
       return engine.graphics().inspect(o, a)
     }
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
