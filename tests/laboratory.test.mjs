@@ -1,0 +1,128 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { scienceService } from '../scripts/science.mjs'
+import { engine } from '../scripts/common.mjs'
+import { handle, service } from '../server/api.mjs'
+
+const available = scienceService()
+available?.close()
+const enabled = { skip: available ? false : 'Requires a local science environment' }
+
+test('The hosted worker never accepts private computation jobs', async () => {
+  const request = new Request('https://studio.example/api/science', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ action: 'ping' }),
+  })
+  assert.equal((await handle(request, engine, {})).status, 503)
+  const m = await service(engine, {}, 'https://studio.example').rpc({ method: 'tools/list' })
+  assert.ok(!m.result.tools.some((t) => t.name === 'process_image'))
+})
+
+test('The same private worker handles editor requests and local MCP', enabled, async (t) => {
+  const science = scienceService()
+  t.after(() => science.close())
+  const url = 'http://127.0.0.1:4173'
+  const request = (origin, action, input) =>
+    handle(
+      new Request(url + '/api/science', {
+        method: 'POST',
+        headers: { origin, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, input }),
+      }),
+      engine,
+      {},
+      url,
+      science,
+    )
+  assert.equal((await request('https://elsewhere.test', 'ping')).status, 403)
+  assert.equal((await request(url, 'script')).status, 400)
+  const api = service(engine, {}, url, science)
+  const tools = (await api.rpc({ id: 1, method: 'tools/list' })).result.tools
+  const talk = (name, args) =>
+    api.rpc({ method: 'tools/call', id: 2, params: { name, arguments: args } }).then((v) => v.result)
+  for (const name of [
+    'science_catalog',
+    'analysis_example',
+    'analyze_data',
+    'read_worksheet',
+    'process_image',
+  ])
+    assert.ok(tools.some((t) => t.name === name))
+  const catalog = await api.execute('science_catalog', { area: 'analysis', id: 'anova' })
+  assert.ok(catalog.controls.posthoc.choices.some(([key]) => key === 'dunnett'))
+  const template = await api.execute('analysis_example', { method: 'welch' })
+  const result = await request(url, 'analyze', { method: 'welch', table: template })
+  assert.deepEqual(
+    await result.json(),
+    await api.execute('analyze_data', { method: 'welch', table: template }),
+  )
+  const images = await api.execute('science_catalog', { area: 'images', query: 'gaussian' })
+  assert.ok(images.commands.some((c) => c.id === 'filters.gaussian'))
+  const r = await talk('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: { steps: ['threshold.compute', 'threshold.apply', 'analyze.particles'].map((op) => ({ op })) },
+    maxSide: 180,
+  })
+  assert.equal(r.isError, undefined, r.content[0].text.slice(0, 200))
+  assert.equal(JSON.parse(r.content[0].text).regionCount, 30)
+  assert.equal(r.content[1].mimeType, 'image/png')
+  assert.equal(Buffer.from(r.content[1].data, 'base64').toString('ascii', 1, 4), 'PNG')
+  const no = await talk('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: { steps: [{ op: 'script.run_ij_macro' }] },
+  })
+  assert.equal(no.isError, true)
+  const jobs = await Promise.all(
+    ['paired', 'welch', 'student'].map((method) => science.run('analyze', { method, table: template })),
+  )
+  assert.deepEqual(
+    jobs.map((r) => r.method),
+    ['paired', 'welch', 'student'],
+  )
+  const abort = new AbortController()
+  abort.abort()
+  await assert.rejects(science.run('catalog', {}, abort.signal), /Cancelled/)
+  assert.equal((await science.run('ping')).version, '3.0.0')
+})
+
+test('Every registered method can run its example through the packaged transport', enabled, async (t) => {
+  const science = scienceService()
+  t.after(() => science.close())
+  const catalog = await science.run('catalog')
+  const failures = []
+  for (const m of catalog.methods) {
+    try {
+      const data = await science.run('sample', { method: m.id })
+      const options = Object.fromEntries(m.controls.map((id) => [id, catalog.controls[id].default]))
+      const result = await science.run('analyze', { method: m.id, table: data, options })
+      assert.equal(result.method, m.id)
+    } catch (e) {
+      failures.push([m.id, e.message])
+    }
+  }
+  assert.deepEqual(failures, [])
+})
+test('Local stdio handles scientific tools and terminates cleanly', enabled, () => {
+  const requests = [
+    { name: 'read_worksheet', arguments: { format: 'tsv', text: 'A\tB\n5\t6\n7\t8' } },
+    { name: 'science_catalog', arguments: { area: 'analysis', id: 'welch' } },
+  ]
+  const input =
+    requests
+      .map((params, i) => JSON.stringify({ jsonrpc: '2.0', id: i + 1, method: 'tools/call', params }))
+      .join('\n') + '\n'
+  const run = spawnSync(process.execPath, ['scripts/stdio.mjs'], {
+    input,
+    encoding: 'utf8',
+    timeout: 120000,
+  })
+  assert.equal(run.status, 0, run.stderr?.slice(-500))
+  const [a, b] = run.stdout
+    .trim()
+    .split('\n')
+    .map((l) => JSON.parse(JSON.parse(l).result.content[0].text))
+  assert.deepEqual(a.table.headers, ['A', 'B'])
+  assert.equal(b.command.id, 'welch')
+})

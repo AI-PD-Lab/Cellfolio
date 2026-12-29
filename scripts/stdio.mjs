@@ -2,7 +2,9 @@ import { createInterface } from 'node:readline'
 import { engine } from './common.mjs'
 import { diskStore, origin } from './store.mjs'
 import { service } from '../server/api.mjs'
-const api = service(engine, diskStore(), origin)
+import { scienceService } from './science.mjs'
+const science = scienceService()
+const api = service(engine, diskStore(), origin, science)
 for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
   try {
     const result = await api.rpc(JSON.parse(line))
@@ -13,3 +15,5 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
     )
   }
 }
+
+science?.close()

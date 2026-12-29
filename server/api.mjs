@@ -216,7 +216,7 @@ const tool = (name, description, inputSchema, readOnlyHint = true) => ({
     idempotentHint: readOnlyHint,
   },
 })
-const tools = [
+const baseTools = [
   tool(
     'search_icons',
     'Search Cellfolio science artwork. Use the returned ids to build a figure.',
@@ -286,7 +286,9 @@ const ensure = (value, message) => {
   if (!value) throw Error(message)
 }
 const maxBytes = 8 * 1024 * 1024
-export function service(engine, store, origin) {
+export function service(engine, store, origin, science = null) {
+  const tools = baseTools.concat(science?.tools || [])
+  const limit = store?.maxBytes || maxBytes
   const summary = (record) => ({
     id: record.id,
     name: record.doc.name,
@@ -308,8 +310,8 @@ export function service(engine, store, origin) {
     }
     const meta = summary(record)
     ensure(
-      new TextEncoder().encode(JSON.stringify(record)).length <= maxBytes,
-      'Project exceeds 8 MB. Download a local copy instead.',
+      new TextEncoder().encode(JSON.stringify(record)).length <= limit,
+      'Project exceeds ' + Math.floor(limit / 1024 / 1024) + ' MiB. Download a local copy instead.',
     )
     await store.write(record, meta)
     return meta
@@ -364,6 +366,7 @@ export function service(engine, store, origin) {
       definition.inputSchema.required.every((k) => args[k] !== undefined),
       'Required field missing',
     )
+    if (science?.tools?.includes(definition)) return science.execute(name, args)
     if (name === 'search_icons') {
       ensure(typeof args.query === 'string' && args.query.trim(), 'A query is required')
       return { icons: engine.search(args.query, args.limit) }
@@ -428,7 +431,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.7.0' },
+    const info = { name: 'cellfolio', version: '3.0.0' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }
@@ -450,7 +453,13 @@ export function service(engine, store, origin) {
     if (method !== 'tools/call') return { ...base, error: { code: -32601, message: 'Method not found' } }
     try {
       const data = await execute(params.name, params.arguments)
-      return { ...base, result: { content: [{ type: 'text', text: JSON.stringify(data) }] } }
+      const content = []
+      if (params.name === 'process_image' && data.preview?.startsWith('data:image/png;base64,')) {
+        content.push({ type: 'image', mimeType: 'image/png', data: data.preview.split(',')[1] })
+        delete data.preview
+      }
+      content.unshift({ type: 'text', text: JSON.stringify(data) })
+      return { ...base, result: { content } }
     } catch (e) {
       return { ...base, result: { isError: true, content: [{ type: 'text', text: e.message }] } }
     }
@@ -484,17 +493,29 @@ export function bucketStore(bucket, user) {
     },
   }
 }
-export async function handle(request, engine, store, base) {
+export async function handle(request, engine, store, base, science = null) {
   const url = new URL(request.url),
     p = url.pathname
   const json = (data, status = 200) =>
     Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
-  const api = service(engine, store, base || url.origin)
+  const api = service(engine, store, base || url.origin, science)
   const post = request.method === 'POST'
   const requireUser = () => ensure(store, 'Sign in to access your figures')
   if (post && request.headers.get('origin') && request.headers.get('origin') !== url.origin)
     return json({ error: 'Origin mismatch' }, 403)
   try {
+    if (p === '/api/science') {
+      if (!science)
+        return json(
+          { error: 'Install the Cellfolio science runtime or open the science desktop edition.' },
+          503,
+        )
+      if (!post) return json({ error: 'POST required.' }, 405)
+      ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
+      ensure(Number(request.headers.get('content-length')) <= 100 * 1024 * 1024, 'Request too large')
+      const { action, input } = await request.json()
+      return json(await science.run(action, input, request.signal))
+    }
     if (post && p === '/mcp') {
       const msg = await request.json()
       if (msg.method === 'tools/call' && !['search_icons', 'list_templates'].includes(msg.params?.name))
@@ -505,7 +526,10 @@ export async function handle(request, engine, store, base) {
     requireUser()
     if (p === '/api/figures' && post) {
       ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
-      ensure(Number(request.headers.get('content-length')) <= maxBytes, 'Project too large')
+      ensure(
+        Number(request.headers.get('content-length')) <= (store?.maxBytes || maxBytes),
+        'Project too large',
+      )
       return json(await api.save(await request.json(), 'Studio'), 201)
     }
     if (p === '/api/figures' && request.method === 'GET')

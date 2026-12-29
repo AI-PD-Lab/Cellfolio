@@ -14,14 +14,16 @@ if (smoke)
 const data = path.join(app.getPath('userData'), 'Projects')
 const isMac = process.platform === 'darwin'
 const mcp = process.argv.includes('--mcp')
-let win, pending
+let win, pending, science
+app.on('before-quit', () => science?.close())
 const link = (args) => args.find((v) => /^cellfolio:\/\/studio\/#figure=\d{13}-[a-f0-9-]{36}$/.test(v))
 async function rpc() {
   const { createInterface } = require('node:readline')
   const { engine } = await import('../scripts/common.mjs')
   const { diskStore } = await import('../scripts/store.mjs')
   const { service } = await import('../server/api.mjs')
-  const api = service(engine, diskStore(data), base)
+  science = (await import('../scripts/science.mjs')).scienceService()
+  const api = service(engine, diskStore(data), base, science)
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
     let response
     try {
@@ -41,6 +43,7 @@ async function setup() {
     import('../scripts/store.mjs'),
     import('../server/api.mjs'),
   ])
+  science = (await import('../scripts/science.mjs')).scienceService()
   const bridge = require('./affinity.cjs')
   const exchange = bridge.affinity(
     path.join(app.getPath(smoke ? 'userData' : 'home'), 'Cellfolio Exchange'),
@@ -66,7 +69,7 @@ async function setup() {
           return new Response('Forbidden', { status: 403 })
         return require('./assistant.cjs')(request)
       }
-      if (name === '/api/figures' || name.startsWith('/api/figures/')) {
+      if (name === '/api/science' || name === '/api/figures' || name.startsWith('/api/figures/')) {
         const origin = request.headers.get('origin')
         if (origin && origin !== base) return new Response('Forbidden', { status: 403 })
         if (!['GET', 'POST'].includes(request.method))
@@ -76,7 +79,7 @@ async function setup() {
           headers: { 'content-type': request.headers.get('content-type') || '' },
           body: request.method === 'POST' ? await request.arrayBuffer() : undefined,
         })
-        return handle(req, engine, store, base)
+        return handle(req, engine, store, base, science)
       }
       if (
         request.method !== 'GET' ||

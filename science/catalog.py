@@ -1,0 +1,312 @@
+"""Self-describing analysis settings for the desktop, local web app and MCP."""
+
+import numpy as np
+from core import METHODS, Analysis, require, clean, finite
+import plots  # noqa: F401
+import comparisons  # noqa: F401
+import survival  # noqa: F401
+from regression import EQUATIONS
+
+
+def options(s):
+    return [v.split("=", 1) if "=" in v else [v, v] for v in s.split("|")]
+
+
+def select(label, values):
+    choices = options(values)
+    return dict(label=label, type="select", choices=choices, default=choices[0][0])
+
+
+def number(label, value, low=None, high=None, step="any"):
+    return dict(label=label, type="number", default=value, min=low, max=high, step=step)
+
+
+def check(label, value=False):
+    return dict(label=label, type="check", default=value)
+
+
+def vector(label):
+    return dict(label=label, type="vector", default="")
+
+
+CONTROLS = {
+    "mark": select(
+        "Draw",
+        "linepoints=Lines and points|points=Scatter|line=Lines|step=Steps|area=Area|stem=Lollipop|smooth=Smooth line",
+    ),
+    "paired": check("Match by row"),
+    "absolute": check("SD values are absolute"),
+    "error": select("Summary", "ci=Mean and CI|sd=Mean ± SD|sem=Mean ± SEM|iqr=Median and IQR|none=Mean only"),
+    "confidence": number("Confidence level", 0.95, 0.5, 0.99999),
+    "bins": number("Bins · 0 for automatic", 0, 0, 500, 1),
+    "density": check("Show probability density"),
+    "outlier": select("Rule", "iqr=1.5 × IQR|mad=Modified z score|grubbs=Grubbs’ test"),
+    "scale": select("Input", "raw=Raw values|log=Natural log"),
+    "correlation": select("Coefficient", "pearson=Pearson r|spearman=Spearman ρ|kendall=Kendall τ"),
+    "adjust": select(
+        "Multiple testing",
+        "holm=Holm|bonferroni=Bonferroni|sidak=Šidák|holm-sidak=Holm–Šidák|fdr_bh=Benjamini–Hochberg|fdr_by=Benjamini–Yekutieli|hommel=Hommel|simes-hochberg=Hochberg|none=Unadjusted",
+    ),
+    "standardize": check("Standardize columns", True),
+    "transform": select(
+        "Operation",
+        "zscore=Z scores|normalize=Normalize 0–100|linear=Scale and offset|log10=Log₁₀|log2=Log₂|ln=Natural log|exp=Exponential|power=Raise to factor|inverse=Reciprocal|sqrt=Square root|square=Square|abs=Absolute|percent=Percent of column|baseline=Subtract first value|fold=Divide by first value|percentChange=Percent change|center=Subtract mean|rank=Ranks|round=Round|cumsum=Cumulative sum|antilog=10 to power X|reciprocalX=Factor / X + offset|arcsin=Arcsine of square root",
+    ),
+    "factor": number("Factor", 1),
+    "offset": number("Offset", 0),
+    "precision": number("Decimal places", 3, 0, 12, 1),
+    "reshape": select(
+        "Operation",
+        "long=Stack columns|wide=Split groups|transpose=Transpose|prune=Keep rows|swap=Swap X and Y|difference=Subtract first column|ratio=Divide by first column|fraction=Fraction of row",
+    ),
+    "start": number("First row", 1, 1, 100000, 1),
+    "stop": number("Last · 0 for end", 0, 0, 100000, 1),
+    "every": number("Every Nth row", 1, 1, 100000, 1),
+    "baseline": number("Baseline", 0),
+    "operation": select(
+        "Operation",
+        "savgol=Savitzky–Golay|mean=Moving average|median=Moving median|derivative=Derivative|integral=Cumulative integral",
+    ),
+    "window": number("Window", 5, 1, 100000, 2),
+    "order": number("Order", 2, 0, 12, 1),
+    "alternative": select("Alternative", "two-sided=Two-sided|less=First is lower|greater=First is higher"),
+    "reference": number("Reference", 0),
+    "iterations": number("Repetitions", 9999, 100, 100000, 1),
+    "seed": number("Random seed", 42, 0, 2147483647, 1),
+    "statistic": select("Estimate", "mean=Mean|median=Median|sd=SD"),
+    "posthoc": select(
+        "Follow-up tests",
+        "none=None|pairwise=All pairs|control=Against first|tukey=Tukey–Kramer|games=Games–Howell|dunnett=Dunnett|dunn=Dunn",
+    ),
+    "ssType": select("Sums of squares", "2=Type II|3=Type III|1=Type I"),
+    "split": number("Columns in A", 3, 2, 118, 1),
+    "yates": check("Yates correction for 2 × 2"),
+    "probability": number("Probability", 0.5, 0, 1),
+    "probabilityB": number("Probability B", 0.65, 0, 1),
+    "intercept": check("Fit an intercept", True),
+    "band": select("Intervals", "confidence=Confidence band|prediction=Prediction band|none=None"),
+    "degree": number("Polynomial degree", 2, 1, 6, 1),
+    "varianceRatio": number("Variance ratio Y / X", 1, 1e-10, 1e10),
+    "smoother": select("Method", "pchip=Monotone cubic|linear=Linear|cubic=Cubic spline|lowess=LOWESS"),
+    "span": number("LOWESS fraction", 0.5, 0.01, 1),
+    "equation": select(
+        "Model",
+        "exp_decay=Exponential decay|exp_rise=Exponential rise|exp_zero=Rise from zero|exponential=Exponential growth|biphasic=Two-phase decay|saturation=Michaelis–Menten|saturation_offset=Saturation with baseline|logistic4=Logistic · 4 parameters|hill4=Hill · 4 parameters|hill3=Hill · 3 parameters|gaussian=Gaussian|power=Power law|logarithm=Logarithmic|gompertz=Gompertz|weibull=Weibull|sine=Sinusoidal",
+    ),
+    "initial": vector("Initial values"),
+    "lower": vector("Lower bounds"),
+    "upper": vector("Upper bounds"),
+    "parameters": vector("Parameters"),
+    "weighting": select("Compare groups", "logrank=Log-rank|gb=Gehan–Breslow|tw=Tarone–Ware"),
+    "ties": select("Tied events", "efron=Efron|breslow=Breslow"),
+    "powerTest": select("Design", "independent=Independent t test|paired=Paired t test|anova=One-way ANOVA"),
+    "power": number("Target power", 0.8, 0.1, 0.9999),
+    "effect": number("Effect size", 0.5, 0.005, 25),
+    "groups": number("Groups", 3, 1, 20, 1),
+    "sampleSize": number("Sample size", 30, 2, 10000, 1),
+    "distribution": select(
+        "Distribution",
+        "normal=Normal|lognormal=Lognormal|poisson=Poisson|exponential=Exponential|uniform=Uniform|binomial=Binomial",
+    ),
+    "center": number("Mean or probability", 0),
+    "spread": number("SD, half range or trials", 1),
+    "noise": number("Noise SD", 0, 0),
+    "donut": check("Open center", True),
+    "cluster": check("Cluster rows and columns"),
+    "connect": check("Connect observations", True),
+    "showData": check("Show individual values", True),
+    "barMode": select("Bars", "bar=Grouped|horizontal=Horizontal|stack=Stacked|percent=100% stacked"),
+    "intervalStyle": select(
+        "Display", "band=Ribbon|lineerror=Connected error bars|error=Error bars|forest=Forest plot"
+    ),
+    "changeThreshold": number("Log₂ threshold", 1, 0),
+    "pThreshold": number("Probability threshold", 0.05, 1e-100, 1),
+    "topLabels": number("Number of labels", 6, 0, 40, 1),
+    "bandwidth": select("Bandwidth", "scott=Scott|silverman=Silverman"),
+}
+
+for name, meta in METHODS.items():
+    require(all(c in CONTROLS for c in meta["controls"]), name)
+    if "posthoc" in meta["controls"]:
+        meta["choices"] = {
+            "posthoc": ["none", "pairwise", "control"]
+            + (
+                ["dunn"]
+                if name == "kruskal"
+                else []
+                if name in ("friedman", "repeated")
+                else ["tukey", "games", "dunnett"]
+            )
+        }
+    if name == "interpolate":
+        meta["choices"] = {"smoother": ["pchip", "linear"]}
+
+
+def sample(name):
+    """Deterministic synthetic data for previews, examples and regression checks."""
+    require(name in METHODS, "Unknown example.")
+    design = METHODS[name]["design"]
+    rng = np.random.default_rng(42)
+    groups = [
+        [4, 7, 10],
+        [3, 5, 8],
+        [6, 9, 13],
+        [7, 7, 9],
+        [4, 6, 12],
+        [5, 11, 15],
+        [9, 8, 11],
+        [6, 9, 11],
+        [5, 10, 14],
+        [7, 12, 12],
+    ]
+    h = ["Control", "Group B", "Group C"]
+    rows = groups
+    if design in ("xy", "weighted", "replicates", "interval", "bubble"):
+        h = ["Time", "Response"]
+        rows = [[i, y] for i, y in enumerate([8, 10, 9, 15, 13, 16, 19, 21, 24, 23, 26, 28])]
+        if design == "replicates":
+            h = ["Time", "Replicate 1", "Replicate 2", "Replicate 3"]
+            rows = [[i, y, y + rng.normal(), y + rng.normal()] for i, y in rows]
+        if design == "interval":
+            h += ["Lower", "Upper"]
+            rows = [[i, y, y - 2, y + 2] for i, y in rows]
+        if design in ("bubble", "weighted"):
+            h += ["Area" if design == "bubble" else "Weight"]
+            rows = [[i, y, 1 + i % 4] for i, y in rows]
+    if design == "curve":
+        h = ["Time", "Response"]
+        rows = [[i, 2 + 8 * np.exp(-0.4 * i) + rng.normal(0, 0.15)] for i in range(13)]
+    if design == "calibration":
+        h = ["X", "Reading", "Unknown Y"]
+        rows = [[i, i**1.5 + 1, u] for i, u in enumerate([2.5, 5.1, 10.4, None, None, None])]
+    if design == "categories":
+        h = ["Category", "Control", "Group B", "Group C"]
+        rows = [[k, *r] for k, r in zip(["North", "East", "South", "West"], groups)]
+    if design == "factorial":
+        h = ["Condition", "Time", "Signal"]
+        rows = [
+            ["AB"[i], ["Early", "Late"][j], 2 * i + 1.5 * j + v]
+            for i in range(2)
+            for j in range(2)
+            for v in rng.normal(3, 0.8, 4)
+        ]
+    if design == "within":
+        h = ["Subject", "Condition", "Time", "Signal"]
+        rows = [
+            [k + 1, "AB"[i], ["Early", "Late"][j], 2 * i + 1.5 * j + k * 0.25 + rng.normal(3, 0.8)]
+            for k in range(7)
+            for i in range(2)
+            for j in range(2)
+        ]
+    if design == "nested":
+        h = ["Group", "Unit", "Measurement"]
+        rows = [
+            ["AB"[j], i + 1, 3 * j + i + u] for j in range(2) for i in range(5) for u in rng.normal(3, 0.5, 3)
+        ]
+    if design == "mixed":
+        h = ["Subject", "Time", "Response"]
+        rows = [[i + 1, "ABC"[j], i + j + v] for i in range(12) for j, v in enumerate(rng.normal(1, 0.75, 3))]
+    if design == "multi":
+        h = ["A1", "A2", "A3", "B1", "B2", "B3"]
+        rows = [[*r, *u] for r, u in zip(groups, groups[::-1])]
+    if design == "counts":
+        h = ["Event", "No event"]
+        rows = [[12, 22], [26, 10]]
+    if design == "binary":
+        h = ["Event"]
+        rows = [[int(i % 4 != 0)] for i in range(40)]
+    if design == "goodness":
+        h = ["Observed", "Expected"]
+        rows = [[12, 20], [19, 20], [29, 20]]
+    if design == "pvalues":
+        h = ["p"]
+        rows = [[v] for v in [0.002, 0.041, 0.019, 0.0001, 0.35, 0.09, 0.11, 0.73]]
+    if design == "volcano":
+        h = ["Log₂ change", "p", "Label"]
+        rows = [
+            [x, 10 ** (-abs(x) * 1.3 - rng.uniform(0, 1)), f"M{i + 1}"]
+            for i, x in enumerate(rng.normal(0, 1.3, 100))
+        ]
+    if design == "roc":
+        h = ["Class", "Model A", "Model B"]
+        rows = [[i % 2, rng.normal(i % 2, 0.6), rng.normal(i % 2, 1)] for i in range(50)]
+    if design == "logistic":
+        h = ["Score", "Outcome"]
+        rows = [[x, int(rng.random() < 1 / (1 + np.exp(-x)))] for x in rng.normal(0, 1.15, 60)]
+    if design in ("cox", "survival"):
+        h = ["Time", "Event", "Group" if design == "survival" else "Score"]
+        rows = [
+            [
+                int(rng.integers(1, 20)) + 3 * (i % 2),
+                int(rng.random() > 0.25),
+                "AB"[i % 2] if design == "survival" else rng.normal(),
+            ]
+            for i in range(48)
+        ]
+    k = min(len(h), METHODS[name]["max"])
+    return clean(
+        {
+            "headers": h[:k],
+            "rows": [
+                [round(float(v), 6) if isinstance(v, (float, np.floating)) else v for v in r[:k]] for r in rows
+            ],
+        }
+    )
+
+
+def analysis_catalog():
+    return dict(
+        methods=list(METHODS.values()),
+        controls=CONTROLS,
+        equations=EQUATIONS,
+        parameterOrder={
+            "exp_decay": "Start, Plateau, k",
+            "exp_rise": "Start, Plateau, k",
+            "exp_zero": "Plateau, k",
+            "exponential": "A, k",
+            "biphasic": "Plateau, A, k1, B, k2",
+            "saturation": "Top, K",
+            "saturation_offset": "Offset, Top, K",
+            "logistic4": "Bottom, Top, Midpoint, Slope",
+            "hill4": "Bottom, Top, K, h",
+            "hill3": "Top, K, h",
+            "gaussian": "Offset, Amplitude, Center, SD",
+            "power": "A, b",
+            "logarithm": "Intercept, Slope",
+            "gompertz": "Bottom, Top, Midpoint, k",
+            "weibull": "Plateau, Scale, Shape",
+            "sine": "Offset, Amplitude, Frequency, Phase",
+        },
+    )
+
+
+def analyze(body):
+    analysis = Analysis(body)
+    allowed = set(analysis.meta["controls"]) | {"columns"}
+    unexpected = set(analysis.options) - allowed
+    require(not unexpected, "Unsupported setting(s): " + ", ".join(sorted(unexpected)))
+    for k in analysis.meta["controls"]:
+        if k not in analysis.options:
+            continue
+        control = CONTROLS[k]
+        val = analysis.options[k]
+        if control["type"] == "check":
+            require(isinstance(val, bool), control["label"] + " must be true or false.")
+        if control["type"] == "number":
+            value = finite(val, control["label"])
+            lo, hi = control["min"], control["max"]
+            require(
+                (lo is None or value >= lo) and (hi is None or value <= hi),
+                "Check " + control["label"] + " range.",
+            )
+            if control["step"] != "any":
+                require(value.is_integer(), "Enter an integer for " + control["label"])
+        if control["type"] == "vector":
+            require(
+                isinstance(val, (str, list)) and len(val) <= 500,
+                control["label"] + " requires a short list of numbers.",
+            )
+        if control["type"] == "select":
+            allowed = analysis.meta.get("choices", {}).get(k, [v for v, label in control["choices"]])
+            require(str(val) in allowed, "Invalid option for " + control["label"])
+    return analysis.finish()

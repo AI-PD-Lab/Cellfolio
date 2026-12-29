@@ -7,11 +7,13 @@ import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cellfolio-stage-'))
 const out = path.join(root, 'release')
-const version = '2.10.0'
+const version = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version
 try {
   for (const entry of [
     'public',
     'scripts/common.mjs',
+    'scripts/science.mjs',
+    'scripts/laboratory.mjs',
     'scripts/store.mjs',
     'server/api.mjs',
     'desktop/main.cjs',
@@ -71,6 +73,29 @@ try {
         ['-parse-as-library', '-target', 'arm64-apple-macos26.0', source, '-o', dest],
         { stdio: 'inherit' },
       )
+    }
+    if (
+      platform === process.platform &&
+      arch === process.arch &&
+      process.env.CELLFOLIO_WITH_SCIENCE !== '0'
+    ) {
+      const source = path.join(root, '.science-build/dist/CellfolioScience')
+      const runtime = path.join(source, platform === 'win32' ? 'CellfolioScience.exe' : 'CellfolioScience')
+      if (
+        await fs.stat(runtime).then(
+          (s) => s.isFile(),
+          () => false,
+        )
+      ) {
+        const res = path.join(
+          result[0],
+          platform === 'darwin' ? 'Cellfolio.app/Contents/Resources' : 'resources',
+        )
+        await fs.cp(source, path.join(res, 'science'), { recursive: true, verbatimSymlinks: true })
+        console.log('Included local science runtime for ' + pair)
+      } else if (process.env.CELLFOLIO_WITH_SCIENCE === '1')
+        throw Error('Build the local science runtime first.')
+      else console.warn('Built the illustration edition without local scientific processing.')
     }
     console.log(result)
   }

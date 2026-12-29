@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises'
 import { root, engine } from './common.mjs'
 import { diskStore, origin, port } from './store.mjs'
 import { handle } from '../server/api.mjs'
+import { scienceService, scienceLimit } from './science.mjs'
+const science = scienceService()
 const store = diskStore()
 http
   .createServer(async (req, res) => {
@@ -15,12 +17,21 @@ http
         return res.end('Use ' + origin)
       }
       const url = new URL(req.url, origin)
-      if (url.pathname.startsWith('/api/')) {
+      if (url.pathname.startsWith('/api/') || url.pathname === '/mcp') {
+        if (
+          url.pathname === '/mcp' &&
+          req.method === 'POST' &&
+          !req.headers['content-type']?.includes('application/json')
+        ) {
+          res.writeHead(415)
+          return res.end('Expected JSON')
+        }
+        const limit = url.pathname === '/api/science' ? scienceLimit : store.maxBytes
         const chunks = []
         let size = 0
         for await (const buf of req) {
           size += buf.length
-          if (size > 8388608) {
+          if (size > limit) {
             res.writeHead(413)
             return res.end('Too large')
           }
@@ -34,6 +45,8 @@ http
           }),
           engine,
           store,
+          undefined,
+          science,
         )
         res.writeHead(response.status, Object.fromEntries(response.headers))
         return res.end(Buffer.from(await response.arrayBuffer()))

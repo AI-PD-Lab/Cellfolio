@@ -7,6 +7,7 @@ export function diskStore(folder = process.env.CELLFOLIO_DIR || path.join(root, 
     return path.join(folder, id + '.json')
   }
   return {
+    maxBytes: 128 * 1024 * 1024,
     async write(record) {
       await mkdir(folder, { recursive: true })
       await writeFile(target(record.id), JSON.stringify(record), { flag: 'wx', mode: 0o600 })

@@ -1,0 +1,704 @@
+"""Replayable image processing. One isolated Lumen session per request.
+
+Only reviewed operations and uploaded images are addressable. There is no
+ambient session, filesystem path, macro, URL, shell or plugin command here.
+"""
+
+from __future__ import annotations
+
+import base64
+import functools
+import io
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+import numpy as np
+from PIL import Image
+
+from core import clean, finite, integer, require, series
+from image_files import (
+    decode,
+    encode_tiff,
+    check_size,
+    EXAMPLES,
+    FORMATS,
+    MAX_BATCH_BYTES,
+    MAX_IMAGES,
+    MAX_SAMPLES,
+)
+
+DIRECTORY = Path(__file__).resolve().parent
+REVIEWED = frozenset((DIRECTORY / "image-operations.txt").read_text(encoding="utf-8").split())
+SAFE_FIELDS = {
+    "op",
+    "params",
+    "scope",
+    "image",
+    "roi",
+    "rois",
+    "display",
+    "position",
+    "calibration",
+    "enabled",
+    "name",
+}
+WORK = None
+
+
+@functools.lru_cache(maxsize=1)
+def runtime():
+    global WORK
+    WORK = tempfile.TemporaryDirectory(prefix="cellfolio-lumen-")
+    os.environ["LUMEN_HOME"] = WORK.name
+    os.environ.pop("LUMEN_PLUGINS", None)
+    if not getattr(sys, "frozen", False):
+        location = Path(os.environ.get("CELLFOLIO_LUMEN", "/Applications/Lumen.app/Contents/Resources"))
+        if location.is_absolute() and (location / "lumen/core").is_dir():
+            sys.path.append(str(location))
+    try:
+        import lumen
+        import lumen.core.ops  # noqa: F401
+        from lumen.core.registry import REGISTRY
+        from lumen.core.luts import LUT_NAMES
+    except ImportError:
+        raise ValueError(
+            "Image Lab requires the Lumen engine. Install the science edition or set CELLFOLIO_LUMEN to the parent of the lumen package."
+        ) from None
+    require(not lumen.core.ops.PLUGIN_OPS, "Additional plugins cannot run in Image Lab.")
+    commands = {}
+    for key in sorted(REVIEWED):
+        op = REGISTRY.ops.get(key)
+        if not op or not op.func.__module__.startswith("lumen.core.ops."):
+            continue
+        if any(
+            re.search(r"(^|_)(file|folder|path|url|script|expression|command|save|macro)($|_)", p.name)
+            for p in op.params
+        ):
+            continue
+        commands[key] = op
+    return lumen.__version__, commands, LUT_NAMES
+
+
+def image_catalog():
+    version, ops, luts = runtime()
+    commands = []
+    for op in ops.values():
+        d = op.to_dict()
+        commands.append(
+            {
+                k: d[k]
+                for k in (
+                    "id",
+                    "name",
+                    "category",
+                    "description",
+                    "params",
+                    "keywords",
+                    "kind",
+                    "requires_roi",
+                    "roi_aware",
+                    "scope_param",
+                    "supports_rgb",
+                )
+            }
+        )
+    return clean(
+        dict(
+            version=version,
+            commands=commands,
+            luts=luts,
+            formats=FORMATS,
+            examples=EXAMPLES,
+            scopes=["stack", "channel", "slice", "plane"],
+            maxSteps=80,
+            maxBytes=MAX_BATCH_BYTES,
+        )
+    )
+
+
+def fields(data, allowed):
+    require(isinstance(data, dict), "Expected a settings object.")
+    extra = set(data) - allowed
+    require(not extra, "Unsupported image setting: " + ", ".join(sorted(extra))[:140])
+
+
+def bool_value(value, name):
+    require(isinstance(value, bool), name + " must be true or false.")
+    return value
+
+
+def choice(value, choices, name):
+    require(value in choices, "Choose a valid " + name + ".")
+    return value
+
+
+def select_image(session, index):
+    i = integer(index, "image index", 0, len(session.images) - 1)
+    return list(session.images.values())[i]
+
+
+def region(raw, img):
+    if raw is None:
+        return None
+    from lumen.core.roi import normalize
+
+    require(isinstance(raw, dict), "Provide a region in image coordinates.")
+    w, h = img.width, img.height
+    t = choice(
+        raw.get("type"), ["rect", "oval", "polygon", "freehand", "polyline", "line", "point"], "selection type"
+    )
+    r = {"type": t}
+    if "name" in raw:
+        r["name"] = str(raw["name"])[:120]
+
+    def pt(x, y):
+        return [finite(x, "X", 0, w), finite(y, "Y", 0, h)]
+
+    if t in ("rect", "oval"):
+        r["x"], r["y"] = pt(raw.get("x"), raw.get("y"))
+        r["w"] = finite(raw.get("w"), "width", 0.01, w - r["x"] + 1e-6)
+        r["h"] = finite(raw.get("h"), "height", 0.01, h - r["y"] + 1e-6)
+    elif t == "line":
+        for k in ("1", "2"):
+            r["x" + k], r["y" + k] = pt(raw.get("x" + k), raw.get("y" + k))
+        require((r["x1"], r["y1"]) != (r["x2"], r["y2"]), "Draw a longer line.")
+    else:
+        points = raw.get("points")
+        require(
+            isinstance(points, list) and {"point": 1, "polyline": 2}.get(t, 3) <= len(points) <= 12000,
+            "Check the number of selection points.",
+        )
+        require(
+            all(isinstance(p, list) and len(p) == 2 for p in points), "Each point needs X and Y coordinates."
+        )
+        r["points"] = [pt(*p) for p in points]
+    if t in ("line", "polyline"):
+        r["width"] = finite(raw.get("width", 1), "line width", 0.01, 400)
+    return normalize(r)
+
+
+def configure(session, settings, roi=None):
+    if settings.get("image") is not None:
+        session.select(select_image(session, settings["image"]).id)
+    img = session.active
+    require(img is not None, "This step requires an open image.")
+    d = img.display
+    pos = settings.get("position", {})
+    fields(pos, {"t", "z", "c"})
+    for key, limit in zip("tzc", [img.nt, img.nz, img.nc]):
+        if key in pos:
+            setattr(d, key, integer(pos[key], key, 0, limit - 1))
+    cal = settings.get("calibration", {})
+    fields(
+        cal, {"pixel_width", "pixel_height", "pixel_depth", "unit", "frame_interval", "time_unit", "value_unit"}
+    )
+    for k, v in cal.items():
+        if k.endswith("unit"):
+            require(isinstance(v, str) and len(v) <= 20, "Provide a short unit name.")
+            setattr(img.calibration, k, v)
+        else:
+            setattr(img.calibration, k, finite(v, k, 0 if k == "frame_interval" else 1e-15, 1e12))
+    display = settings.get("display", {})
+    fields(display, {"mode", "channels"})
+    if "mode" in display:
+        d.mode = choice(display["mode"], ["composite", "grayscale", "single"], "display mode")
+    chans = display.get("channels", [])
+    require(isinstance(chans, list) and len(chans) <= img.nc, "Check the number of channels.")
+    for i, c in enumerate(chans):
+        fields(c, {"name", "min", "max", "lut", "visible", "inverted", "gamma", "auto"})
+        ch = d.channels[i]
+        if "name" in c:
+            ch.name = str(c["name"])[:80]
+        if "lut" in c:
+            require(c["lut"] in runtime()[2] or c["lut"] == ch.lut, "Select a valid lookup table.")
+            ch.lut = c["lut"]
+        for k in ("visible", "inverted"):
+            if k in c:
+                setattr(ch, k, bool_value(c[k], k))
+        if "gamma" in c:
+            ch.gamma = finite(c["gamma"], "gamma", 0.01, 100)
+        if c.get("auto"):
+            ch.min, ch.max = img.auto_range(i)
+        else:
+            for k in ("min", "max"):
+                if k in c:
+                    setattr(ch, k, finite(c[k], k))
+        require(ch.max > ch.min, "Display maximum must exceed minimum.")
+    if "rois" in settings:
+        rois = settings["rois"]
+        require(isinstance(rois, list) and len(rois) <= 1000, "Provide up to 1,000 named regions.")
+        session.roi_manager.rois.clear()
+        for item in rois:
+            selected = region(item, img)
+            require(selected is not None, "Choose a complete region.")
+            session.roi_manager.add(selected, img.id, dict(t=d.t, z=d.z, c=d.c))
+    if "roi" in settings:
+        roi = region(settings["roi"], img)
+    return roi
+
+
+def params_for(op, raw, session):
+    img = session.active
+    fields(raw, {p.name for p in op.params})
+    args = {}
+    for p in op.params:
+        if p.name not in raw or raw[p.name] is None:
+            continue
+        value = raw[p.name]
+        if p.type == "image":
+            if value == "":
+                continue
+            if value == "active":
+                value = img.id
+            else:
+                value = select_image(session, value).id
+        elif p.type in ("int", "float"):
+            maximum = 1e12
+            if p.name in (
+                "height",
+                "width",
+                "x_size",
+                "y_size",
+                "size",
+                "bins",
+                "n_bins",
+                "slices",
+                "frames",
+                "rows",
+                "columns",
+            ):
+                maximum = 16384
+            if p.name in (
+                "radius",
+                "sigma",
+                "sigma_x",
+                "sigma_y",
+                "sigma_z",
+                "iterations",
+                "n_trees",
+                "max_depth",
+                "repeats",
+                "diameter",
+                "k_neighbors",
+                "n_classes",
+            ):
+                maximum = 1024
+            if p.name in (
+                "patch_distance",
+                "patch_size",
+                "membrane_patch_size",
+                "n_trees",
+                "max_depth",
+                "oversampling",
+            ):
+                maximum = 256
+            if p.name in ("x_scale", "y_scale", "z_scale", "magnification"):
+                maximum = 32
+            value = (integer if p.type == "int" else finite)(value, p.label, -maximum, maximum)
+        elif p.type == "bool":
+            bool_value(value, p.label)
+        elif p.type == "multichoice":
+            require(
+                isinstance(value, list)
+                and len(value) <= 256
+                and all(isinstance(s, str) and s in p.choices for s in value),
+                "Choose valid values for " + p.label,
+            )
+        elif p.type == "choice":
+            require(isinstance(value, str) and (not p.choices or value in p.choices), "Check " + p.label + ".")
+        elif p.type in ("string", "text", "color"):
+            require(
+                isinstance(value, str) and len(value) <= (120000 if p.type == "text" else 2048),
+                p.label + " needs a short text value.",
+            )
+            if p.type == "color":
+                require(re.fullmatch(r"#[a-fA-F0-9]{6}", value), "Use six-digit hex colors.")
+            if op.id == "edit.paint_stroke" and p.name == "points":
+                points = json.loads(value)
+                require(isinstance(points, list) and 1 <= len(points) <= 5000, "Draw a shorter stroke.")
+                for point in points:
+                    require(
+                        isinstance(point, list) and len(point) == 2, "Provide X and Y for each stroke point."
+                    )
+                    finite(point[0], "X", 0, img.width)
+                    finite(point[1], "Y", 0, img.height)
+        else:
+            raise ValueError("Unknown parameter type.")
+        args[p.name] = value
+    cfg = op.coerce_params(args)
+    if op.id in ("image.canvas_size", "image.scale"):
+        w = cfg.get("width") or round(img.width * cfg.get("x_scale", 1))
+        h = cfg.get("height") or round(img.height * cfg.get("y_scale", 1))
+        check_size(w, h, img.nc, round(img.nz * cfg.get("z_scale", 1)), img.nt)
+    if op.id == "stacks.montage":
+        n = max(img.nz, img.nc, img.nt)
+        cols = cfg.get("columns") or int(np.ceil(np.sqrt(n)))
+        rows = cfg.get("rows") or int(np.ceil(n / cols))
+        scale = cfg.get("scale", 1)
+        require(0 < scale <= 24 and 0 <= cfg.get("border", 0) <= 512, "Check the montage scale and spacing.")
+        check_size(
+            (img.width * scale + cfg.get("border", 0)) * cols,
+            (img.height * scale + cfg.get("border", 0)) * rows,
+        )
+    if op.id == "stacks.to_images":
+        require(img.nz * img.nt * img.nc <= MAX_IMAGES, "Split up to 128 images at a time.")
+    if op.id.startswith(("segment.train", "segment3d.train")):
+        require(img.data.size <= 5_000_000, "Train on an image with fewer than 5 million samples.")
+    return args
+
+
+def brief(img):
+    return {
+        "name": img.name,
+        "shape": dict(t=img.nt, z=img.nz, c=img.nc, y=img.height, x=img.width),
+        "dtype": str(img.dtype),
+        "rgb": bool(img.rgb),
+        "calibration": img.calibration.to_dict(),
+        "display": img.display.to_dict(),
+        "overlays": len(img.overlay),
+    }
+
+
+def histogram(img):
+    x = img.current_plane()
+    good = x[np.isfinite(x)]
+    if not len(good):
+        return {}
+    counts, edges = np.histogram(good, bins=128)
+    return {
+        "counts": counts,
+        "min": good.min(),
+        "max": good.max(),
+        "mean": float(np.mean(good, dtype=float)),
+        "low": edges[0],
+        "high": edges[-1],
+        "n": len(good),
+    }
+
+
+def draw(img, session, settings, notes):
+    from lumen.core.luts import apply_lut
+    from lumen.core.render import render_rgb
+    from lumen.core.overlay_render import burn_overlay
+    from lumen.core.roi import to_mask, is_area
+
+    d = img.display
+    if img.rgb and d.mode == "composite":
+        rgb = np.zeros((img.height, img.width, 3), np.uint8)
+        for i, ch in enumerate(d.channels[:3]):
+            if ch.visible:
+                rgb[:, :, i] = apply_lut(img.data[d.t, d.z, i], "Grays", ch.min, ch.max, ch.inverted, ch.gamma)[
+                    ..., 0
+                ]
+    elif img.rgb:
+        ch = d.channels[d.c]
+        rgb = apply_lut(
+            img.current_plane(),
+            "Grays" if d.mode == "grayscale" else ch.lut,
+            ch.min,
+            ch.max,
+            ch.inverted,
+            ch.gamma,
+        )
+    else:
+        rgb = render_rgb(img)
+    if img.overlay and settings.get("overlays", True):
+        rgb = burn_overlay(rgb, img.overlay, img, d.t, d.z, session.settings)
+    result = Image.fromarray(np.ascontiguousarray(rgb))
+    alpha = getattr(img, "_cf_alpha", None)
+    if alpha is not None and alpha.shape == (img.height, img.width):
+        result.putalpha(Image.fromarray(alpha))
+    if settings.get("cutout"):
+        roi = settings.get("_roi")
+        require(is_area(roi), "Draw an area to keep inside the mask.")
+        mask = to_mask(roi, (img.height, img.width))
+        if settings["cutout"] == "outside":
+            mask = ~mask
+        result.putalpha(
+            Image.fromarray(np.where(mask, alpha if alpha is not None else 255, 0).astype(np.uint8))
+        )
+    return result
+
+
+def png(image, maxside):
+    if maxside and max(image.size) > maxside:
+        image.thumbnail((maxside, maxside), Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", compress_level=4)
+    require(buffer.tell() <= MAX_BATCH_BYTES, "Reduce the image size before placing it in a figure.")
+    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def add_table(output, title, headers, rows):
+    if not headers or not len(rows):
+        return
+    total = output.pop("_cells", 0)
+    require(
+        total + len(headers) * len(rows) <= 1_000_000,
+        "The measurement table is too large. Restrict the analysis region or number of planes.",
+    )
+    output["_cells"] = total + len(headers) * len(rows)
+    normal = []
+    for row in rows:
+        data = [row.get(k) for k in headers] if isinstance(row, dict) else list(row)
+        normal.append(
+            [
+                v if v is None or isinstance(v, (str, float, int, np.generic)) else str(v)[:512]
+                for v in data[: len(headers)]
+            ]
+            + [None] * max(0, len(headers) - len(data))
+        )
+    output["tables"].append(dict(name=title, headers=[str(h)[:120] for h in headers], rows=normal))
+
+
+def add_graph(output, response):
+    if response.get("histogram"):
+        hist = response["histogram"]
+        if "edges" not in hist or "counts" not in hist:
+            return
+        edges = np.asarray(hist["edges"])
+        values = np.asarray(hist["counts"])
+        if len(values) and len(edges) == len(values) + 1:
+            title = hist.get("title", "Intensity histogram")
+            add_table(output, title, ["Low", "High", "Count"], list(zip(edges[:-1], edges[1:], values)))
+            if len(values) < 50000:
+                output["plots"].append(
+                    dict(
+                        title=title,
+                        x="Intensity",
+                        y="Count",
+                        legend=False,
+                        series=[
+                            series("Count", "hist", (edges[:-1] + edges[1:]) / 2, values, edges[:-1], edges[1:])
+                        ],
+                    )
+                )
+    if response.get("plot"):
+        plot = response["plot"]
+        curves = plot.get("series", [])
+        title = str(plot.get("title", "Profile"))[:120]
+        x = plot.get("x", [])
+        xlabel = str(plot.get("x_label", "Distance"))[:100]
+        traces = []
+        headers = [xlabel]
+        values = [x]
+        for c in curves:
+            if not isinstance(c, dict):
+                continue
+            y = c.get("values", c.get("y", []))
+            xs = c.get("x", x)
+            name = str(c.get("name", "Signal"))[:100]
+            if not len(xs) or len(xs) != len(y):
+                continue
+            xx = np.asarray(xs, float)
+            yy = np.asarray(y, float)
+            valid = np.isfinite(xx) & np.isfinite(yy)
+            if np.any(valid):
+                traces.append(series(name, "line", xx[valid], yy[valid]))
+            if len(xs) == len(x) and np.array_equal(xx, x):
+                headers.append(name)
+                values.append(y)
+            else:
+                add_table(output, title + " · " + name, [xlabel, name], list(zip(xs, y)))
+        if len(headers) > 1:
+            add_table(output, title, headers, list(zip(*values)))
+        if traces and sum(len(s["points"]) for s in traces) <= 50000:
+            output["plots"].append(
+                dict(title=title, x=xlabel, y=plot.get("y_label", "Intensity"), series=traces)
+            )
+
+
+def selection_for_ui(roi):
+    if not roi:
+        return None
+    keys = ("name", "type", "points", "width", "x", "y", "w", "h", "x1", "y1", "x2", "y2", "position")
+    value = {k: v for k, v in roi.items() if k in keys}
+    if roi.get("type") == "mask":
+        from lumen.core.roi import outlines
+
+        paths = outlines(roi)
+        value["outlines"] = [
+            path[:: max(1, int(np.ceil(len(path) / 400)))].tolist() for path in paths[:10] if len(path)
+        ]
+    if len(value.get("points", [])) > 12000:
+        value["points"] = value["points"][:: int(np.ceil(len(value["points"]) / 12000))]
+    return value
+
+
+def run_step(session, step, index, ops, output, active_roi):
+    fields(step, SAFE_FIELDS)
+    if not bool_value(step.get("enabled", True), "Enabled"):
+        return active_roi
+    key = step.get("op")
+    require(isinstance(key, str) and key in ops, "Choose an operation from Image Lab.")
+    op = ops[key]
+    roi = configure(session, step, active_roi)
+    scope = choice(step.get("scope", "stack"), ["stack", "channel", "plane", "slice"], "scope")
+    img = session.active
+    old_shape = img.data.shape
+    params = params_for(op, step.get("params", {}), session)
+    item = {"op": key, "name": op.name}
+    if key in ("noise.add", "noise.add_specified", "noise.salt_pepper"):
+        output["notes"].append(
+            "This noise operation draws new random values on replay. Export TIFF to preserve this realization."
+        )
+    if roi and not op.roi_aware and not op.requires_roi and op.kind == "plane":
+        output["notes"].append(op.name + " runs on whole planes. The selection does not restrict it.")
+    response = session.run_op(key, params, scope=scope, roi=roi, record=False)
+    require(
+        session.active is not None and 1 <= len(session.images) <= MAX_IMAGES,
+        "That operation exceeds 128 open images.",
+    )
+    for im in session.images.values():
+        check_size(im.width, im.height, im.nc, im.nz, im.nt)
+        session.histories[im.id].undo.clear()
+        session.histories[im.id].redo.clear()
+    require(
+        sum(im.nbytes for im in session.images.values()) <= 420 * 1024**2,
+        "Too many working images. Reduce the stack or recipe length.",
+    )
+    if "new_images" in response:
+        item["created"] = [
+            list(session.images).index(id_) for id_ in response["new_images"] if id_ in session.images
+        ]
+    if response.get("message"):
+        item["message"] = str(response["message"])[:400]
+    output["history"].append(item)
+    if response.get("roi"):
+        roi = response["roi"]
+    elif response.get("clear_roi") or session.active.data.shape[-2:] != old_shape[-2:] or key == "image.crop":
+        roi = None
+    alpha = getattr(img, "_cf_alpha", None)
+    if alpha is not None and (
+        img.data.shape[-2:] != old_shape[-2:]
+        or key.startswith(
+            (
+                "image.rotate",
+                "image.flip",
+                "image.translate",
+                "image.scale",
+                "image.warp",
+                "image.shear",
+                "image.perspective",
+                "image.transform",
+                "registration.",
+            )
+        )
+    ):
+        img._cf_alpha = None
+        output["notes"].append(
+            "Geometry changes flatten source transparency. Use a selection mask for a new cutout."
+        )
+    add_graph(output, response)
+    return roi
+
+
+def image_job(body):
+    fields(
+        body,
+        {
+            "sources",
+            "recipe",
+            "maxSide",
+            "export",
+            "thresholdPreview",
+            "probe",
+            "returnPreview",
+            "includeRegions",
+        },
+    )
+    version, ops, luts = runtime()
+    from lumen.core.session import Session
+
+    sources = body.get("sources")
+    require(isinstance(sources, list) and 1 <= len(sources) <= 12, "Choose one to twelve source images.")
+    for source in sources:
+        fields(source, {"sample", "name", "bytes", "series", "level"})
+    require(
+        sum(len(i.get("bytes", "")) for i in sources) <= MAX_BATCH_BYTES * 4 // 3 + 2000,
+        "The combined input exceeds 64 MiB.",
+    )
+    recipe = body.get("recipe", {})
+    fields(
+        recipe, {"steps", "image", "display", "position", "calibration", "roi", "rois", "cutout", "overlays"}
+    )
+    steps = recipe.get("steps", [])
+    require(isinstance(steps, list) and len(steps) <= 80, "Use up to 80 steps per recipe.")
+    require(len(json.dumps(recipe)) <= 4_000_000, "Keep recipe controls under 4 MB.")
+    if recipe.get("cutout"):
+        choice(recipe["cutout"], ["inside", "outside"], "cutout")
+    session = Session()
+    output = {
+        "engine": "Lumen " + version,
+        "history": [],
+        "sources": [],
+        "tables": [],
+        "plots": [],
+        "notes": [],
+    }
+    for i, source in enumerate(sources):
+        img, meta = decode(source, output["notes"])
+        session.add_image(img, activate=i == 0)
+        require(
+            sum(im.data.size for im in session.images.values()) <= MAX_SAMPLES,
+            "Choose fewer or smaller images.",
+        )
+        output["sources"].append({**brief(img), **meta})
+    active_roi = None
+    for i, step in enumerate(steps):
+        try:
+            active_roi = run_step(session, step, i, ops, output, active_roi)
+        except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RuntimeError) as error:
+            raise ValueError(f"Step {i + 1} · {str(error)[:350]}") from None
+    active_roi = configure(session, recipe, active_roi)
+    img = session.active
+    output["images"] = [brief(im) for im in session.images.values()]
+    output["image"] = list(session.images).index(img.id)
+    output["histogram"] = histogram(img)
+    output["region"] = selection_for_ui(active_roi)
+    output["regionCount"] = len(session.roi_manager.rois)
+    if body.get("includeRegions", True):
+        output["regions"] = [selection_for_ui(r) for r in session.roi_manager.rois[:500]]
+        if output["regionCount"] > 500:
+            output["notes"].append(
+                "Only the first 500 regions are outlined. Measurement tables include all objects."
+            )
+    output["threshold"] = session.thresholds.get(img.id)
+    if session.results.rows:
+        add_table(output, "Measurements", session.results.columns, session.results.rows)
+    for name, table in session.tables.items():
+        add_table(output, str(name)[:120], table.get("columns", []), table.get("rows", []))
+    output.pop("_cells", None)
+    if body.get("probe") is not None:
+        probes = body["probe"]
+        require(isinstance(probes, list) and len(probes) <= 10000, "Select up to 10,000 pixels.")
+        samples = []
+        for pos in probes:
+            require(isinstance(pos, list) and len(pos) == 2, "Provide X and Y coordinates.")
+            x = integer(pos[0], "X", 0, img.width - 1)
+            y = integer(pos[1], "Y", 0, img.height - 1)
+            samples.append([x, y, *img.data[img.display.t, img.display.z, :, y, x]])
+        output["pixels"] = samples
+    kind = choice(body.get("export", "preview"), ["preview", "png", "tiff"], "export format")
+    if body.get("returnPreview", True) or kind == "png":
+        limit = integer(body.get("maxSide", 1400), "preview resolution", 64, 8192) if kind != "png" else None
+        image = draw(img, session, {**recipe, "_roi": active_roi}, output["notes"])
+        if output["threshold"] and body.get("thresholdPreview") and kind == "preview":
+            threshold = output["threshold"]
+            plane = img.current_plane()
+            mask = (plane >= threshold["lower"]) & (plane <= threshold["upper"])
+            overlay = Image.new("RGB", image.size, (255, 53, 79))
+            image = Image.composite(overlay, image.convert("RGB"), Image.fromarray(mask.astype("u1") * 160))
+            output["thresholdPreview"] = True
+        output["preview"] = png(image, limit)
+    if kind == "tiff":
+        output["file"] = {"type": "image/tiff", "bytes": encode_tiff(img)}
+        output["notes"].append(
+            "OME-TIFF keeps scientific pixel values and calibration. Display colors, masks and overlays are rendered separately in PNG."
+        )
+    output["notes"] = list(dict.fromkeys(output["notes"]))
+    return clean(output)
