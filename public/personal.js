@@ -19,8 +19,26 @@ async function personalStore(action, entry) {
     tx.onerror = tx.onabort = () => reject(tx.error)
   })
 }
-function placePersonal(o, x = doc.w / 2, y = doc.h / 2) {
+async function placePersonal(o, x = doc.w / 2, y = doc.h / 2) {
   const f = (Math.min(doc.w, doc.h) * 0.28) / Math.max(o.w, o.h)
+  if (o.editable) {
+    const v = clone(o.editable)
+    if (v.key) await loadIcon(v.key)
+    const w = o.w * f,
+      h = o.h * f
+    return inserted(
+      engine.validate({
+        ...doc,
+        things: [
+          item(v.key ? 'icon' : 'image', x - w / 2, y - h / 2, w, h, {
+            ...v,
+            layerName: o.name,
+            iconName: o.name,
+          }),
+        ],
+      }).things[0],
+    )
+  }
   const { src, trace, vector, pdbCode, name: iconName } = o
   inserted(
     item('image', x - (o.w * f) / 2, y - (o.h * f) / 2, o.w * f, o.h * f, {
@@ -83,7 +101,7 @@ async function personalPanel(el) {
               panelUI()
             },
           )
-          if (!entry.trace) {
+          if (!entry.trace && !entry.editable) {
             $('#myName').parentElement.insertAdjacentHTML(
               'afterend',
               '<button id="restyleCopy" class="border" type="button">Restyle as new icon</button>',
@@ -108,6 +126,16 @@ async function personalPanel(el) {
               'png',
               entry.name,
             )
+          if (entry.editable) {
+            $('#pngCopy').textContent = 'Download SVG'
+            $('#pngCopy').onclick = () =>
+              download(
+                decodeURIComponent(entry.src.slice(entry.src.indexOf(',') + 1)),
+                'image/svg+xml',
+                'svg',
+                entry.name,
+              )
+          }
           $('#removeArt').onclick = () => {
             dialog.close()
             modal(

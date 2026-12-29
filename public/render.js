@@ -310,6 +310,182 @@ function strandGeometry(o) {
   }
   return { points, mids, trace, stamps, w, h }
 }
+// An instance keeps only edits keyed by the original drawing order. The source
+// stays in the catalog. Only bundled drawings and validated traces pass here.
+function partSource(o) {
+  if (o.key) {
+    const uri = art[o.key]
+    return uri ? decodeURIComponent(uri.slice(uri.indexOf(',') + 1)) : ''
+  }
+  const w = o.vector?.w || 256,
+    h = o.vector?.h || 256
+  return (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' +
+    w +
+    '" height="' +
+    h +
+    '" viewBox="0 0 ' +
+    w +
+    ' ' +
+    h +
+    '">' +
+    (o.vector ? vectorDrawing(o.vector) : traceDrawing(o.trace)) +
+    '</svg>'
+  )
+}
+function paintRamp(p, id) {
+  const radial = p.ramp === 'radial',
+    tag = radial ? 'radialGradient' : 'linearGradient'
+  return (
+    '<' +
+    tag +
+    ' id="' +
+    id +
+    '" ' +
+    (radial ? 'cx=".38" cy=".32" r=".7"' : 'gradientTransform="rotate(' + (p.angle || 0) + ' .5 .5)"') +
+    '><stop stop-color="' +
+    p.fill +
+    '"/><stop offset="1" stop-color="' +
+    p.end +
+    '"/></' +
+    tag +
+    '>'
+  )
+}
+// Mix source RGB with a tinted luminance ramp and preserve source alpha.
+function tintFilter(p, id) {
+  const t = (p.strength ?? 75) / 100,
+    rgb = p.tint
+      .slice(1)
+      .match(/../g)
+      .map((h) => parseInt(h, 16) / 255)
+  const matrix = rgb.flatMap((v, i) =>
+    [0.2126, 0.7152, 0.0722]
+      .map((c, j) => c * t * 0.76 + (i === j ? 1 - t : 0))
+      .concat(0, t * (v - 0.5) * 0.8),
+  )
+  return (
+    '<filter id="' +
+    id +
+    '-t" color-interpolation-filters="sRGB" x="-50%" y="-50%" width="200%" height="200%"><feColorMatrix type="matrix" values="' +
+    matrix.concat(0, 0, 0, 1, 0).join(' ') +
+    '"/></filter>'
+  )
+}
+function partStyle(p, id) {
+  let css = ''
+  const set = (k, v) => {
+    css += k + ':' + v + '!important;'
+  }
+  if (p.hidden) set('display', 'none')
+  if (p.fill) set('fill', p.ramp ? 'url(#' + id + ')' : p.fill)
+  if (p.stroke) set('stroke', p.stroke)
+  if (p.weight != null) set('stroke-width', p.weight)
+  if (p.opacity != null) set('opacity', p.opacity)
+  if (p.dash) set('stroke-dasharray', p.dash === 'solid' ? 'none' : p.dash === 'dots' ? '1 4' : '7 4')
+  if (p.tint || p.shade || p.saturation != null)
+    set(
+      'filter',
+      (p.tint ? 'url(#' + id + '-t) ' : '') +
+        'brightness(' +
+        (100 + (p.shade || 0)) +
+        '%) saturate(' +
+        (p.saturation ?? 100) +
+        '%)',
+    )
+  return css
+}
+function partMarkup(source, edits, inspect = false) {
+  let slot = 0,
+    skip = 0,
+    defs = ''
+  const body = source.replace(
+    /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([\w:.-]+)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g,
+    (tag, close, name) => {
+      if (!name) return tag
+      if (/^(defs|mask|pattern|clipPath|marker|symbol|metadata|style|filter)$/i.test(name)) {
+        if (close) skip--
+        else if (!tag.endsWith('/>')) skip++
+        return tag
+      }
+      if (skip || close || !/^(circle|ellipse|path|rect|line|polygon|polyline|text|image|use)$/.test(name))
+        return tag
+      const index = slot++,
+        p = edits?.[index]
+      if (!p && !inspect) return tag
+      let attrs = inspect ? ' data-slot="' + index + '"' : ''
+      if (p) {
+        const id = 'cf-paint-' + index
+        if (p.ramp) defs += paintRamp(p, id)
+        if (p.tint) defs += tintFilter(p, id)
+        if (p.d && name === 'path')
+          tag = tag.replace(/\sd\s*=\s*(?:"[^"]*"|'[^']*')/, () => ' d="' + esc(p.d) + '"')
+        if (p.name) attrs += ' data-cf-name="' + esc(p.name) + '"'
+        if (p.matrix) {
+          const m = 'matrix(' + p.matrix.join(' ') + ') '
+          if (/\stransform\s*=/.test(tag)) tag = tag.replace(/(\stransform\s*=\s*["'])/, '$1' + m)
+          else attrs += ' transform="' + m + '"'
+        }
+        const style = partStyle(p, id)
+        if (style) {
+          if (/\sstyle\s*=/.test(tag))
+            tag = tag.replace(/(\sstyle\s*=\s*)(["'])(.*?)\2/s, (_, k, q, v) => k + q + v + ';' + style + q)
+          else attrs += ' style="' + style + '"'
+        }
+      }
+      return tag.replace(/^<[\w:.-]+/, (prefix) => prefix + attrs)
+    },
+  )
+  return defs ? body.replace(/<svg\b[^>]*>/, (s) => s + '<defs>' + defs + '</defs>') : body
+}
+function partURI(o) {
+  if (!o.parts || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partMarkup(partSource(o), o.parts))
+}
+const layerBlends = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+]
+function layerStyle(o) {
+  const filters = []
+  if (o.blur) filters.push('blur(' + o.blur + 'px)')
+  if (o.shadow) {
+    const s = o.shadow
+    filters.push(
+      'drop-shadow(' +
+        s.x +
+        'px ' +
+        s.y +
+        'px ' +
+        s.blur +
+        'px ' +
+        s.color +
+        Math.round(s.opacity * 255)
+          .toString(16)
+          .padStart(2, '0') +
+        ')',
+    )
+  }
+  const css =
+    (o.blend ? 'mix-blend-mode:' + o.blend + ';' : '') +
+    (filters.length ? 'filter:' + filters.join(' ') + ';' : '')
+  return css ? 'style="' + esc(css) + '" ' : ''
+}
+
 function drawStrand(o, edit) {
   const { stamps, w, h, trace } = strandGeometry(o),
     token = 'stamp' + ++shapeSerial
@@ -325,7 +501,7 @@ function drawStrand(o, edit) {
     '" height="' +
     h +
     '" preserveAspectRatio="none" href="' +
-    esc(art[o.key] || '') +
+    esc(partURI(o)) +
     '"/>'
   const uses = stamps
     .map(
@@ -518,8 +694,8 @@ function svgThing(o, edit) {
   if (o.kind === 'icon' || o.kind === 'image') {
     // Stretch the whole SVG viewport, including artwork with its own viewBox ratio.
     const intrinsic = o.key && typeof byId !== 'undefined' ? byId[o.key] : null
-    const iw = intrinsic?.w || w,
-      ih = intrinsic?.h || h
+    const iw = intrinsic?.w || (o.parts ? o.vector?.w || 256 : w),
+      ih = intrinsic?.h || (o.parts ? o.vector?.h || 256 : h)
     b =
       '<image preserveAspectRatio="none" ' +
       (o.hue ? 'style="filter:hue-rotate(' + o.hue + 'deg)" ' : '') +
@@ -528,12 +704,13 @@ function svgThing(o, edit) {
       '" height="' +
       ih +
       '" href="' +
-      esc(o.src || art[o.key] || '') +
+      esc(partURI(o)) +
       '"/>'
-    if (intrinsic && iw && ih) b = group('scale(' + w / iw + ' ' + h / ih + ')', b)
+    if ((intrinsic || o.parts) && iw && ih) b = group('scale(' + w / iw + ' ' + h / ih + ')', b)
   }
-  if (o.vector) b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', vectorDrawing(o.vector))
-  if (o.trace) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
+  if (o.vector && !o.parts)
+    b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', vectorDrawing(o.vector))
+  if (o.trace && !o.parts) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
   if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.crop) b = cropDrawing(b, o)
@@ -542,9 +719,10 @@ function svgThing(o, edit) {
     b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
   if (o.kind === 'chart') b = group('scale(' + w / 640 + ' ' + h / 400 + ')', chartDrawing(o.chart))
   if (o.kind === 'text') b = drawTextBox(o)
+  const rampID = o.gradient ? 'cf-gradient-' + ++shapeSerial : ''
   const appearance =
     ' fill="' +
-    (o.noFill ? 'none' : c) +
+    (o.noFill ? 'none' : o.gradient ? 'url(#' + rampID + ')' : c) +
     '" stroke="' +
     (o.stroke || 'none') +
     '" stroke-width="' +
@@ -614,6 +792,7 @@ function svgThing(o, edit) {
     )
   }
   if (o.dashed) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
+  if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
   const hit =
     edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
       ? '<rect class="hit" width="' + w + '" height="' + h + '"/>'
@@ -631,6 +810,7 @@ function svgThing(o, edit) {
     h / 2 +
     ')" ' +
     (edit ? (o.locked ? 'pointer-events="none" ' : 'class="obj" data-id="' + o.id + '" ') : '') +
+    layerStyle(o) +
     'opacity="' +
     o.opacity +
     '">' +
@@ -703,7 +883,7 @@ function credit(o) {
     link +
     ' · via Bioicons https://github.com/duerrsimon/bioicons/blob/main/static/icons/' +
     o.path.split('/').map(encodeURIComponent).join('/') +
-    ' · placed in figure, may be cropped, repeated, scaled, rotated or adjusted for color or opacity.'
+    ' · placed in figure, may be cropped, repeated, scaled, rotated or edited by layer, color or opacity.'
   )
 }
 function credits(figure = doc) {

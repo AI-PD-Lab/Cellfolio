@@ -9,13 +9,13 @@
 Start with a blank canvas, open one of 25 templates or describe a layout to a connected assistant.
 Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.7.0-6947dc)
+![Version](https://img.shields.io/badge/version-2.8.0-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
-![Library](https://img.shields.io/badge/library-6%2C424%20icons-008784)
+![Library](https://img.shields.io/badge/library-6%2C432%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-5144aa)](#connect-an-assistant)
 
-[Quick start](#quick-start) · [Machine learning](#machine-learning) · [Layout](#figure-layout) · [Affinity](#affinity-projects) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
+[Quick start](#quick-start) · [Icon parts](#edit-icon-parts) · [Vector tools](#vector-tools) · [Machine learning](#machine-learning) · [Layout](#figure-layout) · [Affinity](#affinity-projects) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
 
 </div>
 
@@ -34,6 +34,37 @@ npm start
 Open [Cellfolio on this computer](http://127.0.0.1:4173). Choose **Templates → CAR-T cell recognition** and click the T cell. The selection bar shows its name, hue, rotation and opacity. Change a label with a double-click, then choose **Export → SVG**. Use **File → Save project file** to keep an editable copy.
 
 For the desktop app, follow the [Mac, Windows and Linux build guide](desktop/README.md). Desktop adds in-app chat, a connection to running molecular viewers and a local project folder. Drawing, searching the built-in library and exporting work offline.
+
+## Edit icon parts
+
+Open the [T cell and IgG example](examples/icon-parts.cellfolio) with **File → Open project**. Double-click the T cell, or select it and choose **Edit parts**. Pick **Nucleus** in Layers. Drag a corner to resize it, then use a color overlay to change its tint while keeping the texture. **Apply changes** updates the figure. Undo restores the previous version.
+
+<p align="center"><img src="docs/images/icon-parts.png" width="1060" alt="T cell with its nucleus selected, named layers on the left and shade, border and size controls on the right"></p>
+
+- **Select a detail.** Double-click inside the preview or choose **Show individual shapes**. Shift, Option, Ctrl or Command adds or removes parts. **Same color** selects matching paint. Use the eye and lock controls to manage individual layers.
+- **Adjust the drawing.** Drag a part or use the arrow keys to move it. Use the top handle to rotate. Set the dimensions in the icon’s own coordinates. Adjust shade, saturation, opacity, gradients and borders. Select a single curve to edit its nodes.
+- **Reuse an edit.** Select matching icons before editing, or check **All matching icons**. **Save to My icons** stores an editable local variant. **Separate to canvas** moves the selected detail onto a separate layer. Use **Reset icon** to revert to the library drawing.
+
+Search **editable antibody** or open the [eight antibody schematics](examples/antibody-parts.cellfolio). Try selecting one Fab arm and then a single variable domain. The drawings are schematic and use different scales.
+
+<p align="center"><img src="docs/images/antibody-parts.png" width="960" alt="One Fab arm selected in the editor with controls for its heavy and light chains"></p>
+
+Of the 6,432 library drawings, 6,002 have multiple shape elements and 430 have one. Named biological groups are available on selected illustrations. Other icons expose the original paths, shapes or color groups. Embedded raster regions remain images. Traced icons and protein drawings also support part edits. If you move parts outside the original icon bounds they can be clipped. Separate a part first to move it freely on the canvas.
+
+## Vector tools
+
+Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. Edit a rectangle, ellipse or existing curve with **Nodes**. Drag handles independently with Option or Alt, click a segment to add a node, or switch between smooth points and corners.
+
+<p align="center"><img src="docs/images/curve-editor.png" width="960" alt="Bézier nodes and handles on an editable closed path"></p>
+
+| Tool | How it works |
+| --- | --- |
+| **Combine shapes** | Select overlapping rectangles, ellipses or closed curves. Right-click for Union, Subtract, Intersect or XOR. Subtract cuts the upper shapes out of the bottom shape. Undo restores the source objects. |
+| **Layer effects** | Use the selection bar or right-click. Preview blend modes, blur and drop shadows. Shapes also support two-color linear and radial gradients. |
+| **Transform selection** | In Layout, scale or rotate around one shared center, each group's center or each object's own center. |
+| **Pattern brushes** | Edit parts of the repeating motif. Separate the brush into icons to customize one copy. |
+
+Keep a `.cellfolio` project to preserve part edits, geometry and effects. SVG viewers and other editors vary in how they handle filters and blends.
 
 ## Machine learning
 
@@ -137,7 +168,7 @@ Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Ente
 
 ### Find an illustration
 
-Open **Icons** and switch between **Bio icons** (6,082 illustrations) and **ML icons** (342 illustrations). Each collection keeps its search, filters and scroll position while you switch. Pin categories or topics and mark favorites with the heart. Cellfolio remembers the last library you used on this device.
+Open **Icons** and switch between **Bio icons** (6,090 illustrations) and **ML icons** (342 illustrations). Each collection keeps its search, filters and scroll position while you switch. Pin categories or topics and mark favorites with the heart. Cellfolio remembers the last library you used on this device.
 
 **Bio icons** has 20 subject categories. **Cells** brings 479 entries together across collections. Choose **Simple cells** within that category to see 44 flat illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
 
@@ -199,7 +230,7 @@ Other stdio clients, including Claude Desktop, can launch `node` with the absolu
 
 ## Artwork and credits
 
-The 6,424 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
+The 6,432 built-in illustrations come from five collections. Cellfolio includes no BioRender artwork. The [catalog](public/data.js) records source information for imported artwork. The [original drawings](public/art.js) are generated in the editor.
 
 | Collection | Icons | Origin |
 | --- | ---: | --- |
@@ -207,11 +238,11 @@ The 6,424 built-in illustrations come from five collections. Cellfolio includes 
 | [Bioicons](https://bioicons.com/) | 2,520 | [Source SVGs](https://github.com/duerrsimon/bioicons/tree/main/static/icons) under the license of each contribution, including CC0, CC BY 3.0 and CC BY 4.0. |
 | [Health Icons](https://healthicons.org/) | 727 | Recolored [CC0](https://creativecommons.org/publicdomain/zero/1.0/) illustrations. |
 | [Protein Data Bank](https://www.rcsb.org/) | 169 | Cellfolio vector projections of selected chains or complexes from [these PDB entries](desktop/accessions.txt). |
-| Cellfolio | 439 | Original drawings, including [315 ML icons](public/ml-art.js), 44 simple cell designs and eight brush motifs. |
+| Cellfolio | 447 | Original drawings, including [315 ML icons](public/ml-art.js), 44 simple cell designs, eight antibody formats and eight brush motifs. |
 
 **File → Artwork credits** gives you a list for the current figure. SVG exports include credits in the description. Keep the credits with PNG and PDF exports, identify your modifications and check the license for each illustration before publication. Cite the source structure when using a PDB-derived icon. Imported PNGs and some source SVGs contain raster artwork.
 
-Image tracing uses [ImageTracerJS](https://github.com/jankovicsandras/imagetracerjs) 1.2.6 under the [Unlicense](public/imagetracer.js). The bundled [Inter font](public/inter-license.txt) and [Lucide interface icons](public/lucide-license.txt) have separate licenses. Artwork licenses apply to their respective assets. Cellfolio is an independent project. The named databases, tools and services belong to their respective owners.
+The pen, node and Boolean tools use [Paper.js](https://paperjs.org/) 0.12.18 under the [MIT license](public/paper-license.txt). Image tracing uses [ImageTracerJS](https://github.com/jankovicsandras/imagetracerjs) 1.2.6 under the [Unlicense](public/imagetracer.js). The bundled [Inter font](public/inter-license.txt) and [Lucide interface icons](public/lucide-license.txt) have separate licenses. Artwork licenses apply to their respective assets. Cellfolio is an independent project. The named databases, tools and services belong to their respective owners.
 
 ## Storage and privacy
 

@@ -359,7 +359,7 @@ function layerUI(el) {
       (o.locked || o.hidden ? 'disabled' : '') +
       '>' +
       (o.key || o.src
-        ? '<img alt="" src="' + esc(o.src || art[o.key] || '') + '">'
+        ? '<img alt="" src="' + esc(partURI(o)) + '">'
         : ico(o.kind === 'text' ? 'type' : 'shapes')) +
       '<span class="clip">' +
       esc(o.layerName || o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.kind)) +

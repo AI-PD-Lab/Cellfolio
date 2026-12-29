@@ -267,10 +267,58 @@ function figureTools(el) {
     btn('scaleBar', 'ruler', 'Scale bar') +
     btn('pages', 'scan', 'Canvas size') +
     '<h3>Selection</h3>' +
+    btn('transformSelection', 'scaling', 'Transform selection') +
     btn('repeatCopies', 'copy-plus', 'Repeat selection') +
     btn('selectionExport', 'download', 'Export selection') +
     '<h3>Exchange</h3>' +
     btn('affinity', 'layers-3', 'Affinity projects') +
     btn('openVector', 'file-input', 'Open editable SVG') +
     '<p class="sub">Select artwork to repeat it, export it separately or fit it into a grid.</p>'
+}
+acts.transformSelection = () => {
+  const src = current().filter((o) => !o.locked)
+  if (!src.length) return toast('Select artwork to transform.')
+  editPreview(
+    'Transform selection',
+    '<label>Transform<select id="transformScope"><option value="all">As one group</option><option value="each">Each object independently</option><option value="groups">Each group independently</option></select></label>' +
+      '<div class="plotRow">' +
+      numericField('tsScale', 'Scale (%)', 100, 1, 1000, 0.1) +
+      numericField('tsAngle', 'Rotate (°)', 0, -360, 360, 0.1) +
+      '</div><div class="plotRow">' +
+      numericField('tsX', 'Move X (px)', 0, -5000, 5000, 0.1) +
+      numericField('tsY', 'Move Y (px)', 0, -5000, 5000, 0.1) +
+      '</div>' +
+      '<p class="sub">Independent transforms keep each center in place before applying the offset.</p>',
+    'Apply transform',
+    () => {
+      const ratio = fieldNumber('tsScale') / 100,
+        turn = fieldNumber('tsAngle'),
+        dx = fieldNumber('tsX'),
+        dy = fieldNumber('tsY')
+      const scope = $('#transformScope').value,
+        units =
+          scope === 'all'
+            ? [src]
+            : scope === 'each'
+              ? src.map((o) => [o])
+              : geo.units(src).map((g) => g.items)
+      const updated = new Map()
+      for (const list of units) {
+        const b = geo.box(list),
+          copy = clone(list)
+        geo.transform(copy, list, b, ratio, turn, [b.x + b.w / 2 + dx, b.y + b.h / 2 + dy])
+        for (const o of copy) updated.set(o.id, o)
+      }
+      return {
+        things: doc.things.map((o) => updated.get(o.id) || o),
+        selection: [...updated.keys()],
+        hint:
+          src.length +
+          ' objects · ' +
+          units.length +
+          ' rotation and scale center' +
+          (units.length === 1 ? '' : 's'),
+      }
+    },
+  )
 }

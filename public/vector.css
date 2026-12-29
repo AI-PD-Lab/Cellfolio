@@ -1,0 +1,292 @@
+#dialog:has(.partEditor),
+#dialog:has(.curveEditor) {
+  width: min(1230px, 96vw);
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: 18px 22px;
+}
+#dialog:has(.partEditor) .row:first-child,
+#dialog:has(.curveEditor) .row:first-child {
+  margin-bottom: 12px;
+}
+.partEditor,
+.curveEditor {
+  display: grid;
+  grid-template-columns: 235px minmax(290px, 1fr) 248px;
+  gap: 14px;
+  height: clamp(410px, 70vh, 710px);
+  font-size: 13px;
+  border-block: 1px solid var(--line);
+}
+.partEditor section,
+.curveEditor section {
+  min-height: 0;
+  min-width: 0;
+  padding: 12px 0;
+}
+.peLeft,
+.peMiddle {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.peMiddle {
+  background: #f6f7fb;
+  padding-inline: 12px !important;
+  border-inline: 1px solid var(--line);
+}
+.peRight {
+  overflow: auto;
+  padding-right: 4px !important;
+}
+.peRow,
+.peBottom,
+.peLayer,
+.peRow > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.peRow label,
+.peLayer span,
+.peLayer .pePick {
+  flex: 1;
+  min-width: 0;
+}
+.peRow label,
+.peRight label,
+.fxForm label {
+  font-size: 12px;
+  color: #505976;
+}
+.peRow strong,
+.peLayer span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#peCount,
+.peHint,
+.peLayer small {
+  font-size: 11px;
+  color: #686f88;
+}
+.peLayer {
+  padding: 1px 3px;
+  border-radius: 6px;
+  gap: 1px;
+}
+.peLayer:hover,
+.partEditor button:hover {
+  background: #f3f4fc;
+}
+.peLayer.chosen,
+.peLayer.chosen button,
+.peTools,
+.partEditor button.on,
+.curveEditor button.on {
+  background: #f0edff;
+  color: #593bc4;
+}
+.peTools {
+  border-radius: 8px;
+  margin: 6px 0 12px;
+}
+.peLayer .pePick {
+  justify-content: flex-start;
+  gap: 9px;
+}
+.peLayer i {
+  height: 13px;
+  width: 13px;
+  flex-shrink: 0;
+  border-radius: 4px;
+  border: 1px solid #1628491c;
+}
+#peList {
+  overflow: auto;
+  flex: 1;
+}
+#peExpand {
+  color: var(--purple);
+}
+#peView,
+#curveView {
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+  border-radius: 9px;
+  border: 1px solid #e1e4ee;
+  overflow: hidden;
+}
+.peHint {
+  text-align: center;
+  min-height: 26px;
+  line-height: 1.55;
+}
+#dialog :is(.partEditor, .curveEditor, .fxForm) :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  margin: 4px 0 6px;
+  padding: 6px;
+  font-size: 12px;
+  min-width: 0;
+  height: 32px;
+}
+#dialog :is(.partEditor, .curveEditor, .fxForm) input[type='color'] {
+  padding: 2px;
+  max-width: 36px;
+  flex-shrink: 0;
+  background: white;
+  cursor: pointer;
+}
+#dialog :is(.partEditor, .fxForm) input[type='range'] {
+  margin: 0;
+  padding: 0;
+  display: block;
+  height: 24px;
+  accent-color: var(--purple);
+}
+.artRange {
+  display: block;
+  margin: 6px 0;
+}
+.artRange output {
+  float: right;
+  color: #252b4a;
+  font-variant-numeric: tabular-nums;
+}
+#dialog :is(.partEditor, .curveEditor) button,
+.peBottom button {
+  font-size: 12px;
+  gap: 5px;
+  height: 30px;
+  padding: 5px;
+  flex-shrink: 0;
+}
+#dialog .peLayer button {
+  width: 24px;
+}
+#dialog :is(.partEditor, .curveEditor, .peBottom) button svg {
+  width: 16px;
+  height: 16px;
+}
+.peRight h4,
+.fxForm h4 {
+  margin: 12px 0 7px;
+  font-size: 13px;
+}
+#dialog .peSwatches {
+  gap: 4px;
+}
+#dialog .peSwatches button {
+  width: 20px;
+  height: 20px;
+  border: 1px solid #101c451a;
+  border-radius: 50%;
+}
+.peSwatches button:hover {
+  outline: 2px solid #9377ff;
+  outline-offset: 1px;
+}
+.peBottom {
+  margin-top: 14px;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+#peSave {
+  margin-right: auto;
+}
+#dialog .peBottom .primary {
+  width: auto;
+  margin: 0;
+  padding: 9px 18px;
+  height: 36px;
+}
+#dialog .peBottom label {
+  font-size: 12px;
+}
+#peWeight {
+  max-width: 66px;
+}
+#peRename {
+  display: block;
+  margin-top: 8px;
+}
+@media (max-width: 980px) {
+  .partEditor {
+    grid-template-columns: 184px minmax(240px, 1fr) 215px;
+    gap: 8px;
+  }
+  .peMiddle {
+    padding-inline: 6px !important;
+  }
+  .peSwatches {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 755px) {
+  .partEditor {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .peMiddle {
+    order: -1;
+    height: 52vh;
+  }
+  .peLeft {
+    height: 245px;
+  }
+  .peRight {
+    overflow: visible;
+  }
+}
+#dialog .partEditor button,
+#dialog .curveEditor button {
+  min-height: 0;
+}
+#dialog .peTools button {
+  background: transparent;
+}
+#dialog .peTools button:hover {
+  background: #e2dbfc;
+}
+.curveEditor {
+  grid-template-columns: minmax(270px, 1fr) 230px;
+}
+.fxToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+#dialog:has(.fxForm) {
+  width: min(94vw, 920px);
+  max-height: 94vh;
+}
+.fxForm {
+  display: grid;
+  grid-template-columns: minmax(230px, 1fr) 245px;
+  gap: 20px;
+  align-items: center;
+}
+#fxPreview {
+  background: #eeeef6;
+  display: grid;
+  place-items: center;
+  min-height: 260px;
+  padding: 12px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+#fxPreview svg {
+  width: 100%;
+  height: auto;
+  max-height: 56vh;
+  background: white;
+}
+#dialog .fxForm label {
+  display: block;
+}

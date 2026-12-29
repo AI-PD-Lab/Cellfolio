@@ -306,6 +306,10 @@ const styleFields = [
   'family',
   'leading',
   'opacity',
+  'gradient',
+  'blend',
+  'shadow',
+  'blur',
   'weight',
   'hue',
   'stroke',
@@ -323,9 +327,10 @@ function applyStyle() {
       const p = styleClip
       v.opacity = p.opacity
       if (v.color && p.color) v.color = p.color
+      if (v.key && v.key === p.key) v.parts = p.parts ? clone(p.parts) : undefined
       if (v.kind === p.kind || (isLine(v) && isLine(p))) {
         for (const k of styleFields)
-          if (k in p) v[k] = p[k]
+          if (k in p) v[k] = clone(p[k])
           else delete v[k]
         if (p.fs) {
           const ratio = p.fs / v.fs
@@ -454,7 +459,11 @@ stage.oncontextmenu = (e) => {
   if (k && !sel.includes(k)) selectItem(k, false)
   const menu = sel.length
     ? [
+        ...(partTargets().length ? [['parts', 'layers', 'Edit icon parts…']] : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
+        ['effects', 'blend', 'Layer effects…'],
+        ...(sel.length === 1 && isCurveShape(one()) ? [['nodes', 'spline', 'Edit nodes…']] : []),
+        ...(canCombine() ? Object.entries(booleanOps).map(([k, v]) => [k, 'combine', v]) : []),
         ...(current().some((o) => o.kind === 'rect' && !o.locked)
           ? [['blockStyle', 'square', 'Block style…']]
           : []),
@@ -473,6 +482,7 @@ stage.oncontextmenu = (e) => {
         ['copy', 'copy', 'Copy'],
         ['cut', 'scissors', 'Cut'],
         ['duplicate', 'copy-plus', 'Duplicate'],
+        ['transformSelection', 'scaling', 'Transform selection…'],
         ['repeatCopies', 'repeat', 'Repeat selection…'],
         ['selectionExport', 'download', 'Export selection…'],
         ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),
@@ -646,7 +656,7 @@ function inspector() {
       ['copyStyle', 'paintbrush', 'Copy style'],
       ['pasteStyle', 'paint-bucket', 'Paste style'],
     ])
-  el.innerHTML = html
+  el.innerHTML = html + curveCommands()
   $('#relative').value = count === 1 ? 'page' : relative
   $('#relative').onchange = (e) => (relative = e.target.value)
   if ($('[data-field=brush]')) $('[data-field=brush]').value = o.brush || ''

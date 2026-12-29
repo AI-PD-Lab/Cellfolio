@@ -39,6 +39,102 @@ acts.selectionExport = () => {
 function layerTitle(o) {
   return o.layerName || o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.chart?.title || o.kind)
 }
+// Make edited paint portable to vector programs that skip CSS filters.
+// Duplicate a shared gradient before tinting it so siblings keep their colors.
+function expandPaint(source) {
+  const probe = document.createElement('canvas').getContext('2d')
+  let serial = 0
+  function paint(n, k, value) {
+    n.style.removeProperty(k)
+    n.setAttribute(k, value)
+  }
+  function lookup(n, k) {
+    for (; n?.getAttribute; n = n.parentNode) {
+      const value = n.style?.getPropertyValue(k) || n.getAttribute(k)
+      if (value) return value
+    }
+    return k === 'stroke' ? 'none' : '#000000'
+  }
+  const ref = (v) => v.match(/url\(["']?#([\w.:-]+)/)?.[1]
+  for (const n of source.querySelectorAll('[style]')) {
+    for (const key of ['stroke', 'fill', 'stroke-width', 'stroke-dasharray', 'opacity', 'display']) {
+      if (n.style.getPropertyPriority(key) === 'important') paint(n, key, n.style.getPropertyValue(key))
+    }
+    const filter = n.style.filter || ''
+    if (!filter.includes('brightness(') || !filter.includes('saturate(')) continue
+    const factor = (k) => {
+      const unit = filter.split(k + '(')[1]?.split(')')[0] || '1'
+      return parseFloat(unit) / (unit.includes('%') ? 100 : 1)
+    }
+    const bright = factor('brightness'),
+      sat = factor('saturate')
+    const matrix = source.ownerDocument
+      .getElementById(ref(filter))
+      ?.querySelector('feColorMatrix')
+      ?.getAttribute('values')
+      ?.split(/\s+/)
+      .map(Number)
+    function tone(value) {
+      if (value === 'none') return value
+      probe.fillStyle = '#000000'
+      probe.fillStyle = value
+      const c = probe.fillStyle
+      const rgb = c.startsWith('#')
+        ? c
+            .slice(1)
+            .match(/../g)
+            .map((h) => parseInt(h, 16))
+        : c.match(/[0-9.]+/g)?.map(Number)
+      if (!rgb || rgb.length < 3) return value
+      const clip = (x) => Math.max(0, Math.min(255, x))
+      const v = [0, 1, 2].map((j) => {
+        const k = j * 5
+        return clip(
+          bright *
+            clip(
+              matrix
+                ? rgb[0] * matrix[k] + rgb[1] * matrix[k + 1] + rgb[2] * matrix[k + 2] + 255 * matrix[k + 4]
+                : rgb[j],
+            ),
+        )
+      })
+      const l = v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722
+      return (
+        '#' +
+        v
+          .map((x) =>
+            Math.round(clip(l + (x - l) * sat))
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('') +
+        (rgb.length === 4
+          ? Math.round(rgb[3] * 255)
+              .toString(16)
+              .padStart(2, '0')
+          : '')
+      )
+    }
+    for (const k of ['fill', 'stroke']) {
+      const value = lookup(n, k),
+        id = ref(value)
+      if (!id) {
+        paint(n, k, tone(value))
+        continue
+      }
+      const gradient = source.ownerDocument.getElementById(id)
+      if (!gradient?.querySelector('stop')) continue
+      const g = gradient.cloneNode(true)
+      g.id = 'cf-shaded-' + ++serial
+      for (const stop of g.querySelectorAll('stop'))
+        paint(stop, 'stop-color', tone(lookup(stop, 'stop-color')))
+      gradient.after(g)
+      paint(n, k, 'url(#' + g.id + ')')
+    }
+    n.style.removeProperty('filter')
+  }
+}
+
 async function layeredSVG(figure, transparent = true) {
   await loadDoc(figure)
   const root = readXML(exportSvg(figure, transparent))
@@ -61,6 +157,7 @@ async function layeredSVG(figure, transparent = true) {
     const source = readXML(
       href.slice(0, href.indexOf(',')).includes('base64') ? atob(payload) : decodeURIComponent(payload),
     )
+    expandPaint(source)
     const vb = source.viewBox.baseVal
     const width = parseFloat(image.getAttribute('width')),
       height = parseFloat(image.getAttribute('height'))
@@ -89,6 +186,7 @@ async function layeredSVG(figure, transparent = true) {
     for (const attr of ['fill', 'stroke', 'stroke-width', 'fill-rule', 'stroke-linejoin', 'stroke-linecap'])
       if (source.hasAttribute(attr)) g.setAttribute(attr, source.getAttribute(attr))
     for (const n of source.querySelectorAll('*')) {
+      if (n.hasAttribute('data-cf-name')) n.setAttribute('data-name', n.getAttribute('data-cf-name'))
       if (n.id) n.id = prefix + n.id
       for (const a of n.attributes) {
         if (a.localName === 'href' && a.value.startsWith('#')) a.value = '#' + prefix + a.value.slice(1)
@@ -146,11 +244,21 @@ function cleanSVG(raw) {
   }
   function copy(src, dest, depth) {
     if (depth > 60 || ++count > 18000) throw Error('Simplify this drawing or export individual panels.')
-    for (const a of src.attributes) {
+    for (const a of [...src.attributes].sort(
+      (a, b) => Number(a.localName === 'style') - Number(b.localName === 'style'),
+    )) {
       if (a.localName === 'style') {
         for (const rule of a.value.split(';')) {
           const k = rule.indexOf(':')
-          if (k > 0) attr(dest, rule.slice(0, k).trim(), rule.slice(k + 1).trim())
+          if (k > 0)
+            attr(
+              dest,
+              rule.slice(0, k).trim(),
+              rule
+                .slice(k + 1)
+                .trim()
+                .replace(/!important$/i, ''),
+            )
         }
       } else attr(dest, a.localName, a.value)
     }

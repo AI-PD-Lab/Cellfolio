@@ -14,6 +14,7 @@ const patterns = [
 ]
 const brushDefaults = {
   key: 'unit_bilayer',
+  parts: undefined,
   unit: 36,
   spacing: 1,
   offset: 0,
@@ -92,6 +93,7 @@ function brushPanel() {
           drawStrand(
             {
               key: k,
+              parts: k === prefs.key ? prefs.parts : undefined,
               w: 84,
               h: 34,
               points: [
@@ -141,6 +143,7 @@ function brushPanel() {
     if (b.dataset.pattern) {
       modify((o) => {
         o.key = b.dataset.pattern
+        o.parts = undefined
         o.hue = 0
       })
       return
@@ -149,7 +152,7 @@ function brushPanel() {
     if (['new', 'line', 'curve', 'ring', 'pen'].includes(k)) {
       if (target)
         for (const key of Object.keys(brushDefaults))
-          brushDefaults[key] = target[key] ?? (key === 'flipY' ? false : 0)
+          brushDefaults[key] = target[key] ?? (key === 'parts' ? undefined : key === 'flipY' ? false : 0)
       if (k !== 'new') brushForm = k
       tool('strand')
       return
@@ -179,6 +182,7 @@ function brushPanel() {
 function startBrush(key) {
   if (key) {
     brushDefaults.key = key
+    brushDefaults.parts = one()?.parts ? clone(one().parts) : undefined
     brushDefaults.hue = one()?.hue || 0
   }
   panel = 'brushes'
@@ -223,6 +227,7 @@ function splitBrush(o) {
   const items = stamps.map((s) => ({
     ...pic(o.key, ...worldPoint(o, s.x, s.y), w, h, o.rot + s.angle),
     hue: o.hue,
+    parts: o.parts ? clone(o.parts) : undefined,
     flipY: o.flipY,
     opacity: o.opacity,
   }))

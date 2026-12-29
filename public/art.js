@@ -100,9 +100,11 @@ function cell(t) {
     '<defs>' + rg('cell', light, base) + rg('nuc', nu, shade) + rg('bleb', '#ffffffa8', rim) + '</defs>'
   let outer = blob(210, 210, 187, amp)
   b +=
+    '<g data-name="Cell body">' +
     path(outer, 'url(#cell)', edge, 4) +
     path(blob(210, 210, 180, amp), 'none', rim, 3) +
     path(blob(210, 210, 176, amp), 'none', '#ffffff80', 2)
+  b += '</g><g data-name="Cytoplasmic granules">'
   for (let i = 0; i < 270; i++) {
     let a = rand() * 6.28,
       r = Math.sqrt(rand()) * 166,
@@ -110,16 +112,19 @@ function cell(t) {
       v = 210 + r * Math.sin(a)
     b += cir(u, v, rand() * 2.9 + 0.75, rand() < 0.7 ? edge + '3a' : '#ffffffae')
   }
+  b += '</g><g data-name="Vesicles">'
   for (let i = 0; i < 20; i++) {
     let a = rand() * 6.28,
       r = 123 + rand() * 37
     b += cir(210 + r * Math.cos(a), 210 + r * Math.sin(a), rand() * 6 + 3, 'url(#bleb)', rim, 1)
   }
+  b += '</g><g data-name="Nucleus">'
   b += group(
     'translate(' + x + ' ' + y + ') scale(1 ' + (t ? 0.93 : 1.04) + ')',
     path(blob(0, 0, nr, 8, t), 'url(#nuc)', shade, 3) +
       path(blob(0, 0, nr - 5, 8, t), 'none', '#ffffff59', 2),
   )
+  b += '<g data-name="Nuclear texture">'
   for (let i = 0; i < 90; i++) {
     let r = rand() * 80,
       a = rand() * 6.28
@@ -130,10 +135,13 @@ function cell(t) {
       rand() > 0.32 ? shade + '88' : '#ffffff41',
     )
   }
+  b += '</g><g data-name="Nucleoli">'
   b +=
     cir(x - 23, y - 13, 24, shade + 'c0') +
     cir(x - 24, y - 12, 18, shade + '76') +
     cir(x + 31, y + 20, t ? 16 : 10, shade + 'a9')
+  b += '</g></g>'
+  let organelle = 0
   for (let [u, v, a] of t
     ? [
         [114, 128, -52],
@@ -148,11 +156,14 @@ function cell(t) {
         [293, 99, 44],
         [83, 288, 50],
       ]) {
+    b += '<g data-name="Mitochondrion ' + ++organelle + '">'
     b += group(
       'translate(' + u + ' ' + v + ') rotate(' + a + ') scale(.76)',
       mito(t ? '#ffcdaf' : '#95ddd8', t ? '#df7d74' : '#3eacaa'),
     )
+    b += '</g>'
   }
+  b += '<g data-name="Membrane folds">'
   for (let i = 0; i < 4; i++)
     b += group(
       t ? 'translate(235 197) rotate(72)' : 'translate(162 205) rotate(-13)',
@@ -163,7 +174,7 @@ function cell(t) {
         3.3,
       ),
     )
-  return b
+  return b + '</g>'
 }
 addArt('tc', 'T cell', 'Blood_Immunology', 420, 420, cell(false), 'CAR-T immune lymphocyte CD8')
 addArt('tum', 'Tumor cell', 'Oncology', 420, 420, cell(true), 'cancer tumour')
@@ -328,9 +339,11 @@ function cellCollection(emit) {
   const turn = (a, b) => '<g transform="rotate(' + a + ' 120 120)">' + b + '</g>'
   const seq = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('')
   const nucleus = (x, y, a, b) =>
+    '<g data-name="Nucleus">' +
     ellipse(x, y, a, b, 'url(#n)', '#514685', 2) +
     ellipse(x - a * 0.12, y - b * 0.22, a * 0.72, b * 0.58, '#ffffff14') +
-    circle(x + a * 0.2, y - b * 0.25, Math.min(a, b) * 0.24, '#51418788')
+    circle(x + a * 0.2, y - b * 0.25, Math.min(a, b) * 0.24, '#51418788') +
+    '</g>'
   const schemes = [
     ['Natural killer cell', 0, 83, 43, 'granular', 'NK lymphocyte CD56 cytotoxic'],
     ['Cytotoxic T cell', 5, 87, 51, 'granular', 'CD8 CD8+ effector T lymphocyte'],
@@ -409,11 +422,13 @@ function cellCollection(emit) {
       keep = true
     const membrane = (d) => line(d, e, 3, f)
     const dots = (count, col, maxrad = 5, extent = r - 12) =>
+      '<g data-name="Granules">' +
       seq(count, () => {
         let a = random() * 6.283,
           t = extent * Math.sqrt(random())
         return circle(120 + t * Math.cos(a), 120 + t * Math.sin(a), 1.3 + random() * maxrad, col)
-      })
+      }) +
+      '</g>'
     function rim(count, amp, power = 1) {
       return membrane(
         seq(160, (j) => {
@@ -1002,3 +1017,105 @@ function patternLibrary() {
   )
 }
 patternLibrary()
+
+// Original domain schematics. Each labeled group is directly selectable.
+function antibodyParts() {
+  const section = (name, body, tf = '') =>
+    '<g data-name="' + name + '" transform="' + tf + '">' + body + '</g>'
+  const domain = (name, x, y, fill, edge = '#304f76') =>
+    section(
+      name,
+      '<rect x="' +
+        (x - 6) +
+        '" y="' +
+        (y - 12) +
+        '" width="12" height="24" rx="5.6" fill="' +
+        fill +
+        '" stroke="' +
+        edge +
+        '" stroke-width="1.6"/>',
+    )
+  const link = (d) => path(d, 'none', '#526278', 2.4)
+  const arm = (side, tf, other = false) =>
+    section(
+      side,
+      link('M-7 12V43M7 12V54M-7 38H7') +
+        domain('Light chain · variable', -7, 13, other ? '#fabe6a' : '#64c8c0') +
+        domain('Light chain · constant', -7, 40, other ? '#ffe4b2' : '#a0e2d9') +
+        domain('Heavy chain · variable', 7, 13, other ? '#cc668a' : '#6674cc') +
+        domain('Heavy chain · constant', 7, 40, other ? '#f8afbd' : '#a3b2ef'),
+      tf,
+    )
+  const pair = (b = false) =>
+    arm('Left Fab', 'translate(21 26) rotate(-35)') +
+    arm('Right Fab', 'translate(109 26) scale(-1 1) rotate(-35)', b)
+  const hinge = section('Hinge', link('M57 66L57 85M73 66V85M57 73H73M57 77H73'))
+  const fc = (b = false) =>
+    section(
+      'Fc region',
+      link('M57 94V126M73 94V126') +
+        [-1, 1]
+          .map(
+            (s) =>
+              domain('CH2', 65 + s * 8, 95, b && s === 1 ? '#f8afbd' : '#a3b2ef') +
+              domain('CH3', 65 + s * 8, 122, b && s === 1 ? '#ce668a' : '#7789d9'),
+          )
+          .join(''),
+    )
+  const add = (id, name, w, h, s) =>
+    addArt(
+      'ab_' + id,
+      name,
+      'Blood_Immunology',
+      w,
+      h,
+      s,
+      'editable antibody immunoglobulin layered domains',
+    )
+  const whole = pair() + hinge + fc()
+  add('igg', 'IgG antibody · domains', 130, 126, group('translate(0 -8)', whole))
+  add(
+    'bispecific',
+    'Bispecific antibody',
+    130,
+    126,
+    group('translate(0 -8)', pair(true) + hinge + fc(true)),
+  )
+  add('fab', 'Fab antibody fragment', 34, 60, arm('Fab', 'translate(17 3)'))
+  add('pair', 'F(ab′)₂ antibody fragment', 130, 84, group('translate(0 -8)', pair() + hinge))
+  add('fc', 'Antibody Fc fragment', 36, 58, group('translate(-47 -79)', fc()))
+  add(
+    'scfv',
+    'Single-chain antibody · scFv',
+    39,
+    40,
+    section('Linker', link('M11 26C11 42 36 42 36 19Q36 1 27 4')) +
+      domain('Variable light chain', 11, 16, '#64c8c0') +
+      domain('Variable heavy chain', 27, 16, '#7789d9'),
+  )
+  add(
+    'vhh',
+    'Single-domain antibody · VHH',
+    24,
+    36,
+    domain('VHH', 12, 19, '#64c8c0') +
+      section('Binding loops', path('M6 12Q4 4 9 10Q11 -4 14 9Q20 4 18 13', 'none', '#246780', 2)),
+  )
+  add(
+    'label',
+    'Fluorescent antibody',
+    130,
+    128,
+    group(
+      'translate(0 -8)',
+      whole +
+        section(
+          'Fluorophore',
+          link('M79 115L96 110') +
+            cir(101, 108, 9, '#ffb34a', '#b15b31', 2) +
+            path('M101 93V87M116 108H122M111 98L116 93', 'none', '#e89623', 2.5),
+        ),
+    ),
+  )
+}
+antibodyParts()

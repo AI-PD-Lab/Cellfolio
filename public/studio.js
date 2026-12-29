@@ -38,6 +38,7 @@ const priority = [
   'b434',
   'b366',
   'b380',
+  'ab_igg',
   'igg',
   'dna',
   'mito',
@@ -205,6 +206,22 @@ function paint() {
             'toolCaption ' + (lockRatio ? 'active' : ''),
           )
         : '') +
+      (partTargets().length
+        ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
+        : '') +
+      (sel.length === 1 && isCurveShape(o)
+        ? btn('nodes', 'spline', 'Nodes', 'Edit curve nodes', 'toolCaption')
+        : '') +
+      btn('effects', 'blend', '', 'Layer effects') +
+      (sel.length > 1
+        ? btn(
+            'transformSelection',
+            'scaling',
+            'Transform',
+            'Transform together or independently',
+            'toolCaption',
+          )
+        : '') +
       advancedOptions(o) +
       (sel.length === 1 && o.kind === 'chart'
         ? btn(
@@ -343,6 +360,7 @@ function toolbar() {
       .map(([m, i, s]) => btn('mode-' + m, i, '', s, mode === m ? 'active' : ''))
       .join('') +
     sep +
+    btn('pen', 'pen-tool', '', 'Draw and edit a vector curve') +
     btn('brushTool', 'paintbrush', '', 'Draw a brush (B)', mode === 'strand' ? 'active' : '') +
     btn('upload', 'image-plus', '', 'Upload image') +
     btn('guides', 'magnet', '', 'Smart guides (hold Ctrl or ⌘ to bypass)', smart ? 'active' : '') +
@@ -426,17 +444,18 @@ function panelUI() {
           .join('') +
         '</div>'
     if (panel === 'shapes')
-      l.innerHTML = [
-        ['rect', 'square', 'Rectangle'],
-        ['ellipse', 'circle', 'Ellipse'],
-        ['line', 'minus', 'Line'],
-        ['arrow', 'move-up-right', 'Arrow'],
-        ['leader', 'git-commit-horizontal', 'Callout line'],
-        ['membrane', 'waves', 'Lipid bilayer'],
-        ['helix', 'dna', 'DNA double helix'],
-      ]
-        .map(([a, i, n]) => btn('add-' + a, i, n))
-        .join('')
+      l.innerHTML =
+        [
+          ['rect', 'square', 'Rectangle'],
+          ['ellipse', 'circle', 'Ellipse'],
+          ['line', 'minus', 'Line'],
+          ['arrow', 'move-up-right', 'Arrow'],
+          ['leader', 'git-commit-horizontal', 'Callout line'],
+          ['membrane', 'waves', 'Lipid bilayer'],
+          ['helix', 'dna', 'DNA double helix'],
+        ]
+          .map(([a, i, n]) => btn('add-' + a, i, n))
+          .join('') + curveCommands()
     if (panel === 'text')
       l.innerHTML =
         btn(
@@ -749,13 +768,18 @@ stage.onpointerdown = (e) => {
       if (!sel.includes(k) && !d.toggle) selectItem(k, false)
       d.mode = 'move'
       d.copy = e.altKey
+      const clicked = doc.things.find((o) => o.id === k)
       if (
         lastClick?.id === k &&
         Date.now() - lastClick.time < 370 &&
-        sel.length === 1 &&
-        one()?.kind === 'text'
+        (sel.length === 1 || clicked?.group) &&
+        !d.toggle &&
+        (['text', 'path'].includes(clicked?.kind) || hasParts(clicked))
       ) {
-        editText(one())
+        if (sel.length > 1) setSelection([k])
+        if (one().kind === 'text') editText(one())
+        else if (one().kind === 'path') acts.nodes()
+        else acts.parts()
         lastClick = null
         return
       }
@@ -1278,7 +1302,7 @@ const acts = {
   help: () =>
     modal(
       'Working in Cellfolio',
-      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Pattern brush</span><b>B</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
+      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click an icon to edit its parts or a curve to edit its nodes. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Pattern brush</span><b>B</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
     ),
 }
 document.addEventListener('pointerdown', (e) => {
@@ -1365,8 +1389,10 @@ $('#options').onchange = (e) => {
       o.fs = Math.max(6, Math.min(200, +el.value))
       reflowText(o, true)
     } else if (el.id === 'weight') o.weight = Math.max(1, Math.min(30, Number(el.value)))
-    else if (el.id === 'color') o.color = el.value
-    else if (el.id === 'hue') o.hue = +el.value
+    else if (el.id === 'color') {
+      o.color = el.value
+      if (o.gradient) o.gradient.fill = o.color
+    } else if (el.id === 'hue') o.hue = +el.value
     else if (el.id === 'opacity') o.opacity = +el.value / 100
   })
 }

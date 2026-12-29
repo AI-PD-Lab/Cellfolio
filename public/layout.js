@@ -302,6 +302,8 @@ function createEngine(library) {
         d.things.length <= 1500,
       'Invalid figure dimensions or object count',
     )
+    const pathOK = (d) =>
+      typeof d === 'string' && d.length < 1000000 && /^[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/.test(d)
     const ids = new Set()
     const things = d.things.map((o) => {
       requireValue(
@@ -332,12 +334,7 @@ function createEngine(library) {
         a.layerName = o.layerName.trim().slice(0, 100)
       if (o.kind === 'text' && color(o.originalInk)) a.originalInk = o.originalInk
       if (o.kind === 'path') {
-        requireValue(
-          typeof o.d === 'string' &&
-            o.d.length < 1000000 &&
-            /^[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/.test(o.d),
-          'Invalid vector path',
-        )
+        requireValue(pathOK(o.d), 'Invalid vector path')
         requireValue(
           Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every((v) => number(v, -1e8, 1e8)),
           'Invalid path transform',
@@ -538,6 +535,88 @@ function createEngine(library) {
             a.runs = o.runs
           a.fs = number(o.fs, 0.01, 5000) ? o.fs : 24
         } else if (number(o.weight, 0.1, 100)) a.weight = o.weight
+      }
+      const ramp = (v) => {
+        requireValue(
+          ['linear', 'radial'].includes(v.ramp) &&
+            color(v.fill) &&
+            color(v.end) &&
+            number(v.angle ?? 0, -360, 360),
+          'Invalid gradient',
+        )
+        return { ramp: v.ramp, fill: v.fill, end: v.end, angle: v.angle ?? 0 }
+      }
+      if (o.gradient && ['path', 'rect', 'ellipse'].includes(o.kind)) a.gradient = ramp(o.gradient)
+      if (
+        [
+          'multiply',
+          'screen',
+          'overlay',
+          'darken',
+          'lighten',
+          'color-dodge',
+          'color-burn',
+          'hard-light',
+          'soft-light',
+          'difference',
+          'exclusion',
+          'hue',
+          'saturation',
+          'color',
+          'luminosity',
+        ].includes(o.blend)
+      )
+        a.blend = o.blend
+      if (number(o.blur, 0, 100)) a.blur = o.blur
+      if (o.shadow) {
+        const { x, y, blur, opacity, color: ink } = o.shadow
+        requireValue(
+          number(x, -500, 500) &&
+            number(y, -500, 500) &&
+            number(blur, 0, 100) &&
+            number(opacity, 0, 1) &&
+            color(ink),
+          'Invalid layer shadow',
+        )
+        a.shadow = { x, y, blur, opacity, color: ink }
+      }
+      if (o.parts && (a.key || a.trace || a.vector)) {
+        const entries = Object.entries(o.parts)
+        requireValue(entries.length <= 12000, 'Too many icon parts')
+        const parts = {}
+        for (const [key, p] of entries) {
+          requireValue(/^(0|[1-9]\d{0,4})$/.test(key) && p && typeof p === 'object', 'Invalid icon part')
+          const q = {}
+          if (p.d != null) {
+            requireValue(pathOK(p.d), 'Invalid part curve')
+            q.d = p.d
+          }
+          for (const k of ['hidden', 'locked']) if (p[k] === true) q[k] = true
+          if (typeof p.name === 'string' && p.name.trim()) q.name = p.name.trim().slice(0, 70)
+          for (const k of ['stroke', 'fill']) if (p[k] === 'none' || color(p[k])) q[k] = p[k]
+          if (p.ramp) Object.assign(q, ramp(p))
+          if (color(p.tint)) q.tint = p.tint
+          if (number(p.strength, 0, 100)) q.strength = p.strength
+          if (['solid', 'dots', 'dash'].includes(p.dash)) q.dash = p.dash
+          for (const [k, min, max] of [
+            ['weight', 0, 500],
+            ['shade', -100, 200],
+            ['opacity', 0, 1],
+            ['saturation', 0, 300],
+          ])
+            if (number(p[k], min, max)) q[k] = p[k]
+          if (p.matrix) {
+            requireValue(
+              Array.isArray(p.matrix) &&
+                p.matrix.length === 6 &&
+                p.matrix.every((n) => number(n, -1e9, 1e9)),
+              'Invalid part transform',
+            )
+            q.matrix = p.matrix.slice()
+          }
+          if (Object.keys(q).length) parts[key] = q
+        }
+        if (Object.keys(parts).length) a.parts = parts
       }
       return a
     })
