@@ -2657,3 +2657,175 @@
   color: #737a8e;
   cursor: help;
 }
+
+/* Browse and edit channel LUTs without committing a processing step. */
+#lab .il-pal-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  margin: 7px 0;
+}
+#lab .il-pal-btn i,
+#lab .pal-option i {
+  flex: 1;
+  display: block;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #34374518;
+}
+#lab .lab-pop:has(.il-pal) {
+  width: min(895px, 92vw);
+  max-height: calc(95vh - 45px);
+}
+#lab .il-pal {
+  display: grid;
+  grid-template-columns: min(240px, 32%) minmax(0, 1fr);
+  gap: 19px;
+}
+#lab .pal-side {
+  contain: size;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  border-right: 1px solid var(--rule);
+  padding-right: 16px;
+}
+#lab [data-pal-list] {
+  min-height: 0;
+  margin-right: -8px;
+  padding-right: 8px;
+}
+#lab [data-pal-list] h4 {
+  margin: 12px 0 4px;
+  color: var(--subtle);
+  font-size: 11.5px;
+}
+#lab [data-pal-list] h4:first-child {
+  margin-top: 0;
+}
+#lab .pal-option {
+  display: flex;
+  width: 100%;
+  min-height: 31px;
+  padding: 5px 7px;
+  text-align: left;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#lab .pal-option i {
+  flex: 0 0 64px;
+}
+#lab .pal-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 10px;
+}
+#lab .pal-main button {
+  flex-shrink: 0;
+}
+#lab .pal-head h4 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#lab .pal-preview {
+  display: grid;
+  place-items: center;
+  background: #eef0f6;
+  border-radius: 10px;
+  overflow: hidden;
+  height: clamp(142px, 31vh, 365px);
+}
+#lab .pal-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+#lab .pal-track {
+  margin: 6px 10px 0;
+}
+#lab [data-pal-ramp] {
+  width: 100%;
+  height: 31px;
+  border: 1px solid #25253f12;
+  display: block;
+  cursor: crosshair;
+}
+#lab [data-pal-stops] {
+  height: 20px;
+  position: relative;
+  touch-action: none;
+}
+#lab [data-pal-stops] button {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 2px solid white;
+  min-height: 18px;
+  width: 18px;
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #999eaf,
+    0 1px 5px #25253f20;
+  top: -3px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+#lab [data-pal-stops] button.is-active {
+  z-index: 1;
+  box-shadow:
+    0 0 0 2px var(--purple),
+    0 1px 8px #5533c15c;
+}
+#lab .pal-tools select {
+  max-width: 139px;
+}
+#lab .pal-chosen [data-pal-index] {
+  width: 105px;
+}
+#lab .pal-chosen [data-pal-hex] {
+  width: 95px;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#lab .pal-chosen [data-pal-pos] {
+  width: 92px;
+}
+#lab .pal-chosen [data-pal-color] {
+  flex-shrink: 0;
+}
+#lab .pal-chosen,
+#lab .pal-tools {
+  flex-wrap: wrap;
+}
+#lab .pal-chosen {
+  padding: 8px;
+  background: var(--stage);
+  border-radius: 8px;
+}
+#lab .pal-chosen button {
+  padding: 5px;
+}
+@media (max-width: 800px) {
+  #lab .il-pal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #lab .pal-side {
+    contain: none;
+    border-right: none;
+    padding-right: 0;
+    grid-template-rows: auto 100px auto;
+  }
+  #lab .pal-side [data-pal-list] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #lab .pal-side h4 {
+    grid-column: span 2;
+  }
+}

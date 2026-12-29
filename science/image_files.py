@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import display_luts
 import hashlib
 import io
 import math
@@ -448,7 +449,7 @@ def encode_imagej(img, annotations):
             max=float(channels[img.display.c].max),
             Properties={
                 "Cellfolio.display": json.dumps(
-                    [[ch.lut, float(ch.gamma), bool(ch.inverted), bool(ch.visible)] for ch in channels],
+                    [display_luts.pack(ch) for ch in channels],
                     ensure_ascii=True,
                     separators=(",", ":"),
                 )
@@ -471,7 +472,7 @@ def encode_imagej(img, annotations):
 
 def restore_imagej(img, ij, notes):
     import json
-    from lumen.core.luts import get_lut, LUT_NAMES
+    from lumen.core.luts import get_lut, BUILTIN_NAMES
     from regions import tiff_regions
 
     img._cf_regions = tiff_regions(ij, img, notes)
@@ -490,7 +491,7 @@ def restore_imagej(img, ij, notes):
     props = ij.get("Properties", {})
     try:
         extra = props.get("Cellfolio.display", "[]") if isinstance(props, dict) else "[]"
-        settings = json.loads(extra) if isinstance(extra, str) and len(extra) < 24000 else []
+        settings = json.loads(extra) if isinstance(extra, str) and len(extra) <= 1_000_000 else []
         if not isinstance(settings, list):
             settings = []
     except (ValueError, RecursionError):
@@ -511,28 +512,20 @@ def restore_imagej(img, ij, notes):
         table = tables[i]
         # Cellfolio gamma is recorded as a sampled LUT. Trust these optional
         # settings only when the embedded palette still matches exactly.
-        if i < len(settings) and isinstance(settings[i], list) and len(settings[i]) == 4:
-            name, gamma, inverted, visible = settings[i]
-            if (
-                isinstance(name, str)
-                and name in LUT_NAMES
-                and type(gamma) in (float, int)
-                and 0.01 <= gamma <= 100
-                and type(inverted) == type(visible) == bool
-            ):
-                from types import SimpleNamespace
-
-                test = SimpleNamespace(lut=name, gamma=gamma, inverted=inverted)
-                if np.array_equal(table, _imagej_lut(test)):
-                    ch.lut, ch.gamma, ch.inverted, ch.visible = name, gamma, inverted, visible
-                    continue
-        for name in LUT_NAMES:
+        if i < len(settings) and display_luts.recover(settings[i], table, ch):
+            continue
+        for name in BUILTIN_NAMES:
             lut = get_lut(name).T
             if np.array_equal(table, lut) or np.array_equal(table, lut[:, ::-1]):
                 ch.lut = name
                 ch.inverted = not np.array_equal(table, lut)
                 break
         else:
-            notes.append(
-                f"Channel {i + 1} uses a custom ImageJ palette. Choose a matching lookup table in Display."
-            )
+            if isinstance(table, np.ndarray) and table.shape == (3, 256) and table.dtype == np.uint8:
+                ch.lut = display_luts.register(
+                    dict(name=f"ImageJ {i + 1}", colors=display_luts.hex_colors(table.T))
+                )
+                ch.inverted = False
+                ch.gamma = 1.0
+            else:
+                notes.append(f"Channel {i + 1} has an unreadable color map. Select another map in Display.")

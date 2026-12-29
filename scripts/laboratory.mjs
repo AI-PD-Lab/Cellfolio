@@ -110,12 +110,28 @@ const roi = obj(
   },
   ['type'],
 )
+const palette = {
+  ...obj({
+    name: { type: 'string', minLength: 1, maxLength: 72 },
+    colors: { ...list({ type: 'string', pattern: '^#[a-fA-F0-9]{6}$' }, 256), minItems: 2 },
+    positions: { ...list({ type: 'number', minimum: 0, maximum: 1 }, 256), minItems: 2 },
+    mode: { enum: ['rgb', 'linear', 'oklab', 'steps'] },
+    bytes: {
+      type: 'string',
+      maxLength: 90000,
+      description: 'Base64 ImageJ LUT (64 KiB max). Supply instead of colors, positions and mode.',
+    },
+  }),
+  description:
+    'Custom display LUT. Supply colors with optional strictly increasing positions from 0 to 1, or bytes. The default ramp interpolates evenly in sRGB. Use mode steps for the nearest stop. Omit lut.',
+}
 const display = obj({
   mode: { enum: ['composite', 'single', 'grayscale'] },
   channels: list(
     obj({
       name: { type: 'string' },
       lut: { type: 'string' },
+      palette,
       min: { type: 'number' },
       max: { type: 'number' },
       auto: { type: 'boolean' },
@@ -375,6 +391,12 @@ export const laboratoryTools = [
     ['jobs'],
   ),
   def(
+    'image_palette',
+    'Create, inspect, import or export a channel color map. Specify one named LUT or a palette. Returns editable stops, the 256 sampled colors and a Fiji .lut file. Put the palette in recipe.display.channels[i].palette using single or composite display.',
+    { lut: optionalText('Built-in color map name from science_catalog.'), palette },
+    [],
+  ),
+  def(
     'process_image',
     'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for settings. Commands starting with fiji. require a compatible local Fiji installation. Inspect fiji.components and the command’s unavailable reason.',
     {
@@ -393,6 +415,7 @@ export const laboratoryTools = [
           'png',
           'tiff',
           'imagej',
+          'lut',
           'raw',
           'matrix',
           'roi',
@@ -405,7 +428,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],
@@ -613,6 +636,7 @@ export async function scienceCall(service, name, args) {
     }
     return result
   }
+  if (name === 'image_palette') return service.run('image_palette', args)
   if (name === 'read_regions') return service.run('read_regions', args)
   if (name === 'process_image') return service.run('image', args)
   throw Error('Unknown science tool.')

@@ -110,6 +110,26 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     assert.ok(result.history[1].version)
     assert.equal(result.tables[0].rows.length, 2)
   } else assert.equal(native.isError, true)
+  const palette = {
+    name: 'Dawn',
+    colors: ['#000000', '#ff4400', '#ffffff'],
+    mode: 'linear',
+    positions: [0, 0.2, 1],
+  }
+  const ramp = await talk('image_palette', { palette })
+  assert.equal(ramp.isError, undefined, ramp.content[0].text.slice(0, 200))
+  assert.equal(JSON.parse(ramp.content[0].text).table[51], '#ff4400')
+  const lut = ramp.content[1].resource
+  assert.ok(lut.uri.endsWith('.lut'))
+  assert.equal(Buffer.from(lut.blob, 'base64').length, 768)
+  const repainted = await talk('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: { display: { mode: 'single', channels: [{ palette, gamma: 1.75 }] } },
+    export: 'lut',
+    returnPreview: false,
+  })
+  assert.equal(repainted.content[1].resource.blob, lut.blob)
+  assert.deepEqual(JSON.parse(repainted.content[0].text).images[0].display.channels[0].palette, palette)
   const badAdapter = await talk('process_image', {
     sources: [{ sample: 'spots' }],
     recipe: { steps: [{ op: 'fiji.measure', params: { path: 'image.tif' } }] },

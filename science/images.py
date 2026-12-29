@@ -21,6 +21,7 @@ from PIL import Image
 
 from core import clean, finite, integer, require, series
 import sequence
+import display_luts
 from regions import attributes, mask_data, export_regions, record, tiff_annotations
 from image_files import (
     decode,
@@ -151,6 +152,7 @@ def image_catalog():
             canvasTypes=CANVAS,
             commands=commands,
             luts=luts,
+            **display_luts.catalog(),
             formats=FORMATS,
             examples=EXAMPLES,
             scopes=["stack", "channel", "slice", "plane"],
@@ -253,12 +255,17 @@ def configure(session, settings, roi=None):
     chans = display.get("channels", [])
     require(isinstance(chans, list) and len(chans) <= img.nc, "Check the number of channels.")
     for i, c in enumerate(chans):
-        fields(c, {"name", "min", "max", "lut", "visible", "inverted", "gamma", "auto"})
+        fields(c, {"name", "min", "max", "lut", "palette", "visible", "inverted", "gamma", "auto"})
         ch = d.channels[i]
         if "name" in c:
             ch.name = str(c["name"])[:80]
+        if "palette" in c:
+            require("lut" not in c, "Use a color map or a named lookup table, not both.")
+            ch.lut = display_luts.register(c["palette"])
         if "lut" in c:
-            require(c["lut"] in runtime()[2] or c["lut"] == ch.lut, "Select a valid lookup table.")
+            from lumen.core.luts import BUILTIN_NAMES
+
+            require(c["lut"] in BUILTIN_NAMES or c["lut"] == ch.lut, "Select a valid lookup table.")
             ch.lut = c["lut"]
         for k in ("visible", "inverted"):
             if k in c:
@@ -421,7 +428,7 @@ def brief(img):
         "dtype": str(img.dtype),
         "rgb": bool(img.rgb),
         "calibration": img.calibration.to_dict(),
-        "display": img.display.to_dict(),
+        "display": display_luts.snapshot(img.display),
         "overlays": len(img.overlay),
     }
 
@@ -679,6 +686,7 @@ def run_step(session, step, index, ops, output, active_roi):
     return roi
 
 
+@display_luts.scoped
 def image_job(body):
     fields(
         body,
@@ -812,7 +820,7 @@ def image_job(body):
         output["pixels"] = samples
     kind = choice(
         body.get("export", "preview"),
-        ["preview", "png", "tiff", "imagej", "raw", "matrix", "roi", "rois", "regions", *sequence.KINDS],
+        ["preview", "png", "tiff", "imagej", "lut", "raw", "matrix", "roi", "rois", "regions", *sequence.KINDS],
         "export format",
     )
     panels = kind == "png" and recipe.get("presentation") is not None
@@ -846,6 +854,11 @@ def image_job(body):
         output["file"] = export_pixels(img, kind)
         output["notes"].append(
             "TSV contains the active plane. Raw data use little-endian samples ordered by channel, then slice and time."
+        )
+    if kind == "lut":
+        output["file"] = display_luts.export(img)
+        output["notes"].append(
+            "The LUT stores the selected color map. Display limits, inversion and gamma stay in the recipe."
         )
     if kind == "imagej":
         annotations = tiff_annotations(img, active_roi, session.roi_manager.rois)

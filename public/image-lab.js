@@ -1003,6 +1003,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       cal = im.calibration
     const lookup = meta.luts
     const selected = ch.lut
+    const swatch = (v) => colorRamp(v.palette?.colors || meta.swatches[v.lut])
     const sorted = lookup.includes(selected) ? lookup : [selected, ...lookup]
     const max = Math.log1p(Math.max(0, ...(hist.counts || []))) || 1
     const selectChannel =
@@ -1034,7 +1035,7 @@ async function openImageLab({ target = null, files = null } = {}) {
                 '" class="' +
                 (c === j ? 'is-on' : '') +
                 '"><i style="background:' +
-                lutSwatch(im.rgb ? ['Red', 'Green', 'Blue'][j] : v.lut) +
+                (im.rgb ? lutSwatch(['Red', 'Green', 'Blue'][j]) : swatch(v)) +
                 '"></i><span>' +
                 esc(im.rgb ? ['Red', 'Green', 'Blue'][j] : v.name || 'Channel ' + (j + 1)) +
                 '</span></button></div>',
@@ -1099,7 +1100,12 @@ async function openImageLab({ target = null, files = null } = {}) {
       f('channel.gamma', 'Gamma', ch.gamma, 'range', { min: 0.1, max: 4, step: 0.05 }) +
       (im.rgb && d.mode === 'composite'
         ? ''
-        : f('channel.lut', 'Color map', ch.lut, 'select', { choices: sorted })) +
+        : f('channel.lut', 'Color map', ch.lut, 'select', { choices: sorted }) +
+          '<button type="button" class="il-pal-btn border" data-cmd="palette" title="Browse, import or edit the channel color map"><i style="background:' +
+          swatch(ch) +
+          '"></i>' +
+          ico('palette') +
+          'Edit map</button>') +
       f('channel.inverted', 'Invert display', ch.inverted, 'check')
     const channels =
       (im.nc === 1 ? '' : channelList) +
@@ -1867,16 +1873,22 @@ async function openImageLab({ target = null, files = null } = {}) {
       s.position = { ...(s.position || {}), [k]: n }
     })
   }
+  function setChannel(s, updates) {
+    const { c, mode } = stored().display
+    const display = (s.display ||= {})
+    const chan = (display.channels ||= [])
+    while (chan.length <= c) chan.push({})
+    if (updates.auto) for (const key of ['min', 'max']) delete chan[c][key]
+    else if ('min' in updates || 'max' in updates) delete chan[c].auto
+    if (updates.palette || updates.lut) {
+      if (mode === 'grayscale') display.mode = 'single'
+      if (updates.palette) delete chan[c].lut
+      if (updates.lut) delete chan[c].palette
+    }
+    Object.assign(chan[c], updates)
+  }
   function displayChange(updates) {
-    const c = stored().display.c
-    return adjust((s) => {
-      const display = (s.display ||= {})
-      const chan = (display.channels ||= [])
-      while (chan.length <= c) chan.push({})
-      if (updates.auto) for (const key of ['min', 'max']) delete chan[c][key]
-      else if ('min' in updates || 'max' in updates) delete chan[c].auto
-      Object.assign(chan[c], updates)
-    })
+    return adjust((s) => setChannel(s, updates))
   }
   function undo(redo = false) {
     if (trial) return discard()
@@ -2459,6 +2471,7 @@ async function openImageLab({ target = null, files = null } = {}) {
           ['png', recipe.presentation ? 'PNG · panel grid' : 'PNG · current view'],
           ['tiff', 'OME-TIFF · complete image'],
           ['imagej', 'Fiji / ImageJ TIFF · stack and regions'],
+          ['lut', 'Color map · ImageJ LUT for current channel'],
           ['raw', 'Raw pixels and settings · ZIP'],
           ['matrix', 'Pixel values · current plane as TSV'],
           ...regionFormats(),
@@ -2753,6 +2766,21 @@ async function openImageLab({ target = null, files = null } = {}) {
             throw Error(lastMessage || 'Could not open this copy.')
           changed = true
         },
+      })
+    }
+    if (action === 'palette') {
+      if (busy || trial) throw Error('Apply or cancel the current tool before editing the color map.')
+      const display = stored().display
+      return paletteDialog(ui, {
+        meta,
+        channel: display.channels[display.c],
+        original: baseResult.preview,
+        preview: (updates) => {
+          const s = clone(recipe)
+          setChannel(s, updates)
+          return runtimeImage(s, { maxSide: 700, thresholdPreview: false, includeRegions: false })
+        },
+        apply: displayChange,
       })
     }
     if (action === 'imageLayers') {
