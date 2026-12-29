@@ -37,6 +37,7 @@ const ScienceData = (() => {
     deep: ['#152B4A', '#23609D', '#439BC3', '#75C0CA', '#A6D4CF', '#8AA6C0', '#3D5768', '#3B7A77'],
   }
   const shapes = {
+    ...(typeof SpecialPlots !== 'undefined' ? SpecialPlots.shapes : {}),
     link: 2,
     line: 2,
     points: 2,
@@ -380,6 +381,7 @@ const ScienceData = (() => {
         return [r[0], r[1], text(r[2], 48)]
       })
     }
+    if (typeof SpecialPlots !== 'undefined') SpecialPlots.check(out, valid, whole)
     if (series[0].shape === 'heat')
       valid(
         out.categories &&
@@ -422,6 +424,8 @@ const ScienceData = (() => {
       heading: ['dark', 'light', 'plain'],
       pattern: ['solid', 'dash', 'dot'],
       errors: ['caps', 'lines', 'none'],
+      tileShape: ['square', 'soft', 'circle'],
+      spokeGrid: ['polygon', 'round'],
     }))
       if (options.includes(value[name])) out[name] = value[name]
     for (const name of ['title', 'x', 'y', 'subtitle', 'footnote', 'prefix', 'suffix'])
@@ -454,6 +458,8 @@ const ScienceData = (() => {
       'heatValues',
       'showN',
       'colorKey',
+      'clockwise',
+      'scaleLabels',
     ])
       if (typeof value[name] === 'boolean') out[name] = value[name]
     for (const [name, range] of Object.entries({
@@ -467,6 +473,11 @@ const ScienceData = (() => {
       jitter: [0, 0.9],
       swarmWidth: [0.1, 1],
       swarmGap: [0, 5],
+      gridLevels: [2, 16, 1],
+      startAngle: [-360, 360],
+      padAngle: [0, 12],
+      tileGap: [0, 16],
+      innerRadius: [0, 0.9],
       densityWidth: [0.1, 1],
       whiskerWidth: [0.04, 1],
       groupPoint: [0.08, 1.5],

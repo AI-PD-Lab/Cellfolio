@@ -92,3 +92,91 @@ test('Vector-field angles, reversed axes and two-dimensional error bars stay edi
     /linear/,
   )
 })
+
+test('Circular and part charts reject mismatched data and extreme grid sizes', () => {
+  const plot = (shape, points, categories) => ({ categories, series: [series(shape, points)] })
+  assert.throws(() => S.plot(plot('waffle', [[0, 5, 999999999]])), /tile/)
+  assert.throws(() => S.plot(plot('ternary', [[0.5, 0.5, 0.5]], ['A', 'B', 'C'])), /fractions/)
+  assert.throws(() => S.plot(plot('polar', [[0, -2]])), /radii/)
+  assert.throws(
+    () =>
+      S.plot(
+        plot(
+          'rings',
+          [
+            [0, 5],
+            [1, 1],
+          ],
+          ['A'],
+        ),
+      ),
+    /ring/,
+  )
+  assert.throws(
+    () =>
+      S.plot(
+        plot(
+          'roseArea',
+          [
+            [1, 2, -1, 3],
+            [2, 3, 0, 1],
+            [3, 4, 0, 2],
+          ],
+          ['One', 'Two', 'Three'],
+        ),
+      ),
+    /limits/,
+  )
+  assert.throws(
+    () => S.plot({ series: [series('line', [[1, 2]]), series('waffle', [[0, 1, 100]])] }),
+    /matching/,
+  )
+  assert.throws(() => S.style({ gridLevels: 1.75 }), /gridLevels/)
+  assert.throws(() => S.style({ startAngle: 720 }), /startAngle/)
+  assert.throws(() => S.style({ innerRadius: 1 }), /innerRadius/)
+  assert.throws(
+    () =>
+      D.svg(
+        panel(
+          plot('polar', [
+            [0, 2],
+            [90, 4],
+          ]),
+          { yMax: 3 },
+        ),
+      ),
+    /maximum/,
+  )
+})
+test('Specialty charts export to vectors with hidden series, rotated arc labels and typed clipping', () => {
+  const p = {
+    series: [
+      {
+        ...series('rings', [
+          [0, 1],
+          [1, 10],
+        ]),
+        name: 'Set A',
+      },
+      {
+        ...series('rings', [
+          [0, 2],
+          [1, 5],
+        ]),
+        paint: 1,
+      },
+    ],
+    categories: ['<test>', 'A & B'],
+  }
+  const svg = D.svg(panel(p, { values: true, startAngle: 45, clockwise: false, innerRadius: 0.3 }))
+  assert.doesNotMatch(svg, /<test>|<image|NaN|undefined|Infinity/)
+  assert.match(svg, /&lt;test&gt;/)
+  assert.match(svg, /66\.7%/)
+  const one = D.svg(panel(p, { values: true, tones: [{}, { hidden: true }] }))
+  assert.match(one, /100\.0%/)
+  assert.doesNotMatch(one, /66\.7%/)
+  const waffle = { series: [series('waffle', [[0, 1, 4]]), { ...series('waffle', [[1, 1, 5]]), paint: 1 }] }
+  const grid = D.svg(panel(waffle, { tileShape: 'circle', legend: 'none', tones: [{}, { hidden: true }] }))
+  assert.equal(grid.match(/<circle /g).length, 9)
+  assert.throws(() => D.svg(panel(waffle, { tones: [{ hidden: true }, { hidden: true }] })), /visible/)
+})

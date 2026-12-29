@@ -308,7 +308,7 @@ const ScientificDrawing = (() => {
       const t = s.tones?.[id] || {}
       return {
         ...t,
-        color: t.color || colors[id % colors.length],
+        color: t.color || (dark ? mix(colors[id % colors.length], ink, 0.27) : colors[id % colors.length]),
         dot: t.dot ?? s.dot ?? 4.1,
         marker: t.marker || s.symbol || (mono ? ScienceData.markers[id % 6] : 'circle'),
         pattern: t.pattern || s.pattern || 'solid',
@@ -669,8 +669,9 @@ const ScientificDrawing = (() => {
     if (!entries.length) return space
     const width = Math.min(W * 0.36, Math.max(...entries.map((m) => estimate(m.name, sz))) + 45)
     const right = placement === 'right' || placement === 'inside'
-    const columns = right ? 1 : Math.max(1, Math.floor((W - 24) / width))
-    const rowCount = Math.ceil(entries.length / columns)
+    const slots = right ? 1 : Math.max(1, Math.floor((W - 24) / width))
+    const rowCount = Math.ceil(entries.length / slots)
+    const columns = Math.ceil(entries.length / rowCount)
     const rowHeight = Math.min(sz * 1.65, ((bottom - top) * (right ? 0.96 : 0.29)) / rowCount)
     const size = Math.min(sz, rowHeight * 0.8)
     if (size < 7.5) throw Error('Use a side legend, fewer series, or turn the legend off.')
@@ -1489,6 +1490,8 @@ const ScientificDrawing = (() => {
   function render(c) {
     const g = context(c)
     if (c.table) table(c, g)
+    else if (typeof SpecialPlots !== 'undefined' && SpecialPlots.kind(c.plot.series[0].shape))
+      SpecialPlots.draw(c, g, { legend, axis, format, mix, estimate, shade, pathLine, clamp, fmt, xml })
     else if (c.plot.series[0].shape === 'heat') heatmap(c, g)
     else if (['donut', 'pie'].includes(c.plot.series[0].shape)) circular(c, g)
     else cartesian(c, g)

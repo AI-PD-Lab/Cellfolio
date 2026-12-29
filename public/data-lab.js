@@ -439,11 +439,12 @@ function plotAppearance(c) {
     '<div class="dl-strip">' +
     swatches.map((color) => '<i style="background:' + color + '"></i>').join('') +
     '</div>'
+  const special = !t && SpecialPlots.kind(p.series[0].shape)
   const labels =
     check('showTitle', 'Show title', true) +
     txt('title', 'Title', c.title) +
     txt('subtitle', 'Subtitle', '') +
-    (!t && !['pie', 'donut', 'heat'].includes(p.series[0].shape)
+    (!t && !special && !['pie', 'donut', 'heat'].includes(p.series[0].shape)
       ? both(txt('x', 'X title', p.x), txt('y', 'Y title', p.y))
       : '') +
     ctl('footnote', 'Footnote', 'text', '', { maxlength: 240 }) +
@@ -550,16 +551,17 @@ function plotAppearance(c) {
   function lineStyle(i, name) {
     const t = s.tones?.[i] || {}
     const prop = (k, label, type, v, opt = {}) => field('tone.' + i + '.' + k, label, t[k] ?? v, type, opt)
-    const detail = pie
-      ? ''
-      : both(
-          prop('marker', 'Symbol', 'select', s.symbol || 'circle', { choices: ScienceData.markers }),
-          prop('pattern', 'Line', 'select', 'solid', { choices: ['solid', 'dash', 'dot'] }),
-        ) +
-        both(
-          prop('weight', 'Width', 'number', s.weight ?? 2.3, { min: 0.1, max: 10 }),
-          prop('dot', 'Radius', 'number', s.dot ?? 4.1, { min: 0.25, max: 18 }),
-        )
+    const detail =
+      pie || special === 'parts' || p.series[0].shape.startsWith('rose')
+        ? ''
+        : both(
+            prop('marker', 'Symbol', 'select', s.symbol || 'circle', { choices: ScienceData.markers }),
+            prop('pattern', 'Line', 'select', 'solid', { choices: ['solid', 'dash', 'dot'] }),
+          ) +
+          both(
+            prop('weight', 'Width', 'number', s.weight ?? 2.3, { min: 0.1, max: 10 }),
+            prop('dot', 'Radius', 'number', s.dot ?? 4.1, { min: 0.25, max: 18 }),
+          )
     return (
       '<details class="dl-tone" data-fold="tone' +
       i +
@@ -829,6 +831,28 @@ function plotAppearance(c) {
         )
       })
       .join('') + b('addCompare', 'plus', 'Comparison bracket', '', 'lab-link')
+  if (special)
+    return DisplayUI.controls(c, {
+      section,
+      both,
+      help,
+      num,
+      picker,
+      select,
+      check,
+      theme,
+      legend,
+      labels,
+      ratio,
+      appearance,
+      numbers,
+      lines,
+      reset,
+      labelsMode,
+      frame,
+      geometry,
+      txt,
+    })
   if (heat)
     return (
       section(
@@ -924,6 +948,8 @@ function methodThumb(key) {
     z = '#1d9985',
     r = '#e66d48',
     k = '#4f5970'
+  const special = DisplayUI.thumbnail(key, { path, dot, a, r, z, k })
+  if (special) return '<svg class="mini" viewBox="0 0 40 27" aria-hidden="true">' + special + '</svg>'
   const lines = path('M4 3V24H36', '#b6bed0')
   const bars = Array.from(
     { length: 3 },
@@ -1400,23 +1426,29 @@ async function openDataLab({
     ]
     const browseAll = ['favorites', 'recent'].includes(category) || search
     q('#dlModes').innerHTML = toggle('mode:', modes, browseAll ? '' : mode)
-    const sections = [...new Set(details.map((m) => m.section))]
-    const sectionNames = sections.filter(
-      (section) => area(details.find((m) => m.section === section)) === 'stats',
-    )
+    const family = (m) => m.category || m.section
+    const families = [...new Set(details.map(family))]
+    const optionsFor = (zone, title) => {
+      const entries = families
+        .filter((name) => details.some((m) => area(m) === zone && family(m) === name))
+        .map((name) => [name, name + ' (' + details.filter((m) => family(m) === name).length + ')'])
+      return entries.length
+        ? '<optgroup label="' +
+            title +
+            '">' +
+            options(entries, search ? 'search' : category) +
+            '</optgroup>'
+        : ''
+    }
     const results = ScienceData.findTools(details, search)
     const filtered = search
       ? results
       : shelf
           .items(results, category)
-          .filter((m) => browseAll || (area(m) === mode && (category === 'all' || category === m.section)))
+          .filter((m) => browseAll || (area(m) === mode && (category === 'all' || category === family(m))))
     const count = details.filter((m) => area(m) === mode).length
     const base = mode === 'stats' ? 'analyses' : mode === 'prepare' ? 'data tools' : 'graphs'
     const choices = [['all', 'All ' + count + ' ' + base], ...shelf.presets]
-    const categories = sectionNames.map((name) => [
-      name,
-      name + ' (' + details.filter((m) => m.section === name).length + ')',
-    ])
     subset.innerHTML =
       (search
         ? options(
@@ -1430,21 +1462,21 @@ async function openDataLab({
           )
         : '') +
       options(choices, search ? 'search' : category) +
-      '<optgroup label="Analyses">' +
-      options(categories, search ? 'search' : category) +
-      '</optgroup>'
+      optionsFor('plot', 'Graphs') +
+      optionsFor('stats', 'Analyses') +
+      optionsFor('prepare', 'Prepare')
     const grouped = category !== 'recent' && !search
-    const cats = [...new Set(filtered.map((m) => m.section))]
-    if (grouped) filtered.sort((a, b) => cats.indexOf(a.section) - cats.indexOf(b.section))
+    const cats = [...new Set(filtered.map(family))]
+    if (grouped) filtered.sort((a, b) => cats.indexOf(family(a)) - cats.indexOf(family(b)))
     let prior = ''
     list.innerHTML =
       filtered
         .map((m) => {
           const head =
-            grouped && cats.length > 1 && m.section !== prior
-              ? '<div class="lab-group">' + esc(m.section) + '</div>'
+            grouped && cats.length > 1 && family(m) !== prior
+              ? '<div class="lab-group">' + esc(family(m)) + '</div>'
               : ''
-          prior = m.section
+          prior = family(m)
           return (
             head +
             shelf.row(
@@ -2130,7 +2162,7 @@ async function openDataLab({
     if (bind === 'category') {
       if (v === 'search') return
       category = v
-      const pick = details.find((m) => m.section === v)
+      const pick = details.find((m) => (m.category || m.section) === v)
       if (pick) mode = area(pick)
       q('#dlSearch').value = search = ''
       methods()

@@ -31,6 +31,8 @@ def finite(v, name="value", lo=-1e100, hi=1e100):
             raise ValueError
         return x
     except (TypeError, ValueError, OverflowError):
+        if lo == -1e100 and hi == 1e100:
+            raise ValueError(f"Check {name}. Enter a number or select a numeric column.") from None
         raise ValueError(f"Check {name}. Enter a finite number between {lo:g} and {hi:g}.") from None
 
 
