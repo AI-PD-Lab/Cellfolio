@@ -157,7 +157,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     ),
     make(
       'inspect_figure',
-      'Inspect layers, bounds, graph links and worksheets. Select a sheet to page through its rows or specific layer IDs for exact native values. Uploaded bytes are omitted.',
+      'Inspect layers, bounds, graph links and worksheets. Use detail workbook to see the lineage of every calculation and graph. Select a sheet to page through its rows or specific layer IDs for exact native values. Uploaded bytes are omitted.',
       {
         id,
         board,
@@ -251,7 +251,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     tools.push(
       make(
         'edit_worksheet',
-        'Import text or workbook data using file with action import. Create or update a worksheet, paste a block, rename, duplicate, detach, delete unused data or refresh linked values. Returns a new project revision after all dependent analyses succeed.',
+        'Import text or workbook data using file with action import. Create or edit worksheets. Use revise on a calculated sheet to change method, input, index or options. Options replace the old settings when given. Use repeat with an input sheet to copy its entire calculation chain onto another data source, matching by column heading or byPosition. Returns a revision only after all calculations succeed.',
         {
           ...base,
           sheet,
@@ -265,8 +265,15 @@ export function studioService({ engine, science, save, read, manage, summary, ob
             'duplicate',
             'unlink',
             'delete',
+            'revise',
+            'repeat',
             'refresh',
           ),
+          input: text('Source sheet for revise, or new starting data for repeat'),
+          method: text('New calculation for revise. Omit to keep the current method.'),
+          options: settings.options,
+          index,
+          byPosition: bool,
           title: text('Worksheet name.'),
           table: settings.table,
           at: record({ row: index, column: index }),
@@ -504,7 +511,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         ...(offset + limit < t.rows.length ? { nextOffset: offset + limit } : {}),
       }
     }
-    if (a.detail === 'workbook') return info
+    if (a.detail === 'workbook') return { ...info, lineage: W.lineage(doc) }
     const limit = Math.min(a.limit ?? (a.detail === 'objects' ? 40 : 120), 500)
     check(limit > 0, 'Choose a positive page size.')
     const items = a.ids ? a.ids.map((id) => resolve(doc, id)) : doc.things
@@ -639,6 +646,24 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       sheet = newSheet(d, a.table, a.title)
     } else if (action !== 'refresh') {
       check(sheet, 'Select a worksheet to edit.')
+      if (action === 'revise') {
+        const { doc, logs } = await W.revise(
+          d,
+          sheet.id,
+          { sheet: a.input, method: a.method, options: a.options, index: a.index },
+          analyze,
+        )
+        return finish(doc, a, { sheet: sheet.id, updated: logs })
+      }
+      if (action === 'repeat') {
+        const { doc, created } = await W.repeat(d, sheet.id, a.input, analyze, uid, !!a.byPosition)
+        const refreshed = await W.refresh(doc, analyze)
+        return finish(refreshed.doc, a, {
+          sheet: created.at(-1),
+          newSheets: created,
+          updated: refreshed.logs,
+        })
+      }
       if (action === 'duplicate')
         sheet = newSheet(d, sheet, a.title ?? (sheet.name + ' copy').slice(0, 120), {
           example: sheet.example,

@@ -77,7 +77,9 @@ function labWorksheet(ui, source, dirty) {
             (title ? 'th' : 'td') +
             '>' +
             (title ? '<span>' + Worksheets.column(j) + '</span>' : '') +
-            '<input autocomplete="off" spellcheck="false" aria-label="' +
+            '<input ' +
+            (ui.root.classList.contains('wf-edit') || t.imageResult || t.source ? 'readonly ' : '') +
+            'autocomplete="off" spellcheck="false" aria-label="' +
             (title ? 'Heading ' + Worksheets.column(j) : Worksheets.column(j) + (i + 1)) +
             '" ' +
             (title
@@ -1193,6 +1195,7 @@ async function openDataLab({
     icon: 'chart-spline',
     cls: 'dl',
     toolbar:
+      b('workbook', 'folder-tree', 'Workbook', 'Inspect worksheets and edit calculations') +
       b('file', 'folder-open', 'Import', 'Import CSV, TSV, Excel or Prism') +
       b('paste', 'clipboard-paste', 'Paste', 'Paste a table') +
       (DesktopExchange.enabled
@@ -1254,6 +1257,7 @@ async function openDataLab({
     frozen = false,
     loadId = 0,
     publishing = false
+  let workflow = null
   const undo = [],
     redo = [],
     scratch = new Set(),
@@ -1288,15 +1292,15 @@ async function openDataLab({
     actionDisabled('undo', !undo.length)
     actionDisabled('redo', !redo.length)
   }
-  function remember() {
-    const t = source()
-    if (t) undo.push({ sheet: clone(t), columns: colIndices.slice() })
+  function remember(t = source(), step = false) {
+    if (t) undo.push({ sheet: clone(t), columns: colIndices.slice(), step })
     redo.length = 0
     const limit = t && t.headers.length * t.rows.length > 150000 ? 5 : 40
     if (undo.length > limit) undo.splice(0, undo.length - limit)
     historyButtons()
   }
   function edit(fn, headers = false, draw = true) {
+    if (workflow) throw Error('Finish editing the calculation before changing input data.')
     const t = source()
     if (!t) return
     if (t.source || t.imageResult)
@@ -1332,10 +1336,10 @@ async function openDataLab({
     const entry = from.pop(),
       old = sheets.find((t) => t.id === entry.sheet.id)
     if (!old) return
-    to.push({ sheet: clone(old), columns: colIndices.slice() })
-    currentId = old.id
+    to.push({ sheet: clone(old), columns: colIndices.slice(), step: entry.step })
+    if (!entry.step) currentId = old.id
     sheets[sheets.indexOf(old)] = { ...entry.sheet, revision: old.revision + 1 }
-    colIndices = entry.columns
+    if (!entry.step) colIndices = entry.columns
     changed = true
     historyButtons()
     drawSheetBar()
@@ -1535,7 +1539,7 @@ async function openDataLab({
     if (view === 'results' || view === 'data') view = 'split'
     if (innerWidth < 890) ui.root.classList.remove('show-left')
     methods()
-    if (!source() || scratch.has(currentId)) return example()
+    if (!workflow && (!source() || scratch.has(currentId))) return example()
     colIndices = Worksheets.selectColumns(source().headers, m, null, source().rows)
     singleColumnDefaults()
     if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
@@ -1546,6 +1550,16 @@ async function openDataLab({
   function drawSheetBar() {
     const t = source()
     if (!t) return
+    if (workflow) {
+      q('#dlSheetBar').innerHTML =
+        ico('database') + '<span class="lab-tag">Input · ' + esc(t.name) + '</span>' + help('Read only')
+      q('#dlSource').innerHTML =
+        '<select data-bind="sheetSelect" aria-label="Source worksheet">' +
+        options(workflow.choices, t.id) +
+        '</select>'
+      icons()
+      return
+    }
     q('#dlSheetBar').innerHTML =
       ico('sheet') +
       '<input type="text" data-bind="sheetName" value="' +
@@ -1564,6 +1578,7 @@ async function openDataLab({
           )
         : '') +
       '<div class="spacer"></div>' +
+      (t.source ? b('editStep', 'sliders-horizontal', '', 'Edit calculation') : '') +
       b('duplicateSheet', 'copy', '', 'Duplicate worksheet') +
       b('copyData', 'clipboard-copy', '', 'Copy full worksheet') +
       b('deleteSheet', 'trash-2', '', 'Delete worksheet')
@@ -1624,8 +1639,8 @@ async function openDataLab({
       b(
         'useResult',
         'table-properties',
-        'Use as data',
-        'Create a linked worksheet from all result rows',
+        workflow ? 'Preview table' : 'Use as data',
+        workflow ? 'Inspect this calculation' : 'Create a linked worksheet from all result rows',
         'border',
       ) +
       b('placeResult', 'plus', 'Format table', 'Format this table to add to your figure', 'lab-link') +
@@ -1683,6 +1698,168 @@ async function openDataLab({
     input.setRangeText(code, input.selectionStart, input.selectionEnd, 'end')
     input.focus()
     input.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  function workspace() {
+    return { ...doc, sheets }
+  }
+  const calculateStep = (input) => request('analyze', input, ui.events.signal)
+  function workbook() {
+    if (!source() || !meta) return
+    WorkflowUI.open(ui, workspace(), currentId, meta, {
+      open(sheetId) {
+        const t = sheets.find((t) => t.id === sheetId)
+        if (!t) throw Error('Choose a worksheet.')
+        view = 'data'
+        drawViews()
+        if (currentId !== t.id) useSheet(t, { add: false, edit: false })
+        else if (t.source) schedule(0)
+      },
+      revise: startRevision,
+      async repeat(sheetId, other, positional, form) {
+        const stamp = runNumber
+        const batch = await Worksheets.repeat(workspace(), sheetId, other, calculateStep, id, positional)
+        if (!valid() || !ui.root.contains(form)) return
+        if (stamp !== runNumber) throw Error('The worksheet changed. Try again.')
+        scratch.delete(other)
+        sheets = batch.doc.sheets
+        changed = true
+        view = 'data'
+        drawViews()
+        const output = sheets.find((t) => t.id === batch.created.at(-1))
+        useSheet(output, { add: false })
+      },
+    })
+  }
+  function startRevision(sheetId) {
+    const targetSheet = sheets.find((t) => t.id === sheetId)
+    const upstream = targetSheet?.source
+    if (!upstream || !lookup(upstream.method))
+      throw Error('The calculation is unavailable in this version.')
+    const parent = sheets.find((t) => t.id === upstream.sheet)
+    if (!parent) throw Error('The source sheet is unavailable.')
+    const node = Worksheets.lineage(workspace()).find((t) => t.id === sheetId)
+    const choices = sheets
+      .filter((t) => t.id !== sheetId && !node.descendants.includes(t.id) && !scratch.has(t.id))
+      .map((t) => [t.id, t.name])
+    if (!choices.some((o) => o[0] === parent.id)) choices.push([parent.id, parent.name])
+    const original = {
+      currentId,
+      key,
+      settings,
+      colIndices,
+      style,
+      kind,
+      ordinal,
+      tableIndex,
+      tablePage,
+      view,
+      side,
+      mode,
+      category,
+      search,
+      changed,
+    }
+    workflow = { original, sheetId, choices }
+    currentId = parent.id
+    key = upstream.method
+    settings = { ...controlsFor(), ...clone(upstream.options || {}) }
+    colIndices = Worksheets.selectColumns(parent.headers, lookup(), settings.columns, parent.rows)
+    style = {}
+    kind = 'table'
+    tableIndex = ordinal = upstream.index
+    tablePage = 0
+    side = 'setup'
+    view = 'split'
+    mode = area(lookup())
+    category = 'all'
+    search = ''
+    ui.beforeClose = () => finishRevision(false)
+    ui.root.classList.add('wf-edit')
+    ui.root.classList.remove('hide-right')
+    q('#labTitle').textContent = 'Edit calculation'
+    q('#labToolbar').insertAdjacentHTML(
+      'beforeend',
+      '<div class="wf-editing"><strong>' +
+        esc(targetSheet.name) +
+        '</strong>' +
+        b('wfCancel', 'arrow-left', 'Back', 'Return without applying changes') +
+        '</div>',
+    )
+    ui.acceptEl.querySelector('span').textContent = 'Apply calculation'
+    resetWorkflowViews()
+  }
+  function resetWorkflowViews() {
+    loadId++
+    result = null
+    value = null
+    q('#dlSearch').value = search
+    q('#dlInspector').innerHTML = ''
+    q('#dlPreview').innerHTML = ''
+    q('#dlPlotBar').innerHTML = ''
+    drawViews()
+    drawSheetBar()
+    grid.show(true)
+    methods()
+    q('#dlMethods .is-on')?.scrollIntoView({ block: 'nearest' })
+    drawInspector()
+    schedule(0)
+  }
+  function finishRevision(applied) {
+    if (!workflow) return
+    const saved = workflow.original
+    workflow = null
+    ;({
+      currentId,
+      key,
+      settings,
+      colIndices,
+      style,
+      kind,
+      ordinal,
+      tableIndex,
+      tablePage,
+      view,
+      side,
+      mode,
+      category,
+      search,
+      changed,
+    } = saved)
+    if (applied) changed = true
+    ui.beforeClose = null
+    ui.root.classList.remove('wf-edit')
+    q('#labTitle').textContent = 'Data & graphs'
+    q('.wf-editing')?.remove()
+    ui.acceptEl.querySelector('span').textContent = target ? 'Update graph' : 'Add graph'
+    resetWorkflowViews()
+  }
+  async function applyRevision() {
+    if (!workflow || workflow.busy) return
+    if (!result || !value || kind !== 'table' || q('#dlPreview').classList.contains('is-pending'))
+      throw Error('Wait for a valid result table first.')
+    const prior = workflow
+    const stamp = runNumber
+    const before = sheets.find((t) => t.id === prior.sheetId)
+    prior.busy = true
+    ui.wait(true)
+    ui.message('Checking dependent worksheets and graphs…', false, true)
+    try {
+      const updated = await Worksheets.revise(
+        workspace(),
+        prior.sheetId,
+        { sheet: currentId, method: key, options: inputOptions(), index: ordinal },
+        calculateStep,
+      )
+      if (!valid() || workflow !== prior) return
+      if (stamp !== runNumber) throw Error('The calculation changed. Review the result and try again.')
+      remember(before, true)
+      sheets = updated.doc.sheets
+      scratch.delete(currentId)
+      finishRevision(true)
+    } finally {
+      prior.busy = false
+      if (valid() && workflow === prior && stamp === runNumber) ui.wait(!value)
+    }
   }
   function controls() {
     const m = lookup(),
@@ -1936,7 +2113,7 @@ async function openDataLab({
   function drawOutputBar() {
     if (!result) return
     const choices = [
-      ...result.plots.map((v, i) => ['plot:' + i, v.title || 'Graph ' + (i + 1)]),
+      ...(workflow ? [] : result.plots.map((v, i) => ['plot:' + i, v.title || 'Graph ' + (i + 1)])),
       ...result.tables.map((v, i) => ['table:' + i, 'Table · ' + v.name]),
     ]
     q('#dlPlotBar').innerHTML =
@@ -2057,8 +2234,9 @@ async function openDataLab({
         box.setAttribute('aria-label', '3D graph. ' + box.title)
       } else for (const attr of ['title', 'tabindex', 'aria-label']) box.removeAttribute(attr)
 
-      ui.acceptEl.querySelector('span').textContent =
-        (target ? 'Update ' : 'Add ') + (kind === 'table' ? 'table' : 'graph')
+      ui.acceptEl.querySelector('span').textContent = workflow
+        ? 'Apply calculation'
+        : (target ? 'Update ' : 'Add ') + (kind === 'table' ? 'table' : 'graph')
       const linked = Artboards.items(doc).filter((o) => o.chart?.link?.sheet === currentId).length
       let info = frozen
         ? 'Saved result · Style only'
@@ -2116,8 +2294,16 @@ async function openDataLab({
   }
   async function calculate(stamp) {
     if (!ui.alive() || stamp !== runNumber) return
-    const t = source()
+    let t = source()
     try {
+      if (t.source && Worksheets.lineage(workspace()).find((v) => v.id === t.id)?.stale) {
+        const refreshed = await Worksheets.refresh(workspace(), calculateStep, { only: [t.id] })
+        if (!valid() || stamp !== runNumber) return
+        sheets = refreshed.doc.sheets
+        t = source()
+        grid.show(true)
+        drawInspector()
+      }
       const data = Worksheets.contents(t)
       const independent = ['simulate', 'power', 'simulate_counts'].includes(key)
       if (!data.rows.length && independent) data.rows = [data.headers.map(() => null)]
@@ -2129,11 +2315,12 @@ async function openDataLab({
       )
       if (!valid() || stamp !== runNumber) return
       result = answer
-      if (!result.plots.length) kind = 'table'
+      if (workflow && !result.tables.length) throw Error('Choose a method that produces a table.')
+      if (workflow || !result.plots.length) kind = 'table'
       if (!result.tables.length) kind = 'plot'
       if ((kind === 'table' && !result.tables[ordinal]) || (kind === 'plot' && !result.plots[ordinal]))
         ordinal = 0
-      tableIndex = Math.max(0, Math.min(tableIndex, result.tables.length - 1))
+      tableIndex = workflow ? ordinal : Math.max(0, Math.min(tableIndex, result.tables.length - 1))
       tablePage = 0
       preview()
       drawOutputBar()
@@ -2172,6 +2359,7 @@ async function openDataLab({
   function showOutput(k, i) {
     kind = k
     ordinal = i
+    if (workflow) tableIndex = i
     style = Object.fromEntries(
       Object.entries(style).filter(([k]) =>
         ['ink', 'background', 'palette', 'theme', 'font', 'transparent', 'ratio', 'size'].includes(k),
@@ -2417,6 +2605,11 @@ async function openDataLab({
       if (t) useSheet(t, { add: false, edit: false })
     } else if (bind === 'result') {
       tableIndex = +v
+      if (workflow) {
+        ordinal = tableIndex
+        preview()
+        drawOutputBar()
+      }
       tablePage = 0
       drawResults()
     } else if (bind === 'output') {
@@ -2458,6 +2651,7 @@ async function openDataLab({
   }
   ui.keys = (e) => {
     if (!frozen && shelf.keys(e)) return
+    if (workflow) return
     if (
       (e.metaKey || e.ctrlKey) &&
       e.key.toLowerCase() === 'z' &&
@@ -2470,6 +2664,7 @@ async function openDataLab({
   }
   ui.copy = grid.copy
   ui.paste = (e) => {
+    if (workflow) return
     const text = e.clipboardData?.getData('text/plain')
     if (!text) return
     if (e.target.dataset.rc && !/[\n\t]/.test(text)) return
@@ -2481,7 +2676,7 @@ async function openDataLab({
       else importText(text)
     })
   }
-  ui.files = (files) => readData(files[0])
+  ui.files = (files) => !workflow && readData(files[0])
   q('#dlFile').onchange = (e) => {
     const file = e.target.files[0]
     e.target.value = ''
@@ -2495,6 +2690,37 @@ async function openDataLab({
   }
   ui.action = async (cmd) => {
     const [action, arg] = cmd.split(':')
+    if (workflow) {
+      if (action === 'wfCancel') return finishRevision(false)
+      if (action === 'accept') return applyRevision()
+      if (action === 'useResult') return showOutput('table', tableIndex)
+      if (
+        [
+          'undo',
+          'redo',
+          'paste',
+          'saveOnly',
+          'file',
+          'blank',
+          'example',
+          'style',
+          'workbook',
+          'unlink',
+          'editStep',
+          'editData',
+          'prism',
+          'sheetTools',
+          'makeSheet',
+          'addRow',
+          'addCol',
+          'duplicateSheet',
+          'deleteSheet',
+        ].includes(action)
+      )
+        return
+    }
+    if (action === 'workbook') return workbook()
+    if (action === 'editStep') return startRevision(currentId)
     if (action === 'accept' || action === 'saveOnly') return commit(action === 'saveOnly')
     if (action === 'chartLooks' && value) {
       const sources = Artboards.items(doc)

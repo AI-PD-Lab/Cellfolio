@@ -655,3 +655,113 @@ test(
     assert.equal((await read(initial.id)).doc.things.length, 3)
   },
 )
+
+test(
+  'A calculated worksheet can be reconfigured and repeated through MCP without breaking chart links',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const api = memory(sci)
+    let id
+    const run = async (tool, a) => {
+      const result = await api.execute(tool, a)
+      id = result.id
+      return result
+    }
+    const edit = (a) => run('edit_worksheet', a)
+    const analyze = (a) => run('analyze_figure', a)
+    const base = {
+      headers: ['X', 'Y'],
+      rows: [
+        [1, 2],
+        [3, 4],
+        [5, 6],
+      ],
+    }
+    const { sheet: x } = await edit({ action: 'create', table: base, title: 'Before' })
+    const out = [{ kind: 'worksheet' }]
+    const first = await analyze({
+      id,
+      sheet: x,
+      method: 'calculate',
+      options: { worksheetMath: 'Scaled = B * 3', columns: [0, 1] },
+      outputs: out,
+    })
+    const y = first.outputs[0].sheet
+    const next = await analyze({
+      id,
+      sheet: y,
+      method: 'baseline',
+      options: { columns: ['X', 'Scaled'], keepFirst: true },
+      outputs: out,
+    })
+    const z = next.outputs[0].sheet
+    const linked = await analyze({
+      id,
+      sheet: z,
+      method: 'xy',
+      outputs: [{ kind: 'plot', style: { title: 'Measurements' } }],
+    })
+    const inspect = () => api.execute('inspect_figure', { id, detail: 'workbook' })
+    const ref = await inspect()
+    assert.deepEqual(
+      ref.lineage.map((n) => n.path),
+      [[], [x], [x, y]],
+    )
+    assert.equal(ref.lineage[2].displays[0].id, linked.outputs[0].object)
+    const patch = {
+      id,
+      action: 'revise',
+      sheet: y,
+      options: { worksheetMath: 'Scaled = B * 4', columns: [0, 1] },
+    }
+    const change = await edit(patch)
+    assert.deepEqual(
+      change.updated.map((n) => n.type),
+      ['sheet', 'sheet', 'chart'],
+    )
+    const saved = await api.read(id)
+    const chart = saved.doc.things[0].chart
+    assert.deepEqual(chart.plot.series[0].points, [
+      [1, 0],
+      [3, 8],
+      [5, 16],
+    ])
+    assert.equal(chart.style.title, 'Measurements')
+    assert.equal(saved.doc.sheets[2].source.sheet, y)
+    await assert.rejects(edit({ ...patch, input: z }), /ircular/)
+    await assert.rejects(edit({ ...patch, options: { worksheetMath: 'x = 0 * Xx' } }), /column/i)
+    await assert.rejects(edit({ ...patch, options: { worksheetMath: 'Changed name = B * A' } }), /Scaled/)
+    await assert.rejects(edit({ ...patch, sheet: x }), /calculated/)
+    assert.deepEqual(await api.read(id), saved)
+    const input = (
+      await edit({
+        id,
+        action: 'create',
+        title: 'After',
+        table: {
+          headers: ['Y', 'X'],
+          rows: [
+            [20, 10],
+            [30, 40],
+            [50, 60],
+          ],
+        },
+      })
+    ).sheet
+    const replay = await edit({ id, action: 'repeat', sheet: z, input })
+    assert.equal(replay.newSheets.length, 2)
+    const stored = (await api.read(id)).doc
+    assert.deepEqual(stored.sheets.at(-1).rows, [
+      [10, 0],
+      [40, 40],
+      [60, 120],
+    ])
+    assert.deepEqual(stored.sheets.at(-2).source.options.columns, [1, 0])
+    assert.equal(stored.sheets.at(-2).source.sheet, input)
+    assert.equal(stored.things.length, 1)
+    await assert.rejects(edit({ id, action: 'repeat', sheet: z, input: x }), /another/)
+    assert.deepEqual((await api.read(id)).doc, stored)
+  },
+)

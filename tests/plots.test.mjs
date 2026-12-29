@@ -326,3 +326,38 @@ test('The survival risk table tracks ties and time axis settings without clippin
     }),
   )
 })
+
+test('The workbook records source paths and updates only the requested branch during preview', async () => {
+  const root = sheet()
+  const a = W.fromResult(results(3, 'step'), 0, root, {}, 'A')
+  const b = W.fromResult(results(4, 'step'), 0, a, {}, 'B')
+  const c = W.fromResult(results(5, 'step'), 0, root, {}, 'C')
+  root.revision = 2
+  const chart = S.linked(b, results(3, 'graph'), 0, 'plot')
+  const model = scene([diagram(chart)], [a, b, c, root])
+  const chain = W.lineage(model)
+  assert.deepEqual(
+    chain.map((s) => s.id),
+    ['original', 'A', 'B', 'C'],
+  )
+  assert.deepEqual(chain[0].descendants, ['A', 'B', 'C'])
+  assert.ok(chain[2].displays[0].stale)
+  const step = async ({ method, table }) => results(table.rows[0][0] * 2, method)
+  const next = await W.refresh(model, step, { only: ['B'] })
+  assert.deepEqual(
+    next.logs.map((s) => s.id),
+    ['A', 'B'],
+  )
+  assert.equal(next.doc.sheets[1].rows[0][0], 11)
+  assert.equal(b.rows[0][0], 5)
+  assert.deepEqual(
+    W.lineage(next.doc).map((s) => s.stale),
+    [false, false, false, true],
+  )
+  assert.deepEqual(
+    (await W.refresh(next.doc, step)).logs.map((s) => s.id),
+    ['C', 'graph'],
+  )
+  await assert.rejects(W.revise(model, 'A', { sheet: 'B' }, step), /Circular/)
+  assert.throws(() => W.lineage(scene([], [{ ...a, source: { sheet: 'B' } }, b])), /Circular/)
+})

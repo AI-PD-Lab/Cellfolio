@@ -2226,3 +2226,220 @@
   text-align: left;
   padding: 4px 7px;
 }
+
+/* Workbook and the calculation editor */
+#lab .lab-pop:has(#wfWorkspace) {
+  width: min(915px, 100%);
+}
+#lab #wfWorkspace {
+  height: clamp(282px, 61vh, 610px);
+  display: grid;
+  grid-template-columns: minmax(175px, 30%) minmax(0, 1fr);
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  overflow: hidden;
+}
+#lab .wf-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--stage);
+  padding: 12px 8px;
+  min-height: 0;
+}
+#lab .wf-nav .lab-search {
+  margin: 0 4px;
+  background: white;
+}
+#lab #wfList,
+#lab #wfDetail {
+  overflow: auto;
+  min-width: 0;
+}
+#lab #wfDetail {
+  padding: 19px;
+  border-left: 1px solid var(--rule);
+}
+#lab .wf-sheet {
+  width: 100%;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: left;
+  height: auto;
+  padding: 9px 7px;
+  padding-left: calc(10px + var(--level) * 9px);
+  gap: 7px;
+}
+#lab .wf-sheet[aria-current='true'] {
+  color: #563ac2;
+  background: #e6e2fc;
+}
+#lab .wf-sheet:not([aria-current='true']):hover {
+  background: #e8eaf3;
+}
+#lab .wf-sheet span,
+#lab .wf-caption h3,
+#lab .wf-output span,
+#lab .wf-trail button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lab .wf-sheet strong,
+#lab .wf-sheet small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lab .wf-sheet strong {
+  font-weight: 620;
+  font-size: 12px;
+}
+#lab .wf-sheet small,
+#lab .wf-output small {
+  font-size: 11px;
+  color: var(--subtle);
+  margin-top: 3px;
+  font-weight: 470;
+}
+#lab .wf-sheet .lucide-corner-down-right {
+  width: 12px;
+  height: 12px;
+  color: #9298b1;
+}
+#lab .wf-caption,
+#lab .wf-output,
+#lab .wf-subtitle,
+#lab .wf-ordered > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#lab .wf-subtitle {
+  margin: 7px 0 15px;
+  color: var(--subtle);
+  font-size: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+#lab .wf-caption svg,
+#lab .wf-output svg {
+  color: #6448d8;
+}
+#lab .wf-subtitle strong {
+  font-weight: 550;
+}
+#lab .wf-output {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+}
+#lab .wf-output small {
+  margin-left: auto;
+}
+#lab .wf-ordered {
+  padding: 10px 0;
+}
+#lab .wf-ordered > div {
+  padding-bottom: 7px;
+}
+#lab .wf-ordered span {
+  font-size: 11px;
+  border-radius: 50%;
+  color: #533bb5;
+  background: #efedfc;
+  text-align: center;
+  line-height: 22px;
+  min-width: 22px;
+}
+#lab .wf-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin: 10px 0;
+}
+#lab .wf-trail button {
+  max-width: 100%;
+  font-size: 12px;
+}
+#lab #wfDetail pre {
+  font:
+    12px/1.6 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  color: #443774;
+  background: #f4f3fc;
+  padding: 10px 12px;
+}
+#lab .wf-table {
+  max-height: 235px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  margin: 15px 0;
+}
+#lab.wf-edit #labBottom,
+#lab.wf-edit #labToolbar button:not([data-cmd='wfCancel']),
+#lab.wf-edit #labToolbar .lab-divider,
+#lab.wf-edit [data-cmd='side:style'],
+#lab.wf-edit [data-cmd='makeSheet'],
+#lab.wf-edit [data-cmd='style'],
+#lab.wf-edit [data-cmd='placeResult'],
+#lab.wf-edit [data-cmd='file'],
+#lab.wf-edit [data-cmd='example'],
+#lab.wf-edit [data-cmd='paste'] {
+  display: none;
+}
+#lab.wf-edit .wf-editing {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  color: #5c47bc;
+}
+#lab .wf-editing strong {
+  max-width: 32vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lab.wf-edit #dlGridWrap input {
+  background: #f8f9fd;
+}
+#lab.wf-edit #dlSheetBar .lab-tag {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lab.wf-edit .lab-heading h2 {
+  color: #553dcc;
+}
+@media (max-width: 750px) {
+  #lab #wfWorkspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: 145px minmax(0, 1fr);
+  }
+  #lab #wfDetail {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+    padding: 11px;
+  }
+  #lab .wf-nav {
+    padding: 6px;
+    gap: 4px;
+  }
+  #lab .wf-sheet {
+    padding-block: 5px;
+  }
+}
+
+#lab.wf-edit [data-cmd='sheetTools'],
+#lab.wf-edit [data-cmd='addRow'],
+#lab.wf-edit [data-cmd='addCol'] {
+  display: none;
+}
+#lab.wf-edit #dlTabs .lab-switch {
+  display: none;
+}

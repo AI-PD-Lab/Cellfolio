@@ -420,6 +420,7 @@ const LabUI = (() => {
     })
     function attemptClose() {
       if (!query('#labOverlay').hidden) return api.dismiss()
+      if (api.beforeClose) return api.beforeClose()
       if (api.dirty?.())
         return api.overlay(
           'Discard changes?',

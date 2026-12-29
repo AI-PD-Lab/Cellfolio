@@ -250,7 +250,146 @@ const Worksheets = (() => {
   }
   // Resolve upstream transformations before any chart is updated. The caller
   // commits the returned document only after all computations have succeeded.
-  async function refresh(d, calculate, { force = false, skip = [] } = {}) {
+  // A workbook is a forest of one-input calculations with chart leaves.
+  // Never run imported settings just to inspect the lineage.
+  function lineage(d) {
+    const sheets = d.sheets || [],
+      map = new Map(sheets.map((s) => [s.id, s]))
+    const children = new Map(sheets.map((s) => [s.id, []]))
+    for (const entry of sheets) children.get(entry.source?.sheet)?.push(entry.id)
+    const display = new Map(sheets.map((s) => [s.id, []]))
+    for (const layer of Artboards.items(d)) {
+      const link = layer.chart?.link
+      if (link)
+        display
+          .get(link.sheet)
+          ?.push({
+            id: layer.id,
+            kind: layer.chart.table ? 'table' : 'plot',
+            method: link.method,
+            title: layer.layerName || layer.chart.title || link.method,
+            stale: link.revision !== map.get(link.sheet)?.revision,
+          })
+    }
+    const ancestors = new Map(),
+      output = []
+    for (const t of sheets) {
+      let node = t,
+        stale = false,
+        missing = false
+      const path = []
+      while (node?.source) {
+        const ref = node.source
+        check(!path.includes(ref.sheet) && ref.sheet !== t.id, 'Circular worksheet reference.')
+        path.unshift(ref.sheet)
+        node = map.get(ref.sheet)
+        stale ||= node?.revision !== ref.revision
+        if (!node) missing = true
+      }
+      ancestors.set(t.id, { path, stale, missing })
+    }
+    function visit(id) {
+      const t = map.get(id)
+      const { path, stale, missing } = ancestors.get(id)
+      const descendants = sheets.filter((s) => ancestors.get(s.id).path.includes(id)).map((s) => s.id)
+      output.push({
+        id,
+        path,
+        stale,
+        missing,
+        children: children.get(id),
+        descendants,
+        displays: display.get(id).map((v) => ({ ...v, stale: v.stale || stale })),
+        kind: t.source ? 'calculation' : t.imageResult ? 'image' : 'data',
+      })
+      children.get(id).forEach(visit)
+    }
+    sheets.filter((s) => !map.has(s.source?.sheet)).forEach((t) => visit(t.id))
+    return output
+  }
+
+  async function revise(d, id, patch, calculate) {
+    const existing = d.sheets?.find((t) => t.id === id)
+    const prior = existing?.source
+    check(prior, 'Select a calculated worksheet to edit its method.')
+    const method = patch.method ?? prior.method
+    const replace = method !== prior.method
+    const source = ScienceData.binding({
+      method,
+      sheet: patch.sheet ?? prior.sheet,
+      options: patch.options ?? (replace ? {} : prior.options),
+      index: patch.index ?? (replace ? 0 : prior.index),
+    })
+    const sheets = d.sheets.map((t) => (t === existing ? { ...existing, source } : t))
+    return refresh({ ...d, sheets }, calculate, { rebuild: [id] })
+  }
+
+  // Reuse a complete calculation chain on another worksheet. Inputs are
+  // resolved by heading at each step unless the caller chooses positional mapping.
+  async function repeat(d, id, other, calculate, makeId, byPosition = false) {
+    const spec = lineage(d).find((v) => v.id === id)
+    check(spec?.path.length && !spec.missing, 'Choose a calculation with an available source.')
+    const parent = spec.path[0]
+    check(other !== parent, 'Choose another input worksheet.')
+    if (lineage(d).some((s) => s.id === other && s.stale))
+      d = (await refresh(d, calculate, { only: [other] })).doc
+    const items = new Map(d.sheets.map((s) => [s.id, s]))
+    const first = items.get(other)
+    check(first, 'Choose an input worksheet.')
+    const names = new Set(d.sheets.map((s) => s.name))
+    const path = [...spec.path.slice(1), id].map((k) => items.get(k))
+    const used = new Set(items.keys())
+    check(used.size + path.length <= 120, 'This chain would exceed 120 worksheets.')
+    let source = first
+    const created = []
+    const next = []
+    for (const t of path) {
+      const prior = items.get(t.source.sheet)
+      const { method, options, index } = t.source
+      const mapping = options.columns || prior.headers.map((_, i) => i)
+      check(Array.isArray(mapping) && mapping.length, 'Choose valid columns in ' + t.name + '.')
+      const columns = mapping.map((i) => {
+        const position = typeof i === 'string' ? prior.headers.indexOf(i) : i
+        const title = prior.headers[position]
+        const target = byPosition ? position : source.headers.indexOf(title)
+        check(
+          title != null && Number.isInteger(target) && target >= 0 && target < source.headers.length,
+          t.name +
+            ' needs ' +
+            (byPosition ? 'column ' + (Number(position) + 1) : 'a column named “' + (title ?? i) + '”') +
+            ' in ' +
+            source.name +
+            '.',
+        )
+        return target
+      })
+      const config = { ...options, columns }
+      try {
+        const result = await calculate({ method, options: config, table: contents(source) })
+        const key = makeId()
+        check(!used.has(key), 'The new worksheet needs a unique ID.')
+        used.add(key)
+        const generated = fromResult(result, index, source, config, key)
+        const suffix = ' · ' + first.name.slice(0, 55)
+        const base = t.name.slice(0, 120 - suffix.length) + suffix
+        let attempt = base,
+          n = 1
+        while (names.has(attempt)) {
+          const end = ' ' + ++n
+          attempt = base.slice(0, 120 - end.length) + end
+        }
+        names.add(attempt)
+        generated.name = attempt
+        next.push(generated)
+        created.push(key)
+        source = generated
+      } catch (error) {
+        throw Error(t.name + ' · ' + error.message)
+      }
+    }
+    return { doc: { ...d, sheets: ScienceData.sheets([...d.sheets, ...next]) }, created }
+  }
+  async function refresh(d, calculate, { force = false, skip = [], rebuild = [], only = null } = {}) {
     const sheets = ScienceData.sheets(d.sheets || [])
     const cache = new Map(),
       index = new Map(sheets.map((s) => [s.id, s]))
@@ -278,17 +417,20 @@ const Worksheets = (() => {
       const parent = index.get(t.source.sheet)
       check(parent, 'A source sheet for ' + t.name + ' is missing.')
       await update(parent)
-      if (!force && parent.revision === t.source.revision) return
+      if (!force && !rebuild.includes(t.id) && parent.revision === t.source.revision) return
       try {
         const [sheet, result] = await run(t.source)
         const generated = fromResult(result, t.source.index, sheet, t.source.options, t.id)
+        if (!generated.example) delete t.example
         Object.assign(t, { ...generated, name: t.name, revision: t.revision + 1 })
         logs.push({ type: 'sheet', id: t.id })
       } catch (error) {
         throw Error(t.name + ' · ' + error.message)
       }
     }
-    for (const t of sheets) await update(t)
+    for (const t of sheets) if (!only || only.includes(t.id)) await update(t)
+    const checked = logs.length ? ScienceData.sheets(sheets) : sheets
+    if (only) return { doc: { ...d, sheets: checked }, logs }
     const things = []
     for (const o of Artboards.items(d)) {
       const link = o.chart?.link
@@ -314,7 +456,7 @@ const Worksheets = (() => {
         throw Error((o.chart.title || 'Linked graph') + ' · ' + error.message)
       }
     }
-    return { doc: { ...Artboards.replaceItems(d, things), sheets }, logs }
+    return { doc: { ...Artboards.replaceItems(d, things), sheets: checked }, logs }
   }
   return {
     imageLink,
@@ -331,6 +473,9 @@ const Worksheets = (() => {
     asSheet,
     fromResult,
     selectColumns,
+    lineage,
+    revise,
+    repeat,
     refresh,
   }
 })()

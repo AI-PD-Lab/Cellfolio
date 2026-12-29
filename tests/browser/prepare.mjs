@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import path from 'node:path'
 import { inStudio } from './harness.mjs'
-await inStudio(async ({ page: p, run, click, wait, temp }) => {
+await inStudio(async ({ page: p, run, click, wait }) => {
   const hold = () =>
     wait(
       '$("#dlPreview svg")&&!$("#lab .lab-accept").disabled && !$("#dlPreview").classList.contains("is-pending")',
@@ -54,4 +53,61 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   assert.equal(await run('doc.sheets.at(-1).source.method'), 'calculate')
   assert.equal(await run('doc.sheets.at(-1).rows[2][4]'), 70)
   assert.equal(await run('doc.things.at(-1).chart.link.method'), 'xy')
+
+  await run("openDataLab({target:doc.things.at(-1),view:'graph'})")
+  await hold()
+  await step('workbook')
+  await wait('$("#wfDetail pre")')
+
+  await step('wfRevise')
+  await hold()
+  assert.equal(await run('$("#lab").classList.contains("wf-edit")'), true)
+  assert.equal(await expr.inputValue(), 'Response = B - A\nScaled = col("Response") * 10')
+  await expr.fill('Response = B - A\nScaled = col("Response") * 100')
+  await expr.press('Tab')
+  await hold()
+
+  await step('accept')
+  await wait('!$("#lab").classList.contains("wf-edit")')
+  await hold()
+  await step('view:data')
+  const cell = p.locator('[data-rc="0,4"]')
+  assert.equal(await cell.inputValue(), '400')
+  assert.ok(await cell.evaluate((el) => el.readOnly))
+  await step('undo')
+  await hold()
+  assert.equal(await cell.inputValue(), '40')
+  await step('redo')
+  await hold()
+  assert.equal(await cell.inputValue(), '400')
+  await step('editStep')
+  await hold()
+  await expr.fill('Foo = 100000 * B')
+  await expr.press('Tab')
+  await hold()
+  await step('wfCancel')
+  await hold()
+  assert.equal(await cell.inputValue(), '400')
+  await step('view:graph')
+  await accept()
+  assert.equal(await run('doc.sheets.at(-1).rows[2][4]'), 700)
+  assert.equal(await run('doc.things.at(-1).chart.plot.series[0].points.some(p=>p[1]===700)'), true)
+  await run("openDataLab({target:doc.things.at(-1),view:'data'})")
+  await hold()
+  await step('duplicateSheet')
+  await hold()
+  await step('workbook')
+  await click('#wfList [data-wf]:nth-child(2)')
+  await step('wfRepeat')
+
+  await click('#labOverlay button[type=submit]')
+  await wait('$("#labOverlay").hidden || !!$("#labOverlay .lab-error").textContent')
+  assert.ok(await run('$("#labOverlay").hidden'))
+  await hold()
+  await step('saveOnly')
+  await wait('!$("#lab").open')
+  assert.equal(await run('doc.sheets.at(-1).source.sheet===doc.sheets.at(-2).id'), true)
+  assert.equal(await run('doc.sheets.at(-1).rows[2][4]'), 700)
+  assert.equal(await run('doc.things.at(-1).chart.link.sheet===doc.sheets[1].id'), true)
+  console.log('✓ Reopen a calculation, edit and replay on another sheet')
 })
