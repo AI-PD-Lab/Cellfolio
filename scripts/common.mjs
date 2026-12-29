@@ -20,6 +20,7 @@ export const extensions = [
   'public/matrix-plots.js',
   'public/flow-plots.js',
   'public/chart-layers.js',
+  'public/spatial-plots.js',
   'public/science-data.js',
   'public/plot.js',
   'public/artboards.js',

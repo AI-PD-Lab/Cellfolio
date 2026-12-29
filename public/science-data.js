@@ -425,9 +425,10 @@ const ScienceData = (() => {
     errors: ['caps', 'lines', 'none'],
     tileShape: ['square', 'soft', 'circle'],
     spokeGrid: ['polygon', 'round'],
+    spaceColor: ['value', 'series'],
     flowColor: ['source', 'target', 'neutral', 'mix'],
   }
-  const styleText = ['title', 'x', 'y', 'subtitle', 'footnote', 'prefix', 'suffix']
+  const styleText = ['title', 'x', 'y', 'z', 'subtitle', 'footnote', 'prefix', 'suffix']
   const styleColors = ['ink', 'background', 'lineColor', 'accent', 'low', 'high', 'middle']
   const styleBools = [
     'values',
@@ -469,8 +470,18 @@ const ScienceData = (() => {
     'setTotals',
     'arrows',
     'profilePoints',
+    'dropLines',
+    'meshEdges',
+    'spaceWalls',
+    'fieldPoints',
+    'hideZ',
   ]
   const styleRanges = {
+    azimuth: [-360, 360],
+    elevation: [5, 85],
+    height3d: [0.15, 3],
+    meshWeight: [0.1, 6],
+    binGap: [0, 8],
     nodeGap: [0, 80],
     nodeWidth: [1, 60],
     nodeRadius: [1, 55],
@@ -690,6 +701,14 @@ const ScienceData = (() => {
       'padAngle',
       'gridLevels',
       'spokeGrid',
+      'azimuth',
+      'elevation',
+      'spaceColor',
+      'spaceWalls',
+      'height3d',
+      'meshEdges',
+      'meshWeight',
+      'binGap',
       'nodeWidth',
       'nodeRadius',
       'nodeGap',

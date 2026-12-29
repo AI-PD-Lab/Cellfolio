@@ -445,7 +445,7 @@ function plotAppearance(c) {
     txt('title', 'Title', c.title) +
     txt('subtitle', 'Subtitle', '') +
     (!t &&
-    (!special || p.series[0].shape === 'dotGrid') &&
+    (!special || ['orthographic', 'field'].includes(special) || p.series[0].shape === 'dotGrid') &&
     !['pie', 'donut', 'heat'].includes(p.series[0].shape)
       ? both(txt('x', 'X title', p.x), txt('y', 'Y title', p.y))
       : '') +
@@ -1868,6 +1868,19 @@ async function openDataLab({
       )
     icons()
   }
+  DisplayUI.rotation(
+    q('#dlPreview'),
+    () => value,
+    (v) => {
+      Object.assign(style, v)
+      changed = true
+      preview()
+      for (const [key, n] of Object.entries(v)) {
+        const field = q('[data-bind="style.' + key + '"]')
+        if (field) field.value = String(n)
+      }
+    },
+  )
   function preview(focusStyle = false) {
     if (!ui.alive()) return
     try {
@@ -1876,7 +1889,16 @@ async function openDataLab({
         if (!result) return
         value = ScienceData.linked(source(), result, ordinal, kind, inputOptions(), style)
       }
-      q('#dlPreview').innerHTML = ScientificDrawing.svg(value)
+      const box = q('#dlPreview')
+      box.innerHTML = ScientificDrawing.svg(value)
+      const rotate = SpecialPlots.kind(value.plot?.series[0]?.shape) === 'orthographic'
+      box.classList.toggle('dl-3d', rotate)
+      if (rotate) {
+        box.tabIndex = 0
+        box.title = 'Drag or use the arrow keys to rotate. Double-click or press Home to reset.'
+        box.setAttribute('aria-label', '3D graph. ' + box.title)
+      } else for (const attr of ['title', 'tabindex', 'aria-label']) box.removeAttribute(attr)
+
       ui.acceptEl.querySelector('span').textContent =
         (target ? 'Update ' : 'Add ') + (kind === 'table' ? 'table' : 'graph')
       const linked = Artboards.items(doc).filter((o) => o.chart?.link?.sheet === currentId).length
@@ -1892,11 +1914,13 @@ async function openDataLab({
         if (t.rows.length > (style.rowCount || 10) || t.headers.length > (style.colCount || 6))
           info = 'Table preview shows a subset. Choose rows and columns in Style.'
       }
+      if (rotate) info += ' · Drag to rotate'
       ui.message(info)
       ui.wait(false)
     } catch (error) {
       value = null
       ui.wait(true)
+      q('#dlPreview').classList.remove('dl-3d')
       q('#dlPreview').innerHTML =
         '<div class="lab-placeholder">' +
         ico('triangle-alert') +

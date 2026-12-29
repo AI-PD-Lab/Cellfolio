@@ -2138,3 +2138,16 @@
 .graph-release strong {
   overflow-wrap: anywhere;
 }
+
+#lab #dlPreview.dl-3d {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+#lab #dlPreview.dl-3d:focus-visible {
+  outline: 2px solid #6c51e7;
+  outline-offset: -2px;
+}
+#lab #dlPreview.dl-3d.dl-turn {
+  cursor: grabbing;
+}

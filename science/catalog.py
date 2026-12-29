@@ -7,6 +7,7 @@ import charts
 import displays
 import multiview
 import flows
+import spatial_views
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -286,6 +287,7 @@ charts.register(CONTROLS, ALIASES, select, number, check, vector)
 displays.register(CONTROLS, ALIASES, select, number, check, vector)
 multiview.register(CONTROLS, ALIASES, select, number, check, vector)
 flows.register(CONTROLS, ALIASES, select, number, check, vector)
+spatial_views.register(CONTROLS, ALIASES, select, number, check, vector)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
@@ -297,6 +299,7 @@ GALLERY = {
     "Circular profiles": "radar polar rose polar_area radial_bars",
     "Matrices and maps": "heatmap volcano cluster_map distance_map dot_matrix correlogram scatter_matrix",
     "Flows and sets": "sankey alluvial chord network_map arc_graph venn upset mosaic",
+    "Spatial and density": "scatter3d trajectory3d surface3d bars3d vectors3d ridges3d contours density_contours hexbin bins2d",
 }
 for category, names in GALLERY.items():
     for key in names.split():
@@ -356,6 +359,7 @@ def sample(name):
         or displays.sample(name, rng)
         or multiview.sample(name, rng)
         or flows.sample(name, rng)
+        or spatial_views.sample(name, rng)
     )
     if custom:
         h, rows = custom

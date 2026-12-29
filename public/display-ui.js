@@ -345,7 +345,258 @@ const DisplayUI = (() => {
       reset
     )
   }
+  function spatial(c, tools) {
+    const {
+      section,
+      both,
+      help,
+      num,
+      picker,
+      select,
+      check,
+      theme,
+      legend,
+      labels,
+      ratio,
+      appearance,
+      numbers,
+      lines,
+      reset,
+      txt,
+    } = tools
+    const p = c.plot,
+      s = c.style || {},
+      t = p.series[0].shape
+    const field = SpecialPlots.kind(t) === 'field',
+      contour = t === 'contourBands',
+      mesh = t === 'meshXYZ',
+      bars = t === 'columnXYZ'
+    const ridges = t === 'ridgeXYZ',
+      arrow = t === 'arrowXYZ',
+      path = t === 'trackXYZ',
+      scatter = t === 'pointXYZ',
+      track = path || scatter
+    const valueColor = field || s.spaceColor === 'value' || (!s.spaceColor && (mesh || bars || arrow))
+    let setup = theme + ratio,
+      extra = ''
+    const point = (size) =>
+      both(
+        select('symbol', 'Symbol', ScienceData.markers, 'circle'),
+        num('dot', 'Radius', size, 0.25, 18, 0.25),
+      ) + check('hollow', 'Open markers')
+    const line = both(
+      num('weight', 'Width', 2.3, 0.1, 10, 0.1),
+      select('pattern', 'Line', ['solid', 'dash', 'dot'], 'solid'),
+    )
+    if (!field) {
+      setup =
+        both(
+          num('azimuth', 'Azimuth (°)', 34, -360, 360, 1),
+          num('elevation', 'Elevation (°)', 28, 5, 85, 1),
+        ) +
+        num('height3d', 'Relative height', 0.76, 0.15, 3, 0.01) +
+        check('spaceWalls', 'Back planes', true) +
+        help('Drag the graph to rotate it. Double-click to reset the view.') +
+        setup +
+        select(
+          'spaceColor',
+          'Color by',
+          [
+            ['value', arrow ? 'Magnitude' : ridges ? 'Trace maximum' : 'Height'],
+            ['series', bars ? 'X category' : mesh || arrow ? 'Single color' : 'Series'],
+          ],
+          mesh || bars || arrow ? 'value' : 'series',
+        )
+      if (track && !valueColor) setup += legend
+      if (mesh || bars || ridges) {
+        extra += select(
+          'fill',
+          'Fill',
+          [
+            ['solid', 'Solid'],
+            ...(ridges ? [['tint', 'Pastel']] : []),
+            ['outline', ridges ? 'Line only' : 'Wireframe'],
+          ],
+          ridges ? 'tint' : 'solid',
+        )
+        if (mesh) extra += check('meshEdges', 'Show mesh edges', true)
+        if (mesh || bars) extra += num('meshWeight', 'Edge width', mesh ? 0.55 : 0.62, 0.1, 6, 0.05)
+        if (bars)
+          extra += num('barWidth', 'Column width', 0.72, 0.1, 1, 0.01) + check('values', 'Label heights')
+        if (ridges) extra += line
+      }
+      if (arrow)
+        extra += both(
+          num('weight', 'Line width', 2.3, 0.1, 10, 0.1),
+          num('dot', 'Head size', 4.1, 0.25, 18, 0.25),
+        )
+      if (path) extra += line + check('profilePoints', 'Show points')
+      if (track) {
+        if (!path || s.profilePoints) extra += point(4.1)
+        if (p.series.some((a) => a.labels?.length)) extra += check('labels', 'Point names')
+        extra += check('dropLines', 'Project to floor')
+      }
+    } else if (contour) {
+      extra =
+        select(
+          'fill',
+          'Bands',
+          [
+            ['solid', 'Solid'],
+            ['outline', 'Lines only'],
+          ],
+          'solid',
+        ) +
+        check('meshEdges', 'Show isolines', true) +
+        both(
+          num('weight', 'Width', 1.1, 0.1, 10, 0.1),
+          select('pattern', 'Line', ['solid', 'dash', 'dot'], 'solid'),
+        )
+      if (p.series.some((a) => a.shape === 'fieldSites'))
+        extra +=
+          check('fieldPoints', 'Show sampled locations') +
+          (s.fieldPoints ? point(2) + picker('accent', 'Points', '#202d46') : '')
+    } else extra = num('binGap', 'Gap between bins', 0.45, 0, 8, 0.05) + check('values', 'Show values')
+    const controls =
+      select(
+        'grid',
+        'Grid',
+        [
+          ['none', 'Off'],
+          ['major', 'Major'],
+          ['dotted', 'Dotted'],
+        ],
+        field ? 'none' : 'major',
+      ) +
+      select(
+        'frame',
+        'Axes',
+        field
+          ? [
+              ['left', 'Bottom and left'],
+              ['box', 'Box'],
+              ['none', 'No lines'],
+            ]
+          : [
+              ['left', 'Show lines'],
+              ['none', 'No lines'],
+            ],
+        'left',
+      ) +
+      (field
+        ? check('equal', 'Equal axis units') +
+          both(check('invertX', 'Reverse X'), check('invertY', 'Reverse Y'))
+        : '') +
+      both(check('hideX', 'Hide X'), check('hideY', 'Hide Y')) +
+      (!field ? check('hideZ', 'Hide Z') : '') +
+      num('axisWidth', 'Axis width', 1.55, 0.1, 7, 0.05) +
+      picker('lineColor', 'Axis color', '#202d46')
+    return (
+      section(field ? 'Graph' : '3D view', setup, true) +
+      section(field ? (contour ? 'Contours' : 'Bins') : 'Marks', extra, true) +
+      (valueColor ? section('Color scale', spectrum(tools, 'viridis')) : '') +
+      (!field && !bars && !valueColor ? section('Series', lines) : '') +
+      section('Axes', controls) +
+      section(
+        'Titles and text',
+        labels +
+          txt(
+            'z',
+            field ? 'Scale title' : 'Z title',
+            field || mesh || bars ? p.series[0].name : p.rowLabels?.[0] || 'Z',
+          ),
+      ) +
+      section('Numbers', numbers) +
+      section('Page', appearance) +
+      reset
+    )
+  }
+  function rotation(el, get, commit) {
+    let drag = null,
+      request = 0,
+      next = null
+    const active = () => el.classList.contains('dl-3d') && get()
+    const preview = () => {
+      request = 0
+      const value = active()
+      if (!value || !next) return
+      try {
+        el.innerHTML = ScientificDrawing.svg({ ...value, style: { ...value.style, ...next } })
+      } catch {}
+    }
+    const turn = (a, b) => ({
+      azimuth: Math.round(((((a + 5400 + 180) % 360) + 360) % 360) - 180),
+      elevation: Math.max(5, Math.min(85, Math.round(b))),
+    })
+    const clear = () => {
+      if (request) cancelAnimationFrame(request)
+      request = 0
+      drag = null
+      next = null
+      el.classList.remove('dl-turn')
+    }
+    el.addEventListener('pointerdown', (e) => {
+      const v = active()
+      if (!v || e.button !== 0 || drag || !e.isPrimary) return
+      e.preventDefault()
+      el.focus({ preventScroll: true })
+      drag = {
+        x: e.clientX,
+        y: e.clientY,
+        a: v.style.azimuth ?? 34,
+        b: v.style.elevation ?? 28,
+        id: e.pointerId,
+      }
+      el.setPointerCapture(e.pointerId)
+      el.classList.add('dl-turn')
+    })
+    el.addEventListener('pointermove', (e) => {
+      if (!drag || drag.id !== e.pointerId) return
+      const dx = e.clientX - drag.x,
+        dy = e.clientY - drag.y
+      if (!next && Math.hypot(dx, dy) < 3) return
+      next = turn(drag.a + dx * 0.5, drag.b - dy * 0.3)
+      if (!request) request = requestAnimationFrame(preview)
+    })
+    el.addEventListener('pointerup', (e) => {
+      if (!drag || drag.id !== e.pointerId) return
+      const change = next
+      clear()
+      if (change && active()) commit(change)
+    })
+    el.addEventListener('lostpointercapture', () => {
+      if (!drag) return
+      clear()
+      if (active()) el.innerHTML = ScientificDrawing.svg(get())
+    })
+    el.addEventListener('dblclick', () => {
+      if (active()) commit(turn(34, 28))
+    })
+    el.addEventListener('keydown', (e) => {
+      const v = active()
+      if (!v || e.metaKey || e.ctrlKey || e.altKey || drag) return
+      const delta = e.shiftKey ? 15 : 3
+      const step = {
+        ArrowUp: [0, delta],
+        ArrowDown: [0, -delta],
+        ArrowLeft: [-delta, 0],
+        ArrowRight: [delta, 0],
+        Home: [0, 0],
+      }[e.key]
+      if (step) {
+        e.stopPropagation()
+        e.preventDefault()
+        commit(
+          e.key === 'Home'
+            ? turn(34, 28)
+            : turn((v.style.azimuth ?? 34) + step[0], (v.style.elevation ?? 28) + step[1]),
+        )
+      }
+    })
+  }
   function controls(c, tools) {
+    if (['orthographic', 'field'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
+      return spatial(c, tools)
     if (['flows', 'sets', 'mosaic'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
       return flow(c, tools)
     if (['matrix', 'pairs', 'profiles'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
@@ -489,6 +740,65 @@ const DisplayUI = (() => {
   }
   function thumbnail(key, { path, dot, a, r, z, k }) {
     const id = key.id
+    if (['scatter3d', 'trajectory3d', 'ridges3d', 'surface3d', 'bars3d', 'vectors3d'].includes(id)) {
+      const plane = path('M6 4V18L23 24L35 16M6 18L18 10L35 16V4M18 10V2', k, 'none', 1)
+      if (id === 'scatter3d')
+        return (
+          plane +
+          [
+            [12, 14],
+            [18, 10],
+            [22, 13],
+            [25, 8],
+            [28, 11],
+            [30, 5],
+          ]
+            .map(([x, y], i) => dot(x, y, i < 3 ? a : z))
+            .join('')
+        )
+      if (id === 'trajectory3d')
+        return plane + path('M9 16Q21 23 30 14C31 7 11 8 11 12C13 15 31 12 30 6Q24 1 11 6', r)
+      if (id === 'vectors3d')
+        return (
+          plane + [9, 17, 25].map((x) => path('M' + x + ' 16l6-9m-4 1l4-1l1 4', a, 'none', 1.6)).join('')
+        )
+      if (id === 'bars3d') return plane + path('M14 15V7M21 19V9M29 15V4', z, 'none', 5)
+      if (id === 'ridges3d')
+        return (
+          plane +
+          [0, 1, 2]
+            .map((j) =>
+              path('M' + (16 - 4 * j) + ' ' + (10 + 3 * j) + 'q3 0 6-7t10 12', [a, z, r][j], 'none', 1.6),
+            )
+            .join('')
+        )
+      return (
+        plane +
+        path('M7 16Q14 15 20 5T34 15L23 22Z', a, '#9AD4DE', 1) +
+        path('M12 17Q18 14 22 7T31 17M16 19Q20 11 24 11L27 19', a, 'none', 1)
+      )
+    }
+    if (['hexbin', 'bins2d'].includes(id))
+      return [
+        [10, 18],
+        [15, 11],
+        [20, 18],
+        [20, 5],
+        [25, 11],
+        [30, 5],
+      ]
+        .map(([x, y], i) =>
+          id === 'bins2d'
+            ? path('M' + (x - 3) + ' ' + (y - 3) + 'h6v6h-6Z', 'none', [a, z, k][i % 3], 0)
+            : path('M' + x + ' ' + (y - 4) + 'l4 2v4l-4 2l-4-2v-4Z', 'none', [a, z, k][i % 3], 0),
+        )
+        .join('')
+    if (['contours', 'density_contours'].includes(id))
+      return (
+        path('M7 13C9 4 25 0 31 5C42 17 4 35 7 13Z', z, '#9AD4DE', 1) +
+        path('M12 16Q14 5 26 6Q34 10 20 18Q10 22 12 16Z', a, '#FFFFFF', 1) +
+        dot(20, 12, r, 3)
+      )
     if (id === 'venn')
       return (
         dot(15, 9, '#abc8f1', 7) +
@@ -633,5 +943,5 @@ const DisplayUI = (() => {
       )
     return ''
   }
-  return { controls, thumbnail, spectrum }
+  return { rotation, controls, thumbnail, spectrum }
 })()
