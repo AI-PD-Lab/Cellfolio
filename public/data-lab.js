@@ -845,6 +845,30 @@ function plotAppearance(c) {
         (!pie ? check('labels', 'Show point labels', true) : ''),
       true,
     ) +
+    (p.risk?.length
+      ? section(
+          'Risk table',
+          select(
+            'riskMode',
+            'Display',
+            [
+              ['none', 'Hidden'],
+              ['risk', 'Number at risk'],
+              ['events', 'Cumulative events'],
+              ['censored', 'Cumulative censorings'],
+              ['full', 'Risk / events / censored'],
+            ],
+            p.risk.length <= 6 ? 'risk' : 'none',
+          ) +
+            num('riskSize', 'Table font size', 12.6, 7, 24, 0.1) +
+            help(
+              s.horizontal
+                ? 'Switch to a horizontal time axis to show the table.'
+                : 'Counts align to time ticks. Risk is measured just before each time, events and censorings through that time.',
+            ),
+          true,
+        )
+      : '') +
     liveTests() +
     section('Series', lines) +
     section('Titles and text', labels) +
@@ -1424,6 +1448,7 @@ async function openDataLab({
     if (!m || !t) return ''
     const rules = {
       adjust: () =>
+        (!m.controls.includes('pairSurvival') || settings.pairSurvival) &&
         settings.contrastSet !== 'none' &&
         (!m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc)),
       family: () => settings.contrastSet !== 'none',

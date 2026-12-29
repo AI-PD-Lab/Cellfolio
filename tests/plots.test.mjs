@@ -260,3 +260,69 @@ test('Linked statistical brackets use the current adjusted probability, includin
   assert.throws(() => make(-2))
   assert.throws(() => S.style({ testPairs: ['<script>'] }))
 })
+
+test('The survival risk table tracks ties and time axis settings without clipping counts', () => {
+  const row = {
+    name: 'Trial group',
+    points: [
+      [1, 4, 1, 0],
+      [2, 3, 1, 1],
+      [4, 1, 1, 0],
+    ],
+  }
+  const plot = S.plot({
+    title: 'Survival',
+    x: 'Time',
+    y: 'Probability',
+    series: [
+      {
+        name: 'Trial',
+        shape: 'step',
+        points: [
+          [0, 1],
+          [1, 0.75],
+          [2, 0.5],
+          [4, 0],
+        ],
+      },
+    ],
+    bounds: [0, 4, 0, 1],
+    risk: [row],
+  })
+  const counts = S.riskCounts(row, [0, 1, 1.5, 2, 2.1, 4, 5])
+  assert.deepEqual(
+    counts.map((v) => v.risk),
+    [4, 4, 3, 3, 1, 1, 0],
+  )
+  assert.deepEqual(
+    counts.map((v) => v.events),
+    [0, 1, 1, 2, 2, 3, 3],
+  )
+  assert.deepEqual(
+    counts.map((v) => v.censored),
+    [0, 0, 0, 1, 1, 1, 1],
+  )
+  for (const invertX of [true, false]) {
+    const c = S.chart({ plot, style: { riskMode: 'full', xStep: 2, invertX } })
+    const svg = D.svg(c)
+    assert.match(svg, /3 \/ 2 \/ 1/)
+    assert.match(svg, /Trial group/)
+    assert.ok(S.sizes(c)[1] > 400)
+    assert.ok(new Resvg(svg).render().width > 0)
+  }
+  assert.doesNotMatch(D.svg({ plot, style: { riskMode: 'none' } }), /Number at risk/)
+  assert.throws(() =>
+    S.plot({
+      ...plot,
+      risk: [
+        {
+          name: 'Bad',
+          points: [
+            [1, 4, 1, 0],
+            [2, 4, 2, 1],
+          ],
+        },
+      ],
+    }),
+  )
+})

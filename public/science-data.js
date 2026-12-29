@@ -302,6 +302,38 @@ const ScienceData = (() => {
       )
       out.bounds = [...value.bounds]
     }
+    if (value.risk?.length) {
+      valid(Array.isArray(value.risk) && value.risk.length <= 20, 'Use up to 20 risk groups.')
+      let total = 0
+      out.risk = value.risk.map((row) => {
+        valid(
+          isObject(row) &&
+            Array.isArray(row.points) &&
+            row.points.length > 0 &&
+            (total += row.points.length) <= 100000,
+          'Check risk table size.',
+        )
+        let last = -1,
+          previous = null
+        const points = row.points.map((point) => {
+          valid(Array.isArray(point) && point.length === 4, 'Check risk table points.')
+          const [time, n, d, c] = point
+          valid(
+            numeric(time, 0) &&
+              time > last &&
+              whole(n, 1, 100000) &&
+              whole(d, 0, n) &&
+              whole(c, 0, n - d) &&
+              (previous === null || n === previous),
+            'Check time order and numbers at risk.',
+          )
+          last = time
+          previous = n - d - c
+          return [time, n, d, c]
+        })
+        return { name: text(row.name), points }
+      })
+    }
     if (value.rules?.length) {
       valid(Array.isArray(value.rules) && value.rules.length <= 40, 'Use at most 40 reference lines.')
       out.rules = value.rules.map((r) => {
@@ -341,6 +373,7 @@ const ScienceData = (() => {
       yScale: ['linear', 'log', 'log2', 'sqrt'],
       format: ['auto', 'fixed', 'scientific', 'percent'],
       angle: ['auto', 'flat', 'diagonal', 'vertical'],
+      riskMode: ['none', 'risk', 'events', 'censored', 'full'],
       testMode: ['off', 'all', 'control', 'significant', 'chosen'],
       testFormat: ['p', 'stars', 'both'],
       theme: ['paper', 'clean', 'classic', 'dark', 'mono'],
@@ -394,6 +427,7 @@ const ScienceData = (() => {
       jitter: [0, 0.9],
       gap: [0, 1],
       band: [0, 1],
+      riskSize: [7, 24],
       testAlpha: [0.000001, 1],
       testLimit: [1, 10, 1],
       digits: [0, 12, 1],
@@ -533,6 +567,36 @@ const ScienceData = (() => {
       },
     })
   }
+  function riskPanel(c) {
+    const s = c.style || {},
+      risk = c.plot?.risk
+    const mode = s.riskMode || (risk?.length <= 6 ? 'risk' : 'none')
+    if (!risk?.length || mode === 'none' || (s.horizontal ?? c.plot.horizontal)) return { height: 0 }
+    const rows = risk.map((row, i) => ({ ...row, i })).filter((row) => !s.tones?.[row.i]?.hidden)
+    const size = s.riskSize || Math.max(9, Math.min(16, (s.size || 14) * 0.9)),
+      line = Math.ceil(size * 1.55)
+    return { height: line * (1 + rows.length) + 19, mode, size, line, rows }
+  }
+  function riskCounts(row, ticks) {
+    let j = 0,
+      events = 0,
+      censored = 0
+    const pts = row.points
+    return ticks.map((t) => {
+      const eps = 1e-12 * Math.abs(t)
+      while (j < pts.length && pts[j][0] < t - eps) {
+        events += pts[j][2]
+        censored += pts[j][3]
+        j++
+      }
+      const tied = pts[j] && Math.abs(pts[j][0] - t) <= eps
+      return {
+        risk: pts[j]?.[1] ?? 0,
+        events: events + (tied ? pts[j][2] : 0),
+        censored: censored + (tied ? pts[j][3] : 0),
+      }
+    })
+  }
   function sizes(c) {
     const s = c.style || {}
     if (c.table) {
@@ -549,16 +613,15 @@ const ScienceData = (() => {
         ),
       ]
     }
-    return (
-      {
-        landscape: [640, 400],
-        classic: [600, 450],
-        wide: [800, 400],
-        square: [520, 520],
-        portrait: [475, 600],
-        strip: [800, 300],
-      }[s.ratio] || [640, 400]
-    )
+    const box = {
+      landscape: [640, 400],
+      classic: [600, 450],
+      wide: [800, 400],
+      square: [520, 520],
+      portrait: [475, 600],
+      strip: [800, 300],
+    }[s.ratio] || [640, 400]
+    return [box[0], box[1] + riskPanel(c).height]
   }
   // Find open space beside existing panels without moving existing artwork.
   // Limit candidate growth for illustrations containing many small elements.
@@ -657,6 +720,8 @@ const ScienceData = (() => {
   }
   return {
     placement,
+    riskPanel,
+    riskCounts,
     testsFor,
     testLabel,
     pairedPanels,

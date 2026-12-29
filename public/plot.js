@@ -829,10 +829,34 @@ const ScientificDrawing = (() => {
       offV = horizontal ? s.hideX : s.hideY
     const maxW = Math.max(...vAxis.ticks.map((t) => estimate(tickV(t), fs)))
     const lengthH = Math.max(...hAxis.ticks.map((t) => estimate(tickH(t), fs)))
-    const padL = offV ? 12 : (vTitle ? fs * 1.6 : 0) + Math.min(maxW, W * (horizontal ? 0.32 : 0.22)) + 23
+    const risk = ScienceData.riskPanel(c)
+    const riskDigits = risk.height
+      ? Math.max(...risk.rows.map((row) => String(row.points[0][1]).length), 1)
+      : 1
+    const sampleCount = '8'.repeat(riskDigits)
+    const riskEdge = risk.height
+      ? Math.ceil(
+          estimate(
+            risk.mode === 'full' ? [sampleCount, sampleCount, sampleCount].join(' / ') : sampleCount,
+            risk.size,
+          ) * 0.55,
+        ) + 6
+      : 0
+    const riskWidth = risk.height
+      ? Math.min(
+          W * 0.29 + riskEdge * 0.5,
+          Math.max(65, ...risk.rows.map((row) => estimate(tone(row.i).name || row.name, risk.size) + 22)) +
+            riskEdge,
+        )
+      : 0
+    const padL = Math.max(
+      riskWidth,
+      offV ? 12 : (vTitle ? fs * 1.6 : 0) + Math.min(maxW, W * (horizontal ? 0.32 : 0.22)) + 23,
+    )
     const padR = Math.min(
       W - 16,
-      chartLeg.right - (offH || (cats.length && !horizontal) ? 0 : Math.min(lengthH * 0.48, 44)),
+      chartLeg.right -
+        Math.max(riskEdge, offH || (cats.length && !horizontal) ? 0 : Math.min(lengthH * 0.48, 44)),
     )
     const angle =
       s.angle === 'vertical'
@@ -851,7 +875,7 @@ const ScientificDrawing = (() => {
     const L = padL,
       R = padR - (horizontal ? topSpace : 0),
       T = chartLeg.top + 8 + (horizontal ? 0 : topSpace),
-      B = chartLeg.bottom - tickSpace - (!offH && hTitle ? fs * 1.65 : 0)
+      B = chartLeg.bottom - risk.height - tickSpace - (!offH && hTitle ? fs * 1.65 : 0)
     const w = R - L,
       h = B - T
     if (w < 90 || h < 65) throw Error('Give the graph more room. Reduce the type size, brackets or legend.')
@@ -944,6 +968,21 @@ const ScientificDrawing = (() => {
         : ['strip', 'points', 'censor', 'error'].includes(v.shape)
           ? 1
           : 0
+    // Paint uncertainty before the curves, so crossing bands cannot obscure
+    // either group's estimates or censoring marks.
+    if (s.errors !== 'none') {
+      const bands = layers
+        .filter((a) => a.shape === 'band')
+        .map(({ points, color }) => {
+          const boundary = points
+            .map(([x, y, l]) => coord(x, l))
+            .concat(points.map(([x, y, l, r]) => coord(x, r)).reverse())
+          return { color, d: pathLine(boundary, 'line', horizontal) + 'Z' }
+        })
+      if (s.fill !== 'outline')
+        for (const v of bands) path(v.d, 'none', 0, mix(bg, v.color, s.band ?? 0.18))
+      for (const v of bands) path(v.d, mix(v.color, bg, 0.28), 0.7, 'none')
+    }
     for (const a of layers.sort((u, v) => areaFirst(u) - areaFirst(v))) {
       const { shape, points, color: col, dot, weight } = a
       const thickness = Math.min(weight, 2.1)
@@ -957,18 +996,6 @@ const ScientificDrawing = (() => {
       const isLine = ['line', 'linepoints', 'lineerror', 'smooth', 'dash', 'step', 'band', 'area'].includes(
         shape,
       )
-      if (shape === 'band' && s.errors !== 'none') {
-        const boundary = points
-          .map(([x, y, l]) => coord(x, l))
-          .concat(points.map(([x, y, l, r]) => coord(x, r)).reverse())
-        const edge = mix(col, bg, 0.28)
-        path(
-          pathLine(boundary, 'line', horizontal) + 'Z',
-          edge,
-          0.7,
-          s.fill === 'outline' ? 'none' : mix(bg, col, s.band ?? 0.18),
-        )
-      }
       if (shape === 'area') {
         path(
           pathLine(px, 'line', horizontal) +
@@ -1131,7 +1158,17 @@ const ScientificDrawing = (() => {
           angle,
         )
       }
-      if (hTitle) label((L + R) / 2, chartLeg.bottom - 2, hTitle, fs * 1.08, 'middle', ink, true, w + 26)
+      if (hTitle)
+        label(
+          (L + R) / 2,
+          chartLeg.bottom - risk.height - 2,
+          hTitle,
+          fs * 1.08,
+          'middle',
+          ink,
+          true,
+          w + 26,
+        )
     }
     if (!offV) {
       const every = Math.max(1, Math.ceil((fs * 1.1 * vAxis.ticks.length) / h))
@@ -1143,6 +1180,43 @@ const ScientificDrawing = (() => {
           label(L - 10, y + fs * 0.35, tickV(t), fs, 'end', mute, s.bold, L - (vTitle ? fs * 1.6 : 0) - 13)
       }
       if (vTitle) label(fs + 3, (T + B) / 2, vTitle, fs * 1.08, 'middle', ink, true, h + 18, -90)
+    }
+    if (risk.height) {
+      const size = risk.size,
+        start = chartLeg.bottom - risk.height + size + 11
+      const title = {
+        risk: 'Number at risk',
+        events: 'Cumulative events',
+        censored: 'Cumulative censorings',
+        full: 'At risk  /  cumulative events  /  cumulative censorings',
+      }[risk.mode]
+      const ticks = xa.ticks.filter((t) => t >= 0 && t >= xa.min && t <= xa.max)
+      const rows = risk.rows.map((row) => {
+        const values = ScienceData.riskCounts(row, ticks).map((count) =>
+          risk.mode === 'full'
+            ? [count.risk, count.events, count.censored].join(' / ')
+            : String(count[risk.mode]),
+        )
+        return { row, values }
+      })
+      const need = Math.max(16, ...rows.flatMap((r) => r.values.map((v) => estimate(v, size) + 8)))
+      let last = -Infinity
+      const keep = ticks.map((t) => {
+        const x = Xpos(t)
+        if (Math.abs(x - last) < need) return false
+        last = x
+        return true
+      })
+      line(9, start - size - 3, R, start - size - 3, hair, 1)
+      label(12, start + size * 0.12, title, size, 'start', ink, true, W - 22)
+      for (const [idx, { row, values }] of rows.entries()) {
+        const col = tone(row.i),
+          y = start + (idx + 1) * risk.line
+        label(L - 8 - riskEdge, y, col.name || row.name, size, 'end', col.color, true, L - 19 - riskEdge)
+        ticks.forEach((v, j) => {
+          if (keep[j]) label(Xpos(v), y, values[j], size, 'middle', ink)
+        })
+      }
     }
     for (const [k, q] of brackets.entries()) {
       const x1 = Xpos(q.a),

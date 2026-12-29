@@ -4,99 +4,10 @@ import numpy as np
 from scipy import stats
 from core import method, require, series, ci_header
 from regression import equation, vector, EQUATIONS
+from time_events import hazard_regression
 
 SURV = "Survival"
 SIM = "Simulate & plan"
-
-
-@method(
-    "survival",
-    "Kaplan–Meier & log-rank",
-    SURV,
-    "survival",
-    "Time, event (1) or right-censored (0), then an optional group.",
-    ["confidence", "weighting"],
-    2,
-    3,
-)
-def survival(a):
-    t, status, *rest = a.complete(text=[2], minimum=2)
-    require(
-        np.isin(status, [0, 1]).all() and np.all(t >= 0),
-        "Use nonnegative times and event indicators of 0 or 1.",
-    )
-    groups = rest[0] if rest else np.repeat("All", len(t))
-    names = list(dict.fromkeys(groups))
-    require(len(names) <= 20, "Use up to 20 survival groups.")
-    z = stats.norm.ppf(1 - a.alpha / 2)
-    lines = []
-    table = []
-    summary = []
-    risks = []
-    ticks = np.linspace(0, max(t), 6)
-    for i, name in enumerate(names):
-        times = t[groups == name]
-        event = status[groups == name]
-        n = len(times)
-        values, index, counts = np.unique(times, return_inverse=True, return_counts=True)
-        failures = np.bincount(index, weights=event).astype(int)
-        at_risk = n - np.r_[0, np.cumsum(counts[:-1])]
-        s = 1.0
-        greenwood = 0.0
-        median = None
-        cx = []
-        cy = []
-        curve = [[0, 1]]
-        for k, r, d, total in zip(values, at_risk, failures, counts):
-            s *= 1 - d / r
-            if r > d:
-                greenwood += d / (r * (r - d))
-            if s <= 0.5 and median is None:
-                median = k
-            if 0 < s < 1:
-                margin = z * np.sqrt(greenwood) / abs(np.log(s))
-                low = s ** np.exp(margin)
-                high = s ** np.exp(-margin)
-            else:
-                low = high = s
-            censored = total - d
-            table.append([name, k, r, d, censored, s, s * np.sqrt(greenwood), low, high])
-            curve.append([k, s])
-            if censored:
-                cx.append(k)
-                cy.append(s)
-        summary.append(
-            [name, n, int(sum(event)), int(n - sum(event)), median if median is not None else "Not reached"]
-        )
-        risks.append([name, *[int((times >= k).sum()) for k in ticks]])
-        lines.append(series(name, "step", *zip(*curve), paint=i))
-        if cx:
-            lines.append(series(name, "censor", cx, cy, paint=i))
-    a.table("Survival summary", ["Group", "N", "Events", "Censored", "Median time"], summary)
-    if a.k == 3 and len(names) > 1 and sum(status) > 0:
-        from statsmodels.duration.survfunc import survdiff
-
-        weighting = a.choice("weighting", "logrank", ["logrank", "gb", "tw"])
-        try:
-            t_stat, p = survdiff(t, status, groups, weight_type=None if weighting == "logrank" else weighting)
-            require(np.isfinite(t_stat), "Check event and risk sets.")
-            a.table(
-                {"logrank": "Log-rank", "gb": "Gehan–Breslow", "tw": "Tarone–Ware"}[weighting],
-                ["Chi-square", "df", "p"],
-                [[t_stat, len(names) - 1, stats.chi2.sf(t_stat, len(names) - 1)]],
-            )
-        except (np.linalg.LinAlgError, ValueError, ZeroDivisionError):
-            a.note("No group test is estimable from the available events and overlapping risk sets.")
-    a.table("Number at risk", ["Group", *[format(v, ".6g") for v in ticks]], risks)
-    a.table(
-        "Life table",
-        ["Group", "Time", "At risk", "Events", "Censored", "Survival", "SE", *ci_header(a.level)],
-        table,
-    )
-    a.plot("Kaplan–Meier", a.names[0], "Survival probability", lines, bounds=[0, None, 0, 1])
-    a.note(
-        "Right-censored data. At-risk counts precede each time. Events precede censoring at ties. Pointwise log–log confidence limits use Greenwood variance. Tick marks indicate censoring."
-    )
 
 
 @method(
@@ -104,40 +15,13 @@ def survival(a):
     "Cox proportional hazards",
     SURV,
     "cox",
-    "Time, event (0 or 1), then one or more numeric covariates.",
-    ["ties", "confidence"],
+    "Time, event (0 or 1), optional entry time and/or stratum as selected, then numeric covariates.",
+    ["coxData", "ties", "confidence", "schoenfeld"],
     3,
     18,
 )
 def cox(a):
-    from statsmodels.duration.hazard_regression import PHReg
-
-    t, event, *cols = a.complete(minimum=6)
-    require(
-        np.isin(event, [0, 1]).all() and sum(event) > len(cols) and np.all(t >= 0),
-        "Use nonnegative times, 0/1 events and more events than predictors.",
-    )
-    data = np.column_stack(cols)
-    require(np.linalg.matrix_rank(data - data.mean(0)) == len(cols), "Remove constant or dependent predictors.")
-    ties = a.choice("ties", "efron", ["efron", "breslow"])
-    r = PHReg(t, data, status=event, ties=ties).fit(disp=False)
-    require(
-        np.isfinite(r.params).all() and np.isfinite(r.bse).all(),
-        "Unstable fit. Check covariates and event counts.",
-    )
-    a.table(
-        "Cox model",
-        ["Term", "Coefficient", "SE", "Hazard ratio", *ci_header(a.level), "p"],
-        [
-            [name, b, s, np.exp(b), *np.exp(ci), p]
-            for name, b, s, ci, p in zip(a.names[2:], r.params, r.bse, r.conf_int(alpha=a.alpha), r.pvalues)
-        ],
-    )
-    a.note(
-        "Hazard ratios are per unit increase with other covariates fixed. Proportional hazards are assumed. Ties use "
-        + ties.title()
-        + " handling."
-    )
+    hazard_regression(a)
 
 
 @method(

@@ -5,6 +5,7 @@ from core import METHODS, Analysis, require, clean, finite
 import plots  # noqa: F401
 import comparisons  # noqa: F401
 import survival  # noqa: F401
+import time_events  # noqa: F401
 import fit  # noqa: F401
 from regression import EQUATIONS
 from curve_library import MODELS, FUNCTIONS
@@ -134,7 +135,19 @@ CONTROLS = {
     "profile": check("Profile parameter intervals"),
     "upper": vector("Upper bounds"),
     "parameters": vector("Parameters"),
+    "eventView": select(
+        "Plot", "survival=Survival probability|event=Event probability|nelson=Nelson–Aalen hazard"
+    ),
+    "curveCI": check("Show pointwise confidence bands"),
+    "censorTicks": check("Mark censored observations", True),
+    "pairSurvival": check("Pairwise group tests"),
+    "tau": number("Time limit · 0 for shared follow-up", 0, 0),
     "weighting": select("Compare groups", "logrank=Log-rank|gb=Gehan–Breslow|tw=Tarone–Ware"),
+    "coxData": select(
+        "Columns after event",
+        "simple=Predictors|stratified=Stratum, predictors|delayed=Entry time, predictors|delayed_strata=Entry time, stratum, predictors",
+    ),
+    "schoenfeld": check("Plot Schoenfeld residuals"),
     "ties": select("Tied events", "efron=Efron|breslow=Breslow"),
     "powerTest": select("Design", "independent=Independent t test|paired=Paired t test|anova=One-way ANOVA"),
     "power": number("Target power", 0.8, 0.1, 0.9999),
@@ -338,6 +351,9 @@ def sample(name):
     if design == "logistic":
         h = ["Score", "Outcome"]
         rows = [[x, int(rng.random() < 1 / (1 + np.exp(-x)))] for x in rng.normal(0, 1.15, 60)]
+    if design == "competing":
+        h = ["Time", "Event code", "Group"]
+        rows = [[int(rng.integers(1, 21)), int(rng.integers(0, 3)), "AB"[i % 2]] for i in range(90)]
     if design in ("cox", "survival"):
         h = ["Time", "Event", "Group" if design == "survival" else "Score"]
         rows = [
