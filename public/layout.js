@@ -369,6 +369,10 @@ function createEngine(library) {
         )
         a.d = o.d
         if(o.construction)a.construction=PathStudio.validate(o.construction)
+        if(o.parametric){
+          requireValue(!o.construction,'Choose one shape construction')
+          a.parametric=Parametric.validate(o.parametric)
+        }
         a.matrix = o.matrix.slice()
         if (o.evenOdd) a.evenOdd = true
         if (

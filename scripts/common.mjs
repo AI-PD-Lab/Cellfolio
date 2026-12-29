@@ -26,6 +26,7 @@ export const extensions = [
   'public/routes.js',
   'public/geometry.js',
   'public/paths.js',
+  'public/parametric.js',
   'public/authoring.js',
   'public/press.js',
   'public/slides.js',
@@ -42,11 +43,12 @@ export const {
   ImageBatch,
   Appearance,
   PathStudio,
+  Parametric,
 } = vm.runInThisContext(
   '(()=>{' +
     headlessPaths +
     extensions +
-    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,PathStudio,createEngine:(' +
+    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,PathStudio,Parametric,createEngine:(' +
     layout +
     ')}})()',
 )

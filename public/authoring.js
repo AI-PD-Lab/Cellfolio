@@ -57,6 +57,10 @@ function createAuthoring(engine, library) {
   const styleFields =
     'color stroke weight noFill radius gradient opacity blend blur shadow appearance hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
   const help = {
+    shape: [
+      'action type values reset x y w h rot id layerName color stroke noFill width',
+      'Add, change or convert a parametric path. Use browse_shapes for the named parameters.',
+    ],
     curve: [
       PathStudio.settings,
       'Convert shapes, apply boolean operations, build regions or live compounds, expand or vary strokes, offset contours, cut, blend, warp and edit nodes. Ask for the guide examples.',
@@ -213,6 +217,13 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
+    shape: {
+      type: 'organic',
+      values: { seed: 26, roughness: 24 },
+      color: '#94D6C6',
+      stroke: '#23756F',
+      width: 2.5,
+    },
     curve: { action: 'contour', amount: 8, join: 'round', live: true },
     appearance: {
       action: 'add',
@@ -316,6 +327,7 @@ function createAuthoring(engine, library) {
         options: names.split(' ').filter(Boolean),
         ...(command === 'appearance' ? Appearance.guide() : {}),
         ...(command === 'curve' ? PathStudio.guide() : {}),
+        ...(command === 'shape' ? Parametric.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
               route: {
@@ -801,6 +813,10 @@ function createAuthoring(engine, library) {
       if (['w', 'tracking', 'fs', 'family'].some((k) => k in values)) delete o.wraps
       if (o.runs && ['bold', 'italic', 'underline'].some((k) => k in values)) richText(o, values, false)
     }
+    if (o.kind === 'path' && ('d' in values || 'matrix' in values)) {
+      delete o.parametric
+      delete o.construction
+    }
     if (o.kind === 'image' && ('src' in values || 'imageLab' in values)) {
       check(!o.imageLab, 'Use edit_image for an editable image so linked results stay in sync.')
       check(!('imageLab' in values), 'Use edit_image to create an image recipe.')
@@ -1055,6 +1071,7 @@ function createAuthoring(engine, library) {
         }
         return null
       }
+      if (op === 'shape' && (!a.action || a.action === 'insert')) return add([Parametric.insert(d, a, put)])
       if (op === 'guides') {
         if (a.clear) delete d.guides
         else d.guides = engine.guideData({ ...d.guides, ...a })
@@ -1106,6 +1123,10 @@ function createAuthoring(engine, library) {
       check(items.length, 'Select at least one layer.')
       if (!['lock', 'hide', 'duplicate'].includes(op))
         check(!items.some((o) => o.locked), 'Unlock the selected layers first.')
+      if (op === 'shape') {
+        check(['update', 'convert'].includes(a.action), 'Choose a shape action.')
+        return items.map((o) => Parametric.revise(o, a))
+      }
       if (op === 'curve') return PathStudio.edit(d, items, a)
       if (op === 'appearance') {
         const source = a.action === 'shapeMask' ? key(a.from) : null
@@ -1353,6 +1374,7 @@ function createAuthoring(engine, library) {
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
+      ...(o.parametric ? { parametric: o.parametric } : {}),
       ...(o.appearance
         ? {
             appearance: Object.fromEntries(
@@ -1389,6 +1411,7 @@ function createAuthoring(engine, library) {
     Artboards,
     FigureLinks,
     PathStudio,
+    Parametric,
     Routes,
   }
   return studio

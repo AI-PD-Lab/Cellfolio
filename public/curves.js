@@ -114,9 +114,9 @@ function nodeEditor(o, part) {
         layerName: 'Pen curve',
       })
   $('#nodeLook').hidden = !!part
-  if (base.construction)
+  if (base.construction || base.parametric)
     el.querySelector('p.sub').textContent =
-      'Applying node edits converts this construction to a plain path. To keep the sources, use Curve studio.'
+      'Applying node edits converts this construction to a plain path. To keep the parameters, double-click the original shape.'
   $('#nodeFilled').checked = !base.noFill
   $('#nodeBorder').checked = !!base.stroke
   $('#nodeFill').value = base.gradient?.fill || base.color

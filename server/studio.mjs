@@ -88,6 +88,15 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       },
     ),
     make(
+      'browse_shapes',
+      'List adjustable geometry, arrow, laboratory and flowchart shapes and their value ranges. Use shape in edit_figure to insert or update one.',
+      {
+        type: text('Exact shape type.'),
+        category: oneOf(...editor.Parametric.categories),
+        query: text('Shape search terms.'),
+      },
+    ),
+    make(
       'inspect_artwork',
       'List the editable slots of an icon or converted image. Pass key, or id and object. Use parts in edit_figure to change individual shapes.',
       {
@@ -1028,6 +1037,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       return guide
     }
     if (name === 'browse_icons') return editor.browse(a)
+    if (name === 'browse_shapes') return { shapes: editor.Parametric.list(a) }
     if (name === 'inspect_artwork') {
       check(a.key ? !a.id && !a.object : !!a.object && !!a.id, 'Provide key, or a project and layer ID.')
       const o = a.key ? { key: a.key } : resolve(B.choose((await read(a.id)).doc, a.board), a.object)

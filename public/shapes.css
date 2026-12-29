@@ -1,0 +1,155 @@
+#panel .shapeQuick {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding-top: 12px;
+}
+#panel .shapeQuick button {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 5px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+}
+#panel .shapeQuick svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#lab.shape-studio:not(.hide-left) {
+  --left: 262px;
+}
+#lab.shape-studio .lab-side-head {
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--rule);
+}
+#lab.shape-studio .sh-search {
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--rule);
+  margin: 0 0 8px;
+  gap: 6px;
+  color: var(--subtle);
+}
+#lab.shape-studio .sh-search input {
+  font-size: 13px;
+  border: none;
+  padding-left: 0;
+  background: transparent;
+  outline: 0;
+  box-shadow: none;
+}
+#lab.shape-studio .sh-search:focus-within {
+  border-color: var(--purple);
+}
+#lab.shape-studio .sh-bar {
+  flex: none;
+  padding: 9px 14px;
+  min-height: 50px;
+  overflow: auto;
+  scrollbar-width: none;
+  background: white;
+  border-bottom: 1px solid var(--rule);
+}
+#shGallery {
+  padding: 0 12px 12px;
+}
+#lab #shGallery h4 {
+  margin: 16px 3px 8px;
+}
+#lab #shGallery .sh-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#lab #shGallery .sh-grid button {
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 6px 3px 4px;
+  gap: 6px;
+  min-height: 86px;
+}
+#lab #shGallery .sh-grid button svg {
+  width: 48px;
+  height: 48px;
+  display: block;
+  flex-shrink: 0;
+}
+#lab #shGallery .sh-grid button span {
+  font-size: 11px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.26;
+}
+#shView {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin: 20px;
+  box-shadow: 0 1px 5px #2920380d;
+  border-radius: 5px;
+  overflow: hidden;
+  background: repeating-conic-gradient(#f6f7fa 0 25%, white 0 50%) 0 0/24px 24px;
+}
+#shView svg {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  isolation: isolate;
+}
+#shView [data-handle] {
+  cursor: grab;
+}
+#shView [data-handle]:hover {
+  fill: #df743c;
+}
+#lab.shape-studio #shHint {
+  text-align: center;
+  margin: 0;
+  padding: 0 18px 16px;
+}
+#shSize {
+  font-size: 12px;
+  color: var(--subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#shControls {
+  padding: 15px 16px;
+}
+#shControls .sh-section {
+  border-top: 1px solid var(--rule);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+#shControls .lab-row {
+  margin-bottom: 10px;
+}
+#lab #shControls .lab-row h4 {
+  margin: 0;
+}
+.sh-palette {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+#lab #shControls .sh-palette button {
+  border-radius: 6px;
+  padding: 0;
+  min-height: 0;
+  aspect-ratio: 1.18;
+  background: var(--fill);
+  border: 2px solid var(--stroke);
+}
+#lab #shControls .sh-palette button:hover {
+  outline: 2px solid #d5c6ff;
+  outline-offset: 1px;
+}

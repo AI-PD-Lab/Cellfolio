@@ -39,6 +39,7 @@ const FigureLinks = (() => {
       'd',
       'matrix',
       'construction',
+      'parametric',
       'evenOdd',
       'points',
       'spacing',

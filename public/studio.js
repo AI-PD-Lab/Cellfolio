@@ -239,6 +239,7 @@ function paint() {
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
+      (sel.length===1&&o.parametric?btn('editShape','shapes','Shape','Change shape parameters','toolCaption'):'')+
       (sel.length === 1 && isCurveShape(o)
         ? btn('nodes', 'spline', 'Nodes', 'Edit curve nodes', 'toolCaption')
         : '') +
@@ -497,7 +498,7 @@ function panelUI() {
           .join('') +
         '</div>'
     if (panel === 'shapes')
-      l.innerHTML =
+      l.innerHTML = shapeShortcuts() +
         [
           ['rect', 'square', 'Rectangle'],
           ['ellipse', 'circle', 'Ellipse'],
@@ -829,6 +830,8 @@ stage.onpointerdown = (e) => {
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
         else if (one().duplex) acts.editBrush()
+        else if (one().parametric) acts.editShape()
+        else if (one().construction) acts.pathStudio()
         else if (one().kind === 'path') acts.nodes()
         else acts.parts()
         lastClick = null
