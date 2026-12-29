@@ -733,23 +733,6 @@ function plotAppearance(c) {
     both(num('barWidth', 'Bar width', 0.66, 0.1, 1, 0.05), num('jitter', 'Jitter', 0.42, 0, 0.9, 0.03)) +
     num('band', 'Ribbon color strength', 0.18, 0, 1, 0.01) +
     check('zeroLine', 'Reference line at zero')
-  const annotations =
-    (s.annotations || [])
-      .map(
-        (v, i) =>
-          '<div class="dl-annotation">' +
-          both(
-            field('label.' + i + '.x', 'X', v.x, 'number'),
-            field('label.' + i + '.y', 'Y', v.y, 'number'),
-          ) +
-          field('label.' + i + '.label', 'Text', v.label, 'text') +
-          '<div class="lab-row">' +
-          field('label.' + i + '.arrow', 'Pointer', v.arrow, 'check') +
-          '<div class="spacer"></div>' +
-          b('removeAnnotation:' + i, 'trash-2', '', 'Remove label') +
-          '</div></div>',
-      )
-      .join('') + b('addAnnotation', 'plus', 'Data label', '', 'lab-link')
   const liveTests = () => {
     if (!p.tests?.length) return ''
     const mode = s.testMode || 'off',
@@ -946,7 +929,8 @@ function plotAppearance(c) {
           swatches,
         }) +
         section('Bars and intervals', decorations) +
-        section('Labels and comparisons', annotations + brackets)) +
+        LabelUI.controls(c, { section, both, field, b, help, txt, select, num, check, picker }) +
+        section('Comparison brackets', brackets)) +
     section('Numbers', numbers) +
     section('Page', appearance) +
     reset
@@ -1873,6 +1857,67 @@ async function openDataLab({
       )
     icons()
   }
+  let lastAudit = {}
+  const focusLabel = (i) => {
+    side = 'style'
+    ui.root.classList.remove('hide-right')
+    if (innerWidth < 890) ui.root.classList.add('show-right')
+    drawOutputBar()
+    drawInspector()
+    const section = q('[data-fold="callouts"]')
+    if (!section) return
+    section.open = true
+    const box = section.querySelector('[data-callout="' + i + '"]')
+    if (box) box.scrollIntoView({ block: 'nearest' })
+  }
+  const labelTool = LabelUI.bind(q('#dlPreview'), () => value, {
+    focus: focusLabel,
+    restore: () => preview(),
+    move(i, delta, final) {
+      if (!value || !style.annotations?.[i]) return
+      if (final) {
+        Object.assign(style.annotations[i], delta)
+        changed = true
+        preview()
+        for (const [k, v] of Object.entries(delta)) {
+          const input = q('[data-bind="label.' + i + '.' + k + '"]')
+          if (input) input.value = String(v)
+        }
+      } else {
+        const annotations = style.annotations.map((q, j) => (j === i ? { ...q, ...delta } : q))
+        q('#dlPreview').innerHTML = ScientificDrawing.svg({
+          ...value,
+          style: { ...value.style, annotations },
+        })
+      }
+    },
+    pin(target) {
+      const labels = (style.annotations ??= [])
+      const { x, y, series, point, shape, paint, note, tint } = target
+      const existing = labels.findIndex((v) => v.series === series && v.point === point)
+      if (existing >= 0) return focusLabel(existing)
+      if (labels.length >= 80) return ui.check(new Error('Use up to 80 data labels.'))
+      const dy = target.cy - lastAudit.axes.frame[1] < 42 ? 34 : -34
+      labels.push({
+        x,
+        y,
+        series,
+        point,
+        paint,
+        shape,
+        content: note ? 'detail' : 'value',
+        label: (note || target.value).slice(0, 100),
+        dx: 0,
+        dy,
+        arrow: true,
+        box: true,
+        leaderColor: tint,
+      })
+      changed = true
+      preview()
+      focusLabel(labels.length - 1)
+    },
+  })
   DisplayUI.rotation(
     q('#dlPreview'),
     () => value,
@@ -1898,8 +1943,10 @@ async function openDataLab({
       if (style.secondAxis === 'series' && value.plot) AxisUI.assign(style, value.plot)
       inspectorSource = value
       const box = q('#dlPreview')
-      const audit = {}
+      const audit = { collect: true }
       box.innerHTML = ScientificDrawing.svg(value, audit)
+      lastAudit = audit
+      labelTool.update(audit)
       const note = q('#dlInspector .dl-gap-note')
       if (note && audit.axes) note.innerHTML = help(AxisUI.gapNote(audit.axes.inBreaks))
       const rotate = SpecialPlots.kind(value.plot?.series[0]?.shape) === 'orthographic'
@@ -1926,10 +1973,15 @@ async function openDataLab({
           info = 'Table preview shows a subset. Choose rows and columns in Style.'
       }
       if (rotate) info += ' · Drag to rotate'
+      if (audit.axes?.hiddenCallouts?.length)
+        info += ' · ' + audit.axes.hiddenCallouts.length + ' labels outside the view'
+      else if (audit.samples?.size && !style.annotations?.length)
+        info += ' · Double-click a point to label it'
       ui.message(info)
       ui.wait(false)
     } catch (error) {
       value = null
+      labelTool.update(null)
       ui.wait(true)
       q('#dlPreview').classList.remove('dl-3d')
       q('#dlPreview').innerHTML =
@@ -2524,6 +2576,21 @@ async function openDataLab({
       preview(true)
       return
     }
+    if (action === 'detachLabel') {
+      const v = style.annotations[+arg]
+      const item = lastAudit.axes?.callouts.find((q) => q.index === +arg)
+      if (item) {
+        v.x = item.x
+        v.y = item.y
+        v.label = item.text.slice(0, 100)
+      }
+      if (lastAudit.axes?.rightSeries?.includes(v.paint)) v.axis = 'right'
+      for (const key of ['series', 'point', 'paint', 'shape']) delete v[key]
+      v.content = 'text'
+      changed = true
+      preview(true)
+      return
+    }
     if (action === 'addAnnotation' || action === 'addCompare') {
       const list = value?.plot?.series.flatMap((a) => a.points) || []
       if (action === 'addCompare') {
@@ -2532,6 +2599,7 @@ async function openDataLab({
         ;(style.comparisons ??= []).push({ a: groups[0], b: groups[1], label: 'Comparison' })
       } else {
         const p = list[Math.floor(list.length / 2)] || [0, 0]
+        if ((style.annotations?.length || 0) >= 80) throw Error('Use up to 80 data labels.')
         ;(style.annotations ??= []).push({ x: p[0], y: p[1], label: 'Label', arrow: true })
       }
       changed = true

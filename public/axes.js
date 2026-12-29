@@ -218,7 +218,12 @@ const GraphAxes = (() => {
   // Mark occupied cells once, then try positions along each reference line.
   // This keeps labels out of the samples without moving any measurements.
   function occupancy(g, groups, project, estimate) {
-    if (!g.s.references?.some((a) => a.label)) return () => [0, 0]
+    if (
+      !g.s.values &&
+      !(g.s.labels !== false && groups.some((a) => a.labels?.length)) &&
+      !g.s.references?.some((a) => a.label)
+    )
+      return () => [0, 0]
     const cell = 5,
       cols = Math.ceil(g.W / cell),
       rows = Math.ceil(g.H / cell),
@@ -251,7 +256,7 @@ const GraphAxes = (() => {
         last = [x, y]
       }
     }
-    return (x, y, text, size, align, vertical, length) => {
+    const offset = (x, y, text, size, align, vertical, length) => {
       const w = Math.min(length, estimate(text, size) * 1.13),
         h = size * 1.22
       const direction = align === 'start' ? 1 : align === 'end' ? -1 : 0
@@ -275,6 +280,38 @@ const GraphAxes = (() => {
       if (bounds) box(...bounds, true)
       return best
     }
+    offset.point = (point, text, size, max, prefer, delta, [L, T, R, B], mode) => {
+      const w = Math.min(R - L - 1, max, Math.max(size, estimate(text, size) * 1.11 + 5)),
+        h = size * 1.22
+      if (w < 5 || h < 5) return
+      const x = w * 0.5 + delta,
+        y = h * 0.5 + delta
+      const [cx, cy] = point
+      const shifts = { above: [0, -y], below: [0, y], left: [-x, 0], right: [x, 0], middle: [0, 0] }
+      const options = [...new Set([prefer, 'above', 'below', 'right', 'left'])].map((k) => shifts[k])
+      if (mode !== 'allow') options.push([x * 0.83, -y], [x * 0.83, y], [-x * 0.83, -y], [-x * 0.83, y])
+      let least = Infinity,
+        bounds,
+        best
+      for (const [i, [dx, dy]] of options.entries()) {
+        const tx = Math.max(L + w / 2, Math.min(cx + dx, R - w / 2)),
+          ty = Math.max(T + h / 2, Math.min(cy + dy, B - h / 2))
+        const b = [tx - w * 0.5, ty - h * 0.5, w, h]
+        const occlusion = box(...b, false)
+        const outside = Math.abs(cx + dx - tx) + Math.abs(cy + dy - ty)
+        const score = occlusion * 6 + outside + i * 0.5
+        if (least > score) {
+          least = score
+          bounds = b
+          best = [tx, ty, w, h]
+        }
+        if (mode === 'allow' || (!outside && !occlusion)) break
+      }
+      if (mode === 'hide' && least > 5) return
+      if (bounds) box(...bounds, true)
+      return best
+    }
+    return offset
   }
   function references(g, axes, rect, mix, foreground, dodge, full) {
     const { s, label, ink, bg, fs, line } = g

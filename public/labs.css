@@ -2151,3 +2151,51 @@
 #lab #dlPreview.dl-3d.dl-turn {
   cursor: grabbing;
 }
+
+#lab #dlChart {
+  position: relative;
+}
+#lab #dlPreview.dl-label-drag {
+  cursor: grabbing !important;
+  user-select: none;
+  touch-action: none;
+}
+#lab #dlPreview > svg {
+  user-select: none;
+}
+#lab .dl-sample-halo,
+#lab .dl-sample-tip {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  user-select: none;
+}
+#lab .dl-sample-tip {
+  width: max-content;
+  max-width: min(243px, 90%);
+  background: #1f233c;
+  color: #f8f9ff;
+  font-size: 12px;
+  border-radius: 9px;
+  padding: 9px 13px;
+  box-shadow: 0 3px 15px #10154024;
+  overflow-wrap: anywhere;
+}
+#lab .dl-sample-tip span,
+#lab .dl-sample-tip small {
+  display: block;
+  margin-top: 3px;
+}
+#lab .dl-sample-tip small {
+  color: #cec9fb;
+  font-size: 10px;
+}
+#lab .dl-sample-halo {
+  width: 18px;
+  height: 18px;
+  border: 1.75px solid currentColor;
+  box-shadow: 0 0 0 1px white;
+  background: none;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}

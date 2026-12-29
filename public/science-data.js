@@ -408,6 +408,8 @@ const ScienceData = (() => {
     legend: ['auto', 'none', 'bottom', 'right', 'top', 'inside'],
     symbol: markers,
     fill: ['tint', 'solid', 'outline'],
+    valuePlacement: ['auto', 'above', 'below', 'right', 'left', 'middle'],
+    valueOverlap: ['avoid', 'allow', 'hide'],
     breakLayout: ['equal', 'proportional'],
     breakSymbol: ['slashes', 'zigzag', 'gap'],
     xScale: GraphAxes.scales,
@@ -454,6 +456,7 @@ const ScienceData = (() => {
     'suffix',
   ]
   const styleColors = [
+    'valueColor',
     'rightColor',
     'leftColor',
     'ink',
@@ -465,6 +468,8 @@ const ScienceData = (() => {
     'middle',
   ]
   const styleBools = [
+    'valueMatch',
+    'valueBacking',
     'invertRight',
     'rightZero',
     'xOnlyTicks',
@@ -516,6 +521,8 @@ const ScienceData = (() => {
     'hideZ',
   ]
   const styleRanges = {
+    valueSize: [6, 44],
+    valueGap: [0, 80],
     breakSpace: [8, 80],
     xDigits: [0, 12, 1],
     yDigits: [0, 12, 1],
@@ -707,6 +714,13 @@ const ScienceData = (() => {
     },
   }
   const visualKeys = [
+    'valueSize',
+    'valuePlacement',
+    'valueOverlap',
+    'valueMatch',
+    'valueGap',
+    'valueBacking',
+    'valueColor',
     ...new Set([
       'ink',
       'background',
@@ -941,6 +955,25 @@ const ScienceData = (() => {
           color: colorField,
           label: labelField(100),
           arrow: { type: 'boolean' },
+          series: rangeField(0, 383, true),
+          point: rangeField(0, 49999, true),
+          paint: rangeField(0, 1000, true),
+          shape: choiceField(Object.keys(shapes)),
+          axis: choiceField(['y', 'right']),
+          dx: rangeField(-1200, 1200),
+          dy: rangeField(-1200, 1200),
+          head: choiceField(['arrow', 'dot', 'none']),
+          content: choiceField(['value', 'pair', 'name', 'summary', 'detail', 'text']),
+          weight: fields.weight,
+          leaderColor: colorField,
+          pattern: fields.pattern,
+          fill: colorField,
+          border: colorField,
+          size: rangeField(6, 60),
+          bold: { type: 'boolean' },
+          box: { type: 'boolean' },
+          corner: rangeField(0, 30),
+          maxWidth: rangeField(20, 1000),
         },
         ['x', 'y'],
       ),
@@ -1081,7 +1114,7 @@ const ScienceData = (() => {
         ? { schema: objectField(Object.fromEntries(match.map((k) => [k, schema.properties[k]]))) }
         : {}),
       usage:
-        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Choose settings appropriate to the chart type.',
+        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Annotations use x and y values. Set series and point indices to follow that plotted point on recalculation, with content value, pair, name, summary, detail or text. Position labels in local pixels with dx and dy. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Choose settings appropriate to the chart type.',
       examples,
     }
   }
@@ -1150,9 +1183,15 @@ const ScienceData = (() => {
     }
     if (value.annotations) {
       valid(Array.isArray(value.annotations) && value.annotations.length <= 80, 'Use up to 80 annotations.')
+      validateField(value.annotations, styleSchema().properties.annotations, 'annotations')
       out.annotations = value.annotations.map((p) => {
+        valid(
+          (p.series == null) === (p.point == null),
+          'Pair series with a point index when following data.',
+        )
         valid(isObject(p) && numeric(p.x) && numeric(p.y), 'Check annotation coordinates.')
         return {
+          ...p,
           x: p.x,
           y: p.y,
           label: text(p.label, 100),

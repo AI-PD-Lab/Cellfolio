@@ -275,3 +275,71 @@ test('Two gaps and a log scale preserve segments, invalid axis combinations fail
   assert.throws(() => render({ axisBreaks: [{ axis: 'x', from: 2, to: 3 }], equal: true }), /equal/)
   assert.throws(() => render({ axisBreaks: [{ axis: 'x', from: 2, to: 3, weight: -1 }] }), /style/)
 })
+
+test('Point labels follow updated data and keep manual offsets, including on the secondary Y axis', () => {
+  const annotations = [
+    {
+      x: 5,
+      y: 50,
+      series: 1,
+      point: 1,
+      paint: 1,
+      shape: 'linepoints',
+      content: 'value',
+      dx: 39,
+      dy: -25,
+      box: true,
+      arrow: true,
+    },
+  ]
+  const opt = { ...dual, annotations }
+  const { c } = render(opt)
+  const inspect = (c) => {
+    const out = { collect: true }
+    D.svg(c, out)
+    return out
+  }
+  const before = inspect(c)
+  const tip = before.axes.callouts[0]
+  assert.equal(tip.text, '50')
+  assert.equal(tip.tx - tip.cx, 39)
+  assert.equal(tip.ty - tip.cy, -25)
+  assert.equal(before.samples.size, 6)
+  const copy = structuredClone(c)
+  copy.plot.series[1].points[1][1] = 71
+  const after = inspect(copy)
+  assert.equal(after.axes.callouts[0].text, '71')
+  assert.ok(after.axes.callouts[0].cy < tip.cy)
+  assert.equal(after.axes.callouts[0].tx, tip.tx)
+  const hidden = inspect(render({ ...opt, axisBreaks: [{ axis: 'x', from: 4, to: 6 }] }).c)
+  assert.deepEqual(hidden.axes.hiddenCallouts, [0])
+  assert.equal(hidden.axes.callouts.length, 0)
+  const changed = structuredClone(c)
+  changed.plot.series[1].shape = 'line'
+  assert.deepEqual(inspect(changed).axes.hiddenCallouts, [0])
+  const fixed = render({
+    ...dual,
+    annotations: [
+      { x: 5, y: 50, axis: 'right', label: '<note>', arrow: true, dx: -30, dy: 31, head: 'dot' },
+    ],
+  })
+  assert.match(fixed.svg, /&lt;note&gt;/)
+  assert.equal(inspect(fixed.c).axes.callouts[0].cy, tip.cy)
+  assert.throws(() => render({ ...dual, annotations: [{ x: 1, y: 1, series: 3 }] }), /point index/)
+  assert.throws(() => render({ ...dual, annotations: [{ x: 1, y: 1, series: 1, point: -1 }] }), /style/)
+  assert.throws(() => render({ ...dual, annotations: [{ x: 1, y: 1, fill: 'none' }] }), /style/)
+})
+test('Automatic labels are drawn separately from coincident markers', () => {
+  const { text, points } = render({
+    ...dual,
+    values: true,
+    valueSize: 11,
+    valueMatch: true,
+    valueGap: 4,
+    valueBacking: true,
+  })
+  const at = (v) => text.find((t) => t.full === v && t.size === 11)
+  assert.equal(points.length, 6)
+  assert.equal(at('5').fill, points[0].stroke)
+  assert.ok(at('5').y !== at('50').y || at('5').x !== at('50').x)
+})

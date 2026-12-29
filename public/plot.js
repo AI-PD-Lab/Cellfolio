@@ -1111,6 +1111,7 @@ const ScientificDrawing = (() => {
       activeAxis = dual.pick(a) ? right.axis : ya
       atBase = Ypos(clamp(base, activeAxis.min, activeAxis.max))
     }
+    const locations = GraphLabels.begin(g, p, dual, format)
     const { panes, horiz, vert } = GraphAxes.windows(xa, ya, Xpos, Ypos, horizontal)
     if (g.audit && typeof g.audit === 'object') {
       const detail = (a, scale, lab, title, flip) => ({
@@ -1415,6 +1416,8 @@ const ScientificDrawing = (() => {
             at += jitter(a.paint, j) * Math.min(60, groupWidth * (s.jitter ?? 0.42))
           if (packed) at += packed.offsets[j] + (rain ? side * (barWidth * 0.15 + packed.r + 1) : 0)
           const point = swap(at, v)
+          if (!clipped(...point) && !['band', 'link', 'rug', 'rugBottom', 'bridges'].includes(shape))
+            locations.sample(a, j, point, x, shape === 'stack' ? m : y, tint)
           if (packed) marker(...point, packed.r, a.marker, tint, s.hollow)
           if (shape === 'nested')
             marker(...point, dot * (s.groupPoint ?? 0.6), a.marker, mix(tint, bg, 0.41), s.hollow)
@@ -1574,22 +1577,24 @@ const ScientificDrawing = (() => {
               label(tx, ty + size * 0.33, text, size, 'middle', ink, true, tw - 4)
             })
           } else if (dataLabel || showValue) {
-            const z = dataLabel || format(['stack', 'floating'].includes(shape) ? m : y, s)
-            const leftward = horizontal && v > R - 45
-            const tx = point[0] + (horizontal ? (leftward ? -1 : 1) * (dot + 6) : 0)
-            const ty = point[1] + (horizontal ? fs * 0.3 : point[1] < T + fs ? fs + dot + 2 : -dot - 5)
+            const z =
+              dataLabel ||
+              GraphAxes.customFormat(
+                ['stack', 'floating'].includes(shape) ? m : y,
+                GraphAxes.tickStyle(s, dual.pick(a) ? 'right' : 'y'),
+                format,
+              )
+            const max = Math.max(36, Math.min(145, cats.length && !horizontal ? groupWidth - 5 : 120))
             if (!clipped(...point))
               above.push(() =>
-                label(
-                  tx,
-                  ty,
-                  z,
-                  fs * 0.84,
-                  horizontal ? (leftward ? 'end' : 'start') : 'middle',
-                  ink,
-                  !!dataLabel,
-                  Math.max(36, Math.min(145, cats.length && !horizontal ? groupWidth - 5 : 120)),
-                ),
+                GraphLabels.automatic(g, dodge, [xl, yt, xr, yb], point, z, {
+                  horizontal,
+                  leftward: horizontal && v > xr - 45,
+                  dot,
+                  max,
+                  bold: !!dataLabel,
+                  color: tint,
+                }),
               )
           }
         }
@@ -1752,36 +1757,19 @@ const ScientificDrawing = (() => {
       const half = Math.min(w, estimate(q.label, fs) * 1.12) / 2
       label(clamp((x1 + x2) / 2, L + half, R - half), y - 4, q.label, fs, 'middle', ink, true, w)
     }
-    for (const q of s.annotations || []) {
-      if (
-        q.x < xa.min ||
-        q.x > xa.max ||
-        q.y < ya.min ||
-        q.y > ya.max ||
-        (xa.contains && !xa.contains(q.x)) ||
-        (ya.contains && !ya.contains(q.y))
-      )
-        continue
-      const [x, y] = coord(q.x, q.y),
-        col = q.color || ink
-      const dy = q.arrow ? 24 : 0
-      if (q.arrow)
-        path(
-          'M' +
-            xy(x, y - 20) +
-            'L' +
-            xy(x, y - 2) +
-            'M' +
-            xy(x - 4, y - 8) +
-            'L' +
-            xy(x, y - 2) +
-            'L' +
-            xy(x + 4, y - 8),
-          col,
-          1.7,
-        )
-      label(x, y - dy, q.label, fs, 'middle', col, true, Math.max(50, Math.min(w, x * 1.9, (W - x) * 1.9)))
-    }
+    GraphLabels.callouts(
+      g,
+      p,
+      dual,
+      locations,
+      xa,
+      ya,
+      right,
+      (x, y, other) => swap(Xpos(x), other ? right.place(y, L, R, T, B) : Ypos(y)),
+      estimate,
+      format,
+      clamp,
+    )
     chartLeg.draw()
   }
   function render(c, trace, audit) {

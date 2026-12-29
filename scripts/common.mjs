@@ -22,6 +22,7 @@ export const extensions = [
   'public/chart-layers.js',
   'public/spatial-plots.js',
   'public/axes.js',
+  'public/graph-labels.js',
   'public/science-data.js',
   'public/plot.js',
   'public/artboards.js',
