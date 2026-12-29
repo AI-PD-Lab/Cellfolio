@@ -104,6 +104,17 @@ class Components(unittest.TestCase):
         self.assertEqual(tables(r)["Coordinates"][3][:3], [5, "4", "A"])
         self.assertEqual(len(r["plots"][0]["series"]), 2)
 
+    def test_color_by_raw_measure(self):
+        rows = sample("umap")["rows"]
+        out = run("umap", colorFeature=3, embeddingDims="3", graphEpochs=70)
+        for p, shape in zip(out["plots"], ["colorXYZ", "heatPoints"]):
+            s = p["series"][0]
+            self.assertEqual(s["shape"], shape)
+            self.assertEqual(s["name"], "Feature C")
+            close([q[-1] for q in s["points"]], [r[2] for r in rows])
+        with self.assertRaises(ValueError):
+            run("color_bubble", [[1, 2, -1, 3]])
+
     def test_validation(self):
         for key, options in [
             ("umap", dict(graphSpread=0.1, minSpread=0.5)),

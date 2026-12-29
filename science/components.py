@@ -33,6 +33,7 @@ KEYWORDS = {
 
 def register(c, a, select, number, check, vector):
     c.update(
+        colorFeature=number("Map color to feature", 0, 0, 200, 1),
         projectionKeys=select(
             "Label columns",
             "features=All columns are features|name=Row names first|group=Groups first|both=Names then groups",
@@ -62,6 +63,10 @@ def register(c, a, select, number, check, vector):
         kernelGamma=number("Gamma (0 for 1 / features)", 0, 0, 1e6),
         kernelDegree=number("Degree", 3, 2, 10, 1),
     )
+    from core import METHODS
+
+    for name in KEYWORDS:
+        METHODS[name]["controls"].append("colorFeature")
     a.update(KEYWORDS)
 
 
@@ -152,6 +157,33 @@ def coordinates(a, data, score, columns, i=0, j=1, *, spatial=False):
         marks.append(series(key, "points", score[idx, i], score[idx, j], **opts))
         if score.shape[1] >= 3:
             xyz.append(series(key, "pointXYZ", *score[idx, :3].T, **opts))
+    color = a.int("colorFeature", 0, 0, 200)
+    if color and a.opt("distanceInput", "features") != "matrix":
+        require(color <= len(features), "Choose a feature to map to color.")
+        # Preserve the measured units even if standardization precedes projection.
+        index = a.k - len(features) + color - 1
+        values = np.asarray([float(a.rows[r - 1][index]) for r in rowid])
+        opts = {"labels": [s[:120] for s in names]} if show else {}
+        variable = features[color - 1]
+        heading = a.meta["title"] + " · " + variable
+        if xyz and spatial:
+            a.plot(
+                heading,
+                *columns[:2],
+                [series(variable, "colorXYZ", *score[:, :3].T, values, **opts)],
+                rowLabels=[columns[2]],
+                legend=False,
+            )
+        a.plot(
+            heading,
+            columns[i],
+            columns[j],
+            [series(variable, "heatPoints", score[:, i], score[:, j], values, **opts)],
+            legend=False,
+        )
+        a.note(
+            "Colors show the original feature values before scaling. Label and group columns are excluded when numbering features from one."
+        )
     legend = 1 < len(keys) <= 10
     if xyz and spatial:
         a.plot(a.meta["title"], *columns[:2], xyz, rowLabels=[columns[2]], legend=legend)

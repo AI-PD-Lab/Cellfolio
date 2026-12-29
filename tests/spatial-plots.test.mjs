@@ -145,3 +145,51 @@ test('Spatial contracts reject bad indices, invalid ranges, missing cells and mi
   assert.equal(style.spaceWalls, false)
   assert.equal(style.azimuth, -18)
 })
+
+test('Continuous measurement and area keys use independent titles, values and linked labels', () => {
+  const raw = [
+    [0, 1, 1, -2],
+    [1, 2, 2, 0],
+    [2, 5, 4, 3],
+  ]
+  const c = chart(
+    'heatBubble',
+    raw,
+    { rowLabels: ['Area'] },
+    {
+      heat: 'viridis',
+      areaTitle: 'Count',
+      rampTitle: 'Gradient',
+      annotations: [{ series: 0, point: 0, x: 0, y: 1, content: 'mapped' }],
+    },
+  )
+  const audit = { collect: true }
+  const svg = D.svg(c, audit)
+  assert.match(svg, /Gradient/)
+  assert.match(svg, /Count/)
+  assert.match(svg, /#440154/i)
+  assert.match(svg, /#fde725/i)
+  assert.equal(audit.samples.size, 3)
+  assert.match(audit.samples.get(2).extras, /Count 4/)
+  assert.match(audit.samples.get(2).extras, /Gradient 3/)
+  assert.equal(audit.samples.get(1).mapped, '0')
+  assert.equal(audit.samples.get(2).area, '4')
+  const hidden = D.svg({ ...c, style: { ...c.style, areaKey: false, colorKey: false } })
+  assert.doesNotMatch(hidden, /Count|Gradient/)
+  assert.throws(() => chart('heatBubble', [[0, 1, -3, 4]]), /nonnegative/)
+  assert.throws(() => D.svg({ ...c, style: { ...c.style, heatMin: 2, heatMax: -1 } }), /limits/)
+  const points = chart(
+    'colorXYZ',
+    raw,
+    { rowLabels: ['Height'] },
+    { heat: 'viridis', rampTitle: 'Channel' },
+  )
+  const spatial = D.svg(points)
+  assert.match(spatial, /Height/)
+  assert.match(spatial, /Channel/)
+  assert.match(spatial, /#440154/i)
+  assert.match(spatial, /#fde725/i)
+  const restored = S.chart(JSON.parse(JSON.stringify(points)))
+  assert.deepEqual(restored.plot, points.plot)
+  assert.equal(D.svg(restored), spatial)
+})

@@ -10,9 +10,9 @@ const SpatialPlots = (() => {
     )
     const multi = ['pointXYZ', 'trackXYZ', 'ridgeXYZ'].includes(t)
     valid(multi ? p.series.length <= 40 : p.series.length === 1, 'Check the number of spatial series.')
-    if (t === 'pointXYZ' || t === 'trackXYZ')
+    if (t === 'pointXYZ' || t === 'trackXYZ' || t === 'colorXYZ')
       valid(
-        p.series.every((a) => t === 'pointXYZ' || a.points.length >= 2) &&
+        p.series.every((a) => t !== 'trackXYZ' || a.points.length >= 2) &&
           p.series.reduce((s, a) => s + a.points.length, 0) <= 12000,
         'Use up to 12,000 locations. Each track needs at least two.',
       )
@@ -86,9 +86,16 @@ const SpatialPlots = (() => {
       paths = shape === 'trackXYZ'
     const cloud = !mesh && !bars && !flow && !ridges
     const data = active.flatMap((a) => a.points)
-    const byHeight = s.spaceColor === 'value' || (!s.spaceColor && (mesh || bars || flow))
-    const colorTitle = flow ? 'Magnitude' : bars || mesh ? active[0].name : p.rowLabels?.[0] || 'Z'
-    const values = data.map((v) => (flow ? v[6] : v[2]))
+    const mapped = shape === 'colorXYZ'
+    const byHeight = mapped || s.spaceColor === 'value' || (!s.spaceColor && (mesh || bars || flow))
+    const colorTitle = mapped
+      ? (s.rampTitle ?? active[0].name)
+      : flow
+        ? 'Magnitude'
+        : bars || mesh
+          ? active[0].name
+          : p.rowLabels?.[0] || 'Z'
+    const values = data.map((v) => (mapped ? v[3] : flow ? v[6] : v[2]))
     const ramp = MatrixPlots.scale(g, u, [Math.min(...values), Math.max(...values)], 'viridis')
     const key =
       byHeight || !cloud
@@ -334,7 +341,7 @@ const SpatialPlots = (() => {
         for (const [i, v] of a.points.entries()) {
           const q = normalized(v),
             [x, y] = project(q)
-          const color = byHeight ? ramp.color(v[2]) : a.color
+          const color = byHeight ? ramp.color(v[mapped ? 3 : 2]) : a.color
           if (paths && prev) {
             const start = prev
             queue(half(q, start), () => rule(start, q, color, a.weight, a.pattern))
@@ -424,13 +431,13 @@ const SpatialPlots = (() => {
         key.top + fs,
         Math.min(185, key.bottom - key.top - 2 * fs),
         keyWidth,
-        flow ? colorTitle : labelZ,
+        mapped || flow ? colorTitle : labelZ,
       )
     key.draw()
   }
   SpecialPlots.register(
     'orthographic',
-    { pointXYZ: 3, trackXYZ: 3, arrowXYZ: 7, columnXYZ: 3, meshXYZ: 5, ridgeXYZ: 3 },
+    { pointXYZ: 3, colorXYZ: 4, trackXYZ: 3, arrowXYZ: 7, columnXYZ: 3, meshXYZ: 5, ridgeXYZ: 3 },
     check,
     frame,
   )

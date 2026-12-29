@@ -25,6 +25,9 @@ def register(c, a, select, number, check, vector):
         spaceNormalize=check("Normalize vectors to unit length"),
     )
     a.update(
+        color_scatter="colored scatter colormap spatial coordinates expression heat dots intensity values continuous gradient XY",
+        color_bubble="bubble areas radius continuous color by value XY scatter",
+        color_3d="3D cloud scatter XYZ color by fourth variable continuous coordinates heat colormap",
         scatter3d="XYZ scatter 3D dimensional cloud multivariate groups ordinal z",
         trajectory3d="line 3D scatter path connected ordered 3-dimensional time trajectory spatial",
         surface3d="mesh wireframe elevation topography 3D response surface X Y Z",
@@ -39,6 +42,19 @@ def register(c, a, select, number, check, vector):
 
 
 def sample(name, rng):
+    if name in ("color_scatter", "color_bubble", "color_3d"):
+        n = 34 if name == "color_bubble" else 144
+        t = np.linspace(0, 4 * np.pi, n)
+        x = np.cos(t) + rng.normal(0, 0.14, n)
+        y = np.sin(t) + rng.normal(0, 0.14, n)
+        c = 2 * x - y + 0.2 * t + rng.normal(0, 0.4, n)
+        if name == "color_bubble":
+            return ["X", "Y", "Area", "Response"], np.column_stack([x, y, rng.uniform(1, 9, n), c]).round(
+                5
+            ).tolist()
+        if name == "color_3d":
+            return ["X", "Y", "Depth", "Response"], np.column_stack([x, y, t, c]).round(5).tolist()
+        return ["X", "Y", "Response"], np.column_stack([x, y, c]).round(5).tolist()
     if name in ("scatter3d", "trajectory3d"):
         cloud = name == "scatter3d"
         rows = []
@@ -552,3 +568,54 @@ def bins(a):
     )
     if unit == "percent":
         a.note("Percentages refer to all complete coordinates before the minimum-count filter.")
+
+
+@method(
+    "color_scatter",
+    "Color-mapped scatter",
+    PLOTS,
+    "features",
+    "X, Y and a continuous value for color. Optionally add labels in the last column. Choose a palette and scale in Style.",
+    [],
+    3,
+    4,
+)
+@method(
+    "color_bubble",
+    "Color-mapped bubbles",
+    PLOTS,
+    "features",
+    "X, Y, nonnegative area, color value and optional label. Marker area is proportional to the third variable.",
+    [],
+    4,
+    5,
+)
+@method(
+    "color_3d",
+    "Color-mapped 3D scatter",
+    PLOTS,
+    "features",
+    "X, Y, Z, color value and optional label. Rotate the graph independently of the continuous color scale.",
+    [],
+    4,
+    5,
+)
+def colored(a):
+    n = 3 if a.key == "color_scatter" else 4
+    cols = a.complete(text=[n] if a.k > n else [])
+    xyz = a.key == "color_3d"
+    require(len(cols[0]) <= (12000 if xyz else 50000), "Use up to 12,000 locations in 3D and 50,000 in 2D.")
+    if a.key == "color_bubble":
+        require(
+            cols[2].min() >= 0 and cols[2].max() > 0, "Areas must be nonnegative and include a positive value."
+        )
+    opts = dict(labels=cols[-1]) if len(cols) > n else {}
+    shape = {"color_scatter": "heatPoints", "color_bubble": "heatBubble", "color_3d": "colorXYZ"}[a.key]
+    a.table("Locations", a.names, list(zip(*cols)))
+    a.plot(
+        a.meta["title"],
+        *a.names[:2],
+        [series(a.names[n - 1], shape, *cols[:n], **opts)],
+        legend=False,
+        **({"rowLabels": [a.names[2]]} if n == 4 else {}),
+    )

@@ -20,6 +20,20 @@ const GraphLabels = (() => {
       const category = p.categories?.[x]
       const xLabel = category || GraphAxes.customFormat(x, GraphAxes.tickStyle(g.s, 'x'), format)
       const note = a.labels?.[j] || ''
+      const raw = a.points[j]
+      const area = ['bubble', 'heatBubble'].includes(a.shape) ? format(raw[2], { digits: 5 }) : null
+      const mapped = ['heatPoints', 'heatBubble'].includes(a.shape)
+        ? format(raw.at(-1), { digits: 5 })
+        : null
+      const extras = [
+        area
+          ? (g.s.areaTitle || (a.shape === 'heatBubble' ? p.rowLabels?.[0] || 'Area' : name)) + ' ' + area
+          : '',
+        mapped ? (g.s.rampTitle || name) + ' ' + mapped : '',
+      ]
+        .filter(Boolean)
+        .join('  ·  ')
+
       points.set(id, {
         series: a.rawIndex,
         point: j,
@@ -35,6 +49,9 @@ const GraphLabels = (() => {
         value,
         xLabel,
         note,
+        area,
+        mapped,
+        extras,
       })
     }
     if (inspect) g.audit.samples = points
@@ -89,9 +106,13 @@ const GraphLabels = (() => {
               ? hit?.name
               : content === 'summary'
                 ? (hit?.name || q.label || 'Y') + '  ' + value
-                : content === 'detail'
-                  ? hit?.note
-                  : q.label) || value
+                : content === 'area'
+                  ? hit?.area
+                  : content === 'mapped'
+                    ? hit?.mapped
+                    : content === 'detail'
+                      ? hit?.note
+                      : q.label) || value
       const col = q.color || ink
       const size = q.size || fs
       const h = size * 1.41

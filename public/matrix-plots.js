@@ -49,7 +49,7 @@ const MatrixPlots = (() => {
       }
       const count = 128
       for (let i = 0; i < count; i++)
-        rect(x, y + (h * i) / count, 11, h / count + 0.18, at(1 - i / (count - 1)))
+        rect(x, y + (h * i) / count, 11, h / count + (i === count - 1 ? 0 : 1), at(1 - i / (count - 1)))
       const ticks = h > fs * 6 && min !== max ? [1, 0.5, 0] : min === max ? [0.5] : [1, 0]
       for (const v of ticks)
         label(

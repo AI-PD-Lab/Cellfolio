@@ -374,9 +374,11 @@ const DisplayUI = (() => {
     const ridges = t === 'ridgeXYZ',
       arrow = t === 'arrowXYZ',
       path = t === 'trackXYZ',
-      scatter = t === 'pointXYZ',
+      mapped = t === 'colorXYZ',
+      scatter = t === 'pointXYZ' || mapped,
       track = path || scatter
-    const valueColor = field || s.spaceColor === 'value' || (!s.spaceColor && (mesh || bars || arrow))
+    const valueColor =
+      mapped || field || s.spaceColor === 'value' || (!s.spaceColor && (mesh || bars || arrow))
     let setup = theme + ratio,
       extra = ''
     const point = (size) =>
@@ -398,15 +400,17 @@ const DisplayUI = (() => {
         check('spaceWalls', 'Back planes', true) +
         help('Drag the graph to rotate it. Double-click to reset the view.') +
         setup +
-        select(
-          'spaceColor',
-          'Color by',
-          [
-            ['value', arrow ? 'Magnitude' : ridges ? 'Trace maximum' : 'Height'],
-            ['series', bars ? 'X category' : mesh || arrow ? 'Single color' : 'Series'],
-          ],
-          mesh || bars || arrow ? 'value' : 'series',
-        )
+        (mapped
+          ? ''
+          : select(
+              'spaceColor',
+              'Color by',
+              [
+                ['value', arrow ? 'Magnitude' : ridges ? 'Trace maximum' : 'Height'],
+                ['series', bars ? 'X category' : mesh || arrow ? 'Single color' : 'Series'],
+              ],
+              mesh || bars || arrow ? 'value' : 'series',
+            ))
       if (track && !valueColor) setup += legend
       if (mesh || bars || ridges) {
         extra += select(
@@ -494,7 +498,14 @@ const DisplayUI = (() => {
     return (
       section(field ? 'Graph' : '3D view', setup, true) +
       section(field ? (contour ? 'Contours' : 'Bins') : 'Marks', extra, true) +
-      (valueColor ? section('Color scale', spectrum(tools, 'viridis')) : '') +
+      (valueColor
+        ? section(
+            'Color scale',
+            (mapped ? txt('rampTitle', 'Scale title', p.series[0].name) : '') +
+              spectrum(tools, s.heat || 'viridis'),
+            mapped,
+          )
+        : '') +
       (!field && !bars && !valueColor ? section('Series', lines) : '') +
       section('Axes', controls) +
       section(
@@ -740,6 +751,27 @@ const DisplayUI = (() => {
   }
   function thumbnail(key, { path, dot, a, r, z, k }) {
     const id = key.id
+    if (['color_scatter', 'color_bubble', 'color_3d'].includes(id)) {
+      const air = id === 'color_bubble'
+      return (
+        path('M4 3V24H30', '#adb8cf') +
+        [
+          [9, 18],
+          [13, 13],
+          [15, 19],
+          [19, 10],
+          [24, 13],
+          [26, 6],
+        ]
+          .map(([x, y], j) =>
+            dot(x, y, MatrixPlots.palettes.viridis[Math.min(4, j)], air ? 2 + (j % 3) * 0.65 : 2.1),
+          )
+          .join('') +
+        MatrixPlots.palettes.viridis
+          .map((v, i) => path('M35 ' + (23 - i * 4) + 'v-4', v, 'none', 3))
+          .join('')
+      )
+    }
     if (['scatter3d', 'trajectory3d', 'ridges3d', 'surface3d', 'bars3d', 'vectors3d'].includes(id)) {
       const plane = path('M6 4V18L23 24L35 16M6 18L18 10L35 16V4M18 10V2', k, 'none', 1)
       if (id === 'scatter3d')

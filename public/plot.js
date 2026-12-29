@@ -875,7 +875,11 @@ const ScientificDrawing = (() => {
       const secondary = dual.pick(a)
       const extentY = secondary ? Y2 : Y
       const mode = secondary ? s.rightScale : s.yScale
-      if (!['link', 'censor'].includes(shape) && !a.continueSeries && !seen.has(a.name)) {
+      if (
+        !['link', 'censor', 'heatPoints', 'heatBubble'].includes(shape) &&
+        !a.continueSeries &&
+        !seen.has(a.name)
+      ) {
         seen.add(a.name)
         legendItems.push(a)
       }
@@ -911,7 +915,7 @@ const ScientificDrawing = (() => {
           extentY.push(lo, hi)
           return [x, hi, lo, y]
         }
-        if (shape === 'bubble') largest = Math.max(largest, l)
+        if (shape === 'bubble' || shape === 'heatBubble') largest = Math.max(largest, l)
         extentY.push(y)
         return pt
       })
@@ -1001,6 +1005,60 @@ const ScientificDrawing = (() => {
       horizontal,
     )
     const chartLeg = legend(c, g, legendItems)
+    const mapped = groups.filter((v) => ['heatPoints', 'heatBubble'].includes(v.shape))
+    const colorValues = mapped.flatMap((group) => group.points.map((p) => p.at(-1)))
+    const ramp = mapped.length
+      ? MatrixPlots.scale(
+          g,
+          { clamp, mix, format },
+          p.domain || [Math.min(...colorValues), Math.max(...colorValues)],
+          'viridis',
+        )
+      : null
+    const bubbles = groups.find((a) => a.shape === 'bubble' || a.shape === 'heatBubble')
+    const areaKey = bubbles && s.areaKey !== false && largest > 0
+    const colorKey = ramp && s.colorKey !== false
+    if (colorKey || areaKey) {
+      const keyWidth = Math.max(areaKey ? 108 : 87, fs * 6.4)
+      chartLeg.right -= keyWidth
+      const x = chartLeg.right + 10
+      const available = chartLeg.bottom - chartLeg.top - 2 * fs
+      const topY = chartLeg.top + fs
+      const barHeight = colorKey ? Math.min(205, available * (areaKey ? 0.51 : 1)) : 0
+      if (colorKey) ramp.legend(x, topY, barHeight, keyWidth, s.rampTitle ?? mapped[0].name)
+      if (areaKey) {
+        const name =
+          s.areaTitle ?? (bubbles.shape === 'heatBubble' ? p.rowLabels?.[0] || 'Area' : bubbles.name)
+        let y = topY + barHeight + (colorKey ? fs * 1.35 : 0)
+        if (name) {
+          label(x, y + fs * 0.8, name, fs * 0.84, 'start', ink, true, keyWidth)
+          y += fs * 1.5
+        }
+        const space = chartLeg.bottom - y
+        const count = space < fs * 5.2 ? 2 : 3
+        const unit = space / count
+        if (unit < fs) throw Error('Increase graph height or hide one of the keys.')
+        const maxRadius = bubbles.dot * 4.4
+        const base = Math.min(maxRadius, unit * 0.4, keyWidth * 0.18)
+        const sizes = count === 3 ? [0.25, 0.5, 1] : [0.25, 1]
+        const tint = bubbles.shape === 'heatBubble' ? mute : bubbles.color
+        sizes.forEach((v, i) => {
+          const at = y + unit * (i + 0.5)
+          const area = v * largest * (base / maxRadius) ** 2
+          marker(x + base, at, base * Math.sqrt(v), bubbles.marker, tint, s.hollow)
+          label(
+            x + base * 2 + 8,
+            at + fs * 0.29,
+            format(area, { ...s, digits: s.digits ?? 3 }),
+            fs * 0.84,
+            'start',
+            mute,
+            false,
+            keyWidth - base * 2 - 9,
+          )
+        })
+      }
+    }
     if (right) {
       if (horizontal) chartLeg.top += right.space
       else chartLeg.right -= right.space
@@ -1406,7 +1464,14 @@ const ScientificDrawing = (() => {
           const [x, y, l, m, low, high] = points[j],
             u = Xpos(x),
             v = Ypos(y)
-          const tint = s.colorByPoint ? tone(cats.length ? Math.round(x) : j).color : col
+          const tint =
+            shape === 'heatPoints'
+              ? ramp.color(l)
+              : shape === 'heatBubble'
+                ? ramp.color(m)
+                : s.colorByPoint
+                  ? tone(cats.length ? Math.round(x) : j).color
+                  : col
           const edge = mix(tint, ink, 0.28)
           let at = u
           const extent = shape === 'bar' ? barWidth / barSeries.length : barWidth
@@ -1544,10 +1609,13 @@ const ScientificDrawing = (() => {
             along(u - breadth / 2, v, u + breadth / 2, v, ink, weight + 0.45)
           }
           if (
-            ['strip', 'points', 'linepoints', 'stem', 'bubble'].includes(shape) ||
+            ['strip', 'points', 'linepoints', 'stem', 'bubble', 'heatPoints', 'heatBubble'].includes(
+              shape,
+            ) ||
             (isLine && points.length === 1)
           ) {
-            const radius = shape === 'bubble' ? Math.sqrt(l / (largest || 1)) * dot * 4.4 : dot
+            const radius =
+              shape === 'bubble' || shape === 'heatBubble' ? Math.sqrt(l / (largest || 1)) * dot * 4.4 : dot
             marker(...point, radius, a.marker, tint, s.hollow)
           }
           const dataLabel = s.labels === false ? '' : a.labels?.[j]

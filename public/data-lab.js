@@ -947,6 +947,32 @@ function plotAppearance(c) {
         )
       : '') +
     liveTests() +
+    (p.series.some((v) => ['bubble', 'heatBubble'].includes(v.shape))
+      ? section(
+          'Bubble area',
+          check('areaKey', 'Show size key', true) +
+            txt(
+              'areaTitle',
+              'Area title',
+              p.series.find((v) => v.shape === 'bubble')?.name || p.rowLabels?.[0] || 'Area',
+            ) +
+            help(
+              'Area is proportional to the measured value. Adjust Radius under Series to scale all symbols.',
+            ),
+          true,
+        )
+      : '') +
+    (p.series.some((k) => ['heatPoints', 'heatBubble'].includes(k.shape))
+      ? section(
+          'Color scale',
+          txt(
+            'rampTitle',
+            'Scale title',
+            p.series.find((k) => k.shape === 'heatPoints' || k.shape === 'heatBubble').name,
+          ) + DisplayUI.spectrum({ both, check, num, picker, select }, s.heat || 'viridis'),
+          true,
+        )
+      : '') +
     (distribution ? section('Distribution', distribution, true) : '') +
     section('Series', lines) +
     section('Titles and text', labels) +
@@ -2088,6 +2114,7 @@ async function openDataLab({
       densityRadius: () => settings.densityRule === 'dbscan',
       densityXi: () => settings.densityRule === 'optics',
       matrixScale: () => settings.distanceInput !== 'matrix',
+      colorFeature: () => settings.distanceInput !== 'matrix',
       distanceMetric: () => settings.distanceInput !== 'matrix',
       kernelGamma: () => ['rbf', 'poly'].includes(settings.kernelType),
       kernelDegree: () => settings.kernelType === 'poly',
@@ -2281,6 +2308,15 @@ async function openDataLab({
           })
         if (ctl.type === 'check') return f('option.' + k, ctl.label, v, 'check')
         if (ctl.type === 'number') {
+          if (k === 'colorFeature') {
+            const skip = { name: 1, group: 1, both: 2 }[settings.projectionKeys] || 0
+            const choices = [
+              ['0', 'No extra color map'],
+              ...colIndices.slice(skip).map((i, j) => [String(j + 1), t.headers[i]]),
+            ]
+            if (v >= choices.length) choices.push([String(v), 'Choose a feature…'])
+            return f('option.' + k, ctl.label, String(v), 'select', { choices })
+          }
           if (k === 'mapX' || k === 'mapY') {
             const names = colIndices.slice(+!!settings.firstAsName).map((i) => t.headers[i])
             const choices = names.map((h, i) => [
@@ -2444,7 +2480,7 @@ async function openDataLab({
         point,
         paint,
         shape,
-        content: note ? 'detail' : 'value',
+        content: note ? 'detail' : target.mapped ? 'mapped' : target.area ? 'area' : 'value',
         label: (note || target.value).slice(0, 100),
         dx: 0,
         dy,

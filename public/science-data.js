@@ -61,6 +61,8 @@ const ScienceData = (() => {
     violin: 3,
     box: 6,
     bubble: 3,
+    heatPoints: 3,
+    heatBubble: 4,
     swarm: 2,
     rainLeft: 2,
     rainRight: 2,
@@ -311,7 +313,7 @@ const ScienceData = (() => {
           s.points.every((p) => p[2] >= 0 && p[2] <= 1.00001),
           'Use a relative density between zero and one.',
         )
-      if (s.shape === 'bubble')
+      if (s.shape === 'bubble' || s.shape === 'heatBubble')
         valid(
           s.points.every((p) => p[2] >= 0),
           'Use nonnegative sizes.',
@@ -480,6 +482,8 @@ const ScienceData = (() => {
     'x',
     'y',
     'z',
+    'rampTitle',
+    'areaTitle',
     'subtitle',
     'footnote',
     'prefix',
@@ -498,6 +502,7 @@ const ScienceData = (() => {
     'middle',
   ]
   const styleBools = [
+    'areaKey',
     'valueMatch',
     'valueBacking',
     'invertRight',
@@ -993,7 +998,7 @@ const ScienceData = (() => {
           dx: rangeField(-1200, 1200),
           dy: rangeField(-1200, 1200),
           head: choiceField(['arrow', 'dot', 'none']),
-          content: choiceField(['value', 'pair', 'name', 'summary', 'detail', 'text']),
+          content: choiceField(['value', 'pair', 'name', 'summary', 'detail', 'area', 'mapped', 'text']),
           weight: fields.weight,
           leaderColor: colorField,
           pattern: fields.pattern,

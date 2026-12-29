@@ -310,7 +310,7 @@ roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
-    "XY and trends": "xy replicates replicates_long bubble sequence_plot candles rank function vector_field parallel_plot biplot dual_axis combo",
+    "XY and trends": "xy replicates replicates_long bubble color_scatter color_bubble sequence_plot candles rank function vector_field parallel_plot biplot dual_axis combo",
     "Compare groups": "dotplot meanbar bars long_groups nested_scatter before_after paired_change dumbbell",
     "Distributions": "boxplot violin beeswarm raincloud density_plot ridge hist cumulative qq",
     "Intervals and change": "intervals summary_columns error_xy quantile_band residuals_plot waterfall floating gantt butterfly tornado",
@@ -318,7 +318,7 @@ GALLERY = {
     "Circular profiles": "radar polar rose polar_area radial_bars",
     "Matrices and maps": "heatmap volcano cluster_map distance_map dot_matrix correlogram scatter_matrix",
     "Flows and sets": "sankey alluvial chord network_map arc_graph venn upset mosaic",
-    "Spatial and density": "scatter3d trajectory3d surface3d bars3d vectors3d ridges3d contours density_contours hexbin bins2d",
+    "Spatial and density": "scatter3d color_3d trajectory3d surface3d bars3d vectors3d ridges3d contours density_contours hexbin bins2d",
 }
 DATA_GALLERY = {
     "Calculate and scale": "calculate transform normalize baseline fractions concentration date_values",

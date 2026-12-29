@@ -45,6 +45,10 @@ const LabelUI = (() => {
               ? [
                   ['name', 'Series name'],
                   ['summary', 'Series and Y'],
+                  ...(['bubble', 'heatBubble'].includes(data?.shape) ? [['area', 'Area value']] : []),
+                  ...(['heatPoints', 'heatBubble'].includes(data?.shape)
+                    ? [['mapped', 'Color value']]
+                    : []),
                   ...(data?.labels?.length ? [['detail', 'Point name']] : []),
                 ]
               : []),
@@ -224,6 +228,7 @@ const LabelUI = (() => {
         yt = target.axis === 'right' ? view.style.rightTitle || 'Y₂' : view.style.y || view.plot.y || 'Y'
       summary.textContent =
         (note ? name + '  ·  ' : '') + xt + ' ' + xLabel + '  ·  ' + (yt === name ? 'Y' : yt) + ' ' + value
+      if (target.extras) summary.textContent += '  ·  ' + target.extras
       caption.textContent = 'Double-click to label'
       tip.replaceChildren(heading, summary, caption)
       tip.hidden = halo.hidden = false
