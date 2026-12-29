@@ -21,6 +21,7 @@ import peaks
 import spectral
 import temporal
 import probability
+import multivariate
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -327,6 +328,7 @@ peaks.register(CONTROLS, ALIASES, select, number, check, vector)
 spectral.register(CONTROLS, ALIASES, select, number, check, vector)
 temporal.register(CONTROLS, ALIASES, select, number, check, vector)
 probability.register(CONTROLS, ALIASES, select, number, check, vector)
+multivariate.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -420,6 +422,7 @@ def sample(name):
         or spectral.sample(name, rng)
         or temporal.sample(name, rng)
         or probability.sample(name, rng)
+        or multivariate.sample(name, rng)
     )
     if custom:
         h, rows = custom

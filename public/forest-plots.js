@@ -56,7 +56,7 @@ const ForestPlots = (() => {
     }))
     const ratio = main.points[0][5] === 1,
       display = s.forestValues !== false,
-      weight = s.forestWeights !== false
+      weight = !p.hideWeights && s.forestWeights !== false
     const ref = s.forestReference ?? (ratio ? 1 : 0)
     const showRef = s.forestNull !== false
     if (ratio && showRef && ref <= 0) throw Error('Use a positive reference for a ratio.')

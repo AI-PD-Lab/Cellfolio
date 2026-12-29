@@ -67,6 +67,22 @@ def register(methods):
     assign("peak_fit", "X|Signal", "peakSD", **{"true": "X|Signal|SD"})
     assign("rout_curve rout_equation", "X|Y")
     assign("forest", "Label|Effect|Lower|Upper|Weight?")
+    assign(
+        "hotelling",
+        "Group|Measurement+",
+        "hotellingDesign",
+        pairs="Group|Subject|Measurement+",
+        one="Measurement+",
+    )
+    assign("manova", "Group|Outcome+")
+    assign("mancova", "Group|Covariate then outcome+")
+    assign(
+        "permanova anosim dispersion_test",
+        "Group|Measurement+",
+        "withinBlock",
+        **{"true": "Group|Block|Measurement+"},
+    )
+    assign("mantel", "Feature set A then B+", "withinBlock", **{"true": "Block|Feature set A then B+"})
     assign("meta", "Study|Estimate|SE")
     assign("meta_binary", "Study|Events A|Total A|Events B|Total B")
     assign("meta_means", "Study|Mean A|SD A|N A|Mean B|SD B|N B")

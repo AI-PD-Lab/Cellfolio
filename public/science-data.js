@@ -355,6 +355,7 @@ const ScienceData = (() => {
         return { a: d.a, b: d.b, p: d.p, test: text(d.test), adjusted: !!d.adjusted }
       })
     }
+    if (value.hideWeights === true && series[0].shape === 'forestRows') out.hideWeights = true
     if (value.continuousGrid === true && series[0].shape === 'heat') out.continuousGrid = true
     if (value.horizontal) out.horizontal = true
     if (value.invertY === true) out.invertY = true

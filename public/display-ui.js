@@ -632,7 +632,7 @@ const DisplayUI = (() => {
           (c.style?.forestValues === false
             ? ''
             : txt('forestHeading', 'Interval heading', c.plot.rowLabels?.[0] || 'Estimate [interval]')) +
-          check('forestWeights', 'Show weights', true) +
+          (c.plot.hideWeights ? '' : check('forestWeights', 'Show weights', true)) +
           check('forestBands', 'Shade alternate rows', true),
         true,
       ) +
@@ -644,7 +644,7 @@ const DisplayUI = (() => {
         ) +
           both(picker('accent', 'Estimates', '#2469b5'), picker('high', 'Summary', '#138669')) +
           num('weight', 'Line width', 1.55, 0.1, 10, 0.05) +
-          check('forestArea', 'Scale area by weight', true) +
+          (c.plot.hideWeights ? '' : check('forestArea', 'Scale area by weight', true)) +
           check('forestCaps', 'End caps', true) +
           check('hollow', 'Open markers'),
         true,

@@ -2203,7 +2203,10 @@ async function openDataLab({
       maxK: () => settings.chooseK !== 'fixed',
       densityRadius: () => settings.densityRule === 'dbscan',
       densityXi: () => settings.densityRule === 'optics',
-      matrixScale: () => settings.distanceInput !== 'matrix',
+      distanceKind: () => settings.distanceData !== 'matrix',
+      mantelFirst: () => settings.distanceData !== 'matrix',
+      mantelOther: () => settings.distanceData !== 'matrix',
+      matrixScale: () => settings.distanceInput !== 'matrix' && settings.distanceData !== 'matrix',
       colorFeature: () => settings.distanceInput !== 'matrix',
       distanceMetric: () => settings.distanceInput !== 'matrix',
       kernelGamma: () => ['rbf', 'poly'].includes(settings.kernelType),
@@ -2239,6 +2242,7 @@ async function openDataLab({
       rateTest: () => settings.fractionLabels !== 'none',
       scorePooled: () => ['barnard', 'both'].includes(settings.unconditional),
       adjust: () =>
+        settings.distancePairs !== false &&
         settings.summaryFollow !== 'none' &&
         settings.longFollow !== 'none' &&
         settings.fractionLabels !== 'none' &&
@@ -3111,6 +3115,12 @@ async function openDataLab({
         settings.absolute = false
       }
       if (k === 'curveWeights' && v !== 'equal') settings.absolute = false
+      if (
+        ['distanceKind', 'mantelOther'].includes(k) &&
+        ['braycurtis', 'jaccard', 'hellinger'].includes(v) &&
+        ['column', 'row'].includes(settings.matrixScale)
+      )
+        settings.matrixScale = 'raw'
       changed = true
       if (el.tagName === 'SELECT' || el.type === 'checkbox' || k === 'seriesReserve') drawInspector()
       schedule()
