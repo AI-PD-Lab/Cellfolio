@@ -57,6 +57,9 @@ def register(methods):
         set="Response|Train or test|Predictor+",
     )
     assign("peak_area auc_replicates", "X|Signal+", "peakBase", column="X|Baseline|Signal+")
+    assign("spectrum spectrogram signal_filter", "X|Signal")
+    assign("lomb", "X|Signal", "lombSD", **{"true": "X|Signal|SD"})
+    assign("coherence lag_correlation", "X|Reference|Response")
     assign("peak_find", "X|Signal")
     assign("peak_fit", "X|Signal", "peakSD", **{"true": "X|Signal|SD"})
     assign("rout_curve rout_equation", "X|Y")

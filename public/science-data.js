@@ -355,6 +355,7 @@ const ScienceData = (() => {
         return { a: d.a, b: d.b, p: d.p, test: text(d.test), adjusted: !!d.adjusted }
       })
     }
+    if (value.continuousGrid === true && series[0].shape === 'heat') out.continuousGrid = true
     if (value.horizontal) out.horizontal = true
     if (value.invertY === true) out.invertY = true
     if (value.dual === true) out.dual = true
@@ -623,6 +624,9 @@ const ScienceData = (() => {
     xMax: [],
     yMin: [],
     yMax: [],
+    heatGap: [0, 12],
+    heatStepX: [0, 2000],
+    heatStepY: [0, 2000],
     heatMin: [],
     heatMax: [],
     xStep: [1e-100, 1e100],

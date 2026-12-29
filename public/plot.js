@@ -218,7 +218,7 @@ const ScientificDrawing = (() => {
     const clipTrace = (box) => {
       clipBox = box
     }
-    function rect(x, y, w, h, fill, stroke = 'none', sw = 0, r = 0) {
+    function rect(x, y, w, h, fill, stroke = 'none', sw = 0, r = 0, crisp = false) {
       if (w < 0) {
         x += w
         w = -w
@@ -229,7 +229,7 @@ const ScientificDrawing = (() => {
       }
       trace?.({ kind: 'rect', x, y, w, h, fill, stroke, sw, r: Math.min(w / 2, h / 2, r), clip: clipBox })
       add(
-        '<rect x="' +
+        (crisp ? '<rect shape-rendering="crispEdges" x="' : '<rect x="') +
           fmt(x) +
           '" y="' +
           fmt(y) +
@@ -604,7 +604,10 @@ const ScientificDrawing = (() => {
       gray: ['#FFFFFF', '#222222'],
       ...(typeof MatrixPlots === 'undefined' ? {} : MatrixPlots.palettes),
     }
-    const colors = palettes[s.heat || (domain?.[0] === 0 ? 'sequential' : 'diverge')].slice()
+    const colors =
+      palettes[
+        s.heat || (c.plot.continuousGrid ? 'magma' : domain?.[0] === 0 ? 'sequential' : 'diverge')
+      ].slice()
     if (s.low) colors[0] = s.low
     if (s.high) colors[colors.length - 1] = s.high
     if (s.middle) colors[Math.floor(colors.length / 2)] = s.middle
@@ -641,11 +644,26 @@ const ScientificDrawing = (() => {
           ? Math.min(100, Math.max(...categories.map((v) => estimate(v, fs))) + 14)
           : fs + 14)
     const ch = (low - top) / rowLabels.length
-    const pad = Math.min(1.25, Math.min(cw, ch) * 0.04)
+    const pad = Math.min(
+      Math.min(cw, ch) * 0.8,
+      s.heatGap ?? (c.plot.continuousGrid ? 0 : Math.min(1.25, Math.min(cw, ch) * 0.04)),
+    )
+    const every = (requested, extent) => {
+      if (requested > 0) return Math.max(1, Math.round(requested))
+      const target = c.plot.continuousGrid ? fs * 2.35 : Math.max(11, fs * 0.95)
+      const needed = Math.ceil(target / extent)
+      return c.plot.continuousGrid
+        ? [
+            1, 2, 4, 5, 8, 10, 16, 20, 25, 32, 40, 50, 64, 80, 100, 128, 160, 200, 256, 500, 1000, 2000,
+          ].find((v) => v >= needed) || 2000
+        : Math.max(1, needed)
+    }
+    const stepX = every(s.heatStepX, cw),
+      stepY = every(s.heatStepY, ch)
     const colorValue = (v) => (max === min ? 0.5 : (v - min) / (max - min))
     for (const [x, y, v] of values) {
       const col = color(colorValue(v))
-      rect(left + x * cw, top + y * ch, cw - pad, ch - pad, col)
+      rect(left + x * cw, top + y * ch, cw - pad, ch - pad, col, 'none', 0, 0, pad === 0)
       if ((s.heatValues || s.values) && cw > 22 && ch >= 10)
         label(
           left + (x + 0.5) * cw,
@@ -660,7 +678,7 @@ const ScientificDrawing = (() => {
     }
     if (!s.hideX)
       categories.forEach((v, k) => {
-        if (k % Math.max(1, Math.ceil(10 / cw))) return
+        if (k % stepX) return
         label(
           left + (k + 0.5) * cw,
           low + fs + 1,
@@ -675,7 +693,7 @@ const ScientificDrawing = (() => {
       })
     if (!s.hideY)
       rowLabels.forEach((v, k) => {
-        if (k % Math.max(1, Math.ceil(10 / ch))) return
+        if ((c.plot.continuousGrid ? rowLabels.length - 1 - k : k) % stepY) return
         const size = Math.min(fs, Math.max(9, ch * 0.7))
         label(
           left - 9,
@@ -695,7 +713,7 @@ const ScientificDrawing = (() => {
       const y = top + 9,
         h = low - top - 19
       for (let i = 0; i < 128; i++)
-        rect(right + 16, y + (i * h) / 128, 12, h / 128 + 0.3, color(1 - i / 127))
+        rect(right + 16, y + (i * h) / 128, 12, h / 128 + 0.3, color(1 - i / 127), 'none', 0, 0, true)
       for (const v of [0, 0.5, 1])
         label(
           right + 34,

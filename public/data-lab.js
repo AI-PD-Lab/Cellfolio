@@ -493,7 +493,7 @@ function plotAppearance(c) {
     txt('subtitle', 'Subtitle', '') +
     (!t &&
     (!special || ['orthographic', 'field'].includes(special) || p.series[0].shape === 'dotGrid') &&
-    !['pie', 'donut', 'heat'].includes(p.series[0].shape)
+    !['pie', 'donut'].includes(p.series[0].shape)
       ? both(txt('x', 'X title', p.x), txt('y', 'Y title', p.y))
       : '') +
     ctl('footnote', 'Footnote', 'text', '', { maxlength: 240 }) +
@@ -885,6 +885,8 @@ function plotAppearance(c) {
       geometry,
       txt,
     })
+  const defaultHeat = p.continuousGrid ? 'magma' : p.domain?.[0] === 0 ? 'sequential' : 'diverge'
+  const rampColors = MatrixPlots.palettes[s.heat || defaultHeat]
   if (heat)
     return (
       section(
@@ -902,12 +904,18 @@ function plotAppearance(c) {
             ['magma', 'Magma'],
             ['cividis', 'Cividis'],
           ],
-          p.domain?.[0] === 0 ? 'sequential' : 'diverge',
+          defaultHeat,
         ) +
           both(num('heatMin', 'Low value', ''), num('heatMax', 'High value', '')) +
-          both(picker('low', 'Low', '#255fad'), picker('high', 'High', '#c94650')) +
+          both(picker('low', 'Low', rampColors[0]), picker('high', 'High', rampColors.at(-1))) +
           check('colorKey', 'Show color scale', true) +
           check('heatValues', 'Show cell values') +
+          num('heatGap', 'Cell gap', p.continuousGrid ? 0 : '', 0, 12, 0.1) +
+          both(
+            num('heatStepX', 'Label every X', 0, 0, 2000, 1),
+            num('heatStepY', 'Label every Y', 0, 0, 2000, 1),
+          ) +
+          help('Use zero for automatic label spacing.') +
           check('reverseRamp', 'Reverse colors') +
           ratio +
           labelsMode,
@@ -2138,6 +2146,11 @@ async function openDataLab({
       baseline: () =>
         (!settings.peakBase || settings.peakBase === 'constant') &&
         (!settings.peakOffset || settings.peakOffset === 'fixed'),
+      signalSegment: () => !settings.signalMode || settings.signalMode === 'welch',
+      signalOverlap: () => !settings.signalMode || settings.signalMode === 'welch',
+      filterHigh: () => ['bandpass', 'bandstop'].includes(settings.filterPass),
+      filterRipple: () => ['cheby1', 'ellip'].includes(settings.filterFamily),
+      filterAtten: () => ['cheby2', 'ellip'].includes(settings.filterFamily),
       peakFrom: () => settings.peakClip,
       peakTo: () => settings.peakClip,
       poolTest: () => settings.poolKind !== 'common',
