@@ -1,0 +1,102 @@
+"""Variable assignment metadata shared by the graph editor and assistant clients."""
+
+
+def register(methods):
+    def fields(spec):
+        result = []
+        for item in spec.split("|"):
+            role = {"label": item.rstrip("+?")}
+            if item.endswith("?"):
+                role["optional"] = True
+            if item.endswith("+"):
+                role["repeat"] = True
+            result.append(role)
+        return result
+
+    def assign(keys, spec, control=None, **conditional):
+        for k in keys.split():
+            meta = methods[k]
+            meta["roles"] = fields(spec)
+            if control:
+                meta["roleControl"] = control
+                meta["roleChoices"] = {key: fields(values) for key, values in conditional.items()}
+
+    assign("xy auc bin_xy resample_xy swap_xy smooth stack_area ridges3d", "X|Y+")
+    assign("robust linear polynomial deming spline density_contours", "X|Y")
+    assign("hexbin bins2d", "X|Y|Measure?")
+    assign("residuals_plot", "Reference|Value+")
+    assign("weighted", "X|Y|Weight")
+    assign("nonlinear constrained curve_compare formula_fit", "X|Y|SD?")
+    assign("interpolate", "Known X|Standard Y|Unknown Y?")
+    assign("fit_standard", "Known X|Standard Y|Unknown Y")
+    assign("global_fit", "Shared X|Response+")
+    assign("combo", "Category|Bars|Line")
+    assign("dual_axis", "X|Left Y|Right Y", "pairX", **{"true": "Left X|Left Y|Right X|Right Y"})
+    assign("bars heatmap", "Category|Series+")
+    assign("cluster_map", "Row label|Measure+")
+    assign("pie", "Category|Value")
+    assign("waterfall", "Category|Change")
+    assign("bubble", "X|Y|Area|Label?")
+    assign("volcano", "log₂ change|Probability|Label?")
+    assign("long_groups", "Category|Value")
+    assign("summary_columns", "Group|Center|Lower|Upper")
+    assign("error_xy", "X|Y|X low|X high|Y low|Y high")
+    assign("dot_matrix", "Column|Row|Color|Size")
+    assign("biplot parallel_plot", "Variable+", "byLabel", **{"true": "Group|Variable+"})
+    assign("scatter3d", "X|Y|Z|Group?|Label?")
+    assign("vectors3d", "X|Y|Z|dX|dY|dZ")
+    assign("vector_field", "X|Y|dX|dY")
+    assign("gantt", "Label|Start|End")
+    assign("nested nested_scatter", "Group|Unit ID|Value")
+    assign("factorial", "Factor+|Outcome")
+    assign("within", "Subject|Within factor+|Outcome")
+    assign("split_plot", "Subject|Group|Within factor+|Outcome")
+    assign("mixed_factorial", "Subject|Factor+|Outcome")
+    assign("mixed", "Subject|Condition|Outcome")
+    assign("ancova", "Group|Covariate|Outcome")
+    assign("longitudinal", "Subject|Group|Time|Outcome")
+    assign(
+        "student welch mann_whitney permutation paired sign wilcoxon bland_altman ratio_test variance_ratio trimmed_t",
+        "A|B",
+    )
+    assign("equivalence", "A|B?")
+    assign(
+        "t_long",
+        "Group|Response",
+        "longT",
+        **{k: "Group|Response|Subject" for k in ("paired", "wilcoxon", "sign")},
+    )
+    assign(
+        "anova_long",
+        "Group|Response",
+        "longF",
+        repeated="Group|Response|Subject",
+        friedman="Group|Response|Subject",
+    )
+    assign("summary_t summary_anova", "Group?|Mean|SD or SEM|N")
+    assign("proportions", "Group?|Events|Total")
+    assign("proportions_trend", "Score?|Events|Total")
+    assign("poisson_rates", "Group?|Events|Exposure")
+    assign("two_proportions", "Events|Other")
+    assign("stratified_counts", "Stratum?|A event|A other|B event|B other")
+    assign("goodness", "Observed|Expected?")
+    assign("logistic binary_link", "Predictor+|Outcome 0/1")
+    assign("multiple gamma ordinal", "Predictor+|Outcome")
+    assign("poisson negative_binomial", "Predictor+|Count", "exposure", **{"true": "Predictor+|Exposure|Count"})
+    assign("grouped_logit", "Predictor+|Successes|Trials")
+    assign("gee", "Cluster|Predictor+|Outcome")
+    assign("roc precision_recall threshold", "Truth 0/1|Score+")
+    assign("calibration", "Truth 0/1|Probability+")
+    assign("confusion", "Observed|Predicted")
+    assign("prediction", "Observed|Prediction+")
+    assign("survival rmst", "Time|Event 0/1|Group?")
+    assign("competing", "Time|Event code|Group?")
+    assign(
+        "cox",
+        "Time|Event 0/1|Predictor+",
+        "coxData",
+        stratified="Time|Event 0/1|Stratum|Predictor+",
+        delayed="Time|Event 0/1|Entry|Predictor+",
+        delayed_strata="Time|Event 0/1|Entry|Stratum|Predictor+",
+    )
+    assign("pivot_table", "Row|Column|Value")

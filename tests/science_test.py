@@ -21,6 +21,30 @@ def run(method, rows=None, **options):
 
 
 class Science(unittest.TestCase):
+    def test_variable_roles(self):
+        count = 0
+        for key, m in METHODS.items():
+            if "roles" not in m:
+                continue
+            count += 1
+            variants = m.get("roleChoices", {})
+            if variants:
+                self.assertIn(m["roleControl"], m["controls"])
+            for roles in [m["roles"], *variants.values()]:
+                with self.subTest(method=key):
+                    self.assertLessEqual(len(roles), m["max"])
+                    self.assertLessEqual(sum(1 for r in roles if r.get("repeat")), 1)
+                    for role in roles:
+                        self.assertTrue(role["label"])
+                        self.assertFalse(role.get("optional") and role.get("repeat"))
+            default = str(CONTROLS.get(m.get("roleControl"), {}).get("default")).lower()
+            roles = variants.get(default, m["roles"])
+            n = len(sample(key)["headers"])
+            self.assertGreaterEqual(n, sum(1 for r in roles if not r.get("optional")), key)
+            if not any(r.get("repeat") for r in roles):
+                self.assertLessEqual(n, len(roles), key)
+        self.assertGreaterEqual(count, 90)
+
     def test_examples(self):
         meta = analysis_catalog()
         self.assertGreaterEqual(len(meta["methods"]), 71)

@@ -78,7 +78,13 @@ function labWorksheet(ui, source, dirty) {
             (title ? 'th' : 'td') +
             (computed ? ' class="dl-derived" title="Double-click to edit worksheet formulas"' : '') +
             '>' +
-            (title ? '<span>' + Worksheets.column(j) + '</span>' : '') +
+            (title
+              ? '<span draggable="true" data-assign="' +
+                j +
+                '" title="Drag to a variable in Setup">' +
+                Worksheets.column(j) +
+                '</span>'
+              : '') +
             '<input ' +
             (computed || ui.root.classList.contains('wf-edit') || t.imageResult || t.source
               ? 'readonly '
@@ -1424,7 +1430,10 @@ async function openDataLab({
     const preferred =
       !add && t.id === link?.sheet && !workflow ? Worksheets.linkedOptions(t, link).columns : null
     colIndices = Worksheets.selectColumns(t.headers, lookup(), preferred, t.rows)
-    if (!preferred) singleColumnDefaults()
+    if (!preferred) {
+      colIndices = VariableUI.fit(lookup(), settings, colIndices)
+      singleColumnDefaults()
+    }
     if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
     drawSheetBar()
     grid.show(true)
@@ -1581,7 +1590,11 @@ async function openDataLab({
     if (innerWidth < 890) ui.root.classList.remove('show-left')
     methods()
     if (!workflow && (!source() || scratch.has(currentId))) return example()
-    colIndices = Worksheets.selectColumns(source().headers, m, null, source().rows)
+    colIndices = VariableUI.fit(
+      m,
+      settings,
+      Worksheets.selectColumns(source().headers, m, null, source().rows),
+    )
     singleColumnDefaults()
     if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
     drawInspector()
@@ -2041,7 +2054,9 @@ async function openDataLab({
             i +
             '" ' +
             (idx >= 0 ? 'checked' : '') +
-            '><span title="' +
+            '><span draggable="true" data-assign="' +
+            i +
+            '" title="' +
             esc(h) +
             '">' +
             esc(h) +
@@ -2172,10 +2187,12 @@ async function openDataLab({
         return f('option.' + k, ctl.label, v, 'select', { choices }) + extra
       })
       .join('')
+    const roleFields = VariableUI.fields(m, settings, colIndices, t)
+    const variables = roleFields ? section('Variables', roleFields, true, 'roles') : ''
     const columns = section(
       'Input columns · ' + colIndices.length,
       inputs,
-      t.headers.length !== colIndices.length,
+      !roleFields && t.headers.length !== colIndices.length,
       'columns',
     )
     const notes = result?.notes?.length ? section('Method notes', result.notes.map(help).join('')) : ''
@@ -2185,7 +2202,7 @@ async function openDataLab({
       '</h3>' +
       help(m.help) +
       '</div>' +
-      (key === 'function' ? '' : columns) +
+      (key === 'function' ? '' : variables + columns) +
       (fields ? section('Settings', fields, true, 'controls') : '') +
       '<div class="lab-pad"><div class="lab-row">' +
       b('run', 'play', 'Run again', '', 'border') +
@@ -2667,6 +2684,15 @@ async function openDataLab({
     changed = true
     preview()
   }
+  function setRole(index, value) {
+    const t = source()
+    const rows = VariableUI.slots(lookup(), settings, colIndices, t.headers.length)
+    colIndices = VariableUI.assign(rows[index], value, colIndices)
+    changed = true
+    drawInspector()
+    schedule()
+  }
+  VariableUI.drag(ui, setRole)
   ui.field = (bind, el, event) => {
     const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value
     if (/^(style|tone|label|compare|tick|ref|gap)\./.test(bind)) {
@@ -2686,6 +2712,7 @@ async function openDataLab({
       return
     }
     if (event !== 'change') return
+    if (bind.startsWith('slot.')) return setRole(Number(bind.slice(5)), v)
     if (bind === 'insertFunc' && v) {
       el.value = ''
       return mathInsert((selected) => mathExample(v, selected || 'A'))
@@ -2738,6 +2765,14 @@ async function openDataLab({
         return
       }
       settings[k] = k === 'confidence' ? v / 100 : v
+      if (lookup().roleControl === k) {
+        colIndices = VariableUI.fit(lookup(), settings, colIndices)
+        const required = VariableUI.slots(lookup(), settings, colIndices, source().headers.length).filter(
+          (r) => !r.optional,
+        ).length
+        for (let i = 0; i < source().headers.length && colIndices.length < required; i++)
+          if (!colIndices.includes(i)) colIndices.push(i)
+      }
       if (['equation', 'formula', 'plotFormula'].includes(k)) {
         for (const x of CurveUI.fields) delete settings[x]
         drawInspector()
@@ -2752,11 +2787,12 @@ async function openDataLab({
       schedule()
     } else if (bind.startsWith('col.')) {
       const i = +bind.slice(4)
-      if (v && colIndices.length >= lookup().max) {
-        if (lookup().max === 1) colIndices = []
+      const limit = VariableUI.limit(lookup(), settings)
+      if (v && colIndices.length >= limit) {
+        if (limit === 1) colIndices = []
         else {
           el.checked = false
-          throw Error('Deselect a column first. Use up to ' + lookup().max + ' inputs.')
+          throw Error('Deselect a column first. Use up to ' + limit + ' inputs.')
         }
       }
       colIndices = v ? [...colIndices, i] : colIndices.filter((j) => j !== i)
@@ -2977,6 +3013,7 @@ async function openDataLab({
         action === 'resetColumns'
           ? Worksheets.selectColumns(source().headers, lookup(), null, source().rows)
           : []
+      colIndices = VariableUI.fit(lookup(), settings, colIndices)
       drawInspector()
       schedule()
       return

@@ -11,6 +11,7 @@ import spatial_views
 import preparation
 import counts
 import extended_tests
+import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -299,6 +300,7 @@ spatial_views.register(CONTROLS, ALIASES, select, number, check, vector)
 preparation.register(CONTROLS, ALIASES, select, number, check, vector)
 counts.register(CONTROLS, ALIASES, select, number, check, vector)
 extended_tests.register(CONTROLS, ALIASES, select, number, check, vector)
+roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
