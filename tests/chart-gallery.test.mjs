@@ -237,3 +237,75 @@ test('Dot keys and plotted areas use identical radii', () => {
   assert.equal(radii[0], radii.at(-1))
   assert.ok(Math.abs(radii[0] - 2 * radii[1]) < 0.0011)
 })
+
+test('Flow geometry validates endpoints, stages, weights, set masks and plain text labels', () => {
+  const graph = {
+    series: [
+      {
+        ...series('riverNode', [
+          [0, 0, 4, 0],
+          [1, 0, 4, 0],
+        ]),
+        labels: ['<A>', 'B'],
+      },
+      series('riverLink', [[0, 1, 4, 0, 1]]),
+    ],
+  }
+  const svg = D.svg(panel(graph, { values: true }))
+  assert.match(svg, /&lt;A&gt;/)
+  assert.doesNotMatch(svg, /<A>|NaN|undefined/)
+  assert.throws(
+    () => S.plot({ ...graph, series: [graph.series[0], series('riverLink', [[0, 1, 40, 0, 1]])] }),
+    /balance/,
+  )
+  assert.throws(
+    () => S.plot({ ...graph, series: [graph.series[0], series('riverLink', [[1, 8, 2, 0, 5]])] }),
+    /links/,
+  )
+  assert.throws(
+    () =>
+      S.plot({
+        categories: ['A', 'B'],
+        series: [
+          series('setVenn', [[4, 2]]),
+          series('setTotals', [
+            [0, 1],
+            [1, 1],
+          ]),
+        ],
+      }),
+    /counts/,
+  )
+  const set = {
+    categories: ['A', 'B'],
+    series: [
+      series('setVenn', [
+        [1, 12],
+        [2, 34],
+        [3, 56],
+      ]),
+      series('setTotals', [
+        [0, 68],
+        [1, 90],
+      ]),
+    ],
+  }
+  const overlap = D.svg(panel(set))
+  for (const n of [12, 34, 56]) assert.ok(overlap.includes('>' + n + '</text>'))
+  assert.throws(
+    () =>
+      S.plot({
+        series: [
+          {
+            ...series('nodeMap', [
+              [0, 1, 2, 0],
+              [0, 2, 2, 0],
+            ]),
+            labels: ['A', 'B'],
+          },
+          series('nodeLink', [[0, 2, 1, 1]]),
+        ],
+      }),
+    /connections/,
+  )
+})

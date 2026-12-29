@@ -529,7 +529,7 @@ const ScientificDrawing = (() => {
       gray: ['#FFFFFF', '#222222'],
       ...(typeof MatrixPlots === 'undefined' ? {} : MatrixPlots.palettes),
     }
-    const colors = palettes[s.heat || 'diverge'].slice()
+    const colors = palettes[s.heat || (domain?.[0] === 0 ? 'sequential' : 'diverge')].slice()
     if (s.low) colors[0] = s.low
     if (s.high) colors[colors.length - 1] = s.high
     if (s.middle) colors[Math.floor(colors.length / 2)] = s.middle

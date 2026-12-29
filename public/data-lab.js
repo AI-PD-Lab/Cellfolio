@@ -876,7 +876,7 @@ function plotAppearance(c) {
             ['magma', 'Magma'],
             ['cividis', 'Cividis'],
           ],
-          'diverge',
+          p.domain?.[0] === 0 ? 'sequential' : 'diverge',
         ) +
           both(num('heatMin', 'Low value', ''), num('heatMax', 'High value', '')) +
           both(picker('low', 'Low', '#255fad'), picker('high', 'High', '#c94650')) +
@@ -1662,6 +1662,7 @@ async function openDataLab({
       t = source()
     if (!m || !t) return ''
     const rules = {
+      showOutside: () => settings.memberType !== 'lists',
       cutRows: () => settings.clusterAxis !== 'columns',
       cutCols: () => settings.clusterAxis !== 'rows',
       adjust: () =>

@@ -195,7 +195,159 @@ const DisplayUI = (() => {
       end
     )
   }
+  function flow(c, tools) {
+    const {
+      section,
+      both,
+      help,
+      num,
+      picker,
+      select,
+      check,
+      theme,
+      legend,
+      labels,
+      ratio,
+      appearance,
+      numbers,
+      lines,
+      reset,
+    } = tools
+    const s = c.style || {},
+      p = c.plot
+    const type = p.series[0].shape
+    const river = type === 'riverNode',
+      arc = type === 'nodeArc',
+      net = type === 'nodeMap',
+      chord = type === 'nodeChord'
+    const venn = type === 'setVenn',
+      upset = type === 'setColumns',
+      raw = type === 'mosaicRaw',
+      mosaic = type === 'mosaicResid' || raw
+    let controls = theme + ratio
+    if (!venn)
+      controls += check(
+        'values',
+        net || arc ? 'Show edge weights' : upset ? 'Intersection counts' : 'Show counts',
+        upset,
+      )
+    if (!raw)
+      controls += check(
+        'labels',
+        upset ? 'Show size title' : mosaic ? 'Show categories' : 'Show names',
+        true,
+      )
+    let extra = ''
+    if (raw) controls += legend
+    if (venn || river || chord) {
+      controls += select(
+        'fill',
+        'Fill',
+        [
+          ['', 'Automatic'],
+          ['solid', 'Solid'],
+          ['tint', 'Tint'],
+          ['outline', 'Outline'],
+        ],
+        '',
+      )
+    }
+    if (!mosaic && !upset)
+      controls += num(
+        'flowTint',
+        venn ? 'Color strength' : 'Link color strength',
+        venn ? 0.28 : chord ? 0.56 : river ? 0.46 : 0.69,
+        0.02,
+        1,
+        0.02,
+      )
+    if (venn || upset) {
+      controls += check('setTotals', 'Set totals', upset)
+      if (upset)
+        controls +=
+          num('barWidth', 'Bar width', 0.7, 0.1, 1, 0.02) + check('colorByPoint', 'Color by intersection')
+      else
+        controls +=
+          num('weight', 'Outline width', 1.8, 0.1, 10, 0.1) +
+          help('Numbers are exclusive counts. Circle areas do not represent set sizes.')
+    } else if (mosaic) {
+      controls += num('tileGap', 'Spacing', 3, 0, 16, 0.5)
+      extra = raw
+        ? section('Series', lines)
+        : section('Residuals', spectrum(tools, s.heat || 'diverge'), true)
+    } else {
+      const orient = select(
+        'flowColor',
+        'Link color',
+        [
+          ['source', 'Source'],
+          ['target', 'Target'],
+          ['neutral', 'Neutral'],
+          ['mix', 'Both endpoints'],
+        ],
+        'source',
+      )
+      let edges =
+        orient + num('curvature', 'Curvature', chord ? 0.88 : river ? 0.52 : arc ? 0.91 : 0, 0, 1, 0.01)
+      if (river)
+        edges += both(num('nodeWidth', 'Node width', 15, 1, 60), num('nodeGap', 'Spacing', 17, 0, 80))
+      if (chord)
+        edges +=
+          num('nodeWidth', 'Outer band', 13, 1, 60) +
+          num('padAngle', 'Gap (°)', 2, 0, 12, 0.1) +
+          num('startAngle', 'Rotation (°)', 0, -360, 360, 1) +
+          check('clockwise', 'Clockwise', true)
+      if (arc || net) {
+        edges +=
+          both(
+            num('weight', 'Line width', 3, 0.1, 10, 0.1),
+            num('nodeRadius', 'Radius', arc ? 10 : 17, 1, 55, 0.5),
+          ) +
+          select('pattern', 'Line', ['solid', 'dash', 'dot'], 'solid') +
+          check('hollow', 'Open nodes') +
+          (net ? check('equal', 'Preserve layout proportions', !!p.equal) : '')
+        if (p.series[1].points.some((v) => v[3])) edges += check('arrows', 'Show arrowheads', true)
+      }
+      extra = section('Connections', edges, true)
+    }
+    const names = new Map()
+    const first = p.series[0]
+    if (river)
+      for (const v of first.labels) {
+        if (v && !names.has(v)) names.set(v, names.size)
+      }
+    else if (arc || net || chord)
+      for (const [i, v] of first.points.entries()) {
+        const title = 'Group ' + (v[3] + 1)
+        if (!names.has(title)) names.set(title, v[3])
+      }
+    else if (venn || upset) p.categories.forEach((v, i) => names.set(v, i))
+    if (names.size) {
+      const palette = ScienceData.paints[s.palette || 'orchard']
+      extra += section(
+        'Colors',
+        Array.from(names, ([name, i]) =>
+          LabUI.field(
+            'tone.' + i + '.color',
+            name,
+            s.tones?.[i]?.color || palette[i % palette.length],
+            'color',
+          ),
+        ).join(''),
+      )
+    }
+    return (
+      section('Graph', controls, true) +
+      extra +
+      section('Titles and text', labels) +
+      section('Numbers', numbers) +
+      section('Page', appearance) +
+      reset
+    )
+  }
   function controls(c, tools) {
+    if (['flows', 'sets', 'mosaic'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
+      return flow(c, tools)
     if (['matrix', 'pairs', 'profiles'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
       return matrix(c, tools)
     const {
@@ -337,6 +489,53 @@ const DisplayUI = (() => {
   }
   function thumbnail(key, { path, dot, a, r, z, k }) {
     const id = key.id
+    if (id === 'venn')
+      return (
+        dot(15, 9, '#abc8f1', 7) +
+        dot(24, 9, '#efa68c', 7) +
+        dot(20, 17, '#90d6bc', 7) +
+        path('M15 2a7 7 0 1 1-.01 0M24 2a7 7 0 1 1-.01 0M20 10a7 7 0 1 1-.01 0', k, 'none', 1)
+      )
+    if (id === 'upset')
+      return (
+        path('M7 16h26', k, 'none', 0.9) +
+        path('M10 15V4M17 15V6M24 15V8M31 15V12', a, 'none', 4.6) +
+        [10, 17, 24, 31].map((x, i) => dot(x, i % 2 ? 19 : 23, z)).join('') +
+        dot(17, 23, z) +
+        dot(24, 19, z)
+      )
+    if (id === 'chord')
+      return (
+        path('M20 3A10 10 0 1 1 10 13', a, 'none', 3.3) +
+        path('M10 13Q10 3 19 3', r, 'none', 3.2) +
+        path('M12 11Q19 11 22 21M16 5Q17 12 28 13', z, 'none', 2.1)
+      )
+    if (id === 'network_map')
+      return (
+        path('M6 17L15 5L31 8L24 21L6 17M15 5L24 21', k, undefined, 1) +
+        dot(6, 17, a, 3) +
+        dot(15, 5, a, 3.8) +
+        dot(31, 8, r, 3) +
+        dot(24, 21, r, 3.6)
+      )
+    if (id === 'arc_graph')
+      return (
+        path('M5 22Q14-8 26 22M15 22Q23 3 34 22', z) +
+        [5, 15, 26, 34].map((x) => dot(x, 22, a, 2.4)).join('')
+      )
+    if (id === 'mosaic')
+      return (
+        path('M6 8H23M6 18H23', a, 'none', 8) +
+        path('M26 6H34M26 13H34', r, 'none', 5) +
+        path('M26 20H34', z, 'none', 5)
+      )
+    if (id === 'sankey' || id === 'alluvial')
+      return (
+        path('M5 6C20 6 18 21 34 21M5 21C20 21 18 7 34 7', '#a6c8ec', 'none', 4) +
+        path('M6 8C18 8 21 6 34 6', '#70bdb5', 'none', 5) +
+        path('M5 2V12M5 17V25M34 1V12M34 16V25', k, 'none', 2.8)
+      )
+
     if (id === 'cluster_map' || id === 'dot_matrix' || id === 'distance_map' || id === 'correlogram') {
       const tree = id === 'cluster_map'
       const sw = [a, r, z, '#abc8df', '#f3ac9d']

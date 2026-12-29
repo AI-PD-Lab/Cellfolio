@@ -425,6 +425,7 @@ const ScienceData = (() => {
     errors: ['caps', 'lines', 'none'],
     tileShape: ['square', 'soft', 'circle'],
     spokeGrid: ['polygon', 'round'],
+    flowColor: ['source', 'target', 'neutral', 'mix'],
   }
   const styleText = ['title', 'x', 'y', 'subtitle', 'footnote', 'prefix', 'suffix']
   const styleColors = ['ink', 'background', 'lineColor', 'accent', 'low', 'high', 'middle']
@@ -465,9 +466,16 @@ const ScienceData = (() => {
     'matrixStars',
     'noDiagonal',
     'showPairP',
+    'setTotals',
+    'arrows',
     'profilePoints',
   ]
   const styleRanges = {
+    nodeGap: [0, 80],
+    nodeWidth: [1, 60],
+    nodeRadius: [1, 55],
+    flowTint: [0.02, 1],
+    curvature: [0, 1],
     size: [7, 32],
     titleSize: [9, 46],
     weight: [0.1, 10],
@@ -682,6 +690,12 @@ const ScienceData = (() => {
       'padAngle',
       'gridLevels',
       'spokeGrid',
+      'nodeWidth',
+      'nodeRadius',
+      'nodeGap',
+      'flowColor',
+      'flowTint',
+      'curvature',
       'treeWeight',
       'heading',
       'stripes',
