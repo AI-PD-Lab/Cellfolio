@@ -255,3 +255,75 @@ dialog:has(.modelStudio) {
   border-radius: 3px;
   min-height: 190px;
 }
+#dialog .figureTools label.saveLook {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+#dialog .figureTools input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: #6747d9;
+}
+#dialog .plotRow label {
+  min-width: 0;
+  flex: 1;
+}
+#dialog .modelStudio input[type='color'] {
+  height: 38px;
+  padding: 3px;
+}
+#dialog .figureTools #plotPreview svg {
+  max-height: 56vh;
+}
+#dialog:has(.exchange) {
+  width: min(94vw, 600px);
+  max-height: 92vh;
+  overflow: auto;
+}
+.exchange h3 {
+  margin: 18px 0 6px;
+}
+.exchange button {
+  border: 1px solid #dfe1e9;
+  font-size: 13px;
+  margin: 4px 5px 3px 0;
+}
+.exchange p,
+.exchange li,
+.exchange summary {
+  font-size: 13px;
+  line-height: 1.55;
+  color: #49546b;
+}
+.exchange summary {
+  cursor: pointer;
+  color: var(--purple);
+  font-weight: 600;
+}
+.exchange code {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.exchange [role='status'] {
+  color: #1e587a;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.exchange .exchangeActions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+#dialog .exchange #plotPreview svg {
+  max-height: 46vh;
+}
+#dialog #solidControls #blockColor {
+  width: calc(50% - 4px);
+  margin: 4px 0;
+}
+#dialog #solidControls #blockColor:disabled {
+  opacity: 0.45;
+}

@@ -9,13 +9,13 @@
 Start with a blank canvas, open one of 25 templates or describe a layout to a connected assistant.
 Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.6.2-6947dc)
+![Version](https://img.shields.io/badge/version-2.7.0-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 ![Library](https://img.shields.io/badge/library-6%2C424%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-5144aa)](#connect-an-assistant)
 
-[Quick start](#quick-start) · [Machine learning](#machine-learning) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
+[Quick start](#quick-start) · [Machine learning](#machine-learning) · [Layout](#figure-layout) · [Affinity](#affinity-projects) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
 
 </div>
 
@@ -39,12 +39,12 @@ For the desktop app, follow the [Mac, Windows and Linux build guide](desktop/REA
 
 Open **Icons → ML icons → Templates** and choose [U-Net](examples/ml/unet.cellfolio). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **342 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
 
-<p align="center"><img src="docs/images/ml-unet.png" width="1060" alt="Editable U-Net diagram with three skip paths between encoder and decoder blocks alongside the ML icon library"></p>
+<p align="center"><img src="docs/images/ml-solid.png" width="1060" alt="Editable U-Net diagram with three skip paths between encoder and decoder blocks alongside the ML icon library"></p>
 
 | Tool | What you can build |
 | --- | --- |
 | **Block** | Choose from 297 layer and operation labels or type your own. Add dimensions, set the color and stack up to eight layers. |
-| **Block style** | Choose paper, solid color, soft tint or no box. Set corners and borders for a selection, the figure or future diagrams. [Preview the controls](docs/ml.md#choose-a-block-style). |
+| **Block style** | Try the [solid U-Net](examples/solid-blocks.cellfolio). Use the stage palette or pick one color. Labels switch to black or white for contrast. [Preview the controls](docs/ml.md#choose-a-block-style). |
 | **Network** | Enter a sequence like `5, 8, 6, 2` to draw a connected network. Ungroup it to move neurons individually. |
 | **Chart** | Paste a spreadsheet range or import CSV or TSV. Draw lines, grouped bars, scatter plots and labeled matrices. Right-click a plot to edit its data. |
 | **Templates** | Start with one of 16 editable figures, including [LoRA](examples/ml/lora.cellfolio), [ViT](examples/ml/vit.cellfolio), [image–text contrastive learning](examples/ml/clip.cellfolio) and [model evaluation](examples/ml/model-metrics.cellfolio). |
@@ -52,6 +52,27 @@ Open **Icons → ML icons → Templates** and choose [U-Net](examples/ml/unet.ce
 <p align="center"><img src="docs/images/ml-charts.png" width="1060" alt="Four editable plots showing training loss, model comparison, a confusion matrix and predictions using synthetic values"></p>
 
 The chart examples contain synthetic data. See the [illustrated guide and paper references](docs/ml.md) or browse [all 16 example projects](examples/ml). Run `node scripts/export-ml.mjs` to create a searchable offline gallery and 315 individual SVG files in `output/Cellfolio-ML`.
+
+## Figure layout
+
+Select the artwork for each panel and group it. In **Layout → Figure panels**, choose the rows, columns, spacing and labels. Fit the selected groups into the grid in layer order, or start with empty frames. Every label, frame and object remains editable.
+
+<p align="center"><img src="docs/images/panels.png" width="960" alt="Four-panel figure preview with lowercase letters, adjustable margins and spacing"></p>
+
+| Tool | How to use it |
+| --- | --- |
+| **Scale bar** | Select an unrotated image. Enter the physical width of the visible field and the desired bar length in the same unit. Calibration is manual. Resize the bar and image together. |
+| **Repeat selection** | Preview up to 100 copies with a horizontal or vertical offset, rotation and a scale change at each step. |
+| **Rename layer** | Right-click an object to give it a name without changing the text on the canvas. |
+| **Export selection** | Right-click a panel or group and save that part of the figure with a small margin. |
+
+## Affinity projects
+
+On Mac, choose **Layout → Affinity projects → Open in Affinity**. Use **File → Save As** in Affinity to save an `.af` project. In a browser, choose **Save layered SVG** and open the file in Affinity.
+
+To bring changes back, export SVG from Affinity with text preserved. Choose **Layout → Open editable SVG** in Cellfolio. Check the preview and open a new figure or add the artwork as a group. Simple shapes, text and paths remain editable. Some effects and complex objects become images. Keep a `.cellfolio` copy for the original chart data, brush settings and connector relationships.
+
+The desktop app also includes an optional [Affinity script for native file transfers](desktop/README.md#affinity-exchange). Affinity performs the conversion on your computer.
 
 ## Gallery
 

@@ -28,13 +28,19 @@ const pointList = (minItems, maxItems) => ({
 const properties = {
   kind: {
     type: 'string',
-    enum: ['text', 'rect', 'ellipse', 'icon', 'strand', 'chart', 'line', 'leader', 'arrow'],
+    enum: ['path', 'text', 'rect', 'ellipse', 'icon', 'strand', 'chart', 'line', 'leader', 'arrow'],
   },
   x: num,
   y: num,
   w: num,
   h: num,
   key: str('Library icon ID'),
+  layerName: str('Layer name', 100),
+  d: str('Vector path data', 1000000),
+  matrix: { type: 'array', items: num, minItems: 6, maxItems: 6 },
+  evenOdd: { type: 'boolean' },
+  cap: { type: 'string', enum: ['round', 'square'] },
+  join: { type: 'string', enum: ['round', 'bevel'] },
   chart: schema(
     {
       type: { type: 'string', enum: ['line', 'scatter', 'bar', 'matrix'] },
@@ -343,7 +349,7 @@ export function service(engine, store, origin) {
     const { method, id, params } = message
     const base = { jsonrpc: '2.0', id: id ?? null }
     if (method?.startsWith('notifications/')) return null
-    const info = { name: 'cellfolio', version: '2.6.2' },
+    const info = { name: 'cellfolio', version: '2.7.0' },
       capabilities = { tools: {} }
     if (method === 'server/discover')
       return { ...base, result: { supportedVersions: ['2026-07-28'], capabilities, serverInfo: info } }

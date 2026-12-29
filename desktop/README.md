@@ -40,3 +40,20 @@ Set an override to the absolute path of the executable before starting Cellfolio
 Choose **Refresh** to list newly opened drawings or sessions. **Current view** requests a transparent ray-traced PNG with a 1,600-pixel long edge. **Protein icon** uses the current state of a named object or selection. PNG capture preserves the rendered appearance. Use the original application to edit bonds or change a camera angle and import the updated view. Cellfolio removes its temporary transfer files after each request.
 
 The ordinary smoke test skips both connectors. To exercise both against local apps, open a test drawing and a PyMOL scene, then set `CELLFOLIO_IMPORT_TEST=1` and `CELLFOLIO_TEST_CHEM_ID` to the drawing's window ID when running the desktop smoke test. This renders the test drawing and the default connected scene.
+
+## Affinity exchange
+
+For a transfer without scripting, choose **Layout → Affinity projects**. On macOS, **Open in Affinity** places a layered SVG in the **Cellfolio Exchange** folder in your home directory and opens it in Affinity. Use **File → Save As** to save an Affinity project. On other platforms use **Save layered SVG**, then open the file in Affinity. To return to Cellfolio, [export SVG from Affinity](https://www.affinity.studio/help/sharing-export/) with text kept as text, use inline styling and embed any images. Choose **Open editable SVG** in Cellfolio.
+
+### Optional native transfer
+
+The desktop script requires [Affinity with scripting support](https://www.affinity.studio/help/scripting-in-affinity/). Affinity reads and writes native projects. Cellfolio exchanges the artwork as SVG.
+
+1. Open **Layout → Affinity projects → Show exchange folder** to create the local folder. Expand **Set up Cellfolio Exchange in Affinity**.
+2. In [Affinity scripting settings](https://www.affinity.studio/help/desktop-settings-scripting/), enable scripting and allow access to the displayed exchange folder only. No network access is needed.
+3. Choose **Copy script** in Cellfolio. In Affinity, open **Window → General → Scripts**. In the [Script Editor](https://www.affinity.studio/help/running-scripts/), create a CommonJS script with file access, paste the code, review it and save it as **Cellfolio Exchange**.
+4. In Cellfolio, choose **Export .af** or **Import Affinity file**. Leave that window open. Run **Cellfolio Exchange** once in Affinity. Return to Cellfolio and choose **Collect result**. For an import, check the preview before inserting the drawing.
+
+Cellfolio stages a copy. Collection or cancellation removes the temporary input and result. If interrupted, move any leftover `CF-*.source.*` and `CF-*.result.*` files out of the exchange folder before trying again. Directly opened SVGs remain in the folder. Native imports accept `.af`, `.afdesign`, `.afphoto` and `.afpub` files that the installed Affinity version can open. Use trusted, self-contained files. External links can break when copying a document. The file limits are 128 MB for native input and 24 MB for SVG. A Cellfolio figure can contain up to 1,500 objects.
+
+Keep both original projects. Use a single page or artboard and check typefaces, spacing, clipping and colors. Masks, gradients and complex text may return as image layers. Layer effects, page structures, live charts, brush parameters and smart connectors do not reliably survive SVG exchange. Some styles and external references are rejected during import. Retain the artwork credits separately when using another editor.

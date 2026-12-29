@@ -268,7 +268,8 @@ function selectionName(o) {
       ? o.group && current().every((v) => v.group === o.group)
         ? 'Group · ' + n
         : n + ' selected'
-      : o.iconName ||
+      : o.layerName ||
+        o.iconName ||
         (o.key
           ? (o.kind === 'strand' ? 'Brush · ' : '') + nameOf(byId[o.key])
           : o.text ||
@@ -317,6 +318,7 @@ const tabs = [
   ['icons', 'blocks', 'Icons'],
   ['arrange', 'sliders-horizontal', 'Arrange'],
   ['assistant', 'sparkles', 'Assistant'],
+  ['tools', 'panels-top-left', 'Layout'],
   ['templates', 'layout-template', 'Templates'],
   ['text', 'type', 'Text'],
   ['brushes', 'paintbrush', 'Brushes'],
@@ -403,6 +405,7 @@ function panelUI() {
     p.insertAdjacentHTML('beforeend', '<div class="scroll menu" style="margin-top:16px" id="list"></div>')
     const l = $('#list')
     if (panel === 'brushes') brushPanel()
+    if (panel === 'tools') figureTools(l)
     if (panel === 'templates') templatesUI(l)
     if (panel === 'projects') projectsUI(l)
     if (panel === 'layers') layerUI(l)
@@ -978,34 +981,38 @@ function download(data, type, ext, name = doc.name) {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
-async function output(kind, ratio, bg) {
+async function output(kind, ratio, bg, figure = doc) {
   try {
-    if (kind === 'json') return download(JSON.stringify(doc), 'application/json', 'cellfolio')
-    if (kind === 'credits') return download(credits(), 'text/plain', 'txt')
-    await loadDoc(doc)
-    const svg = exportSvg(doc, bg)
-    if (kind === 'svg') return download(svg, 'image/svg+xml', 'svg')
+    if (kind === 'json')
+      return download(JSON.stringify(figure), 'application/json', 'cellfolio', figure.name)
+    if (kind === 'credits') return download(credits(figure), 'text/plain', 'txt', figure.name)
+    await loadDoc(figure)
+    if (kind === 'affinity') return affinityDialog(figure)
+    if (kind === 'layered')
+      return download(await layeredSVG(figure, bg), 'image/svg+xml', 'svg', figure.name)
+    const svg = exportSvg(figure, bg)
+    if (kind === 'svg') return download(svg, 'image/svg+xml', 'svg', figure.name)
     const image = new Image()
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
     await image.decode()
     const can = document.createElement('canvas')
-    can.width = doc.w * ratio
-    can.height = doc.h * ratio
+    can.width = figure.w * ratio
+    can.height = figure.h * ratio
     const ctx = can.getContext('2d')
     ctx.drawImage(image, 0, 0, can.width, can.height)
     const blob = await new Promise((r) => can.toBlob(r))
     if (!blob) throw Error()
-    download(blob, 'image/png', 'png')
+    download(blob, 'image/png', 'png', figure.name)
   } catch {
     toast('Export failed. Try SVG or a lower resolution.')
   }
 }
-function exportBox() {
+function exportBox(figure = doc) {
   modal(
-    'Export figure',
-    '<label>File format<select id="format"><option value="png">PNG image</option><option value="svg">SVG vector</option><option value="json">Editable Cellfolio project</option><option value="credits">Artwork credits (.txt)</option></select></label><div id="res">Resolution<select id="ratio">' +
+    figure === doc ? 'Export figure' : 'Export selection',
+    '<label>File format<select id="format"><option value="png">PNG image</option><option value="svg">SVG vector</option><option value="layered">Layered SVG · Affinity</option><option value="affinity">Affinity project (.af)…</option><option value="json">Editable Cellfolio project</option><option value="credits">Artwork credits (.txt)</option></select></label><div id="res">Resolution<select id="ratio">' +
       [1, 2, 3]
-        .filter((i) => i * doc.w <= 9000 && i * doc.h <= 9000)
+        .filter((i) => i * figure.w <= 9000 && i * figure.h <= 9000)
         .map(
           (i) =>
             '<option value="' +
@@ -1015,19 +1022,24 @@ function exportBox() {
             '>' +
             i +
             '×   ·   ' +
-            i * doc.w +
+            i * figure.w +
             ' × ' +
-            i * doc.h +
+            i * figure.h +
             ' px</option>',
         )
         .join('') +
       '</select></div><label id="trans"><input type="checkbox" id="bg"> Transparent background</label><p class="sub">SVG includes credit metadata. For PNG, download artwork credits separately and include required attributions.</p>',
     'Download',
-    () => output($('#format').value, +$('#ratio').value, $('#bg').checked),
+    () => {
+      const fmt = $('#format').value
+      if (fmt === 'affinity') queueMicrotask(() => affinityDialog(figure))
+      else output(fmt, +$('#ratio').value, $('#bg').checked, figure)
+    },
   )
   $('#format').onchange = (e) => {
     $('#res').hidden = e.target.value !== 'png'
-    $('#trans').hidden = !['png', 'svg'].includes(e.target.value)
+    $('#trans').hidden = !['png', 'svg', 'layered'].includes(e.target.value)
+    $('#dialog form button.primary').textContent = e.target.value === 'affinity' ? 'Continue' : 'Download'
   }
 }
 async function loadDoc(d) {
@@ -1069,9 +1081,19 @@ function valid(d) {
     d.things.every(
       (o) =>
         o &&
-        ['chart', 'strand', 'icon', 'text', 'image', 'ellipse', 'rect', 'line', 'leader', 'arrow'].includes(
-          o.kind,
-        ) &&
+        [
+          'path',
+          'chart',
+          'strand',
+          'icon',
+          'text',
+          'image',
+          'ellipse',
+          'rect',
+          'line',
+          'leader',
+          'arrow',
+        ].includes(o.kind) &&
         [o.x, o.y, o.w, o.h, o.rot, o.opacity].every(num) &&
         o.w >= 0 &&
         o.h >= 0 &&
@@ -1087,7 +1109,11 @@ function valid(d) {
 }
 $('#open').onchange = async (e) => {
   try {
-    const d = engine.validate(JSON.parse(await e.target.files[0].text()))
+    const file = e.target.files[0]
+    if (!file) return
+    if (/\.svg$/i.test(file.name)) return await importSVGFile(file)
+    if (/\.af(design|photo|pub)?$/i.test(file.name)) return affinityDialog(doc, file)
+    const d = engine.validate(JSON.parse(await file.text()))
     if (!valid(d)) throw Error()
     const keys = new Map(d.things.map((o) => [o.id, id()]))
     d.things.forEach((o) => {
@@ -1101,8 +1127,9 @@ $('#open').onchange = async (e) => {
     await replaceDoc(d)
   } catch {
     toast('Choose a valid Cellfolio project file.')
+  } finally {
+    e.target.value = ''
   }
-  e.target.value = ''
 }
 function placeImage(i) {
   const { src, w, h } = uploads[i],
@@ -1150,6 +1177,7 @@ const acts = {
       btn('saveCopy', 'folder-plus', 'Save copy to Projects') +
       btn('print', 'printer', 'Print / Save PDF') +
       btn('open', 'folder-open', 'Open project') +
+      btn('affinity', 'layers-3', 'Affinity projects…') +
       btn('project', 'save', 'Save project file') +
       btn('pages', 'scan', 'Canvas size') +
       btn('credits', 'book-open', 'Artwork credits') +

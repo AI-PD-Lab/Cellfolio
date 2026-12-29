@@ -15,11 +15,13 @@ Other examples cover [image and text encoders](../examples/ml/clip.cellfolio), [
 
 ## Choose a block style
 
-Open **Icons → ML icons → Block style** or right-click a selected rectangle. **Paper** uses square, white blocks with colored outlines and leaves the space behind workflow icons clear. **Solid color** and **Soft tint** are fully opaque. **No box** hides both the fill and border while keeping the labels and illustrations in place. Choose a corner shape and a border weight in the live preview.
+Open **Icons → ML icons → Block style** or right-click a selected rectangle. **Paper** uses square, white blocks with colored outlines and leaves the space behind workflow icons clear. **Solid color** uses saturated fills. Enable **One color** and choose a swatch to give every targeted block the same fill. Grouped labels switch to black or white for legibility. **Light color** retains the earlier palette. **Soft tint** uses pale fills with colored edges. **No box** hides both the fill and border while keeping the labels and illustrations in place. Choose a corner shape and a border weight in the live preview.
 
 Apply a style to selected rectangles, all unlocked model boxes in the figure or future blocks and templates. **Use for new blocks and templates** remembers the choice on this device. Undo reverses changes to the canvas. You can change the default independently at any time.
 
-![Block style preview with solid colors, slightly rounded corners and a fine border](images/ml-settings.png)
+![Solid color preview with a switch for one custom color](images/ml-solid-settings.png)
+
+Open the [solid U-Net example](../examples/solid-blocks.cellfolio) to see distinct colors for encoding, the bottleneck and decoding. Use **Layout → Affinity projects** to continue editing in Affinity.
 
 ## Plot your own values
 

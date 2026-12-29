@@ -307,6 +307,7 @@ function createEngine(library) {
       requireValue(
         o &&
           [
+            'path',
             'chart',
             'strand',
             'icon',
@@ -327,6 +328,33 @@ function createEngine(library) {
       requireValue(!ids.has(a.id), 'Duplicate object ID')
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
+      if (typeof o.layerName === 'string' && o.layerName.trim())
+        a.layerName = o.layerName.trim().slice(0, 100)
+      if (o.kind === 'text' && color(o.originalInk)) a.originalInk = o.originalInk
+      if (o.kind === 'path') {
+        requireValue(
+          typeof o.d === 'string' &&
+            o.d.length < 1000000 &&
+            /^[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/.test(o.d),
+          'Invalid vector path',
+        )
+        requireValue(
+          Array.isArray(o.matrix) && o.matrix.length === 6 && o.matrix.every((v) => number(v, -1e8, 1e8)),
+          'Invalid path transform',
+        )
+        a.d = o.d
+        a.matrix = o.matrix.slice()
+        if (o.evenOdd) a.evenOdd = true
+        if (
+          Array.isArray(o.dashes) &&
+          o.dashes.length > 0 &&
+          o.dashes.length <= 32 &&
+          o.dashes.every((n) => number(n, 0, 50000))
+        )
+          a.dashes = [...o.dashes]
+        if (o.cap === 'round' || o.cap === 'square') a.cap = o.cap
+        if (o.join === 'round' || o.join === 'bevel') a.join = o.join
+      }
       if (['line', 'arrow', 'leader'].includes(o.kind)) {
         if (key(o.from) && key(o.to) && o.from !== o.to) {
           a.from = o.from
@@ -344,7 +372,7 @@ function createEngine(library) {
         if (number(o.bend, -1, 1)) a.bend = o.bend
         if (['bar', 'double', 'open'].includes(o.tip)) a.tip = o.tip
       }
-      if (['rect', 'ellipse'].includes(o.kind)) {
+      if (['rect', 'ellipse', 'path'].includes(o.kind)) {
         if (o.kind === 'rect' && Number.isInteger(o.mlTone) && number(o.mlTone, 0, 5)) {
           a.mlTone = o.mlTone
           if (o.mlPanel === true) a.mlPanel = true
@@ -513,7 +541,13 @@ function createEngine(library) {
       }
       return a
     })
-    return { name: text(d.name, 100), w: d.w, h: d.h, things }
+    return {
+      name: text(d.name, 100),
+      w: d.w,
+      h: d.h,
+      things,
+      ...(typeof d.importCredit === 'string' ? { importCredit: d.importCredit.slice(0, 32000) } : {}),
+    }
   }
 
   const id = uuid
@@ -788,7 +822,8 @@ function createEngine(library) {
   const darkColors = ['#22518c', '#11605a', '#543684', '#863e1d', '#33465d', '#7c2950']
   function styleOptions(p) {
     return {
-      mode: ['paper', 'solid', 'soft', 'bare'].includes(p?.mode) ? p.mode : 'paper',
+      ...(typeof p?.custom === 'string' && /^#[a-f0-9]{6}$/i.test(p.custom) ? { custom: p.custom } : {}),
+      mode: ['paper', 'bold', 'solid', 'soft', 'bare'].includes(p?.mode) ? p.mode : 'paper',
       radius: [0, 6, 14, 24].includes(p?.radius) ? p.radius : 0,
       weight: [0, 1.5, 2.5, 4].includes(p?.weight) ? p.weight : 2.5,
     }
@@ -803,7 +838,7 @@ function createEngine(library) {
     return moduleColors.findIndex(([fill, stroke]) => o.color === fill && o.stroke === stroke)
   }
   function styleBlock(o, settings) {
-    const { mode, radius, weight } = styleOptions(settings)
+    const { mode, radius, weight, custom } = styleOptions(settings)
     const index = blockTone(o),
       tone = index < 0 ? 4 : index
     const [soft, accent] = moduleColors[tone]
@@ -813,14 +848,44 @@ function createEngine(library) {
     }
     const bare = mode === 'bare' || (mode === 'paper' && o.mlPanel)
     o.radius = Math.min(radius, o.w / 2, o.h / 2)
-    o.color = mode === 'solid' ? solidColors[tone] : mode === 'soft' ? soft : '#ffffff'
+    o.color =
+      mode === 'bold'
+        ? custom || ['#1853ad', '#007363', '#6932a8', '#ae4212', '#34475e', '#a42159'][tone]
+        : mode === 'solid'
+          ? solidColors[tone]
+          : mode === 'soft'
+            ? soft
+            : '#ffffff'
     o.opacity = 1
     if (bare) o.noFill = true
     else delete o.noFill
     if (bare || !weight) delete o.stroke
-    else o.stroke = mode === 'soft' ? accent : darkColors[tone]
+    else o.stroke = mode === 'bold' ? o.color : mode === 'soft' ? accent : darkColors[tone]
     o.weight = weight || 2.5
     return o
+  }
+  function styleBlocks(boxes, items, settings) {
+    const tones = new Map()
+    for (const box of boxes) {
+      styleBlock(box, settings)
+      if (box.group) tones.set(box.group, box.color)
+    }
+    for (const label of items) {
+      if (label.kind !== 'text' || !tones.has(label.group) || label.locked || label.hidden) continue
+      if (settings?.mode === 'bold') {
+        label.originalInk ??= label.color
+        const rgb = tones
+          .get(label.group)
+          .slice(1)
+          .match(/../g)
+          .map((h) => parseInt(h, 16) / 255)
+          .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+        label.color = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722 > 0.179 ? '#000000' : '#ffffff'
+      } else if (label.originalInk) {
+        label.color = label.originalInk
+        delete label.originalInk
+      }
+    }
   }
   function moduleParts(
     label,
@@ -847,7 +912,14 @@ function createEngine(library) {
     }
     caption(label, y - (subtitle ? height * 0.14 : 0), Math.min(24, height * 0.29), true, '#263858')
     caption(subtitle, y + height * 0.19, Math.min(18, height * 0.22), false, stroke)
-    return pieces.map((o) => ({ ...o, group: g }))
+    const result = pieces.map((o) => ({ ...o, group: g }))
+    if (settings?.mode === 'bold')
+      styleBlocks(
+        result.filter((o) => o.kind === 'rect'),
+        result,
+        settings,
+      )
+    return result
   }
   const detailed = [
     ['unet', 'U-Net segmentation'],
@@ -1241,7 +1313,11 @@ function createEngine(library) {
               ? template(1)
               : compose({ ...presets[i - 1], name: name || presets[i - 1].name })
     if (settings && templates[i].ml)
-      for (const o of d.things) if (blockTone(o) >= 0) styleBlock(o, settings)
+      styleBlocks(
+        d.things.filter((o) => blockTone(o) >= 0),
+        d.things,
+        settings,
+      )
     if (name) d.name = text(name)
     return d
   }
@@ -1250,6 +1326,7 @@ function createEngine(library) {
     chartData,
     moduleParts,
     styleBlock,
+    styleBlocks,
     styleOptions,
     blockTone,
     categoryForSource: (category) => lookup.get(category),

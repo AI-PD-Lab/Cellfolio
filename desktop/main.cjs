@@ -41,6 +41,11 @@ async function setup() {
     import('../scripts/store.mjs'),
     import('../server/api.mjs'),
   ])
+  const bridge = require('./affinity.cjs')
+  const exchange = bridge.affinity(
+    path.join(app.getPath(smoke ? 'userData' : 'home'), 'Cellfolio Exchange'),
+    { reveal: (folder) => shell.openPath(folder), open: bridge.openMac },
+  )
   const store = diskStore(data)
   await fs.mkdir(data, { recursive: true })
   protocol.handle('cellfolio', async (request) => {
@@ -49,6 +54,7 @@ async function setup() {
       if (url.host !== 'studio' || url.username || url.password)
         return new Response('Forbidden', { status: 403 })
       const name = url.pathname === '/' ? '/index.html' : url.pathname
+      if (name === '/api/affinity') return exchange(request)
       if (name === '/api/live') return require('./live.cjs').live(request)
       if (name === '/api/structure') {
         if (request.headers.get('origin') && request.headers.get('origin') !== base)
@@ -115,6 +121,7 @@ async function setup() {
           { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: act('home') },
           { label: 'New Figure', accelerator: 'CmdOrCtrl+N', click: act('new') },
           { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: act('open') },
+          { label: 'Affinity Projects…', click: act('affinity') },
           { label: 'Save Project File…', accelerator: 'CmdOrCtrl+S', click: act('project') },
           { label: 'Save Copy to Projects…', accelerator: 'CmdOrCtrl+Shift+S', click: act('saveCopy') },
           { label: 'Show Projects Folder', click: () => shell.openPath(data) },

@@ -107,7 +107,14 @@ module.exports = async function audit(win) {
         if(!image.naturalWidth)throw Error(app+' image missing')
       }
     }
-    return {ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
+    const unet=engine.fromTemplate('unet',undefined,{mode:'bold'})
+    const layered=await layeredSVG(unet)
+    const {project}=await importLayeredSVG(layered,'unet.svg')
+    if(project.things.filter(o=>o.kind==='text').length!==21||project.things.filter(o=>o.kind==='rect').length!==21)throw Error('Missing layers')
+    if(!(await exchangeRequest('info')).script.includes('Document.load'))throw Error('Missing Affinity script')
+    await exchangeRequest('stage',layered,'svg')
+    await exchangeRequest('cancel')
+    return {layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })()`)
   console.log('Cellfolio desktop test', JSON.stringify(summary))
 }

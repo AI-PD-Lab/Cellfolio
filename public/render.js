@@ -550,6 +550,26 @@ function svgThing(o, edit) {
     '" stroke-width="' +
     sw +
     '"'
+  if (o.kind === 'path')
+    b =
+      '<path transform="scale(' +
+      w +
+      ' ' +
+      h +
+      ') matrix(' +
+      o.matrix.join(' ') +
+      ')" d="' +
+      esc(o.d) +
+      '" fill-rule="' +
+      (o.evenOdd ? 'evenodd' : 'nonzero') +
+      '" stroke-linecap="' +
+      (o.cap || 'butt') +
+      '" stroke-linejoin="' +
+      (o.join || 'miter') +
+      '"' +
+      (o.dashes ? ' stroke-dasharray="' + o.dashes.join(' ') + '"' : '') +
+      appearance +
+      '/>'
   if (o.kind === 'ellipse')
     b =
       '<ellipse cx="' +
@@ -689,6 +709,7 @@ function credit(o) {
 function credits(figure = doc) {
   return (
     [
+      ...(figure.importCredit ? [figure.importCredit] : []),
       ...new Set(
         figure.things
           .filter((o) => o.key || o.iconName)

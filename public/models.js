@@ -2,7 +2,13 @@ let blockSettings = engine.styleOptions()
 try {
   blockSettings = engine.styleOptions(JSON.parse(localStorage.cfBlockSettings || 'null'))
 } catch {}
-const blockLooks = { paper: 'Paper', solid: 'Solid color', soft: 'Soft tint', bare: 'No box' }
+const blockLooks = {
+  paper: 'Paper',
+  bold: 'Solid color',
+  solid: 'Light color',
+  soft: 'Soft tint',
+  bare: 'No box',
+}
 const blockOptions = () =>
   Object.entries(blockLooks)
     .map(
@@ -23,7 +29,7 @@ acts.blockStyle = () => {
     'Block style',
     '<div class="modelStudio boxSettings"><div><div id="plotPreview"></div><p class="sub" id="lookNote"></p></div><div><label>Fill<select id="boxMode">' +
       blockOptions() +
-      '</select></label><div class="plotRow"><label>Corners<select id="boxRadius"><option value="0">Square</option><option value="6">Subtle</option><option value="14">Rounded</option><option value="24">Round</option></select></label><label>Border<select id="boxWeight"><option value="0">None</option><option value="1.5">Fine</option><option value="2.5">Regular</option><option value="4">Bold</option></select></label></div><label>Apply to<select id="boxScope">' +
+      '</select></label><div id="solidControls" class="plotRow"><label class="saveLook"><input type="checkbox" id="oneColor">One color</label><input type="color" aria-label="Solid fill color" id="blockColor" value="#1853ad"></div><div class="plotRow"><label>Corners<select id="boxRadius"><option value="0">Square</option><option value="6">Subtle</option><option value="14">Rounded</option><option value="24">Round</option></select></label><label>Border<select id="boxWeight"><option value="0">None</option><option value="1.5">Fine</option><option value="2.5">Regular</option><option value="4">Bold</option></select></label></div><label>Apply to<select id="boxScope">' +
       scopes +
       '</select></label><label class="saveLook"><input type="checkbox" id="rememberLook">Use for new blocks and templates</label><p class="iconError" role="status"></p></div></div>',
     'Apply style',
@@ -33,18 +39,28 @@ acts.blockStyle = () => {
     r = $('#boxRadius'),
     w = $('#boxWeight'),
     save = $('#rememberLook')
+  $('#oneColor').checked = !!blockSettings.custom
+  $('#blockColor').value = blockSettings.custom || '#1853ad'
   r.value = blockSettings.radius
   w.value = blockSettings.weight
   save.checked = !boxes.length
   const notes = {
     paper: 'White blocks with crisp outlines. Workflow steps have no background.',
-    solid: 'Opaque colors distinguish model stages. Labels stay dark.',
+    bold: 'Saturated fills with automatic black or white labels. Choose a single color or keep each stage distinct.',
+    solid: 'Light fills with dark text.',
     soft: 'Pale, opaque fills with a matching border.',
     bare: 'Hide backgrounds and borders. Labels, illustrations and connectors stay in place.',
   }
   liveEditor(
     () => {
-      const pref = engine.styleOptions({ mode: mode.value, radius: +r.value, weight: +w.value })
+      $('#solidControls').hidden = mode.value !== 'bold'
+      $('#blockColor').disabled = !$('#oneColor').checked
+      const pref = engine.styleOptions({
+        custom: $('#oneColor').checked ? $('#blockColor').value : null,
+        mode: mode.value,
+        radius: +r.value,
+        weight: +w.value,
+      })
       r.disabled = w.disabled = pref.mode === 'bare'
       save.parentElement.hidden = scope.value === 'new'
       $('#lookNote').textContent = notes[pref.mode]
@@ -69,7 +85,7 @@ acts.blockStyle = () => {
       }
       if (scope.value !== 'new')
         change(() => {
-          for (const o of scope.value === 'selected' ? boxes : all) engine.styleBlock(o, pref)
+          engine.styleBlocks(scope.value === 'selected' ? boxes : all, doc.things, pref)
         })
       if ((panel === 'icons' && activeLibrary.id === 'ml') || panel === 'templates') panelUI()
     },
@@ -356,6 +372,7 @@ acts.moduleBlock = () => {
       const depth = +$('#blockDepth').value
       if (!Number.isInteger(depth) || depth < 1 || depth > 8 || !name.value.trim())
         throw Error('Enter a label and a stack depth from 1 to 8.')
+      $('#blockTint').disabled = $('#blockLook').value === 'bold' && !!blockSettings.custom
       const shapes = engine.moduleParts(
         name.value.trim(),
         caption.value.trim(),

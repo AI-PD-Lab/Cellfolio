@@ -473,6 +473,9 @@ stage.oncontextmenu = (e) => {
         ['copy', 'copy', 'Copy'],
         ['cut', 'scissors', 'Cut'],
         ['duplicate', 'copy-plus', 'Duplicate'],
+        ['repeatCopies', 'repeat', 'Repeat selection…'],
+        ['selectionExport', 'download', 'Export selection…'],
+        ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),
         ['copyStyle', 'paintbrush', 'Copy style'],
         ...(styleClip ? [['pasteStyle', 'paint-bucket', 'Paste style']] : []),
         ...(sel.length > 1
@@ -600,7 +603,7 @@ function inspector() {
         ? '<select data-field="tip" aria-label="Arrow tip"><option value="">Arrow</option><option value="open">Open arrow</option><option value="double">Double arrow</option><option value="bar">Inhibition bar</option></select>'
         : '') +
       (o.from ? btn('unlink', 'unlink', 'Detach endpoints') : '')
-  if (n === 1 && ['rect', 'ellipse'].includes(o.kind))
+  if (n === 1 && ['rect', 'ellipse', 'path'].includes(o.kind))
     html +=
       '<h3>Appearance</h3><div class="metrics"><label>Outline<input type="color" data-field="stroke" value="' +
       (o.stroke || '#344764') +

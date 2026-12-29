@@ -362,7 +362,7 @@ function layerUI(el) {
         ? '<img alt="" src="' + esc(o.src || art[o.key] || '') + '">'
         : ico(o.kind === 'text' ? 'type' : 'shapes')) +
       '<span class="clip">' +
-      esc(o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.kind)) +
+      esc(o.layerName || o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.kind)) +
       '</span></button><button title="' +
       (o.hidden ? 'Show' : 'Hide') +
       '">' +
@@ -377,6 +377,7 @@ function layerUI(el) {
       e.preventDefault()
       if (e.ctrlKey) selectItem(o.id, true)
     }
+    pick.ondblclick = () => renameLayer(o)
     pick.onclick = (e) => selectItem(o.id, e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)
     function flip(field) {
       const y = el.scrollTop
