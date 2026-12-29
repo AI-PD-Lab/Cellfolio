@@ -111,6 +111,7 @@ def runtime():
 
 def image_catalog():
     import photo
+    from pixel_sources import DTYPES, CANVAS
 
     version, ops, luts = runtime()
     commands = []
@@ -141,6 +142,8 @@ def image_catalog():
         dict(
             version=version,
             layers=photo.catalog(),
+            pixelTypes=list(DTYPES),
+            canvasTypes=CANVAS,
             commands=commands,
             luts=luts,
             formats=FORMATS,
@@ -650,31 +653,14 @@ def run_step(session, step, index, ops, output, active_roi):
     if response.get("message"):
         item["message"] = str(response["message"])[:400]
     output["history"].append(item)
+    if getattr(img, "_cf_alpha", None) is not None:
+        from pixel_sources import alpha_change
+
+        alpha_change(key, img, session.active, params, roi, old_shape, output["notes"])
     if response.get("roi"):
         roi = response["roi"]
     elif response.get("clear_roi") or session.active.data.shape[-2:] != old_shape[-2:] or key == "image.crop":
         roi = None
-    alpha = getattr(img, "_cf_alpha", None)
-    if alpha is not None and (
-        img.data.shape[-2:] != old_shape[-2:]
-        or key.startswith(
-            (
-                "image.rotate",
-                "image.flip",
-                "image.translate",
-                "image.scale",
-                "image.warp",
-                "image.shear",
-                "image.perspective",
-                "image.transform",
-                "registration.",
-            )
-        )
-    ):
-        img._cf_alpha = None
-        output["notes"].append(
-            "Geometry changes flatten source transparency. Use a selection mask for a new cutout."
-        )
     add_graph(output, response)
     return roi
 
@@ -701,7 +687,7 @@ def image_job(body):
     sources = body.get("sources")
     require(isinstance(sources, list) and 1 <= len(sources) <= 12, "Choose one to twelve source images.")
     for source in sources:
-        fields(source, {"sample", "name", "bytes", "series", "level"})
+        fields(source, {"sample", "name", "bytes", "series", "level", "canvas", "raw", "matrix"})
     require(
         sum(len(i.get("bytes", "")) for i in sources) <= MAX_BATCH_BYTES * 4 // 3 + 2000,
         "The combined input exceeds 64 MiB.",
@@ -805,7 +791,7 @@ def image_job(body):
         output["pixels"] = samples
     kind = choice(
         body.get("export", "preview"),
-        ["preview", "png", "tiff", "imagej", "roi", "rois", "regions", *sequence.KINDS],
+        ["preview", "png", "tiff", "imagej", "raw", "matrix", "roi", "rois", "regions", *sequence.KINDS],
         "export format",
     )
     panels = kind == "png" and recipe.get("presentation") is not None
@@ -833,6 +819,13 @@ def image_job(body):
         output["preview"] = png(image, limit)
     if kind in ("roi", "rois", "regions"):
         output["file"] = export_regions(kind, session, active_roi)
+    if kind in ("matrix", "raw"):
+        from pixel_sources import export_pixels
+
+        output["file"] = export_pixels(img, kind)
+        output["notes"].append(
+            "TSV contains the active plane. Raw data use little-endian samples ordered by channel, then slice and time."
+        )
     if kind == "imagej":
         annotations = tiff_annotations(img, active_roi, session.roi_manager.rois)
         output["file"] = {"type": "image/tiff", "ext": "tif", "bytes": encode_imagej(img, annotations)}

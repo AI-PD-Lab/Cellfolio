@@ -195,6 +195,13 @@ const ScienceData = (() => {
     let bytes = 0
     const sources = value.sources.map((src) => {
       if (['stack', 'spots', 'rgb', 'timelapse'].includes(src.sample)) return { sample: src.sample }
+      if (src.canvas) {
+        valid(
+          isObject(src.canvas) && whole(src.canvas.width, 1, 16384) && whole(src.canvas.height, 1, 16384),
+          'Choose a valid canvas size.',
+        )
+        return { name: text(src.name || 'Untitled', 180), canvas: plain(src.canvas, 32) }
+      }
       valid(
         typeof src.bytes === 'string' &&
           /^(?:data:image\/[\w.+-]+;base64,)?[A-Za-z0-9+/]+=*$/.test(src.bytes),
@@ -209,7 +216,14 @@ const ScienceData = (() => {
         whole(src.series ?? 0, 0, 5000) && whole(src.level ?? 0, 0, 100),
         'Check image series and resolution.',
       )
-      return { name, bytes: src.bytes, series: src.series ?? 0, level: src.level ?? 0 }
+      return {
+        name,
+        bytes: src.bytes,
+        ...(src.raw ? { raw: plain(src.raw, 32) } : {}),
+        ...(src.matrix ? { matrix: true } : {}),
+        series: src.series ?? 0,
+        level: src.level ?? 0,
+      }
     })
     const recipe = plain(value.recipe || {}, 300000)
     valid(

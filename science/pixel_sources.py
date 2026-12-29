@@ -1,0 +1,264 @@
+"""Create calibrated pixel planes and import binary or delimited arrays in memory."""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import re
+import numpy as np
+from core import integer, finite, require
+from image_files import check_size, MAX_SAMPLES, MAX_BATCH_BYTES
+
+DTYPES = {
+    "uint8": "u1",
+    "int8": "i1",
+    "uint16": "u2",
+    "int16": "i2",
+    "uint32": "u4",
+    "int32": "i4",
+    "float32": "f4",
+    "float64": "f8",
+}
+CANVAS = ["rgb", "uint8", "uint16", "float32"]
+
+
+def describe(p, raw=False):
+    from images import fields
+
+    fields(
+        p,
+        {"type", "width", "height", "channels", "slices", "frames"}
+        | (
+            {"endian", "order", "offset", "gap", "interleaved", "rgb", "flip"}
+            if raw
+            else {"value", "color", "transparent"}
+        ),
+    )
+    t = integer(p.get("frames", 1), "Time points", 1, 4096)
+    z = integer(p.get("slices", 1), "Slices", 1, 4096)
+    kind = p.get("type", "uint16" if raw else "rgb")
+    require(kind in (DTYPES if raw else CANVAS), "Choose a pixel type.")
+    rgb = kind == "rgb" or raw and p.get("rgb", False)
+    c = integer(p.get("channels", 3 if rgb else 1), "Channels", 1, 96)
+    require(not rgb or (kind in ("rgb", "uint8") and c == 3), "RGB requires three unsigned 8-bit channels.")
+    h = integer(p.get("height"), "Height", 1, 16384)
+    w = integer(p.get("width"), "Width", 1, 16384)
+    check_size(w, h, c, z, t)
+    return (t, z, c, h, w), kind, bool(rgb)
+
+
+def canvas(name, settings):
+    from lumen.core.image import LumenImage
+
+    shape, kind, rgb = describe(settings)
+    t, z, c, h, w = shape
+    require(type(settings.get("transparent", False)) == bool, "Choose transparency on or off.")
+    if rgb:
+        color = settings.get("color", "#FFFFFF")
+        require(
+            isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color),
+            "Use a six-digit background color.",
+        )
+        planes = np.empty(shape, np.uint8)
+        for i in range(3):
+            planes[:, :, i] = int(color[1 + i * 2 : 3 + i * 2], 16)
+    else:
+        n = settings.get("value", 0)
+        value = (
+            finite(n, "Fill value", -1e30, 1e30)
+            if kind == "float32"
+            else integer(n, "Fill value", 0, np.iinfo(np.dtype(kind)).max)
+        )
+        planes = np.full(shape, value, dtype=kind)
+    img = LumenImage(planes, name=name, axes="TZCYX", rgb=rgb)
+    if settings.get("transparent"):
+        require(t * z == 1, "Transparent backgrounds require one image.")
+        img._cf_alpha = np.zeros((h, w), np.uint8)
+    return img, {"canvas": True}
+
+
+def binary(name, raw, p, notes):
+    from lumen.core.image import LumenImage
+
+    shape, kind, rgb = describe(p, True)
+    t, z, c, h, w = shape
+    order = p.get("order", "CZT")
+    require(
+        isinstance(order, str) and len(order) == 3 and set(order) == set("TZC"),
+        "Choose the fastest to slowest axis order.",
+    )
+    endian = p.get("endian", "little")
+    require(endian in ("little", "big"), "Choose a byte order.")
+    dtype = np.dtype(("<" if endian == "little" else ">") + DTYPES[kind])
+    offset = integer(p.get("offset", 0), "Header bytes", 0, len(raw))
+    gap = integer(p.get("gap", 0), "Gap between images", 0, MAX_BATCH_BYTES)
+    for k in ("interleaved", "rgb", "flip"):
+        require(type(p.get(k, False)) == bool, "Use true or false for " + k + ".")
+    interleaved = p.get("interleaved", False)
+    axes = order.replace("C", "")[::-1] + "YXC" if interleaved else order[::-1] + "YX"
+    dim = dict(zip("TZCYX", shape))
+    rows = tuple(dim[k] for k in axes)
+    count = t * z * (1 if interleaved else c)
+    stride = w * h * dtype.itemsize * (c if interleaved else 1)
+    size = offset + count * stride + (count - 1) * gap
+    require(size <= len(raw), f"Expected {size:,} bytes for these dimensions. The file contains {len(raw):,}.")
+    if len(raw) > size:
+        notes.append(f"Ignored {len(raw) - size:,} trailing bytes. Verify dimensions and offsets.")
+    # Strides skip padding between planes without concatenating byte strings.
+    data = np.ndarray(
+        (count, stride // dtype.itemsize),
+        dtype=dtype,
+        buffer=raw,
+        offset=offset,
+        strides=(stride + gap, dtype.itemsize),
+    ).reshape(rows)
+    data = np.transpose(data, [axes.index(k) for k in "TZCYX"])
+    if p.get("flip"):
+        data = data[..., ::-1, :]
+    if kind not in ("uint8", "uint16", "float32"):
+        notes.append(
+            f"{kind} samples were converted to float32 for processing. The original bytes remain in the source."
+        )
+        require(
+            np.isfinite(data).any() and not np.any(np.abs(data.astype("f8")) > np.finfo("f").max),
+            "Samples exceed the float32 range. Check byte order.",
+        )
+        data = data.astype("f")
+    if data.dtype.kind == "f":
+        require(np.isfinite(data).any(), "Check the pixel type and byte order.")
+    data = np.array(data, dtype=data.dtype.newbyteorder("="), copy=True, order="C")
+    img = LumenImage(data, name=name, axes="TZCYX", rgb=rgb)
+    return img, {"raw": True, "used": size, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+
+
+def matrix(name, raw, notes):
+    from lumen.core.image import LumenImage
+
+    require(len(raw) <= 32 * 1024**2, "Use a text matrix up to 32 MiB.")
+    # Text pixels are data, never expressions. Header rows are rejected rather than
+    # silently cutting a row from the image.
+    text = raw.decode("utf-8-sig")
+    reader = iter(io.StringIO(text))
+    rows = []
+    for i, line in enumerate(reader):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        require(len(line) <= 1_200_000, "Split the matrix into shorter rows.")
+        cells = next(csv.reader([line])) if "," in line else line.split()
+        require(
+            0 < len(cells) <= 16384 and (not rows or len(cells) == len(rows[0])),
+            f"Line {i + 1} must contain one number per pixel with the same width as the first row.",
+        )
+        require(
+            (len(rows) + 1) * len(cells) <= 8_000_000 and len(rows) < 16384,
+            "Use a matrix of up to 8 million pixels.",
+        )
+        v = np.asarray([finite(c, "Pixel on line " + str(i + 1), -1e35, 1e35) for c in cells], dtype="f")
+        rows.append(v)
+    require(rows, "Include at least one numeric row.")
+    return LumenImage(np.stack(rows), name=name, axes="YX"), {
+        "matrix": True,
+        "bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+ALPHA_OPS = {
+    "image.duplicate",
+    "image.crop",
+    "image.flip_h",
+    "image.flip_v",
+    "image.rotate",
+    "image.rotate90",
+    "image.translate",
+    "image.canvas_size",
+    "image.bin",
+    "image.scale",
+}
+
+
+def alpha_change(key, img, active, params, region, old_shape, notes):
+    alpha = getattr(img, "_cf_alpha", None)
+    if alpha is None:
+        return
+    if key in ALPHA_OPS:
+        # Apply the same geometry to coverage in a separate, single-plane session.
+        # This respects ImageJ pixel centers and handles new-window operations.
+        from lumen.core.image import LumenImage
+        from lumen.core.session import Session
+
+        session = Session()
+        session.add_image(LumenImage(alpha.copy(), name="Coverage", axes="YX"))
+        options = dict(params)
+        if key == "image.canvas_size":
+            options["zero_fill"] = True
+        if key == "image.scale":
+            options["z_scale"] = 1.0
+        if key == "image.bin":
+            options["z"] = 1
+        session.run_op(key, options, scope="stack", roi=region, record=False)
+        plane = session.active.current_plane()
+        require(plane.shape == (active.height, active.width), "The transform could not retain transparency.")
+        active._cf_alpha = np.clip(plane, 0, 255).astype("u1")
+    elif img.data.shape[-2:] != old_shape[-2:] or key.startswith(
+        ("image.warp", "image.shear", "image.perspective", "image.transform", "registration.")
+    ):
+        img._cf_alpha = None
+        notes.append(
+            "This operation removed the transparency channel. Use a selection or layer mask for a new cutout."
+        )
+
+
+def export_pixels(img, mode):
+    """Output numeric arrays without LUTs, display masks, annotations or scaling."""
+    import base64
+    import json
+    import zipfile
+
+    if mode == "matrix":
+        x = img.current_plane()
+        require(x.size <= 3_000_000, "Crop to three million pixels for a text matrix.")
+        require(np.isfinite(x).all(), "Use the raw stack or TIFF to export non-finite pixel values.")
+        b = io.BytesIO()
+        np.savetxt(b, x, delimiter="\t", fmt="%.9g" if x.dtype.kind == "f" else "%d")
+        ext, mime = "tsv", "text/tab-separated-values"
+    else:
+        require(img.data.nbytes <= MAX_BATCH_BYTES, "Use a smaller stack for raw export.")
+        dtype = img.data.dtype
+        raw = dict(
+            type=dtype.name,
+            width=img.width,
+            height=img.height,
+            frames=img.nt,
+            slices=img.nz,
+            channels=img.nc,
+            rgb=bool(img.rgb and img.nc == 3 and dtype == np.uint8),
+            endian="little",
+            order="CZT",
+            interleaved=False,
+            gap=0,
+            offset=0,
+        )
+        data = img.data.astype(dtype.newbyteorder("<"), copy=False).tobytes()
+        meta = dict(
+            name="Image.raw",
+            raw=raw,
+            calibration=img.calibration.to_dict(),
+            sha256=hashlib.sha256(data).hexdigest(),
+        )
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=2) as z:
+            z.writestr("Image.raw", data)
+            z.writestr(
+                "Settings.json", json.dumps(meta, ensure_ascii=False, indent=2, allow_nan=False).encode()
+            )
+        ext, mime = "zip", "application/zip"
+    require(b.getbuffer().nbytes <= MAX_BATCH_BYTES, "Choose a smaller file up to 64 MiB.")
+    return {
+        "type": mime,
+        "ext": ext,
+        "basename": "plane" if mode == "matrix" else "pixels",
+        "bytes": base64.b64encode(b.getvalue()).decode(),
+    }

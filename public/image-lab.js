@@ -24,6 +24,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     icon: 'scan-line',
     cls: 'il',
     toolbar:
+      b('newImage', 'file-plus', 'New', 'Create a blank image or stack') +
       b('file', 'folder-open', 'Open', 'Open one or more images') +
       b('append', 'image-plus', 'Add source', 'Add another image for merging or comparison') +
       b('examples', 'flask-conical', 'Examples', 'Explore synthetic images') +
@@ -764,8 +765,17 @@ async function openImageLab({ target = null, files = null } = {}) {
             '<div class="il-source">' +
             ico('image') +
             '<span>' +
-            esc(s.name || meta.examples[s.sample]) +
-            '</span></div>',
+            esc(s.name || meta.examples[s.sample] || 'Image') +
+            '</span>' +
+            (s.raw || baseResult.sources[i]?.series > 1 || baseResult.sources[i]?.levels > 1
+              ? b(
+                  'sourceOptions:' + i,
+                  'settings-2',
+                  '',
+                  s.raw ? 'Raw pixel settings' : 'Choose series or level',
+                )
+              : '') +
+            '</div>',
         )
         .join('') +
       '<div class="lab-row lab-wrap">' +
@@ -1720,6 +1730,10 @@ async function openImageLab({ target = null, files = null } = {}) {
     historyButtons()
     return true
   }
+  async function replaceSources(entries, plan = { steps: [] }, append = false) {
+    if (!(await open(entries, plan, append))) throw Error(lastMessage || 'Check the image settings.')
+    changed = true
+  }
   async function openFiles(chosen, append = false) {
     if (!chosen.length) return
     if (chosen.reduce((a, f) => a + f.size, 0) > meta.maxBytes || chosen.length > 12)
@@ -1727,12 +1741,22 @@ async function openImageLab({ target = null, files = null } = {}) {
     const list = []
     for (const file of chosen) {
       const ext = file.name.split('.').at(-1).toLowerCase()
-      if (!meta.formats.includes(ext))
+      if (![...meta.formats, ...ImageSources.formats].includes(ext))
         throw Error('Choose a supported image. Use PNG, JPEG, TIFF, ND2, CZI or another listed format.')
-      list.push({ name: file.name, bytes: await LabUI.fileBytes(file) })
+      list.push({
+        name: file.name,
+        bytes: await LabUI.fileBytes(file),
+        ...(ImageSources.matrix.includes(ext) ? { matrix: true } : {}),
+      })
     }
     if (!ui.alive()) return
-    if (!append && (changed || trial) && recipe.steps.length)
+    const raw = list.filter((s) => /\.(?:raw|dat|bin)$/i.test(s.name))
+    if (raw.length) {
+      if (raw.length !== list.length)
+        throw Error('Open the raw arrays by themselves, then add other sources.')
+      return ImageSources.raw(ui, raw, (list) => replaceSources(list, { steps: [] }, append))
+    }
+    if (!append && (changed || trial) && (recipe.steps.length || recipe.layers?.length))
       return ui.overlay(
         'Open new images?',
         help(
@@ -2390,7 +2414,12 @@ async function openImageLab({ target = null, files = null } = {}) {
         data.file.bytes,
         data.file.type,
         data.file.ext || 'ome.tif',
-        name() + (data.file.ext && format !== 'imagej' ? ' regions' : ''),
+        name() +
+          (data.file.basename
+            ? ' ' + data.file.basename
+            : data.file.ext && format !== 'imagej'
+              ? ' regions'
+              : ''),
       )
     message('Export prepared.')
   }
@@ -2403,6 +2432,8 @@ async function openImageLab({ target = null, files = null } = {}) {
           ['png', recipe.presentation ? 'PNG · panel grid' : 'PNG · current view'],
           ['tiff', 'OME-TIFF · complete image'],
           ['imagej', 'Fiji / ImageJ TIFF · stack and regions'],
+          ['raw', 'Raw pixels and settings · ZIP'],
+          ['matrix', 'Pixel values · current plane as TSV'],
           ...regionFormats(),
           ['recipe', 'Recipe · processing steps'],
           ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
@@ -2608,6 +2639,16 @@ async function openImageLab({ target = null, files = null } = {}) {
   ui.action = async (cmd) => {
     const [action, arg] = cmd.split(':')
     if (!meta) return
+    if (action === 'newImage') return ImageSources.blank(ui, replaceSources)
+    if (action === 'sourceOptions') {
+      const i = +arg
+      return ImageSources.series(ui, baseResult.sources[i], sources[i], (s) =>
+        replaceSources(
+          sources.map((v, k) => (k === i ? s : v)),
+          clone(recipe),
+        ),
+      )
+    }
     if (action === 'file' || action === 'append') return pickFile(action === 'append')
     if (action === 'examples') return pickExample()
     if (action === 'leftView') {
@@ -2794,7 +2835,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     meta = await catalog('image_catalog')
     if (!ready()) return
     commands = new Map(meta.commands.map((op) => [op.id, op]))
-    q('#ilFile').accept = meta.formats.map((k) => '.' + k).join(',')
+    q('#ilFile').accept = [...meta.formats, ...ImageSources.formats].map((k) => '.' + k).join(',')
     q('[data-bind=category]').innerHTML = options(
       [
         ['featured', 'Common tools'],

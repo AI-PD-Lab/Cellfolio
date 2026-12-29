@@ -193,8 +193,25 @@ def open_tiff(raw, name, index, level, notes):
         if getattr(page, "tilewidth", 0) and page.tilewidth * page.tilelength > MAX_PLANE:
             raise ValueError("TIFF tile dimensions exceed limits.")
         data = src.asarray(maxworkers=1)
-        if "S" in dims and dims["S"] == 4:
-            notes.append("The display uses three color samples. The original TIFF retains its alpha channel.")
+        alpha = None
+        if dims.get("S") == 4:
+            if (
+                data.dtype == np.uint8
+                and data.size == dims["X"] * dims["Y"] * 4
+                and axes.replace("S", "").endswith("YX")
+            ):
+                samples = np.moveaxis(data, axes.index("S"), -1)
+                alpha = samples[..., 3].reshape(dims["Y"], dims["X"]).copy()
+                if page.extrasamples and int(page.extrasamples[0]) == 1:
+                    # Associated alpha stores premultiplied samples.
+                    converted = samples.copy()
+                    converted[..., :3] = np.rint(
+                        samples[..., :3].astype("f") * 255 / np.maximum(samples[..., 3:], 1)
+                    ).clip(0, 255)
+                    data = np.moveaxis(converted, -1, axes.index("S"))
+                    notes.append("Converted premultiplied TIFF colors to straight RGB for editing.")
+            else:
+                notes.append("Alpha was omitted from this stack. The original TIFF retains all samples.")
         if dims.get("S", 1) > 1 and dims.get("C", 1) > 1:
             raise ValueError("Split multichannel RGB samples into separate series first.")
         if "S" in axes and "C" in axes and dims["C"] == 1:
@@ -210,6 +227,8 @@ def open_tiff(raw, name, index, level, notes):
             if data.dtype != np.float32:
                 notes.append("Processing uses 32-bit floating point samples.")
         img = LumenImage(data, name, axes=axes, rgb=rgb, calibration=cal, channel_names=None if rgb else names)
+        if alpha is not None:
+            img._cf_alpha = alpha
         if ij is not None:
             restore_imagej(img, ij, notes)
         return img, {
@@ -242,7 +261,7 @@ def open_standard(raw, name, notes):
                     if length == 1 and np.any(a < 255):
                         alpha = a.copy()
                         notes.append(
-                            "Transparency is retained for the preview when pixel positions are unchanged. Measurements use the underlying channels."
+                            "Transparency is retained for display and supported transforms. Measurements use the underlying channels."
                         )
                     elif np.any(a < 255):
                         notes.append("Stack transparency is omitted.")
@@ -308,6 +327,10 @@ def decode(item, notes):
         img = example(item["sample"])
         return img, {"sample": item["sample"], "synthetic": True}
     name = str(item.get("name", "image.png")).replace("\\", "/").rsplit("/", 1)[-1][:180]
+    if "canvas" in item:
+        from pixel_sources import canvas
+
+        return canvas(name if "name" in item else "Untitled", item["canvas"])
     encoded = item.get("bytes")
     require(
         isinstance(encoded, str) and 0 < len(encoded) <= MAX_BATCH_BYTES * 4 // 3 + 200,
@@ -320,6 +343,15 @@ def decode(item, notes):
             "Choose a base64 encoded image.",
         )
     raw = base64.b64decode(encoded, validate=True)
+    require(0 < len(raw) <= MAX_BATCH_BYTES, "Use an image up to 64 MiB.")
+    if "raw" in item:
+        from pixel_sources import binary
+
+        return binary(name, raw, item["raw"], notes)
+    if item.get("matrix"):
+        from pixel_sources import matrix
+
+        return matrix(name, raw, notes)
     ext = name.rsplit(".", 1)[-1].lower()
     require(ext in FORMATS, "Select a supported format such as PNG, JPEG or TIFF.")
     index = integer(item.get("series", 0), "series", 0, 5000)

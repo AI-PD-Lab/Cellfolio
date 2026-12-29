@@ -37,7 +37,46 @@ const prismLayout = {
   },
   rowTitles: { type: 'boolean', description: 'Use the first column as row titles, before X if present.' },
 }
-export const sourceImage = obj({
+export const dimensions = {
+  width: { type: 'integer', minimum: 1, maximum: 16384 },
+  height: { type: 'integer', minimum: 1, maximum: 16384 },
+  channels: { type: 'integer', minimum: 1, maximum: 96 },
+  slices: { type: 'integer', minimum: 1, maximum: 4096 },
+  frames: { type: 'integer', minimum: 1, maximum: 4096 },
+}
+const sourceImage = obj({
+  canvas: obj(
+    {
+      ...dimensions,
+      type: { enum: ['rgb', 'uint8', 'uint16', 'float32'] },
+      color: optionalText('Background hex for RGB'),
+      value: { type: 'number' },
+      transparent: { type: 'boolean' },
+    },
+    ['width', 'height'],
+  ),
+  matrix: {
+    type: 'boolean',
+    description:
+      'Read the supplied bytes as a numeric image matrix. No header. Columns are separated by commas or spaces.',
+  },
+  raw: obj(
+    {
+      ...dimensions,
+      type: { enum: ['uint8', 'int8', 'uint16', 'int16', 'uint32', 'int32', 'float32', 'float64'] },
+      endian: { enum: ['little', 'big'] },
+      gap: index,
+      offset: index,
+      rgb: { type: 'boolean' },
+      flip: { type: 'boolean' },
+      interleaved: { type: 'boolean' },
+      order: {
+        enum: ['CZT', 'CTZ', 'ZCT', 'ZTC', 'TCZ', 'TZC'],
+        description: 'Planes from fastest to slowest axis. Interleaved places channels together per pixel.',
+      },
+    },
+    ['width', 'height'],
+  ),
   name: optionalText('Filename including suffix for uploaded bytes. Never a path.'),
   bytes: optionalText('Base64 image bytes, not a URL. Up to 64 MiB combined.'),
   sample: {
@@ -354,6 +393,8 @@ export const laboratoryTools = [
           'png',
           'tiff',
           'imagej',
+          'raw',
+          'matrix',
           'roi',
           'rois',
           'regions',
@@ -364,7 +405,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],
@@ -489,6 +530,8 @@ export async function scienceCall(service, name, args) {
           scopes: catalog.scopes,
           luts: catalog.luts,
           formats: catalog.formats,
+          pixelTypes: catalog.pixelTypes,
+          canvasTypes: catalog.canvasTypes,
           examples: catalog.examples,
         }
       const controls = Object.fromEntries(command.controls.map((k) => [k, catalog.controls[k]]))

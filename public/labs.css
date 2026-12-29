@@ -1955,3 +1955,19 @@
 #cxFolder {
   margin-top: 14px;
 }
+
+#lab .is-cal {
+  border-top: 1px solid var(--rule);
+  margin: 8px 0;
+  padding: 8px 0 0;
+}
+#lab .is-cal summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #4c5265;
+  margin-bottom: 10px;
+}
+#lab .il-source > button {
+  flex-shrink: 0;
+  margin-left: auto;
+}
