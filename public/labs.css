@@ -1971,3 +1971,125 @@
   flex-shrink: 0;
   margin-left: auto;
 }
+
+/* Preview a style with the current data before applying it. */
+#lab .lab-pop:has(.look-split) {
+  width: 860px;
+}
+#lab .look-split {
+  display: grid;
+  grid-template-columns: 192px minmax(0, 1fr);
+  gap: 22px;
+}
+#lab .look-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: min(480px, 60vh);
+  overflow-y: auto;
+  padding-right: 6px;
+}
+#lab .look-list h4 {
+  font-size: 11px;
+  color: #68738c;
+  margin: 12px 0 4px 8px;
+}
+#lab .look-list .look-tile {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+#lab .look-tile[aria-pressed='true'] {
+  border-color: #cfc4fa;
+  background: #f2effe;
+  color: #5032c7;
+}
+#lab .look-tile span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lab .look-chips {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1px;
+}
+#lab .look-chips i {
+  width: 7px;
+  height: 15px;
+}
+#lab .look-chips i:first-child {
+  border-radius: 3px 0 0 3px;
+}
+#lab .look-chips i:last-child {
+  border-radius: 0 3px 3px 0;
+}
+#lab .look-preview {
+  height: min(325px, 40vh);
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  border: 1px solid #e4e6f0;
+  border-radius: 10px;
+  overflow: hidden;
+  text-align: center;
+}
+#lab .look-preview svg {
+  width: 100%;
+  height: 100%;
+}
+#lab .look-caption {
+  font-size: 13px;
+  font-weight: 650;
+  margin: 12px 0;
+}
+#lab .look-main label[hidden],
+#lab .look-save button[hidden] {
+  display: none;
+}
+#lab .look-save {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 12px 0 5px;
+}
+#lab .look-save input {
+  flex: 1;
+  min-width: 0;
+}
+#lab .look-note {
+  color: #656f85;
+  font-size: 11px;
+}
+#lab #lookRemove {
+  color: #b63147;
+}
+@media (max-width: 680px) {
+  #lab .look-split {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  #lab .look-list {
+    flex-direction: row;
+    overflow-x: auto;
+    max-height: 55px;
+  }
+  #lab .look-list h4 {
+    display: none;
+  }
+  #lab .look-list .look-tile {
+    width: auto;
+    max-width: 170px;
+  }
+}

@@ -544,6 +544,8 @@ export async function scienceCall(service, name, args) {
       return {
         command,
         controls,
+        formatting:
+          'Use chart_guide to discover style names and limits. Use analyze_figure to attach results to a project, inspect_chart to review them and chartStyle in edit_figure to change their appearance.',
         ...(controls.formula || controls.plotFormula
           ? { functions: catalog.functions, expressionGuide: catalog.expressionGuide }
           : {}),
@@ -552,13 +554,13 @@ export async function scienceCall(service, name, args) {
           : {}),
       }
     }
-    const category = (m) => m.section || m.category
+    const category = (m) => m.category || m.section
     const categories = [...new Set(all.map(category))].map((name) => ({
       name,
       count: all.filter((m) => category(m) === name).length,
     }))
     const matches = ScienceData.findTools(
-      args.category ? all.filter((m) => category(m) === args.category) : all,
+      args.category ? all.filter((m) => category(m) === args.category || m.section === args.category) : all,
       args.query || '',
     )
     const { offset = 0, limit = 40 } = args

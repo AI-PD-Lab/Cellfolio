@@ -76,6 +76,29 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       },
     ),
     make(
+      'chart_guide',
+      'List editable graph and table styling options and presets. Get one field, a named preset, matching fields, or the full style schema.',
+      {
+        field: text('Exact style field.'),
+        preset: text('Named preset ID.'),
+        search: text('Partial field name.'),
+        schema: bool,
+      },
+    ),
+    make(
+      'inspect_chart',
+      'Inspect a scientific chart, data source, result notes, styles and series. Page its values with a series index, or read rows of a result table.',
+      {
+        id,
+        board,
+        object: layerId,
+        series: index,
+        offset: index,
+        limit: { type: 'integer', minimum: 1, maximum: 500 },
+      },
+      ['id', 'object'],
+    ),
+    make(
       'browse_icons',
       'Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution.',
       {
@@ -274,7 +297,12 @@ export function studioService({ engine, science, save, read, manage, summary, ob
               {
                 kind: oneOf('plot', 'table', 'worksheet'),
                 index,
-                style: obj,
+                style: simple(
+                  'object',
+                  'Field values from chart_guide. Merged over a preset. Updating an existing analysis preserves its formatting.',
+                ),
+                preset: oneOf(...Object.keys(S.looks)),
+                replaceStyle: bool,
                 box,
                 target: layerId,
                 title: text('Name for a derived worksheet'),
@@ -691,7 +719,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       check(entry, 'No ' + kind + ' at index ' + index + '.')
       if (kind === 'worksheet') {
         check(
-          !target.target && !target.box && !target.style,
+          !target.target && !target.box && !target.style && !target.preset && !target.replaceStyle,
           'Table worksheets have no canvas position or style.',
         )
         const record = W.fromResult(result, index, input, options, uid())
@@ -700,7 +728,20 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         d.sheets.push(record)
         placed.push({ kind, sheet: record.id, index })
       } else {
-        const c = S.linked(input, result, index, kind, options, style)
+        const prior = target.target ? resolve(d, target.target).chart : null
+        const baseStyle =
+          prior?.type === 'scientific' &&
+          prior.link?.method === a.method &&
+          prior.link.index === index &&
+          !!prior.plot === (kind === 'plot')
+            ? prior.style
+            : {}
+        const nextStyle = S.styleChange(baseStyle, {
+          preset: target.preset,
+          replace: target.replaceStyle,
+          values: style,
+        })
+        const c = S.linked(input, result, index, kind, options, nextStyle)
         if (!link) delete c.link
         D.render(c)
         let layer
@@ -1043,6 +1084,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     if (name === 'editor_guide') {
       if (a.command || a.kind) {
         const desc = editor.description(a.command, a.kind)
+        if (a.command === 'chartStyle') desc.styles = S.styleGuide()
         if (a.kind)
           desc.spec = Object.fromEntries(
             Object.entries(objectSpec.properties).filter(([k]) => desc.fields.includes(k)),
@@ -1052,6 +1094,80 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       const guide = summaryTools()
       if (a.examples) guide.commands = editor.commands().map((k) => editor.description(k))
       return guide
+    }
+    if (name === 'chart_guide') return S.styleGuide(a)
+    if (name === 'inspect_chart') {
+      const d = B.choose((await read(a.id)).doc, a.board)
+      const layer = resolve(d, a.object)
+      check(
+        layer.kind === 'chart' && layer.chart.type === 'scientific',
+        'Select a scientific graph or result table.',
+      )
+      const c = layer.chart
+      const { offset = 0, limit = 60 } = a
+      const source = c.link ? d.sheets?.find((v) => v.id === c.link.sheet) : null
+      const [width, height] = S.sizes(c)
+      const info = {
+        id: layer.id,
+        title: c.title,
+        locked: !!layer.locked,
+        style: c.style,
+        canvas: { x: layer.x, y: layer.y, w: layer.w, h: layer.h },
+        intrinsic: { width, height },
+        link: c.link || null,
+        ...(source ? { source: meta(source), current: source.revision === c.link.revision } : {}),
+        change:
+          'Use edit_figure with chartStyle for formatting. See chart_guide for fields and presets. Use analyze_figure with outputs[].target for a new analysis or edit_worksheet for linked data changes.',
+      }
+      if (c.table) {
+        check(a.series == null, 'Use offset and limit for table rows.')
+        const { rows, headers, name } = c.table
+        return {
+          ...info,
+          kind: 'table',
+          name,
+          headers,
+          total: rows.length,
+          offset,
+          next: offset + limit < rows.length ? offset + limit : null,
+          rows: rows.slice(offset, offset + limit),
+        }
+      }
+      const { series, categories = [], rowLabels = [], tests = [], risk = [], ...extra } = c.plot
+      const page = (values) => ({
+        total: values.length,
+        values: values.slice(offset, offset + limit),
+        next: offset + limit < values.length ? offset + limit : null,
+      })
+      const out = {
+        ...info,
+        kind: 'plot',
+        plot: extra,
+        series: series.map(({ points, name, paint, shape, labels }, i) => ({
+          index: i,
+          name,
+          shape,
+          paint,
+          count: points.length,
+          labeled: !!labels,
+        })),
+        ...(categories.length ? { categories: page(categories) } : {}),
+        ...(rowLabels.length ? { rowLabels: page(rowLabels) } : {}),
+        ...(tests.length ? { tests: page(tests) } : {}),
+        ...(risk.length ? { risk: risk.map((v) => ({ name: v.name, ...page(v.points) })) } : {}),
+        offset,
+        pointsHint: 'Use series with a zero-based index to page through numeric coordinates and labels.',
+      }
+      if (a.series != null) {
+        const src = series[a.series]
+        check(src, 'Choose a listed series index.')
+        out.coordinates = {
+          series: a.series,
+          ...page(src.points),
+          ...(src.labels ? { labels: src.labels.slice(offset, offset + limit) } : {}),
+        }
+      }
+      return out
     }
     if (name === 'browse_icons') return editor.browse(a)
     if (name === 'browse_shapes') return { shapes: editor.Parametric.list(a) }

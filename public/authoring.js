@@ -213,8 +213,8 @@ function createAuthoring(engine, library) {
       'Reshape selected repeating brushes or change their spacing and motif.',
     ],
     chartStyle: [
-      'values clear',
-      'Edit a scientific chart’s appearance while preserving its data. For tests use testMode all, significant, control, chosen or off, testPairs like ["0-1"], testFormat p, stars or both, testAlpha and testLimit 1–10.',
+      'values clear preset replace keepBox from copySeries copyScales',
+      'Use chart_guide for the style options and inspect_chart for current values. Editing styles preserves data. Set keepBox to true to preserve the original layer size when changing aspect ratio. For tests use testMode all, significant, control, chosen or off, testPairs like ["0-1"], testFormat p, stars or both, testAlpha and testLimit 1–10.',
     ],
     textRange: [
       'start end bold italic underline script',
@@ -1324,16 +1324,30 @@ function createAuthoring(engine, library) {
               o.kind === 'chart' && o.chart.type === 'scientific',
               'Select a scientific graph or results table.',
             )
-            const style = { ...o.chart.style, ...a.values }
-            if (a.clear) {
-              check(Array.isArray(a.clear), 'List fields to clear.')
-              for (const k of a.clear) delete style[k]
-            }
-            o.chart = ScienceData.chart({ ...o.chart, style })
+            const [w, h] = ScienceData.sizes(o.chart)
+            const sample = a.from ? key(a.from) : null
             check(
-              !Object.keys(a.values || {}).some((k) => !own(o.chart.style, k)),
-              'Check the chart style names and values.',
+              !sample || sample.chart?.type === 'scientific',
+              'Choose a scientific graph as the source.',
             )
+            check(
+              (a.copyScales == null || typeof a.copyScales === 'boolean') &&
+                (a.copySeries == null || typeof a.copySeries === 'boolean'),
+              'Choose which parts to copy.',
+            )
+            check(!sample || !a.replace, 'Choose either a source or a replacement style.')
+            const base = sample
+              ? ScienceData.matchStyle(o.chart.style, sample.chart.style, a)
+              : o.chart.style
+            const style = ScienceData.styleChange(base, a)
+            o.chart = ScienceData.chart({ ...o.chart, style })
+            ScientificDrawing.render(o.chart)
+            const [nw, nh] = ScienceData.sizes(o.chart)
+            check(
+              a.keepBox == null || typeof a.keepBox === 'boolean',
+              'Choose whether to keep the graph frame.',
+            )
+            if (!a.keepBox && nw * h !== nh * w) o.h = (o.w * nh) / nw
           } else if (op === 'brushPath') {
             check(o.kind === 'strand', 'Choose a repeating brush.')
             Object.assign(o, structuredClone(a))

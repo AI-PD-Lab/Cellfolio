@@ -1830,7 +1830,16 @@ async function openDataLab({
     const body =
       side === 'style'
         ? value
-          ? plotAppearance(value)
+          ? '<div class="lab-pad">' +
+            b(
+              'chartLooks',
+              'panels-top-left',
+              'Graph styles',
+              'Preview, save or copy the appearance of another graph',
+              'border',
+            ) +
+            '</div>' +
+            plotAppearance(value)
           : '<div class="lab-pad">' + help('Choose a valid dataset to style the graph.') + '</div>'
         : controls()
     unfold(q('#dlInspector'), body)
@@ -2280,7 +2289,18 @@ async function openDataLab({
   ui.action = async (cmd) => {
     const [action, arg] = cmd.split(':')
     if (action === 'accept' || action === 'saveOnly') return commit(action === 'saveOnly')
+    if (action === 'chartLooks' && value) {
+      const sources = Artboards.items(doc)
+        .filter((o) => o.id !== target?.id && o.kind === 'chart' && o.chart.type === 'scientific')
+        .map((o, i) => ({ name: o.layerName || o.chart.title || 'Graph ' + (i + 1), style: o.chart.style }))
+      return GraphLooks.open(ui, value, sources, (v) => {
+        style = clone(v)
+        changed = true
+        preview(true)
+      })
+    }
     if (action === 'styleReset') {
+      changed = true
       style = {}
       preview(true)
       return

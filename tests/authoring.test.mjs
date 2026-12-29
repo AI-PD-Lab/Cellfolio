@@ -528,3 +528,130 @@ test(
     assert.equal(d.completed, 1)
   },
 )
+
+test('Graph style guide discovers bounded fields and rejects unknown settings before saving', async () => {
+  const { execute } = memory()
+  const guide = await execute('chart_guide', { schema: true })
+  assert.ok(guide.fields.length > 100)
+  assert.ok(guide.presets.some((a) => a.id === 'journal'))
+  assert.equal(guide.schema.properties.tones.items.properties.color.pattern, '^#[0-9A-Fa-f]{6}$')
+  assert.equal(guide.schema.properties.gridLevels.maximum, 16)
+  assert.equal(guide.schema.properties.gridLevels.type, 'integer')
+  assert.deepEqual(
+    (await execute('chart_guide', { field: 'dotScale' })).definition,
+    guide.schema.properties.dotScale,
+  )
+  assert.ok((await execute('chart_guide', { search: 'swarm' })).fields.includes('swarmGap'))
+  assert.equal((await execute('chart_guide', { preset: 'ink' })).style.theme, 'mono')
+  assert.deepEqual((await execute('editor_guide', { command: 'chartStyle' })).styles.fields, guide.fields)
+  const S = A.ScienceData
+  for (const [preset, look] of Object.entries(S.looks)) {
+    const s = S.styleChange({ title: 'Mine', xMin: 3, palette: 'slate' }, { preset })
+    assert.equal(s.palette, look.style.palette)
+    assert.equal(s.title, 'Mine')
+    assert.equal(s.xMin, 3)
+    assert.deepEqual(S.styleChange({}, { values: look.style }), look.style)
+  }
+  for (const v of [
+    { tones: [{ dot: 0 }] },
+    { theme: 'hack' },
+    { bogus: true },
+    { color: 'red' },
+    { annotations: [{ label: 'No location' }] },
+    { testPairs: ['wrong'] },
+  ])
+    assert.throws(() => S.styleChange({}, { values: v }), /chart/)
+  const source = {
+    palette: 'plum',
+    xMin: 1,
+    testMode: 'all',
+    annotations: [{ x: 1, y: 2, label: 'label' }],
+    tones: [{ name: 'Src', color: '#114477', hidden: true }],
+  }
+  const base = { title: 'Panel B', tones: [{ name: 'Dest', hidden: false }], xMin: 0 }
+  const target = S.matchStyle(base, source)
+  assert.deepEqual(target, {
+    title: 'Panel B',
+    palette: 'plum',
+    xMin: 0,
+    tones: [{ name: 'Dest', color: '#114477', hidden: false }],
+  })
+  assert.equal(S.matchStyle(base, source, { copyScales: true }).xMin, 1)
+})
+test(
+  'MCP can filter graph families, inspect data, share looks and refresh a styled result in place',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const { execute, entries, read } = memory(sci)
+    const family = await execute('science_catalog', { area: 'analysis', category: 'Matrices and maps' })
+    assert.ok(family.commands.some((v) => v.id === 'cluster_map'))
+    assert.ok(family.commands.every((v) => v.category === 'Matrices and maps'))
+    const desc = await execute('science_catalog', { area: 'analysis', id: 'cluster_map' })
+    assert.ok(desc.controls.cutRows && desc.controls.linkageMethod)
+    const initial = await execute('analyze_figure', {
+      method: 'cluster_map',
+      options: { cutRows: 3 },
+      example: true,
+      outputs: [
+        { kind: 'plot', preset: 'midnight', style: { heat: 'icefire', treeWeight: 2 } },
+        { kind: 'plot', index: 1 },
+        { kind: 'table', index: 0 },
+      ],
+    })
+    const [a, b, c] = initial.outputs.map((v) => v.object)
+    const inspect = (id, object, opts = {}) => execute('inspect_chart', { id, object, ...opts })
+    const v = await inspect(initial.id, a, { series: 0, limit: 4, offset: 2 })
+    assert.equal(v.style.heat, 'icefire')
+    assert.equal(v.style.theme, 'dark')
+    assert.equal(v.current, true)
+    assert.equal(v.coordinates.values.length, 4)
+    assert.equal(v.coordinates.next, 6)
+    assert.equal(v.series[1].shape, 'rowTree')
+    assert.equal(v.link.options.cutRows, 3)
+    const table = await inspect(initial.id, c, { offset: 3, limit: 3 })
+    assert.equal(table.rows.length, 3)
+    assert.equal(table.next, 6)
+    await assert.rejects(inspect(initial.id, c, { series: 0 }))
+    await assert.rejects(inspect(initial.id, a, { series: 5 }))
+    const copy = await execute('edit_figure', {
+      id: initial.id,
+      commands: [{ op: 'chartStyle', ids: [b], options: { from: a, values: { ratio: 'square' } } }],
+    })
+    const dest = await inspect(copy.id, b)
+    assert.equal(dest.style.treeWeight, 2)
+    assert.equal(dest.style.theme, 'dark')
+    assert.equal(dest.canvas.h, dest.canvas.w)
+    assert.equal(dest.link.index, 1)
+    const update = await execute('analyze_figure', {
+      id: copy.id,
+      sheet: initial.sheet,
+      method: 'cluster_map',
+      options: { cutRows: 2 },
+      outputs: [{ kind: 'plot', target: a }],
+    })
+    const current = await inspect(update.id, a)
+    assert.equal(current.link.options.cutRows, 2)
+    assert.deepEqual(current.style, v.style)
+    const total = entries.size
+    await assert.rejects(
+      execute('analyze_figure', {
+        id: copy.id,
+        method: 'cluster_map',
+        example: true,
+        outputs: [{ kind: 'plot', style: { treeWeight: 'red' } }],
+      }),
+      /treeWeight/,
+    )
+    await assert.rejects(
+      execute('edit_figure', {
+        id: copy.id,
+        commands: [{ op: 'chartStyle', ids: [b], options: { values: { tones: [{ color: 'rgb' }] } } }],
+      }),
+      /color/,
+    )
+    assert.equal(entries.size, total)
+    assert.equal((await read(initial.id)).doc.things.length, 3)
+  },
+)

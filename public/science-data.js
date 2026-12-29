@@ -398,127 +398,512 @@ const ScienceData = (() => {
       )
     return out
   }
+  const styleChoices = {
+    palette: Object.keys(paints),
+    font: fonts,
+    ratio: families,
+    grid: ['none', 'major', 'both', 'vertical', 'dotted'],
+    frame: ['left', 'box', 'none', 'origin'],
+    legend: ['auto', 'none', 'bottom', 'right', 'top', 'inside'],
+    symbol: markers,
+    fill: ['tint', 'solid', 'outline'],
+    xScale: ['linear', 'log', 'log2', 'sqrt'],
+    yScale: ['linear', 'log', 'log2', 'sqrt'],
+    format: ['auto', 'fixed', 'scientific', 'percent'],
+    angle: ['auto', 'flat', 'diagonal', 'vertical'],
+    riskMode: ['none', 'risk', 'events', 'censored', 'full'],
+    testMode: ['off', 'all', 'control', 'significant', 'chosen'],
+    testFormat: ['p', 'stars', 'both'],
+    theme: ['paper', 'clean', 'classic', 'dark', 'mono'],
+    heat: ['diverge', 'sequential', 'viridis', 'fire', 'gray', 'icefire', 'magma', 'cividis'],
+    matrixView: ['mixed', 'tiles', 'text', 'dots'],
+    triangle: ['full', 'lower', 'upper'],
+    stripes: ['none', 'rows', 'columns', 'rules'],
+    align: ['left', 'right', 'center'],
+    heading: ['dark', 'light', 'plain'],
+    pattern: ['solid', 'dash', 'dot'],
+    errors: ['caps', 'lines', 'none'],
+    tileShape: ['square', 'soft', 'circle'],
+    spokeGrid: ['polygon', 'round'],
+  }
+  const styleText = ['title', 'x', 'y', 'subtitle', 'footnote', 'prefix', 'suffix']
+  const styleColors = ['ink', 'background', 'lineColor', 'accent', 'low', 'high', 'middle']
+  const styleBools = [
+    'values',
+    'transparent',
+    'hideX',
+    'hideY',
+    'invertX',
+    'invertY',
+    'horizontal',
+    'equal',
+    'xZero',
+    'yZero',
+    'bold',
+    'hollow',
+    'minor',
+    'colorByPoint',
+    'showLegendTitle',
+    'labels',
+    'showTitle',
+    'zeroLine',
+    'compact',
+    'showRowNumbers',
+    'showHeader',
+    'firstBold',
+    'heatValues',
+    'showN',
+    'colorKey',
+    'clockwise',
+    'scaleLabels',
+    'reverseRamp',
+    'clusterBands',
+    'rowTree',
+    'colTree',
+    'squareCells',
+    'filterTests',
+    'matrixStars',
+    'noDiagonal',
+    'showPairP',
+    'profilePoints',
+  ]
+  const styleRanges = {
+    size: [7, 32],
+    titleSize: [9, 46],
+    weight: [0.1, 10],
+    dot: [0.25, 18],
+    barWidth: [0.1, 1],
+    caps: [0, 24],
+    axisWidth: [0.1, 7],
+    jitter: [0, 0.9],
+    swarmWidth: [0.1, 1],
+    swarmGap: [0, 5],
+    gridLevels: [2, 16, 1],
+    treeWeight: [0.1, 8],
+    treeSize: [0.25, 2.4],
+    dotScale: [0.1, 1.2],
+    startAngle: [-360, 360],
+    padAngle: [0, 12],
+    tileGap: [0, 16],
+    innerRadius: [0, 0.9],
+    densityWidth: [0.1, 1],
+    whiskerWidth: [0.04, 1],
+    groupPoint: [0.08, 1.5],
+    gap: [0, 1],
+    band: [0, 1],
+    riskSize: [7, 24],
+    testAlpha: [0.000001, 1],
+    testLimit: [1, 10, 1],
+    digits: [0, 12, 1],
+    xTicks: [2, 30, 1],
+    yTicks: [2, 30, 1],
+    startRow: [0, 1000000, 1],
+    rowCount: [1, 60, 1],
+    startCol: [0, 512, 1],
+    colCount: [1, 24, 1],
+    xMin: [],
+    xMax: [],
+    yMin: [],
+    yMax: [],
+    heatMin: [],
+    heatMax: [],
+    xStep: [1e-100, 1e100],
+    yStep: [1e-100, 1e100],
+    baseline: [],
+    rowHeight: [12, 80],
+  }
+  // Permanent, public style keys. MCP, the sidebar and saved projects use
+  // the same choices and limits rather than maintaining separate copies.
+  const looks = {
+    paper: {
+      name: 'Cellfolio',
+      style: {
+        theme: 'paper',
+        palette: 'orchard',
+        font: 'Arial',
+        size: 14,
+        titleSize: 22,
+        weight: 2.3,
+        dot: 4.1,
+      },
+    },
+    journal: {
+      name: 'Journal figure',
+      style: {
+        theme: 'classic',
+        palette: 'colorblind',
+        font: 'Helvetica',
+        size: 15,
+        titleSize: 18,
+        weight: 1.75,
+        dot: 3.75,
+        axisWidth: 1.4,
+        grid: 'none',
+        fill: 'tint',
+        heat: 'cividis',
+      },
+    },
+    ink: {
+      name: 'Black and white',
+      style: {
+        theme: 'mono',
+        palette: 'slate',
+        font: 'Arial',
+        size: 14,
+        titleSize: 19,
+        weight: 2.15,
+        dot: 4.4,
+        axisWidth: 1.55,
+        grid: 'none',
+        heat: 'gray',
+        hollow: true,
+      },
+    },
+    lecture: {
+      name: 'Talk and slides',
+      style: {
+        theme: 'clean',
+        palette: 'plum',
+        font: 'Helvetica',
+        size: 19,
+        titleSize: 28,
+        weight: 3.35,
+        dot: 5.6,
+        axisWidth: 2,
+        grid: 'none',
+        bold: true,
+      },
+    },
+    midnight: {
+      name: 'Dark slides',
+      style: {
+        theme: 'dark',
+        palette: 'cobalt',
+        font: 'Helvetica',
+        size: 17,
+        titleSize: 25,
+        weight: 2.85,
+        dot: 5,
+        axisWidth: 1.7,
+        grid: 'major',
+        heat: 'magma',
+      },
+    },
+    quiet: {
+      name: 'Light grid',
+      style: {
+        theme: 'paper',
+        palette: 'deep',
+        font: 'Arial',
+        size: 14,
+        titleSize: 20,
+        weight: 2,
+        dot: 3.8,
+        axisWidth: 1.35,
+        grid: 'dotted',
+        fill: 'tint',
+        heat: 'sequential',
+      },
+    },
+    panels: {
+      name: 'Compact panels',
+      style: {
+        theme: 'clean',
+        palette: 'meadow',
+        font: 'Arial',
+        size: 13,
+        titleSize: 17,
+        weight: 2,
+        dot: 3.8,
+        axisWidth: 1.3,
+        frame: 'box',
+        grid: 'none',
+        legend: 'none',
+      },
+    },
+    traditional: {
+      name: 'Classic serif',
+      style: {
+        theme: 'classic',
+        palette: 'flare',
+        font: 'Georgia',
+        size: 15,
+        titleSize: 21,
+        weight: 2,
+        dot: 4,
+        axisWidth: 1.5,
+        grid: 'none',
+        frame: 'box',
+        heat: 'icefire',
+      },
+    },
+  }
+  const visualKeys = [
+    ...new Set([
+      'ink',
+      'background',
+      'lineColor',
+      'accent',
+      'low',
+      'high',
+      'middle',
+      'reverseRamp',
+      'pattern',
+      'symbol',
+      ...Object.values(looks).flatMap((a) => Object.keys(a.style)),
+    ]),
+  ]
+  const sharedFields = [
+    ...new Set([
+      ...visualKeys,
+      'bold',
+      'fill',
+      'grid',
+      'frame',
+      'errors',
+      'heat',
+      'tileGap',
+      'innerRadius',
+      'tileShape',
+      'dotScale',
+      'densityWidth',
+      'whiskerWidth',
+      'swarmWidth',
+      'swarmGap',
+      'barWidth',
+      'caps',
+      'jitter',
+      'groupPoint',
+      'axisWidth',
+      'band',
+      'gap',
+      'riskSize',
+      'startAngle',
+      'padAngle',
+      'gridLevels',
+      'spokeGrid',
+      'treeWeight',
+      'heading',
+      'stripes',
+      'firstBold',
+      'rowHeight',
+      'align',
+    ]),
+  ]
+  const scaleFields = [
+    'xMin',
+    'yMin',
+    'xMax',
+    'yMax',
+    'xZero',
+    'yZero',
+    'xStep',
+    'yStep',
+    'xTicks',
+    'yTicks',
+    'xScale',
+    'yScale',
+    'equal',
+    'invertX',
+    'invertY',
+    'heatMin',
+    'heatMax',
+  ]
+  function sharedStyle(source, scales = false) {
+    const checked = style(source)
+    const allowed = scales ? [...sharedFields, ...scaleFields] : sharedFields
+    const copy = Object.fromEntries(Object.entries(checked).filter(([k]) => allowed.includes(k)))
+    if (checked.tones) copy.tones = checked.tones.map(({ name, hidden, ...v }) => v)
+    return copy
+  }
+  function matchStyle(current, source, { copyScales = false, copySeries = true } = {}) {
+    const next = { ...current }
+    for (const k of sharedFields) delete next[k]
+    if (copyScales) for (const k of scaleFields) delete next[k]
+    const { tones, ...visual } = sharedStyle(source, copyScales)
+    if (copySeries && (tones || next.tones)) {
+      const amount = Math.max(tones?.length || 0, next.tones?.length || 0)
+      next.tones = Array.from({ length: amount }, (_, i) => {
+        const { name, hidden } = next.tones?.[i] || {}
+        return { ...tones?.[i], ...(name != null ? { name } : {}), ...(hidden != null ? { hidden } : {}) }
+      })
+    }
+    return style({ ...next, ...visual })
+  }
+  function applyLook(current, name) {
+    valid(Object.hasOwn(looks, name), 'Choose an existing chart preset.')
+    const result = { ...current }
+    for (const k of visualKeys) delete result[k]
+    return { ...result, ...looks[name].style }
+  }
+  const colorField = { type: 'string', pattern: '^#[0-9A-Fa-f]{6}$' }
+  const labelField = (maxLength) => ({ type: 'string', maxLength })
+  const rangeField = (min = -1e150, max = 1e150, whole = false) => ({
+    type: whole ? 'integer' : 'number',
+    minimum: min,
+    maximum: max,
+  })
+  const listField = (maxItems, items) => ({ type: 'array', items, maxItems })
+  const choiceField = (choices) => ({ type: 'string', enum: [...choices] })
+  const objectField = (properties, required = []) => ({
+    type: 'object',
+    properties,
+    required,
+    additionalProperties: false,
+  })
+  function styleSchema() {
+    const fields = {}
+    for (const [key, choices] of Object.entries(styleChoices)) fields[key] = choiceField(choices)
+    for (const [key, range] of Object.entries(styleRanges)) fields[key] = rangeField(...range)
+    for (const name of styleText) fields[name] = labelField(name === 'footnote' ? 240 : 120)
+    for (const name of styleColors) fields[name] = { ...colorField }
+    for (const name of styleBools) fields[name] = { type: 'boolean' }
+    fields.tones = listField(
+      384,
+      objectField({
+        name: labelField(100),
+        color: colorField,
+        hidden: { type: 'boolean' },
+        marker: choiceField(markers),
+        weight: fields.weight,
+        dot: fields.dot,
+        pattern: fields.pattern,
+      }),
+    )
+    fields.testPairs = listField(10, { type: 'string', pattern: '^\\d{1,3}-\\d{1,3}$' })
+    fields.comparisons = listField(
+      10,
+      objectField({ a: rangeField(), b: rangeField(), label: labelField(60) }, ['a', 'b']),
+    )
+    fields.annotations = listField(
+      80,
+      objectField(
+        {
+          x: rangeField(),
+          y: rangeField(),
+          color: colorField,
+          label: labelField(100),
+          arrow: { type: 'boolean' },
+        },
+        ['x', 'y'],
+      ),
+    )
+    return objectField(fields)
+  }
+  function validateField(input, rule, name) {
+    const fail = () => {
+      throw Error('Check chart style “' + name + '”. See chart_guide for valid values.')
+    }
+    if (!rule) fail()
+    if (rule.type === 'object') {
+      if (!isObject(input) || rule.required.some((k) => !Object.hasOwn(input, k))) fail()
+      for (const [k, v] of Object.entries(input)) {
+        const key = name ? name + '.' + k : k
+        if (!Object.hasOwn(rule.properties, k))
+          throw Error('Unknown chart field “' + key + '”. See chart_guide.')
+        validateField(v, rule.properties[k], key)
+      }
+    } else if (rule.type === 'array') {
+      if (!Array.isArray(input) || input.length > rule.maxItems) fail()
+      input.forEach((v, i) => validateField(v, rule.items, name + '[' + i + ']'))
+    } else if (rule.type === 'number' || rule.type === 'integer') {
+      if (
+        !numeric(input, rule.minimum, rule.maximum) ||
+        (rule.type === 'integer' && !Number.isInteger(input))
+      )
+        fail()
+    } else if (
+      typeof input !== rule.type ||
+      (rule.enum && !rule.enum.includes(input)) ||
+      (rule.pattern && !new RegExp(rule.pattern).test(input)) ||
+      (rule.maxLength && input.length > rule.maxLength)
+    )
+      fail()
+  }
+  function styleChange(current, { values = {}, clear = [], preset, replace = false } = {}) {
+    const schema = styleSchema()
+    validateField(values, schema, '')
+    valid(
+      Array.isArray(clear) &&
+        clear.every((k) => typeof k === 'string' && Object.hasOwn(schema.properties, k)),
+      'List known chart fields to clear.',
+    )
+    valid(typeof replace === 'boolean', 'Choose whether to replace the current chart style.')
+    let source = replace ? {} : current
+    if (preset != null) source = applyLook(source, preset)
+    const result = { ...source, ...values }
+    for (const k of clear) delete result[k]
+    return style(result)
+  }
+  function styleGuide(query = {}) {
+    const schema = styleSchema()
+    const { field, preset, search } = query
+    const keys = Object.keys(schema.properties).sort()
+    if (field) {
+      valid(
+        Object.hasOwn(schema.properties, field),
+        'Unknown field. Omit field to list supported chart settings.',
+      )
+      return { field, definition: schema.properties[field] }
+    }
+    if (preset) {
+      valid(Object.hasOwn(looks, preset), 'Unknown preset. Omit preset to list the built-in looks.')
+      return { preset, ...looks[preset] }
+    }
+    const match = keys.filter((k) => !search || k.toLowerCase().includes(String(search).toLowerCase()))
+    const examples = [
+      {
+        op: 'chartStyle',
+        options: {
+          preset: 'journal',
+          values: {
+            title: 'Response',
+            legend: 'bottom',
+            tones: [
+              { name: 'Control', color: '#114772' },
+              { name: 'Intervention', color: '#CB6436', marker: 'square' },
+            ],
+          },
+        },
+      },
+      {
+        op: 'chartStyle',
+        options: {
+          clear: ['xMax', 'yMax'],
+          values: { testMode: 'significant', testFormat: 'stars', testAlpha: 0.05 },
+        },
+      },
+      {
+        method: 'cluster_map',
+        example: true,
+        options: { cutRows: 3, cutCols: 3 },
+        outputs: [
+          { kind: 'plot', index: 0, style: { heat: 'icefire', treeWeight: 1.6 } },
+          { kind: 'plot', index: 1, style: { horizontal: false } },
+        ],
+      },
+    ]
+    return {
+      presets: Object.entries(looks).map(([id, v]) => ({ id, name: v.name })),
+      fields: match,
+      ...(query.schema || search
+        ? { schema: objectField(Object.fromEntries(match.map((k) => [k, schema.properties[k]]))) }
+        : {}),
+      usage:
+        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Choose settings appropriate to the chart type.',
+      examples,
+    }
+  }
   function style(value = {}) {
     valid(isObject(value), 'Check graph style.')
     const out = {}
-    for (const [name, options] of Object.entries({
-      palette: Object.keys(paints),
-      font: fonts,
-      ratio: families,
-      grid: ['none', 'major', 'both', 'vertical', 'dotted'],
-      frame: ['left', 'box', 'none', 'origin'],
-      legend: ['auto', 'none', 'bottom', 'right', 'top', 'inside'],
-      symbol: markers,
-      fill: ['tint', 'solid', 'outline'],
-      xScale: ['linear', 'log', 'log2', 'sqrt'],
-      yScale: ['linear', 'log', 'log2', 'sqrt'],
-      format: ['auto', 'fixed', 'scientific', 'percent'],
-      angle: ['auto', 'flat', 'diagonal', 'vertical'],
-      riskMode: ['none', 'risk', 'events', 'censored', 'full'],
-      testMode: ['off', 'all', 'control', 'significant', 'chosen'],
-      testFormat: ['p', 'stars', 'both'],
-      theme: ['paper', 'clean', 'classic', 'dark', 'mono'],
-      heat: ['diverge', 'sequential', 'viridis', 'fire', 'gray', 'icefire', 'magma', 'cividis'],
-      matrixView: ['mixed', 'tiles', 'text', 'dots'],
-      triangle: ['full', 'lower', 'upper'],
-      stripes: ['none', 'rows', 'columns', 'rules'],
-      align: ['left', 'right', 'center'],
-      heading: ['dark', 'light', 'plain'],
-      pattern: ['solid', 'dash', 'dot'],
-      errors: ['caps', 'lines', 'none'],
-      tileShape: ['square', 'soft', 'circle'],
-      spokeGrid: ['polygon', 'round'],
-    }))
+    for (const [name, options] of Object.entries(styleChoices))
       if (options.includes(value[name])) out[name] = value[name]
-    for (const name of ['title', 'x', 'y', 'subtitle', 'footnote', 'prefix', 'suffix'])
+    for (const name of styleText)
       if (typeof value[name] === 'string') out[name] = text(value[name], name === 'footnote' ? 240 : 120)
-    for (const name of ['ink', 'background', 'lineColor', 'accent', 'low', 'high', 'middle'])
-      if (color(value[name])) out[name] = value[name]
-    for (const name of [
-      'values',
-      'transparent',
-      'hideX',
-      'hideY',
-      'invertX',
-      'invertY',
-      'horizontal',
-      'equal',
-      'xZero',
-      'yZero',
-      'bold',
-      'hollow',
-      'minor',
-      'colorByPoint',
-      'showLegendTitle',
-      'labels',
-      'showTitle',
-      'zeroLine',
-      'compact',
-      'showRowNumbers',
-      'showHeader',
-      'firstBold',
-      'heatValues',
-      'showN',
-      'colorKey',
-      'clockwise',
-      'scaleLabels',
-      'reverseRamp',
-      'clusterBands',
-      'rowTree',
-      'colTree',
-      'squareCells',
-      'filterTests',
-      'matrixStars',
-      'noDiagonal',
-      'showPairP',
-      'profilePoints',
-    ])
-      if (typeof value[name] === 'boolean') out[name] = value[name]
-    for (const [name, range] of Object.entries({
-      size: [7, 32],
-      titleSize: [9, 46],
-      weight: [0.1, 10],
-      dot: [0.25, 18],
-      barWidth: [0.1, 1],
-      caps: [0, 24],
-      axisWidth: [0.1, 7],
-      jitter: [0, 0.9],
-      swarmWidth: [0.1, 1],
-      swarmGap: [0, 5],
-      gridLevels: [2, 16, 1],
-      treeWeight: [0.1, 8],
-      treeSize: [0.25, 2.4],
-      dotScale: [0.1, 1.2],
-      startAngle: [-360, 360],
-      padAngle: [0, 12],
-      tileGap: [0, 16],
-      innerRadius: [0, 0.9],
-      densityWidth: [0.1, 1],
-      whiskerWidth: [0.04, 1],
-      groupPoint: [0.08, 1.5],
-      gap: [0, 1],
-      band: [0, 1],
-      riskSize: [7, 24],
-      testAlpha: [0.000001, 1],
-      testLimit: [1, 10, 1],
-      digits: [0, 12, 1],
-      xTicks: [2, 30, 1],
-      yTicks: [2, 30, 1],
-      startRow: [0, 1000000, 1],
-      rowCount: [1, 60, 1],
-      startCol: [0, 512, 1],
-      colCount: [1, 24, 1],
-      xMin: [],
-      xMax: [],
-      yMin: [],
-      yMax: [],
-      heatMin: [],
-      heatMax: [],
-      xStep: [1e-100, 1e100],
-      yStep: [1e-100, 1e100],
-      baseline: [],
-      rowHeight: [12, 80],
-    })) {
+    for (const name of styleColors) if (color(value[name])) out[name] = value[name]
+    for (const name of styleBools) if (typeof value[name] === 'boolean') out[name] = value[name]
+    for (const [name, range] of Object.entries(styleRanges)) {
       if (value[name] == null || value[name] === '') continue
       valid(
         numeric(value[name], ...range) && (!range[2] || Number.isInteger(value[name])),
@@ -844,6 +1229,14 @@ const ScienceData = (() => {
     chart,
     linked,
     style,
+    styleGuide,
+    styleChange,
+    styleSchema,
+    looks,
+    applyLook,
+    visualKeys,
+    sharedStyle,
+    matchStyle,
     sizes,
     paints,
     markers,
