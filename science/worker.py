@@ -48,6 +48,7 @@ def hygiene(home):
     tempfile.tempdir = home
     os.environ["MPLBACKEND"] = "Agg"
     for name in (
+        "LOKY_MAX_CPU_COUNT",
         "OMP_NUM_THREADS",
         "MKL_NUM_THREADS",
         "OPENBLAS_NUM_THREADS",

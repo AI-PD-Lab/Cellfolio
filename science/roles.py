@@ -33,6 +33,12 @@ def register(methods):
     assign("combo", "Category|Bars|Line")
     assign("dual_axis", "X|Left Y|Right Y", "pairX", **{"true": "Left X|Left Y|Right X|Right Y"})
     assign("bars heatmap", "Category|Series+")
+    assign(
+        "kmeans kmedoids hierarchical gaussian_mixture density_clusters",
+        "Feature+",
+        "firstAsName",
+        **{"true": "Row label|Feature+"},
+    )
     assign("cluster_map", "Row label|Measure+")
     assign("pie", "Category|Value")
     assign("waterfall", "Category|Change")

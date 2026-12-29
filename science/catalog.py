@@ -12,6 +12,7 @@ import preparation
 import counts
 import extended_tests
 import planning
+import clustering
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -302,6 +303,7 @@ preparation.register(CONTROLS, ALIASES, select, number, check, vector)
 counts.register(CONTROLS, ALIASES, select, number, check, vector)
 extended_tests.register(CONTROLS, ALIASES, select, number, check, vector)
 planning.register(CONTROLS, ALIASES, select, number, check, vector)
+clustering.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -386,6 +388,7 @@ def sample(name):
         or counts.sample(name, rng)
         or extended_tests.sample(name, rng)
         or planning.sample(name, rng)
+        or clustering.sample(name, rng)
     )
     if custom:
         h, rows = custom

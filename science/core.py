@@ -280,6 +280,14 @@ class Analysis:
         if value not in self.out["notes"]:
             self.out["notes"].append(value)
 
+    def highlight(self, *values):
+        """Show compact, unrounded result values above the graph in the workspace."""
+        self.out["highlights"] = [
+            {"name": t[0], "value": t[1], **({"unit": t[2]} if len(t) > 2 else {})}
+            for t in values
+            if t[1] is not None
+        ][:4]
+
     def table(self, name, headers, rows):
         rows = list(rows)
         if not rows:

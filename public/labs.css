@@ -2616,3 +2616,16 @@
     display: inline;
   }
 }
+
+#lab #dlSpace[data-view='split'] #dlDesign {
+  padding: 5px 0;
+  margin-top: 6px;
+}
+#lab #dlSpace[data-view='split'] #dlDesign strong {
+  display: inline;
+  font-size: 14px;
+  margin-left: 6px;
+}
+#lab #dlSpace[data-view='split'] #dlDesign span {
+  display: inline;
+}

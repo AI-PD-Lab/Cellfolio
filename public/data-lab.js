@@ -1029,6 +1029,29 @@ const DesignUI = (() => {
     }
   }
   function overview(k, s, r) {
+    if (r.highlights?.length)
+      return r.highlights
+        .map(({ name, value, unit }) => {
+          const n = typeof value === 'number' && Number.isFinite(value)
+          const fmt = n
+            ? Math.abs(value) < 0.0001 && value !== 0
+              ? value.toExponential(3)
+              : Number.isInteger(value)
+                ? value.toLocaleString('en-US')
+                : String(Number(value.toPrecision(4)))
+            : String(value ?? '–')
+          return (
+            '<div title="' +
+            esc(name + ' · ' + String(value) + (unit || '')) +
+            '"><span>' +
+            esc(name) +
+            '</span><strong>' +
+            esc(fmt + (unit || '')) +
+            '</strong></div>'
+          )
+        })
+        .join('')
+
     const summary = r.tables[0]
     if (!summary) return ''
     const precision = k === 'plan_precision'
@@ -2059,6 +2082,12 @@ async function openDataLab({
     const massUnit = (v) => ['mgL', 'ugml', 'ngml'].includes(v)
     const rules = {
       ...DesignUI.rules(settings),
+      clusterK: () => !settings.chooseK || ['fixed', 'compare'].includes(settings.chooseK),
+      minK: () => settings.chooseK !== 'fixed',
+      maxK: () => settings.chooseK !== 'fixed',
+      densityRadius: () => settings.densityRule === 'dbscan',
+      densityXi: () => settings.densityRule === 'optics',
+      densitySize: () => settings.densityRule !== 'dbscan',
       normLow: () => !controlsFromColumns,
       normHigh: () => !controlsFromColumns,
       lowLevel: () => !controlsFromColumns && settings.normLow === 'given',
@@ -2248,6 +2277,15 @@ async function openDataLab({
           })
         if (ctl.type === 'check') return f('option.' + k, ctl.label, v, 'check')
         if (ctl.type === 'number') {
+          if (k === 'mapX' || k === 'mapY') {
+            const names = colIndices.slice(+!!settings.firstAsName).map((i) => t.headers[i])
+            const choices = names.map((h, i) => [
+              String(i + 1),
+              settings.mapBasis === 'pca' ? 'PC ' + (i + 1) : h,
+            ])
+            if (v > choices.length) choices.push([String(v), 'Choose a feature…'])
+            return f('option.' + k, ctl.label, String(v), 'select', { choices })
+          }
           if (k === 'confidence')
             return f('option.confidence', 'Confidence level', +(100 * v).toPrecision(8), 'number', {
               min: 50,
@@ -2441,7 +2479,8 @@ async function openDataLab({
       inspectorSource = value
       const box = q('#dlPreview')
       const metrics = q('#dlDesign')
-      metrics.hidden = frozen || !lookup()?.settingsOnly || !result || kind !== 'plot'
+      metrics.hidden =
+        frozen || (!lookup()?.settingsOnly && !result?.highlights?.length) || !result || kind !== 'plot'
       metrics.innerHTML = metrics.hidden ? '' : DesignUI.overview(key, settings, result)
       const audit = { collect: true }
       box.innerHTML = ScientificDrawing.svg(value, audit)
@@ -2861,7 +2900,11 @@ async function openDataLab({
         el.value = k === 'confidence' ? settings[k] * 100 : settings[k]
         return
       }
-      settings[k] = k === 'confidence' ? v / 100 : v
+      if (k === 'mapX' || k === 'mapY') {
+        const other = k === 'mapX' ? 'mapY' : 'mapX'
+        if (+settings[other] === +v) settings[other] = +settings[k]
+      }
+      settings[k] = k === 'confidence' ? v / 100 : meta.controls[k]?.type === 'number' ? Number(v) : v
       if (lookup().roleControl === k) {
         colIndices = VariableUI.fit(lookup(), settings, colIndices)
         const required = VariableUI.slots(lookup(), settings, colIndices, source().headers.length).filter(
