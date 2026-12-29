@@ -235,12 +235,22 @@ def render(img, session, recipe, raw, kind, output, limit=None):
     if kind == "player":
         info["frames"] = [png(pic, None) for pic in pictures]
         return
+    write_frames(pictures, config, kind, output)
+
+
+def write_frames(pictures, config, kind, output):
+    info = output["sequence"]
+    names = info["labels"]
+    axis = info["axis"]
+    n = len(config["indices"])
     buf = io.BytesIO()
     if kind == "frames":
         with zipfile.ZipFile(buf, "w") as archive:
             rows = io.StringIO()
             header = csv.writer(rows)
-            header.writerow(["File", "Axis", "Plane (1-based)", "Label"])
+            header.writerow(
+                ["File", "Axis", "Frame (1-based)" if "angles" in info else "Plane (1-based)", "Label"]
+            )
             for i, (pic, index, label) in enumerate(zip(pictures, config["indices"], names)):
                 dest = f"frame-{i + 1:04d}.png"
                 header.writerow(

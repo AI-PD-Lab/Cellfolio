@@ -308,6 +308,76 @@ function volumeDialog(ui, { image, meta, initial, run, apply, name }) {
     status.hidden = !text
     status.textContent = text
   }
+  const animation = {
+    axis: 'azimuth',
+    turn: 360,
+    frames: 24,
+    size: 384,
+    fps: 12,
+    repeat: true,
+    labels: false,
+    gap: 6,
+    columns: 3,
+  }
+  let motionType = 'apng'
+  function motion() {
+    const layout = motionType === 'sheet'
+    const field = (k, title, min, max) =>
+      f('orbit.' + k, title, animation[k], 'number', { min, max, step: 1 })
+    return (
+      f('orbit.format', 'Output', motionType, 'select', {
+        choices: [
+          ['apng', 'Animated PNG'],
+          ['gif', 'GIF'],
+          ['webp', 'Animated WebP'],
+          ['frames', 'PNG files · ZIP'],
+          ['sheet', 'Angle grid · PNG'],
+        ],
+      }) +
+      both(
+        f('orbit.axis', 'Axis', animation.axis, 'select', {
+          choices: [
+            ['azimuth', 'Azimuth'],
+            ['elevation', 'Elevation'],
+            ['roll', 'Roll'],
+          ],
+        }),
+        field('turn', 'Rotation °', -360, 360),
+      ) +
+      both(
+        field('frames', layout ? 'Views' : 'Frames', 2, layout ? 48 : 120),
+        field('size', 'Width · px', 96, 1536),
+      ) +
+      (layout
+        ? both(field('columns', 'Columns', 1, 12), field('gap', 'Gap', 0, 160))
+        : both(field('fps', 'Rate · fps', 1, 50), f('orbit.repeat', 'Loop', animation.repeat, 'check'))) +
+      f('orbit.labels', 'Label angles', animation.labels, 'check') +
+      help('Uses a fixed square frame at the current zoom. Full rotations skip the repeated last angle.') +
+      b('vol:animate', 'download', layout ? 'Save angle grid' : 'Save rotation', '', 'border')
+    )
+  }
+  async function saveRotation() {
+    if (!ready || !form.reportValidity()) return
+    const ticket = ++seq
+    clearTimeout(timer)
+    err.textContent = ''
+    enable(false)
+    statusText('Rendering ' + animation.frames + ' views…')
+    const kind = motionType
+    try {
+      const data = await run({ ...settings }, { export: kind, orbit: { ...animation } })
+      if (!active() || ticket !== seq) return
+      if (kind === 'sheet') binary(data.preview.split(',')[1], 'image/png', 'png', name + ' angles')
+      else binary(data.file.bytes, data.file.type, data.file.ext, name + ' orbit')
+    } catch (e) {
+      if (ticket === seq) err.textContent = e.message
+    } finally {
+      if (active() && ticket === seq) {
+        enable(true)
+        statusText('')
+      }
+    }
+  }
   function controls() {
     const m = settings.mode
     const single = surface() || m === 'depth'
@@ -394,7 +464,8 @@ function volumeDialog(ui, { image, meta, initial, run, apply, name }) {
             keys.includes('volClip'),
             'volClip',
           )) +
-      section('Appearance', appearance, keys.includes('volStyle'), 'volStyle')
+      section('Appearance', appearance, keys.includes('volStyle'), 'volStyle') +
+      (ortho() ? '' : section('Export rotation', motion(), keys.includes('volMotion'), 'volMotion'))
     q('.vol-angles').hidden = ortho()
     for (const [k] of modes) {
       button(k).classList.toggle('is-on', m === k)
@@ -431,6 +502,7 @@ function volumeDialog(ui, { image, meta, initial, run, apply, name }) {
     accept.disabled = !state
     if (button('mesh')) button('mesh').disabled = !state
     button('png').disabled = !state
+    if (button('animate')) button('animate').disabled = !state
     button('spin').hidden = !nav || !texture || texture !== navKey()
   }
   function update(k, value) {
@@ -697,6 +769,19 @@ function volumeDialog(ui, { image, meta, initial, run, apply, name }) {
     const el = e.target,
       k = el.dataset.bind?.split('.')[1]
     if (!k) return
+    if (el.dataset.bind?.startsWith('orbit.')) {
+      if (k === 'format') {
+        if (motionType === el.value) return
+        motionType = el.value
+        if (motionType === 'sheet') {
+          animation.frames = Math.min(6, animation.frames)
+          animation.labels = true
+        }
+        controls()
+      } else
+        animation[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? +el.value : el.value
+      return
+    }
     if (k === 'format') {
       meshFormat = el.value
       return
@@ -745,6 +830,7 @@ function volumeDialog(ui, { image, meta, initial, run, apply, name }) {
     const k = cmd.slice(4)
     if (k === 'spin') return rotate()
     stopSpin()
+    if (k === 'animate') return saveRotation()
     if (k === 'png' || k === 'mesh') return downloadView(k === 'mesh')
     if (k === 'remove') {
       try {

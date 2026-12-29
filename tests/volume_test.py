@@ -167,6 +167,32 @@ class Volume(unittest.TestCase):
         self.assertEqual(s["volume"]["channels"], [1])
         self.assertGreater(s["volume"]["voxels"], 1000)
 
+    def test_orbit(self):
+        import zipfile
+
+        a = np.zeros((8, 32, 28), "u2")
+        a[1:4, 3:22, 2:14] = 255
+        data = dict(
+            src=[tiff(a, axes="ZYX")], volume=dict(mode="maximum"), orbit=dict(axis="roll", frames=4, size=112)
+        )
+        for kind in ("apng", "gif", "webp", "frames", "sheet"):
+            result = lab(export=kind, **data)
+            self.assertEqual(result["sequence"]["angles"], [0, 90, 180, 270])
+            if kind == "sheet":
+                self.assertEqual(bitmap(result).shape, (230, 230, 4))
+                continue
+            raw = io.BytesIO(base64.b64decode(result["file"]["bytes"]))
+            if kind == "frames":
+                with zipfile.ZipFile(raw) as files:
+                    self.assertIn(b"Roll 270", files.read("index.csv"))
+                    self.assertEqual(len(files.namelist()), 5)
+            else:
+                self.assertEqual(Image.open(raw).n_frames, 4)
+        data["orbit"].update(turn=-180, frames=3)
+        self.assertEqual(lab(export="sheet", **data)["sequence"]["angles"], [0, -90, -180])
+        with self.assertRaises(ValueError):
+            lab(**data, export="tiff")
+
     def test_guards(self):
         for conf in [
             dict(roll=None),

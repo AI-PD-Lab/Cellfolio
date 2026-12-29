@@ -194,7 +194,7 @@ def geometry(img, cfg):
     return space, dims, rot, ext, span, aspect
 
 
-def camera(img, cfg, side, nc, draft=False):
+def camera(img, cfg, side, nc, draft=False, frame_budget=None):
     space, dims, rot, ext, span, aspect = geometry(img, cfg)
     out = np.maximum(2, np.rint(aspect * side)).astype(int)
     # Display sampling only. Keep source resolution on the detector up to
@@ -213,7 +213,7 @@ def camera(img, cfg, side, nc, draft=False):
         and cfg["clipBack"] == 1
     ):
         n = min(128 if draft else 720, int(dims[np.argmax(abs(rot[2]))]))
-    budget = (4_000_000 if draft else 130_000_000) // (nc * n)
+    budget = (frame_budget or (4_000_000 if draft else 130_000_000)) // (nc * n)
     max_pixels = min(budget, (2304 if cfg["mode"] == "slice" else 1600) ** 2)
     screen = min(
         side,
@@ -508,28 +508,27 @@ def ortho(img, cfg, cs, side):
     return image, dict(panels=panels, position=dict(x=x, y=y, z=z), worldPerPixel=1 / factor)
 
 
-def render(img, raw, output, limit=None, draft=False):
-    from images import png
-
-    cfg = config(img, raw)
-    cs = channels(img, cfg)
-    side = min(limit, cfg["height"]) if limit is not None else cfg["height"]
+def create_frame(img, cfg, cs, side, draft=False, frame_budget=None, cache=None):
     mode = cfg["mode"]
     if mode == "ortho":
         image, stats = ortho(img, cfg, cs, side)
     else:
-        cam = camera(img, cfg, side, len(cs), draft=draft)
+        cam = camera(img, cfg, side, len(cs), draft=draft, frame_budget=frame_budget)
         n, h, w = cam["shape"]
         pixels = np.zeros((h, w, 4), "f")
         stats = dict(detector=[w, h], samples=n, worldPerPixel=cam["span"] / max(cam["size"]))
         for c in cs:
-            if mode == "surface":
+            if cache is not None and c in cache:
+                data = cache[c]
+            elif mode == "surface":
                 args = surface_args(img, cfg)
                 data = volume_mesh.mask_for(img, *args)
                 require(data.any(), "No foreground. Lower the surface threshold or relax the size filters.")
                 stats.update(threshold=args[2], voxels=int(data.sum()))
             else:
                 data = normalize(img.data[img.display.t, :, c], img.display.channels[c])
+            if cache is not None:
+                cache[c] = data
             layer = render_channel(data, lut(img, c, cfg), cfg, cam)
             pixels[..., :3] += layer[..., :3]
             pixels[..., 3] = 1 - (1 - pixels[..., 3]) * (1 - layer[..., 3])
@@ -544,6 +543,17 @@ def render(img, raw, output, limit=None, draft=False):
             image = image.resize(cam["size"], sampling)
         axes(image, cam, cfg)
         scale_bar(image, cfg, stats["worldPerPixel"], img.calibration.unit)
+    return image, stats
+
+
+def render(img, raw, output, limit=None, draft=False):
+    from images import png
+
+    cfg = config(img, raw)
+    cs = channels(img, cfg)
+    side = min(limit, cfg["height"]) if limit is not None else cfg["height"]
+    mode = cfg["mode"]
+    image, stats = create_frame(img, cfg, cs, side, draft)
     if not cfg["transparent"]:
         image = image.convert("RGB")
     if cfg["zScale"] != 1:
@@ -604,3 +614,80 @@ def navigation(img, cs, cfg):
         pixels=pack(np.stack(textures, axis=3)),
         colors=pack(np.stack(colors)),
     )
+
+
+def orbit(img, volume, raw, kind, output):
+    from images import fields, choice, bool_value, png
+    import sequence
+    from image_files import check_size
+
+    require(
+        kind in (*sequence.ANIMATED, "frames", "sheet"),
+        "Choose animated PNG, GIF, WebP, a PNG ZIP or an angle sheet.",
+    )
+    cfg = config(img, volume)
+    require(cfg["mode"] != "ortho", "Choose a rotating 3D view first.")
+    fields(raw, {"axis", "turn", "frames", "size", "fps", "repeat", "columns", "labels", "gap"})
+    axis = choice(raw.get("axis", "azimuth"), ["azimuth", "elevation", "roll"], "axis")
+    degrees = finite(raw.get("turn", 360), "rotation", -360, 360)
+    require(degrees != 0, "Choose a nonzero rotation.")
+    sheet = kind == "sheet"
+    count = integer(raw.get("frames", 6 if sheet else 36), "frames", 2, 48 if sheet else 120)
+    side = integer(raw.get("size", 384), "frame size", 96, 1536)
+    require(
+        count * side**2 <= (60_000_000 if kind == "frames" else 24_000_000),
+        "Use smaller frames or reduce the number of views.",
+    )
+    fps = finite(raw.get("fps", 12), "frames per second", 0.1, 50)
+    repeat = bool_value(raw.get("repeat", True), "Loop")
+    cols = integer(raw.get("columns", math.ceil(math.sqrt(count))), "columns", 1, 12)
+    gap = integer(raw.get("gap", 6), "gap", 0, 160)
+    labels = bool_value(raw.get("labels", sheet), "labels")
+    angles = np.linspace(cfg[axis], cfg[axis] + degrees, count, endpoint=abs(degrees) != 360)
+    angles = np.round(angles, 8)
+    names = [f"{axis.capitalize()} {a:g}°" for a in angles]
+    size = max(8, round(side * 0.048))
+    style = dict(
+        axis=axis,
+        indices=list(range(count)),
+        background=cfg["background"],
+        fps=fps,
+        repeat=repeat,
+        labels="overlay" if labels else "none",
+    )
+    cs = channels(img, cfg)
+    info = output["sequence"] = dict(
+        axis=axis, angles=angles, labels=names, indices=style["indices"], fps=fps, size=[side, side]
+    )
+    output["notes"].append(
+        "3D rotation uses a fixed square frame and bounded ray sampling. Visual scaling and interpolation never change the stack."
+    )
+    require(
+        img.nz * img.height * img.width * len(cs) <= 38_000_000,
+        "Choose a smaller stack or one channel for a rotation.",
+    )
+    # Keep one normalized channel copy for all frames. Set the sample budget
+    # per frame so even long animations stay within a single local job.
+    cache = {}
+    per_frame = min(30_000_000, 420_000_000 // count)
+
+    def pictures():
+        for label, angle in zip(names, angles):
+            single = {**cfg, axis: float(angle), "fit": False}
+            image, _ = create_frame(img, single, cs, side, frame_budget=per_frame, cache=cache)
+            yield sequence.title_bar(image, label, style, size, 0)
+
+    if sheet:
+        cols = min(cols, count)
+        rows = math.ceil(count / cols)
+        width = cols * side + (cols - 1) * gap
+        height = rows * side + (rows - 1) * gap
+        check_size(width, height)
+        info.update(columns=cols, rows=rows, size=[width, height])
+        frame = Image.new("RGBA", (width, height), (0, 0, 0, 0) if cfg["transparent"] else cfg["background"])
+        for i, pic in enumerate(pictures()):
+            frame.paste(pic, ((i % cols) * (side + gap), (i // cols) * (side + gap)))
+        output["preview"] = png(frame, None)
+    else:
+        sequence.write_frames(pictures(), style, kind, output)
+        output["file"]["basename"] = "Orbit"

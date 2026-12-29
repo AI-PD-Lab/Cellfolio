@@ -254,6 +254,21 @@ const volume = obj({
   largest: { type: 'boolean' },
   connectivity: { enum: [6, 18, 26] },
 })
+const orbit = {
+  ...obj({
+    axis: { enum: ['azimuth', 'elevation', 'roll'] },
+    turn: { type: 'number', minimum: -360, maximum: 360 },
+    frames: { type: 'integer', minimum: 2, maximum: 120 },
+    size: { type: 'integer', minimum: 96, maximum: 1536 },
+    fps: { type: 'number', minimum: 0.1, maximum: 50 },
+    repeat: { type: 'boolean' },
+    columns: { type: 'integer', minimum: 1, maximum: 12 },
+    gap: { type: 'integer', minimum: 0, maximum: 160 },
+    labels: { type: 'boolean' },
+  }),
+  description:
+    'Orbit a volume in a fixed square frame. With export sheet (up to 48 views), frames, apng, gif or webp. Full turns avoid repeated end frames.',
+}
 const layerSchema = obj(
   {
     kind: { enum: ['adjust', 'paint', 'image', 'fill', 'opacity', 'transform'] },
@@ -467,6 +482,7 @@ export const laboratoryTools = [
       probe: pointList,
       sequence,
       volume,
+      orbit,
       maxSide: { type: 'integer', minimum: 64, maximum: 8192 },
       thresholdPreview: { type: 'boolean' },
       showMask: { ...index, description: 'Preview this layer mask (zero based).' },

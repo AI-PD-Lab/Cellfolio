@@ -701,6 +701,7 @@ def image_job(body):
             "sequence",
             "volume",
             "draft3d",
+            "orbit",
             "probe",
             "returnPreview",
             "includeRegions",
@@ -845,7 +846,10 @@ def image_job(body):
     presentation = recipe.get("presentation") or {}
     require(isinstance(presentation, dict), "Choose panel grid or 3D settings.")
     configured = presentation.get("view") == "3d"
-    if kind in volume_view.KINDS or panels and configured:
+    if body.get("orbit") is not None:
+        options = body.get("volume", presentation if configured else {})
+        volume_view.orbit(img, options, body["orbit"], kind, output)
+    elif kind in volume_view.KINDS or panels and configured:
         options = body.get("volume", presentation if configured else {})
         require(isinstance(options, dict), "Provide 3D settings.")
         if kind in volume_mesh.FORMATS:

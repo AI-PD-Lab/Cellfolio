@@ -334,6 +334,14 @@ test(
     assert.equal(saved.volume.threshold, presentation.threshold)
     assert.equal(Math.max(...saved.volume.size), 180)
     assert.equal(saved.volume.voxels, saved.tables[0].rows[0][3])
+    const orbit = await call('read_image', {
+      id: view.id,
+      object: view.object,
+      export: 'sheet',
+      orbit: { axis: 'roll', frames: 4, size: 108 },
+    })
+    assert.deepEqual(orbit.sequence.angles, [0, 90, 180, 270])
+    assert.equal(orbit.sequence.size[0], 222)
     const mesh = await call('read_image', { id: view.id, object: view.object, export: 'stl' })
     assert.equal(mesh.surface.voxels, saved.volume.voxels)
     assert.equal(mesh.file.type, 'model/stl')

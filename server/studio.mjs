@@ -396,6 +396,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           export: image.export,
           sequence: image.sequence,
           volume: image.volume,
+          orbit: image.orbit,
           thresholdPreview: bool,
           showMask: image.showMask,
           includeRegions: bool,
@@ -907,6 +908,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         showMask: a.showMask,
         sequence: a.sequence,
         volume: a.volume,
+        orbit: a.orbit,
         export: a.export ?? 'preview',
       })
     }
