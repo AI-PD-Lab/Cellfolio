@@ -1899,3 +1899,59 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+#lab .cx-apps {
+  display: grid;
+  gap: 7px;
+  margin: 15px 0;
+}
+#lab .cx-app {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+}
+#lab .cx-app input[type='radio'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  flex: 0 0 15px;
+  accent-color: var(--purple);
+}
+#lab .cx-app span {
+  flex-shrink: 0;
+}
+#lab .cx-app strong {
+  margin-right: auto;
+  font-size: 13px;
+}
+#lab .cx-app span {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 8px;
+  background: #f0f3f8;
+  color: #4e607d;
+}
+#lab .cx-app:has(:checked) {
+  color: var(--purple);
+  border-color: var(--purple);
+}
+#lab .cx-app:has(:checked) span {
+  background: var(--soft);
+  color: var(--purple);
+}
+#lab .cx-app:has(:disabled) {
+  color: #687083;
+  background: #f7f8fa;
+  cursor: default;
+}
+#lab .cx-receive,
+#cxFolder {
+  margin-top: 14px;
+}

@@ -5,6 +5,8 @@ module.exports = async function audit(win) {
     const resp=await requestProject('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)})
     const read=await requestProject('/'+resp.id)
     if(read.doc.name!==doc.name)throw Error('Project mismatch')
+    const desktopApps=await DesktopExchange.request({action:'info'})
+    if(!desktopApps.apps?.some(item=>item.key==='fiji'))throw Error('Desktop document exchange is unavailable')
     const samples=['b357','cell0','p1UBQ','p4HHB','p4ZQK']
     for(const id of samples){
       const image=new Image()

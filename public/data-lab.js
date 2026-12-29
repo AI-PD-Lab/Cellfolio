@@ -1076,6 +1076,9 @@ async function openDataLab({
     toolbar:
       b('file', 'folder-open', 'Import', 'Import CSV, TSV, Excel or Prism') +
       b('paste', 'clipboard-paste', 'Paste', 'Paste a table') +
+      (DesktopExchange.enabled
+        ? b('prism', 'arrow-right-left', 'Prism', 'Open data in Prism or import a copy')
+        : '') +
       b('example', 'flask-conical', 'Example', 'Try this method on an example') +
       '<span class="lab-divider"></span>' +
       b('undo', 'undo-2', '', 'Undo worksheet edit') +
@@ -2295,11 +2298,13 @@ async function openDataLab({
       ui.message('Table copied.')
       return
     }
-    if (action === 'exportData') {
+    if (action === 'exportData' || action === 'prism') {
       const t =
         (view === 'results' && result?.tables[tableIndex]) ||
         (value?.table && view === 'graph' && value.table)
-      WorkbookUI.save(ui, sheets, source(), result?.tables || [], t)
+      const send = () => WorkbookUI.save(ui, sheets, source(), result?.tables || [], t, action === 'prism')
+      if (action === 'prism') return DesktopExchange.sheet(ui, readData, send)
+      send()
       return
     }
     if (action === 'addAnnotation' || action === 'addCompare') {

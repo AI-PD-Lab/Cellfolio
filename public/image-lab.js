@@ -28,6 +28,14 @@ async function openImageLab({ target = null, files = null } = {}) {
       b('append', 'image-plus', 'Add source', 'Add another image for merging or comparison') +
       b('examples', 'flask-conical', 'Examples', 'Explore synthetic images') +
       b('batch', 'files', 'Batch', 'Apply this recipe to independent images') +
+      (DesktopExchange.enabled
+        ? b(
+            'exchange',
+            'arrow-right-left',
+            'Connect',
+            'Send a copy to Fiji, Lumen or Affinity Photo, or import a copy',
+          )
+        : '') +
       '<span class="lab-divider"></span>' +
       b('undo', 'undo-2', '', 'Undo edit') +
       b('redo', 'redo-2', '', 'Redo edit'),
@@ -1696,6 +1704,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     changed = !!target || !!files
     history.length = future.length = 0
     historyButtons()
+    return true
   }
   async function openFiles(chosen, append = false) {
     if (!chosen.length) return
@@ -2652,6 +2661,18 @@ async function openImageLab({ target = null, files = null } = {}) {
         },
       )
     if (action === 'play' || action === 'panels') return seriesPreview(arg)
+    if (action === 'exchange') {
+      if (busy || trial) throw Error('Apply or cancel the current tool before exchanging images.')
+      return DesktopExchange.images(ui, {
+        label: name(),
+        send: () => ({ sources, recipe }),
+        receive: async ({ name, bytes }, append) => {
+          if (!(await open([{ name, bytes }], { steps: [] }, append)))
+            throw Error(lastMessage || 'Could not open this copy.')
+          changed = true
+        },
+      })
+    }
     if (action === 'batch') return batch()
     if (action === 'downloads') return downloads()
     if (action === 'stepInput') return loadStepInput(trial)

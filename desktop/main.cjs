@@ -17,13 +17,39 @@ const mcp = process.argv.includes('--mcp')
 let win, pending, science
 app.on('before-quit', () => science?.close())
 const link = (args) => args.find((v) => /^cellfolio:\/\/studio\/#figure=\d{13}-[a-f0-9-]{36}$/.test(v))
+const { exchange: nativeExchange, withExchange } = require('./exchange.cjs')
+const desktopTools = () =>
+  nativeExchange({
+    folder: path.join(app.getPath(smoke ? 'userData' : 'home'), 'Cellfolio Exchange'),
+    science,
+    ...(smoke ? { lumenHome: app.getPath('userData') } : {}),
+    reveal: (folder) => shell.openPath(folder),
+  })
 async function rpc() {
   const { createInterface } = require('node:readline')
   const { engine } = await import('../scripts/common.mjs')
   const { diskStore } = await import('../scripts/store.mjs')
   const { service } = await import('../server/api.mjs')
   science = (await import('../scripts/science.mjs')).scienceService()
-  const api = service(engine, diskStore(data), base, science)
+  const local =
+    science &&
+    withExchange(
+      science,
+      desktopTools(),
+      () => api,
+      async (message) => {
+        const { response } = await dialog.showMessageBox({
+          type: 'question',
+          title: 'Cellfolio · Connected assistant',
+          message,
+          buttons: ['Allow', 'Cancel'],
+          defaultId: 1,
+          cancelId: 1,
+        })
+        return response === 0
+      },
+    )
+  const api = service(engine, diskStore(data), base, local)
   for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
     let response
     try {
@@ -44,6 +70,7 @@ async function setup() {
     import('../server/api.mjs'),
   ])
   science = (await import('../scripts/science.mjs')).scienceService()
+  const native = desktopTools()
   const bridge = require('./affinity.cjs')
   const exchange = bridge.affinity(
     path.join(app.getPath(smoke ? 'userData' : 'home'), 'Cellfolio Exchange'),
@@ -58,6 +85,7 @@ async function setup() {
         return new Response('Forbidden', { status: 403 })
       const name = url.pathname === '/' ? '/index.html' : url.pathname
       if (name === '/api/affinity') return exchange(request)
+      if (name === '/api/exchange') return native.handle(request)
       if (name === '/api/live') return require('./live.cjs').live(request)
       if (name === '/api/structure') {
         if (request.headers.get('origin') && request.headers.get('origin') !== base)

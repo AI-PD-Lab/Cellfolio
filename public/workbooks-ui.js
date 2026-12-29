@@ -123,7 +123,7 @@ const WorkbookUI = (() => {
     ['low-high', 'Mean, low & high'],
     ['upper-lower-limits', 'Mean, upper & lower'],
   ]
-  function save(ui, sheets, current, results, active) {
+  function save(ui, sheets, current, results, active, prism = false) {
     const { query: q } = ui
     const el = (key) => bind(key, ui)
     const ranges = [['current', 'Worksheet · ' + current.name]]
@@ -143,9 +143,14 @@ const WorkbookUI = (() => {
       ['tsv', 'Tab-separated values (.tsv)'],
     ]
     ui.overlay(
-      'Export data',
+      prism ? 'Open data in Prism' : 'Export data',
       pick(which, 'Include', active ? 'output' : 'current', ranges) +
-        pick(form, 'File format', 'xlsx', formats) +
+        pick(
+          form,
+          'File format',
+          prism ? 'pzfx' : 'xlsx',
+          prism ? formats.filter((v) => v[0] === 'pzfx') : formats,
+        ) +
         '<div id="wbDesign">' +
         pick('wbType', 'Prism table', 'auto', designs) +
         pick('wbRow', 'Row titles', 'auto', [
@@ -165,7 +170,7 @@ const WorkbookUI = (() => {
         '<div id="wbPlain">' +
         help('Each sheet contains its current values. Column headings are included.') +
         '</div>',
-      'Export',
+      prism ? 'Open copy' : 'Export',
       async (layer) => {
         const format = el(form).value,
           range = el(which).value
@@ -201,6 +206,16 @@ const WorkbookUI = (() => {
             extra.replicates = +el('wbRep').value
           }
         }
+        if (prism) {
+          const res = await DesktopExchange.request(
+            { action: 'send', app: 'prism', format, label: name, tables, workbook: extra },
+            ui.events.signal,
+          )
+          ui.message(
+            'Opened ' + res.name + ' in Prism. Save changes there, then choose Prism › Bring back.',
+          )
+          return
+        }
         const res = await request('workbook', { format, tables, ...extra }, ui.events.signal)
         if (!ui.alive() || !layer.contains(anchor)) return
         binary(res.bytes, res.mimeType, res.format, name)
@@ -209,6 +224,7 @@ const WorkbookUI = (() => {
       'download',
     )
     const anchor = el(form)
+    if (prism) anchor.parentElement.hidden = true
     const update = () => {
       const multi = ['book', 'report'].includes(el(which).value)
       for (const entry of el(form).options) entry.disabled = multi && ['csv', 'tsv'].includes(entry.value)

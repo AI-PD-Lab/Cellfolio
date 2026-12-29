@@ -20,6 +20,7 @@ try {
     'desktop/main.cjs',
     'desktop/assistant.cjs',
     'desktop/structures.cjs',
+    'desktop/exchange.cjs',
     'desktop/live.cjs',
     'desktop/affinity.cjs',
     'desktop/connected.cjs',
