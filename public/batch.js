@@ -17,10 +17,11 @@ const ImageBatch = (() => {
   const base = (i, label) =>
     String(i + 1).padStart(3, '0') + ' ' + safe(label).replace(/\.([a-z0-9]{1,6})$/i, '')
   function measure(recipe) {
-    const { steps = [], overlays, cutout, presentation, ...final } = recipe
+    const { steps = [], overlays, cutout, presentation, layers, ...final } = recipe
     return {
       steps: [...steps, { ...final, op: 'analyze.measure' }],
       ...(overlays != null ? { overlays } : {}),
+      ...(layers ? { layers } : {}),
       ...(cutout ? { cutout } : {}),
       ...(presentation ? { presentation } : {}),
     }

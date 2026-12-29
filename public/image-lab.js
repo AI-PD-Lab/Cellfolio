@@ -192,10 +192,11 @@ async function openImageLab({ target = null, files = null } = {}) {
       next.steps[editing] = clone(trial)
       return next
     }
-    const { steps, overlays, cutout, presentation, ...before } = recipe
+    const { steps, overlays, cutout, presentation, layers, ...before } = recipe
     const next = { steps: [...steps, { ...before, ...clone(trial) }] }
     if (overlays != null) next.overlays = overlays
     if (presentation) next.presentation = presentation
+    if (layers) next.layers = layers
     if (cutout && trial.op !== 'image.crop') next.cutout = cutout
     return next
   }
@@ -849,6 +850,15 @@ async function openImageLab({ target = null, files = null } = {}) {
     ui.acceptEl.querySelector('span').textContent =
       (target ? 'Update ' : 'Add ') + (recipe.presentation ? 'grid' : 'image')
     q('#ilOutputs').innerHTML =
+      (!showOriginal && !trial
+        ? b(
+            'imageLayers',
+            'layers',
+            'Layers' + (recipe.layers?.length ? ' · ' + recipe.layers.length : ''),
+            'Adjust color, retouch, combine images and edit masks',
+            recipe.layers?.length ? 'is-on' : 'border',
+          )
+        : '') +
       (canPlay && !showOriginal && !trial
         ? b(
             'panels',
@@ -1399,6 +1409,8 @@ async function openImageLab({ target = null, files = null } = {}) {
     if (data.gridReset)
       return 'The new image size or plane range no longer fits the grid. Open Panels to rebuild it.'
     const im = active(data)
+    if (data.displayLayers && !data.threshold)
+      return 'Display layers affect rendered images only. Measurements and raw TIFFs use the underlying data.'
     if (data.threshold)
       return (
         'Threshold ' +
@@ -1683,6 +1695,8 @@ async function openImageLab({ target = null, files = null } = {}) {
       const offset = originals.length
       plan = clone(recipe)
       const reindex = (i) => (typeof i === 'number' && i >= offset ? i + incoming.length : i)
+      for (const layer of plan.layers || [])
+        if (layer.kind === 'image') layer.source = reindex(layer.source)
       if ('image' in plan) plan.image = reindex(plan.image)
       for (const step of plan.steps) {
         if ('image' in step) step.image = reindex(step.image)
@@ -2670,6 +2684,23 @@ async function openImageLab({ target = null, files = null } = {}) {
           if (!(await open([{ name, bytes }], { steps: [] }, append)))
             throw Error(lastMessage || 'Could not open this copy.')
           changed = true
+        },
+      })
+    }
+    if (action === 'imageLayers') {
+      if (busy || trial) throw Error('Apply or cancel the current tool before editing display layers.')
+      return photoDialog(ui, {
+        catalog: meta.layers,
+        recipe,
+        result: baseResult,
+        run: runtimeImage,
+        apply: async (layers) => {
+          const ok = await adjust((s) => {
+            if (layers.length) s.layers = layers
+            else delete s.layers
+          }, 'display')
+          if (!ok) throw Error(lastMessage || 'Could not apply the layer edits.')
+          return ok
         },
       })
     }

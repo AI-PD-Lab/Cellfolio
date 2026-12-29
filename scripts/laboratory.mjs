@@ -137,7 +137,48 @@ const sequence = obj({
   zOrigin: { type: 'number' },
   prefix: optionalText('Label prefix'),
 })
+const layerSchema = obj(
+  {
+    kind: { enum: ['adjust', 'paint', 'image', 'fill', 'opacity', 'transform'] },
+    name: { type: 'string', maxLength: 100 },
+    visible: { type: 'boolean' },
+    clip: { type: 'boolean', description: 'Protect existing transparency.' },
+    behind: { type: 'boolean', description: 'Place an image or fill underneath the composite.' },
+    blend: optionalText('Blend mode, default normal. See science_catalog area layers.'),
+    opacity: { type: 'number', minimum: 0, maximum: 1 },
+    effect: optionalText('Adjustment ID from science_catalog area layers.'),
+    params: type('object', 'Adjustment controls.'),
+    mask: type(
+      'object',
+      'A saved area, luminance/color range, painted mask or gradient. See science_catalog area layers.',
+    ),
+    strokes: list(
+      type(
+        'object',
+        'A stroke with points, mode, color, flow, hardness, radius and optional sample or strength.',
+      ),
+      600,
+    ),
+    source: { ...index, description: 'Index of another image for kind image.' },
+    transform: type('object', 'Image geometry in pixels, rotation in degrees.'),
+    position: state.position,
+    gradient: { enum: ['solid', 'linear', 'radial'] },
+    color: optionalText('Hex fill color'),
+    endColor: optionalText('Gradient end color'),
+    cx: { type: 'number' },
+    cy: { type: 'number' },
+    angle: { type: 'number' },
+    span: { type: 'number' },
+  },
+  ['kind'],
+)
+const layers = {
+  ...list(layerSchema, 48),
+  description:
+    'Non-destructive display layers in back-to-front order. Rendered in PNG views and sequences. Measurements and raw TIFF data exclude layers.',
+}
 export const recipe = obj({
+  layers,
   presentation: {
     ...sequence,
     description:
@@ -177,9 +218,9 @@ const def = (name, description, properties, required = []) => ({
 export const laboratoryTools = [
   def(
     'science_catalog',
-    'Search available graph, statistics or image commands. Pass id to get required columns, settings, model equations, limits and defaults.',
+    'Search graph, statistics, image commands and display layers. Use area layers to discover image adjustments, brush, transform and mask settings. Pass id to get required columns, settings, model equations, limits and defaults.',
     {
-      area: { enum: ['analysis', 'images'] },
+      area: { enum: ['analysis', 'images', 'layers'] },
       query: { type: 'string', maxLength: 120 },
       category: optionalText(
         'Exact category from the categories list. Combine with query for a narrower search.',
@@ -304,6 +345,7 @@ export const laboratoryTools = [
       sequence,
       maxSide: { type: 'integer', minimum: 64, maximum: 8192 },
       thresholdPreview: { type: 'boolean' },
+      showMask: { ...index, description: 'Preview this layer mask (zero based).' },
       returnPreview: { type: 'boolean' },
       includeRegions: { type: 'boolean' },
       export: {
@@ -331,7 +373,110 @@ export const laboratoryTools = [
 
 export async function scienceCall(service, name, args) {
   if (name === 'science_catalog') {
-    if (!['analysis', 'images'].includes(args.area)) throw Error('Choose analysis or images.')
+    if (args.area === 'layers') {
+      const cat = (await service.run('image_catalog')).layers
+      if (args.id) {
+        const effect = cat.effects.find((v) => v.id === args.id)
+        if (!effect) throw Error('Choose a layer effect ID from science_catalog.')
+        return {
+          effect,
+          layer: {
+            kind: 'adjust',
+            effect: args.id,
+            params: Object.fromEntries(effect.controls.map((p) => [p.key, p.default])),
+          },
+        }
+      }
+      const { effects, ...settings } = cat
+      const matches = ScienceData.findTools(
+        args.category ? effects.filter((v) => v.section === args.category) : effects,
+        args.query || '',
+      )
+      const { offset = 0, limit = 40 } = args
+      if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
+        throw Error('Check offset and limit.')
+      return {
+        ...settings,
+        total: matches.length,
+        available: effects.length,
+        next: offset + limit < matches.length ? offset + limit : null,
+        categories: [...new Set(effects.map((e) => e.section))].map((name) => ({
+          name,
+          count: effects.filter((v) => v.section === name).length,
+        })),
+        commands: matches
+          .slice(offset, offset + limit)
+          .map(({ id, name, section }) => ({ id, name, category: section })),
+        layer: layerSchema,
+        usage:
+          'Set recipe.layers on a new image. On edit_image or read_image, layers replaces just the display layers. An opacity layer removes coverage under its mask. clip protects existing alpha.',
+        mask: {
+          kind: [
+            'all',
+            'empty',
+            'selection',
+            'region',
+            'saved',
+            'luminance',
+            'color',
+            'alpha',
+            'linear',
+            'radial',
+          ],
+          settings:
+            'region: ROI, index: saved region number from 0, low/high: brightness 0–255, color: #rrggbb, tolerance/soft: 0–100, invert: boolean, expand: ±120 px, feather: 0–250 px. Gradients use cx, cy and span in percent, angle in degrees. Optional strokes use reveal or hide.',
+        },
+        stroke: {
+          mode: 'paint',
+          points: [
+            [20, 10],
+            [45, 60],
+          ],
+          color: '#3733AA',
+          radius: 8,
+          hardness: 0.9,
+          flow: 1,
+          strength: 0.6,
+          sample: [30, 20],
+        },
+        transform: {
+          x: 10,
+          y: 15,
+          width: 300,
+          height: 200,
+          angle: 18,
+          skew: 0,
+          flipX: false,
+          flipY: false,
+          interpolation: 'Cubic / Linear / Nearest',
+          fit: 'actual / contain / cover / stretch when width and height are omitted',
+        },
+        examples: [
+          {
+            kind: 'adjust',
+            effect: 'levels',
+            params: { low: 20, high: 230 },
+            mask: { kind: 'saved', index: 0, feather: 4 },
+          },
+          { kind: 'image', source: 1, transform: { fit: 'contain' }, blend: 'screen' },
+          {
+            kind: 'paint',
+            strokes: [
+              {
+                mode: 'clone',
+                radius: 12,
+                points: [
+                  [60, 70],
+                  [80, 90],
+                ],
+                sample: [30, 20],
+              },
+            ],
+          },
+        ],
+      }
+    }
+    if (!['analysis', 'images'].includes(args.area)) throw Error('Choose analysis, images or layers.')
     const images = args.area === 'images',
       catalog = await service.run(images ? 'image_catalog' : 'catalog')
     const all = images ? catalog.commands : catalog.methods

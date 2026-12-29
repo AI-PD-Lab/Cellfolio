@@ -110,6 +110,8 @@ def runtime():
 
 
 def image_catalog():
+    import photo
+
     version, ops, luts = runtime()
     commands = []
     for op in ops.values():
@@ -138,6 +140,7 @@ def image_catalog():
     return clean(
         dict(
             version=version,
+            layers=photo.catalog(),
             commands=commands,
             luts=luts,
             formats=FORMATS,
@@ -458,8 +461,6 @@ def draw(img, session, settings, notes):
         )
     else:
         rgb = render_rgb(img)
-    if img.overlay and settings.get("overlays", True):
-        rgb = burn_overlay(rgb, img.overlay, img, d.t, d.z, session.settings)
     result = Image.fromarray(np.ascontiguousarray(rgb))
     alpha = getattr(img, "_cf_alpha", None)
     if alpha is not None and alpha.shape == (img.height, img.width):
@@ -473,6 +474,22 @@ def draw(img, session, settings, notes):
         result.putalpha(
             Image.fromarray(np.where(mask, alpha if alpha is not None else 255, 0).astype(np.uint8))
         )
+    if settings.get("layers") or settings.get("_show_mask") is not None:
+        import photo
+
+        result = photo.render(
+            result, img, session, settings.get("layers", []), settings.get("_roi"), settings.get("_show_mask")
+        )
+        if settings.get("_show_mask") is not None:
+            return result
+    if img.overlay and settings.get("overlays", True):
+        rgb = burn_overlay(
+            np.asarray(result.convert("RGB")).copy(), img.overlay, img, d.t, d.z, session.settings
+        )
+        rendered = Image.fromarray(np.ascontiguousarray(rgb))
+        if "A" in result.getbands():
+            rendered.putalpha(result.getchannel("A"))
+        result = rendered
     return result
 
 
@@ -671,6 +688,7 @@ def image_job(body):
             "maxSide",
             "export",
             "thresholdPreview",
+            "showMask",
             "sequence",
             "probe",
             "returnPreview",
@@ -702,12 +720,17 @@ def image_job(body):
             "regionIndex",
             "cutout",
             "presentation",
+            "layers",
             "overlays",
         },
     )
     steps = recipe.get("steps", [])
     require(isinstance(steps, list) and len(steps) <= 80, "Use up to 80 steps per recipe.")
     require(len(json.dumps(recipe)) <= 4_000_000, "Keep recipe controls under 4 MB.")
+    if "layers" in recipe:
+        require(
+            isinstance(recipe["layers"], list) and len(recipe["layers"]) <= 48, "Use up to 48 image layers."
+        )
     if recipe.get("cutout"):
         choice(recipe["cutout"], ["inside", "outside"], "cutout")
     session = Session()
@@ -719,6 +742,11 @@ def image_job(body):
         "plots": [],
         "notes": [],
     }
+    if recipe.get("layers"):
+        output["displayLayers"] = len(recipe["layers"])
+        output["notes"].append(
+            "Image layers affect the displayed image and rendered exports only. Pixel values, measurements and TIFF data exclude these edits."
+        )
     for i, source in enumerate(sources):
         img, meta = decode(source, output["notes"])
         session.add_image(img, activate=i == 0)
@@ -793,8 +821,9 @@ def image_job(body):
         )
     elif body.get("returnPreview", True) or kind == "png":
         limit = integer(body.get("maxSide", 1400), "preview resolution", 64, 8192) if kind != "png" else None
-        image = draw(img, session, {**recipe, "_roi": active_roi}, output["notes"])
-        if output["threshold"] and body.get("thresholdPreview") and kind == "preview":
+        mask = body.get("showMask") if kind == "preview" else None
+        image = draw(img, session, {**recipe, "_roi": active_roi, "_show_mask": mask}, output["notes"])
+        if mask is None and output["threshold"] and body.get("thresholdPreview") and kind == "preview":
             threshold = output["threshold"]
             plane = img.current_plane()
             mask = (plane >= threshold["lower"]) & (plane <= threshold["upper"])

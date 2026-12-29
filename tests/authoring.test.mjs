@@ -486,3 +486,45 @@ test(
     assert.equal(none.tables.length, 0)
   },
 )
+
+test(
+  'Layer recipes through MCP keep measurements separate from rendered color',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const api = memory(sci)
+    const call = (name, args) => api.execute(name, args)
+    const find = await call('science_catalog', { area: 'layers', query: 'curves' })
+    assert.equal(find.commands[0].id, 'curves')
+    const curve = await call('science_catalog', { area: 'layers', id: 'curves' })
+    assert.deepEqual(curve.layer.params.knots[0], [0, 0])
+    const src = await call('edit_image', { sources: [{ sample: 'spots' }], recipe: { steps: [] } })
+    const args = { id: src.id, object: src.object }
+    const a = await call('read_image', { ...args, probe: [[6, 5]] })
+    const layers = [
+      curve.layer,
+      { kind: 'fill', gradient: 'linear', color: '#A21331', mask: { kind: 'linear', angle: 90 } },
+    ]
+    const modified = await call('edit_image', { ...args, layers })
+    const b = await call('read_image', { ...args, id: modified.id, probe: [[6, 5]] })
+    assert.deepEqual(a.pixels, b.pixels)
+    assert.notEqual(a.preview, b.preview)
+    assert.equal(b.displayLayers, 2)
+    const c = await call('read_image', {
+      ...args,
+      id: modified.id,
+      append: [{ op: 'analyze.measure' }],
+      showMask: 1,
+    })
+    assert.equal(c.tables[0].rows.length, 1)
+    assert.equal(c.displayLayers, 2)
+    assert.notEqual(b.preview, c.preview)
+    const d = await call('batch_images', {
+      jobs: [{ sources: [{ sample: 'spots' }] }],
+      recipe: { layers },
+      measure: true,
+    })
+    assert.equal(d.completed, 1)
+  },
+)

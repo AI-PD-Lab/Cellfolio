@@ -291,6 +291,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           sources: image.sources,
           recipe: image.recipe,
           append: image.recipe.properties.steps,
+          layers: image.recipe.properties.layers,
           box,
           copy: bool,
           keepSource: bool,
@@ -316,11 +317,13 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           object: layerId,
           recipe: image.recipe,
           append: image.recipe.properties.steps,
+          layers: image.recipe.properties.layers,
           probe: image.probe,
           maxSide: image.maxSide,
           export: image.export,
           sequence: image.sequence,
           thresholdPreview: bool,
+          showMask: image.showMask,
           includeRegions: bool,
           returnPreview: bool,
         },
@@ -715,8 +718,9 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     check(sources?.length, 'Supply a placed image or at least one source.')
     const recipe = structuredClone(a.recipe ?? (!a.sources ? previous?.recipe : undefined) ?? { steps: [] })
     recipe.steps ||= []
+    if (a.layers) recipe.layers = a.layers
     if (a.append?.length) {
-      const { steps, overlays, cutout, presentation, ...before } = recipe
+      const { steps, overlays, cutout, presentation, layers, ...before } = recipe
       const [first, ...rest] = a.append
       for (const k of Object.keys(before)) delete recipe[k]
       recipe.steps = steps.concat([{ ...before, ...first }], rest)
@@ -765,6 +769,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         includeRegions,
         returnPreview,
         thresholdPreview,
+        showMask: a.showMask,
         sequence: a.sequence,
         export: a.export ?? 'preview',
       })
