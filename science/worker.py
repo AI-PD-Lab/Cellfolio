@@ -100,6 +100,10 @@ def calculate(data):
         if op == "image_catalog":
             return images.image_catalog()
         return images.image_job(params)
+    if op == "workbook":
+        from workbooks import write_workbook
+
+        return write_workbook(params)
     if op in ("catalog", "sample", "analyze", "import"):
         import catalog
 

@@ -8,7 +8,16 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const actions = new Set(['ping', 'catalog', 'sample', 'analyze', 'import', 'image_catalog', 'image'])
+const actions = new Set([
+  'ping',
+  'catalog',
+  'sample',
+  'analyze',
+  'import',
+  'workbook',
+  'image_catalog',
+  'image',
+])
 export const scienceLimit = 100 * 1024 * 1024
 
 function launchSpec() {

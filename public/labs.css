@@ -1497,3 +1497,44 @@
     display: flex;
   }
 }
+
+#lab .wb-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 620;
+}
+#lab .wb-choices {
+  max-height: min(230px, 32vh);
+  margin: 10px 0 16px;
+  border: 1px solid var(--line, #dfe2eb);
+  border-radius: 9px;
+  overflow-y: auto;
+}
+#lab .wb-choices .lab-check {
+  display: flex;
+  padding: 9px 10px;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  cursor: pointer;
+}
+#lab .wb-choices label:has(input:checked) {
+  background: #f2efff;
+  color: #4936b3;
+}
+#lab .wb-choices .lab-check + .lab-check {
+  border-top: 1px solid #eceef5;
+}
+#lab .wb-choices .lab-check span {
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#lab .wb-choices .lab-check small {
+  display: block;
+  font-size: 11px;
+  font-weight: 470;
+  margin-top: 3px;
+  color: #6a6f87;
+}

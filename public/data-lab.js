@@ -927,6 +927,7 @@ async function openDataLab({
   view = 'split',
   method,
   table: initial,
+  file: initialFile,
   origin = '',
   sheetId = null,
   pairImage = null,
@@ -944,7 +945,6 @@ async function openDataLab({
     unfold,
     request,
     catalog,
-    csv,
   } = LabUI
   const chart = target?.chart,
     link = chart?.link
@@ -953,7 +953,7 @@ async function openDataLab({
     icon: 'chart-spline',
     cls: 'dl',
     toolbar:
-      b('file', 'folder-open', 'Import', 'Import CSV, TSV or Excel') +
+      b('file', 'folder-open', 'Import', 'Import CSV, TSV, Excel or Prism') +
       b('paste', 'clipboard-paste', 'Paste', 'Paste a table') +
       b('example', 'flask-conical', 'Example', 'Try this method on an example') +
       '<span class="lab-divider"></span>' +
@@ -973,10 +973,16 @@ async function openDataLab({
       (pairImage
         ? '<label class="lab-check il-embed"><input type="checkbox" data-bind="pairImage" checked>Pair with image</label>'
         : '') +
-      b('exportData', 'download', 'CSV', 'Export the worksheet or selected result as CSV') +
+      b(
+        'exportData',
+        'download',
+        'Export data',
+        'Export worksheets and results as Excel, Prism, CSV or TSV',
+      ) +
       b('saveOnly', 'save', 'Save data', 'Save worksheets without adding another object', 'border'),
     accept: target ? 'Update graph' : 'Add graph',
-    extras: '<input id="dlFile" type="file" accept=".csv,.tsv,.txt,.xlsx" hidden>',
+    extras:
+      '<input id="dlFile" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls,.pzfx,.prism,.prismt" hidden>',
   })
   const { query: q, all } = ui
   let sheets = clone(doc.sheets || []),
@@ -1092,9 +1098,16 @@ async function openDataLab({
     schedule()
   }
   function newName(name) {
-    let label = name || 'Worksheet',
+    name =
+      String(name || 'Worksheet')
+        .trim()
+        .slice(0, 120) || 'Worksheet'
+    let label = name,
       n = 1
-    while (sheets.some((t) => t.name === label)) label = name + ' ' + ++n
+    while (sheets.some((t) => t.name === label)) {
+      const suffix = ' ' + ++n
+      label = name.slice(0, 120 - suffix.length) + suffix
+    }
     return label
   }
   function useSheet(t, { example = false, add = true, edit = true } = {}) {
@@ -1675,33 +1688,23 @@ async function openDataLab({
   }
   async function readData(file) {
     if (!file) return
-    if (file.size > 35 * 1024 * 1024)
-      throw Error('Use an Excel file under 35 MiB, or export the sheet as CSV.')
+    if (file.size > 36 * 1024 * 1024) throw Error('Choose a workbook up to 36 MiB.')
     const name = file.name.replace(/\.[^.]+$/, '')
     ui.message('Reading ' + file.name + '…', false, true)
-    if (/\.xlsx$/i.test(file.name)) {
-      const bytes = await LabUI.fileBytes(file)
-      const get = (sheet) => request('import', { format: 'xlsx', bytes, sheet }, ui.events.signal)
-      const initial = await get(0)
-      if (!ui.alive()) return
-      if (initial.sheets.length > 1) {
-        ui.message('Choose a sheet.')
-        ui.overlay(
-          'Import workbook',
-          f('xlsx', 'Worksheet', 0, 'select', { choices: initial.sheets.map((v, i) => [i, v]) }) +
-            help('The first row contains the column headings. Formula cells use their saved values.'),
-          'Import',
-          async (layer) => {
-            const index = +layer.querySelector('select').value
-            const t = index ? (await get(index)).table : initial.table
-            if (ui.alive())
-              useSheet(Worksheets.asSheet(t, initial.sheets[index], id(), { origin: file.name }))
-          },
-          'folder-open',
-        )
-        return
-      }
-      useSheet(Worksheets.asSheet(initial.table, name, id(), { origin: file.name }))
+    if (WorkbookUI.formats.test(file.name)) {
+      return WorkbookUI.open(ui, file, (items) => {
+        const remaining = sheets.filter((t) => !(t.id === currentId && scratch.has(t.id)))
+        ScienceData.sheets([...remaining, ...items])
+        loadId++
+        useSheet(items[0])
+        for (const extra of items.slice(1)) {
+          extra.name = newName(extra.name)
+          sheets.push(extra)
+        }
+        if (view === 'results') view = 'split'
+        drawSheetBar()
+        drawViews()
+      })
     } else {
       const text = await file.text()
       const grid = Worksheets.parse(text, /\.tsv$/i.test(file.name) ? '\t' : null)
@@ -2044,9 +2047,8 @@ async function openDataLab({
     if (action === 'exportData') {
       const t =
         (view === 'results' && result?.tables[tableIndex]) ||
-        (value?.table && view === 'graph' && value.table) ||
-        source()
-      csv(t)
+        (value?.table && view === 'graph' && value.table)
+      WorkbookUI.save(ui, sheets, source(), result?.tables || [], t)
       return
     }
     if (action === 'addAnnotation' || action === 'addCompare') {
@@ -2103,6 +2105,7 @@ async function openDataLab({
     else if (source()) useSheet(source(), { add: false, edit: false })
     else await example()
     if (valid() && view === 'graph') drawViews()
+    if (valid() && initialFile) await ui.event(readData, initialFile)
   } catch (error) {
     if (!ui.alive()) return
     if (chart) {

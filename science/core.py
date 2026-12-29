@@ -6,7 +6,6 @@ import math
 import csv
 import io
 import warnings
-import base64
 
 import numpy as np
 from scipy import stats
@@ -85,52 +84,29 @@ def rows_to_table(headers, rows):
 
 def import_table(payload):
     kind = payload.get("format", "csv")
-    if kind == "xlsx":
-        import zipfile
-        import openpyxl
-        import defusedxml.ElementTree  # noqa: F401
+    if kind in {"xlsx", "xls", "pzfx", "prism", "prismt"}:
+        from workbooks import read_workbook
 
-        stream = io.BytesIO(base64.b64decode(payload["bytes"], validate=True))
-        with zipfile.ZipFile(stream) as z:
-            require(
-                len(z.infolist()) <= 4096 and sum(f.file_size for f in z.infolist()) <= 120_000_000,
-                "Workbook too large. Export a smaller sheet as CSV.",
-            )
-        stream.seek(0)
-        wb = openpyxl.load_workbook(stream, read_only=True, data_only=True, keep_links=False)
+        return read_workbook(payload)
+    require(kind in {"csv", "tsv", "semicolon", "auto"}, "Choose CSV, TSV, Excel or Prism data.")
+    text = payload.get("text", "")
+    require(
+        isinstance(text, str) and 0 < len(text) <= 20000000,
+        "Choose a nonempty delimited table under 20 MB.",
+    )
+    sheets = []
+    sep = {"csv": ",", "tsv": "\t", "semicolon": ";"}.get(kind)
+    if not sep:
         try:
-            sheets = wb.sheetnames
-            sheet = wb[sheets[integer(payload.get("sheet", 0), "Sheet", 0, len(sheets) - 1)]]
-            require(
-                (sheet.max_row or 1) * (sheet.max_column or 1) <= MAX_CELLS + MAX_COLS
-                and (sheet.max_column or 1) <= MAX_COLS,
-                "Sheet exceeds the cell limit.",
-            )
-            grid = []
-            for row in sheet.iter_rows(values_only=True):
-                require(len(grid) <= MAX_ROWS and len(row) <= MAX_COLS, "Choose a smaller sheet.")
-                grid.append([v if type(v) in (float, int, str) or v is None else str(v) for v in row])
-        finally:
-            wb.close()
-    else:
-        text = payload.get("text", "")
-        require(
-            isinstance(text, str) and 0 < len(text) <= 20000000,
-            "Choose a nonempty delimited table under 20 MB.",
-        )
-        sheets = []
-        sep = {"csv": ",", "tsv": "\t", "semicolon": ";"}.get(kind)
-        if not sep:
-            try:
-                sep = csv.Sniffer().sniff(text[:4096], delimiters=",\t;").delimiter
-            except csv.Error:
-                sep = ","
-        grid = []
-        for row in csv.reader(io.StringIO(text.lstrip("\ufeff")), delimiter=sep, strict=True):
-            if not row:
-                continue
-            require(len(grid) <= MAX_ROWS and len(row) <= MAX_COLS, "Choose a smaller table.")
-            grid.append(row)
+            sep = csv.Sniffer().sniff(text[:4096], delimiters=",\t;").delimiter
+        except csv.Error:
+            sep = ","
+    grid = []
+    for row in csv.reader(io.StringIO(text.lstrip("\ufeff")), delimiter=sep, strict=True):
+        if not row:
+            continue
+        require(len(grid) <= MAX_ROWS and len(row) <= MAX_COLS, "Choose a smaller table.")
+        grid.append(row)
     require(len(grid) > 1, "Include headings and at least one data row.")
     grid = grid[next((i for i, row in enumerate(grid) if any(not missing(v) for v in row)), len(grid)) :]
     while grid and all(missing(v) for v in grid[-1]):

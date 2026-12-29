@@ -328,3 +328,79 @@ test(
     assert.match(png.preview, /^data:image\/png;base64,iVBOR/)
   },
 )
+
+test(
+  'The local MCP can exchange complete workbooks with revisioned figures',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const api = memory(sci)
+    const tables = [
+      {
+        name: 'Signal',
+        headers: ['ID', 'Strength'],
+        rows: [
+          ['003', 1.2],
+          ['025', 5.1],
+        ],
+      },
+      {
+        name: 'Time',
+        headers: ['X', 'Y'],
+        rows: [
+          [1, 2],
+          [2, 4.2],
+          [3, 5.9],
+          [4, 8.3],
+          [5, 10.1],
+        ],
+        prismType: 'xy',
+      },
+    ]
+    const written = (
+      await api.rpc({
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'write_workbook', arguments: { format: 'pzfx', tables } },
+      })
+    ).result.content
+    assert.ok(written[1]?.resource?.blob, written[0].text.slice(0, 200))
+    assert.ok(!JSON.parse(written[0].text).bytes)
+    const file = { format: 'pzfx', bytes: written[1].resource.blob, all: true }
+    const index = await api.execute('read_worksheet', { ...file, listOnly: true })
+    assert.deepEqual(index.sheets, ['Signal', 'Time'])
+    assert.deepEqual(
+      index.details.map((t) => t.kind),
+      ['OneWay', 'XY'],
+    )
+    const project = await api.execute('edit_worksheet', { action: 'import', file })
+    assert.equal(project.imported.length, 2)
+    const id = project.id
+    assert.deepEqual((await api.read(id)).doc.sheets[0].rows, tables[0].rows)
+    const output = await api.execute('export_figure', { id, format: 'xlsx' })
+    assert.deepEqual(output.sheets, index.sheets)
+    const again = await api.execute('read_worksheet', {
+      format: 'xlsx',
+      bytes: output.resource.blob,
+      all: true,
+    })
+    assert.deepEqual(again.tables[1].rows, tables[1].rows)
+    const only = await api.execute('export_figure', {
+      id,
+      format: 'pzfx',
+      sheet: project.imported[1].sheet,
+      workbook: { prismType: 'xy' },
+    })
+    assert.deepEqual(only.sheets, ['Time'])
+    const results = await api.execute('analyze_figure', {
+      id,
+      method: 'linear',
+      sheet: project.imported[1].sheet,
+    })
+    assert.ok(results.outputs.length >= 1)
+    await assert.rejects(
+      api.execute('edit_worksheet', { action: 'import', id, file: { ...file, listOnly: true } }),
+    )
+  },
+)

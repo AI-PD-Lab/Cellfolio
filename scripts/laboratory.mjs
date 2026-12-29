@@ -18,6 +18,23 @@ export const worksheet = obj(
   },
   ['headers', 'rows'],
 )
+const prismLayout = {
+  prismType: {
+    enum: ['auto', 'columns', 'xy', 'grouped', 'survival', 'contingency', 'nested', 'parts', 'variables'],
+    description: 'Choose the Prism data table design. XY and survival use the first numeric column for X.',
+  },
+  replicates: {
+    type: 'integer',
+    minimum: 1,
+    maximum: 256,
+    description: 'Consecutive measurement columns per data set in grouped, XY or nested tables.',
+  },
+  yFormat: {
+    enum: ['replicates', 'SD', 'SE', 'CV', 'SDN', 'SEN', 'CVN', 'low-high', 'upper-lower-limits'],
+    description: 'Optional grouped or XY summary design. Select SDN for adjacent mean, SD and N columns.',
+  },
+  rowTitles: { type: 'boolean', description: 'Use the first column as row titles, before X if present.' },
+}
 export const sourceImage = obj({
   name: optionalText('Filename including suffix for uploaded bytes. Never a path.'),
   bytes: optionalText('Base64 image bytes, not a URL. Up to 64 MiB combined.'),
@@ -139,14 +156,41 @@ export const laboratoryTools = [
   ),
   def(
     'read_worksheet',
-    'Parse pasted CSV, TSV or base64 Excel data into a worksheet. Header row is required. Cached spreadsheet values only.',
+    'Read pasted text or Excel and Prism workbook data. Use listOnly for a sheet inventory, sheet for one table, all or indices for several. Excluded XML cells are blank by default. Check modern Prism exclusions. No macros or graphs run.',
     {
-      format: { enum: ['csv', 'tsv', 'semicolon', 'auto', 'xlsx'] },
+      format: { enum: ['csv', 'tsv', 'semicolon', 'auto', 'xlsx', 'xls', 'pzfx', 'prism', 'prismt'] },
       sheet: index,
+      indices: list(index, 120),
+      all: { type: 'boolean' },
+      listOnly: { type: 'boolean' },
+      includeExcluded: { type: 'boolean' },
+      includeResults: { type: 'boolean' },
+      skipEmpty: { type: 'boolean' },
+      layout: {
+        enum: ['wide', 'long'],
+        description:
+          'Long Prism layout gives a row per nonempty measurement with replicate and source row.',
+      },
       text: { type: 'string' },
       bytes: optionalText('Base64 workbook bytes.'),
     },
     ['format'],
+  ),
+  def(
+    'write_workbook',
+    'Return Excel XLSX or Prism PZFX data tables as an embedded resource. Prism layouts can be set for each table. Result values are exported as data.',
+    {
+      format: { enum: ['xlsx', 'pzfx'] },
+      tables: list(
+        obj(
+          { name: optionalText('Worksheet title'), ...worksheet.properties, ...prismLayout },
+          worksheet.required,
+        ),
+        120,
+      ),
+      ...prismLayout,
+    },
+    ['tables', 'format'],
   ),
   def(
     'analyze_data',
@@ -239,6 +283,7 @@ export async function scienceCall(service, name, args) {
     }
   }
   if (name === 'analysis_example') return service.run('sample', args)
+  if (name === 'write_workbook') return service.run('workbook', args)
   if (name === 'read_worksheet') return service.run('import', args)
   if (name === 'analyze_data') {
     const { includePlots = true, ...input } = args

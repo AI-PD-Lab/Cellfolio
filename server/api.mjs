@@ -462,6 +462,14 @@ export function service(engine, store, origin, science = null) {
         content.push({ type: 'image', mimeType: 'image/png', data: data.preview.split(',')[1] })
         delete data.preview
       }
+      if (params.name === 'write_workbook' && data.bytes) {
+        data.uri = 'cellfolio://export/worksheets.' + data.format
+        content.push({
+          type: 'resource',
+          resource: { uri: data.uri, mimeType: data.mimeType, blob: data.bytes },
+        })
+        delete data.bytes
+      }
       if (params.name === 'export_figure' && data.resource) {
         content.push({ type: 'resource', resource: data.resource })
         data.uri = data.resource.uri

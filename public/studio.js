@@ -1025,6 +1025,7 @@ stage.ondrop = (e) => {
   e.preventDefault()
   let k = e.dataTransfer.getData('text/cellfolio')
   if (byId[k]) addIcon(k, ...pos(e))
+  else if (WorkbookUI.dataFile(e.dataTransfer.files[0])) openDataLab({file:e.dataTransfer.files[0],view:'data'})
   else if (e.dataTransfer.files.length) upload(e.dataTransfer.files)
 }
 stage.onwheel = (e) => {
@@ -1156,6 +1157,7 @@ $('#open').onchange = async (e) => {
   try {
     const file = e.target.files[0]
     if (!file) return
+    if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})
     if (/\.svg$/i.test(file.name)) return await importSVGFile(file)
     if (/\.af(design|photo|pub)?$/i.test(file.name)) return affinityDialog(doc, file)
     const d = engine.validate(JSON.parse(await file.text()))

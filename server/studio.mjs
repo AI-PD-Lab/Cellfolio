@@ -61,6 +61,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
   const board = text('Artboard ID from inspect_figure. Omit for the active artboard.')
   const base = { id, name, width: number, height: number, board }
   const available = ['project', 'svg', 'credits', 'csv', 'image', 'recipe', 'chart_svg']
+  if (science) available.push('xlsx', 'pzfx')
   if (engine.graphics?.png) available.push('png')
   if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
@@ -139,7 +140,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     ),
     make(
       'export_figure',
-      'Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance.',
+      'For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance.',
       {
         id,
         board,
@@ -155,6 +156,18 @@ export function studioService({ engine, science, save, read, manage, summary, ob
             }
           : {}),
         format: oneOf(...available),
+        ...(science
+          ? {
+              sheets: array(sheet, 120),
+              workbook: record(
+                Object.fromEntries(
+                  Object.entries(precise('write_workbook')).filter(
+                    ([k]) => !['tables', 'format'].includes(k),
+                  ),
+                ),
+              ),
+            }
+          : {}),
         object: layerId,
         sheet,
         width: index,
@@ -183,11 +196,22 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     tools.push(
       make(
         'edit_worksheet',
-        'Create or update a worksheet, paste a block, rename, duplicate, detach, delete unused data or refresh linked values. Returns a new project revision after all dependent analyses succeed.',
+        'Import text or workbook data using file with action import. Create or update a worksheet, paste a block, rename, duplicate, detach, delete unused data or refresh linked values. Returns a new project revision after all dependent analyses succeed.',
         {
           ...base,
           sheet,
-          action: oneOf('create', 'replace', 'paste', 'rename', 'duplicate', 'unlink', 'delete', 'refresh'),
+          file: record(precise('read_worksheet'), ['format']),
+          action: oneOf(
+            'create',
+            'import',
+            'replace',
+            'paste',
+            'rename',
+            'duplicate',
+            'unlink',
+            'delete',
+            'refresh',
+          ),
           title: text('Worksheet name.'),
           table: settings.table,
           at: record({ row: index, column: index }),
@@ -508,6 +532,21 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       action = a.action
     d.sheets ||= []
     let sheet = a.sheet ? lookup(d, a.sheet) : null
+    if (action === 'import') {
+      check(
+        !a.sheet && a.file && !a.file.listOnly,
+        'Supply a file and omit sheet and listOnly. Use read_worksheet to list tables first.',
+      )
+      const result = await science.run('import', a.file)
+      const additions = result.tables || [{ ...result.table, name: result.sheets?.[a.file.sheet || 0] }]
+      const imported = additions.map((item) => ({
+        sheet: newSheet(d, item, additions.length === 1 ? a.title || item.name : item.name, {
+          origin: a.file.format.toUpperCase() + ' import',
+        }).id,
+        notes: item.notes || [],
+      }))
+      return finish(d, a, { sheet: imported[0].sheet, imported, notes: result.notes || [] })
+    }
     if (action === 'create') {
       check(!sheet, 'Omit sheet to create a new worksheet.')
       sheet = newSheet(d, a.table, a.title)
@@ -828,6 +867,19 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         resource: { uri, mimeType, ...(binary ? { blob: body } : { text: body }) },
       }
     }
+    if (['xlsx', 'pzfx'].includes(type)) {
+      check(!(a.sheet && a.sheets), 'Choose a sheet or a list of sheets.')
+      const sheets = a.sheet
+        ? [lookup(project, a.sheet)]
+        : a.sheets
+          ? a.sheets.map((k) => lookup(project, k))
+          : project.sheets || []
+      check(sheets.length, 'Select a worksheet to export.')
+      const tables = sheets.map((s) => ({ name: s.name, ...W.contents(s) }))
+      const out = await science.run('workbook', { ...a.workbook, format: type, tables })
+      return { ...file(type, out.mimeType, out.bytes, true), sheets: out.sheets, notes: out.notes }
+    }
+    check(!a.workbook && !a.sheets, 'Choose Excel XLSX or Prism PZFX to export a workbook.')
     const graphics = engine.graphics()
     if (collection) {
       const worker = engine.press()
