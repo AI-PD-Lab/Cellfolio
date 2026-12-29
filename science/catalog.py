@@ -137,6 +137,8 @@ CONTROLS = {
     "initial": vector("Initial values"),
     "lower": vector("Lower bounds"),
     "fixed": vector("Fixed values"),
+    "fitShare": check("Share selected parameters"),
+    "fitSD": check("Use a column of measurement SD"),
     "shared": dict(label="Share across curves", type="parameters", default="all"),
     "curveCompare": check("Compare with separate fits", True),
     "formula": dict(label="Equation for y", type="formula", default="c + A*exp(-k*x)"),
@@ -289,6 +291,8 @@ ALIASES = {
     "gee": "clustered correlated regression repeated measures generalized estimating equations",
     "formula_fit": "user defined equation formula custom regression",
     "global_fit": "shared nonlinear fit across data sets",
+    "fit_groups": "grouped nonlinear fit multiple variables long form global fit share parameters factors",
+    "formula_groups": "custom equation multiple factors long format fit groups nonlinear shared regression",
     "constrained": "bounds starting values fixed estimates",
     "curve_compare": "AICc extra sum of squares models",
     "fit_standard": "unknown interpolate calibration curve",
@@ -428,6 +432,19 @@ def sample(name):
     if design == "curve":
         h = ["Time", "Response"]
         rows = [[i, 2 + 8 * np.exp(-0.4 * i) + rng.normal(0, 0.15)] for i in range(13)]
+    if design == "fit_groups":
+        h = ["Time", "Response", "Series", "Condition"]
+        rows = [
+            [
+                t,
+                2 + (8 + 2 * j) * np.exp(-(0.32 + 0.26 * k) * t) + rng.normal(0, 0.1),
+                "Series " + chr(65 + j),
+                "Control" if k == 0 else "Test",
+            ]
+            for j in range(2)
+            for k in range(2)
+            for t in np.linspace(0, 12, 16)
+        ]
     if design == "global_fit":
         h = ["Time", "Control", "Treatment"]
         rows = [

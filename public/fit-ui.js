@@ -2,8 +2,8 @@
 // expressions list each coefficient once, at its first appearance.
 const CurveUI = (() => {
   const fields = ['initial', 'lower', 'upper', 'fixed', 'shared', 'parameters']
-  function keys(m) {
-    return fields.filter((k) => m.controls.includes(k))
+  function keys(m, options) {
+    return fields.filter((k) => m.controls.includes(k) && (k !== 'shared' || options.fitShare !== false))
   }
   function names(options, meta) {
     if (options.equation)
@@ -24,7 +24,8 @@ const CurveUI = (() => {
           .split(',')
           .map((v) => v.trim())
   function control(m, options, meta, k) {
-    const cols = keys(m)
+    const cols = keys(m, options)
+    if (k === 'shared' && options.fitShare === false) return ''
     if (!cols.includes(k)) return null
     if (k !== m.controls.find((k) => cols.includes(k))) return ''
     const labels = names(options, meta)
@@ -51,7 +52,7 @@ const CurveUI = (() => {
   }
   function edit(ui, m, options, meta, change) {
     const labels = names(options, meta)
-    const keysHere = keys(m)
+    const keysHere = keys(m, options)
     const heads = {
       initial: 'Initial',
       lower: 'Lower',

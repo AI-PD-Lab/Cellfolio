@@ -22,6 +22,31 @@ def tables(r):
 
 
 class Curves(unittest.TestCase):
+    def test_long_form_shared_and_weighted(self):
+        rows = [
+            [x, 1 + i + 1.6 * x + 0.09 * np.cos(x), f"Series {i}", f"Condition {k}"]
+            for i in [0, 1]
+            for k in [0, 1]
+            for x in range(10)
+        ]
+        for row in rows:
+            row[1] = float(row[1] + (2 if row[3] == "Condition 1" else 0))
+        out = tables(run("fit_groups", rows, equation="line", fitShare=True, shared=["Slope"]))
+        self.assertEqual(len(out["Group definitions"]), 4)
+        self.assertEqual(len(out["Parameter estimates"]), 8)
+        self.assertEqual(sum(r[2] == "Shared" for r in out["Parameter estimates"]), 4)
+        truth = np.polyfit(np.arange(10), [r[1] for r in rows[:10]], 1)[0]
+        close([r[3] for r in out["Parameter estimates"] if r[1] == "Slope"], truth)
+        custom = tables(run("formula_groups", rows, formula="intercept + slope*x"))
+        self.assertEqual(len(custom["Parameter estimates"]), 8)
+        self.assertNotIn("Extra sum of squares", custom)
+        weights = [[x, y, 1 if x < 4 else 3, z] for x, y, z, c in rows if c == "Condition 0"]
+        expected = np.polyfit(
+            np.arange(10), [r[1] for r in weights[:10]], 1, w=1 / np.array([r[2] for r in weights[:10]])
+        )
+        t = tables(run("fit_groups", weights, equation="line", fitSD=True))
+        close([r[3] for r in t["Parameter estimates"][:2]], expected[::-1])
+
     def test_library(self):
         meta = analysis_catalog()
         self.assertEqual(len(meta["equations"]), len(meta["controls"]["equation"]["choices"]))

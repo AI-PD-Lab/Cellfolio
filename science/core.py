@@ -276,6 +276,34 @@ class Analysis:
         require(len(a) >= minimum, f"Use at least {minimum} complete rows.")
         return [np.asarray(c, dtype=str if j in text else float) for j, c in enumerate(zip(*a))]
 
+    def group_labels(self, columns, first, n):
+        """One label per complete row. A tuple, not its display name, defines a group."""
+        if not columns:
+            return np.repeat("All", n)
+        values = list(zip(*columns))
+        mapping = {}
+        used = set()
+        sizes = {}
+        for combo in values:
+            if combo not in mapping:
+                require(len(mapping) < 20, "Use at most 20 distinct factor combinations.")
+                full = " · ".join(combo)
+                short = full[:88]
+                key = short
+                counter = 2
+                while key in used:
+                    key = short + " (" + str(counter) + ")"
+                    counter += 1
+                mapping[combo] = key
+                used.add(key)
+            sizes[combo] = sizes.get(combo, 0) + 1
+        if len(columns) > 1 or any(len(str(c[0])) > 88 for c in mapping):
+            self._group_definitions = (
+                ["Group ID", "N", *self.names[first : first + len(columns)]],
+                [[name, sizes[c], *c] for c, name in mapping.items()],
+            )
+        return np.asarray([mapping[combo] for combo in values])
+
     def note(self, value):
         if value not in self.out["notes"]:
             self.out["notes"].append(value)
@@ -352,6 +380,8 @@ class Analysis:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             RUNNERS[self.key](self)
+            if hasattr(self, "_group_definitions"):
+                self.table("Group definitions", *self._group_definitions)
         if self._dropped:
             paired = sum(j is None for i, j in self._dropped)
             if paired:

@@ -29,6 +29,7 @@ def register(methods):
     assign("nonlinear constrained curve_compare formula_fit", "X|Y|SD?")
     assign("interpolate", "Known X|Standard Y|Unknown Y?")
     assign("fit_standard", "Known X|Standard Y|Unknown Y")
+    assign("fit_groups formula_groups", "X|Y|Factor+", "fitSD", **{"true": "X|Y|SD|Factor+"})
     assign("global_fit", "Shared X|Response+")
     assign("combo", "Category|Bars|Line")
     assign("dual_axis", "X|Left Y|Right Y", "pairX", **{"true": "Left X|Left Y|Right X|Right Y"})
@@ -114,8 +115,11 @@ def register(methods):
     assign("calibration", "Truth 0/1|Probability+")
     assign("confusion", "Observed|Predicted")
     assign("prediction", "Observed|Prediction+")
-    assign("survival rmst", "Time|Event 0/1|Group?")
-    assign("competing", "Time|Event code|Group?")
+    factors = "|Group?|Factor 2?|Factor 3?|Factor 4?|Factor 5?|Factor 6?"
+    assign("survival rmst", "Time|Event 0/1" + factors)
+    assign("competing", "Time|Event code" + factors)
+    for k in ("survival", "rmst", "competing"):
+        methods[k]["groupFields"] = True
     assign(
         "cox",
         "Time|Event 0/1|Predictor+",

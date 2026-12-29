@@ -50,7 +50,7 @@ const VariableUI = (() => {
           optional: true,
         })
     }
-    return rows
+    return m.groupFields ? rows.filter((v) => !v.optional || v.enabled) : rows
   }
   function assign(slot, value, current) {
     if (!slot?.enabled) throw Error('Choose the earlier variables first.')

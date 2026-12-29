@@ -6,16 +6,16 @@ from scipy import stats
 from core import method, require, adjust, series, ci_header
 
 SURV = "Survival"
-SETUP = "Time, event (1) or right-censored (0), then an optional group."
+SETUP = "Time, event (1) or right-censored (0), then up to six grouping factors. Every observed combination defines a curve."
 
 
 def read(a):
-    t, status, *rest = a.complete(text=[2], minimum=2)
+    t, status, *rest = a.complete(text=range(2, a.k), minimum=2)
     require(
         np.isin(status, [0, 1]).all() and np.all(t >= 0),
         "Use nonnegative times and event indicators of 0 or 1.",
     )
-    groups = rest[0] if rest else np.repeat("All", len(t))
+    groups = a.group_labels(rest, 2, len(t))
     names = list(dict.fromkeys(groups))
     require(len(names) <= 20, "Use up to 20 survival groups.")
     return t, status, groups, names
@@ -69,7 +69,7 @@ def step_data(x, values, start):
     SETUP,
     ["confidence", "weighting", "eventView", "curveCI", "censorTicks", "pairSurvival", "adjust"],
     2,
-    3,
+    8,
 )
 def survival(a):
     t, status, groups, names = read(a)
@@ -118,7 +118,7 @@ def survival(a):
         if show_ticks and (c > 0).any():
             lines.append(series(name, "censor", x[c > 0], values[c > 0], paint=i))
     a.table("Survival summary", ["Group", "N", "Events", "Censored", "Median time"], summary)
-    if a.k == 3 and len(names) > 1 and sum(status) > 0:
+    if a.k >= 3 and len(names) > 1 and sum(status) > 0:
         weighting = a.opt("weighting", "logrank")
         title = {"logrank": "Log-rank", "gb": "Gehan–Breslow", "tw": "Tarone–Ware"}[weighting]
         global_test = logrank(t, status, groups, weighting)
@@ -156,7 +156,15 @@ def survival(a):
         "event": ("Cumulative events", "Event probability"),
         "nelson": ("Nelson–Aalen", "Cumulative hazard"),
     }[mode]
-    a.plot(name, a.names[0], ytitle, lines, bounds=[0, None, 0, None if hazards else 1], risk=risk)
+    a.plot(
+        name,
+        a.names[0],
+        ytitle,
+        lines,
+        bounds=[0, None, 0, None if hazards else 1],
+        risk=risk,
+        legend=len(names) <= 9,
+    )
     a.note(
         "Right-censored data. At-risk counts precede each time. Events precede censoring at ties. Pointwise survival limits use Greenwood variance on the log–log scale."
     )
@@ -174,7 +182,7 @@ def survival(a):
     SETUP + " Choose an upper limit observed in all groups.",
     ["tau", "confidence", "adjust"],
     2,
-    3,
+    8,
 )
 def restricted(a):
     t, status, groups, names = read(a)
@@ -219,7 +227,14 @@ def restricted(a):
             [[*q, next(adjusted) if q[-1] is not None else None] for q in pairs],
         )
     a.table("Integrated intervals", ["Group", "Start", "End", "Survival", "Area"], steps)
-    a.plot("Restricted survival", a.names[0], "Survival probability", plots, bounds=[0, tau, 0, 1])
+    a.plot(
+        "Restricted survival",
+        a.names[0],
+        "Survival probability",
+        plots,
+        bounds=[0, tau, 0, 1],
+        legend=len(names) <= 9,
+    )
     a.plot(
         "Restricted means",
         "Group",
@@ -242,18 +257,18 @@ def restricted(a):
     "Competing risks",
     SURV,
     "competing",
-    "Time, event code (0 right censored, 1–12 distinct events) and optional group.",
+    "Time, event code (0 right censored, 1–12 distinct events) and up to six grouping factors.",
     ["censorTicks"],
     2,
-    3,
+    8,
 )
 def competing(a):
-    t, d, *rest = a.complete(text=[2], minimum=2)
+    t, d, *rest = a.complete(text=range(2, a.k), minimum=2)
     require(
         np.all(t >= 0) and np.all(d == np.floor(d)) and np.all((d >= 0) & (d <= 12)) and np.any(d > 0),
         "Use nonnegative times and integer event codes 0 through 12.",
     )
-    groups = rest[0] if rest else np.repeat("All", len(t))
+    groups = a.group_labels(rest, 2, len(t))
     names = list(dict.fromkeys(groups))
     codes = np.unique(d[d > 0]).astype(int)
     require(
@@ -295,7 +310,14 @@ def competing(a):
         ],
         rows,
     )
-    a.plot("Cumulative incidence", a.names[0], "Event probability", lines, bounds=[0, None, 0, 1])
+    a.plot(
+        "Cumulative incidence",
+        a.names[0],
+        "Event probability",
+        lines,
+        bounds=[0, None, 0, 1],
+        legend=len(names) * len(codes) <= 9,
+    )
     a.note(
         "Aalen–Johansen cumulative incidence for mutually exclusive first events. Each event type contributes its own hazard weighted by survival immediately before the event time. Tied events precede censoring."
     )

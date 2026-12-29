@@ -16,6 +16,21 @@ def run(name, rows=None, **opts):
 
 
 class Times(unittest.TestCase):
+    def test_combine_factors_without_label_collisions(self):
+        rows = [
+            [t, event, a, b]
+            for a, b in [("A · B", "C"), ("A", "B · C"), ("A", "D")]
+            for t, event in [(1, 1), (3, 0), (4, 1), (6, 0)]
+        ]
+        for key in ("survival", "rmst", "competing"):
+            t, plots = run(key, rows, pairSurvival=True) if key == "survival" else run(key, rows)
+            self.assertEqual(len(t["Group definitions"]), 3)
+            self.assertEqual(len(set(row[0] for row in t["Group definitions"])), 3)
+            self.assertEqual([row[1] for row in t["Group definitions"]], [4, 4, 4])
+            if key == "survival":
+                self.assertEqual(len(plots[0]["risk"]), 3)
+                self.assertEqual(len(next(v for k, v in t.items() if k.startswith("Pairwise "))), 3)
+
     def test_curves(self):
         rows = [[1, 1], [2, 1], [2, 0], [4, 1]]
         t, plots = run("survival", rows, curveCI=True)

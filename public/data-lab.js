@@ -1603,7 +1603,7 @@ async function openDataLab({
     if (
       m.controls.includes('curveWeights') &&
       colIndices.length === 3 &&
-      !['global_fit', 'fit_standard'].includes(m.id)
+      !['global_fit', 'fit_standard', 'fit_groups', 'formula_groups'].includes(m.id)
     )
       out.curveWeights = 'equal'
     if (
@@ -1612,6 +1612,7 @@ async function openDataLab({
         colIndices.length - (m.id === 'factorial' ? 1 : 2)
     )
       out.contrastFactor = 'first'
+    if (out.fitSD) out.curveWeights = 'equal'
     out.columns = colIndices.slice()
     return out
   }
@@ -2222,7 +2223,10 @@ async function openDataLab({
       every: () => settings.reshape === 'prune',
       groups: () => key !== 'power' || settings.powerTest === 'anova',
       absolute: () => colIndices.length === 3 && (!settings.curveLoss || settings.curveLoss === 'linear'),
-      curveWeights: () => key === 'global_fit' || key === 'fit_standard' || colIndices.length === 2,
+      curveWeights: () =>
+        m.design === 'fit_groups'
+          ? !settings.fitSD
+          : key === 'global_fit' || key === 'fit_standard' || colIndices.length === 2,
       showData: () =>
         !m.controls.includes('groupGraph') ||
         ['meanbar', 'boxplot', 'violin', 'raincloud'].includes(settings.groupGraph),
@@ -2232,7 +2236,7 @@ async function openDataLab({
         !m.controls.includes('groupGraph') ||
         ['dotplot', 'meanbar', 'beeswarm'].includes(settings.groupGraph),
       lossScale: () => settings.curveLoss !== 'linear',
-      curveCompare: () => settings.curveLoss === 'linear',
+      curveCompare: () => settings.curveLoss === 'linear' && settings.fitShare !== false,
       profile: () => settings.curveLoss === 'linear',
       band: () => !settings.curveLoss || settings.curveLoss === 'linear',
     }

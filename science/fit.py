@@ -478,8 +478,9 @@ def report(a, p):
         pred = p.fn(x, *b)
         res = y - pred
         prefix = (t.name + " · ") if len(p.data) > 1 else ""
+        fit_title = t.name if len(p.data) > 2 else prefix + "Fit"
         if a.opt("showData", True):
-            curves.append(series(prefix + "Data", "points", x, y, paint=i))
+            curves.append(series(prefix + "Data", "points", x, y, paint=i, continueSeries=len(p.data) > 2))
         style = a.opt("band", "confidence")
         se = p.uncertainty(i, xx) if style != "none" else None
         if se is not None and style == "prediction":
@@ -490,12 +491,12 @@ def report(a, p):
             se = np.sqrt(se**2 + t.scale[0] ** 2 * (1 if p.known else p.rss / p.df))
             a.note("Prediction bands include independent measurement error for a new observation.")
         if se is None:
-            curves.append(series(prefix + "Fit", "line", xx, yy, paint=i))
+            curves.append(series(fit_title, "line", xx, yy, paint=i))
             fit_lines.extend([[t.name, z, v, None, None] for z, v in zip(xx, yy)])
         else:
             low = yy - q * se
             high = yy + q * se
-            curves.append(series(prefix + "Fit", "band", xx, yy, low, high, paint=i))
+            curves.append(series(fit_title, "band", xx, yy, low, high, paint=i))
             fit_lines.extend([[t.name, z, v, l, h] for z, v, l, h in zip(xx, yy, low, high)])
         resids.append(series(t.name, "points", x, res, paint=i))
         output.extend([[t.name, z, v, f, r, r / s] for z, v, f, r, s in zip(x, y, pred, res, t.scale)])
@@ -512,14 +513,20 @@ def report(a, p):
     a.table("By curve", ["Curve", "N", "RSS", "RMSE", "MAE", "R²"], diagnostics)
     a.table("Fitted curves", ["Curve", "X", "Fit", "Lower band", "Upper band"], fit_lines)
     a.table("Residuals", ["Curve", "X", "Observed", "Fit", "Residual", "Scaled residual"], output)
-    a.plot("Fitted curves", a.names[0], a.names[1] if len(p.data) == 1 else "Response", curves)
+    a.plot(
+        "Fitted curves",
+        a.names[0],
+        a.names[1] if len(p.data) == 1 else "Response",
+        curves,
+        legend=len(p.data) <= 9,
+    )
     a.plot(
         "Residuals",
         a.names[0],
         "Observed − fitted",
         resids
         + [series("Zero", "dash", [min(t.x.min() for t in p.data), max(t.x.max() for t in p.data)], [0, 0])],
-        legend=len(p.data) > 1,
+        legend=1 < len(p.data) <= 9,
     )
 
 
@@ -569,16 +576,69 @@ def advanced(a):
     9,
 )
 def global_fit(a):
-    data = traces(a, True)
-    model = a.opt("equation", "exp_decay")
-    p = Problem(a, data, model, share=a.opt("shared", "all")).solve()
-    report(a, p)
-    a.note(
-        "Within each group, missing observations are omitted independently. Curves share selected parameters and a common residual scale."
+    a.note("Within each group, missing observations are omitted independently.")
+    fit_collection(a, traces(a, True), a.opt("shared", "all"))
+
+
+GROUPED = "X, Y, optionally measurement SD, then one or more grouping factors. Each observed combination has a curve. Fit separate parameters or select which ones to share."
+
+
+@method(
+    "fit_groups",
+    "Fit curves by group",
+    REG,
+    "fit_groups",
+    GROUPED,
+    ["equation", "fitSD", "fitShare", "shared", *PARAMS, *SETTINGS, "curveCompare"],
+    3,
+    9,
+)
+@method(
+    "formula_groups",
+    "Custom equation by group",
+    REG,
+    "fit_groups",
+    GROUPED,
+    ["formula", "fitSD", "fitShare", "shared", *PARAMS, *SETTINGS, "curveCompare"],
+    3,
+    9,
+)
+def grouped(a):
+    known = a.opt("fitSD", False)
+    first = 3 if known else 2
+    require(
+        a.k > first and a.n <= 25000, "Use at least one grouping variable and no more than 25,000 observations."
     )
-    if p.loss == "linear" and a.opt("curveCompare", True):
+    x, y, *rest = a.complete(text=range(first, a.k), minimum=3)
+    sd = rest.pop(0) if known else None
+    scale = scales(a.opt("curveWeights", "equal"), y, sd)
+    labels = a.group_labels(rest, first, len(x))
+    groups = list(dict.fromkeys(labels))
+    require(len(groups) <= 12, "Choose up to 12 distinct factor combinations.")
+    data = []
+    for group in groups:
+        take = labels == group
+        require(
+            sum(take) >= 3 and np.ptp(x[take]) > 0 and np.ptp(y[take]) > 0,
+            f"Provide at least three observations with varying X and Y in {group}.",
+        )
+        data.append(Trace(group, x[take], y[take], scale[take]))
+    formula = a.opt("formula", "c + A*exp(-k*x)") if a.key == "formula_groups" else None
+    fit_collection(a, data, a.opt("shared", "all") if a.opt("fitShare", False) else None, formula)
+    a.note(
+        "All complete observations contribute individually. The residual variance is pooled across curves. Each SD supplies a relative inverse-variance weight when enabled."
+    )
+
+
+def fit_collection(a, data, share, formula=None):
+    model = a.opt("equation", "exp_decay")
+    p = Problem(a, data, model, share=share, formula=formula).solve()
+    report(a, p)
+    if p.shared:
+        a.note("Curves share selected parameters and a common residual scale.")
+    if p.shared and p.loss == "linear" and a.opt("curveCompare", True):
         try:
-            full = Problem(a, data, model)
+            full = Problem(a, data, model, formula=formula)
             start = np.array([p.params[i, j] for i, j in full.free])
             full.solve(start)
             if full.p == p.p:
@@ -595,16 +655,27 @@ def global_fit(a):
                     for j, key in enumerate(full.names)
                 ],
             )
+            a.note(
+                "On the comparison graph, solid lines show the shared fit and dashed lines show the separate fits."
+            )
             a.plot(
                 "Shared and separate fits",
                 a.names[0],
                 "Response",
                 [
-                    series(t.name + " · " + label, shape, xs, fit.fn(xs, *fit.params[i]), paint=i)
+                    series(
+                        label + " · " + t.name if len(data) <= 2 else t.name,
+                        shape,
+                        xs,
+                        fit.fn(xs, *fit.params[i]),
+                        paint=i,
+                        continueSeries=len(data) > 2 and label == "Separate",
+                    )
                     for i, t in enumerate(data)
                     for xs in [np.linspace(t.x.min(), t.x.max(), 241)]
                     for label, shape, fit in [("Shared", "line", p), ("Separate", "dash", full)]
                 ],
+                legend=len(data) <= 9,
             )
         except ValueError as exc:
             a.note("Separate fit unavailable. " + str(exc))
