@@ -23,7 +23,14 @@ def notices(out):
             shutil.copyfile(LUMEN / name, dst / ("Lumen-" + name))
     names = []
     for dist in importlib.metadata.distributions():
-        name = dist.metadata["Name"]
+        name = dist.metadata.get("Name")
+        version = dist.version
+        if not name:
+            # Some environments keep RECORD and the licenses without METADATA.
+            directory = next((f.parts[0] for f in dist.files or [] if f.parts[0].endswith(".dist-info")), None)
+            if not directory or "-" not in directory:
+                raise ValueError(f"Cannot identify distribution for notices: {dist!r}")
+            name, version = directory.removesuffix(".dist-info").rsplit("-", 1)
         folder = dst / re.sub("[^a-zA-Z0-9._-]", "_", name)
         folder.mkdir(exist_ok=True)
         for f in dist.files or []:
@@ -44,7 +51,7 @@ def notices(out):
                 "\n".join(dist.metadata.get_all("Project-URL") or [dist.metadata.get("Home-page", name)]),
                 encoding="utf-8",
             )
-        names.append(f"{name} {dist.version}")
+        names.append(f"{name} {version}")
     (dst / "Components.txt").write_text(
         "Lumen • Required Notice: Copyright (c) 2026 Jetzu (https://github.com/Jetzu/Lumen)\nPolyForm Noncommercial License 1.0.0. See Lumen-LICENSE.md.\n\nPython packages in the build environment\n"
         + "\n".join(sorted(names, key=str.lower))
