@@ -1,0 +1,139 @@
+// Shared by the headless renderer and MCP. Artwork is loaded only from trusted
+// local packs supplied by Cellfolio. User data is never evaluated as markup.
+function createGraphics(loadPack, rasterize = null) {
+  const pending = new Map(),
+    index = new Map([...own, ...bio].map((entry) => [entry.id, entry]))
+  async function ensureArtwork(things) {
+    const keys = new Set(things.map((o) => o.key).filter(Boolean))
+    await Promise.all(
+      [...keys].map(async (k) => {
+        if (Object.hasOwn(art, k)) return
+        const entry = index.get(k)
+        if (!entry || !Number.isInteger(entry.pack)) throw Error('Missing artwork for ' + k)
+        if (!pending.has(entry.pack))
+          pending.set(
+            entry.pack,
+            Promise.resolve(loadPack(entry.pack)).finally(() => pending.delete(entry.pack)),
+          )
+        const svg = (await pending.get(entry.pack))[k]
+        if (!svg) throw Error('Missing icon ' + k)
+        art[k] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(framedArtwork(svg, entry.frame))
+      }),
+    )
+  }
+  async function svg(doc, transparent = false) {
+    await ensureArtwork(doc.things)
+    return exportSvg(doc, transparent)
+  }
+  async function png(doc, { width, transparent = false } = {}) {
+    if (!rasterize) throw Error('PNG rendering needs the local desktop runtime. SVG is available here.')
+    const w = width ?? Math.min(1600, doc.w),
+      h = Math.round((w * doc.h) / doc.w)
+    if (!Number.isInteger(w) || w < 32 || w > 10000 || h < 1 || h > 10000 || w * h > 36000000)
+      throw Error('Choose a width of 32–10,000 px with up to 36 million total pixels.')
+    return rasterize(await svg(doc, transparent), w)
+  }
+  async function inspect(item, { offset = 0, limit = 40, paths = false } = {}) {
+    if (!(item.key || item.vector || item.trace) || item.duplex)
+      throw Error('Select a layered icon or a converted image.')
+    if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 200)
+      throw Error('Choose a nonnegative offset and 1–200 parts.')
+    await ensureArtwork([item])
+    const xml = partMarkup(partSource(item), item.parts, true)
+    const slots = [],
+      groups = [],
+      stack = []
+    let total = 0
+    function fields(tag) {
+      const result = {}
+      for (const match of tag.matchAll(/\s([\w:.-]+)\s*=\s*(["'])(.*?)\2/gs)) {
+        const [, name, , value] = match
+        if (
+          [
+            'fill',
+            'stroke',
+            'stroke-width',
+            'opacity',
+            'transform',
+            'id',
+            'data-cf-name',
+            'data-slot',
+          ].includes(name) ||
+          (paths &&
+            [
+              'x',
+              'y',
+              'width',
+              'height',
+              'r',
+              'rx',
+              'ry',
+              'cx',
+              'cy',
+              'x1',
+              'x2',
+              'y1',
+              'y2',
+              'points',
+              'd',
+            ].includes(name))
+        )
+          result[name] = value
+        if (name === 'style') {
+          for (const entry of value.split(';')) {
+            const i = entry.indexOf(':'),
+              key = entry.slice(0, i).trim()
+            if (i > 0 && ['fill', 'stroke', 'stroke-width', 'opacity', 'display'].includes(key))
+              result[key] = entry
+                .slice(i + 1)
+                .replace(/!important/g, '')
+                .trim()
+          }
+        }
+      }
+      return result
+    }
+    for (const match of xml.matchAll(/<(\/?)([\w:.-]+)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g)) {
+      const tag = match[0]
+      if (match[2] === 'g') {
+        if (match[1]) {
+          const group = stack.pop()
+          if (group?.name && total > group.first && groups.length < 500)
+            groups.push({ ...group, last: total - 1 })
+        } else if (!tag.endsWith('/>')) {
+          const name =
+            tag.match(/\sdata-name=(["'])(.*?)\1/i)?.[2] ||
+            tag.match(/\sinkscape:label=(["'])(.*?)\1/i)?.[2]
+          stack.push({ name, first: total })
+        }
+      }
+      if (!tag.includes(' data-slot="')) continue
+      const i = total++
+      if (i < offset || slots.length >= limit) continue
+      const attrs = fields(tag),
+        slot = Number(attrs['data-slot'])
+      delete attrs['data-slot']
+      const override = { ...item.parts?.[slot] }
+      if (!paths) delete override.d
+      slots.push({
+        slot,
+        type: match[2],
+        groups: stack.map((g) => g.name).filter(Boolean),
+        ...attrs,
+        ...(Object.keys(override).length ? { edits: override } : {}),
+      })
+    }
+    const entry = index.get(item.key)
+    return {
+      id: item.id,
+      key: item.key,
+      name: item.iconName || entry?.name,
+      total,
+      groups: groups.sort((a, b) => a.first - b.first),
+      slots,
+      ...(total > offset + limit ? { nextOffset: offset + limit } : {}),
+      ...(entry ? { credit: credit(entry) } : {}),
+    }
+  }
+  return { ensureArtwork, svg, credits, inspect, ...(rasterize ? { png } : {}) }
+}

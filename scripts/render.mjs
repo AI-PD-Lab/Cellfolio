@@ -1,7 +1,6 @@
-import vm from 'node:vm'
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { engine, read, sourceSvg, catalog, extensions } from './common.mjs'
+import { engine } from './common.mjs'
 import { service } from '../server/api.mjs'
 
 const [input, prefix = 'output/figure'] = process.argv.slice(2)
@@ -21,27 +20,9 @@ else {
   )
   await api.execute('create_figure', spec)
 }
-// Evaluate only the bundled artwork and renderer. User data is passed as values.
-const byId = Object.fromEntries(catalog.map((o) => [o.id, o]))
-const renderer = vm.runInNewContext(
-  [
-    read('public/data.js'),
-    read('public/art.js'),
-    read('public/ml-art.js'),
-    extensions,
-    read('public/render.js'),
-    '({art,exportSvg,credits,framedArtwork})',
-  ].join('\n'),
-  { byId },
-)
-for (const { key } of doc.things) {
-  if (key && !renderer.art[key])
-    renderer.art[key] =
-      'data:image/svg+xml;charset=utf-8,' +
-      encodeURIComponent(renderer.framedArtwork(sourceSvg(byId[key]), byId[key].frame))
-}
+const renderer = engine.graphics()
 const outputs = [
-  [prefix + '.svg', renderer.exportSvg(doc)],
+  [prefix + '.svg', await renderer.svg(doc)],
   [prefix + '.cellfolio', JSON.stringify(doc, null, 2)],
   [prefix + '.credits.txt', renderer.credits(doc) + '\n'],
 ]

@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { root, read, library, layout, extensions } from './common.mjs'
+import { root, read, library, layout, extensions, drawingSource } from './common.mjs'
 const staticFiles = {}
 for (const name of fs.readdirSync(root + 'public')) {
   if (name === 'icons') continue
@@ -30,9 +30,17 @@ if (fs.existsSync(manifest)) {
 const worker = [
   extensions,
   layout,
-  'const engine=createEngine(' + JSON.stringify(library) + ');',
+  'const serviceLibrary=' +
+    JSON.stringify(library) +
+    ';const engine=createEngine(serviceLibrary);engine.author=createAuthoring(engine,serviceLibrary);',
+  'function cloudGraphics(fetchPack){',
+  drawingSource(),
+  'return createGraphics(fetchPack)}',
   'const staticFiles=' + JSON.stringify(staticFiles) + ';',
-  read('server/api.mjs').replace(/^export /gm, ''),
+  read('server/studio.mjs').replace(/^export /gm, ''),
+  read('server/api.mjs')
+    .replace(/^import .*studio\.mjs'.*$/m, '')
+    .replace(/^export /gm, ''),
   read('server/worker.mjs'),
 ].join('\n')
 fs.writeFileSync(root + 'dist/server/index.js', worker)

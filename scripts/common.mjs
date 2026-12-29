@@ -1,20 +1,29 @@
 import fs from 'node:fs'
 import vm from 'node:vm'
+import { createRequire } from 'node:module'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 export const root = fileURLToPath(new URL('../', import.meta.url))
 export const read = (file) => fs.readFileSync(root + file, 'utf8')
 export const layout = read('public/layout.js')
-export const extensions = ['public/science-data.js', 'public/plot.js', 'public/worksheets.js']
+export const extensions = [
+  'public/science-data.js',
+  'public/plot.js',
+  'public/worksheets.js',
+  'public/geometry.js',
+  'public/authoring.js',
+]
   .map(read)
   .join(';\n')
-export const { createEngine, ScienceData, ScientificDrawing, Worksheets } = vm.runInThisContext(
-  '(()=>{' +
-    extensions +
-    ';return {ScienceData,ScientificDrawing,Worksheets,createEngine:(' +
-    layout +
-    ')}})()',
-)
+export const { createEngine, createAuthoring, ScienceData, ScientificDrawing, Worksheets } =
+  vm.runInThisContext(
+    '(()=>{' +
+      extensions +
+      ';return {createAuthoring,ScienceData,ScientificDrawing,Worksheets,createEngine:(' +
+      layout +
+      ')}})()',
+  )
 export const catalog = vm.runInNewContext(
   read('public/data.js') +
     ';' +
@@ -24,10 +33,11 @@ export const catalog = vm.runInNewContext(
     ';[...own,...bio]',
 )
 const chunks = new Map()
-export const library = catalog.map(({ id, name, category, tags, author, license, w, h }) => ({
+export const library = catalog.map(({ id, name, category, mlTopic, tags, author, license, w, h }) => ({
   id,
   name,
   category,
+  ...(mlTopic ? { mlTopic } : {}),
   tags,
   author,
   license,
@@ -35,13 +45,55 @@ export const library = catalog.map(({ id, name, category, tags, author, license,
   h,
 }))
 export const engine = createEngine(library)
-export function sourceSvg(entry) {
-  // The checked-in catalog includes each viewBox size. Load only packs needed for rendering.
-  if (!chunks.has(entry.pack)) {
-    const bytes = fs.readFileSync(root + 'public/icons/' + entry.pack + '.bin')
-    chunks.set(entry.pack, JSON.parse(gunzipSync(bytes)))
+engine.author = createAuthoring(engine, library)
+export function sourcePack(pack) {
+  if (!Number.isInteger(pack) || pack < 0) throw Error('Unknown artwork pack.')
+  if (!chunks.has(pack)) {
+    const bytes = fs.readFileSync(root + 'public/icons/' + pack + '.bin')
+    chunks.set(pack, JSON.parse(gunzipSync(bytes)))
+    if (chunks.size > 16) chunks.delete(chunks.keys().next().value)
   }
-  const svg = chunks.get(entry.pack)[entry.id]
+  return chunks.get(pack)
+}
+export function sourceSvg(entry) {
+  const svg = sourcePack(entry.pack)[entry.id]
   if (!svg) throw new Error('Missing icon ' + entry.id)
   return svg
 }
+const rendererRequire = createRequire(
+  process.resourcesPath && root.includes('app.asar')
+    ? path.join(process.resourcesPath, 'graphics', 'entry.cjs')
+    : import.meta.url,
+)
+let png = null,
+  graphics = null
+try {
+  const path = rendererRequire.resolve('@resvg/resvg-js')
+  png = (svg, width) => {
+    const { Resvg } = rendererRequire(path)
+    const result = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render()
+    return { width: result.width, height: result.height, bytes: result.asPng().toString('base64') }
+  }
+} catch {
+  /* The vector renderer is independent of the optional native PNG extension. */
+}
+export const drawingSource = () =>
+  [
+    read('public/data.js'),
+    read('public/art.js'),
+    read('public/ml-art.js'),
+    'const byId=Object.fromEntries([...own,...bio].map(x=>[x.id,x]));',
+    read('public/render.js'),
+    read('public/graphics.js'),
+  ].join(';\n')
+engine.graphics = () => {
+  if (!graphics) {
+    // Static application code only. Document contents are passed as values.
+    const create = vm.runInThisContext(
+      '(()=>{' + extensions + ';' + drawingSource() + ';return createGraphics})()',
+    )
+    graphics = create(sourcePack, png)
+  }
+  return graphics
+}
+engine.graphics.png = !!png

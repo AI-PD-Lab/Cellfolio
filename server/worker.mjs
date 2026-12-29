@@ -5,9 +5,17 @@ export default {
     const p = url.pathname
     if (p === '/mcp' || p.startsWith('/api/')) {
       const user = request.headers.get('oai-authenticated-user-id')
+      let graphics
+      const fetchPack = async (number) => {
+        if (!env.ASSETS || !Number.isInteger(number)) throw Error('The icon library is unavailable.')
+        const response = await env.ASSETS.fetch(new Request(new URL('/icons/' + number + '.bin', url)))
+        if (!response.ok) throw Error('Cannot open this icon pack.')
+        return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
+      }
+      const local = { ...engine, graphics: () => (graphics ??= cloudGraphics(fetchPack)) }
       return handle(
         request,
-        engine,
+        local,
         user ? bucketStore(env.BUCKET, user) : null,
         env.PUBLIC_ORIGIN || url.origin,
       )

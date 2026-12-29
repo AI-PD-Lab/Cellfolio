@@ -59,6 +59,7 @@ const priority = [
 const assets = [...own, ...bio],
   byId = Object.fromEntries(assets.map((o) => [o.id, o]))
 const engine = createEngine(assets)
+engine.author=createAuthoring(engine,assets)
 const ordered = [...priority.map((k) => byId[k]), ...assets.filter((o) => !priority.includes(o.id))]
 let packs = {}
 async function loadIcon(k) {

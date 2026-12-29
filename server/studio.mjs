@@ -1,0 +1,874 @@
+// An MCP operation works on a validated private copy. Nothing is written until
+// the last calculation, layer edit and document check have all succeeded.
+export function studioService({ engine, science, save, read, manage, summary, objectSpec }) {
+  const editor = engine.author
+  if (!editor) return { tools: [] }
+  const { Worksheets: W, ScienceData: S, ScientificDrawing: D, geometry, check, validId } = editor
+  const record = (properties, required = []) => ({
+    type: 'object',
+    properties,
+    required,
+    additionalProperties: false,
+  })
+  const simple = (type, description) => ({ type, ...(description ? { description } : {}) })
+  const oneOf = (...values) => ({ type: 'string', enum: values })
+  const text = (description) => simple('string', description)
+  const bool = simple('boolean')
+  const obj = simple('object')
+  const number = simple('number')
+  const index = { type: 'integer', minimum: 0 }
+  const array = (items, maxItems) => ({ type: 'array', items, maxItems })
+  const id = text('Saved project ID. A change creates a separate child revision unless noted.')
+  const name = text('Name for the saved revision.')
+  const layerId = text('Exact layer ID from inspect_figure.')
+  const sheet = text('Worksheet ID in this project.')
+  const box = record({
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    id: layerId,
+    layerName: text('Layer name'),
+  })
+  const make = (key, description, props, required = [], mode = 'read') => ({
+    name: key,
+    description,
+    inputSchema: record(props, required),
+    annotations: {
+      readOnlyHint: mode === 'read',
+      destructiveHint: mode === 'manage',
+      openWorldHint: false,
+      idempotentHint: mode === 'read',
+    },
+  })
+  const command = record(
+    {
+      op: oneOf(...editor.commands()),
+      ids: array(text('Layer ID or @alias. Omit for current selection.'), 1500),
+      as: text('Name this result selection. Refer to it later as @name.'),
+      options: simple('object', 'Operation-specific keys and examples are available in editor_guide.'),
+    },
+    ['op'],
+  )
+  const base = { id, name, width: number, height: number }
+  const available = ['project', 'svg', 'credits', 'csv', 'image', 'recipe', 'chart_svg']
+  if (engine.graphics?.png) available.push('png')
+  const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
+  const tools = [
+    make(
+      'editor_guide',
+      'Discover this installation’s figure commands, object types, styles, export formats and specialist tools. Ask for a command or kind for details.',
+      {
+        command: oneOf(...editor.commands()),
+        kind: oneOf(...editor.description().objectKinds),
+        examples: bool,
+      },
+    ),
+    make(
+      'browse_icons',
+      'Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution.',
+      {
+        library: oneOf('bio', 'ml', 'all'),
+        query: text('All search words must match.'),
+        category: text('Exact subject or ML topic.'),
+        ids: array(text('Icon key'), 100),
+        offset: index,
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+      },
+    ),
+    make(
+      'inspect_artwork',
+      'List the editable slots of an icon or converted image. Pass key, or id and object. Use parts in edit_figure to change individual shapes.',
+      {
+        key: text('Library icon key'),
+        id,
+        object: layerId,
+        offset: index,
+        limit: index,
+        paths: bool,
+      },
+    ),
+    make(
+      'inspect_figure',
+      'Inspect layers, bounds, graph links and worksheets. Select a sheet to page through its rows or specific layer IDs for exact native values. Uploaded bytes are omitted.',
+      {
+        id,
+        ids: array(layerId, 1500),
+        sheet,
+        offset: index,
+        limit: index,
+        detail: oneOf('summary', 'objects', 'recipes', 'workbook'),
+      },
+      ['id'],
+    ),
+    make(
+      'edit_figure',
+      'Apply an ordered batch of editor commands to a copy of a project, template or new page. Omit ids to keep the selection. Use editor_guide for options. Use dryRun to check without saving.',
+      {
+        ...base,
+        template: text('Template ID for a new figure'),
+        commands: { ...array(command, 500), minItems: 1 },
+        dryRun: bool,
+        preview: bool,
+      },
+      ['commands'],
+      'write',
+    ),
+    make(
+      'import_figure',
+      'Import an editable Cellfolio project supplied as a JSON object. The project is validated with the editor and saved as a new project.',
+      {
+        project: obj,
+        name,
+        dryRun: bool,
+      },
+      ['project'],
+      'write',
+    ),
+    make(
+      'export_figure',
+      'Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true.',
+      {
+        id,
+        format: oneOf(...available),
+        object: layerId,
+        sheet,
+        width: index,
+        transparent: bool,
+        includeSources: bool,
+        selection: array(layerId, 1500),
+        padding: number,
+      },
+      ['id', 'format'],
+    ),
+    make(
+      'manage_figure',
+      'Rename, duplicate, move a saved project to Trash or restore it in the current library. Trash is reversible. Only duplicate creates a separate copy.',
+      {
+        id,
+        action: oneOf('rename', 'duplicate', 'trash', 'restore'),
+        name,
+      },
+      ['id', 'action'],
+      'manage',
+    ),
+  ]
+  if (science) {
+    const image = precise('process_image')
+    const settings = precise('analyze_data')
+    tools.push(
+      make(
+        'edit_worksheet',
+        'Create or update a worksheet, paste a block, rename, duplicate, detach, delete unused data or refresh linked values. Returns a new project revision after all dependent analyses succeed.',
+        {
+          ...base,
+          sheet,
+          action: oneOf('create', 'replace', 'paste', 'rename', 'duplicate', 'unlink', 'delete', 'refresh'),
+          title: text('Worksheet name.'),
+          table: settings.table,
+          at: record({ row: index, column: index }),
+          values: array(array({}, 256), 100000),
+          dryRun: bool,
+        },
+        ['action'],
+        'write',
+      ),
+      make(
+        'analyze_figure',
+        'Run an analysis or graph on an existing sheet, new table or synthetic example. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods.',
+        {
+          ...base,
+          method: text('Analysis ID'),
+          options: settings.options,
+          sheet,
+          table: settings.table,
+          example: bool,
+          pair: {
+            type: 'boolean',
+            description:
+              'Pair one new graph with the linked measurement image. Defaults on when the image is alone on the page.',
+          },
+          title: text('Name for a new input sheet'),
+          outputs: array(
+            record(
+              {
+                kind: oneOf('plot', 'table', 'worksheet'),
+                index,
+                style: obj,
+                box,
+                target: layerId,
+                title: text('Name for a derived worksheet'),
+                link: bool,
+              },
+              ['kind'],
+            ),
+            36,
+          ),
+          dryRun: bool,
+          includeResults: bool,
+          preview: bool,
+        },
+        ['method'],
+        'write',
+      ),
+      make(
+        'edit_image',
+        'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. Linked outputs refresh together.',
+        {
+          ...base,
+          object: layerId,
+          sources: image.sources,
+          recipe: image.recipe,
+          append: image.recipe.properties.steps,
+          box,
+          copy: bool,
+          keepSource: bool,
+          unlink: bool,
+          measurements: array(index, 80),
+          profiles: array(index, 80),
+          link: bool,
+          pair: bool,
+          probe: image.probe,
+          dryRun: bool,
+          includeResults: bool,
+          preview: bool,
+        },
+        [],
+        'write',
+      ),
+      make(
+        'read_image',
+        'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Uses only this project’s image data.',
+        {
+          id,
+          object: layerId,
+          recipe: image.recipe,
+          append: image.recipe.properties.steps,
+          probe: image.probe,
+          maxSide: image.maxSide,
+          export: image.export,
+          thresholdPreview: bool,
+          includeRegions: bool,
+          returnPreview: bool,
+        },
+        ['id', 'object'],
+      ),
+    )
+  }
+  function verify(v, s, where) {
+    if (s.enum) check(s.enum.includes(v), 'Choose a valid ' + where + '.')
+    if (s.type === 'object') {
+      check(v && typeof v === 'object' && !Array.isArray(v), 'Check ' + where + '.')
+      if (s.properties) {
+        for (const key of s.required || [])
+          check(Object.hasOwn(v, key), 'Include ' + where + '.' + key + '.')
+        for (const [key, value] of Object.entries(v)) {
+          if (s.additionalProperties === false)
+            check(Object.hasOwn(s.properties, key), 'Unknown field ' + where + '.' + key + '.')
+          if (Object.hasOwn(s.properties, key)) verify(value, s.properties[key], where + '.' + key)
+        }
+      }
+    } else if (s.type === 'array') {
+      check(
+        Array.isArray(v) && v.length <= (s.maxItems ?? Infinity) && v.length >= (s.minItems ?? 0),
+        'Check the list size for ' + where + '.',
+      )
+      if (s.items) v.forEach((value, i) => verify(value, s.items, where + '[' + i + ']'))
+    } else if (s.type === 'number' || s.type === 'integer') {
+      check(
+        Number.isFinite(v) &&
+          (s.type === 'number' || Number.isInteger(v)) &&
+          v >= (s.minimum ?? -Infinity) &&
+          v <= (s.maximum ?? Infinity),
+        'Check the number for ' + where + '.',
+      )
+    } else if (s.type)
+      check(typeof v === s.type && (!s.maxLength || v.length <= s.maxLength), 'Check ' + where + '.')
+  }
+  const uid = () => crypto.randomUUID()
+  const resolve = (doc, key) => {
+    const o = doc.things.find((o) => o.id === key)
+    check(o, 'Layer not found. Use inspect_figure for IDs.')
+    return o
+  }
+  const lookup = (doc, id) => {
+    const sheet = doc.sheets?.find((v) => v.id === id)
+    check(sheet, 'Worksheet not found. Use inspect_figure for IDs.')
+    return sheet
+  }
+  const owner = (d, id) => {
+    const o = resolve(d, id)
+    check(o.kind === 'image', 'Select a placed image.')
+    return o
+  }
+  const meta = (t) => ({
+    id: t.id,
+    name: t.name,
+    rows: t.rows.length,
+    headers: t.headers,
+    revision: t.revision,
+    source: t.source,
+    imageResult: t.imageResult,
+    example: !!t.example,
+    origin: t.origin,
+  })
+  function outside(d) {
+    return d.things
+      .filter((o) => {
+        const b = geometry.bounds(o)
+        return !o.hidden && (b.x < -0.01 || b.y < -0.01 || b.x + b.w > d.w + 0.01 || b.y + b.h > d.h + 0.01)
+      })
+      .map((o) => o.id)
+  }
+  function view(doc) {
+    return {
+      name: doc.name,
+      width: doc.w,
+      height: doc.h,
+      count: doc.things.length,
+      sheets: (doc.sheets || []).map(meta),
+      guides: doc.guides,
+      outside: outside(doc),
+    }
+  }
+  function safeLayer(o, recipes) {
+    const { src, trace, vector, imageLab, ...rest } = o
+    return {
+      ...rest,
+      ...(trace ? { traceSegments: trace.segments.length } : {}),
+      ...(vector ? { vectorLayers: vector.layers.length } : {}),
+      ...(imageLab
+        ? {
+            imageLab: {
+              engine: imageLab.engine,
+              sources: imageLab.sources.map(({ bytes, ...s }) => s),
+              ...(recipes
+                ? { recipe: imageLab.recipe }
+                : { steps: imageLab.recipe.steps?.map((s) => s.op) }),
+            },
+          }
+        : {}),
+    }
+  }
+  function inspect(r, a) {
+    const doc = r.doc,
+      offset = a.offset ?? 0
+    const info = { ...summary(r), ...view(doc) }
+    if (a.sheet) {
+      const t = lookup(doc, a.sheet),
+        limit = Math.min(5000, a.limit ?? 100)
+      check(limit > 0, 'Choose a positive page size.')
+      return {
+        ...info,
+        worksheet: { ...meta(t), values: t.rows.slice(offset, offset + limit) },
+        ...(offset + limit < t.rows.length ? { nextOffset: offset + limit } : {}),
+      }
+    }
+    if (a.detail === 'workbook') return info
+    const limit = Math.min(a.limit ?? (a.detail === 'objects' ? 40 : 120), 500)
+    check(limit > 0, 'Choose a positive page size.')
+    const items = a.ids ? a.ids.map((id) => resolve(doc, id)) : doc.things
+    return {
+      ...info,
+      objects: items.slice(offset, offset + limit).map((o) => ({
+        ...(a.detail === 'objects' || a.detail === 'recipes'
+          ? safeLayer(o, a.detail === 'recipes')
+          : editor.layerInfo(o)),
+        bounds: geometry.bounds(o),
+      })),
+      ...(offset + limit < items.length ? { nextOffset: offset + limit } : {}),
+    }
+  }
+  const root = async (a) => {
+    check(!(a.id && a.template), 'Choose a saved figure or a template.')
+    if (a.id)
+      check(a.width == null && a.height == null, 'Use the canvas command to resize a saved project.')
+    const input = a.id
+      ? structuredClone((await read(a.id)).doc)
+      : a.template
+        ? engine.fromTemplate(a.template, a.name)
+        : { name: a.name ?? 'Untitled figure', w: a.width ?? 1200, h: a.height ?? 790, things: [] }
+    if (a.name != null) input.name = a.name
+    if (a.template && (a.width != null || a.height != null)) {
+      return editor.edit(input, [
+        { op: 'canvas', options: { width: a.width ?? input.w, height: a.height ?? input.h, scale: true } },
+      ]).doc
+    }
+    return engine.validate(input)
+  }
+  async function finish(d, a, extra = {}) {
+    geometry.connect(d.things)
+    d = engine.validate(d)
+    const result = { ...view(d), ...extra }
+    if (a.preview) {
+      check(engine.graphics?.png, 'Use SVG export or run the local PNG edition for previews.')
+      const rendered = await engine
+        .graphics()
+        .png(d, { width: Math.min(d.w, 1000, Math.floor((1500 * d.w) / d.h)) })
+      result.preview = 'data:image/png;base64,' + rendered.bytes
+    }
+    if (a.dryRun) return { ...result, dryRun: true }
+    return { ...result, ...(await save(d, 'MCP', a.id)) }
+  }
+  function summaryTools() {
+    return {
+      editor: editor.description(),
+      exports: available,
+      science: !!science,
+      installed: tools.concat(science?.tools || []).map((t) => t.name),
+      storage:
+        'Changes are returned as new revisions. Only manage_figure edits the project library in place. Original image data is not returned by inspection.',
+      examples: {
+        draw: {
+          name: 'Cell panel',
+          commands: [
+            { op: 'icon', options: { key: 'tc', x: 200, y: 175, w: 210 }, as: 'cell' },
+            {
+              op: 'text',
+              as: 'caption',
+              options: { text: 'T cell', x: 220, y: 417, w: 170, align: 'middle' },
+            },
+            { op: 'group', ids: ['@cell', '@caption'] },
+          ],
+        },
+        ...(science
+          ? {
+              analysis: {
+                method: 'welch',
+                example: true,
+                outputs: [
+                  { kind: 'plot', index: 0 },
+                  { kind: 'table', index: 0 },
+                ],
+              },
+              image: {
+                sources: [{ sample: 'spots' }],
+                recipe: {
+                  steps: [
+                    { op: 'threshold.compute' },
+                    { op: 'threshold.apply' },
+                    { op: 'analyze.particles' },
+                  ],
+                },
+                measurements: [0],
+              },
+            }
+          : {}),
+      },
+    }
+  }
+
+  const analyze = (input) => science.run('analyze', input)
+  const checkedName = (v, def = 'Worksheet') => {
+    const name = v ?? def
+    check(
+      typeof name === 'string' && name.trim() && name.length <= 120,
+      'Name the worksheet with 1–120 characters.',
+    )
+    return name.trim()
+  }
+  function newSheet(d, t, title, info = {}) {
+    check(t, 'Supply a table with headers and rows.')
+    const s = W.asSheet(t, checkedName(title, t.name || 'Worksheet'), uid(), info)
+    d.sheets ||= []
+    d.sheets.push(s)
+    return s
+  }
+  async function workbook(a) {
+    const d = await root(a),
+      action = a.action
+    d.sheets ||= []
+    let sheet = a.sheet ? lookup(d, a.sheet) : null
+    if (action === 'create') {
+      check(!sheet, 'Omit sheet to create a new worksheet.')
+      sheet = newSheet(d, a.table, a.title)
+    } else if (action !== 'refresh') {
+      check(sheet, 'Select a worksheet to edit.')
+      if (action === 'duplicate')
+        sheet = newSheet(d, sheet, a.title ?? (sheet.name + ' copy').slice(0, 120), {
+          example: sheet.example,
+          origin: 'Copy of ' + sheet.name,
+        })
+      else if (action === 'rename') {
+        check(a.title != null, 'Supply the new title.')
+        sheet.name = checkedName(a.title)
+      } else if (action === 'delete') {
+        check(
+          !d.sheets.some((s) => s.source?.sheet === sheet.id) &&
+            !d.things.some((o) => o.chart?.link?.sheet === sheet.id),
+          'Detach dependent calculations or charts before removing their source.',
+        )
+        d.sheets = d.sheets.filter((s) => s !== sheet)
+        sheet = null
+      } else if (action === 'unlink') {
+        delete sheet.imageResult
+        delete sheet.source
+      } else {
+        check(
+          !sheet.source && !sheet.imageResult,
+          'Unlink or duplicate this worksheet before changing calculated values.',
+        )
+        if (action === 'replace') {
+          check(a.table, 'Supply a replacement table.')
+          Object.assign(
+            sheet,
+            W.asSheet(a.table, checkedName(a.title, sheet.name), sheet.id, {
+              revision: sheet.revision + 1,
+            }),
+          )
+        } else {
+          const r = a.at?.row ?? 0,
+            c = a.at?.column ?? 0,
+            rows = a.values
+          check(
+            rows?.length && rows[0].length && rows.every((row) => row.length === rows[0].length),
+            'Paste a rectangular block of values.',
+          )
+          check(
+            rows[0].length + c <= sheet.headers.length &&
+              r + rows.length <= 100000 &&
+              (r + rows.length) * sheet.headers.length <= 1000000,
+            'The pasted cells exceed the worksheet dimensions.',
+          )
+          while (sheet.rows.length < r + rows.length) sheet.rows.push(sheet.headers.map(() => null))
+          rows.forEach((v, i) => sheet.rows[r + i].splice(c, v.length, ...v))
+          sheet.revision++
+        }
+      }
+    }
+    const { doc, logs } = await W.refresh(d, analyze, { force: action === 'refresh' })
+    return finish(doc, a, { sheet: sheet?.id, updated: logs })
+  }
+  async function analysis(a) {
+    const d = await root(a)
+    check(
+      Number(!!a.sheet) + Number(!!a.table) + Number(!!a.example) === 1,
+      'Choose a worksheet, new table or synthetic example.',
+    )
+    const input = a.sheet
+      ? lookup(d, a.sheet)
+      : newSheet(
+          d,
+          a.table || (await science.run('sample', { method: a.method })),
+          a.title || a.method,
+          a.example ? { example: true, origin: 'Synthetic example' } : {},
+        )
+    const options = a.options || {}
+    const result = await analyze({ method: a.method, table: W.contents(input), options })
+    const outputs = a.outputs ?? [{ kind: result.plots.length ? 'plot' : 'table' }]
+    check(outputs.length, 'Choose an output, or run analyze_data for results without a project.')
+    const placed = []
+    for (const target of outputs) {
+      const { kind, index = 0, style, box = {}, link = true } = target
+      const entry = (kind === 'plot' ? result.plots : result.tables)[index]
+      check(entry, 'No ' + kind + ' at index ' + index + '.')
+      if (kind === 'worksheet') {
+        check(
+          !target.target && !target.box && !target.style,
+          'Table worksheets have no canvas position or style.',
+        )
+        const record = W.fromResult(result, index, input, options, uid())
+        if (!link) delete record.source
+        if (target.title) record.name = checkedName(target.title)
+        d.sheets.push(record)
+        placed.push({ kind, sheet: record.id, index })
+      } else {
+        const c = S.linked(input, result, index, kind, options, style)
+        if (!link) delete c.link
+        D.render(c)
+        let layer
+        if (target.target) {
+          layer = resolve(d, target.target)
+          check(!layer.locked && layer.kind === 'chart', 'Select an unlocked chart or results table.')
+          check(!box.id || box.id === layer.id, 'Keep the existing chart ID when updating a layer.')
+          const [w, h] = S.sizes(c)
+          const same =
+            layer.chart.type === 'scientific' && S.sizes(layer.chart)[0] / S.sizes(layer.chart)[1] === w / h
+          Object.assign(layer, { chart: c }, same ? {} : { h: (layer.w * h) / w }, box)
+        } else {
+          layer = editor.insertChart(d, c, box)
+          d.things.push(layer)
+        }
+        if (
+          input.imageResult &&
+          outputs.length === 1 &&
+          !target.target &&
+          !target.box &&
+          (a.pair ?? d.things.length === 2)
+        )
+          Object.assign(d, S.pairedPanels(d, input.imageResult.image, layer.id))
+        placed.push({ kind, object: layer.id, index })
+      }
+    }
+    return finish(d, a, {
+      sheet: input.id,
+      outputs: placed,
+      analysis: {
+        method: a.method,
+        title: result.title,
+        notes: result.notes,
+        software: result.software,
+        tables: result.tables.map((t) => ({ name: t.name, rows: t.rows.length, headers: t.headers })),
+        plots: result.plots.map((p) => p.title),
+      },
+      ...(a.includeResults ? { results: result } : {}),
+    })
+  }
+  function setupImage(d, a) {
+    const target = a.object ? owner(d, a.object) : null
+    const src = target?.src
+    const ext = src?.match(/^data:image\/(jpeg|png|webp);/i)?.[1] || 'png'
+    const previous = target?.imageLab
+    const sources = a.sources ?? previous?.sources ?? (src ? [{ name: 'Image.' + ext, bytes: src }] : null)
+    check(sources?.length, 'Supply a placed image or at least one source.')
+    const recipe = structuredClone(a.recipe ?? (!a.sources ? previous?.recipe : undefined) ?? { steps: [] })
+    recipe.steps ||= []
+    if (a.append?.length) {
+      const { steps, overlays, cutout, ...before } = recipe
+      const [first, ...rest] = a.append
+      for (const k of Object.keys(before)) delete recipe[k]
+      recipe.steps = steps.concat([{ ...before, ...first }], rest)
+    }
+    return { target, sources, recipe }
+  }
+  async function image(a, readonly) {
+    const d = await root(a),
+      { target, sources, recipe } = setupImage(d, a)
+    if (readonly) {
+      const { maxSide, probe, includeRegions, returnPreview, thresholdPreview } = a
+      return science.run('image', {
+        sources,
+        recipe,
+        probe,
+        maxSide,
+        includeRegions,
+        returnPreview,
+        thresholdPreview,
+        export: a.export ?? 'preview',
+      })
+    }
+    const update = target && !a.copy
+    if (update) check(!target.locked, 'Unlock this image or create a copy.')
+    const result = await science.run('image', {
+      sources,
+      recipe,
+      export: 'png',
+      probe: a.probe,
+      includeRegions: false,
+    })
+    const active = result.images[result.image],
+      w = active.shape.x,
+      h = active.shape.y
+    const keep = a.keepSource !== false,
+      link = keep && a.link !== false
+    const attrs = {
+      src: result.preview,
+      iconName: active.name,
+      ...(keep ? { imageLab: S.imageLab({ sources, recipe, engine: result.engine }) } : {}),
+    }
+    let object,
+      logs = []
+    if (update) {
+      check(!a.box?.id || a.box.id === target.id, 'Keep the current ID or create a copy.')
+      const { trace, vector, pdbCode, imageLab, ...base } = target
+      const source = result.sources[0].shape
+      if (source.x / source.y !== w / h) {
+        const ratio = Math.min(base.w / w, base.h / h)
+        base.x += (base.w - w * ratio) / 2
+        base.y += (base.h - h * ratio) / 2
+        base.w = w * ratio
+        base.h = h * ratio
+        delete base.crop
+      }
+      object = { ...base, ...attrs, ...a.box }
+      d.things[d.things.indexOf(target)] = object
+      if (W.dependents(d, object.id).length) {
+        const updated = await W.imageUpdate(d, object.id, result, analyze, {
+          detach: !keep || a.unlink === true,
+        })
+        Object.assign(d, updated.doc)
+        logs = updated.logs
+      }
+    } else {
+      object = editor.put(d, 'image', a.box || {}, w, h, attrs)
+      d.things.push(object)
+    }
+    const example = sources.some((s) => s.sample)
+    const outputs = []
+    for (const index of a.measurements || []) {
+      const t = result.tables[index]
+      check(t, 'There is no measurement table at index ' + index + '.')
+      const sheet = newSheet(d, t, t.name, {
+        origin: 'Image Lab · ' + active.name,
+        example,
+        ...(link ? { imageResult: W.imageLink(object.id, result, index) } : {}),
+      })
+      outputs.push({ kind: 'worksheet', sheet: sheet.id, index })
+    }
+    for (const index of a.profiles || []) {
+      const plot = result.plots[index]
+      check(plot, 'There is no profile at index ' + index + '.')
+      const chart = S.chart({
+        plot,
+        ...(link ? { imageResult: W.imageLink(object.id, result, index, true) } : {}),
+      })
+      const layer = editor.insertChart(d, chart)
+      d.things.push(layer)
+      if ((a.pair ?? !update) && a.profiles.length === 1)
+        Object.assign(d, S.pairedPanels(d, object.id, layer.id))
+      outputs.push({ kind: 'plot', object: layer.id, index })
+    }
+    const { preview, file, ...measurements } = result
+    return finish(d, a, {
+      object: object.id,
+      outputs,
+      updated: logs,
+      image: {
+        name: active.name,
+        shape: active.shape,
+        unit: active.calibration.unit,
+        history: result.history,
+        notes: result.notes,
+        engine: result.engine,
+        pixels: result.pixels,
+        tables: result.tables.map((t) => ({ name: t.name, rows: t.rows.length, headers: t.headers })),
+        plots: result.plots.map((p) => p.title),
+      },
+      ...(a.includeResults ? { results: measurements } : {}),
+    })
+  }
+
+  function selectArea(doc, ids, padding = 10) {
+    check(
+      ids.length && padding >= 0 && padding <= 5000,
+      'Select one or more objects and use nonnegative padding.',
+    )
+    const list = new Set(ids)
+    const things = doc.things.filter((o) => list.has(o.id))
+    check(list.size === things.length, 'Unknown object in export selection.')
+    const b = geometry.box(things)
+    return {
+      ...doc,
+      w: Math.max(1, Math.ceil(b.w + 2 * padding)),
+      h: Math.max(1, Math.ceil(b.h + 2 * padding)),
+      things: things.map((o) => ({ ...o, x: o.x - b.x + padding, y: o.y - b.y + padding })),
+    }
+  }
+  async function exportFigure(a) {
+    const original = engine.validate((await read(a.id)).doc),
+      type = a.format
+    if (a.selection)
+      check(
+        ['png', 'svg', 'credits'].includes(type),
+        'Selection export is available for SVG, PNG and credits.',
+      )
+    const d = a.selection ? selectArea(original, a.selection, a.padding) : original
+    const base =
+      String(d.name)
+        .replace(/[^\w -]/g, '')
+        .trim() || 'Figure'
+    const file = (ext, mimeType, body, binary = false) => {
+      const filename = base + '.' + ext
+      const uri = 'cellfolio://export/' + encodeURIComponent(a.id) + '/' + encodeURIComponent(filename)
+      return {
+        id: a.id,
+        name: filename,
+        mimeType,
+        resource: { uri, mimeType, ...(binary ? { blob: body } : { text: body }) },
+      }
+    }
+    const graphics = engine.graphics()
+    if (type === 'project') {
+      if (!a.includeSources) {
+        for (const o of d.things) delete o.imageLab
+        for (const x of [...(d.sheets || []), ...d.things.map((o) => o.chart).filter(Boolean)])
+          delete x.imageResult
+      }
+      return {
+        ...file('cellfolio', 'application/json', JSON.stringify(d)),
+        includesOriginals: !!a.includeSources,
+      }
+    }
+    if (type === 'credits') return file('credits.txt', 'text/plain', graphics.credits(d) + '\n')
+    if (type === 'csv') {
+      const t = lookup(d, a.sheet)
+      return file('csv', 'text/csv', '\uFEFF' + W.delimited([t.headers, ...t.rows], ',', true))
+    }
+    if (type === 'recipe') {
+      const o = owner(d, a.object)
+      check(o.imageLab, 'This image has no saved recipe.')
+      return file(
+        'cfrecipe',
+        'application/json',
+        JSON.stringify(
+          { format: 'cellfolio.image.v1', engine: o.imageLab.engine, recipe: o.imageLab.recipe },
+          null,
+          2,
+        ),
+      )
+    }
+    if (type === 'image') {
+      const o = owner(d, a.object),
+        [header, bytes] = o.src.split(','),
+        mime = header.slice(5, header.indexOf(';'))
+      return file(mime.split('/')[1], mime, bytes, true)
+    }
+    if (type === 'chart_svg') {
+      const o = resolve(d, a.object)
+      check(o.chart?.type === 'scientific', 'Select a scientific graph or results table.')
+      return file('svg', 'image/svg+xml', D.svg(o.chart))
+    }
+    if (type === 'svg') return file('svg', 'image/svg+xml', await graphics.svg(d, a.transparent))
+    if (type === 'png') {
+      const { width, height, bytes } = await graphics.png(d, a)
+      return {
+        id: a.id,
+        name: base + '.png',
+        mimeType: 'image/png',
+        width,
+        height,
+        preview: 'data:image/png;base64,' + bytes,
+      }
+    }
+    throw Error('Unsupported export format.')
+  }
+  async function execute(name, a) {
+    const t = tools.find((t) => t.name === name)
+    check(t, 'Unknown workspace tool.')
+    verify(a, t.inputSchema, 'arguments')
+    if (name === 'editor_guide') {
+      if (a.command || a.kind) {
+        const desc = editor.description(a.command, a.kind)
+        if (a.kind)
+          desc.spec = Object.fromEntries(
+            Object.entries(objectSpec.properties).filter(([k]) => desc.fields.includes(k)),
+          )
+        return desc
+      }
+      const guide = summaryTools()
+      if (a.examples) guide.commands = editor.commands().map((k) => editor.description(k))
+      return guide
+    }
+    if (name === 'browse_icons') return editor.browse(a)
+    if (name === 'inspect_artwork') {
+      check(a.key ? !a.id && !a.object : !!a.object && !!a.id, 'Provide key, or a project and layer ID.')
+      const o = a.key ? { key: a.key } : resolve((await read(a.id)).doc, a.object)
+      return engine.graphics().inspect(o, a)
+    }
+    if (name === 'inspect_figure') return inspect(await read(a.id), a)
+    if (name === 'manage_figure') return manage(a.id, a)
+    if (name === 'export_figure') return exportFigure(a)
+    if (name === 'import_figure')
+      return finish(engine.validate({ ...a.project, ...(a.name ? { name: a.name } : {}) }), a)
+    if (name === 'edit_figure') {
+      const d = await root(a)
+      const { doc, selection, named, log } = editor.edit(d, a.commands)
+      return finish(doc, a, { selection, named, log })
+    }
+    if (name === 'edit_worksheet') return workbook(a)
+    if (name === 'analyze_figure') return analysis(a)
+    if (name === 'edit_image' || name === 'read_image') return image(a, name === 'read_image')
+    throw Error('Choose an available tool from editor_guide.')
+  }
+  return { execute, tools }
+}

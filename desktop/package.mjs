@@ -16,6 +16,7 @@ try {
     'scripts/laboratory.mjs',
     'scripts/store.mjs',
     'server/api.mjs',
+    'server/studio.mjs',
     'desktop/main.cjs',
     'desktop/assistant.cjs',
     'desktop/structures.cjs',
@@ -73,6 +74,23 @@ try {
         ['-parse-as-library', '-target', 'arm64-apple-macos26.0', source, '-o', dest],
         { stdio: 'inherit' },
       )
+    }
+    if (platform === process.platform && arch === process.arch) {
+      const res = path.join(
+        result[0],
+        platform === 'darwin' ? 'Cellfolio.app/Contents/Resources' : 'resources',
+      )
+      const base = path.join(root, 'node_modules', '@resvg')
+      const extensions = await fs.readdir(base).catch(() => [])
+      const packages = extensions.filter(
+        (k) => k === 'resvg-js' || k.startsWith('resvg-js-' + platform + '-' + arch),
+      )
+      if (packages.length > 1) {
+        for (const name of packages)
+          await fs.cp(path.join(base, name), path.join(res, 'graphics/node_modules/@resvg', name), {
+            recursive: true,
+          })
+      }
     }
     if (
       platform === process.platform &&

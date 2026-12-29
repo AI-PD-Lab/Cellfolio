@@ -1,0 +1,330 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { engine as E } from '../scripts/common.mjs'
+import { service } from '../server/api.mjs'
+import { scienceService } from '../scripts/science.mjs'
+const A = E.author
+const empty = { name: 'Study', w: 1190, h: 700, things: [] }
+const sampleIds = ['a', 'b', 'c']
+const source = E.validate({
+  ...empty,
+  things: sampleIds.map((id, i) => ({
+    kind: 'rect',
+    id,
+    x: 100 + i * 170,
+    y: 80 + i * 36,
+    w: 30 + 10 * i,
+    h: 40 + i * 20,
+    color: '#CCDDFF',
+  })),
+})
+function memory(science) {
+  const entries = new Map()
+  const add = async (r) => entries.set(r.id, structuredClone(r))
+  const api = service(
+    E,
+    {
+      write: add,
+      update: add,
+      read: async (k) => structuredClone(entries.get(k)),
+      list: async () => ({ figures: [...entries.values()].map(({ doc, ...rest }) => rest) }),
+    },
+    'https://example.test',
+    science,
+  )
+  return { ...api, entries }
+}
+const apply = (commands, doc = source) => A.edit(doc, commands)
+const op = (op, options = {}, ids, as) => ({ op, options, ids, as })
+
+test('All editor commands and artwork sources can be discovered on the illustration server', async () => {
+  const api = memory()
+  const guide = await api.execute('editor_guide', { examples: true })
+  assert.ok(guide.commands.length >= 43)
+  assert.ok(guide.commands.every((t) => t.description))
+  assert.equal(guide.science, false)
+  assert.equal(guide.installed.includes('edit_image'), false)
+  assert.ok(guide.exports.includes('svg'))
+  const result = await api.execute('edit_figure', guide.examples.draw)
+  assert.equal(result.count, 2)
+  const machine = await api.execute('browse_icons', { library: 'ml', limit: 3 })
+  assert.equal(machine.icons.length, 3)
+  assert.equal(machine.nextOffset, 3)
+  assert.ok(machine.icons.every((o) => o.topic))
+  const bio = await api.execute('browse_icons', { library: 'bio', ids: ['tc', 'b305', 'ml_mlp'] })
+  assert.equal(bio.icons.length, 2)
+  const tc = await api.execute('inspect_artwork', { key: 'tc', limit: 5 })
+  const group = tc.groups.find((g) => g.name === 'Nucleus')
+  assert.ok(group.last > group.first)
+  const changed = await api.execute('edit_figure', {
+    id: result.id,
+    commands: [
+      {
+        op: 'parts',
+        ids: [result.named.cell[0]],
+        options: {
+          ranges: [{ first: group.first, last: group.last, values: { tint: '#C9B9DE', strength: 58 } }],
+        },
+      },
+    ],
+  })
+  const art = await api.execute('inspect_artwork', {
+    id: changed.id,
+    object: result.named.cell[0],
+    offset: group.first,
+    limit: 2,
+  })
+  assert.equal(art.slots[0].edits.tint, '#C9B9DE')
+  assert.equal(art.slots[1].edits.strength, 58)
+  assert.equal((await api.read(result.id)).doc.things[0].parts, undefined)
+  const native = await api.execute('export_figure', { id: changed.id, format: 'project' })
+  const copy = await api.execute('import_figure', { project: JSON.parse(native.resource.text) })
+  assert.deepEqual((await api.read(copy.id)).doc, (await api.read(changed.id)).doc)
+})
+test('Transform transactions respect locks, groups, aliases, rotation and anchor points', () => {
+  const d = apply([
+    op('select', { kind: 'rect' }, undefined, 'picked'),
+    op('align', { edge: 'top' }),
+    op('distribute', { axis: 'x', gap: 12 }),
+    op('group', { id: 'panels' }),
+    op('transform', { scale: 2, anchor: [0, 0] }),
+    op('move', { x: 0, y: 0 }),
+    op('ungroup'),
+    op('order', { to: 'front' }, ['a']),
+    op('lock', {}, ['@picked']),
+  ]).doc
+  assert.deepEqual(
+    d.things.map((o) => [o.id, o.x, o.y, o.w, o.locked]),
+    [
+      ['b', 84, 0, 80, true],
+      ['c', 188, 0, 100, true],
+      ['a', 0, 0, 60, true],
+    ],
+  )
+  assert.throws(() => apply([op('move', { dx: 3 }, ['a'])], d), /Unlock/)
+  assert.throws(
+    () => apply([op('move', { dx: 3 }, ['a']), op('set', { values: { bad: 123 } })]),
+    /Unknown layer/,
+  )
+  assert.throws(() => apply([op('move', { dx: 3 }, ['missing'])]), /does not exist/)
+  assert.throws(
+    () => apply([op('set', { values: JSON.parse('{"__proto__":{"bad":1}}') }, ['a'])]),
+    /Unsafe/,
+  )
+  assert.equal(source.things[0].x, 100)
+  const rounded = apply([
+    op('select'),
+    op('matchSize', { key: 'a' }),
+    op('arrangeGrid', { cols: 2, gapX: 12, gapY: 5, x: 40, y: 20 }),
+    op('resize', { width: 400, height: 170, proportional: false, anchor: [0, 0] }),
+  ])
+  const b = A.geometry.box(rounded.doc.things)
+  assert.ok(Math.abs(b.w - 400) < 1e-10 && Math.abs(b.h - 170) < 1e-10 && b.x === 40 && b.y === 20)
+  const flipped = apply([op('flip', { axis: 'x' }, ['b'])])
+  assert.ok(flipped.doc.things[1].flip)
+  const order = apply([op('order', { to: 'forward' }, ['a', 'b'])])
+  assert.deepEqual(
+    order.doc.things.map((t) => t.id),
+    ['c', 'a', 'b'],
+  )
+})
+test('Copies preserve internal connector targets and groups', () => {
+  const r = apply([
+    op('connect', { from: 'a', to: 'b', id: 'ab' }),
+    op('group', { id: 'first' }, ['a', 'b', 'ab']),
+    op('duplicate', { count: 2, dx: 0, dy: 180 }),
+  ])
+  const copies = r.doc.things.slice(-6)
+  for (const i of [0, 3]) {
+    const [a, b, line] = copies.slice(i, i + 3)
+    assert.equal(line.from, a.id)
+    assert.equal(line.to, b.id)
+    assert.equal(a.group, line.group)
+    assert.notEqual(line.group, 'first')
+    assert.ok(line.y > 200)
+  }
+  assert.notEqual(copies[0].group, copies[3].group)
+  const removed = apply([op('delete', {}, ['a'])], r.doc)
+  assert.equal(removed.doc.things.find((o) => o.id === 'ab').from, undefined)
+})
+test('Rich text, gradient layers, biology brushes and ML components remain editable after rendering', async () => {
+  const r = apply(
+    [
+      op('text', { id: 'label', text: 'F = ax2', fs: 20 }),
+      op('textRange', { start: 6, script: 'super' }),
+      op('replaceText', { find: 'ax', replace: 'bx' }),
+      op('dna', { id: 'dna', duplex: { sites: 12 } }),
+      op('dnaStyle', { values: { look: 'tiles', ends: [0, 1, 2, 0] } }),
+      op('brush', { id: 'brush' }),
+      op('brushPath', {
+        points: [
+          [0, 0.1],
+          [0.5, 0.9],
+          [1, 0.1],
+        ],
+      }),
+      op('module', { label: 'Encoder', tone: 3 }),
+      op('blockStyle', { mode: 'solid' }),
+      op('path', { w: 90, h: 60, d: 'M5 5 L40 45 L80 6 Z' }),
+      op('style', { values: { gradient: { ramp: 'linear', fill: '#0088AA', end: '#2468CD' } } }),
+      op('replaceColor', { from: '#2468CD', to: '#BE5088' }),
+      op('select'),
+      op('panels', { rows: 2, cols: 3, fit: true, labels: 'lower', border: true }),
+      op('guides', { rows: 2, cols: 3, margin: 30, gutter: 20 }),
+    ],
+    empty,
+  )
+  const t = r.doc.things.find((o) => o.id === 'label')
+  assert.deepEqual(t.runs, [
+    [0, 6, 0],
+    [6, 7, 8],
+  ])
+  assert.equal(t.text, 'F = bx2')
+  assert.equal(r.doc.guides.cols, 3)
+  assert.equal(r.doc.things.find((o) => o.kind === 'path').gradient.end, '#BE5088')
+  const svg = await E.graphics().svg(r.doc)
+  assert.match(svg, /baseline-shift="super"/)
+  assert.doesNotMatch(svg, /NaN|undefined|Infinity/)
+  assert.deepEqual(E.validate(r.doc), r.doc)
+})
+test('Dry runs and failed transactions create no revisions. Project actions require exact IDs', async () => {
+  const api = memory()
+  const args = { name: 'Empty test', commands: [{ op: 'network', options: { widths: [2, 4, 3] } }] }
+  const draft = await api.execute('edit_figure', { ...args, dryRun: true })
+  assert.equal(draft.id, undefined)
+  assert.equal(api.entries.size, 0)
+  const r = await api.execute('edit_figure', args)
+  const old = await api.read(r.id)
+  await assert.rejects(
+    api.execute('edit_figure', { id: r.id, commands: [{ op: 'move', ids: ['missing'] }] }),
+  )
+  await assert.rejects(api.execute('edit_figure', { id: r.id, commands: [{ op: 'unknown' }] }))
+  await assert.rejects(
+    api.execute('edit_figure', {
+      id: r.id,
+      commands: [
+        {
+          op: 'add',
+          options: {
+            objects: [{ id: 'src', kind: 'image', src: 'file:///tmp/x', x: 0, y: 0, w: 4, h: 3 }],
+          },
+        },
+      ],
+    }),
+  )
+  assert.equal(api.entries.size, 1)
+  assert.deepEqual(await api.read(r.id), old)
+  const rpc = await api.rpc({
+    id: 1,
+    method: 'tools/call',
+    params: {
+      name: 'export_figure',
+      arguments: { id: r.id, format: 'svg', selection: r.selection.slice(-2) },
+    },
+  })
+  assert.equal(rpc.result.content[1].resource.mimeType, 'image/svg+xml')
+  assert.match(rpc.result.content[1].resource.text, /^<svg/)
+  const clone = await api.execute('manage_figure', { id: r.id, action: 'duplicate', name: 'Copy' })
+  await api.execute('manage_figure', { id: clone.id, action: 'trash' })
+  assert.equal((await api.execute('list_figures', { trash: true })).figures.length, 1)
+  await api.execute('manage_figure', { id: clone.id, action: 'restore' })
+  assert.equal((await api.read(clone.id)).doc.name, 'Copy')
+})
+
+const probeScience = scienceService()
+const enabled = !!probeScience
+probeScience?.close()
+test(
+  'MCP applications create and refresh statistical and imaging projects in the editor store',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const api = memory(sci)
+    const call = (name, args) => api.execute(name, args)
+    const examples = (await call('editor_guide')).examples
+    const plot = await call('analyze_figure', examples.analysis)
+    assert.deepEqual(
+      plot.outputs.map((o) => o.kind),
+      ['plot', 'table'],
+    )
+    const ref = await call('inspect_figure', { id: plot.id, sheet: plot.sheet })
+    assert.equal(ref.worksheet.values[0].length, 2)
+    const info = { id: plot.id, sheet: plot.sheet, action: 'paste' }
+    const changed = await call('edit_worksheet', { ...info, values: [[101.6]] })
+    assert.equal(changed.updated.length, 2)
+    assert.equal(changed.parent, plot.id)
+    assert.equal((await api.read(changed.id)).doc.sheets[0].rows[0][0], 101.6)
+    const count = api.entries.size
+    await assert.rejects(call('edit_worksheet', { ...info, values: [['no number']] }))
+    assert.equal(api.entries.size, count)
+    const image = await call('edit_image', examples.image)
+    const stat = await call('analyze_figure', {
+      id: image.id,
+      sheet: image.outputs[0].sheet,
+      method: 'violin',
+      options: { columns: ['Area'] },
+    })
+    const doc = (await api.read(stat.id)).doc
+    assert.equal(doc.sheets[0].rows.length, 30)
+    assert.ok(
+      doc.things[0].x + doc.things[0].w < doc.things[1].x ||
+        doc.things[0].y + doc.things[0].h < doc.things[1].y,
+    )
+    const recipe = structuredClone(examples.image.recipe)
+    recipe.steps[0].params = { method: 'Li' }
+    const next = await call('edit_image', { id: stat.id, object: image.object, recipe })
+    assert.deepEqual(
+      next.updated.map((o) => o.type),
+      ['measurement', 'chart'],
+    )
+    const n = await api.read(next.id)
+    assert.notEqual(n.doc.sheets[0].rows[0][1], doc.sheets[0].rows[0][1])
+    const fromImage = await call('read_image', {
+      id: next.id,
+      object: image.object,
+      returnPreview: false,
+      probe: [[1, 1]],
+    })
+    assert.equal(fromImage.pixels[0].length, 3)
+    const stack = await call('edit_image', {
+      sources: [{ sample: 'stack' }],
+      recipe: {
+        steps: [
+          { op: 'stacks.z_project' },
+          { op: 'overlay.scale_bar' },
+          { op: 'analyze.plot_profile', roi: { type: 'line', x1: 0, x2: 390, y1: 30, y2: 210 } },
+        ],
+      },
+      profiles: [0],
+      measurements: [0],
+    })
+    assert.equal(stack.count, 2)
+    const read = await api.rpc({
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'read_image',
+        arguments: { id: stack.id, object: stack.object, export: 'tiff', returnPreview: false },
+      },
+    })
+    const attachment = read.result.content[1].resource
+    assert.equal(attachment.mimeType, 'image/tiff')
+    assert.ok(attachment.blob.length > 100000)
+    const bytes = attachment.blob
+    const placed = await call('edit_image', { sources: [{ name: 'stack.ome.tif', bytes }] })
+    for (const detail of ['objects', 'summary', 'recipes']) {
+      const visible = await call('inspect_figure', { id: placed.id, detail })
+      assert.ok(!JSON.stringify(visible).includes(bytes.slice(0, 200)))
+    }
+    for (const includeSources of [false, true]) {
+      const file = await call('export_figure', { id: placed.id, format: 'project', includeSources })
+      const native = JSON.parse(file.resource.text)
+      assert.equal(!!native.things[0].imageLab, includeSources)
+      assert.equal(file.resource.text.includes(bytes.slice(0, 200)), includeSources)
+    }
+    const png = await call('export_figure', { id: stack.id, format: 'png', width: 900 })
+    assert.equal(png.width, 900)
+    assert.match(png.preview, /^data:image\/png;base64,iVBOR/)
+  },
+)

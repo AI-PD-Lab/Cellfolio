@@ -1,0 +1,1221 @@
+// A document transaction uses the same geometry, artwork and validated projects
+// in the desktop app, the local MCP server and the hosted illustration editor.
+function createAuthoring(engine, library) {
+  const geometry = createGeometry()
+  const libraryIndex = new Map(library.map((x) => [x.id, x]))
+  const own = (o, k) => Object.hasOwn(o, k)
+  const uuid = () => crypto.randomUUID()
+  const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+  const validId = (v) =>
+    typeof v === 'string' &&
+    /^[\w-]{1,80}$/.test(v) &&
+    !['constructor', 'prototype', '__proto__'].includes(v)
+  const number = (v, min = -50000, max = 50000) => Number.isFinite(v) && v >= min && v <= max
+  function check(ok, msg) {
+    if (!ok) throw Error(msg)
+  }
+  function n(value, lo = -50000, hi = 50000, what = 'value') {
+    check(number(value, lo, hi), 'Check ' + what + ' (' + lo + ' to ' + hi + ').')
+    return value
+  }
+  function whole(value, lo, hi, what = 'count') {
+    check(Number.isInteger(value), 'Use a whole number for ' + what + '.')
+    return n(value, lo, hi, what)
+  }
+  function color(v) {
+    check(typeof v === 'string' && /^#[a-f0-9]{6}$/i.test(v), 'Use a six-digit hex color.')
+    return v
+  }
+  function title(v, max = 100) {
+    check(
+      typeof v === 'string' && v.trim().length && v.length <= max,
+      'Enter text up to ' + max + ' characters.',
+    )
+    return v
+  }
+  function only(o, keys, where) {
+    check(object(o), 'Check ' + where + '.')
+    const allowed = typeof keys === 'string' ? keys.split(' ') : keys
+    for (const k of Object.keys(o))
+      check(allowed.includes(k), 'Unknown ' + where + ' field “' + k.slice(0, 60) + '”.')
+  }
+  const kinds = {
+    rect: 'color stroke weight radius noFill gradient mlTone mlPanel',
+    ellipse: 'color stroke weight noFill gradient',
+    path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
+    text: 'text color fs family align leading tracking bold italic underline runs wraps originalInk',
+    icon: 'key hue parts crop skew',
+    image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
+    chart: 'chart',
+    strand: 'key points unit spacing offset smooth follow closed hue duplex parts',
+    arrow: 'color weight dashed rx ry from to bend tip',
+    leader: 'color weight dashed rx ry from to bend tip',
+    line: 'color weight dashed rx ry from to bend tip brush spacing controls',
+  }
+  const common = 'x y w h rot opacity flip flipY locked hidden group layerName tag blend blur shadow'
+  const styleFields =
+    'color stroke weight noFill radius gradient opacity blend blur shadow hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
+  const help = {
+    canvas: [
+      'name width height scale',
+      'Name or resize the page, optionally scaling the artwork. Use 200–5000 px per dimension.',
+    ],
+    guides: [
+      'rows cols margin gutter x y visible clear',
+      'Set nonprinting layout guides, custom x/y positions or clear them.',
+    ],
+    add: [
+      'objects',
+      'Add native editable objects. Each needs kind and x,y,w,h. Use custom ids to refer to them later in this transaction.',
+    ],
+    text: [
+      'text x y w h fs color family align leading tracking bold italic underline layerName id',
+      'Add a label or multiline frame, using the top left corner.',
+    ],
+    icon: [
+      'key x y w h id layerName parts crop hue',
+      'Add one library icon. Supply key from browse_icons. Omitting h preserves aspect.',
+    ],
+    path: [
+      'd x y w h id matrix color stroke weight noFill evenOdd cap join dashes layerName',
+      'Draw an SVG path in local pixels. For other coordinate systems pass a six-term matrix mapping to a unit square.',
+    ],
+    brush: [
+      'key x y w h id points unit spacing closed smooth follow offset hue parts layerName',
+      'Repeat a motif along 2–64 normalized points. Default brush uses a bilayer.',
+    ],
+    dna: [
+      'x y w h id points unit spacing closed smooth follow offset duplex layerName',
+      'Editable paired strands. duplex.look may be letters, twist, rungs, tiles or beads. ends are the four independent trim counts.',
+    ],
+    graph: [
+      'chart x y w h id layerName',
+      'Place a native chart or saved scientific result. For new calculations use analyze_figure.',
+    ],
+    module: [
+      'label subtitle tone depth x y w h style',
+      'Build a grouped ML module. tone 0–5, depth 1–12, style.mode paper, soft, solid, bold or bare.',
+    ],
+    network: ['widths color x y w h group', 'Build 2–8 fully connected layers of 1–12 nodes each.'],
+    template: ['template x y w h style', 'Place a complete named template in a box on this page.'],
+    connect: [
+      'from to id kind color weight tip bend dashed layerName',
+      'Attach an arrow, leader or line to two object IDs. Moving an endpoint updates the connector.',
+    ],
+    select: [
+      'kind group tag layerName color key match region intersect locked hidden wholeGroups',
+      'Select all or filter by attributes, a text substring or a box. Empty ids start with the whole page.',
+    ],
+    set: ['values clear', 'Patch native fields on the selected objects or clear optional fields by name.'],
+    move: ['dx dy x y', 'Move the selection by a delta or set its bounding box top left.'],
+    resize: [
+      'width height proportional anchor each',
+      'Resize a selection or each object about an anchor pair, e.g. [0.5,0.5]. Set proportional=false to stretch.',
+    ],
+    transform: [
+      'scale angle dx dy anchor each',
+      'Rotate and scale the selection around a fractional anchor. Positive angles turn clockwise.',
+    ],
+    flip: ['axis each', 'Mirror horizontally (x) or vertically (y), as a selection or individually.'],
+    align: [
+      'edge relative key',
+      'Align left, center, right, top, middle or bottom. relative is selection, page, key or a box.',
+    ],
+    distribute: [
+      'axis relative gap centers',
+      'Even spacing in x or y. Give a fixed gap or choose equal centers.',
+    ],
+    arrangeGrid: [
+      'cols gapX gapY x y align',
+      'Arrange groups in rows with consistent column widths and row heights.',
+    ],
+    matchSize: ['key dimension proportional', 'Match width, height or both to a key object.'],
+    panels: [
+      'rows cols gap margin size labels border color fit',
+      'Create labeled panels. Fit selected objects or groups in order.',
+    ],
+    group: ['id name', 'Group the selected objects.'],
+    ungroup: [],
+    order: ['to key', 'Move layers to front, back, forward, backward, above or below a key.'],
+    lock: ['value', 'Lock or unlock selected layers.'],
+    hide: ['value', 'Hide or reveal selected layers.'],
+    duplicate: [
+      'dx dy count angle scale keepSelection',
+      'Duplicate in a series. Internal groups and connector targets are remapped per copy.',
+    ],
+    delete: [],
+    style: [
+      'values clear',
+      'Set fill color, gradient, outline, typography, blur, shadow, opacity or blend.',
+    ],
+    copyStyle: ['from fields', 'Copy shared appearance fields from one layer.'],
+    replaceColor: [
+      'from to',
+      'Replace a six-digit hex color across selected editable paints, parts and graph palettes.',
+    ],
+    blockStyle: ['mode radius weight custom', 'Change ML module appearance and adapt label contrast.'],
+    crop: [
+      'shape x y w h points clear',
+      'Crop icons and images to rect, oval, round, hex, diamond or polygon using normalized coordinates.',
+    ],
+    parts: [
+      'edits ranges remove reset',
+      'Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices.',
+    ],
+    dnaStyle: ['values', 'Adjust the duplex settings on selected DNA brushes.'],
+    brushPath: [
+      'points unit spacing closed follow smooth offset key',
+      'Reshape selected repeating brushes or change their spacing and motif.',
+    ],
+    chartStyle: [
+      'values clear',
+      'Edit a scientific chart’s appearance while preserving its underlying data.',
+    ],
+    textRange: [
+      'start end bold italic underline script',
+      'Format a character range. Indices are zero-based, end exclusive. script is super, sub or normal.',
+    ],
+    replaceText: [
+      'find replace caseSensitive',
+      'Replace literal text, preserving unaffected character formatting.',
+    ],
+    detach: ['kind', 'Unlink chart data or connected arrows and keep a snapshot.'],
+  }
+  help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
+  help.ungroup = ['', 'Release the groups containing the selected objects.']
+  const examples = {
+    add: {
+      objects: [{ id: 'p1', kind: 'rect', x: 70, y: 110, w: 240, h: 120, color: '#316EAB', radius: 8 }],
+    },
+    icon: { key: 'tc', x: 100, y: 120, w: 180, id: 'cell' },
+    text: { text: 'Control', x: 45, y: 40, w: 155, fs: 24, bold: true, align: 'start' },
+    brush: {
+      key: 'unit_bilayer',
+      x: 100,
+      y: 300,
+      w: 560,
+      h: 85,
+      points: [
+        [0, 0.1],
+        [0.5, 0.9],
+        [1, 0.1],
+      ],
+      unit: 28,
+    },
+    dna: { x: 50, y: 80, w: 460, h: 70, duplex: { sites: 18, ends: [3, 0, 0, 2], look: 'letters' } },
+    path: {
+      d: 'M0 50 Q 90 -40 170 50',
+      x: 50,
+      y: 100,
+      w: 170,
+      h: 65,
+      stroke: '#316EAB',
+      noFill: true,
+      weight: 3,
+    },
+    connect: { from: 'cell', to: 'p1', kind: 'arrow' },
+    select: { kind: 'text', match: 'control' },
+    set: { values: { opacity: 0.9, layerName: 'Panel A' }, clear: ['shadow'] },
+    move: { dx: 30, dy: -4 },
+    transform: { angle: 15, anchor: [0, 0] },
+    resize: { width: 360, height: 160, proportional: false },
+    align: { edge: 'left', relative: 'page' },
+    distribute: { axis: 'x', gap: 24 },
+    panels: { rows: 2, cols: 2, labels: 'lower', margin: 32, gap: 18, fit: true },
+    duplicate: { dx: 100, dy: 0, count: 3 },
+    order: { to: 'back' },
+    group: { id: 'input' },
+    hide: { value: false },
+    lock: { value: false },
+    parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
+    crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
+    style: { values: { color: '#177869', stroke: '#153747', weight: 2 } },
+    chartStyle: { values: { palette: 'plum', ratio: 'wide', grid: 'major' } },
+    module: { label: 'Encoder', subtitle: 'Four stages', tone: 2, style: { mode: 'solid' } },
+    network: { widths: [3, 5, 3] },
+    textRange: { start: 3, end: 4, script: 'super' },
+  }
+  const allCommands = () => Object.keys(help)
+  function describe(command, kind) {
+    if (kind) {
+      check(own(kinds, kind), 'Unknown object kind.')
+      return {
+        kind,
+        fields: (common + ' ' + kinds[kind]).split(' '),
+        units:
+          'Position and size use page pixels. rot is in degrees. opacity is 0–1. All paint colors are #rrggbb.',
+      }
+    }
+    if (command) {
+      check(own(help, command), 'Unknown editor command.')
+      const [names, description] = help[command]
+      return {
+        command,
+        description,
+        options: names.split(' ').filter(Boolean),
+        ...(examples[command] ? { example: { op: command, options: examples[command] } } : {}),
+      }
+    }
+    return {
+      commands: allCommands(),
+      objectKinds: Object.keys(kinds),
+      styles: styleFields.split(' '),
+      usage:
+        'Pass commands as {op,ids?,options?,as?}. Commands use the previous selection when ids are omitted. Save a selection with as, then refer to it in ids as @name. A bare ID targets an exact layer. Use select to start with all objects.',
+    }
+  }
+  function browse({ library: scope = 'all', category, query = '', offset = 0, limit = 32, ids } = {}) {
+    check(['all', 'bio', 'ml'].includes(scope), 'Choose bio, ml or all.')
+    whole(offset, 0, 1000000, 'offset')
+    whole(limit, 1, 100, 'limit')
+    if (ids) check(Array.isArray(ids) && ids.length <= 100, 'Supply up to 100 icon IDs.')
+    const categories = new Map()
+    const words = String(query)
+      .toLowerCase()
+      .split(/[\s_-]+/g)
+      .filter(Boolean)
+    const result = []
+    for (const entry of library) {
+      const machine = entry.category === 'Machine learning'
+      if (scope !== 'all' && machine !== (scope === 'ml')) continue
+      const section = machine ? entry.mlTopic || 'Other' : entry.category
+      if (ids && !ids.includes(entry.id)) continue
+      const phrase = [entry.id, entry.label, entry.name, entry.category, section, entry.tags, entry.author]
+        .join(' ')
+        .toLowerCase()
+      if (!words.every((w) => phrase.includes(w))) continue
+      categories.set(section, (categories.get(section) || 0) + 1)
+      if (category && category !== section) continue
+      result.push(entry)
+    }
+    return {
+      total: result.length,
+      categories: Object.fromEntries([...categories].sort(([a], [b]) => a.localeCompare(b))),
+      icons: result
+        .slice(offset, offset + limit)
+        .map((a) => ({
+          id: a.id,
+          name: a.label || a.name,
+          category: a.category,
+          topic: a.mlTopic,
+          width: a.w,
+          height: a.h,
+          author: a.author,
+          license: a.license,
+        })),
+      ...(result.length > offset + limit ? { nextOffset: offset + limit } : {}),
+    }
+  }
+  function frame(d, args, W, H, fit = true) {
+    const intrinsicW = W || 100,
+      intrinsicH = H || 100
+    let [x, y, w, h] = fit
+      ? ScienceData.placement(d, intrinsicW, intrinsicH)
+      : [(d.w - intrinsicW) / 2, (d.h - intrinsicH) / 2, intrinsicW, intrinsicH]
+    if (args.w != null || args.h != null) {
+      w = args.w ?? (args.h * intrinsicW) / intrinsicH
+      h = args.h ?? (args.w * intrinsicH) / intrinsicW
+      x = (d.w - w) / 2
+      y = (d.h - h) / 2
+    }
+    return { x: n(args.x ?? x), y: n(args.y ?? y), w: n(w, 0.001), h: n(h, 0.001) }
+  }
+  function put(d, kind, args, W, H, details = {}, fit = true) {
+    const { x, y, w, h } = frame(d, args, W, H, fit)
+    if (args.id != null)
+      check(validId(args.id), 'Use a short identifier with letters, digits, dashes or underscores.')
+    return engine.item(kind, x, y, w, h, {
+      ...details,
+      ...(args.id ? { id: args.id } : {}),
+      ...(args.layerName ? { layerName: title(args.layerName) } : {}),
+    })
+  }
+  function insertChart(d, chart, args = {}) {
+    const clean = engine.chartData(chart)
+    return put(d, 'chart', args, ...(clean.type === 'scientific' ? ScienceData.sizes(clean) : [600, 400]), {
+      chart: clean,
+    })
+  }
+
+  function insert(d, op, a) {
+    if (op === 'add') {
+      check(
+        Array.isArray(a.objects) && a.objects.length && a.objects.length <= 1500,
+        'Choose 1–1500 native objects.',
+      )
+      for (const x of a.objects) {
+        check(object(x) && own(kinds, x.kind), 'Unknown object kind.')
+        only(x, 'id kind ' + common + ' ' + kinds[x.kind], x.kind)
+        if (x.id !== undefined) check(validId(x.id), 'Choose a valid object id.')
+      }
+      return engine.validate({ ...d, things: a.objects }).things
+    }
+    if (op === 'graph') return [insertChart(d, a.chart, a)]
+    if (op === 'template' || op === 'network') {
+      const source =
+        op === 'template'
+          ? engine.fromTemplate(title(a.template), undefined, a.style)
+          : engine.neuralDiagram(a.widths, a.color)
+      const items = source.things,
+        old = { x: 0, y: 0, w: source.w, h: source.h }
+      const pos = frame(d, a, old.w, old.h)
+      const scale = Math.min(pos.w / source.w, pos.h / source.h)
+      geometry.transform(items, structuredClone(items), old, scale, 0, [
+        pos.x + pos.w / 2,
+        pos.y + pos.h / 2,
+      ])
+      if (a.group) {
+        const group = uuid()
+        for (const o of items) o.group = group
+      }
+      return items
+    }
+    if (op === 'module') {
+      const w = n(a.w ?? 210, 40),
+        h = n(a.h ?? 90, 20)
+      const x = n(a.x ?? (d.w - w) / 2),
+        y = n(a.y ?? (d.h - h) / 2)
+      return engine.moduleParts(
+        title(a.label),
+        a.subtitle ? title(a.subtitle) : '',
+        whole(a.tone ?? 0, 0, 5),
+        whole(a.depth ?? 1, 1, 12),
+        w,
+        h,
+        x + w / 2,
+        y + h / 2,
+        a.style,
+      )
+    }
+    const { x, y, w, h, id, layerName, ...fields } = a
+    if (op === 'text') {
+      const label = title(a.text, 4000),
+        fs = n(a.fs ?? 24, 0.1, 5000),
+        lines = label.split('\n')
+      const width = w ?? Math.max(...lines.map((s) => s.length)) * fs * 0.62
+      const height = h ?? fs * (1.36 + (lines.length - 1) * (a.leading ?? 1.25))
+      return [
+        put(
+          d,
+          'text',
+          { ...a, w: width, h: height },
+          width,
+          height,
+          { color: '#152744', align: 'start', fs, ...fields },
+          false,
+        ),
+      ]
+    }
+    if (op === 'icon') {
+      const entry = libraryIndex.get(a.key)
+      check(entry, 'Unknown icon. Use browse_icons to find its key.')
+      return [put(d, 'icon', a, 145, 145 * (entry.h / entry.w || 1), fields, false)]
+    }
+    if (op === 'brush' || op === 'dna') {
+      const key = op === 'dna' ? 'unit_dna' : (a.key ?? 'unit_bilayer')
+      const points = a.points ?? [
+        [0, 0.5],
+        [1, 0.5],
+      ]
+      return [
+        put(
+          d,
+          'strand',
+          a,
+          400,
+          72,
+          {
+            unit: 32,
+            spacing: 1,
+            offset: 0,
+            points,
+            ...fields,
+            key,
+            ...(op === 'dna' ? { duplex: engine.duplexData(a.duplex) } : {}),
+          },
+          false,
+        ),
+      ]
+    }
+    if (op === 'path') {
+      check(a.w && a.h, 'Give the path width and height in local pixels.')
+      return [put(d, 'path', a, a.w, a.h, { matrix: [1 / a.w, 0, 0, 1 / a.h, 0, 0], ...fields }, false)]
+    }
+    throw Error('Choose a supported insertion.')
+  }
+  function anchorPoint(box, anchor = [0.5, 0.5]) {
+    check(Array.isArray(anchor) && anchor.length === 2, 'Anchor needs [x,y] fractions.')
+    return [box.x + box.w * n(anchor[0], 0, 1), box.y + box.h * n(anchor[1], 0, 1)]
+  }
+  function transform(items, a) {
+    const b = geometry.box(items)
+    const [ax, ay] = anchorPoint(b, a.anchor)
+    const scale = n(a.scale ?? 1, 0.0001, 5000, 'scale'),
+      angle = n(a.angle ?? 0, -36000, 36000, 'angle')
+    const dx = n(a.dx ?? 0),
+      dy = n(a.dy ?? 0),
+      r = (angle * Math.PI) / 180
+    const x = (b.x + b.w / 2 - ax) * scale,
+      y = (b.y + b.h / 2 - ay) * scale
+    const center = [
+      ax + dx + x * Math.cos(r) - y * Math.sin(r),
+      ay + dy + x * Math.sin(r) + y * Math.cos(r),
+    ]
+    geometry.transform(items, structuredClone(items), b, scale, angle, center)
+  }
+  function resize(items, a) {
+    const b = geometry.box(items)
+    check(a.width != null || a.height != null, 'Set a width or height.')
+    const w = n(a.width ?? b.w, 0),
+      h = n(a.height ?? b.h, 0)
+    if (a.proportional !== false) {
+      const x = a.width != null && b.w ? w / b.w : Infinity
+      const y = a.height != null && b.h ? h / b.h : Infinity
+      return transform(items, { scale: Math.min(x, y), anchor: a.anchor })
+    }
+    const [ax, ay] = anchorPoint(b, a.anchor)
+    const next = { x: ax - ((ax - b.x) * w) / (b.w || 1), y: ay - ((ay - b.y) * h) / (b.h || 1), w, h }
+    geometry.stretch(items, structuredClone(items), b, next)
+  }
+  function mirror(items, axis) {
+    check(['x', 'y'].includes(axis), 'Mirror on x or y.')
+    const b = geometry.box(items),
+      dim = axis === 'x' ? 'w' : 'h'
+    for (const o of items) {
+      o[axis] = 2 * b[axis] + b[dim] - o[dim] - o[axis]
+      const attr = axis === 'x' ? 'flip' : 'flipY'
+      o[attr] = !o[attr]
+      o.rot = -o.rot
+    }
+  }
+  function regions(d, items, a, key) {
+    if (a.relative === 'key' || a.key != null) return geometry.bounds(key(a.key))
+    if (object(a.relative)) {
+      const { x, y, w, h } = a.relative
+      return { x: n(x), y: n(y), w: n(w, 0), h: n(h, 0) }
+    }
+    const page = a.relative === 'page' || (!a.relative && geometry.units(items).length === 1)
+    check(page || !a.relative || a.relative === 'selection', 'Use a page, selection, key or box.')
+    return page ? { x: 0, y: 0, w: d.w, h: d.h } : geometry.box(items)
+  }
+  function grid(items, a) {
+    const units = geometry.units(items),
+      box = geometry.box(items)
+    const cols = whole(a.cols ?? Math.ceil(Math.sqrt(units.length)), 1, 100, 'column count')
+    const gx = n(a.gapX ?? 20),
+      gy = n(a.gapY ?? gx)
+    const ax = { start: 0, center: 0.5, end: 1 }[a.align ?? 'center']
+    check(number(ax), 'Choose start, center or end.')
+    const widths = [],
+      heights = []
+    for (const [i, u] of units.entries()) {
+      const col = i % cols,
+        row = Math.floor(i / cols)
+      widths[col] = Math.max(u.w, widths[col] || 0)
+      heights[row] = Math.max(u.h, heights[row] || 0)
+    }
+    const firstX = n(a.x ?? box.x)
+    let x = firstX,
+      y = n(a.y ?? box.y)
+    for (const [i, u] of units.entries()) {
+      const col = i % cols,
+        row = Math.floor(i / cols)
+      if (!col && row) {
+        x = firstX
+        y += heights[row - 1] + gy
+      }
+      for (const o of u.items) {
+        o.x += x - u.x + ax * (widths[col] - u.w)
+        o.y += y - u.y + ax * (heights[row] - u.h)
+      }
+      x += widths[col] + gx
+    }
+  }
+  function panels(d, items, a) {
+    const rows = whole(a.rows ?? 1, 1, 24, 'row count'),
+      cols = whole(a.cols ?? 2, 1, 24, 'column count')
+    const margin = n(a.margin ?? 30, 0),
+      gap = n(a.gap ?? 24, 0),
+      size = n(a.size ?? 25, 4, 500)
+    const labels = a.labels ?? 'lower',
+      ink = color(a.color ?? '#19243C')
+    check(['upper', 'lower', 'numbers', 'none'].includes(labels), 'Choose a label style.')
+    const width = (d.w - margin * 2 - gap * (cols - 1)) / cols,
+      height = (d.h - margin * 2 - gap * (rows - 1)) / rows
+    const inset = labels === 'none' ? 0 : size * 1.5
+    check(width > 20 && height > inset + 18, 'Leave space inside each panel.')
+    const units = a.fit ? geometry.units(items) : []
+    check(units.length <= cols * rows, 'Add more panels or select fewer groups.')
+    const frames = [],
+      headings = []
+    for (let i = 0; i < rows * cols; i++) {
+      const x = margin + (i % cols) * (width + gap),
+        y = margin + Math.floor(i / cols) * (height + gap)
+      const unit = units[i]
+      if (unit) {
+        const scale = Math.min(
+          (width - 18) / Math.max(1, unit.w),
+          (height - inset - 18) / Math.max(1, unit.h),
+        )
+        geometry.transform(unit.items, structuredClone(unit.items), unit, scale, 0, [
+          x + width / 2,
+          y + (height + inset) / 2,
+        ])
+      }
+      if (a.border)
+        frames.push(
+          engine.item('rect', x, y, width, height, {
+            noFill: true,
+            stroke: ink,
+            weight: 1.75,
+            layerName: 'Panel ' + (i + 1) + ' frame',
+          }),
+        )
+      if (labels !== 'none') {
+        const name = labels === 'numbers' ? String(i + 1) : Worksheets.column(i)
+        const text = labels === 'lower' ? name.toLowerCase() : name
+        headings.push(
+          engine.item('text', x + 8, y + 3, size * 2.8, size * 1.36, {
+            text,
+            bold: true,
+            align: 'start',
+            color: ink,
+            fs: size,
+            layerName: 'Panel ' + text,
+          }),
+        )
+      }
+    }
+    d.things.unshift(...frames)
+    d.things.push(...headings)
+    return frames.concat(headings)
+  }
+  function reorder(d, items, to, reference) {
+    const picked = new Set(items),
+      before = d.things,
+      rest = before.filter((o) => !picked.has(o))
+    if (to === 'front') d.things = rest.concat(items)
+    else if (to === 'back') d.things = items.concat(rest)
+    else if (to === 'forward' || to === 'backward') {
+      const dir = to === 'forward' ? 1 : -1
+      for (
+        let i = dir === 1 ? before.length - 2 : 1;
+        i >= 0 && i < before.length && i + dir >= 0 && i + dir < before.length;
+        i -= dir
+      ) {
+        if (picked.has(before[i]) && !picked.has(before[i + dir]))
+          [before[i], before[i + dir]] = [before[i + dir], before[i]]
+      }
+    } else {
+      check(
+        ['above', 'below'].includes(to) && rest.includes(reference),
+        'Choose a layer outside the selection.',
+      )
+      rest.splice(rest.indexOf(reference) + Number(to === 'above'), 0, ...items)
+      d.things = rest
+    }
+  }
+  function duplicate(d, items, a) {
+    const count = whole(a.count ?? 1, 1, 1500, 'copy count')
+    check(items.length * count + d.things.length <= 1500, 'Reduce the number of copies.')
+    const dx = n(a.dx ?? 24),
+      dy = n(a.dy ?? 24),
+      angle = n(a.angle ?? 0),
+      scale = n(a.scale ?? 1, 0.001, 5000)
+    const made = []
+    for (let i = 1; i <= count; i++) {
+      const ids = new Map(items.map((o) => [o.id, uuid()])),
+        groups = new Map()
+      const copies = structuredClone(items)
+      for (const o of copies) {
+        o.id = ids.get(o.id)
+        for (const key of ['from', 'to']) if (ids.has(o[key])) o[key] = ids.get(o[key])
+        if (o.group) {
+          if (!groups.has(o.group)) groups.set(o.group, uuid())
+          o.group = groups.get(o.group)
+        }
+        if (o.chart?.imageResult && ids.has(o.chart.imageResult.image))
+          o.chart.imageResult.image = ids.get(o.chart.imageResult.image)
+      }
+      transform(copies, { dx: dx * i, dy: dy * i, scale: scale ** i, angle: angle * i })
+      d.things.push(...copies)
+      made.push(...copies)
+    }
+    return made
+  }
+
+  function getFlags(o) {
+    const flags = Array(o.text.length).fill((o.bold ? 1 : 0) | (o.italic ? 2 : 0) | (o.underline ? 4 : 0))
+    for (const [a, b, v] of o.runs || []) flags.fill(v, a, b)
+    return flags
+  }
+  function setFlags(o, flags) {
+    const runs = []
+    for (let i = 0; i < flags.length; i++) {
+      if (runs.at(-1)?.[2] === flags[i]) runs.at(-1)[1] = i + 1
+      else runs.push([i, i + 1, flags[i]])
+    }
+    for (const [k, v] of [
+      ['bold', 1],
+      ['italic', 2],
+      ['underline', 4],
+    ])
+      o[k] = flags.every((f) => f & v)
+    if (runs.length > 1 || flags[0] & 24) o.runs = runs
+    else delete o.runs
+  }
+  function richText(o, a, replace) {
+    check(o.kind === 'text', 'Select text frames.')
+    const flags = getFlags(o)
+    if (replace) {
+      const key = title(a.find, 4000),
+        insert = a.replace ?? ''
+      check(
+        typeof insert === 'string' && insert.length <= 4000,
+        'Use replacement text up to 4,000 characters.',
+      )
+      const phrase = a.caseSensitive ? o.text : o.text.toLowerCase(),
+        needle = a.caseSensitive ? key : key.toLowerCase()
+      const made = []
+      let content = '',
+        cursor = 0
+      for (let i = phrase.indexOf(needle); i >= 0; i = phrase.indexOf(needle, cursor)) {
+        content += o.text.slice(cursor, i) + insert
+        check(content.length <= 4000, 'The replacement is too long.')
+        made.push(...flags.slice(cursor, i), ...Array(insert.length).fill(flags[i]))
+        cursor = i + needle.length
+      }
+      if (!cursor) return
+      made.push(...flags.slice(cursor))
+      o.text = title(content + o.text.slice(cursor), 4000)
+      delete o.wraps
+      setFlags(o, made)
+    } else {
+      const start = whole(a.start ?? 0, 0, o.text.length - 1, 'range start'),
+        end = whole(a.end ?? o.text.length, start + 1, o.text.length, 'range end')
+      for (let i = start; i < end; i++) {
+        for (const [k, v] of [
+          ['bold', 1],
+          ['italic', 2],
+          ['underline', 4],
+        ])
+          if (k in a) flags[i] = a[k] ? flags[i] | v : flags[i] & ~v
+        if (a.script != null) {
+          check(['normal', 'super', 'sub'].includes(a.script), 'Choose normal, super or sub.')
+          flags[i] = (flags[i] & 7) | (a.script === 'super' ? 8 : a.script === 'sub' ? 16 : 0)
+        }
+      }
+      setFlags(o, flags)
+    }
+  }
+  function editFields(destination, fields, erase = [], allowed, where) {
+    only(fields || {}, allowed, where)
+    check(Array.isArray(erase) && erase.every((k) => allowed.includes(k)), 'Choose valid fields to clear.')
+    for (const k of erase) delete destination[k]
+    Object.assign(destination, structuredClone(fields || {}))
+  }
+  function applyFields(o, a, appearance = false) {
+    const allowed = (common + ' ' + kinds[o.kind])
+      .split(' ')
+      .filter((k) => !appearance || styleFields.split(' ').includes(k))
+    const values = a.values ?? {}
+    if (o.kind === 'text') {
+      if ('text' in values && values.text !== o.text) {
+        delete o.runs
+        delete o.wraps
+      }
+      if (['w', 'tracking', 'fs', 'family'].some((k) => k in values)) delete o.wraps
+      if (o.runs && ['bold', 'italic', 'underline'].some((k) => k in values)) richText(o, values, false)
+    }
+    if (o.kind === 'image' && ('src' in values || 'imageLab' in values)) {
+      check(!o.imageLab, 'Use edit_image for an editable image so linked results stay in sync.')
+      check(!('imageLab' in values), 'Use edit_image to create an image recipe.')
+    }
+    if (o.kind === 'chart' && 'chart' in values)
+      check(
+        !o.chart?.link && !o.chart?.imageResult,
+        'Use chartStyle or detach before replacing a linked graph.',
+      )
+    for (const k of ['color', 'stroke', 'originalInk']) if (k in values) color(values[k])
+    const ranges = {
+      opacity: [0, 1],
+      blur: [0, 100],
+      skew: [-55, 55],
+      weight: [0.1, 100],
+      radius: [0, 5000],
+      fs: [0.01, 5000],
+      leading: [1, 2.5],
+      tracking: [-0.1, 0.5],
+      hue: [0, 360],
+      bend: [-1, 1],
+    }
+    for (const [k, [lo, hi]] of Object.entries(ranges)) if (k in values) n(values[k], lo, hi, k)
+    for (const k of [
+      'bold',
+      'italic',
+      'underline',
+      'hidden',
+      'locked',
+      'flip',
+      'flipY',
+      'dashed',
+      'closed',
+      'smooth',
+      'noFill',
+      'follow',
+    ])
+      if (k in values) check(typeof values[k] === 'boolean', k + ' must be true or false.')
+    if ('group' in values) check(validId(values.group), 'Choose a valid group ID.')
+    if ('tag' in values) whole(values.tag, 0, 7, 'layer tag')
+    editFields(o, values, a.clear, allowed, 'layer')
+  }
+  function recolor(o, a) {
+    const from = color(a.from).toLowerCase(),
+      to = color(a.to)
+    const change = (v) => (typeof v === 'string' && v.toLowerCase() === from ? to : v)
+    function paint(entry) {
+      if (!entry) return
+      for (const k of [
+        'stroke',
+        'fill',
+        'end',
+        'tint',
+        'color',
+        'first',
+        'second',
+        'ink',
+        'background',
+        'low',
+        'high',
+        'middle',
+        'textColor',
+        'gridColor',
+      ])
+        if (own(entry, k)) entry[k] = change(entry[k])
+    }
+    for (const entry of [
+      o,
+      o.gradient,
+      o.shadow,
+      o.duplex,
+      ...Object.values(o.parts || {}),
+      o.chart?.style,
+      o.vector,
+    ])
+      paint(entry)
+    if (o.duplex?.bases) o.duplex.bases = o.duplex.bases.map(change)
+    for (const t of o.chart?.style?.tones || []) paint(t)
+    for (const v of o.trace?.segments || []) v[0] = change(v[0])
+    for (const v of o.vector?.layers || [])
+      if (Array.isArray(v)) v[0] = change(v[0])
+      else paint(v)
+  }
+  function changeParts(o, a) {
+    check((o.key || o.trace || o.vector) && !o.duplex, 'Choose a layered icon.')
+    const current = structuredClone(o.parts || {})
+    const edits = {}
+    if (a.ranges != null) {
+      check(Array.isArray(a.ranges) && a.ranges.length <= 100, 'Use up to 100 ranges.')
+      let total = 0
+      for (const spec of a.ranges) {
+        only(spec, 'first last values', 'range')
+        const first = whole(spec.first, 0, 99999),
+          last = whole(spec.last, first, 99999)
+        check(object(spec.values) && (total += last - first + 1) <= 12000, 'Use up to 12,000 part edits.')
+        for (let i = first; i <= last; i++) edits[i] = { ...edits[i], ...spec.values }
+      }
+    }
+    for (const [k, v] of Object.entries(a.edits || {})) edits[k] = { ...edits[k], ...v }
+    const remove = a.reset ? Object.keys(current) : (a.remove ?? [])
+    check(
+      Array.isArray(remove) && object(edits),
+      'Specify edits by part number or a list of parts to remove.',
+    )
+    const slot = (k) => check(/^(0|[1-9]\d{0,4})$/.test(k), 'Use nonnegative integer part numbers.')
+    for (const i of remove) {
+      slot(i)
+      check(!current[i]?.locked, 'Unlock the part first.')
+      delete current[i]
+    }
+    for (const [i, p] of Object.entries(edits)) {
+      slot(i)
+      only(
+        p,
+        'name fill stroke weight matrix hidden locked d tint strength shade saturation ramp angle end opacity dash clear',
+        'part',
+      )
+      check(
+        !current[i]?.locked || (Object.keys(p).length === 1 && p.locked === false),
+        'Unlock the part first.',
+      )
+      const value = current[i] || {}
+      if (p.clear) {
+        check(Array.isArray(p.clear), 'List fields to clear.')
+        for (const k of p.clear) delete value[k]
+      }
+      const { clear, ...patch } = p
+      current[i] = { ...value, ...patch }
+    }
+    o.parts = current
+  }
+  function select(d, items, a) {
+    const region = a.region
+    let pick = items
+    if (region) {
+      const { x, y, w, h } = region
+      const ids = geometry.marquee(
+        items,
+        a.intersect ? [n(x) + n(w, 0), n(y)] : [n(x), n(y)],
+        a.intersect ? [x, y + n(h, 0)] : [x + n(w, 0), y + n(h, 0)],
+      )
+      pick = pick.filter((o) => ids.includes(o.id))
+    }
+    const result = pick.filter((o) => {
+      if (['kind', 'group', 'tag', 'layerName', 'key'].some((k) => a[k] != null && a[k] !== o[k]))
+        return false
+      for (const k of ['locked', 'hidden']) if (a[k] != null && !!o[k] !== a[k]) return false
+      if (a.color != null && color(a.color).toLowerCase() !== o.color?.toLowerCase()) return false
+      if (a.match) {
+        const phrase = [o.layerName, o.text, o.iconName, libraryIndex.get(o.key)?.name, o.chart?.title]
+          .join(' ')
+          .toLowerCase()
+        if (!phrase.includes(title(a.match).toLowerCase())) return false
+      }
+      return true
+    })
+    if (!a.wholeGroups) return result
+    const groups = new Set(result.map((o) => o.group).filter(Boolean))
+    return d.things.filter((o) => groups.has(o.group) || result.includes(o))
+  }
+  function safeOptions(options) {
+    const inspect = (x, depth) => {
+      check(depth < 24, 'The command is nested too deeply.')
+      if (object(x))
+        for (const [k, v] of Object.entries(x)) {
+          check(!['__proto__', 'prototype', 'constructor'].includes(k), 'Unsafe property name.')
+          inspect(v, depth + 1)
+        }
+      if (Array.isArray(x)) for (const v of x) inspect(v, depth + 1)
+    }
+    inspect(options, 0)
+  }
+  function edit(source, commands, selection = []) {
+    check(
+      Array.isArray(commands) && commands.length && commands.length <= 500,
+      'Use 1–500 editor commands.',
+    )
+    const d = structuredClone(engine.validate(source))
+    let selected = selection.slice(),
+      log = []
+    const named = new Map()
+    const resolve = (ids) => {
+      check(Array.isArray(ids) && ids.length <= 1500, 'Select layers by ID.')
+      const all = new Set()
+      for (const id of ids) {
+        check(typeof id === 'string', 'Use layer IDs or @names.')
+        if (id.startsWith('@')) {
+          const values = named.get(id.slice(1))
+          check(values, 'Unknown selection ' + id)
+          for (const v of values) all.add(v)
+        } else all.add(id)
+      }
+      const items = d.things.filter((o) => all.has(o.id))
+      check(items.length === all.size, 'At least one selected layer does not exist.')
+      return items
+    }
+    function key(ref) {
+      const items = resolve([ref])
+      check(items.length === 1, 'Choose one reference layer.')
+      return items[0]
+    }
+    function add(items) {
+      const ids = new Set(d.things.map((o) => o.id))
+      for (const o of items) {
+        check(o && validId(o.id) && !ids.has(o.id), 'Each layer needs a unique valid ID.')
+        ids.add(o.id)
+        d.things.push(o)
+      }
+      return items
+    }
+    function perform({ op, ids, options: a = {} }) {
+      check(own(help, op), 'Unknown editor command.')
+      only(a, help[op][0], 'command')
+      safeOptions(a)
+      if (op === 'canvas') {
+        if (a.name != null) d.name = title(a.name, 100)
+        const prior = { x: 0, y: 0, w: d.w, h: d.h }
+        if (a.width != null) d.w = n(a.width, 200, 5000, 'width')
+        if (a.height != null) d.h = n(a.height, 200, 5000, 'height')
+        if (a.scale) {
+          check(!d.things.some((o) => o.locked), 'Unlock layers to resize all artwork.')
+          const z = Math.min(d.w / prior.w, d.h / prior.h)
+          geometry.transform(d.things, structuredClone(d.things), prior, z, 0, [d.w / 2, d.h / 2])
+        }
+        return null
+      }
+      if (op === 'guides') {
+        if (a.clear) delete d.guides
+        else d.guides = engine.guideData({ ...d.guides, ...a })
+        return null
+      }
+      if (
+        ['add', 'text', 'icon', 'path', 'brush', 'dna', 'graph', 'network', 'module', 'template'].includes(
+          op,
+        )
+      )
+        return add(insert(d, op, a))
+      if (op === 'connect') {
+        const from = key(a.from),
+          to = key(a.to),
+          kind = a.kind || 'arrow'
+        check(
+          ['line', 'arrow', 'leader'].includes(kind) && from !== to && !from.from && !to.from,
+          'Connect two distinct objects with an arrow, leader or line.',
+        )
+        const connector = engine.line(
+          0,
+          0,
+          1,
+          1,
+          kind,
+          a.color ? color(a.color) : '#364566',
+          n(a.weight ?? 2.5, 0.1, 100),
+        )
+        if (a.id != null) connector.id = a.id
+        check(!a.tip || ['bar', 'double', 'open'].includes(a.tip), 'Check the connector tip.')
+        if (a.bend != null) connector.bend = n(a.bend, -1, 1)
+        if (a.tip) connector.tip = a.tip
+        if (a.layerName) connector.layerName = title(a.layerName)
+        if (a.dashed) connector.dashed = true
+        connector.from = from.id
+        connector.to = to.id
+        return add([connector])
+      }
+      const items = op === 'select' && (!ids || !ids.length) ? d.things : resolve(ids ?? selected)
+      if (op === 'select') return select(d, items, a)
+      if (op === 'panels') {
+        if (a.fit) check(!items.some((o) => o.locked), 'Unlock the selected objects first.')
+        return panels(d, items, a)
+      }
+      check(items.length, 'Select at least one layer.')
+      if (!['lock', 'hide', 'duplicate'].includes(op))
+        check(!items.some((o) => o.locked), 'Unlock the selected layers first.')
+      if (op === 'lock' || op === 'hide') {
+        if (a.value != null) check(typeof a.value === 'boolean', 'Choose true or false.')
+        for (const o of items) o[op === 'lock' ? 'locked' : 'hidden'] = a.value ?? true
+      } else if (op === 'move') {
+        const bounds = geometry.box(items)
+        const x = a.x != null ? n(a.x) - bounds.x : n(a.dx ?? 0),
+          y = a.y != null ? n(a.y) - bounds.y : n(a.dy ?? 0)
+        for (const o of items) {
+          o.x += x
+          o.y += y
+        }
+      } else if (['resize', 'flip', 'transform'].includes(op)) {
+        const batches = a.each ? items.map((o) => [o]) : [items]
+        for (const batch of batches) {
+          if (op === 'flip') mirror(batch, a.axis ?? 'x')
+          else if (op === 'resize') resize(batch, a)
+          else transform(batch, a)
+        }
+      } else if (op === 'matchSize') {
+        const ref = key(a.key),
+          mode = a.dimension ?? 'both'
+        check(['width', 'height', 'both'].includes(mode), 'Choose width, height or both.')
+        for (const o of items) {
+          if (o === ref) continue
+          if (mode === 'both' || a.proportional === false) {
+            if (mode !== 'height') {
+              o.x += (o.w - ref.w) / 2
+              o.w = ref.w
+            }
+            if (mode !== 'width') {
+              o.y += (o.h - ref.h) / 2
+              o.h = ref.h
+            }
+          } else transform([o], { scale: mode === 'width' ? ref.w / o.w : ref.h / o.h })
+        }
+      } else if (op === 'align') {
+        const edges = ['left', 'center', 'right', 'top', 'middle', 'bottom'],
+          i = edges.indexOf(a.edge)
+        check(i >= 0, 'Choose an alignment edge.')
+        geometry.arrange(items, i < 3 ? 'x' : 'y', (i % 3) * 0.5, regions(d, items, a, key))
+      } else if (op === 'distribute') {
+        const axis = a.axis ?? 'x',
+          dim = axis === 'x' ? 'w' : 'h'
+        const units = geometry.units(items).sort((a, b) => a[axis] - b[axis])
+        check(
+          ['x', 'y'].includes(axis) && units.length > 1,
+          'Choose at least two groups and an x or y axis.',
+        )
+        const page = regions(d, items, a, key)
+        if (a.centers) {
+          const start = page[axis] + units[0][dim] / 2,
+            end = page[axis] + page[dim] - units.at(-1)[dim] / 2
+          units.forEach((g, i) => {
+            for (const o of g.items)
+              o[axis] += start + ((end - start) * i) / (units.length - 1) - g[axis] - g[dim] / 2
+          })
+        } else geometry.arrange(items, axis, a.gap == null ? 'space' : 'gap', page, n(a.gap ?? 0))
+      } else if (op === 'arrangeGrid') grid(items, a)
+      else if (op === 'group') {
+        check(items.length >= 2, 'Select two or more layers.')
+        const id = a.id ?? uuid()
+        check(validId(id), 'Choose a valid group ID.')
+        for (const o of items) {
+          o.group = id
+          if (a.name) o.layerName = title(a.name)
+        }
+      } else if (op === 'ungroup') {
+        const groups = new Set(items.map((o) => o.group).filter(Boolean))
+        const affected = d.things.filter((o) => groups.has(o.group))
+        check(!affected.some((o) => o.locked), 'Unlock the group first.')
+        for (const o of affected) delete o.group
+        return affected
+      } else if (op === 'order') reorder(d, items, a.to, a.key ? key(a.key) : null)
+      else if (op === 'duplicate') {
+        const copies = duplicate(d, items, a)
+        return a.keepSelection ? items.concat(copies) : copies
+      } else if (op === 'delete') {
+        const exclude = new Set(items)
+        d.things = d.things.filter((o) => !exclude.has(o))
+        return []
+      } else if (op === 'blockStyle') {
+        const boxes = items.filter((o) => o.kind === 'rect')
+        check(boxes.length, 'Choose ML blocks.')
+        engine.styleBlocks(boxes, d.things, a)
+      } else if (op === 'copyStyle') {
+        const sample = key(a.from)
+        const allowed = styleFields.split(' ')
+        const fields = a.fields || allowed
+        check(
+          Array.isArray(fields) && fields.every((k) => allowed.includes(k)),
+          'Choose appearance fields.',
+        )
+        for (const o of items) {
+          const keys = (common + ' ' + kinds[o.kind]).split(' ')
+          const values = Object.fromEntries(
+            fields.filter((k) => keys.includes(k) && k in sample).map((k) => [k, sample[k]]),
+          )
+          applyFields(o, { values }, true)
+        }
+      } else
+        for (const o of items) {
+          if (op === 'set' || op === 'style') applyFields(o, a, op === 'style')
+          else if (op === 'replaceColor') recolor(o, a)
+          else if (op === 'parts') changeParts(o, a)
+          else if (op === 'crop') {
+            check(['icon', 'image'].includes(o.kind), 'Choose an icon or image.')
+            if (a.clear) delete o.crop
+            else o.crop = { shape: 'rect', x: 0, y: 0, w: 1, h: 1, ...a }
+          } else if (op === 'chartStyle') {
+            check(
+              o.kind === 'chart' && o.chart.type === 'scientific',
+              'Select a scientific graph or results table.',
+            )
+            const style = { ...o.chart.style, ...a.values }
+            if (a.clear) {
+              check(Array.isArray(a.clear), 'List fields to clear.')
+              for (const k of a.clear) delete style[k]
+            }
+            o.chart = ScienceData.chart({ ...o.chart, style })
+            check(
+              !Object.keys(a.values || {}).some((k) => !own(o.chart.style, k)),
+              'Check the chart style names and values.',
+            )
+          } else if (op === 'brushPath') {
+            check(o.kind === 'strand', 'Choose a repeating brush.')
+            Object.assign(o, structuredClone(a))
+          } else if (op === 'dnaStyle') {
+            check(o.kind === 'strand' && o.key === 'unit_dna', 'Choose a DNA brush.')
+            only(a.values, 'look sites bases ends first second weight labels colors single', 'duplex')
+            o.duplex = engine.duplexData({ ...o.duplex, ...a.values })
+          } else if (op === 'textRange' || op === 'replaceText') richText(o, a, op === 'replaceText')
+          else if (op === 'detach') {
+            if (o.chart) {
+              delete o.chart.link
+              delete o.chart.imageResult
+            } else if (o.from) {
+              delete o.from
+              delete o.to
+            } else throw Error('Select a linked graph or connector.')
+          } else throw Error('Unknown editor command.')
+        }
+      return items
+    }
+    for (const [i, cmd] of commands.entries()) {
+      try {
+        only(cmd, 'op options as ids', 'editor command')
+        const result = perform(cmd)
+        if (result) selected = result.map((o) => o.id)
+        if (cmd.as != null) {
+          check(validId(cmd.as) && !named.has(cmd.as), 'Name each selection once, without the @ prefix.')
+          named.set(cmd.as, selected)
+        }
+        check(d.things.length <= 1500, 'The page can hold 1,500 layers.')
+        geometry.connect(d.things)
+        log.push({ op: cmd.op, count: selected.length, ...(cmd.as ? { as: cmd.as } : {}) })
+      } catch (error) {
+        throw Error(
+          'Command ' + (i + 1) + ' · ' + String(cmd?.op || 'edit').slice(0, 40) + ' · ' + error.message,
+        )
+      }
+    }
+    return { doc: engine.validate(d), selection: selected, named: Object.fromEntries(named), log }
+  }
+  function layerInfo(o) {
+    const ref = o.key && libraryIndex.get(o.key)
+    return {
+      id: o.id,
+      kind: o.kind,
+      name:
+        o.layerName ||
+        o.text?.slice(0, 120) ||
+        o.iconName ||
+        o.chart?.title ||
+        ref?.label ||
+        ref?.name ||
+        o.kind,
+      x: o.x,
+      y: o.y,
+      w: o.w,
+      h: o.h,
+      rot: o.rot || 0,
+      opacity: o.opacity ?? 1,
+      ...(o.group ? { group: o.group } : {}),
+      ...(o.tag ? { tag: o.tag } : {}),
+      ...(o.locked ? { locked: true } : {}),
+      ...(o.hidden ? { hidden: true } : {}),
+      ...(o.key ? { key: o.key } : {}),
+      ...(o.color ? { color: o.color } : {}),
+      ...(o.stroke ? { stroke: o.stroke } : {}),
+      ...(o.from ? { from: o.from, to: o.to } : {}),
+      ...(o.chart?.link ? { source: o.chart.link.sheet, method: o.chart.link.method } : {}),
+      ...(o.chart?.imageResult ? { imageResult: o.chart.imageResult } : {}),
+      ...(o.imageLab
+        ? {
+            steps: o.imageLab.recipe?.steps?.map((step) => step.op) || [],
+            sources: o.imageLab.sources.map((s) => s.sample || s.name),
+          }
+        : {}),
+    }
+  }
+  const studio = {
+    edit,
+    description: describe,
+    commands: allCommands,
+    geometry,
+    frame,
+    put,
+    insertChart,
+    browse,
+    layerInfo,
+    check,
+    validId,
+    safeOptions,
+    ScienceData,
+    ScientificDrawing,
+    Worksheets,
+  }
+  return studio
+}

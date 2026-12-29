@@ -1,3 +1,4 @@
+import { studioService } from './studio.mjs'
 // The same service is used by the Site Worker, local HTTP and local MCP.
 const str = (description, maxLength = 80) => ({ type: 'string', description, maxLength, minLength: 1 })
 const schema = (properties, required = []) => ({
@@ -254,7 +255,7 @@ const baseTools = [
   tool(
     'list_figures',
     'List the signed-in user’s saved project snapshots, newest first. Does not read the open browser canvas.',
-    schema({ cursor: str('Continuation token from previous list', 2048) }),
+    schema({ cursor: str('Continuation token from previous list', 2048), trash: { type: 'boolean' } }),
   ),
   tool(
     'get_figure',
@@ -287,7 +288,6 @@ const ensure = (value, message) => {
 }
 const maxBytes = 8 * 1024 * 1024
 export function service(engine, store, origin, science = null) {
-  const tools = baseTools.concat(science?.tools || [])
   const limit = store?.maxBytes || maxBytes
   const summary = (record) => ({
     id: record.id,
@@ -299,6 +299,8 @@ export function service(engine, store, origin, science = null) {
     count: record.doc.things.length,
     url: origin + '/#figure=' + record.id,
   })
+  const studio = studioService({ engine, science, save, read, manage, summary, objectSpec })
+  const tools = baseTools.concat(studio.tools, science?.tools || [])
   async function save(doc, source, parent) {
     doc = engine.validate(doc)
     const record = {
@@ -366,13 +368,14 @@ export function service(engine, store, origin, science = null) {
       definition.inputSchema.required.every((k) => args[k] !== undefined),
       'Required field missing',
     )
+    if (studio.tools.includes(definition)) return studio.execute(name, args)
     if (science?.tools?.includes(definition)) return science.execute(name, args)
     if (name === 'search_icons') {
       ensure(typeof args.query === 'string' && args.query.trim(), 'A query is required')
       return { icons: engine.search(args.query, args.limit) }
     }
     if (name === 'list_templates') return { templates: engine.templates }
-    if (name === 'list_figures') return list(args.cursor)
+    if (name === 'list_figures') return list(args.cursor, args.trash === true)
     if (name === 'get_figure') {
       const r = await read(args.id)
       return {
@@ -454,9 +457,25 @@ export function service(engine, store, origin, science = null) {
     try {
       const data = await execute(params.name, params.arguments)
       const content = []
-      if (params.name === 'process_image' && data.preview?.startsWith('data:image/png;base64,')) {
+      if (data.preview?.startsWith('data:image/png;base64,')) {
         content.push({ type: 'image', mimeType: 'image/png', data: data.preview.split(',')[1] })
         delete data.preview
+      }
+      if (params.name === 'export_figure' && data.resource) {
+        content.push({ type: 'resource', resource: data.resource })
+        data.uri = data.resource.uri
+        delete data.resource
+      }
+      if (['read_image', 'process_image'].includes(params.name) && data.file?.bytes) {
+        content.push({
+          type: 'resource',
+          resource: {
+            uri: 'cellfolio://export/processed.ome.tif',
+            mimeType: 'image/tiff',
+            blob: data.file.bytes,
+          },
+        })
+        delete data.file.bytes
       }
       content.unshift({ type: 'text', text: JSON.stringify(data) })
       return { ...base, result: { content } }
@@ -518,7 +537,10 @@ export async function handle(request, engine, store, base, science = null) {
     }
     if (post && p === '/mcp') {
       const msg = await request.json()
-      if (msg.method === 'tools/call' && !['search_icons', 'list_templates'].includes(msg.params?.name))
+      if (
+        msg.method === 'tools/call' &&
+        !['search_icons', 'list_templates', 'browse_icons', 'editor_guide'].includes(msg.params?.name)
+      )
         requireUser()
       const answer = await api.rpc(msg)
       return answer ? json(answer) : new Response(null, { status: 202 })

@@ -127,7 +127,20 @@ test('Site MCP discovery, tool calls, namespace isolation and Studio API', async
     (await (await rpc(null, 'server/discover')).json()).result.supportedVersions[0],
     '2026-07-28',
   )
-  assert.equal((await (await rpc(null, 'tools/list')).json()).result.tools.length, 6)
+  const available = (await (await rpc(null, 'tools/list')).json()).result.tools
+  for (const name of [
+    'create_figure',
+    'list_templates',
+    'list_figures',
+    'revise_figure',
+    'search_icons',
+    'get_figure',
+    'edit_figure',
+    'editor_guide',
+    'inspect_figure',
+    'export_figure',
+  ])
+    assert.ok(available.some((t) => t.name === name))
   const params = { name: 'create_figure', arguments: { name: 'Example', template: 'car-t' } }
   assert.equal((await rpc(null, 'tools/call', params)).status, 401)
   const entry = JSON.parse((await (await rpc(a, 'tools/call', params)).json()).result.content[0].text)
@@ -136,10 +149,7 @@ test('Site MCP discovery, tool calls, namespace isolation and Studio API', async
   assert.equal((await call(a, path)).status, 200)
   assert.equal((await call(b, path)).status, 400)
   assert.equal((await (await call(b, '/api/figures')).json()).figures.length, 0)
-  assert.equal(
-    (await call(a, '/api/figures', engine.compose(sample), 'https://other.example')).status,
-    403,
-  )
+  assert.equal((await call(a, '/api/figures', engine.compose(sample), 'https://other.example')).status, 403)
   assert.equal((await call(a, '/api/figures', engine.compose(sample))).status, 201)
   assert.equal((await a.list()).figures.length, 2)
 })
