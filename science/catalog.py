@@ -32,6 +32,10 @@ def vector(label):
 
 
 CONTROLS = {
+    "groupGraph": select(
+        "Graph",
+        "points=Observations|dotplot=Points and summary|meanbar=Bars and summary|boxplot=Box and whiskers|violin=Violin plot",
+    ),
     "mark": select(
         "Draw",
         "linepoints=Lines and points|points=Scatter|line=Lines|step=Steps|area=Area|stem=Lollipop|smooth=Smooth line",
@@ -80,6 +84,19 @@ CONTROLS = {
         "Follow-up tests",
         "none=None|pairwise=All pairs|control=Against first|tukey=Tukey–Kramer|games=Games–Howell|dunnett=Dunnett|dunn=Dunn",
     ),
+    "slopes": select("Slopes", "common=Common across groups|separate=One per group"),
+    "anchorX": select("Reference point", "mean=Mean of X|custom=Choose a value"),
+    "randomSlope": check("Allow subject-specific slopes"),
+    "contrastFactor": select(
+        "Compare levels of", "first=First factor|second=Second factor|third=Third factor|all=All factors"
+    ),
+    "compareAt": select("Compare", "simple=Within each combination|marginal=Marginal means"),
+    "contrastSet": select(
+        "Contrasts",
+        "all=All pairs|control=Against first level|adjacent=Consecutive pairs|none=No pairwise tests",
+    ),
+    "family": select("Adjust p values", "study=Across all contrasts|slice=Within each comparison set"),
+    "estimateMethod": select("Estimation", "reml=Restricted maximum likelihood|ml=Maximum likelihood"),
     "ssType": select("Sums of squares", "2=Type II|3=Type III|1=Type I"),
     "split": number("Columns in A", 3, 2, 118, 1),
     "yates": check("Yates correction for 2 × 2"),
@@ -147,6 +164,27 @@ CONTROLS = {
 
 CONTROLS["secondModel"] = {**CONTROLS["equation"], "label": "Second model", "default": "line"}
 for name, meta in METHODS.items():
+    if name in {
+        "welch",
+        "paired",
+        "student",
+        "mann_whitney",
+        "wilcoxon",
+        "sign",
+        "permutation",
+        "anova",
+        "brown_forsythe",
+        "welch_anova",
+        "kruskal",
+        "repeated",
+        "friedman",
+        "variance",
+        "one_sample",
+        "signed_rank",
+    }:
+        meta["controls"] = [
+            *dict.fromkeys([*meta["controls"], "groupGraph", "error", "showData", "confidence", "bandwidth"])
+        ]
     require(all(c in CONTROLS for c in meta["controls"]), name)
     if "posthoc" in meta["controls"]:
         meta["choices"] = {
@@ -234,6 +272,37 @@ def sample(name):
             for i in range(2)
             for j in range(2)
         ]
+    if design == "ancova":
+        h = ["Group", "Baseline", "Change"]
+        rows = [
+            ["ABC"[i], x, 2.4 + x * 0.55 + i * 1.1 + rng.normal(0, 0.8)]
+            for i in range(3)
+            for x in rng.normal(3 + i, 1.3, 17)
+        ]
+    if design == "longitudinal":
+        h = ["Participant", "Group", "Day", "Value"]
+        rows = []
+        for i in range(46):
+            r = rng.normal(0, 1.2)
+            v = rng.normal(0, 0.33)
+            for x in range(6):
+                rows.append(
+                    [i + 1, ["A", "B"][i % 2], x, 4 + r + (0.48 + v + 0.44 * (i % 2)) * x + rng.normal(0, 0.55)]
+                )
+    if design == "split_plot":
+        h = ["Participant", "Group", "Visit", "Score"]
+        rows = []
+        for i in range(32):
+            delta = rng.normal(0, 1.8)
+            for k, visit in enumerate(["Baseline", "Week 2", "Week 4"]):
+                rows.append(
+                    [
+                        i + 1,
+                        ["A", "B"][i % 2],
+                        visit,
+                        8 + delta + 0.7 * k + 1.1 * (i % 2) * k + rng.normal(0, 0.6),
+                    ]
+                )
     if design == "nested":
         h = ["Group", "Unit", "Measurement"]
         rows = [

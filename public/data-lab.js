@@ -729,6 +729,62 @@ function plotAppearance(c) {
           '</div></div>',
       )
       .join('') + b('addAnnotation', 'plus', 'Data label', '', 'lab-link')
+  const liveTests = () => {
+    if (!p.tests?.length) return ''
+    const mode = s.testMode || 'off',
+      fmt = s.testFormat || 'p'
+    const { shown, chosen } = ScienceData.testsFor(p, s)
+    const choices = p.tests.map((t) => [
+      t.a + '-' + t.b,
+      p.categories[t.a] + ' / ' + p.categories[t.b] + ' · ' + ScienceData.testLabel(t),
+    ])
+    return section(
+      'Linked comparisons',
+      select(
+        'testMode',
+        'Show',
+        [
+          ['off', 'No linked brackets'],
+          ['all', 'All comparisons'],
+          ['control', 'Against first group'],
+          ['significant', 'Below a threshold'],
+          ['chosen', 'Choose comparisons'],
+        ],
+        'off',
+      ) +
+        (mode === 'off'
+          ? help('These brackets update when the worksheet changes.')
+          : select(
+              'testFormat',
+              'Display',
+              [
+                ['p', 'p value'],
+                ['stars', 'Significance symbols'],
+                ['both', 'Symbols and p value'],
+              ],
+              'p',
+            ) +
+            (mode === 'significant' ? num('testAlpha', 'Threshold', 0.05, 0.000001, 1) : '') +
+            (mode === 'chosen'
+              ? field('livePairs', 'Choose up to ten', s.testPairs || [], 'chips', { choices })
+              : num('testLimit', 'Maximum brackets', 6, 1, 10, 1)) +
+            help(
+              p.tests[0].test +
+                ' · ' +
+                shown.length +
+                ' of ' +
+                chosen.length +
+                ' selected comparisons shown in test order. Manual brackets take precedence.',
+            ) +
+            (fmt === 'p'
+              ? ''
+              : help(
+                  'Stars mark p ≤ 0.05, 0.01, 0.001 and 0.0001. The test’s adjusted value is used when available.',
+                ))),
+      true,
+      'liveTests',
+    )
+  }
   const brackets =
     (s.comparisons || [])
       .map((v, i) => {
@@ -789,6 +845,7 @@ function plotAppearance(c) {
         (!pie ? check('labels', 'Show point labels', true) : ''),
       true,
     ) +
+    liveTests() +
     section('Series', lines) +
     section('Titles and text', labels) +
     (pie
@@ -1160,6 +1217,12 @@ async function openDataLab({
       !['global_fit', 'fit_standard'].includes(m.id)
     )
       out.curveWeights = 'equal'
+    if (
+      m.controls.includes('contrastFactor') &&
+      ['first', 'second', 'third'].indexOf(out.contrastFactor) >=
+        colIndices.length - (m.id === 'factorial' ? 1 : 2)
+    )
+      out.contrastFactor = 'first'
     out.columns = colIndices.slice()
     return out
   }
@@ -1361,7 +1424,12 @@ async function openDataLab({
     if (!m || !t) return ''
     const rules = {
       adjust: () =>
-        !m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc),
+        settings.contrastSet !== 'none' &&
+        (!m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc)),
+      family: () => settings.contrastSet !== 'none',
+      contrastFactor: () => settings.contrastSet !== 'none',
+      compareAt: () => settings.contrastSet !== 'none',
+      reference: () => !m.controls.includes('anchorX') || settings.anchorX === 'custom',
       precision: () => settings.transform === 'round',
       factor: () => ['linear', 'power', 'reciprocalX'].includes(settings.transform),
       offset: () => ['linear', 'reciprocalX'].includes(settings.transform),
@@ -1375,6 +1443,12 @@ async function openDataLab({
       groups: () => key !== 'power' || settings.powerTest === 'anova',
       absolute: () => colIndices.length === 3 && (!settings.curveLoss || settings.curveLoss === 'linear'),
       curveWeights: () => key === 'global_fit' || key === 'fit_standard' || colIndices.length === 2,
+      showData: () =>
+        !m.controls.includes('groupGraph') ||
+        ['meanbar', 'boxplot', 'violin'].includes(settings.groupGraph),
+      bandwidth: () => !m.controls.includes('groupGraph') || settings.groupGraph === 'violin',
+      error: () =>
+        !m.controls.includes('groupGraph') || ['dotplot', 'meanbar'].includes(settings.groupGraph),
       lossScale: () => settings.curveLoss !== 'linear',
       curveCompare: () => settings.curveLoss === 'linear',
       profile: () => settings.curveLoss === 'linear',
@@ -1460,6 +1534,13 @@ async function openDataLab({
           return f('option.' + k, ctl.label, Array.isArray(v) ? v.join(', ') : v, 'text', {
             placeholder: 'Automatic · comma-separated',
           })
+        if (k === 'contrastFactor') {
+          const names = colIndices.slice(m.id === 'factorial' ? 0 : 1, -1).map((j) => t.headers[j])
+          const choices = ctl.choices.flatMap(([value, label], i) =>
+            value === 'all' ? [[value, label]] : names[i] ? [[value, names[i]]] : [],
+          )
+          return f('option.' + k, ctl.label, v, 'select', { choices })
+        }
         const choices = m.choices?.[k] ? ctl.choices.filter(([c]) => m.choices[k].includes(c)) : ctl.choices
         const extra = ['equation', 'secondModel'].includes(k)
           ? '<div class="lab-hint">' +
@@ -1846,6 +1927,17 @@ async function openDataLab({
       return
     }
     if (event !== 'change') return
+    if (bind === 'livePairs') {
+      const pairs = all('[data-bind=livePairs]:checked').map((node) => node.value)
+      if (pairs.length > 10) {
+        el.checked = false
+        throw Error('Choose up to ten linked comparisons.')
+      }
+      style.testPairs = pairs
+      changed = true
+      preview(true)
+      return
+    }
     if (bind === 'sheetName') {
       source().name = v.trim().slice(0, 120) || 'Worksheet'
       drawSheetBar()
@@ -2098,18 +2190,7 @@ async function openDataLab({
       if (action === 'addCompare') {
         const groups = [...new Set(list.map((v) => v[0]))]
         if (groups.length < 2) throw Error('Select a graph with at least two X positions.')
-        const cols = result.tables.find((t) => t.headers.some((h) => /^(adjusted )?p$/i.test(h)))
-        const index = cols?.headers.findIndex((h) => /^(adjusted )?p$/i.test(h))
-        const pv =
-          cols && ['welch', 'student', 'paired', 'wilcoxon', 'mann_whitney'].includes(key)
-            ? cols.rows[0][index]
-            : null
-        ;(style.comparisons ??= []).push({
-          a: groups[0],
-          b: groups[1],
-          label:
-            typeof pv === 'number' ? 'p = ' + ScientificDrawing.format(pv, { digits: 3 }) : 'Comparison',
-        })
+        ;(style.comparisons ??= []).push({ a: groups[0], b: groups[1], label: 'Comparison' })
       } else {
         const p = list[Math.floor(list.length / 2)] || [0, 0]
         ;(style.annotations ??= []).push({ x: p[0], y: p[1], label: 'Label', arrow: true })

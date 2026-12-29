@@ -268,6 +268,22 @@ const ScienceData = (() => {
     })
     const out = { title: text(value.title), x: text(value.x), y: text(value.y), series }
     for (const k of ['categories', 'rowLabels']) if (value[k]?.length) out[k] = strings(value[k], 2000)
+    if (value.tests?.length) {
+      valid(
+        Array.isArray(value.tests) && value.tests.length <= 1000 && out.categories,
+        'Check linked comparison data.',
+      )
+      out.tests = value.tests.map((d) => {
+        valid(
+          whole(d.a, 0, out.categories.length - 1) &&
+            whole(d.b, 0, out.categories.length - 1) &&
+            d.a !== d.b &&
+            numeric(d.p, 0, 1),
+          'Check the comparison and p value.',
+        )
+        return { a: d.a, b: d.b, p: d.p, test: text(d.test), adjusted: !!d.adjusted }
+      })
+    }
     if (value.horizontal) out.horizontal = true
     if (value.legend === false) out.legend = false
     if (
@@ -325,6 +341,8 @@ const ScienceData = (() => {
       yScale: ['linear', 'log', 'log2', 'sqrt'],
       format: ['auto', 'fixed', 'scientific', 'percent'],
       angle: ['auto', 'flat', 'diagonal', 'vertical'],
+      testMode: ['off', 'all', 'control', 'significant', 'chosen'],
+      testFormat: ['p', 'stars', 'both'],
       theme: ['paper', 'clean', 'classic', 'dark', 'mono'],
       heat: ['diverge', 'sequential', 'viridis', 'fire', 'gray'],
       stripes: ['none', 'rows', 'columns', 'rules'],
@@ -376,6 +394,8 @@ const ScienceData = (() => {
       jitter: [0, 0.9],
       gap: [0, 1],
       band: [0, 1],
+      testAlpha: [0.000001, 1],
+      testLimit: [1, 10, 1],
       digits: [0, 12, 1],
       xTicks: [2, 30, 1],
       yTicks: [2, 30, 1],
@@ -419,6 +439,15 @@ const ScienceData = (() => {
         return tone
       })
     }
+    if (value.testPairs) {
+      valid(
+        Array.isArray(value.testPairs) &&
+          value.testPairs.length <= 10 &&
+          value.testPairs.every((s) => typeof s === 'string' && /^\d{1,3}-\d{1,3}$/.test(s)),
+        'Choose up to 10 comparison pairs.',
+      )
+      out.testPairs = [...new Set(value.testPairs)]
+    }
     if (value.comparisons) {
       valid(
         Array.isArray(value.comparisons) && value.comparisons.length <= 10,
@@ -446,6 +475,32 @@ const ScienceData = (() => {
       })
     }
     return out
+  }
+  function testLabel(test, mode = 'p') {
+    const p = test.p
+    const stars = p <= 0.0001 ? '****' : p <= 0.001 ? '***' : p <= 0.01 ? '**' : p <= 0.05 ? '*' : 'ns'
+    const label =
+      (test.adjusted ? 'adj. p' : 'p') + (p < 0.0001 ? ' < 0.0001' : ' = ' + Number(p.toPrecision(3)))
+    return mode === 'stars' ? stars : mode === 'both' ? stars + '  ' + label : label
+  }
+  function testsFor(plot, s = {}) {
+    const choices = plot?.tests || []
+    const manual = s.comparisons || []
+    const chosen = choices.filter((t) => {
+      if (manual.some((q) => (q.a === t.a && q.b === t.b) || (q.a === t.b && q.b === t.a))) return false
+      if (s.tones?.[t.a]?.hidden || s.tones?.[t.b]?.hidden) return false
+      if (s.testMode === 'control') return t.a === 0 || t.b === 0
+      if (s.testMode === 'significant') return t.p <= (s.testAlpha ?? 0.05)
+      if (s.testMode === 'chosen') return s.testPairs?.includes(t.a + '-' + t.b)
+      return s.testMode === 'all'
+    })
+    const n = Math.max(0, Math.min(10 - manual.length, s.testMode === 'chosen' ? 10 : s.testLimit || 6))
+    const shown = chosen.slice(0, n).map((t) => ({ ...t, label: testLabel(t, s.testFormat) }))
+    return {
+      chosen,
+      shown,
+      brackets: [...manual, ...shown].sort((a, b) => Math.abs(a.b - a.a) - Math.abs(b.b - b.a)),
+    }
   }
   function chart(c) {
     valid(isObject(c) && !!c.plot !== !!c.table, 'Choose one graph or table.')
@@ -602,6 +657,8 @@ const ScienceData = (() => {
   }
   return {
     placement,
+    testsFor,
+    testLabel,
     pairedPanels,
     imageResult,
     sheets,

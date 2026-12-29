@@ -119,14 +119,19 @@ def plot_group(a):
         )
         a.plot("Matched observations", "", "Value", curves, categories=a.names, legend=False)
         return
+    group_drawing(a, groups, a.key)
+
+
+def group_drawing(a, groups, kind):
+    require(min(map(len, groups)) >= 2, "Use at least two observations per group for summaries.")
     curves = []
     details = []
     for i, (name, v) in enumerate(zip(a.names, groups)):
-        if a.key in ("boxplot", "violin"):
+        if kind in ("boxplot", "violin"):
             q1, mid, q3 = np.percentile(v, [25, 50, 75])
             low = min(v[v >= q1 - 1.5 * (q3 - q1)])
             high = max(v[v <= q3 + 1.5 * (q3 - q1)])
-            if a.key == "violin":
+            if kind == "violin":
                 require(np.ptp(v) > 0, "A violin plot requires variation in each group.")
                 bandwidth = a.choice("bandwidth", "scott", ["scott", "silverman"])
                 grid = np.linspace(min(v), max(v), 96)
@@ -135,7 +140,7 @@ def plot_group(a):
                     series(name, "violin", np.full(len(grid), i), grid, density / density.max(), paint=i)
                 )
             curves.append(
-                series(name, "box", [i], [mid], [q1], [q3], [low], [high], paint=i, narrow=a.key == "violin")
+                series(name, "box", [i], [mid], [q1], [q3], [low], [high], paint=i, narrow=kind == "violin")
             )
             details.append([name, len(v), mid, q1, q3, low, high])
             if not a.opt("showData", True):
@@ -146,23 +151,23 @@ def plot_group(a):
             c, lo, hi = summary_range(a, v)
             details.append([name, len(v), c, lo, hi])
             curves.append(
-                series(name, "barerror" if a.key == "meanbar" else "cap", [i], [c], [lo], [hi], paint=i)
+                series(name, "barerror" if kind == "meanbar" else "cap", [i], [c], [lo], [hi], paint=i)
             )
-        if a.key == "dotplot" or a.opt("showData", True):
+        if kind == "dotplot" or a.opt("showData", True):
             curves.append(series(name, "strip", np.full(len(v), i), v, paint=i))
-    title = a.meta["title"]
-    if a.key in ("boxplot", "violin"):
+    title = {"boxplot": "Box and whiskers", "violin": "Violin plot"}.get(kind, a.meta["title"])
+    if kind in ("boxplot", "violin"):
         h = ["Group", "N", "Median", "Q1", "Q3", "Low whisker", "High whisker"]
         a.note(
             "Boxes span interpolated quartiles. Whiskers end at the most extreme observations within 1.5 IQR of the box."
         )
-        if a.key == "violin":
+        if kind == "violin":
             a.note("Gaussian kernel density, bounded by the observed range and scaled to equal peak width.")
     else:
         h = ["Group", "N", "Center", "Low", "High"]
         title = range_label(a)
     a.table("Plotted values", h, details)
-    a.plot(title, "", "Value", curves, categories=a.names, legend=False)
+    a.plot(title, "", "Value", curves, categories=a.names, legend=False, tests=a.pairs)
 
 
 @method("bars", "Grouped & stacked bars", PLOTS, "categories", LABEL, ["barMode"], 2, 32)

@@ -404,3 +404,31 @@ test(
     )
   },
 )
+
+test('Linked test brackets update through MCP worksheet revisions', { skip: !enabled }, async (t) => {
+  const sci = scienceService()
+  t.after(() => sci.close())
+  const { execute, read } = memory(sci)
+  const result = await execute('analyze_figure', {
+    method: 'anova',
+    example: true,
+    options: { posthoc: 'tukey', groupGraph: 'violin' },
+    outputs: [{ kind: 'plot', style: { testMode: 'chosen', testPairs: ['0-1'], testFormat: 'both' } }],
+  })
+  const get = async (id) => (await read(id)).doc.things[0].chart
+  const first = await get(result.id)
+  assert.equal(first.plot.tests.length, 3)
+  assert.ok(first.plot.tests[0].p < 0.02)
+  assert.ok(first.plot.tests[0].adjusted)
+  const update = await execute('edit_worksheet', {
+    id: result.id,
+    action: 'paste',
+    sheet: result.sheet,
+    values: [[27]],
+  })
+  const current = await get(update.id)
+  assert.ok(current.plot.tests[0].p > 0.9)
+  assert.deepEqual(current.style, first.style)
+  const svg = await execute('export_figure', { id: update.id, format: 'svg' })
+  assert.match(svg.resource.text, /ns  adj\. p = 0\.965/)
+})

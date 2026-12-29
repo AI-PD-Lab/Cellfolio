@@ -217,3 +217,46 @@ test('Editable images feed dependent sheets and figures, with safe detach and ro
   const removed = engine.validate({ ...doc, things: doc.things.slice(1) })
   assert.deepEqual(W.dependents(removed, 'img'), [])
 })
+
+test('Linked statistical brackets use the current adjusted probability, including on horizontal plots', () => {
+  const make = (p) =>
+    S.plot({
+      title: 'Example',
+      x: 'Group',
+      y: 'Value',
+      categories: ['A', 'B', 'C'],
+      series: [
+        {
+          name: 'values',
+          shape: 'strip',
+          points: [
+            [0, 1],
+            [1, 2],
+            [2, 4],
+          ],
+        },
+      ],
+      tests: [
+        { a: 0, b: 1, p, test: 'Holm', adjusted: true },
+        { a: 1, b: 2, p: 0.8, test: 'Holm', adjusted: true },
+        { a: 0, b: 2, p: 0.001, test: 'Holm', adjusted: true },
+      ],
+    })
+  const style = S.style({ testMode: 'chosen', testFormat: 'both', testPairs: ['0-1'] })
+  for (const horizontal of [false, true]) {
+    const svg = (p) => D.svg({ plot: make(p), style: { ...style, horizontal } })
+    assert.match(svg(0.012), /\*  adj\. p = 0.012/)
+    assert.match(svg(0.81), /ns  adj\. p = 0.81/)
+    assert.doesNotMatch(svg(0.81), /0\.012</)
+    assert.ok(new Resvg(svg(0.00002)).render().width > 0)
+  }
+  assert.equal(S.testsFor(make(0.02), { testMode: 'control' }).shown.length, 2)
+  assert.equal(S.testsFor(make(0.92), { testMode: 'significant' }).shown.length, 1)
+  assert.equal(
+    S.testsFor(make(0.02), { testMode: 'all', comparisons: [{ a: 1, b: 0, label: 'Custom' }] }).shown
+      .length,
+    2,
+  )
+  assert.throws(() => make(-2))
+  assert.throws(() => S.style({ testPairs: ['<script>'] }))
+})

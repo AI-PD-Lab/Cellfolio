@@ -189,7 +189,7 @@ function createAuthoring(engine, library) {
     ],
     chartStyle: [
       'values clear',
-      'Edit a scientific chart’s appearance while preserving its underlying data.',
+      'Edit a scientific chart’s appearance while preserving its data. For tests use testMode all, significant, control, chosen or off, testPairs like ["0-1"], testFormat p, stars or both, testAlpha and testLimit 1–10.',
     ],
     textRange: [
       'start end bold italic underline script',

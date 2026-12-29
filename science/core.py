@@ -228,6 +228,7 @@ class Analysis:
             "software": {"numpy": np.__version__, "scipy": scipy.__version__},
         }
         self._dropped = set()
+        self.pairs = []
 
     def opt(self, key, default):
         return self.options.get(key, default)
@@ -301,8 +302,28 @@ class Analysis:
             {"title": str(title)[:120], "x": str(x)[:120], "y": str(y)[:120], "series": series_list, **style}
         )
 
+    def pair(self, i, j, p, test=None, adjusted=False):
+        if p is None or not np.isfinite(p):
+            return
+        require(0 <= p <= 1 and i != j, "Invalid comparison result.")
+        self.pairs.append(
+            dict(
+                a=min(i, j),
+                b=max(i, j),
+                p=float(p),
+                test=str(test or self.meta["title"])[:120],
+                adjusted=bool(adjusted),
+            )
+        )
+
     def compare(self, groups, paired=False):
         if self.k > 40 or sum(map(len, groups)) > MAX_OUTPUT:
+            return
+        display = self.opt("groupGraph", "points")
+        if display != "points":
+            from plots import group_drawing
+
+            group_drawing(self, groups, display)
             return
         pts = []
         if paired and len(groups[0]) <= 300:
@@ -310,7 +331,7 @@ class Analysis:
                 pts.append(series("Pairs", "link", range(self.k), vs, paint=0))
         for i, group in enumerate(groups):
             pts.append(series(self.names[i], "strip", np.full(len(group), i), group, paint=i))
-        self.plot("Observations", "", "Value", pts, categories=self.names, legend=False)
+        self.plot("Observations", "", "Value", pts, categories=self.names, legend=False, tests=self.pairs)
 
     def finish(self):
         with warnings.catch_warnings(record=True) as caught:

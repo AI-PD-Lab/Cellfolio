@@ -5,6 +5,7 @@ import numpy as np
 from scipy import stats
 from core import method, require, interval, adjust, ci_header, series, missing, finite
 from summary import WIDE
+from designs import FOLLOW, independent_contrasts
 
 COMPARE = "Compare groups"
 ANOVA = "Analysis of variance"
@@ -86,6 +87,8 @@ def ttest(a):
             ["First", "Second", "Difference"],
             np.column_stack([*groups, groups[0] - groups[1]]),
         )
+    if a.k == 2:
+        a.pair(0, 1, row[6])
     a.compare(groups, paired)
 
 
@@ -144,6 +147,8 @@ def rank_test(a):
                 "Signed ranks assume a symmetric difference distribution. SciPy selects exact, permutation or asymptotic probabilities according to sample size and ties."
             )
         a.note(f"First minus second or reference. {len(groups[0]) - len(v)} zero difference(s) excluded.")
+    if a.k == 2:
+        a.pair(0, 1, prob.pvalue if a.key == "sign" else p)
     a.compare(groups, a.k == 2 and not independent)
 
 
@@ -182,6 +187,7 @@ def permutation(a):
         if paired
         else "Labels are shuffled across observations without matching."
     )
+    a.pair(0, 1, result.pvalue)
     a.compare([x, y], paired)
 
 
@@ -268,6 +274,8 @@ def post_hoc(a, groups, paired=False, rank=False):
                 for i, j in pairs
             ]
             title = "Tukey–Kramer" if mode == "tukey" else "Games–Howell"
+        for row in rows:
+            a.pair(names.index(row[0]), names.index(row[1]), row[-1], title, True)
         a.table(title, ["First", "Second", "Difference", *ci_header(a.level), "Adjusted p"], rows)
         a.note(
             "Games–Howell allows unequal variances."
@@ -305,6 +313,8 @@ def post_hoc(a, groups, paired=False, rank=False):
         rows.append([names[i], names[j], label, t, p])
     correction = a.opt("adjust", "holm")
     padj = adjust([r[-1] for r in rows], correction)
+    for (i, j), val, row in zip(pairs, padj, rows):
+        a.pair(i, j, val, row[2] + " · " + correction, correction != "none")
     a.table(
         "Pairwise comparisons",
         ["First", "Second", "Test", "Statistic", "p", correction + " p"],
@@ -458,7 +468,7 @@ def one_way(a):
     ANOVA,
     "factorial",
     "Two or three categorical factors, then a numeric outcome. One row per independent observation.",
-    ["ssType"],
+    ["ssType", *FOLLOW],
     3,
     4,
 )
@@ -507,48 +517,7 @@ def factorial(a):
         [*a.names[:-1], "N", "Mean", "SD"],
         [[*levels, *r.tolist()] for levels, r in grouped.iterrows()],
     )
-    if len(factors) == 2:
-        labels = list(dict.fromkeys(xs[0]))
-        curves = []
-        for group in dict.fromkeys(xs[1]):
-            curves.append(
-                series(group, "line", np.arange(len(labels)), [grouped.loc[(v, group), "mean"] for v in labels])
-            )
-        a.plot("Interaction", a.names[0], a.names[-1], curves, categories=labels)
-
-
-@method(
-    "within",
-    "Two-way repeated measures ANOVA",
-    ANOVA,
-    "within",
-    "Subject, factor A, factor B, outcome. One value per subject in every cell.",
-    [],
-    4,
-    4,
-)
-def within(a):
-    import pandas as pd
-    from statsmodels.stats.anova import AnovaRM
-
-    subject, x, z, y = a.complete(text=(0, 1, 2), minimum=8)
-    n, k, l = [len(np.unique(v)) for v in [subject, x, z]]
-    require(
-        min(n, k, l) >= 2 and n * k * l == len(subject) == len(set(zip(subject, x, z))),
-        "Use one complete balanced observation per subject and factor combination.",
-    )
-    require(len(y) <= 1200, "Use up to 1,200 observations for this balanced design.")
-    df = pd.DataFrame(dict(person=subject, factor1=x, factor2=z, response=y))
-    result = AnovaRM(df, "response", "person", within=["factor1", "factor2"]).fit().anova_table
-    a.table(
-        "Within-subject ANOVA",
-        ["Term", "F", "df 1", "df 2", "p"],
-        [
-            [k.replace("factor1", a.names[1]).replace("factor2", a.names[2]), *r.values]
-            for k, r in result.iterrows()
-        ],
-    )
-    a.note("Balanced repeated measures with uncorrected degrees of freedom. This test assumes sphericity.")
+    independent_contrasts(a, xs, grouped, model.mse_resid, model.df_resid)
 
 
 @method(

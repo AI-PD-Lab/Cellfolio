@@ -846,12 +846,11 @@ const ScientificDrawing = (() => {
               : 0
     const rotH = angle === -90 ? 1 : 0.7071
     const tickSpace = offH ? 0 : angle ? Math.min(H * 0.25, rotH * lengthH) + fs + 8 : fs + 13
-    const brackets = s.comparisons || []
+    const brackets = ScienceData.testsFor(p, s).brackets
     const topSpace = brackets.length ? brackets.length * (fs + 10) + 7 : 0
-    if (horizontal && brackets.length) throw Error('Use vertical orientation for comparison brackets.')
     const L = padL,
-      R = padR,
-      T = chartLeg.top + 8 + topSpace,
+      R = padR - (horizontal ? topSpace : 0),
+      T = chartLeg.top + 8 + (horizontal ? 0 : topSpace),
       B = chartLeg.bottom - tickSpace - (!offH && hTitle ? fs * 1.65 : 0)
     const w = R - L,
       h = B - T
@@ -1149,10 +1148,19 @@ const ScientificDrawing = (() => {
       const x1 = Xpos(q.a),
         x2 = Xpos(q.b),
         y = T - 8 - k * (fs + 10)
+      if (horizontal) {
+        if (Math.min(x1, x2) < T || Math.max(x1, x2) > B)
+          throw Error('Bracket positions must be inside the X axis.')
+        const x = R + 8 + k * (fs + 10)
+        path('M' + xy(x - 5, x1) + 'L' + xy(x, x1) + 'L' + xy(x, x2) + 'L' + xy(x - 5, x2), ink, 1.5)
+        label(x + fs, (x1 + x2) / 2, q.label, fs, 'middle', ink, true, h, 90)
+        continue
+      }
       if (Math.min(x1, x2) < L || Math.max(x1, x2) > R)
         throw Error('Bracket positions must be inside the X axis.')
       path('M' + xy(x1, y + 5) + 'L' + xy(x1, y) + 'L' + xy(x2, y) + 'L' + xy(x2, y + 5), ink, 1.5)
-      label((x1 + x2) / 2, y - 4, q.label, fs, 'middle', ink, true, Math.max(65, Math.abs(x1 - x2)))
+      const half = Math.min(w, estimate(q.label, fs) * 1.12) / 2
+      label(clamp((x1 + x2) / 2, L + half, R - half), y - 4, q.label, fs, 'middle', ink, true, w)
     }
     for (const q of s.annotations || []) {
       if (q.x < xa.min || q.x > xa.max || q.y < ya.min || q.y > ya.max) continue

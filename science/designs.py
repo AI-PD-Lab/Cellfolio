@@ -1,0 +1,579 @@
+"""Factorial designs, estimated means and planned contrasts for the graph editor."""
+
+from __future__ import annotations
+from functools import reduce
+from collections import Counter
+from itertools import product, combinations
+import numpy as np
+from scipy import stats, linalg
+from core import method, require, adjust, series, ci_header
+
+ANOVA = "Analysis of variance"
+FOLLOW = ["contrastFactor", "compareAt", "contrastSet", "family", "adjust", "confidence"]
+
+
+def levels(xs):
+    return [list(dict.fromkeys(x)) for x in xs]
+
+
+def effect_matrix(dims, terms):
+    # Orthonormal rows isolate the requested term. The remaining factors are
+    # averaged with equal weights, including in an unbalanced factorial.
+    return reduce(
+        np.kron, [linalg.helmert(k) if i in terms else np.ones((1, k)) / np.sqrt(k) for i, k in enumerate(dims)]
+    )
+
+
+def subsets(n):
+    for k in range(1, n + 1):
+        yield from combinations(range(n), k)
+
+
+def label(values):
+    return " · ".join(map(str, values))
+
+
+def sig(a, mean, se, df):
+    q = stats.t.ppf(1 - a.alpha / 2, df) if df is not None else stats.norm.ppf(1 - a.alpha / 2)
+    return mean - q * se, mean + q * se
+
+
+def tail(value, df):
+    return 2 * (stats.t.sf(abs(value), df) if df is not None else stats.norm.sf(abs(value)))
+
+
+def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
+    cells = list(product(*levels))
+    estimates = np.asarray(estimates)
+    cov = np.asarray(covariance)
+    require(
+        len(estimates) == len(cells) and cov.shape == (len(cells), len(cells)) and np.isfinite(cov).all(),
+        "Cannot estimate all cell means and uncertainties.",
+    )
+    se = np.sqrt(np.maximum(0, np.diag(cov)))
+    low, high = sig(a, estimates, se, df)
+    a.table(
+        "Estimated means",
+        [*factors, "Estimate", "SE", *ci_header(a.level)],
+        [[*g, v, e, l, h] for g, v, e, l, h in zip(cells, estimates, se, low, high)],
+    )
+    if plot and len(cells) <= 100:
+        # Keep the first factor on the X axis and the other factors in the key.
+        lines = []
+        for j, g in enumerate(product(*levels[1:])):
+            idx = [cells.index((x, *g)) for x in levels[0]]
+            lines.append(
+                series(
+                    label(g) if g else "Estimated mean",
+                    "lineerror" if g else "error",
+                    np.arange(len(idx)),
+                    estimates[idx],
+                    low[idx],
+                    high[idx],
+                    paint=j,
+                )
+            )
+        a.plot("Estimated means", factors[0], a.names[-1], lines, categories=levels[0], legend=len(levels) > 1)
+    scope = a.opt("compareAt", "simple")
+    requested = a.opt("contrastSet", "all")
+    if requested == "none":
+        return
+    key = a.opt("contrastFactor", "first")
+    target = {"first": 0, "second": 1, "third": 2, "all": -1}[key]
+    require(target < len(factors), "Choose a contrast factor included in this design.")
+    family = a.opt("family", "study")
+    correction = a.opt("adjust", "holm")
+    details = []
+    margins = []
+    factors_to_compare = range(len(levels)) if target == -1 else [target]
+    for j in factors_to_compare:
+        rest = [k for k in range(len(factors)) if k != j]
+        contexts = [()] if scope == "marginal" else list(product(*(levels[k] for k in rest)))
+        for context in contexts:
+            title = (
+                label([factors[k] + " = " + v for k, v in zip(rest, context)]) if context else "Marginal mean"
+            )
+            weights = []
+            for item in levels[j]:
+                vec = np.array(
+                    [group[j] == item and all(group[k] == v for k, v in zip(rest, context)) for group in cells],
+                    float,
+                )
+                vec /= vec.sum()
+                weights.append(vec)
+                val = vec @ estimates
+                err = np.sqrt(max(0, vec @ cov @ vec))
+                margins.append([factors[j], title, item, val, err, *sig(a, val, err, df)])
+            for u, v in combinations(range(len(weights)), 2):
+                if requested == "control" and u != 0:
+                    continue
+                if requested == "adjacent" and v != u + 1:
+                    continue
+                vec = weights[v] - weights[u]
+                mean = vec @ estimates
+                err = np.sqrt(max(0, vec @ cov @ vec))
+                require(err > 0, "A contrast has zero variance. Check replication.")
+                t = mean / err
+                p = tail(t, df)
+                details.append(
+                    [factors[j], title, levels[j][v], levels[j][u], mean, err, *sig(a, mean, err, df), t, p]
+                )
+                require(
+                    len(details) <= 3500, "Request fewer contrasts. Choose a control or adjacent comparisons."
+                )
+    if not details:
+        return
+    if scope == "marginal":
+        a.table("Marginal means", ["Factor", "Scope", "Level", "Estimate", "SE", *ci_header(a.level)], margins)
+    families = {}
+    for i, r in enumerate(details):
+        families.setdefault((r[0], r[1]) if family == "slice" else "study", []).append(i)
+    for indices in families.values():
+        ps = adjust([details[k][-1] for k in indices], correction)
+        for k, p in zip(indices, ps):
+            details[k].extend([p, len(indices)])
+    a.table(
+        "Pairwise contrasts",
+        [
+            "Factor",
+            "Within",
+            "Level",
+            "Reference",
+            "Difference",
+            "SE",
+            *ci_header(a.level),
+            "t" if df is not None else "z",
+            "p",
+            "Adjusted p",
+            "Tests in family",
+        ],
+        details,
+    )
+    if len(details) <= 40:
+        names = [(r[1] + " · " if r[1] != "Marginal mean" else "") + r[2] + " − " + r[3] for r in details]
+        x = np.arange(len(details))
+        a.plot(
+            "Pairwise differences",
+            "Contrast",
+            "Mean difference",
+            [
+                series("Difference", "error", x, *[[r[k] for r in details] for k in (4, 6, 7)]),
+                series("No difference", "dash", [-0.5, len(details) - 0.5], [0, 0]),
+            ],
+            horizontal=True,
+            categories=names,
+            legend=False,
+        )
+    a.note(
+        "Differences are level minus reference in first-observed order. Intervals are pointwise. Adjustment is "
+        + correction
+        + (
+            " within each factor and combination of other levels."
+            if family == "slice"
+            else " across all reported comparisons."
+        )
+    )
+    if scope == "marginal" and len(levels) > 1:
+        a.note(
+            "Marginal means average the other factor levels equally. Check interactions before summarizing a main effect."
+        )
+
+
+def independent_contrasts(a, xs, grouped, mse, df):
+    lev = levels(xs)
+    groups = list(product(*lev))
+    means = [grouped.loc[g, "mean"] for g in groups]
+    cov = np.diag([mse / grouped.loc[g, "count"] for g in groups])
+    contrasts(a, a.names[:-1], lev, means, cov, df)
+
+
+@method(
+    "within",
+    "Two- or three-way repeated measures ANOVA",
+    ANOVA,
+    "within",
+    "Subject, two or three within-subject factors, outcome. Supply one value per subject in every condition.",
+    FOLLOW,
+    4,
+    5,
+)
+@method(
+    "split_plot",
+    "Mixed-design ANOVA",
+    ANOVA,
+    "split_plot",
+    "Unique subject ID, group, one or two repeated factors, outcome. Every subject needs one value per repeated condition.",
+    FOLLOW,
+    4,
+    5,
+)
+def repeated(a):
+    between = a.key == "split_plot"
+    start = 1 + int(between)
+    ids, *xs, y = a.complete(text=range(a.k - 1), minimum=8)
+    subjects = list(dict.fromkeys(ids))
+    n = len(subjects)
+    sid = {v: i for i, v in enumerate(subjects)}
+    groups = xs.pop(0) if between else ["All"] * len(ids)
+    gl = list(dict.fromkeys(groups))
+    assignment = {}
+    for key, g in zip(ids, groups):
+        require(
+            assignment.setdefault(key, g) == g,
+            "Each subject must belong to exactly one group. Use unique subject IDs.",
+        )
+    per_subject = np.array([assignment[key] for key in subjects])
+    g = len(gl)
+    sizes = np.array([(per_subject == key).sum() for key in gl], float)
+    lev = levels(xs)
+    dims = [len(u) for u in lev]
+    d = int(np.prod(dims))
+    require(
+        (g >= 2 if between else True) and min(dims) >= 2 and min(sizes) >= 2,
+        "Use two levels per factor and at least two subjects per group.",
+    )
+    require(d * g <= 120 and n * d <= 300000, "Use up to 120 cells and 300,000 observations.")
+    require(
+        n * d == len(y),
+        "One observation per subject and repeated condition is required. Use a mixed-effects model for incomplete records.",
+    )
+    ci = {v: i for i, v in enumerate(product(*lev))}
+    values = np.full((n, d), np.nan)
+    for key, k, v in zip(ids, zip(*xs), y):
+        values[sid[key], ci[k]] = v
+    require(np.isfinite(values).all(), "Check repeated or missing subject and condition pairs.")
+    means = np.array([values[per_subject == key].mean(0) for key in gl])
+    residual = values - np.stack([means[gl.index(v)] for v in per_subject])
+    pool = residual.T @ residual / (n - g)
+    result = []
+    adjusted = []
+
+    def record(name, ss, err, df1, df2, eps):
+        require(err > 1e-25 * max(ss, 1e-30), "No residual variation for " + name + ".")
+        f = ss / df1 / (err / df2)
+        result.append([name, f, df1, df2, stats.f.sf(f, df1, df2), ss, err, ss / (ss + err)])
+        adjusted.append([name, eps, eps * df1, eps * df2, f, stats.f.sf(f, eps * df1, eps * df2)])
+
+    for terms in ([()] if between else []) + list(subsets(len(lev))):
+        c = effect_matrix(dims, terms)
+        r = len(c)
+        scores = means @ c.T
+        v = c @ pool @ c.T
+        error = float(np.trace(v)) * (n - g)
+        eps = np.clip(float(np.trace(v)) ** 2 / (r * np.sum(v * v)), 1 / r, 1) if np.any(v) else 1
+        name = " × ".join(a.names[start + i] for i in terms)
+        if terms:
+            ss = np.sum(scores.mean(0) ** 2) * g**2 / np.sum(1 / sizes)
+            record(name, ss, error, r, r * (n - g), eps)
+        if between:
+            ss = np.sum(sizes[:, None] * (scores - np.average(scores, axis=0, weights=sizes)) ** 2)
+            record(a.names[1] + (" × " + name if name else ""), ss, error, r * (g - 1), r * (n - g), eps)
+    a.table(
+        "Mixed-design ANOVA" if between else "Within-subject ANOVA",
+        ["Term", "F", "df 1", "df 2", "p", "SS", "Error SS", "Partial eta²"],
+        result,
+    )
+    a.table(
+        "Greenhouse–Geisser",
+        ["Term", "Epsilon", "Adjusted df 1", "Adjusted df 2", "F", "Corrected p"],
+        adjusted,
+    )
+    a.note(
+        "The first table assumes sphericity. The correction uses each effect’s covariance of orthonormal subject contrasts. Pairwise tests use pooled subject covariance with "
+        + str(n - g)
+        + " residual degrees of freedom."
+    )
+    if between:
+        a.note(
+            "The between-group factor is first. Within-subject effects average group means equally. Group and interaction tests use subject counts."
+        )
+    cov = linalg.block_diag(*[pool / size for size in sizes])
+    contrasts(a, a.names[1:-1], ([gl] if between else []) + lev, means.ravel(), cov, n - g)
+    if len(lev) == 1 and n <= 160:
+        plots = [
+            series(a.names[0] + " " + v, "link", np.arange(d), row, paint=gl.index(key))
+            for v, key, row in zip(subjects, per_subject, values)
+        ]
+        plots.extend(
+            series(k, "linepoints", np.arange(d), row, paint=i) for i, (k, row) in enumerate(zip(gl, means))
+        )
+        a.plot("Individual trajectories", a.names[start], a.names[-1], plots, categories=lev[0])
+
+
+@method(
+    "mixed_factorial",
+    "Factorial mixed-effects model",
+    ANOVA,
+    "split_plot",
+    "Subject ID, one to three categorical factors, response. A random intercept links repeated values within subject. Unbalanced observations are allowed.",
+    ["estimateMethod", *FOLLOW],
+    3,
+    5,
+)
+def mixed_factorial(a):
+    import statsmodels.api as sm
+
+    ids, *xs, y = a.complete(text=range(a.k - 1), minimum=9)
+    lev = levels(xs)
+    dims = [len(l) for l in lev]
+    m = int(np.prod(dims))
+    n = len(set(ids))
+    require(
+        2 <= min(dims) and m <= 48 and 3 <= n < len(y) and m + 2 < len(y) <= 12000,
+        "Use 2–48 cells and at least three subjects with repeated observations.",
+    )
+    require(max(Counter(ids).values()) <= 500, "Keep at most 500 observations per subject.")
+    order = {k: i for i, k in enumerate(product(*lev))}
+    idx = np.array([order[ob] for ob in zip(*xs)])
+    require(len(set(idx)) == m, "All combinations of fixed effects must be observed.")
+    indicator = np.eye(m)[idx, :]
+    reml = a.opt("estimateMethod", "reml") == "reml"
+    try:
+        fit = sm.MixedLM(y, indicator, groups=ids).fit(reml=reml, method=["bfgs", "lbfgs", "cg"], disp=False)
+        cov = np.asarray(fit.cov_params()[:m, :m])
+    except (ValueError, np.linalg.LinAlgError, ZeroDivisionError):
+        raise ValueError(
+            "The fixed effects or subject variance are unidentifiable. Check the design."
+        ) from None
+    require(
+        fit.converged and np.isfinite(cov).all() and np.linalg.eigvalsh(cov).min() > 0,
+        "The mixed model did not yield stable variance estimates. Check subject replication.",
+    )
+    means = fit.fe_params
+    rows = []
+    for terms in subsets(len(dims)):
+        c = effect_matrix(dims, terms)
+        diff = c @ means
+        chi = diff @ np.linalg.solve(c @ cov @ c.T, diff)
+        rows.append([" × ".join(a.names[i + 1] for i in terms), chi, len(diff), stats.chi2.sf(chi, len(diff))])
+    a.table("Fixed effects", ["Term", "Wald χ²", "df", "p"], rows)
+    var = fit.cov_re[0, 0]
+    a.table(
+        "Variance components",
+        ["Subject", "Residual", "Intraclass correlation", "N subjects", "N rows"],
+        [[var, fit.scale, var / (var + fit.scale), n, len(y)]],
+    )
+    a.note(
+        ("REML" if reml else "ML")
+        + " random-intercept model. The fixed effects include all interactions. Omnibus tests use equal-weight contrasts and asymptotic Wald χ² statistics. Pairwise tests use Wald z, without a small-sample correction."
+    )
+    if n < 20:
+        a.note("Large-sample mixed-model tests can be inaccurate with few subjects.")
+    if var < 1e-6 * fit.scale:
+        a.note("The estimated subject variance is near zero.")
+    contrasts(a, a.names[1:-1], lev, means, cov, None)
+
+
+@method(
+    "ancova",
+    "ANCOVA and slope comparison",
+    ANOVA,
+    "ancova",
+    "Group, continuous covariate X, outcome Y. Fit a shared slope or group-specific slopes and compare adjusted means.",
+    ["slopes", "anchorX", "reference", "contrastSet", "adjust", "confidence"],
+    3,
+    3,
+)
+def ancova(a):
+    import statsmodels.api as sm
+
+    g, x, y = a.complete(text=[0], minimum=6)
+    lev = levels([g])[0]
+    k = len(lev)
+    require(2 <= k <= 30 and 2 * k < len(y) <= 30000, "Use 2–30 groups with residual degrees of freedom.")
+    require(all(np.ptp(x[g == v]) > 0 for v in lev), "The covariate must vary within each group.")
+    center = x.mean() if a.opt("anchorX", "mean") == "mean" else a.number("reference", 0)
+    z = x - center
+    d = np.column_stack([g == v for v in lev]).astype(float)
+    one = sm.OLS(y, np.column_stack([d, z])).fit()
+    many = sm.OLS(y, np.column_stack([d, d * z[:, None]])).fit()
+    require(
+        many.model.rank == 2 * k and many.ssr > 1e-25 * np.sum((y - y.mean()) ** 2),
+        "Check nonzero variation and group replication.",
+    )
+    f, p, df = many.compare_f_test(one)
+    a.table("Test of equal slopes", ["F", "df 1", "df 2", "p"], [[f, df, many.df_resid, p]])
+    common = a.opt("slopes", "common") == "common"
+    fit = one if common else many
+    q = stats.t.ppf(1 - a.alpha / 2, fit.df_resid)
+
+    def test(mat):
+        result = fit.f_test(mat)
+        return [float(result.fvalue), float(result.df_num), float(result.df_denom), float(result.pvalue)]
+
+    rows = [["Group", *test(np.column_stack([linalg.helmert(k), np.zeros((k - 1, 1 if common else k))]))]]
+    if common:
+        rows.append([a.names[1], *test(np.eye(k + 1)[-1:])])
+    else:
+        rows.append(["All slopes zero", *test(np.eye(2 * k)[k:])])
+    a.table("Adjusted tests", ["Term", "F", "df 1", "df 2", "p"], rows)
+    slopes = []
+    plots = []
+    residuals = []
+    for i, group in enumerate(lev):
+        ind = g == group
+        j = k if common else k + i
+        b = fit.params[j]
+        se = fit.bse[j]
+        slopes.append(
+            [group, int(ind.sum()), b, se, b - q * se, b + q * se, fit.pvalues[j], center, fit.params[i]]
+        )
+        xx = np.array([np.min(x[ind]), np.max(x[ind])])
+        if center < min(xx) or center > max(xx):
+            a.note(
+                "The reference X lies outside the observed range in at least one group. Its adjusted mean is an extrapolation."
+            )
+        plots.extend(
+            [
+                series(group, "points", x[ind], y[ind], paint=i),
+                series(group + " fit", "line", xx, fit.params[i] + b * (xx - center), paint=i),
+            ]
+        )
+        residuals.append(series(group, "points", fit.fittedvalues[ind], fit.resid[ind], paint=i))
+    a.table(
+        "Regression by group",
+        ["Group", "N", "Slope", "SE", *ci_header(a.level), "p", "Reference X", "Adjusted Y"],
+        slopes,
+    )
+    a.plot("Adjusted regression", a.names[1], a.names[2], plots)
+    contrasts(a, [a.names[0]], [lev], fit.params[:k], fit.cov_params()[:k, :k], fit.df_resid)
+    a.plot("Residuals", "Fitted", "Residual", residuals)
+    a.table("Residuals", a.names + ["Fitted", "Residual"], zip(g, x, y, fit.fittedvalues, fit.resid))
+    a.note(
+        "Group differences are evaluated at X = "
+        + f"{center:.6g}"
+        + (". A common slope is imposed." if common else ". Each group has its own slope.")
+    )
+    a.note(
+        "Ordinary least squares with independent errors and common residual variance. Specify the slope model based on the design, independently of the interaction test."
+    )
+
+
+@method(
+    "longitudinal",
+    "Longitudinal regression",
+    ANOVA,
+    "longitudinal",
+    "Subject ID, group, numeric time, response. Compare trends across groups using a random intercept and optional random slope.",
+    ["randomSlope", "estimateMethod", "anchorX", "reference", "confidence", "adjust"],
+    4,
+    4,
+)
+def trend(a):
+    import statsmodels.api as sm
+
+    ids, groups, x, y = a.complete(text=[0, 1], minimum=12)
+    lev = levels([groups])[0]
+    k = len(lev)
+    subjects = list(dict.fromkeys(ids))
+    require(
+        2 <= k <= 12 and 6 <= len(subjects) and len(y) <= 10000 and max(Counter(ids).values()) <= 500,
+        "Use 2–12 groups, at least 6 subjects and up to 500 records per subject.",
+    )
+    membership = {}
+    times = {}
+    for v, g, time in zip(ids, groups, x):
+        require(membership.setdefault(v, g) == g, "Each participant must belong to a single group.")
+        times.setdefault(v, set()).add(time)
+    slope = bool(a.opt("randomSlope", False))
+    require(
+        all(
+            sum(membership[v] == g and len(times[v]) >= (3 if slope else 2) for v in subjects) >= 3 for g in lev
+        ),
+        "Each group needs three subjects with repeated visits. Random slopes require at least three visits.",
+    )
+    center = x.mean() if a.opt("anchorX", "mean") == "mean" else a.number("reference", 0)
+    sd = np.std(x)
+    z = (x - center) / sd
+    fixed = np.column_stack([groups == v for v in lev]).astype(float)
+    design = np.column_stack([fixed, fixed * z[:, None]])
+    random = np.column_stack([np.ones(len(y)), z]) if slope else None
+    reml = a.opt("estimateMethod", "reml") == "reml"
+    try:
+        fit = sm.MixedLM(y, design, groups=ids, exog_re=random).fit(
+            reml=reml, method=["bfgs", "lbfgs", "cg"], disp=False
+        )
+        cov = fit.cov_params()[: 2 * k, : 2 * k]
+    except (ValueError, np.linalg.LinAlgError, ZeroDivisionError):
+        raise ValueError("Check replication. Try the random intercept without a random slope.") from None
+    require(
+        fit.converged and np.isfinite(cov).all() and np.linalg.eigvalsh(cov).min() > 0,
+        "The longitudinal fit did not converge. Check replication.",
+    )
+    q = stats.norm.ppf(1 - a.alpha / 2)
+    beta = fit.fe_params
+    rows = []
+    lines = []
+    predictions = []
+    for i, name in enumerate(lev):
+        b = beta[k + i] / sd
+        s = np.sqrt(cov[k + i, k + i]) / sd
+        rows.append(
+            [
+                name,
+                len(set(ids[groups == name])),
+                center,
+                beta[i],
+                b,
+                s,
+                b - q * s,
+                b + q * s,
+                2 * stats.norm.sf(abs(b / s)),
+            ]
+        )
+        t = x[groups == name]
+        xx = np.linspace(t.min(), t.max(), 100)
+        d = np.zeros((len(xx), 2 * k))
+        d[:, i] = 1
+        d[:, k + i] = (xx - center) / sd
+        yy = d @ beta
+        se = np.sqrt(np.einsum("ij,jk,ik->i", d, cov, d))
+        lines.append(series(name, "band", xx, yy, yy - q * se, yy + q * se, paint=i))
+        predictions.extend([[name, u, v, e, v - q * e, v + q * e] for u, v, e in zip(xx, yy, se)])
+    a.table(
+        "Longitudinal trends",
+        [
+            "Group",
+            "Subjects",
+            "Reference time",
+            "Response at reference",
+            "Slope",
+            "Slope SE",
+            *ci_header(a.level),
+            "p",
+        ],
+        rows,
+    )
+    a.table(
+        "Random effects",
+        ["Intercept variance", "Slope variance", "Covariance", "Residual variance"],
+        [
+            [
+                fit.cov_re[0, 0],
+                fit.cov_re[1, 1] / sd**2 if slope else None,
+                fit.cov_re[0, 1] / sd if slope else None,
+                fit.scale,
+            ]
+        ],
+    )
+    c = linalg.helmert(k)
+    tests = []
+    for title, v, C in [
+        ("Groups at reference", beta[:k], cov[:k, :k]),
+        ("Time × group", beta[k:], cov[k:, k:]),
+    ]:
+        z = c @ v
+        chi = z @ np.linalg.solve(c @ C @ c.T, z)
+        tests.append([title, chi, k - 1, stats.chi2.sf(chi, k - 1)])
+    a.table("Fixed effects", ["Term", "Wald χ²", "df", "p"], tests)
+    a.plot("Population trends", a.names[2], a.names[3], lines)
+    a.table("Population trends", ["Group", "Time", "Estimate", "SE", *ci_header(a.level)], predictions)
+    contrasts(a, [a.names[1]], [lev], beta[k:] / sd, cov[k:, k:] / sd**2, None, plot=False)
+    a.note(
+        "Estimated means and pairwise contrasts refer to slopes per unit time. Shaded bands are pointwise intervals for population means. Repeated observations share subject-specific "
+        + ("intercepts and slopes." if slope else "intercepts.")
+    )
+    a.note(
+        ("REML" if reml else "ML")
+        + " fixed effects use large-sample Wald tests. Inference may be unreliable with few subjects."
+    )
