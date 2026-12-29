@@ -816,33 +816,104 @@ def mcnemar(a):
 
 @method(
     "goodness",
-    "Chi-square goodness of fit",
+    "Goodness of fit for counts",
     COUNTS,
     "goodness",
-    "Observed counts in the first column and optional expected weights in the second.",
-    [],
+    "One row per category. Enter observed counts, then optional expected counts, proportions or weights. Omit the expected column to assume equal probabilities. Two categories also give the exact binomial test.",
+    ["gofLabels", "gofStatistic", "gofSimulation", "iterations", "seed", "confidence"],
     1,
-    2,
+    3,
 )
 def goodness(a):
-    values = a.complete(minimum=2)
-    require(a.n == len(values[0]), "Fill in every count.")
+    labeled = a.opt("gofLabels", False)
+    require(
+        a.k - int(labeled) in (1, 2),
+        "Select the observed column and optionally the expected column after the category labels.",
+    )
+    values = a.complete(text=[0] if labeled else [], minimum=2)
+    require(a.n == len(values[0]), "Fill in every count, weight and category label or remove incomplete rows.")
+    labels = values.pop(0).tolist() if labeled else [str(i + 1) for i in range(a.n)]
+    require(len(set(labels)) == len(labels), "Use a separate row for each unique category.")
     x = values[0]
     require(
-        np.all(x >= 0) and np.all(x == np.floor(x)) and x.sum() > 0, "Use integer counts with a positive total."
+        np.all(x >= 0) and np.all(x == np.floor(x)) and 0 < x.sum() <= 1e12,
+        "Use whole counts with a positive total up to one trillion.",
     )
-    weights = values[1] if a.k > 1 else np.ones(len(x))
+    weights = values[1] if len(values) > 1 else np.ones(len(x))
     require(np.all(weights > 0), "Expected weights must be positive.")
-    expected = weights / weights.sum() * x.sum()
-    t, p = stats.chisquare(x, expected)
-    a.table("Goodness of fit", ["Chi-square", "df", "p"], [[t, len(x) - 1, p]])
+    prob = weights / weights.sum()
+    require(np.all((prob > 0) & (prob < 1)), "Check the range of expected proportions.")
+    expected = prob * x.sum()
+    which = a.opt("gofStatistic", "pearson")
+    label, exponent = {
+        "pearson": ("Chi-square", 1.0),
+        "log": ("G", 0.0),
+        "cressie": ("Cressie–Read", 2.0 / 3.0),
+    }[which]
+    t, p = stats.power_divergence(x, expected, lambda_=exponent)
+    a.table("Goodness of fit", [label, "df", "p"], [[t, len(x) - 1, p]])
     a.table(
         "Expected counts",
-        ["Observed", "Expected", "Residual"],
-        [[u, v, (u - v) / np.sqrt(v)] for u, v in zip(x, expected)],
+        ["Observed", "Expected", "Residual", "Category", "Probability", "χ² contribution"],
+        [[u, v, (u - v) / np.sqrt(v), k, r, (u - v) ** 2 / v] for u, v, k, r in zip(x, expected, labels, prob)],
     )
+    highlights = [(label, t), ("df", len(x) - 1), ("Asymptotic p", p)]
+    if len(x) == 2:
+        test = stats.binomtest(int(x[0]), int(x.sum()), p=prob[0])
+        bounds = test.proportion_ci(a.level)
+        a.table(
+            "Exact binomial test",
+            ["Category", "Observed fraction", "Expected fraction", *ci_header(a.level), "p"],
+            [[labels[0], x[0] / x.sum(), prob[0], bounds.low, bounds.high, test.pvalue]],
+        )
+        highlights.append(("Exact p", test.pvalue))
+        a.note("The two-sided exact test and Clopper–Pearson interval use the first category as the event.")
+    if a.opt("gofSimulation", False):
+        n = a.int("iterations", 9999, 100, 100000)
+        require(
+            n * len(x) <= 30000000, "Use at most 30 million simulated counts. Reduce categories or repetitions."
+        )
+        hits = 0
+        for start in range(0, n, 512):
+            draws = a.rng.multinomial(int(x.sum()), prob, size=min(512, n - start))
+            simulated = stats.power_divergence(draws, expected, lambda_=exponent, axis=1).statistic
+            hits += int(np.sum(simulated >= t - 1e-12 * max(1, abs(t))))
+        limits = stats.binomtest(hits, n).proportion_ci(a.level)
+        estimate = (hits + 1) / (n + 1)
+        a.table(
+            "Multinomial simulation",
+            ["Repetitions", "Extreme", "p", *ci_header(a.level), "Seed"],
+            [[n, hits, estimate, limits.low, limits.high, a.seed]],
+        )
+        highlights.append(("Simulation p", estimate))
+        a.note(
+            "A multinomial simulation holds the total fixed. The p estimate includes a plus-one correction. Its interval describes Monte Carlo uncertainty."
+        )
+    a.highlight(*highlights)
+    if len(x) <= 160:
+        indices = np.arange(len(x))
+        a.plot(
+            "Observed and expected counts",
+            "Category",
+            "Count",
+            [series("Observed", "bar", indices, x), series("Expected", "bar", indices, expected)],
+            categories=labels,
+        )
+        a.plot(
+            "Pearson residuals",
+            "Category",
+            "Residual",
+            [series("Residual", "bar", indices, (x - expected) / np.sqrt(expected))],
+            categories=labels,
+            legend=False,
+        )
     if min(expected) < 5:
-        a.note("Expected counts below 5 may affect the chi-square approximation.")
+        a.note(
+            "Expected counts below 5 may affect the asymptotic approximation. Consider the exact two-category result or simulate counts."
+        )
+    a.note(
+        "Expected weights are normalized to the observed total. The null proportions must be specified independently of these counts."
+    )
 
 
 @method(

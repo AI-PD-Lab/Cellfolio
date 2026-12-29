@@ -56,6 +56,7 @@ def register(methods):
         assigned="Response|Fold|Predictor+",
         set="Response|Train or test|Predictor+",
     )
+    assign("rout_curve rout_equation", "X|Y")
     assign("forest", "Label|Effect|Lower|Upper|Weight?")
     assign("meta", "Study|Estimate|SE")
     assign("meta_binary", "Study|Events A|Total A|Events B|Total B")
@@ -111,7 +112,7 @@ def register(methods):
     assign("poisson_rates", "Group?|Events|Exposure")
     assign("two_proportions", "Events|Other")
     assign("stratified_counts", "Stratum?|A event|A other|B event|B other")
-    assign("goodness", "Observed|Expected?")
+    assign("goodness", "Observed|Expected?", "gofLabels", **{"true": "Category|Observed|Expected?"})
     assign("logistic binary_link", "Predictor+|Outcome 0/1")
     assign("multiple gamma ordinal", "Predictor+|Outcome")
     assign("poisson negative_binomial", "Predictor+|Count", "exposure", **{"true": "Predictor+|Exposure|Count"})

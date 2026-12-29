@@ -2217,7 +2217,11 @@ async function openDataLab({
       factor: () => ['linear', 'power', 'reciprocalX'].includes(settings.transform),
       offset: () => ['linear', 'reciprocalX'].includes(settings.transform),
       span: () => settings.smoother === 'lowess',
-      seed: () => !m.controls.includes('posthoc') || settings.posthoc === 'dunnett',
+      iterations: () => key !== 'goodness' || settings.gofSimulation,
+      seed: () =>
+        key === 'goodness'
+          ? settings.gofSimulation
+          : !m.controls.includes('posthoc') || settings.posthoc === 'dunnett',
       window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
       order: () => settings.operation === 'savgol',
       start: () => settings.reshape === 'prune',

@@ -16,6 +16,7 @@ import clustering
 import components
 import prediction
 import evidence
+import diagnostics
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -63,6 +64,9 @@ CONTROLS = {
     "confidence": number("Confidence level", 0.95, 0.5, 0.99999),
     "bins": number("Bins · 0 for automatic", 0, 0, 500, 1),
     "density": check("Show probability density"),
+    "gofLabels": check("First column names categories"),
+    "gofSimulation": check("Simulate counts under the null"),
+    "gofStatistic": select("Statistic", "pearson=Pearson χ²|log=Likelihood ratio G|cressie=Cressie–Read"),
     "outlier": select("Rule", "iqr=1.5 × IQR|mad=Modified z score|grubbs=Grubbs’ test"),
     "scale": select("Input", "raw=Raw values|log=Natural log"),
     "correlation": select("Coefficient", "pearson=Pearson r|spearman=Spearman ρ|kendall=Kendall τ"),
@@ -268,7 +272,7 @@ ALIASES = {
     "kruskal": "nonparametric one way ANOVA multiple comparisons Dunn rank",
     "friedman": "nonparametric repeated measures ANOVA",
     "contingency": "fisher exact chi square chisquare odds ratio risk categorical 2x2",
-    "goodness": "chi square expected proportions",
+    "goodness": "observed expected proportions G test chi square counts goodness of fit theoretical distribution exact binomial multinomial",
     "bland_altman": "mean difference agreement limits bias",
     "icc": "intraclass correlation raters reliability agreement",
     "roc": "diagnostic classifier sensitivity specificity AUC AUROC receiver operating characteristic",
@@ -314,6 +318,7 @@ clustering.register(CONTROLS, ALIASES, select, number, check, vector)
 components.register(CONTROLS, ALIASES, select, number, check, vector)
 prediction.register(CONTROLS, ALIASES, select, number, check, vector)
 evidence.register(CONTROLS, ALIASES, select, number, check, vector)
+diagnostics.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -402,6 +407,7 @@ def sample(name):
         or components.sample(name, rng)
         or prediction.sample(name, rng)
         or evidence.sample(name, rng)
+        or diagnostics.sample(name, rng)
     )
     if custom:
         h, rows = custom
