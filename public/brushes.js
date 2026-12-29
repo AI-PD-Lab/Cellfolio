@@ -16,6 +16,7 @@ const brushDefaults = {
   key: 'unit_bilayer',
   parts: undefined,
   duplex: undefined,
+  ribbon: undefined,
   unit: 36,
   spacing: 1,
   offset: 0,
@@ -66,6 +67,38 @@ function brushPanel() {
     '</button>'
   el.className = 'scroll brushPanel'
   el.innerHTML =
+    btn(
+      'bioBrush',
+      'paintbrush',
+      prefs.ribbon ? 'Edit brush layers' : 'Brush studio',
+      'Materials, layers and individual markers',
+      'primary labPanelButton',
+    ) +
+    (!prefs.ribbon && !prefs.duplex
+      ? '<div class="bb-quick">' +
+        ['fluid', 'vesicle', 'vessel', 'cilia', 'motor', 'actin']
+          .map(
+            (k) =>
+              '<button title="' +
+              esc(BrushGallery.lookup[k].label) +
+              '" data-bb-quick="' +
+              k +
+              '">' +
+              BrushGallery.mini(k) +
+              '</button>',
+          )
+          .join('') +
+        '</div>'
+      : '') +
+    (prefs.ribbon
+      ? '<p class="sub">' +
+        esc(BrushGallery.name(prefs)) +
+        ' · ' +
+        prefs.ribbon.tracks.length +
+        ' layers · ' +
+        prefs.ribbon.pins.length +
+        ' markers</p>'
+      : '') +
     '<div class="brushModes">' +
     [
       ['line', 'Line', 'minus'],
@@ -80,9 +113,9 @@ function brushPanel() {
       ? 'Drag blue points to reshape. Click a white dot to add a point. Option-click a blue point to remove it.'
       : 'Drag on the canvas to draw. Select any library icon and choose Brush to repeat it along a path.') +
     '</p>' +
-    dnaTiles(prefs) +
+    (prefs.ribbon ? '' : dnaTiles(prefs)) +
     dnaControls(prefs) +
-    (prefs.duplex
+    (prefs.duplex || prefs.ribbon
       ? ''
       : '<h3>Pattern</h3><div class="patternList">' +
         list
@@ -130,10 +163,10 @@ function brushPanel() {
       : '') +
     '</div>' +
     (target
-      ? (prefs.duplex ? '' : button('split', 'Separate into icons', 'ungroup')) +
+      ? (prefs.duplex || prefs.ribbon ? '' : button('split', 'Separate into icons', 'ungroup')) +
         button('new', 'Draw another', 'plus')
       : '') +
-    (prefs.duplex ? button('regular', 'Other brushes', 'paintbrush') : '')
+    (prefs.duplex || prefs.ribbon ? button('regular', 'Other brushes', 'paintbrush') : '')
   const modify = (fn) => {
     if (target) change(() => fn(target))
     else {
@@ -147,6 +180,7 @@ function brushPanel() {
   el.onclick = (e) => {
     const b = e.target.closest('button')
     if (!b) return
+    if (b.dataset.bbQuick) return BrushGallery.open(target, null, b.dataset.bbQuick)
     const k = b.dataset.brushAction
     if (b.dataset.duplex)
       return modify((o) => {
@@ -162,6 +196,7 @@ function brushPanel() {
     if (k === 'regular')
       return modify((o) => {
         o.duplex = undefined
+        o.ribbon = undefined
         o.key = 'unit_bilayer'
         o.unit = 36
       })
@@ -186,7 +221,7 @@ function brushPanel() {
           brushDefaults[key] =
             target[key] != null
               ? clone(target[key])
-              : key === 'parts' || key === 'duplex'
+              : key === 'parts' || key === 'duplex' || key === 'ribbon'
                 ? undefined
                 : key === 'flipY'
                   ? false
@@ -220,6 +255,7 @@ function brushPanel() {
 }
 function startBrush(key) {
   if (key) {
+    brushDefaults.ribbon = undefined
     brushDefaults.duplex = undefined
     brushDefaults.key = key
     brushDefaults.parts = one()?.parts ? clone(one().parts) : undefined
@@ -244,7 +280,7 @@ function worldPoint(o, x, y) {
 function makeStrand(points, style) {
   const xs = points.map((p) => p[0]),
     ys = points.map((p) => p[1]),
-    pad = style.unit / 2
+    pad = style.unit * (style.ribbon ? 1.12 : 0.5)
   const x = Math.min(...xs) - pad,
     y = Math.min(...ys) - pad,
     w = Math.max(...xs) + pad - x,

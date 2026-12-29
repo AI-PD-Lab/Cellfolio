@@ -110,6 +110,17 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       },
     ),
     make(
+      'browse_brushes',
+      'Find editable biological brush presets. Provide a preset name to retrieve its complete track and marker recipe.',
+      { preset: text('Exact preset ID.'), query: text('Search presets and categories.') },
+    ),
+    make(
+      'inspect_brush',
+      'Read a biological brush composition, layer counts, marker positions in local pixels and centerline length.',
+      { id, board, object: layerId, offset: index, limit: index },
+      ['id', 'object'],
+    ),
+    make(
       'inspect_text',
       'Check text layout, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout.',
       { id, board, object: layerId, offset: index, limit: index, glyphs: bool },
@@ -1048,6 +1059,20 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       check(a.key ? !a.id && !a.object : !!a.object && !!a.id, 'Provide key, or a project and layer ID.')
       const o = a.key ? { key: a.key } : resolve(B.choose((await read(a.id)).doc, a.board), a.object)
       return engine.graphics().inspect(o, a)
+    }
+    if (name === 'browse_brushes') {
+      const m = editor.BioBrush
+      if (a.preset) return { preset: m.preset(a.preset), kinds: m.alphabet }
+      const q = String(a.query || '').toLowerCase()
+      return {
+        presets: m
+          .catalog()
+          .filter((v) => (v.id + ' ' + v.label + ' ' + v.category).toLowerCase().includes(q)),
+      }
+    }
+    if (name === 'inspect_brush') {
+      const d = B.choose((await read(a.id)).doc, a.board)
+      return editor.BioBrush.inspect(resolve(d, a.object), a)
     }
     if (name === 'inspect_text') {
       const d = B.choose((await read(a.id)).doc, a.board)

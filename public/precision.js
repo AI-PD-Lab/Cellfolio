@@ -318,6 +318,29 @@ function copyDiagramStyle(target, source) {
       'dots',
       'values',
     ])
+  if (source.ribbon && target.ribbon) {
+    BioBrush.repaint(target.ribbon, source.ribbon.palette)
+    for (const key of ['tracks', 'pins'])
+      for (const [i, t] of target.ribbon[key].entries()) {
+        const s = source.ribbon[key][i]
+        if (t.kind === s?.kind) transfer(t, s, ['color', 'detail', 'edge', 'width'])
+      }
+  }
+  if (source.typeset && target.typeset)
+    transfer(target.typeset, source.typeset, [
+      'font',
+      'case',
+      'kern',
+      'highlight',
+      'baseline',
+      'strike',
+      'outline',
+      'outlineWidth',
+      'background',
+      'border',
+      'borderWidth',
+      'radius',
+    ])
   if (source.duplex && target.duplex)
     transfer(target.duplex, source.duplex, [
       'look',
@@ -335,6 +358,7 @@ function styleKeys(o) {
   if (o.key) keys.artwork = o.key
   if (o.chart) keys.graph = o.chart.type
   if (o.duplex) keys.brush = o.duplex.look
+  if (o.ribbon) keys.brush = o.ribbon.preset
   if (o.color && !o.noFill && !o.gradient) keys.ink = o.color.toLowerCase()
   if (o.stroke) keys.outline = o.stroke.toLowerCase()
   if (o.weight != null) keys.weight = o.weight

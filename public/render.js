@@ -259,39 +259,7 @@ function cropDrawing(body, o) {
 // A brush stores only the icon reference and normalized anchors. Arc-length
 // sampling keeps repeats evenly spaced on straight, curved and closed paths.
 function strandGeometry(o) {
-  const points = o.points.map(([x, y]) => [x * o.w, y * o.h]),
-    n = points.length,
-    closed = o.closed
-  const at = (i) => points[closed ? (i + n) % n : Math.min(n - 1, Math.max(0, i))]
-  const samples = [{ x: points[0][0], y: points[0][1], d: 0 }],
-    mids = []
-  let length = 0
-  for (let i = 0; i < (closed ? n : n - 1); i++) {
-    const a = at(i - 1),
-      b = at(i),
-      c = at(i + 1),
-      d = at(i + 2)
-    const steps = o.smooth === false ? 2 : 24
-    for (let j = 1; j <= steps; j++) {
-      const t = j / steps,
-        q = t * t,
-        r = q * t
-      const [x, y] = [0, 1].map((k) =>
-        o.smooth === false
-          ? b[k] + (c[k] - b[k]) * t
-          : 0.5 *
-            (2 * b[k] +
-              (c[k] - a[k]) * t +
-              (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * q +
-              (3 * b[k] - a[k] - 3 * c[k] + d[k]) * r),
-      )
-      const prev = samples.at(-1)
-      length += Math.hypot(x - prev.x, y - prev.y)
-      samples.push({ x, y, d: length })
-      if (j === steps / 2) mids.push([x, y])
-    }
-  }
-  const trace = 'M' + samples.map((p) => p.x.toFixed(2) + ' ' + p.y.toFixed(2)).join('L')
+  const {points,n,closed,samples,mids,length,trace}=BioBrush.spine(o)
   const source = byId[o.key],
     unit = o.unit || 32,
     ratio = (source.w || 1) / (source.h || 1)
@@ -691,6 +659,7 @@ function drawDuplex(o, edit) {
 }
 
 function drawStrand(o, edit) {
+  if(o.ribbon)return BioBrush.draw(o,edit)
   if (o.duplex) return drawDuplex(o, edit)
   const { stamps, w, h, trace } = strandGeometry(o),
     token = 'stamp' + ++shapeSerial

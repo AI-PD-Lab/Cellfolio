@@ -1,4 +1,4 @@
-const hasParts = (o) => !!(o && !o.duplex && (o.key || o.trace || o.vector))
+const hasParts = (o) => !!(o && !o.duplex && !o.ribbon && (o.key || o.trace || o.vector))
 function artButton(action, icon, title, label = '') {
   return (
     '<button type="button" data-do="' +
@@ -48,7 +48,7 @@ function partTargets() {
   const a = current()
   return a.length &&
     hasParts(a[0]) &&
-    a.every((o) => !o.locked && (o === a[0] || (o.key && o.key === a[0].key)))
+    a.every((o) => !o.locked && !o.ribbon && (o === a[0] || (o.key && o.key === a[0].key)))
     ? a
     : []
 }
@@ -61,7 +61,9 @@ acts.parts = async () => {
     if (!doc.things.includes(object)) return
     const parsed = readXML(partMarkup(partSource(object), null, true))
     const title = object.layerName || object.iconName || (object.key ? nameOf(byId[object.key]) : 'My icon')
-    const matches = object.key ? doc.things.filter((o) => !o.locked && o.key === object.key) : targets
+    const matches = object.key
+      ? doc.things.filter((o) => !o.locked && !o.ribbon && o.key === object.key)
+      : targets
     if (!parsed.querySelector('[data-slot]')) return toast('This artwork has no separate shapes.')
     const B = artButton
     modal(

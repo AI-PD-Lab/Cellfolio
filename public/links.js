@@ -49,6 +49,7 @@ const FigureLinks = (() => {
       'smooth',
       'unit',
       'duplex',
+      'ribbon',
       'brush',
       'controls',
       'bend',
@@ -463,6 +464,11 @@ const FigureLinks = (() => {
       for (const stop of entry.stops || []) record(stop, [1])
     }
     record(o.duplex, ['first', 'second'])
+    record(o.typeset, ['background', 'highlight', 'border', 'outline'])
+    for (const entry of o.typeset?.marks || []) record(entry.style, ['color', 'highlight'])
+    record(o.ribbon, ['fill'])
+    for (const entry of [...(o.ribbon?.pins || []), ...(o.ribbon?.tracks || [])])
+      record(entry, ['color', 'edge', 'detail'])
     for (const p of Object.values(o.parts || {})) record(p, ['fill', 'stroke', 'end', 'tint'])
     for (const p of o.vector?.layers || []) record(p, ['fill', 'stroke', 'color'])
     for (const s of o.trace?.segments || []) record(s, [0])

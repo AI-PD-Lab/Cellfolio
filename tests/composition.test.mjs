@@ -19,6 +19,7 @@ const {
   [
     read('public/data.js'),
     read('public/art.js'),
+    read('public/biobrush.js'),
     read('public/render.js'),
     read('public/models.js'),
     read('public/composition.js'),

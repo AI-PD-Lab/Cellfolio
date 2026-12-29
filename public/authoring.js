@@ -47,7 +47,7 @@ function createAuthoring(engine, library) {
     icon: 'key hue parts crop skew',
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     chart: 'chart',
-    strand: 'key points unit spacing offset smooth follow closed hue duplex parts',
+    strand: 'key points unit spacing offset smooth follow closed hue duplex parts ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
     leader: 'color weight dashed rx ry from to bend tip route',
     line: 'color weight dashed rx ry from to bend tip brush spacing controls route',
@@ -64,6 +64,10 @@ function createAuthoring(engine, library) {
     typeset: [
       'action values format style start end clear bold italic underline script fit from index padding keepBox hideSource keep separate',
       'Style a frame, range of letters, or curved text. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options.',
+    ],
+    bioBrush: [
+      'action preset palette from samples pad form smooth follow closed points unit spacing offset flipY rot id x y w h layerName ribbon values index section to individual keep',
+      'Draw a custom scientific brush along an editable path. Use browse_brushes for tissue, membrane, vessel and filament presets and inspect_brush for details.',
     ],
     shape: [
       'action type values reset x y w h rot id layerName color stroke noFill width',
@@ -225,6 +229,7 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
+    bioBrush: { action: 'insert', preset: 'fluid', form: 'bend', unit: 55 },
     typeset: {
       action: 'set',
       values: { font: 'inter', mode: 'wave', bend: 0.6 },
@@ -342,6 +347,7 @@ function createAuthoring(engine, library) {
         ...(command === 'appearance' ? Appearance.guide() : {}),
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
+        ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
@@ -895,6 +901,11 @@ function createAuthoring(engine, library) {
         'low',
         'high',
         'middle',
+        'edge',
+        'detail',
+        'highlight',
+        'border',
+        'outline',
         'textColor',
         'gridColor',
       ])
@@ -905,6 +916,11 @@ function createAuthoring(engine, library) {
       o.gradient,
       o.shadow,
       o.duplex,
+      o.typeset,
+      ...(o.typeset?.marks || []).map((v) => v.style),
+      o.ribbon,
+      ...(o.ribbon?.tracks || []),
+      ...(o.ribbon?.pins || []),
       ...Object.values(o.parts || {}),
       o.chart?.style,
       o.vector,
@@ -923,7 +939,7 @@ function createAuthoring(engine, library) {
       else paint(v)
   }
   function changeParts(o, a) {
-    check((o.key || o.trace || o.vector) && !o.duplex, 'Choose a layered icon.')
+    check((o.key || o.trace || o.vector) && !o.duplex && !o.ribbon, 'Choose a layered icon.')
     const current = structuredClone(o.parts || {})
     const edits = {}
     if (a.ranges != null) {
@@ -1089,6 +1105,8 @@ function createAuthoring(engine, library) {
         }
         return null
       }
+      if (op === 'bioBrush' && (!a.action || a.action === 'insert'))
+        return add([BioBrush.create(d, a, put, a.from ? key(a.from) : null)])
       if (op === 'shape' && (!a.action || a.action === 'insert')) return add([Parametric.insert(d, a, put)])
       if (op === 'guides') {
         if (a.clear) delete d.guides
@@ -1146,6 +1164,7 @@ function createAuthoring(engine, library) {
         return items.map((o) => Parametric.revise(o, a))
       }
       if (op === 'typeset') return TypeLayout.apply(d, items, a, a.from ? key(a.from) : null)
+      if (op === 'bioBrush') return BioBrush.apply(d, items, a)
       if (op === 'curve') return PathStudio.edit(d, items, a)
       if (op === 'appearance') {
         const source = a.action === 'shapeMask' ? key(a.from) : null
@@ -1396,6 +1415,9 @@ function createAuthoring(engine, library) {
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
       ...(o.typeset ? { textLayout: TypeLayout.measure(o), ...(o.flow ? { flow: o.flow } : {}) } : {}),
+      ...(o.ribbon
+        ? { brush: { preset: o.ribbon.preset, tracks: o.ribbon.tracks.length, pins: o.ribbon.pins.length } }
+        : {}),
       ...(o.parametric ? { parametric: o.parametric } : {}),
       ...(o.appearance
         ? {
@@ -1435,6 +1457,7 @@ function createAuthoring(engine, library) {
     PathStudio,
     Parametric,
     TypeLayout,
+    BioBrush,
     Routes,
   }
   return studio

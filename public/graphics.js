@@ -34,7 +34,7 @@ function createGraphics(loadPack, rasterize = null) {
     return rasterize(await svg(doc, transparent), w)
   }
   async function inspect(item, { offset = 0, limit = 40, paths = false } = {}) {
-    if (!(item.key || item.vector || item.trace) || item.duplex)
+    if (!(item.key || item.vector || item.trace) || item.duplex || item.ribbon)
       throw Error('Select a layered icon or a converted image.')
     if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 200)
       throw Error('Choose a nonnegative offset and 1–200 parts.')

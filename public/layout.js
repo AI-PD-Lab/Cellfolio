@@ -450,6 +450,10 @@ function createEngine(library) {
         }
       }
       if (o.kind === 'strand') {
+        if(o.ribbon!=null){
+          requireValue(!o.duplex && o.key==='unit_bilayer','Choose one biological brush.')
+          a.ribbon=BioBrush.validate(o.ribbon)
+        }
         if (o.duplex != null) {
           requireValue(o.key === 'unit_dna', 'Choose the DNA motif for paired strands.')
           a.duplex = duplexData(o.duplex)

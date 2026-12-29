@@ -29,6 +29,7 @@ export const extensions = [
   'public/parametric.js',
   'public/letters.js',
   'public/typeset.js',
+  'public/biobrush.js',
   'public/authoring.js',
   'public/press.js',
   'public/slides.js',
@@ -47,11 +48,12 @@ export const {
   PathStudio,
   Parametric,
   TypeLayout,
+  BioBrush,
 } = vm.runInThisContext(
   '(()=>{' +
     headlessPaths +
     extensions +
-    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,PathStudio,Parametric,TypeLayout,createEngine:(' +
+    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,PathStudio,Parametric,TypeLayout,BioBrush,createEngine:(' +
     layout +
     ')}})()',
 )

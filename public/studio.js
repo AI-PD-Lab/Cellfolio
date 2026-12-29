@@ -276,6 +276,7 @@ function paint() {
       (sel.length === 1 && o.kind === 'icon'
         ? btn('repeatIcon', 'paintbrush', 'Brush', 'Repeat this icon on a path', 'toolCaption')
         : '') +
+      (sel.length===1&&o.ribbon?btn('bioBrush','sliders-horizontal','Layers','Edit layers and individual markers','toolCaption'):'')+
       (sel.length === 1 && o.kind === 'strand'
         ? btn('editBrush', 'paintbrush', 'Edit brush', 'Edit points and pattern', 'toolCaption')
         : '') +
@@ -317,6 +318,7 @@ function paint() {
   icons()
 }
 function selectionName(o) {
+  if(sel.length===1&&o.ribbon)return o.layerName||BrushGallery.name(o)
   if (sel.length === 1 && o.duplex)
     return o.layerName || (o.duplex.single ? 'Single strand' : 'DNA · ' + o.duplex.sites + ' sites')
   const n = sel.length
@@ -837,6 +839,7 @@ stage.onpointerdown = (e) => {
         if(isLine(one()))acts.route()
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
+        else if(one().ribbon)acts.bioBrush()
         else if (one().duplex) acts.editBrush()
         else if (one().parametric) acts.editShape()
         else if (one().construction) acts.pathStudio()
