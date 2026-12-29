@@ -3005,3 +3005,226 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
+
+/* Side-by-side correspondence and mosaic placement */
+#lab .reg-controls {
+  margin-block: 8px 14px;
+}
+#lab .lab-pop:has(.reg-editor) {
+  width: min(1020px, 91vw);
+  max-height: calc(95vh - 45px);
+}
+#lab .reg-editor {
+  --reg-h: clamp(210px, 45vh, 530px);
+  font-variant-numeric: tabular-nums;
+}
+#lab .reg-top {
+  margin-bottom: 14px;
+}
+#lab .reg-top [data-reg='zoom'] {
+  min-width: 40px;
+  text-align: center;
+}
+#lab .reg-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+#lab .reg-name {
+  height: 35px;
+  margin-bottom: 8px;
+  gap: 12px;
+}
+#lab .reg-name b {
+  flex: none;
+}
+#lab .reg-name span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+#lab .reg-editor .reg-name select {
+  flex: 1;
+}
+#lab .reg-view,
+#lab .reg-mosaic {
+  position: relative;
+  overflow: hidden;
+  height: var(--reg-h);
+  background: #121729;
+  border-radius: 10px;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+#lab .reg-view.is-waiting {
+  outline: 3px solid #6c4ee1;
+  outline-offset: 2px;
+}
+#lab .reg-plane,
+#lab .reg-tile {
+  position: absolute;
+}
+#lab .reg-editor img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+#lab .reg-dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  cursor: move;
+  border-radius: 50%;
+  border: 1px solid white;
+  box-shadow:
+    0 0 2px 1px #141622,
+    inset 0 0 2px #141622;
+}
+#lab .reg-dot i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 2px 1px #141622;
+}
+#lab .reg-editor .reg-dot b,
+#lab .reg-editor .reg-tile b,
+#lab .reg-tile-btn b {
+  font-weight: 650;
+  font-size: 11px;
+  background: #fff;
+  color: #2d2553;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 4px;
+  line-height: 19px;
+  text-align: center;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #29214e28;
+}
+#lab .reg-dot b {
+  position: absolute;
+  left: 100%;
+  bottom: 100%;
+  pointer-events: none;
+}
+#lab .reg-editor .is-current b,
+#lab .reg-tile-btn.is-on b {
+  background: #6947d9;
+  color: #fff;
+}
+#lab .reg-dot.is-current {
+  outline: 2px solid #885ef4;
+}
+#lab .reg-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+#lab .reg-editor-row > select {
+  width: 116px;
+}
+#lab .reg-editor-row label {
+  flex: 0 1 124px;
+}
+#lab .reg-editor-row label span {
+  flex: none;
+}
+#lab .reg-guide {
+  margin: 14px 0 0;
+  line-height: 1.55;
+}
+#lab .reg-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 212px;
+  gap: 16px;
+}
+#lab .reg-mosaic {
+  cursor: grab;
+}
+#lab .reg-mosaic:active {
+  cursor: grabbing;
+}
+#lab .reg-tile {
+  outline: 1px solid #fff9;
+  cursor: move;
+}
+#lab .reg-tile.is-current {
+  z-index: 3;
+  outline: 2px solid #a48aff;
+  box-shadow: 0 0 0 3px #24144788;
+}
+#lab .reg-tile b {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  pointer-events: none;
+}
+#lab .reg-editor .reg-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 1px 5px 5px 3px;
+  max-height: var(--reg-h);
+}
+#lab .reg-side > * {
+  flex: none;
+}
+#lab .reg-side h4 {
+  margin: 0 0 1px;
+  font-size: 12px;
+  line-height: 20px;
+}
+#lab .reg-side .reg-tile-btn + h4 {
+  margin-top: 8px;
+}
+#lab .reg-side .lab-row {
+  justify-content: space-between;
+}
+#lab .reg-side .lab-row input {
+  width: 80%;
+}
+#lab .reg-tile-btn {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  gap: 8px;
+  padding: 6px;
+}
+#lab .reg-tile-btn span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#lab .reg-tile-btn.is-on {
+  background: #f1edff;
+  color: #4f36ac;
+}
+@media (max-width: 780px) {
+  #lab .reg-editor-row {
+    gap: 7px;
+  }
+  #lab .reg-editor-row label {
+    flex-basis: 102px;
+  }
+  #lab .reg-tiles {
+    grid-template-columns: minmax(0, 1fr) 158px;
+  }
+  #lab .reg-pair {
+    gap: 10px;
+  }
+  #lab .reg-view {
+    height: clamp(210px, 35vh, 310px);
+  }
+}

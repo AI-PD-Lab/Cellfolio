@@ -125,6 +125,38 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   })
   assert.equal(diff.pixels[0][2], raw.pixels[0][2] - raw.pixels[0][3])
   assert.equal(diff.images[1].shape.z, 9)
+  const stitched = await talk('process_image', {
+    sources: [{ sample: 'spots' }, { sample: 'spots' }],
+    recipe: {
+      steps: [{ op: 'registration.tile_grid', params: { refine: false, overlap_x: 0, across: 2 } }],
+    },
+    thumbnails: [0, 1, 2],
+    maxSide: 132,
+    export: 'tile_config',
+    returnPreview: false,
+  })
+  assert.equal(stitched.isError, undefined, stitched.content[0].text.slice(0, 200))
+  const mosaic = JSON.parse(stitched.content[0].text)
+  assert.equal(mosaic.images[2].shape.x, mosaic.images[0].shape.x * 2)
+  assert.equal(mosaic.thumbnails.length, 3)
+  for (const view of mosaic.thumbnails) {
+    assert.equal(stitched.content[view.contentIndex].type, 'image')
+    assert.ok(!view.preview)
+  }
+  assert.match(
+    Buffer.from(stitched.content.find((c) => c.type === 'resource').resource.blob, 'base64').toString(
+      'utf8',
+    ),
+    /tile-002[.]tif/,
+  )
+  const invalidMapping = await talk('process_image', {
+    sources: [{ sample: 'spots' }, { sample: 'spots' }],
+    recipe: {
+      steps: [{ op: 'registration.spline_align', params: { target: 1, save_direct: 'local.txt' } }],
+    },
+    returnPreview: false,
+  })
+  assert.equal(invalidMapping.isError, true)
   const palette = {
     name: 'Dawn',
     colors: ['#000000', '#ff4400', '#ffffff'],

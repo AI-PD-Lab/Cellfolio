@@ -52,7 +52,7 @@ SAFE_FIELDS = {
     "name",
     "seed",
 }
-LOCAL = ("pixel_ops", "pixel_formula", "volume_mesh", "fiji_ops")
+LOCAL = ("pixel_ops", "registration_ops", "pixel_formula", "volume_mesh", "fiji_ops")
 SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
 WORK = None
 
@@ -71,6 +71,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import registration_ops  # noqa: F401
         import pixel_formula  # noqa: F401
         import volume_mesh  # noqa: F401
         import fiji_ops  # noqa: F401
@@ -718,6 +719,7 @@ def image_job(body):
             "draft3d",
             "orbit",
             "probe",
+            "thumbnails",
             "returnPreview",
             "includeRegions",
         },
@@ -827,6 +829,15 @@ def image_job(body):
     for name, table in session.tables.items():
         add_table(output, str(name)[:120], table.get("columns", []), table.get("rows", []))
     output.pop("_cells", None)
+    if body.get("thumbnails") is not None:
+        ids = body["thumbnails"]
+        require(isinstance(ids, list) and 1 <= len(ids) <= 24, "Request 1–24 image thumbnails.")
+        side = integer(body.get("maxSide", 512), "Thumbnail size", 64, 1024)
+        output["thumbnails"] = []
+        for i in ids:
+            thumb = select_image(session, i)
+            rendered = draw(thumb, session, {"overlays": False}, output["notes"])
+            output["thumbnails"].append({"index": i, "preview": png(rendered, side)})
     if body.get("probe") is not None:
         probes = body["probe"]
         require(isinstance(probes, list) and len(probes) <= 10000, "Select up to 10,000 pixels.")
@@ -837,7 +848,7 @@ def image_job(body):
             y = integer(pos[1], "Y", 0, img.height - 1)
             samples.append([x, y, *img.data[img.display.t, img.display.z, :, y, x]])
         output["pixels"] = samples
-    import volume_view, volume_mesh
+    import volume_view, volume_mesh, registration_ops
 
     kind = choice(
         body.get("export", "preview"),
@@ -854,6 +865,7 @@ def image_job(body):
             "regions",
             *sequence.KINDS,
             *volume_view.KINDS,
+            *registration_ops.REGISTRATION,
         ],
         "export format",
     )
@@ -904,6 +916,8 @@ def image_job(body):
         output["notes"].append(
             "TSV contains the active plane. Raw data use little-endian samples ordered by channel, then slice and time."
         )
+    if kind in registration_ops.REGISTRATION:
+        output["file"] = registration_ops.export(session, kind)
     if kind == "lut":
         output["file"] = display_luts.export(img)
         output["notes"].append(

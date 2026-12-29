@@ -480,6 +480,11 @@ export const laboratoryTools = [
       sources: list(sourceImage, 12),
       recipe,
       probe: pointList,
+      thumbnails: {
+        ...list(index, 24),
+        description:
+          'Return views from open images by zero-based index for landmark and tile alignment. maxSide ≤ 1024.',
+      },
       sequence,
       volume,
       orbit,
@@ -496,6 +501,10 @@ export const laboratoryTools = [
           'imagej',
           'lut',
           'volume',
+          'tile_config',
+          'warp',
+          'warp_inverse',
+          'warp_raw',
           'obj',
           'ply',
           'stl',
@@ -511,7 +520,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],

@@ -261,6 +261,7 @@ registration.descriptor_series
 registration.drift_correct
 registration.elastic_align
 registration.elastic_pair
+registration.elastic_tiles
 registration.extract_correspondences
 registration.feature_correspondences
 registration.landmark_pairs
@@ -269,7 +270,15 @@ registration.pairwise_stitch
 registration.phase_correlation
 registration.register_3d
 registration.register_to_image
+registration.spline_align
+registration.spline_check
+registration.spline_fit
+registration.spline_import
+registration.spline_inverse
+registration.spline_warp
 registration.stack_focus
+registration.tile_collection
+registration.tile_grid
 segment.active_contour
 segment.apply_classifier
 segment.classifier_info

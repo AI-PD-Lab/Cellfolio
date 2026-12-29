@@ -1481,6 +1481,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       help(op.description || op.category) +
       hint +
       scope +
+      ImageAlignment.controls(op.id) +
       (op.seeded
         ? f('seed', 'Random seed', trial.seed ?? 42, 'number', { step: 1, min: 0, max: 2147483647 }) +
           help('Use the same seed to reproduce this step.')
@@ -1726,6 +1727,20 @@ async function openImageLab({ target = null, files = null } = {}) {
         ? { ...clone(recipe.steps[at]), enabled: true }
         : { op: key, scope: 'stack', params: defaultArgs(op) }
     trial.params ||= {}
+    if (at < 0 && ImageAlignment.tileOps.includes(key) && images().length > 1) {
+      trial.params.images = images()
+        .map((_, i) => i + 1)
+        .join(', ')
+      if (trial.params.across && images().length % trial.params.across !== 0)
+        trial.params.across = images().length
+    }
+    if (
+      at < 0 &&
+      ImageAlignment.pairOps.includes(key) &&
+      op.params.some((p) => p.name === 'target') &&
+      images().length > 1
+    )
+      trial.params.target = images().findIndex((_, i) => i !== baseResult.image)
     if (key === 'regions.trace' && at < 0)
       trial.params.axis = stored().shape.t > 1 ? 'Time' : stored().shape.z > 1 ? 'Z slices' : 'Channels'
     if (key === 'image.canvas_size' && at < 0)
@@ -1843,6 +1858,13 @@ async function openImageLab({ target = null, files = null } = {}) {
       if ('image' in plan) plan.image = reindex(plan.image)
       for (const step of plan.steps) {
         if ('image' in step) step.image = reindex(step.image)
+        if (ImageAlignment.tileOps.includes(step.op) && step.params?.images)
+          step.params.images = step.params.images.replace(/\d+/g, (k) => reindex(Number(k) - 1) + 1)
+        if (step.op.startsWith('pixels.') && step.params?.formula)
+          step.params.formula = step.params.formula.replace(
+            /(\bsource\s*\(\s*)(\d+)\b/g,
+            (_, open, k) => open + (reindex(Number(k) - 1) + 1),
+          )
         for (const p of commands.get(step.op).params)
           if (p.type === 'image' && step.params?.[p.name] != null)
             step.params[p.name] = reindex(step.params[p.name])
@@ -2599,6 +2621,7 @@ async function openImageLab({ target = null, files = null } = {}) {
           ['raw', 'Raw pixels and settings · ZIP'],
           ['matrix', 'Pixel values · current plane as TSV'],
           ...regionFormats(),
+          ...ImageAlignment.exports(recipe),
           ['recipe', 'Recipe · processing steps'],
           ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
         ],
@@ -2879,6 +2902,46 @@ async function openImageLab({ target = null, files = null } = {}) {
               : 'Unlink · ' + linkedResults.length
         },
       )
+    if (action === 'markPairs' || action === 'arrangeTiles' || action === 'mappingText') {
+      if (!trial || busy)
+        throw Error('Choose a registration tool and wait for the inputs to finish loading.')
+      const step = trial
+      const update = (values, op = step.op) => {
+        if (!ready() || trial !== step) return false
+        const options = { ...step.params, ...values }
+        step.op = op
+        step.params = Object.fromEntries(
+          commands
+            .get(op)
+            .params.filter((p) => Object.hasOwn(options, p.name))
+            .map((p) => [p.name, options[p.name]]),
+        )
+        trialApplied = false
+        lastResponseKey = null
+        result = baseResult
+        showState()
+        message('Coordinates loaded. Preview the alignment before applying it.')
+        return true
+      }
+      if (action === 'mappingText') return ImageAlignment.textFile(step, update)
+      const thumbnails = async (ids, maxSide) => {
+        const input = editing >= 0 ? inputOnly(step) : recipe
+        const data = await runtimeImage(input, {
+          thumbnails: ids,
+          maxSide,
+          returnPreview: false,
+          includeRegions: false,
+        })
+        return data.thumbnails
+      }
+      return ImageAlignment[action === 'markPairs' ? 'match' : 'arrange'](ui, {
+        trial,
+        source: baseResult.image,
+        images: images(),
+        thumbnails,
+        update,
+      })
+    }
     if (action === 'pixelGuide') return formulaGuide()
     if (action === 'volume') return view3D()
     if (action === 'play' || action === 'panels') return seriesPreview(arg)
