@@ -259,7 +259,7 @@ function paint() {
               btn('bold', 'bold', '', 'Bold', o.bold ? 'active' : '')
             : '') +
           (o.color ? '<input id="color" aria-label="Color" type="color" value="' + o.color + '">' : '') +
-          (o.key
+          (o.key && !o.duplex
             ? btn('info', 'info', '', 'Icon & license') + labeledSlider('hue', 'Hue', o.hue || 0, 360, '°')
             : '') +
           btn(
@@ -279,6 +279,8 @@ function paint() {
   icons()
 }
 function selectionName(o) {
+  if (sel.length === 1 && o.duplex)
+    return o.layerName || (o.duplex.single ? 'Single strand' : 'DNA · ' + o.duplex.sites + ' sites')
   const n = sel.length
   const name =
     n > 1
@@ -336,6 +338,7 @@ const tabs = [
   ['arrange', 'sliders-horizontal', 'Arrange'],
   ['assistant', 'sparkles', 'Assistant'],
   ['tools', 'panels-top-left', 'Layout'],
+  ['graphs', 'chart-column', 'Graphs'],
   ['templates', 'layout-template', 'Templates'],
   ['text', 'type', 'Text'],
   ['brushes', 'paintbrush', 'Brushes'],
@@ -424,6 +427,7 @@ function panelUI() {
     const l = $('#list')
     if (panel === 'brushes') brushPanel()
     if (panel === 'tools') figureTools(l)
+    if (panel === 'graphs') graphPanel(l)
     if (panel === 'templates') templatesUI(l)
     if (panel === 'projects') projectsUI(l)
     if (panel === 'layers') layerUI(l)
@@ -465,6 +469,9 @@ function panelUI() {
           'Click or drag on the canvas',
           'border wide',
         ) +
+        btn('typography', 'baseline', 'Format text boxes') +
+        btn('findText', 'search', 'Find and replace') +
+        btn('addKey', 'list', 'Add a color key') +
         '<p class="sub">Click or drag on the canvas. Double-click text to edit it in place.</p><h3>Text styles</h3>' +
         [
           ['Heading', 46],
@@ -774,10 +781,12 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path'].includes(clicked?.kind) || hasParts(clicked))
+        (['text', 'path', 'chart', 'strand'].includes(clicked?.kind) || hasParts(clicked))
       ) {
         if (sel.length > 1) setSelection([k])
         if (one().kind === 'text') editText(one())
+        else if (one().kind === 'chart') acts.editChart()
+        else if (one().duplex) acts.editBrush()
         else if (one().kind === 'path') acts.nodes()
         else acts.parts()
         lastClick = null
@@ -1005,7 +1014,7 @@ function download(data, type, ext, name = doc.name) {
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
 }
-async function output(kind, ratio, bg, figure = doc) {
+async function output(kind, ratio, bg, figure = doc, dpi) {
   try {
     if (kind === 'json')
       return download(JSON.stringify(figure), 'application/json', 'cellfolio', figure.name)
@@ -1020,13 +1029,13 @@ async function output(kind, ratio, bg, figure = doc) {
     image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
     await image.decode()
     const can = document.createElement('canvas')
-    can.width = figure.w * ratio
-    can.height = figure.h * ratio
+    can.width = Math.round(figure.w * ratio)
+    can.height = Math.round(figure.h * ratio)
     const ctx = can.getContext('2d')
     ctx.drawImage(image, 0, 0, can.width, can.height)
     const blob = await new Promise((r) => can.toBlob(r))
     if (!blob) throw Error()
-    download(blob, 'image/png', 'png', figure.name)
+    download(dpi ? await pngResolution(blob, dpi) : blob, 'image/png', 'png', figure.name)
   } catch {
     toast('Export failed. Try SVG or a lower resolution.')
   }
@@ -1034,7 +1043,7 @@ async function output(kind, ratio, bg, figure = doc) {
 function exportBox(figure = doc) {
   modal(
     figure === doc ? 'Export figure' : 'Export selection',
-    '<label>File format<select id="format"><option value="png">PNG image</option><option value="svg">SVG vector</option><option value="layered">Layered SVG · Affinity</option><option value="affinity">Affinity project (.af)…</option><option value="json">Editable Cellfolio project</option><option value="credits">Artwork credits (.txt)</option></select></label><div id="res">Resolution<select id="ratio">' +
+    '<label>File format<select id="format"><option value="png">PNG image</option><option value="print">Publication PNG · mm and dpi…</option><option value="svg">SVG vector</option><option value="layered">Layered SVG · Affinity</option><option value="affinity">Affinity project (.af)…</option><option value="json">Editable Cellfolio project</option><option value="credits">Artwork credits (.txt)</option></select></label><div id="res">Resolution<select id="ratio">' +
       [1, 2, 3]
         .filter((i) => i * figure.w <= 9000 && i * figure.h <= 9000)
         .map(
@@ -1056,14 +1065,17 @@ function exportBox(figure = doc) {
     'Download',
     () => {
       const fmt = $('#format').value
-      if (fmt === 'affinity') queueMicrotask(() => affinityDialog(figure))
+      if (fmt === 'print') queueMicrotask(() => printDialog(figure))
+      else if (fmt === 'affinity') queueMicrotask(() => affinityDialog(figure))
       else output(fmt, +$('#ratio').value, $('#bg').checked, figure)
     },
   )
   $('#format').onchange = (e) => {
     $('#res').hidden = e.target.value !== 'png'
     $('#trans').hidden = !['png', 'svg', 'layered'].includes(e.target.value)
-    $('#dialog form button.primary').textContent = e.target.value === 'affinity' ? 'Continue' : 'Download'
+    $('#dialog form button.primary').textContent = ['affinity', 'print'].includes(e.target.value)
+      ? 'Continue'
+      : 'Download'
   }
 }
 async function loadDoc(d) {

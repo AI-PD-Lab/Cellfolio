@@ -1,0 +1,438 @@
+{
+  "name": "DNA strand geometry and signal measurements",
+  "w": 1440,
+  "h": 863,
+  "things": [
+    {
+      "id": "271e438a-bf47-482b-94fd-3b28c41e9b83",
+      "kind": "text",
+      "x": 52,
+      "y": 30,
+      "w": 1336,
+      "h": 48.75,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "DNA strand geometry and signal measurements",
+      "family": "Arial",
+      "fs": 39
+    },
+    {
+      "id": "1a7f6ed8-f7e7-405f-9f38-b2d3df8d446a",
+      "kind": "line",
+      "x": 52,
+      "y": 104,
+      "w": 1336,
+      "h": 0,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#2567bf",
+      "weight": 4
+    },
+    {
+      "id": "a9bac2b2-3eb0-467d-8c41-67d0aa09ad23",
+      "kind": "text",
+      "x": 50,
+      "y": 140,
+      "w": 43,
+      "h": 41.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#2567bf",
+      "text": "a",
+      "family": "Arial",
+      "fs": 33
+    },
+    {
+      "id": "a3d6254a-9f30-4efb-811f-793490ce5721",
+      "kind": "text",
+      "x": 112,
+      "y": 144,
+      "w": 550,
+      "h": 32.5,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Paired strands",
+      "family": "Arial",
+      "fs": 26
+    },
+    {
+      "id": "ea7d561d-e2ef-4259-bc92-bb6cc0f2017c",
+      "kind": "text",
+      "x": 797,
+      "y": 144,
+      "w": 542,
+      "h": 32.5,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Staggered ends",
+      "family": "Arial",
+      "fs": 26
+    },
+    {
+      "id": "3969da8f-cc5c-4403-9704-a4a4461be0fe",
+      "kind": "strand",
+      "x": 85,
+      "y": 206,
+      "w": 624,
+      "h": 98,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "letters",
+        "sites": 16,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": false
+      },
+      "points": [
+        [
+          0.07852564102564102,
+          0.5
+        ],
+        [
+          0.9214743589743589,
+          0.5
+        ]
+      ],
+      "unit": 98,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "9b932e70-c097-4420-8cd2-1068d5ec7198",
+      "kind": "strand",
+      "x": 766,
+      "y": 206,
+      "w": 624,
+      "h": 98,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "letters",
+        "sites": 16,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          3,
+          2,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": false
+      },
+      "points": [
+        [
+          0.07852564102564102,
+          0.5
+        ],
+        [
+          0.9214743589743589,
+          0.5
+        ]
+      ],
+      "unit": 98,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "11f4c058-788b-4086-879a-1ec83ba15fa0",
+      "kind": "line",
+      "x": 52,
+      "y": 333,
+      "w": 1336,
+      "h": 0,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#d8e1eb",
+      "weight": 2
+    },
+    {
+      "id": "c7025fd7-9d67-4113-a02b-addb7473f709",
+      "kind": "text",
+      "x": 50,
+      "y": 361,
+      "w": 43,
+      "h": 41.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#2567bf",
+      "text": "b",
+      "family": "Arial",
+      "fs": 33
+    },
+    {
+      "id": "97a0d9f1-b813-49f6-a46e-c181064f6b85",
+      "kind": "text",
+      "x": 741,
+      "y": 361,
+      "w": 43,
+      "h": 41.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#2567bf",
+      "text": "c",
+      "family": "Arial",
+      "fs": 33
+    },
+    {
+      "id": "02ce20b3-c44b-47ac-a79e-ef7e839e4429",
+      "kind": "chart",
+      "x": 100,
+      "y": 362,
+      "w": 595,
+      "h": 371.875,
+      "rot": 0,
+      "opacity": 1,
+      "chart": {
+        "type": "band",
+        "title": "Signal over time",
+        "y": "Signal (a.u.)",
+        "palette": "ocean",
+        "headers": [
+          "Time (min)",
+          "Mean",
+          "Lower",
+          "Upper"
+        ],
+        "rows": [
+          [
+            0,
+            9,
+            7,
+            11
+          ],
+          [
+            1,
+            12,
+            10,
+            14
+          ],
+          [
+            2,
+            22,
+            17,
+            26
+          ],
+          [
+            3,
+            29,
+            25,
+            34
+          ],
+          [
+            4,
+            32,
+            28,
+            37
+          ],
+          [
+            5,
+            31,
+            26,
+            36
+          ],
+          [
+            6,
+            32,
+            28,
+            35
+          ]
+        ],
+        "fontSize": 18
+      }
+    },
+    {
+      "id": "c267d2e7-b63b-4a1f-850b-0ccbf52f7461",
+      "kind": "chart",
+      "x": 790,
+      "y": 362,
+      "w": 595,
+      "h": 371.875,
+      "rot": 0,
+      "opacity": 1,
+      "chart": {
+        "type": "box",
+        "title": "Signal distribution",
+        "y": "Signal (a.u.)",
+        "palette": "ocean",
+        "headers": [
+          "Condition",
+          "Signal"
+        ],
+        "rows": [
+          [
+            "A",
+            21
+          ],
+          [
+            "A",
+            25
+          ],
+          [
+            "A",
+            18
+          ],
+          [
+            "A",
+            32
+          ],
+          [
+            "A",
+            30
+          ],
+          [
+            "A",
+            23
+          ],
+          [
+            "A",
+            21
+          ],
+          [
+            "A",
+            39
+          ],
+          [
+            "B",
+            34
+          ],
+          [
+            "B",
+            30
+          ],
+          [
+            "B",
+            28
+          ],
+          [
+            "B",
+            38
+          ],
+          [
+            "B",
+            29
+          ],
+          [
+            "B",
+            35
+          ],
+          [
+            "B",
+            36
+          ],
+          [
+            "B",
+            32
+          ],
+          [
+            "C",
+            49
+          ],
+          [
+            "C",
+            35
+          ],
+          [
+            "C",
+            36
+          ],
+          [
+            "C",
+            43
+          ],
+          [
+            "C",
+            44
+          ],
+          [
+            "C",
+            38
+          ],
+          [
+            "C",
+            42
+          ],
+          [
+            "C",
+            41
+          ]
+        ],
+        "fontSize": 18
+      }
+    },
+    {
+      "id": "f041fa0e-2c23-438a-80bc-c3577c1332d8",
+      "kind": "line",
+      "x": 52,
+      "y": 774,
+      "w": 1336,
+      "h": 0,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#d8e1eb",
+      "weight": 2
+    },
+    {
+      "id": "4dc5ca8e-b510-4c69-9aa3-59788dcc2855",
+      "kind": "text",
+      "x": 52,
+      "y": 798,
+      "w": 1336,
+      "h": 28.75,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#425672",
+      "text": "a, DNA schematics with blunt and staggered ends. b and c, Illustrative measurements. Base letters and chart data are synthetic.",
+      "family": "Arial",
+      "fs": 23
+    }
+  ]
+}

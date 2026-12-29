@@ -474,6 +474,9 @@ stage.oncontextmenu = (e) => {
         ...(sel.length === 1 && one().kind === 'icon'
           ? [['repeatIcon', 'paintbrush', 'Use as brush']]
           : []),
+        ...(sel.length === 1 && canExpand(one())
+          ? [['expandDiagram', 'ungroup', 'Expand to editable layers…']]
+          : []),
         ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush']] : []),
         ...(sel.length === 1 && one().kind === 'chart'
           ? [['editChart', 'chart-no-axes-combined', 'Edit chart data…']]
@@ -631,6 +634,8 @@ function inspector() {
         ['textMiddle', 'align-center', '', 'Center'],
         ['textEnd', 'align-right', '', 'Right'],
       ])
+  if (n === 1 && canExpand(o))
+    html += btn('expandDiagram', 'ungroup', 'Expand to editable layers', '', 'border wide')
   if (n === 1 && o.kind === 'strand')
     html += btn('editBrush', 'paintbrush', 'Edit brush', '', 'border wide')
   if (n === 1 && ['icon', 'image'].includes(o.kind))

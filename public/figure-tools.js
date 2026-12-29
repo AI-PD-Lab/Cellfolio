@@ -262,6 +262,10 @@ function renameLayer(o) {
 }
 function figureTools(el) {
   el.innerHTML =
+    btn('figureStudio', 'panels-top-left', 'Assemble figure', '', 'border wide') +
+    btn('placeFigure', 'file-plus-2', 'Place figure') +
+    btn('typography', 'baseline', 'Format text boxes') +
+    btn('addKey', 'list', 'Add a color key') +
     '<h3>Compose</h3>' +
     btn('panels', 'panels-top-left', 'Figure panels') +
     btn('scaleBar', 'ruler', 'Scale bar') +
@@ -271,6 +275,7 @@ function figureTools(el) {
     btn('repeatCopies', 'copy-plus', 'Repeat selection') +
     btn('selectionExport', 'download', 'Export selection') +
     '<h3>Exchange</h3>' +
+    btn('printSize', 'printer', 'Publication PNG') +
     btn('affinity', 'layers-3', 'Affinity projects') +
     btn('openVector', 'file-input', 'Open editable SVG') +
     '<p class="sub">Select artwork to repeat it, export it separately or fit it into a grid.</p>'

@@ -1,0 +1,129 @@
+.dnaPanel {
+  margin-top: 12px;
+  padding: 1px 12px 12px;
+  background: #f6f7fb;
+  border: 1px solid #e8ebf3;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.dnaRow,
+.dnaLengths,
+.dnaQuick,
+.dnaCheck {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  margin: 9px 0;
+}
+.dnaLengths span {
+  font-weight: 650;
+  font-size: 14px;
+}
+.dnaEnds {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  gap: 5px;
+  align-items: center;
+}
+.dnaEnds span {
+  font-size: 11px;
+  color: #62738c;
+}
+.dnaPanel input[type='number'] {
+  background: white;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  width: 62px;
+  font-size: 12px;
+}
+.dnaEnds input[type='number'] {
+  width: 100%;
+  min-width: 0;
+}
+.dnaCheck {
+  justify-content: flex-start;
+}
+.dnaRow input[type='color'] {
+  display: block;
+  width: 75px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 5px;
+  padding: 2px;
+  margin-top: 3px;
+}
+.dnaQuick button {
+  min-height: 28px;
+  font-size: 11px;
+  padding: 5px;
+  flex: 1;
+}
+.dnaTiles button.active {
+  background: #eae7ff;
+}
+#list .graphGallery button {
+  height: auto;
+  padding: 8px 3px;
+  gap: 4px;
+  font-size: 12px;
+}
+#list .graphGallery svg {
+  height: auto;
+  width: 100%;
+  max-height: 86px;
+}
+#dialog .modelStudio [hidden] {
+  display: none !important;
+}
+#plotPaint,
+#plotChecks,
+.keyItem {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#dialog .modelStudio #plotPaint input[type='color'] {
+  padding: 0;
+  min-width: 16px;
+  width: 22px;
+  border: none;
+  cursor: pointer;
+}
+#dialog .modelStudio #plotChecks input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #6244d6;
+}
+#plotChecks label {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  cursor: pointer;
+}
+#dialog .modelStudio .keyItem input[type='color'] {
+  flex: 0 0 42px;
+}
+#dialog #figCaption {
+  width: 100%;
+  line-height: 1.36;
+  resize: vertical;
+  padding: 8px;
+  margin-top: 6px;
+}
+#typeRibbon #typeSymbol {
+  width: 52px;
+  font-weight: 600;
+  font-size: 15px;
+}
+#dialog .plotStyle {
+  border-top: 1px solid #e3e5ef;
+  padding-top: 5px;
+  margin-top: 12px;
+}
+
+.basePaint input[type='color'] {
+  width: 40px;
+}

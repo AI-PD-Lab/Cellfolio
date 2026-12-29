@@ -12,6 +12,7 @@ function textStyle(el, o) {
   Object.assign(el.style, {
     fontFamily: (o.family || 'Arial') + ',sans-serif',
     fontSize: o.fs + 'px',
+    letterSpacing: (o.tracking || 0) + 'em',
     color: o.color,
     lineHeight: String(o.leading || 1.25),
     textAlign: { start: 'left', middle: 'center', end: 'right' }[o.align] || 'center',
@@ -285,6 +286,11 @@ function editText(original, x = doc.w / 2, y = doc.h / 2, fs = 28, frame) {
       .join('') +
     choice('leading', 'Line spacing', [1, 1.15, 1.25, 1.5, 2], o.leading || 1.25) +
     sep +
+    '<select aria-label="Insert symbol" title="Insert symbol" id="typeSymbol"><option value="">Ω</option>' +
+    Array.from('±×÷−≈≠≤≥∞∑√°′″µαβγδεζηθκλμνπρστφχψωΔΘΣΩ←→↔↑↓•·')
+      .map((s) => '<option>' + s + '</option>')
+      .join('') +
+    '</select>' +
     button('cancel', 'x', 'Cancel editing (Esc)') +
     button('done', 'check', 'Done (⌘ or Ctrl + Enter)', 'primary')
   box.append(body)
@@ -368,7 +374,26 @@ function editText(original, x = doc.w / 2, y = doc.h / 2, fs = 28, frame) {
     positionEditor()
     refresh()
   }
-  bar.onchange = () => body.focus()
+  let savedRange
+  const symbols = $('#typeSymbol')
+  symbols.onpointerdown = () => {
+    const s = window.getSelection()
+    savedRange = s.rangeCount && body.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null
+  }
+  bar.onchange = (e) => {
+    body.focus()
+    if (e.target === symbols && symbols.value) {
+      const s = window.getSelection()
+      if (savedRange) {
+        s.removeAllRanges()
+        s.addRange(savedRange)
+      }
+      if (body.innerText.length - s.toString().length < 4000)
+        document.execCommand('insertText', false, symbols.value)
+      symbols.value = ''
+      savedRange = null
+    }
+  }
   body.focus({ preventScroll: true })
   const range = document.createRange()
   range.selectNodeContents(body)

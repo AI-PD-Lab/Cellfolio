@@ -6,16 +6,16 @@
 
 **Illustrate a biological pathway, diagram a neural network or plot a model’s performance. Edit the figure in one workspace.**
 
-Start with a blank canvas, open one of 25 templates or describe a layout to a connected assistant.
+Combine editable illustrations, graphs and captions on a single page. Start with one of 25 templates or assemble panels from existing projects.
 Draw a membrane around a vesicle, trace an image into a reusable vector icon or import a protein from a molecular viewer. Export the finished figure with its artwork credits.
 
-![Version](https://img.shields.io/badge/version-2.8.0-6947dc)
+![Version](https://img.shields.io/badge/version-2.9.0-6947dc)
 ![Platforms](https://img.shields.io/badge/desktop-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-lightgrey)
 ![Library](https://img.shields.io/badge/library-6%2C432%20icons-008784)
 ![Node](https://img.shields.io/badge/Node.js-22.13%2B-438746)
 [![MCP](https://img.shields.io/badge/MCP-6%20tools-5144aa)](#connect-an-assistant)
 
-[Quick start](#quick-start) · [Icon parts](#edit-icon-parts) · [Vector tools](#vector-tools) · [Machine learning](#machine-learning) · [Layout](#figure-layout) · [Affinity](#affinity-projects) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
+[Quick start](#quick-start) · [Assembly](#assemble-a-figure) · [Graphs](#scientific-graphs) · [DNA](#dna-brushes) · [Icon parts](#edit-icon-parts) · [Vector tools](#vector-tools) · [Machine learning](#machine-learning) · [Layout](#figure-layout) · [Affinity](#affinity-projects) · [Gallery](#gallery) · [Editing](#editing) · [Assistant](#connect-an-assistant) · [Artwork and credits](#artwork-and-credits)
 
 </div>
 
@@ -34,6 +34,51 @@ npm start
 Open [Cellfolio on this computer](http://127.0.0.1:4173). Choose **Templates → CAR-T cell recognition** and click the T cell. The selection bar shows its name, hue, rotation and opacity. Change a label with a double-click, then choose **Export → SVG**. Use **File → Save project file** to keep an editable copy.
 
 For the desktop app, follow the [Mac, Windows and Linux build guide](desktop/README.md). Desktop adds in-app chat, a connection to running molecular viewers and a local project folder. Drawing, searching the built-in library and exporting work offline.
+
+## Assemble a figure
+
+Choose **Layout → Assemble figure** or open the [editable example](examples/figure-assembly.cellfolio) with **File → Open project**. Try a DNA diagram above two plots, a grid of four graphs or your own selected artwork with two plots below. Give the figure a title and caption, choose a palette and preview the layout. Cellfolio creates a new project and keeps the original in Projects.
+
+<p align="center"><img src="docs/images/figure-assembly.png" width="1060" alt="Editable three-panel figure with paired DNA strands, an interval band and a box plot"></p>
+
+- **Combine projects.** Choose **Layout → Place figure**. Pick a draft, a saved project or a local Cellfolio file. Place a copy in the center or in one half of the canvas. Groups, chart data and brush settings travel with the copy.
+- **Unify labels.** In **Text → Format text boxes**, set a common typeface, spacing or color. Scale sizes by a percentage to keep panel letters larger than captions. **Find and replace** matches case in unlocked, visible text boxes. Use **Ω** while typing to insert symbols such as μ, Δ and ±.
+- **Finish individual details.** Right-click a graph or DNA drawing and choose **Expand to editable layers**. Check the preview before applying. You can now move a label, recolor a single base or edit an individual line. The original remains hidden in **Layers**. Changes to expanded shapes are independent of the original data.
+- **Export for print.** Choose **Export → Publication PNG**. Set the width in millimeters and the resolution in dpi. Check the pixel dimensions before downloading. The PNG includes print resolution metadata. Use SVG for vector output and save the Cellfolio project to retain editing controls.
+
+## Scientific graphs
+
+Open **Graphs**, choose a plot, then paste a spreadsheet range with a header row or open a CSV or TSV file. Double-click an existing graph to change its data, axis limits, series colors, type size and line weight. **Add a color key** creates a separate group of swatches and text labels.
+
+| Graph | Table format |
+| --- | --- |
+| Line or scatter | Numeric x followed by one to four numeric series |
+| Grouped or stacked bars | Category followed by one to four values. Stacked values must be nonnegative. |
+| Heatmap | Row name followed by up to 12 values, with one column name per value |
+| Box or strip plot | Group and one observation per row. Repeat group names for replicates. |
+| Paired observations | Subject identifier followed by two to four measurements in order |
+| Error bars | Group, estimate and symmetric error magnitude |
+| Interval band | Increasing x, estimate, lower limit and upper limit |
+
+All example data are synthetic. Box plots use linearly interpolated quartiles. Whiskers end at the most extreme observations within 1.5 interquartile ranges of the box. Hiding points keeps outliers visible. In strip plots, the horizontal line marks the median. Error bars and interval bands use the values you supply. Identify the interval or error measure in the label or caption.
+
+<details>
+<summary>Preview the graph editor</summary>
+<img src="docs/images/scientific-graphs.png" width="960" alt="Box plot editor with group and observation columns, axis limits, colors and a median toggle">
+</details>
+
+## DNA brushes
+
+Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and drag on the canvas. Try the [editable DNA style sheet](examples/dna-brushes.cellfolio) to compare letters, color blocks, beads, a helix, a ladder and a single strand.
+
+<p align="center"><img src="docs/images/dna-styles.png" width="960" alt="Six DNA brush styles on an editable page"></p>
+
+Double-click a drawing to edit it. Drag a colored square to shorten one strand, or enter the number of bases to trim from its start or end. The other strand stays in place. Blue points reshape the path. **Blunt ends** resets all four ends. Closed rings have no exposed ends, so open the ring to adjust them. Set backbone and base colors independently or switch off base coloring. Letters show a repeating illustrative pattern.
+
+<details>
+<summary>Preview independent strand trimming</summary>
+<img src="docs/images/dna-trim.png" width="960" alt="Strand A trimmed by three bases at the start and strand B by four bases at the end">
+</details>
 
 ## Edit icon parts
 
@@ -77,7 +122,7 @@ Open **Icons → ML icons → Templates** and choose [U-Net](examples/ml/unet.ce
 | **Block** | Choose from 297 layer and operation labels or type your own. Add dimensions, set the color and stack up to eight layers. |
 | **Block style** | Try the [solid U-Net](examples/solid-blocks.cellfolio). Use the stage palette or pick one color. Labels switch to black or white for contrast. [Preview the controls](docs/ml.md#choose-a-block-style). |
 | **Network** | Enter a sequence like `5, 8, 6, 2` to draw a connected network. Ungroup it to move neurons individually. |
-| **Chart** | Paste a spreadsheet range or import CSV or TSV. Draw lines, grouped bars, scatter plots and labeled matrices. Right-click a plot to edit its data. |
+| **Chart** | Paste a spreadsheet range or import CSV or TSV. Choose from [ten graph types](#scientific-graphs). Double-click a plot to edit its data. |
 | **Templates** | Start with one of 16 editable figures, including [LoRA](examples/ml/lora.cellfolio), [ViT](examples/ml/vit.cellfolio), [image–text contrastive learning](examples/ml/clip.cellfolio) and [model evaluation](examples/ml/model-metrics.cellfolio). |
 
 <p align="center"><img src="docs/images/ml-charts.png" width="1060" alt="Four editable plots showing training loss, model comparison, a confusion matrix and predictions using synthetic values"></p>

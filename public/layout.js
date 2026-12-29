@@ -412,6 +412,10 @@ function createEngine(library) {
         }
       }
       if (o.kind === 'strand') {
+        if (o.duplex != null) {
+          requireValue(o.key === 'unit_dna', 'Choose the DNA motif for paired strands.')
+          a.duplex = duplexData(o.duplex)
+        }
         const { points, unit, spacing, offset, closed, follow, smooth } = o
         requireValue(
           pointsOK(points, closed ? 3 : 2, 64) &&
@@ -533,6 +537,7 @@ function createEngine(library) {
             o.runs.at(-1)[1] === length
           )
             a.runs = o.runs
+          if (number(o.tracking, -0.1, 0.5)) a.tracking = o.tracking
           a.fs = number(o.fs, 0.01, 5000) ? o.fs : 24
         } else if (number(o.weight, 0.1, 100)) a.weight = o.weight
       }
@@ -798,12 +803,71 @@ function createEngine(library) {
     steps: pairs.map(([icon, label]) => ({ icon, label })),
   }))
 
-  // ML diagrams are ordinary editor objects. Only data plots keep a data table.
+  function duplexData(input = {}) {
+    requireValue(input && typeof input === 'object' && !Array.isArray(input), 'Invalid DNA settings.')
+    const d = {
+      bases: ['#008477', '#cc6051', '#3b69bf', '#a36a14'],
+      look: 'letters',
+      sites: 18,
+      ends: [0, 0, 0, 0],
+      first: '#264988',
+      second: '#087868',
+      weight: 3,
+      labels: true,
+      colors: true,
+      single: false,
+      ...input,
+    }
+    const { look, sites, ends, first, second, weight, labels, colors, single } = d
+    requireValue(['letters', 'tiles', 'beads', 'twist', 'rungs'].includes(look), 'Unknown DNA style')
+    requireValue(Number.isInteger(sites) && sites >= 3 && sites <= 180, 'Choose 3 to 180 positions.')
+    requireValue(
+      Array.isArray(ends) &&
+        ends.length === 4 &&
+        ends.every((n) => Number.isInteger(n) && n >= 0) &&
+        ends[0] + ends[1] < sites &&
+        ends[2] + ends[3] < sites,
+      'Leave at least one base on each visible strand.',
+    )
+    requireValue(
+      Array.isArray(d.bases) &&
+        d.bases.length === 4 &&
+        [first, second, ...d.bases].every((v) => typeof v === 'string' && /^#[a-f0-9]{6}$/i.test(v)) &&
+        Number.isFinite(weight) &&
+        weight >= 1 &&
+        weight <= 6,
+      'Invalid DNA paint',
+    )
+    return {
+      look,
+      sites,
+      bases: [...d.bases],
+      ends: [...ends],
+      first,
+      second,
+      weight,
+      labels: !!labels,
+      colors: !!colors,
+      single: !!single,
+    }
+  }
+
+  function plotDomain({ type, rows }) {
+    const values = rows.flatMap(([, a, ...rest]) => {
+      if (type === 'error') return [a - rest[0], a + rest[0]]
+      if (type === 'stacked') return [0, rest.reduce((v, n) => v + n, a)]
+      return [a, ...rest]
+    })
+    if (type === 'bar') values.push(0)
+    return [Math.min(...values), Math.max(...values)]
+  }
   function chartData(c) {
     const str = (s, max) => typeof s === 'string' && s.length <= max && !/[\r\n\t]/.test(s)
     requireValue(
       c &&
-        ['line', 'scatter', 'bar', 'matrix'].includes(c.type) &&
+        ['line', 'scatter', 'bar', 'matrix', 'box', 'strip', 'paired', 'error', 'stacked', 'band'].includes(
+          c.type,
+        ) &&
         str(c.title, 48) &&
         str(c.y, 32) &&
         ['ocean', 'forest', 'violet', 'ember'].includes(c.palette),
@@ -811,7 +875,8 @@ function createEngine(library) {
     )
     const { type, title, y, palette, headers, rows } = c
     const matrix = type === 'matrix',
-      numeric = type === 'line' || type === 'scatter'
+      numeric = ['line', 'scatter', 'band'].includes(type),
+      dist = ['box', 'strip'].includes(type)
     requireValue(
       Array.isArray(headers) &&
         headers.length >= 2 &&
@@ -822,8 +887,8 @@ function createEngine(library) {
     requireValue(
       Array.isArray(rows) &&
         rows.length >= (numeric ? 2 : 1) &&
-        rows.length <= (matrix ? 12 : numeric ? 500 : 20),
-      'Use 2–500 rows for curves, 1–20 for bars or up to 12 for a matrix.',
+        rows.length <= (matrix ? 12 : numeric || dist || type === 'paired' ? 500 : 20),
+      'Use 2–500 rows for curves, 1–500 for observations, 1–20 for bars or up to 12 for a matrix.',
     )
     requireValue(
       rows.every(
@@ -848,7 +913,69 @@ function createEngine(library) {
         )
       }
     }
-    return { type, title, y, palette, headers: [...headers], rows: rows.map((row) => [...row]) }
+    if (dist)
+      requireValue(
+        headers.length === 2 && new Set(rows.map((r) => r[0])).size <= 20,
+        'Use group and value columns, with up to 20 groups.',
+      )
+    if (type === 'paired')
+      requireValue(headers.length >= 3, 'Use an ID and two to four measurements per row.')
+    if (type === 'stacked')
+      requireValue(
+        rows.every((r) => r.slice(1).every((n) => n >= 0)),
+        'Stacked bars need nonnegative values.',
+      )
+    if (type === 'error')
+      requireValue(
+        headers.length === 3 && rows.every((r) => r[2] >= 0),
+        'Use a name, estimate and nonnegative error per row.',
+      )
+    if (type === 'band')
+      requireValue(
+        headers.length === 4 &&
+          rows.every(([x, v, l, h], i) => l <= v && v <= h && (!i || x > rows[i - 1][0])),
+        'Use increasing x, estimate, lower and upper limits in order. Limits must contain the estimate.',
+      )
+    const result = { type, title, y, palette, headers: [...headers], rows: rows.map((r) => [...r]) }
+    for (const k of ['grid', 'legend', 'dots', 'values']) if (typeof c[k] === 'boolean') result[k] = c[k]
+    if (c.colors != null) {
+      requireValue(
+        Array.isArray(c.colors) &&
+          c.colors.length === 4 &&
+          c.colors.every((v) => typeof v === 'string' && /^#[a-f0-9]{6}$/i.test(v)),
+        'Supply four plot colors.',
+      )
+      result.colors = [...c.colors]
+    }
+    for (const [k, l, h] of [
+      ['fontSize', 10, 20],
+      ['thickness', 1, 6],
+    ])
+      if (c[k] != null) {
+        requireValue(
+          Number.isFinite(c[k]) && c[k] >= l && c[k] <= h,
+          'Check the chart type size and line weight.',
+        )
+        result[k] = c[k]
+      }
+    if (!matrix) {
+      const [low, high] = plotDomain(c)
+      const min = c.yMin ?? low,
+        max = c.yMax ?? high
+      requireValue(
+        Number.isFinite(min) && Number.isFinite(max) && min <= low && max >= high,
+        'Axis limits must include all data and the baseline for bars.',
+      )
+      requireValue(
+        (min === max && c.yMin == null && c.yMax == null) ||
+          (max - min >= Math.max(1e-300, Math.max(Math.abs(min), Math.abs(max)) * 1e-12) &&
+            Math.max(Math.abs(min), Math.abs(max)) <= 1e13),
+        'Choose a wider axis range.',
+      )
+      if (c.yMin != null) result.yMin = min
+      if (c.yMax != null) result.yMax = max
+    }
+    return result
   }
   function neuralDiagram(widths, colour = '#637fd1') {
     requireValue(
@@ -1403,6 +1530,8 @@ function createEngine(library) {
   return {
     neuralDiagram,
     chartData,
+    duplexData,
+    plotDomain,
     moduleParts,
     styleBlock,
     styleBlocks,

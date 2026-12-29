@@ -1,0 +1,452 @@
+{
+  "name": "DNA brush styles",
+  "w": 1440,
+  "h": 977,
+  "things": [
+    {
+      "id": "a7a58e24-1ed2-4578-a2f6-1989257a9396",
+      "kind": "text",
+      "x": 52,
+      "y": 30,
+      "w": 1336,
+      "h": 48.75,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "DNA brush styles",
+      "family": "Arial",
+      "fs": 39
+    },
+    {
+      "id": "b36566fa-6816-4824-887b-189d573b9e95",
+      "kind": "line",
+      "x": 52,
+      "y": 104,
+      "w": 1336,
+      "h": 0,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#2567bf",
+      "weight": 4
+    },
+    {
+      "id": "55f49a38-3929-44f4-a101-77f93b21eb02",
+      "kind": "text",
+      "x": 52,
+      "y": 162,
+      "w": 235,
+      "h": 31.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Base pairs",
+      "family": "Arial",
+      "fs": 25
+    },
+    {
+      "id": "82c543e0-1f90-4a5e-ad60-ef95275d4f8d",
+      "kind": "strand",
+      "x": 283,
+      "y": 131,
+      "w": 1084,
+      "h": 94,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "letters",
+        "sites": 26,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          4,
+          2,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": false
+      },
+      "points": [
+        [
+          0.043357933579335796,
+          0.5
+        ],
+        [
+          0.9566420664206642,
+          0.5
+        ]
+      ],
+      "unit": 94,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "f8a82c42-afa1-4d96-a960-e4ed7e3e81cb",
+      "kind": "text",
+      "x": 52,
+      "y": 288,
+      "w": 235,
+      "h": 31.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Color blocks",
+      "family": "Arial",
+      "fs": 25
+    },
+    {
+      "id": "3a562751-61c0-499d-b3eb-d6c58d0ca0eb",
+      "kind": "strand",
+      "x": 283,
+      "y": 257,
+      "w": 1084,
+      "h": 94,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "tiles",
+        "sites": 26,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          4,
+          2,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": false
+      },
+      "points": [
+        [
+          0.043357933579335796,
+          0.5
+        ],
+        [
+          0.9566420664206642,
+          0.5
+        ]
+      ],
+      "unit": 94,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "1c62654f-8bf5-4a6d-9598-5e5d7e27c933",
+      "kind": "text",
+      "x": 52,
+      "y": 414,
+      "w": 235,
+      "h": 31.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Beaded",
+      "family": "Arial",
+      "fs": 25
+    },
+    {
+      "id": "054a5e73-8eec-42f6-9c45-84aae41c90a4",
+      "kind": "strand",
+      "x": 283,
+      "y": 383,
+      "w": 1084,
+      "h": 94,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "beads",
+        "sites": 26,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          4,
+          2,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": false
+      },
+      "points": [
+        [
+          0.043357933579335796,
+          0.5
+        ],
+        [
+          0.9566420664206642,
+          0.5
+        ]
+      ],
+      "unit": 94,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "de290011-5109-4c6b-aee9-01550bb633b8",
+      "kind": "text",
+      "x": 52,
+      "y": 540,
+      "w": 235,
+      "h": 31.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Double helix",
+      "family": "Arial",
+      "fs": 25
+    },
+    {
+      "id": "e2bbccb1-535e-4afb-aca4-6af299200b31",
+      "kind": "strand",
+      "x": 283,
+      "y": 509,
+      "w": 1084,
+      "h": 94,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "twist",
+        "sites": 42,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          4,
+          2,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": false
+      },
+      "points": [
+        [
+          0.043357933579335796,
+          0.5
+        ],
+        [
+          0.9566420664206642,
+          0.5
+        ]
+      ],
+      "unit": 94,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "9d868abe-a1f0-4b42-b78c-1162d7c41aa0",
+      "kind": "text",
+      "x": 52,
+      "y": 666,
+      "w": 235,
+      "h": 31.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Ladder",
+      "family": "Arial",
+      "fs": 25
+    },
+    {
+      "id": "04dfb7c4-a4ae-4633-9e5a-752c6ea26dd1",
+      "kind": "strand",
+      "x": 283,
+      "y": 635,
+      "w": 1084,
+      "h": 94,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "rungs",
+        "sites": 26,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          4,
+          2,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": false
+      },
+      "points": [
+        [
+          0.043357933579335796,
+          0.5
+        ],
+        [
+          0.9566420664206642,
+          0.5
+        ]
+      ],
+      "unit": 94,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "ad071a1a-c457-4b9d-916d-507786577a9e",
+      "kind": "text",
+      "x": 52,
+      "y": 792,
+      "w": 235,
+      "h": 31.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1c304a",
+      "text": "Single strand",
+      "family": "Arial",
+      "fs": 25
+    },
+    {
+      "id": "eb64f34f-ee2a-447f-8356-c446c0414b2f",
+      "kind": "strand",
+      "x": 283,
+      "y": 761,
+      "w": 1084,
+      "h": 94,
+      "rot": 0,
+      "opacity": 1,
+      "duplex": {
+        "look": "letters",
+        "sites": 26,
+        "bases": [
+          "#008477",
+          "#cc6051",
+          "#3b69bf",
+          "#a36a14"
+        ],
+        "ends": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "first": "#264988",
+        "second": "#087868",
+        "weight": 3,
+        "labels": true,
+        "colors": true,
+        "single": true
+      },
+      "points": [
+        [
+          0.043357933579335796,
+          0.5
+        ],
+        [
+          0.9566420664206642,
+          0.5
+        ]
+      ],
+      "unit": 94,
+      "spacing": 1,
+      "offset": 0,
+      "closed": false,
+      "follow": true,
+      "smooth": true,
+      "key": "unit_dna"
+    },
+    {
+      "id": "1b86b885-ee44-4c06-b4d4-493a1fcb7882",
+      "kind": "line",
+      "x": 52,
+      "y": 888,
+      "w": 1336,
+      "h": 0,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#d8e1eb",
+      "weight": 2
+    },
+    {
+      "id": "71423cb1-024d-42ce-8dc2-caed8e2aa255",
+      "kind": "text",
+      "x": 52,
+      "y": 912,
+      "w": 1336,
+      "h": 28.75,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#425672",
+      "text": "Illustrative base patterns. Double-click a strand to change the style, strand lengths and colors.",
+      "family": "Arial",
+      "fs": 23
+    }
+  ]
+}

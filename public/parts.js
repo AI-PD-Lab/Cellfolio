@@ -1,4 +1,4 @@
-const hasParts = (o) => !!(o && (o.key || o.trace || o.vector))
+const hasParts = (o) => !!(o && !o.duplex && (o.key || o.trace || o.vector))
 function artButton(action, icon, title, label = '') {
   return (
     '<button type="button" data-do="' +

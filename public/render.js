@@ -192,7 +192,9 @@ function drawTextBox(o) {
         family +
         ',sans-serif" font-size="' +
         o.fs +
-        '">' +
+        '"' +
+        (o.tracking ? ' letter-spacing="' + o.fs * o.tracking + '"' : '') +
+        '>' +
         content +
         '</text>'
       )
@@ -308,7 +310,7 @@ function strandGeometry(o) {
       (o.offset || 0)
     stamps.push({ x: prev.x + f * (next.x - prev.x), y: prev.y + f * (next.y - prev.y), angle })
   }
-  return { points, mids, trace, stamps, w, h }
+  return { points, mids, trace, stamps, w, h, samples, length }
 }
 // An instance keeps only edits keyed by the original drawing order. The source
 // stays in the catalog. Only bundled drawings and validated traces pass here.
@@ -486,7 +488,209 @@ function layerStyle(o) {
   return css ? 'style="' + esc(css) + '" ' : ''
 }
 
+// A continuous schematic follows the same arc length parameterization as the
+// motif brush. Indices always refer to the untrimmed drawing, even on bends.
+function duplexGeometry(o, geometry = strandGeometry(o)) {
+  const { samples, length } = geometry,
+    d = o.duplex,
+    n = d.sites
+  const width = o.unit * (d.single ? 0.54 : 1),
+    half = width * 0.32
+  const axis = (t) => {
+    const distance = Math.min(1, Math.max(0, t)) * length
+    let lo = 1,
+      hi = samples.length - 1
+    while (lo < hi) {
+      const j = (lo + hi) >> 1
+      if (samples[j].d < distance) lo = j + 1
+      else hi = j
+    }
+    const a = samples[lo - 1],
+      b = samples[lo],
+      f = (distance - a.d) / (b.d - a.d || 1)
+    const angle = Math.atan2(b.y - a.y, b.x - a.x)
+    return { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), angle }
+  }
+  const side = (s, t) => {
+    const a = axis(t),
+      sign = (s === 0 ? -1 : 1) * (o.flipY ? -1 : 1)
+    const twist = d.look === 'twist' ? Math.cos(t * 2 * Math.PI * Math.max(1, Math.round(n / 10))) : 1
+    const off = sign * half * twist
+    return [a.x - Math.sin(a.angle) * off, a.y + Math.cos(a.angle) * off]
+  }
+  const ends = o.closed ? [0, 0, 0, 0] : d.ends
+  const spans = [
+    [ends[0], n - ends[1]],
+    [ends[2], n - ends[3]],
+  ]
+  const pins = spans.flatMap(([l, r], s) => [side(s, l / n), side(s, r / n)])
+  return { spans, axis, side, pins, length, half, n }
+}
+function drawDuplex(o, edit) {
+  const g = strandGeometry(o),
+    { spans, axis, side, length, half, n } = duplexGeometry(o, g),
+    d = o.duplex
+  const ink = [d.first, d.second],
+    step = length / n,
+    weight = Math.max(0.4, half * d.weight * 0.052)
+  if (!length) return ''
+  const palette = Object.fromEntries(Array.from('ATCG').map((base, i) => [base, d.bases[i]]))
+  const mate = { A: 'T', T: 'A', C: 'G', G: 'C' }
+  const fmt = (v) => +v.toFixed(3)
+  const text = (x, y, t, c, size) =>
+    '<text x="' +
+    fmt(x) +
+    '" y="' +
+    fmt(y) +
+    '" font-size="' +
+    fmt(size) +
+    '" fill="' +
+    c +
+    '" font-family="Arial, sans-serif" font-weight="700" text-anchor="middle">' +
+    t +
+    '</text>'
+  const line = (a, b, c, w) => path('M' + a.map(fmt).join(' ') + 'L' + b.map(fmt).join(' '), 'none', c, w)
+  const top = [],
+    bottom = [],
+    rails = [[], []],
+    marks = [],
+    labels = [],
+    beads = []
+  const count = d.single ? 1 : 2
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n,
+      a = axis(t),
+      p = side(0, t),
+      q = side(1, t)
+    const letter = 'ATGCCATGTA'[i % 10]
+    const present = spans.map(([l, r], s) => s < count && i >= l && i < r)
+    const paired = present.every(Boolean)
+    const gap = Math.min(step * 0.1, half * 0.1)
+    const bw = Math.min(half * 0.73, step * 0.76)
+    for (let s = 0; s < count; s++) {
+      if (!present[s]) continue
+      const base = s ? mate[letter] : letter,
+        sign = (s ? 1 : -1) * (o.flipY ? -1 : 1)
+      const col = d.colors ? palette[base] : ink[s]
+      const uv = s ? q : p
+      if (d.look === 'twist') {
+        const end = [a.x + (uv[0] - a.x) * 0.08, a.y + (uv[1] - a.y) * 0.08]
+        marks.push(line(uv, end, col, Math.min(step * 0.44, half * 0.25)))
+      } else {
+        let ang = (a.angle * 180) / Math.PI
+        if (ang > 90 || ang < -90) ang += 180
+        const dir = sign * (Math.cos(a.angle) < 0 ? -1 : 1)
+        const wide = d.look === 'rungs' ? Math.min(weight * 0.8, bw) : bw
+        const h = half - (paired ? gap : gap * 2)
+        const radius = d.look === 'tiles' ? 0 : Math.min(wide * 0.24, h * 0.35)
+        let shape =
+          '<rect x="' +
+          fmt(-wide / 2) +
+          '" y="' +
+          fmt(dir < 0 ? -half : half - h) +
+          '" width="' +
+          fmt(wide) +
+          '" height="' +
+          fmt(h) +
+          '" rx="' +
+          fmt(radius) +
+          '" fill="' +
+          col +
+          '"/>'
+        if (d.look === 'letters' && wide > 1) {
+          const [red, green, blue] = col
+            .slice(1)
+            .match(/../g)
+            .map((v) => parseInt(v, 16))
+          const contrast = red * 0.299 + green * 0.587 + blue * 0.114 > 155 ? '#1e2b40' : '#ffffff'
+          shape += text(
+            0,
+            dir * (half - h / 2) + wide * 0.24,
+            base,
+            contrast,
+            Math.min(wide * 0.74, h * 0.78),
+          )
+        }
+        if (d.look === 'beads')
+          beads.push(
+            cir(
+              uv[0],
+              uv[1],
+              Math.min(step * 0.35, half * 0.23),
+              ink[s],
+              '#ffffff',
+              Math.min(1, step * 0.04),
+            ),
+          )
+        marks.push(group('translate(' + fmt(a.x) + ' ' + fmt(a.y) + ') rotate(' + fmt(ang) + ')', shape))
+      }
+    }
+  }
+  for (let s = 0; s < count; s++) {
+    const [l, r] = spans[s]
+    const steps = Math.max(16, (r - l) * (d.look === 'twist' ? 8 : 4))
+    for (let j = 0; j <= steps; j++) {
+      const t = (l + ((r - l) * j) / steps) / n,
+        p = side(s, t)
+      rails[s].push((j ? 'L' : 'M') + p.map(fmt).join(' '))
+    }
+    bottom.push(
+      '<g data-name="Strand ' +
+        (s + 1) +
+        '">' +
+        path(rails[s].join('') + (o.closed ? 'Z' : ''), 'none', ink[s], weight) +
+        '</g>',
+    )
+    if (d.look === 'twist') {
+      const turns = Math.max(1, Math.round(n / 10))
+      for (let j = 0; j < turns * 2; j++) {
+        if (j % 2 !== s) continue
+        const a = Math.max(l / n, (j + 0.23) / (turns * 2)),
+          b = Math.min(r / n, (j + 0.77) / (turns * 2))
+        if (a >= b) continue
+        const segment = Array.from(
+          { length: 25 },
+          (_, k) =>
+            (k ? 'L' : 'M') +
+            side(s, a + ((b - a) * k) / 24)
+              .map(fmt)
+              .join(' '),
+        ).join('')
+        top.push(path(segment, 'none', '#ffffff', weight * 1.52) + path(segment, 'none', ink[s], weight))
+      }
+    }
+    if (!o.closed && d.labels)
+      for (const [i, t] of [l / n, r / n].entries()) {
+        const p = side(s, t),
+          a = axis(t),
+          dir = i ? 1 : -1,
+          fs = Math.max(2, half * 0.56)
+        labels.push(
+          text(
+            p[0] + Math.cos(a.angle) * dir * fs * 0.91,
+            p[1] + Math.sin(a.angle) * dir * fs * 0.91 + fs * 0.34,
+            s === i ? '5′' : '3′',
+            ink[s],
+            fs,
+          ),
+        )
+      }
+  }
+  return (
+    '<g stroke-linecap="round" stroke-linejoin="round"><g data-name="Base pairs">' +
+    marks.join('') +
+    '</g>' +
+    bottom.join('') +
+    top.join('') +
+    beads.join('') +
+    labels.join('') +
+    (edit ? path(g.trace, 'none', 'transparent', half * 2.35) : '') +
+    '</g>'
+  )
+}
+
 function drawStrand(o, edit) {
+  if (o.duplex) return drawDuplex(o, edit)
   const { stamps, w, h, trace } = strandGeometry(o),
     token = 'stamp' + ++shapeSerial
   const img =
@@ -528,14 +732,16 @@ function drawStrand(o, edit) {
   )
 }
 // Axis positions use the numeric x column, including irregular spacing.
+const plotPalettes = {
+  ocean: ['#2567bf', '#e66b52', '#239582', '#9351b1'],
+  forest: ['#087f71', '#d18324', '#5376cc', '#b15377'],
+  violet: ['#6d4ad2', '#139b96', '#d25875', '#b39224'],
+  ember: ['#c85434', '#355fac', '#2e967d', '#934eab'],
+}
 function chartDrawing(c) {
   const { type, title, y, headers, rows, palette } = c
-  const colors = {
-    ocean: ['#2567bf', '#e66b52', '#239582', '#9351b1'],
-    forest: ['#087f71', '#d18324', '#5376cc', '#b15377'],
-    violet: ['#6d4ad2', '#139b96', '#d25875', '#b39224'],
-    ember: ['#c85434', '#355fac', '#2e967d', '#934eab'],
-  }[palette]
+  const colors = c.colors || plotPalettes[palette],
+    weight = c.thickness ?? 3
   const ink = '#283b5a',
     muted = '#536987'
   const fmt = (n) =>
@@ -552,7 +758,7 @@ function chartDrawing(c) {
     '" text-anchor="' +
     anchor +
     '" font-size="' +
-    Math.min(size, max / Math.max(1, String(s).length * 0.59)) +
+    Math.min((size * (c.fontSize ?? 14)) / 14, max / Math.max(1, String(s).length * 0.59)) +
     '" font-weight="' +
     (bold ? 650 : 400) +
     '" font-family="Arial, sans-serif" fill="' +
@@ -594,23 +800,40 @@ function chartDrawing(c) {
                 .padStart(2, '0'),
             ),
           ) +
-          label(
-            x + dx / 2,
-            y + dy / 2 + 5,
-            fmt(v),
-            Math.min(19, dy * 0.54),
-            'middle',
-            a > 0.68 ? 'white' : ink,
-            true,
-            dx - 5,
-          )
+          (c.values === false
+            ? ''
+            : label(
+                x + dx / 2,
+                y + dy / 2 + 5,
+                fmt(v),
+                Math.min(19, dy * 0.54),
+                'middle',
+                a > 0.68 ? 'white' : ink,
+                true,
+                dx - 5,
+              ))
       })
     })
     return b + label(335, 389, y, 15, 'middle', muted, false, 460)
   }
-  const bar = type === 'bar',
-    origin = bar ? Math.min(0, low) : low,
-    top = bar ? Math.max(high, 0) : high
+  const dist = ['box', 'strip'].includes(type),
+    paired = type === 'paired',
+    category = dist || paired || ['bar', 'stacked', 'error'].includes(type)
+  const limits =
+    type === 'error'
+      ? rows.flatMap(([, a, e]) => [a - e, a + e])
+      : type === 'stacked'
+        ? [0, ...rows.map(([, ...vs]) => vs.reduce((a, b) => a + b))]
+        : type === 'bar'
+          ? [0, low, high]
+          : [low, high]
+  const origin = c.yMin ?? Math.min(...limits),
+    top = c.yMax ?? Math.max(...limits)
+  const keys = dist
+    ? [...new Set(rows.map((r) => r[0]))]
+    : paired
+      ? headers.slice(1)
+      : rows.map((r) => r[0])
   const scaleTicks = (lo, hi, n) => {
     if (lo === hi) {
       const d = Math.max(1, Math.abs(lo) * 0.05)
@@ -629,42 +852,112 @@ function chartDrawing(c) {
     )
   }
   const yt = scaleTicks(origin, top, 6),
-    min = yt[0],
-    max = yt.at(-1)
+    min = c.yMin ?? yt[0],
+    max = c.yMax ?? yt.at(-1)
   const xs = rows.map((r) => r[0]),
-    x0 = bar ? 0 : Math.min(...xs),
-    x1 = bar ? rows.length : Math.max(...xs)
+    x0 = category ? 0 : Math.min(...xs),
+    x1 = category ? keys.length : Math.max(...xs)
   const X = (v) => (x0 === x1 ? 350 : 84 + (524 * (v - x0)) / (x1 - x0)),
     Y = (v) => 331 - (245 * (v - min)) / (max - min)
   b +=
     group('translate(17 209) rotate(-90)', label(0, 0, y, 15, 'middle', ink, true, 224)) +
-    label(346, 389, headers[0], 16, 'middle', ink, true, 502)
-  headers.slice(1).forEach((key, i) => {
-    const w = Math.min(192, 540 / m),
-      x = 320 - (m * w) / 2 + w * i
-    b += block(x, 51, 13, 13, colors[i]) + label(x + 20, 63, key, 14, 'start', ink, false, w - 26)
-  })
-  for (const v of yt) {
-    b += rule(84, Y(v), 608, Y(v)) + label(77, Y(v) + 4, fmt(v), 13, 'end', muted, false, 49)
+    label(346, 389, paired ? '' : headers[0], 16, 'middle', ink, true, 502)
+  const series = type === 'band' || type === 'error' ? 1 : m
+  if (c.legend !== false && !dist && !paired)
+    headers.slice(1, 1 + series).forEach((key, i) => {
+      const w = Math.min(192, 540 / series),
+        x = 320 - (series * w) / 2 + w * i
+      b += block(x, 51, 13, 13, colors[i]) + label(x + 20, 63, key, 14, 'start', ink, false, w - 26)
+    })
+  for (const v of yt.filter((v) => v >= min && v <= max)) {
+    b +=
+      (c.grid === false ? '' : rule(84, Y(v), 608, Y(v))) +
+      label(77, Y(v) + 4, fmt(v), 13, 'end', muted, false, 49)
   }
   b += rule(84, 86, 84, 331, muted, 1.3) + rule(84, 331, 608, 331, muted, 1.3)
-  if (bar) {
-    b += rule(84, Y(0), 608, Y(0), muted)
-    const span = 524 / rows.length,
-      bw = (span * 0.78) / m
-    rows.forEach(([key, ...r], i) => {
-      const cx = X(i + 0.5)
-      b += label(cx, 351, key, 14, 'middle', muted, false, span - 3)
-      r.forEach(
-        (v, j) =>
-          (b += block(
-            cx - (bw * m) / 2 + j * bw,
-            Math.min(Y(v), Y(0)),
-            bw * 0.94,
-            Math.abs(Y(v) - Y(0)),
-            colors[j],
-          )),
-      )
+  const dot = (x, v, col) => cir(x, Y(v), weight + 1.4, col, '#ffffff', 1.1)
+  if (category) {
+    const span = 524 / keys.length,
+      cap = Math.min(13, span * 0.16)
+    const whisker = (x, v, u, col) => {
+      for (const h of [v, u]) b += rule(x - cap, Y(h), x + cap, Y(h), col, weight * 0.7)
+      b += rule(x, Y(v), x, Y(u), col, weight * 0.7)
+    }
+    if (paired)
+      rows.forEach(([, ...vs]) => {
+        b += path(
+          'M' + vs.map((v, i) => X(i + 0.5) + ' ' + Y(v)).join('L'),
+          'none',
+          '#a6b7cd',
+          weight * 0.56,
+        )
+      })
+    if (['bar', 'stacked'].includes(type)) b += rule(84, Y(0), 608, Y(0), muted)
+    keys.forEach((key, i) => {
+      const x = X(i + 0.5),
+        col = colors[i % 4]
+      b += label(x, 354, key, 14, 'middle', muted, false, span - 3)
+      if (paired) {
+        for (const row of rows) b += dot(x, row[i + 1], col)
+      } else if (dist) {
+        const vs = rows
+          .filter((r) => r[0] === key)
+          .map((r) => r[1])
+          .sort((a, b) => a - b)
+        const q = (f) => {
+          const p = f * (vs.length - 1),
+            k = Math.floor(p)
+          return vs[k] + (vs[Math.ceil(p)] - vs[k]) * (p - k)
+        }
+        const a = q(0.25),
+          mid = q(0.5),
+          z = q(0.75),
+          iqr = z - a
+        const safe = vs.filter((v) => v >= a - 1.5 * iqr && v <= z + 1.5 * iqr)
+        const w = Math.min(72, span * 0.56)
+        if (type === 'box') {
+          whisker(x, safe[0], safe.at(-1), col)
+          b += path(
+            'M' + (x - w / 2) + ' ' + Y(z) + 'h' + w + 'V' + Y(a) + 'h-' + w + 'Z',
+            '#ffffff',
+            col,
+            weight,
+          )
+        }
+        vs.forEach((v, j) => {
+          if (type === 'strip' || c.dots !== false || v < safe[0] || v > safe.at(-1))
+            b += dot(x + ((((j + 1) * 0.618034) % 1) - 0.5) * w * 0.77, v, col)
+        })
+        b += rule(x - w * 0.55, Y(mid), x + w * 0.55, Y(mid), ink, weight)
+        if (c.values) b += label(x, Y(vs.at(-1)) - 10, fmt(mid), 13, 'middle', ink, true, span - 4)
+      } else if (type === 'error') {
+        const [, v, e] = rows[i]
+        whisker(x, v - e, v + e, colors[0])
+        b += dot(x, v, colors[0])
+        if (c.values) b += label(x + cap + 5, Y(v) + 4, fmt(v), 13, 'start', ink, false, span * 0.3)
+      } else {
+        const stacked = type === 'stacked',
+          bw = (span * 0.74) / (stacked ? 1 : m)
+        let sum = 0
+        rows[i].slice(1).forEach((v, j) => {
+          const left = x - span * 0.37 + (stacked ? 0 : j * bw),
+            end = sum + v
+          b += block(left, Math.min(Y(end), Y(sum)), bw * 0.96, Math.abs(Y(end) - Y(sum)), colors[j])
+          if (c.values && !stacked)
+            b += label(
+              left + bw * 0.48,
+              Y(end) + (v < 0 ? 15 : -6),
+              fmt(v),
+              12,
+              'middle',
+              ink,
+              false,
+              bw - 2,
+            )
+          if (stacked) sum = end
+        })
+        if (c.values && stacked) b += label(x, Y(sum) - 7, fmt(sum))
+      }
     })
   } else {
     const distinct = [...new Set(xs)].sort((a, b) => a - b)
@@ -675,12 +968,28 @@ function chartDrawing(c) {
     for (const v of ticks) {
       b += label(X(v), 351, fmt(v), 13)
     }
-    for (let j = 1; j <= m; j++) {
+    if (type === 'band') {
+      const pts = [
+        ...rows.map((r) => [X(r[0]), Y(r[2])]),
+        ...rows
+          .slice()
+          .reverse()
+          .map((r) => [X(r[0]), Y(r[3])]),
+      ]
+      const tint = colors[0].replace(/[a-f0-9]{2}/gi, (h) =>
+        Math.round(204 + parseInt(h, 16) * 0.2).toString(16),
+      )
+      b += path('M' + pts.map((p) => p.join(' ')).join('L') + 'Z', tint, 'none', 0)
+    }
+    for (let j = 1; j <= series; j++) {
       const pts = rows.map((r) => [X(r[0]), Y(r[j])])
-      if (type === 'line') b += path('M' + pts.map((p) => p.join(' ')).join('L'), 'none', colors[j - 1], 3)
-      if (type === 'scatter' || pts.length <= 40)
+      if (type !== 'scatter')
+        b += path('M' + pts.map((p) => p.join(' ')).join('L'), 'none', colors[j - 1], weight)
+      if (type === 'scatter' || (c.dots ?? pts.length <= 40))
         b += pts
-          .map(([u, v]) => cir(u, v, type === 'scatter' ? 4.5 : 4, colors[j - 1], '#ffffff', 1.1))
+          .map(([u, v]) =>
+            cir(u, v, type === 'scatter' ? weight + 1.5 : weight + 1, colors[j - 1], '#ffffff', 1.1),
+          )
           .join('')
     }
   }

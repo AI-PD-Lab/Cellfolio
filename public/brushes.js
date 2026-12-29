@@ -15,6 +15,7 @@ const patterns = [
 const brushDefaults = {
   key: 'unit_bilayer',
   parts: undefined,
+  duplex: undefined,
   unit: 36,
   spacing: 1,
   offset: 0,
@@ -79,53 +80,60 @@ function brushPanel() {
       ? 'Drag blue points to reshape. Click a white dot to add a point. Option-click a blue point to remove it.'
       : 'Drag on the canvas to draw. Select any library icon and choose Brush to repeat it along a path.') +
     '</p>' +
-    '<h3>Pattern</h3><div class="patternList">' +
-    list
-      .map(
-        ([k, label]) =>
-          '<button data-pattern="' +
-          k +
-          '" class="' +
-          (prefs.key === k ? 'active' : '') +
-          '" title="' +
-          esc(label) +
-          '"><svg viewBox="0 0 84 34">' +
-          drawStrand(
-            {
-              key: k,
-              parts: k === prefs.key ? prefs.parts : undefined,
-              w: 84,
-              h: 34,
-              points: [
-                [0.16, 0.5],
-                [0.84, 0.5],
-              ],
-              unit: 24,
-              spacing: 1,
-            },
-            false,
-          ) +
-          '</svg><span>' +
-          esc(label) +
-          '</span></button>',
-      )
-      .join('') +
-    '</div>' +
+    dnaTiles(prefs) +
+    dnaControls(prefs) +
+    (prefs.duplex
+      ? ''
+      : '<h3>Pattern</h3><div class="patternList">' +
+        list
+          .map(
+            ([k, label]) =>
+              '<button data-pattern="' +
+              k +
+              '" class="' +
+              (prefs.key === k ? 'active' : '') +
+              '" title="' +
+              esc(label) +
+              '"><svg viewBox="0 0 84 34">' +
+              drawStrand(
+                {
+                  key: k,
+                  parts: k === prefs.key ? prefs.parts : undefined,
+                  w: 84,
+                  h: 34,
+                  points: [
+                    [0.16, 0.5],
+                    [0.84, 0.5],
+                  ],
+                  unit: 24,
+                  spacing: 1,
+                },
+                false,
+              ) +
+              '</svg><span>' +
+              esc(label) +
+              '</span></button>',
+          )
+          .join('') +
+        '</div>') +
     '<h3>Pattern settings</h3>' +
     range('unit', 'Size', 8, 128, 1, ' px') +
-    range('spacing', 'Spacing', 0.5, 3, 0.05, '×') +
-    range('offset', 'Angle', -180, 180, 1, '°') +
+    (prefs.duplex
+      ? ''
+      : range('spacing', 'Spacing', 0.5, 3, 0.05, '×') + range('offset', 'Angle', -180, 180, 1, '°')) +
     '<div class="brushSwitches">' +
     button('smooth', prefs.smooth ? 'Smooth' : 'Straight', 'spline', prefs.smooth) +
-    button('follow', 'Follow path', 'route', prefs.follow) +
+    (prefs.duplex ? '' : button('follow', 'Follow path', 'route', prefs.follow)) +
     button('flipY', 'Flip side', 'flip-vertical-2', prefs.flipY) +
     (target
       ? button('closed', target.closed ? 'Open ring' : 'Close path', 'circle-dashed', target.closed)
       : '') +
     '</div>' +
     (target
-      ? button('split', 'Separate into icons', 'ungroup') + button('new', 'Draw another', 'plus')
-      : '')
+      ? (prefs.duplex ? '' : button('split', 'Separate into icons', 'ungroup')) +
+        button('new', 'Draw another', 'plus')
+      : '') +
+    (prefs.duplex ? button('regular', 'Other brushes', 'paintbrush') : '')
   const modify = (fn) => {
     if (target) change(() => fn(target))
     else {
@@ -140,8 +148,31 @@ function brushPanel() {
     const b = e.target.closest('button')
     if (!b) return
     const k = b.dataset.brushAction
+    if (b.dataset.duplex)
+      return modify((o) => {
+        const style = dnaStyle(b.dataset.duplex)
+        if (!o.duplex) o.unit = 60
+        else Object.assign(style, { ...o.duplex, look: style.look, single: style.single })
+        if (o.layerName?.startsWith('DNA ·')) delete o.layerName
+        o.key = 'unit_dna'
+        o.duplex = style
+        o.parts = undefined
+        o.hue = 0
+      })
+    if (k === 'regular')
+      return modify((o) => {
+        o.duplex = undefined
+        o.key = 'unit_bilayer'
+        o.unit = 36
+      })
+    if (k === 'flush' || k === 'stagger')
+      return modify((o) => {
+        const n = Math.min(3, Math.floor(o.duplex.sites / 3))
+        o.duplex = { ...o.duplex, ends: k === 'flush' ? [0, 0, 0, 0] : [0, n, n, 0] }
+      })
     if (b.dataset.pattern) {
       modify((o) => {
+        o.duplex = undefined
         o.key = b.dataset.pattern
         o.parts = undefined
         o.hue = 0
@@ -152,7 +183,14 @@ function brushPanel() {
     if (['new', 'line', 'curve', 'ring', 'pen'].includes(k)) {
       if (target)
         for (const key of Object.keys(brushDefaults))
-          brushDefaults[key] = target[key] ?? (key === 'parts' ? undefined : key === 'flipY' ? false : 0)
+          brushDefaults[key] =
+            target[key] != null
+              ? clone(target[key])
+              : key === 'parts' || key === 'duplex'
+                ? undefined
+                : key === 'flipY'
+                  ? false
+                  : 0
       if (k !== 'new') brushForm = k
       tool('strand')
       return
@@ -174,6 +212,7 @@ function brushPanel() {
     canvas()
   }
   el.onchange = (e) => {
+    if (e.target.matches('[data-dna],[data-end],[data-base]')) return changeDuplex(e.target, prefs, modify)
     if (e.target.dataset.tune && target) finish()
   }
   icons()
@@ -181,6 +220,7 @@ function brushPanel() {
 }
 function startBrush(key) {
   if (key) {
+    brushDefaults.duplex = undefined
     brushDefaults.key = key
     brushDefaults.parts = one()?.parts ? clone(one().parts) : undefined
     brushDefaults.hue = one()?.hue || 0
@@ -238,7 +278,8 @@ function splitBrush(o) {
   toast('Separated into ' + items.length + ' editable icons. Undo restores the brush.')
 }
 function brushHandles(o) {
-  const { points, mids, trace } = strandGeometry(o)
+  const geometry = strandGeometry(o),
+    { points, mids, trace } = geometry
   const dot = ([x, y], i, mid) =>
     '<circle cx="' +
     x +
@@ -265,7 +306,8 @@ function brushHandles(o) {
     'translate(' + o.x + ' ' + o.y + ') rotate(' + o.rot + ' ' + o.w / 2 + ' ' + o.h / 2 + ')',
     path(trace, 'none', '#236bc280', 1.25 / scale) +
       mids.map((p, i) => dot(p, i, true)).join('') +
-      points.map((p, i) => dot(p, i, false)).join(''),
+      points.map((p, i) => dot(p, i, false)).join('') +
+      dnaPins(o, geometry),
   )
 }
 function beginStroke(e) {
@@ -282,6 +324,11 @@ function beginStroke(e) {
     const g = strandGeometry(target),
       points = g.points.map((p) => worldPoint(target, ...p))
     let i = +e.target.dataset.index
+    if (anchor === 'end') {
+      strokeGesture = { target, end: i, start }
+      stage.setPointerCapture(e.pointerId)
+      return
+    }
     if (anchor === 'node' && e.altKey) {
       if (points.length > (target.closed ? 3 : 2)) {
         points.splice(i, 1)
@@ -309,6 +356,7 @@ function updateStroke(e) {
     [a, b] = s.start,
     dx = x - a,
     dy = y - b
+  if (s.end != null) return moveDnaEnd(s, x, y)
   if (!s.target && Math.hypot(dx, dy) * scale < 3 && brushForm !== 'pen') return
   if (s.target) s.points[s.i] = [x, y]
   else if (brushForm === 'ring') {
@@ -341,6 +389,11 @@ function finishStroke(e) {
   e.stopImmediatePropagation()
   strokeGesture = null
   if (e.type === 'pointercancel') return canvas()
+  if (s.end != null) {
+    if (s.preview) change(() => (s.target.duplex = s.preview.duplex))
+    else canvas()
+    return
+  }
   if (!s.preview && s.target && !s.added) return canvas()
   if (!s.preview && !s.target) {
     const [x, y] = s.start

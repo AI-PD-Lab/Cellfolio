@@ -185,7 +185,39 @@ acts.network = () => {
     },
   )
 }
+const chartNames = {
+  line: 'Line',
+  scatter: 'Scatter',
+  bar: 'Grouped bar',
+  matrix: 'Heatmap',
+  box: 'Box plot',
+  strip: 'Strip plot',
+  paired: 'Paired',
+  error: 'Error bars',
+  stacked: 'Stacked bar',
+  band: 'Interval band',
+}
+const observations =
+  'Condition,Signal\nA,21\nA,25\nA,18\nA,32\nA,30\nA,23\nA,21\nA,39\nB,34\nB,30\nB,28\nB,38\nB,29\nB,35\nB,36\nB,32\nC,49\nC,35\nC,36\nC,43\nC,44\nC,38\nC,42\nC,41'
 const chartSamples = {
+  box: ['Signal distribution', 'Signal (a.u.)', observations],
+  strip: ['Individual observations', 'Signal (a.u.)', observations],
+  paired: [
+    'Paired observations',
+    'Signal (a.u.)',
+    'Sample,Before,After\n1,12,23\n2,16,19\n3,18,29\n4,10,14\n5,24,21\n6,22,32\n7,14,26',
+  ],
+  error: ['Signal by condition', 'Signal (a.u.)', 'Condition,Mean ± SD,SD\nA,14,3\nB,19,4\nC,27,6\nD,24,3'],
+  stacked: [
+    'Composition',
+    'Share (%)',
+    'Group,Class I,Class II,Class III\nA,55,30,15\nB,38,35,27\nC,22,30,48\nD,18,39,43',
+  ],
+  band: [
+    'Signal over time',
+    'Signal (a.u.)',
+    'Time (min),Mean,Lower,Upper\n0,9,7,11\n1,12,10,14\n2,22,17,26\n3,29,25,34\n4,32,28,37\n5,31,26,36\n6,32,28,35',
+  ],
   line: [
     'Training curves',
     'Loss',
@@ -207,11 +239,65 @@ const chartSamples = {
     'Class,A,B,C\nA,83,4,3\nB,6,79,7\nC,1,6,91',
   ],
 }
-function openChart(target) {
+function parsePlot(type, title, y, palette, table, options = {}) {
+  const t = table.trim(),
+    del = t.includes('\t') ? '\t' : t.includes(';') ? ';' : ','
+  const [headers, ...raw] = t.split(/\r?\n/).map((line) => {
+    let inside = false,
+      cell = ''
+    const fields = []
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i]
+      if (ch === '"') {
+        if (inside && line[i + 1] === '"') {
+          cell += '"'
+          i++
+        } else inside = !inside
+      } else if (ch === del && !inside) {
+        fields.push(cell.trim())
+        cell = ''
+      } else cell += ch
+    }
+    if (inside) throw Error('Close the quotation marks in each row.')
+    return [...fields, cell.trim()]
+  })
+  const rows = raw.map((r) =>
+    r.map((v, i) => (!i && !['line', 'scatter', 'band'].includes(type) ? v : v !== '' ? Number(v) : NaN)),
+  )
+  return engine.chartData({ type, title, y, palette, headers, rows, ...options })
+}
+function samplePlot(type, palette = 'ocean') {
+  const [title, y, table] = chartSamples[type]
+  return parsePlot(type, title, y, palette, table)
+}
+const plotHelp = {
+  matrix: 'Use row and column names with up to 12 × 12 numeric values.',
+  bar: 'Use a category and up to four value columns.',
+  stacked: 'Use a category and up to four nonnegative values per row.',
+  error:
+    'Use group, estimate and symmetric error. Identify the error in the estimate header (e.g. mean ± SD).',
+  box: 'Use group and one observation per row. Boxes show linearly interpolated quartiles. Whiskers reach the outermost values within 1.5 IQR. Outliers stay visible.',
+  strip: 'Use group and one observation per row. Horizontal lines mark medians.',
+  band: 'Use increasing x, estimate, lower and upper limits. The shaded band uses your supplied bounds.',
+  paired:
+    'Use one row per subject. Enter ID and two to four measurements in order. Column headers label the stages.',
+}
+function openChart(target, startType = 'line') {
   const c = target?.chart
   modal(
     c ? 'Edit chart' : 'Build a chart',
-    '<div class="modelStudio"><div><div id="plotPreview"></div><p class="sub" id="dataHelp"></p></div><div class="chartFields"><div class="plotRow"><label>Chart type<select id="plotType"><option value="line">Line</option><option value="scatter">Scatter</option><option value="bar">Grouped bar</option><option value="matrix">Heatmap</option></select></label><label>Palette<select id="plotPalette"><option value="ocean">Ocean</option><option value="forest">Forest</option><option value="violet">Violet</option><option value="ember">Ember</option></select></label></div><label>Title<input id="plotTitle" maxlength="48"></label><label><span id="yCaption">Y-axis label</span><input id="plotY" maxlength="32"></label><label>Data with column headers<textarea id="plotData" rows="8" spellcheck="false"></textarea></label><div class="plotRow"><button type="button" class="border" id="loadData">Open CSV / TSV</button><button type="button" class="border" id="sampleData">Use example</button></div><input hidden type="file" id="plotFile" accept=".csv,.tsv,.txt"><p class="iconError" role="status"></p></div></div>',
+    '<div class="modelStudio"><div><div id="plotPreview"></div><p class="sub" id="dataHelp"></p><div class="plotStyle"><div class="plotRow" id="plotScale"><label>Y minimum<input id="plotMin" type="number" step="any" placeholder="Auto"></label><label>Y maximum<input id="plotMax" type="number" step="any" placeholder="Auto"></label></div><div class="plotRow">' +
+      numericField('plotFont', 'Type size', c?.fontSize ?? 14, 10, 20) +
+      numericField('plotWeight', 'Stroke', c?.thickness ?? 3, 1, 6, 0.5) +
+      '<label>Colors<span id="plotPaint"></span></label></div><div id="plotChecks">' +
+      ['grid', 'legend', 'dots', 'values']
+        .map((k) => '<label><input id="plot-' + k + '" type="checkbox"><span></span></label>')
+        .join('') +
+      '</div></div></div><div class="chartFields"><div class="plotRow"><label>Chart type<select id="plotType">' +
+      Object.entries(chartNames)
+        .map(([v, n]) => '<option value="' + v + '">' + n + '</option>')
+        .join('') +
+      '</select></label><label>Palette<select id="plotPalette"><option value="ocean">Ocean</option><option value="forest">Forest</option><option value="violet">Violet</option><option value="ember">Ember</option></select></label></div><label>Title<input id="plotTitle" maxlength="48"></label><label><span id="yCaption">Y-axis label</span><input id="plotY" maxlength="32"></label><label>Data with column headers<textarea id="plotData" rows="8" spellcheck="false"></textarea></label><div class="plotRow"><button type="button" class="border" id="loadData">Open CSV / TSV</button><button type="button" class="border" id="sampleData">Use example</button></div><input hidden type="file" id="plotFile" accept=".csv,.tsv,.txt"><p class="iconError" role="status"></p></div></div>',
     c ? 'Update chart' : 'Add chart',
   )
   const type = $('#plotType'),
@@ -219,7 +305,29 @@ function openChart(target) {
     title = $('#plotTitle'),
     y = $('#plotY'),
     palette = $('#plotPalette')
+  type.value = c?.type || startType
+  if (c) palette.value = c.palette
+  const paint = (colors) =>
+    ($('#plotPaint').innerHTML = colors
+      .map((v, i) => '<input type="color" aria-label="Series color ' + (i + 1) + '" value="' + v + '">')
+      .join(''))
+  paint(c?.colors || plotPalettes[palette.value])
+  palette.oninput = () => paint(plotPalettes[palette.value])
+  function defaults(settings = {}) {
+    $('#plotMin').value = settings.yMin ?? ''
+    $('#plotMax').value = settings.yMax ?? ''
+    for (const k of ['grid', 'legend', 'dots', 'values'])
+      $('#plot-' + k).checked =
+        settings[k] ??
+        (k === 'values'
+          ? type.value === 'matrix'
+          : k === 'dots' && settings.rows
+            ? settings.rows.length <= 40 || type.value === 'box'
+            : true)
+  }
+  defaults(c)
   function sample() {
+    defaults()
     ;[title.value, y.value, data.value] = chartSamples[type.value]
   }
   if (c) {
@@ -227,7 +335,13 @@ function openChart(target) {
     palette.value = c.palette
     title.value = c.title
     y.value = c.y
-    data.value = [c.headers, ...c.rows].map((r) => r.join('\t')).join('\n')
+    data.value = [c.headers, ...c.rows]
+      .map((r) =>
+        r
+          .map((v) => (typeof v === 'string' && v.includes('"') ? '"' + v.replaceAll('"', '""') + '"' : v))
+          .join('\t'),
+      )
+      .join('\n')
   } else sample()
   const refresh = () => data.dispatchEvent(new Event('input', { bubbles: true }))
   let previous = type.value
@@ -261,29 +375,36 @@ function openChart(target) {
     () => {
       $('#plotPreview').replaceChildren()
       $('#yCaption').textContent = type.value === 'matrix' ? 'Caption' : 'Y-axis label'
+      const t = type.value
       $('#dataHelp').textContent =
-        (type.value === 'matrix'
-          ? 'Use row and column names with up to 12 × 12 numeric values.'
-          : type.value === 'bar'
-            ? 'Use one category per row with up to four value columns.'
-            : 'First column = numeric x. Add up to four series, with one value per column.') +
-        ' Paste a table or use comma-separated values. Examples use synthetic data.'
-      const t = data.value.trim(),
-        delimiter = t.includes('\t') ? '\t' : t.includes(';') ? ';' : ','
-      const [headers, ...raw] = t
-        .split(/\r?\n/)
-        .map((l) => l.split(delimiter).map((s) => s.trim().replace(/^"(.*)"$/, '$1')))
-      const rows = raw.map((r) =>
-        r.map((v, i) => (!i && ['matrix', 'bar'].includes(type.value) ? v : v !== '' ? Number(v) : NaN)),
-      )
-      const result = engine.chartData({
-        type: type.value,
-        title: title.value,
-        y: y.value,
-        palette: palette.value,
-        headers,
-        rows,
-      })
+        (plotHelp[t] || 'Use numeric x and up to four series.') +
+        ' Include a header row. Examples use synthetic data.'
+      $('#plotScale').hidden = t === 'matrix'
+      $('#plotWeight').parentElement.hidden = t === 'matrix'
+      const options = {
+        colors: Array.from($('#plotPaint').children, (el) => el.value),
+        fontSize: fieldNumber('plotFont'),
+        thickness: fieldNumber('plotWeight'),
+      }
+      for (const [k, label] of Object.entries({
+        grid: t !== 'matrix' && 'Grid',
+        legend: !['matrix', 'paired', 'box', 'strip'].includes(t) && 'Legend',
+        dots: ['line', 'box', 'band'].includes(t) && 'Points',
+        values:
+          ['matrix', 'bar', 'stacked', 'box', 'strip', 'error'].includes(t) &&
+          (['box', 'strip'].includes(t) ? 'Medians' : 'Values'),
+      })) {
+        const control = $('#plot-' + k)
+        control.parentElement.hidden = !label
+        if (label) {
+          control.nextElementSibling.textContent = label
+          options[k] = control.checked
+        }
+      }
+      for (const key of ['Min', 'Max'])
+        if (t !== 'matrix' && $('#plot' + key).value !== '')
+          options['y' + key] = $('#plot' + key).valueAsNumber
+      const result = parsePlot(t, title.value, y.value, palette.value, data.value, options)
       $('#plotPreview').innerHTML = '<svg viewBox="0 0 640 400">' + chartDrawing(result) + '</svg>'
       return result
     },
