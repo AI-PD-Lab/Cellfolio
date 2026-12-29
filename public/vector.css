@@ -55,8 +55,7 @@
   min-width: 0;
 }
 .peRow label,
-.peRight label,
-.fxForm label {
+.peRight label {
   font-size: 12px;
   color: #505976;
 }
@@ -125,7 +124,7 @@
   min-height: 26px;
   line-height: 1.55;
 }
-#dialog :is(.partEditor, .curveEditor, .fxForm) :is(input:not([type='checkbox']), select) {
+#dialog :is(.partEditor, .curveEditor) :is(input:not([type='checkbox']), select) {
   width: 100%;
   margin: 4px 0 6px;
   padding: 6px;
@@ -133,14 +132,14 @@
   min-width: 0;
   height: 32px;
 }
-#dialog :is(.partEditor, .curveEditor, .fxForm) input[type='color'] {
+#dialog :is(.partEditor, .curveEditor) input[type='color'] {
   padding: 2px;
   max-width: 36px;
   flex-shrink: 0;
   background: white;
   cursor: pointer;
 }
-#dialog :is(.partEditor, .fxForm) input[type='range'] {
+#dialog :is(.partEditor) input[type='range'] {
   margin: 0;
   padding: 0;
   display: block;
@@ -171,8 +170,7 @@
   width: 16px;
   height: 16px;
 }
-.peRight h4,
-.fxForm h4 {
+.peRight h4 {
   margin: 12px 0 7px;
   font-size: 13px;
 }
@@ -261,32 +259,4 @@
   align-items: center;
   gap: 6px;
   min-height: 32px;
-}
-#dialog:has(.fxForm) {
-  width: min(94vw, 920px);
-  max-height: 94vh;
-}
-.fxForm {
-  display: grid;
-  grid-template-columns: minmax(230px, 1fr) 245px;
-  gap: 20px;
-  align-items: center;
-}
-#fxPreview {
-  background: #eeeef6;
-  display: grid;
-  place-items: center;
-  min-height: 260px;
-  padding: 12px;
-  overflow: hidden;
-  border-radius: 10px;
-}
-#fxPreview svg {
-  width: 100%;
-  height: auto;
-  max-height: 56vh;
-  background: white;
-}
-#dialog .fxForm label {
-  display: block;
 }

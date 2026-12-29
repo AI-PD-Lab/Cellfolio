@@ -52,10 +52,15 @@ function createAuthoring(engine, library) {
     leader: 'color weight dashed rx ry from to bend tip route',
     line: 'color weight dashed rx ry from to bend tip brush spacing controls route',
   }
-  const common = 'x y w h rot opacity flip flipY locked hidden group layerName tag blend blur shadow'
+  const common =
+    'x y w h rot opacity flip flipY locked hidden group layerName tag blend blur shadow appearance'
   const styleFields =
-    'color stroke weight noFill radius gradient opacity blend blur shadow hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
+    'color stroke weight noFill radius gradient opacity blend blur shadow appearance hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
   const help = {
+    appearance: [
+      'action section index to from values hideSource',
+      'Edit, reorder or remove vector paints, non-destructive effects or masks. Use shapeMask with from to clip to the exact outline of a separate curve, rectangle or ellipse.',
+    ],
     symbol: [
       'action id name instance x y scale group local channels',
       'Create linked artwork with create. Reuse it with place, select, rename, pause, resume, push, pull, options, detach, or remove (keeps the artwork). Use id for the symbol ID and optional instance to choose a copy. Place uses top-left x,y and scale. local is the array of independent channels. Channels are paint, stroke, wording, type, geometry, effects, crop, size. Only size defaults to local. Position is always independent.',
@@ -204,6 +209,11 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
+    appearance: {
+      action: 'add',
+      section: 'effects',
+      values: { kind: 'shadow', color: '#143250', x: 3, y: 7, blur: 6, opacity: 0.3 },
+    },
     route: {
       values: {
         mode: 'step',
@@ -299,6 +309,7 @@ function createAuthoring(engine, library) {
         command,
         description,
         options: names.split(' ').filter(Boolean),
+        ...(command === 'appearance' ? Appearance.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
               route: {
@@ -860,6 +871,11 @@ function createAuthoring(engine, library) {
       o.vector,
     ])
       paint(entry)
+    for (const entry of [...(o.appearance?.paints || []), ...(o.appearance?.effects || [])]) {
+      paint(entry)
+      if (entry.light) entry.light = change(entry.light)
+      for (const stop of entry.stops || []) stop[1] = change(stop[1])
+    }
     if (o.duplex?.bases) o.duplex.bases = o.duplex.bases.map(change)
     for (const t of o.chart?.style?.tones || []) paint(t)
     for (const v of o.trace?.segments || []) v[0] = change(v[0])
@@ -1084,6 +1100,15 @@ function createAuthoring(engine, library) {
       check(items.length, 'Select at least one layer.')
       if (!['lock', 'hide', 'duplicate'].includes(op))
         check(!items.some((o) => o.locked), 'Unlock the selected layers first.')
+      if (op === 'appearance') {
+        const source = a.action === 'shapeMask' ? key(a.from) : null
+        if (a.hideSource) check(source && !source.locked, 'Choose an unlocked mask layer.')
+        const targets = items.filter((o) => o !== source)
+        check(targets.length, 'Choose the objects to mask.')
+        for (const target of targets) Appearance.edit(target, a, source)
+        if (a.hideSource) source.hidden = true
+        return targets
+      }
       if (op === 'route') {
         if (a.values != null) only(a.values, Routes.names, 'connector')
         for (const o of items) {
@@ -1320,6 +1345,13 @@ function createAuthoring(engine, library) {
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.route ? { route: o.route } : {}),
+      ...(o.appearance
+        ? {
+            appearance: Object.fromEntries(
+              Object.entries(o.appearance).map(([k, l]) => [k, l.map((v) => v.kind)]),
+            ),
+          }
+        : {}),
       ...(o.chart?.link ? { source: o.chart.link.sheet, method: o.chart.link.method } : {}),
       ...(o.chart?.imageResult ? { imageResult: o.chart.imageResult } : {}),
       ...(o.imageLab

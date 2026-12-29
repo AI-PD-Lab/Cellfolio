@@ -619,6 +619,10 @@ function createEngine(library) {
         )
         a.shadow = { x, y, blur, opacity, color: ink }
       }
+      if (o.appearance) {
+        const look=Appearance.validate(o.appearance,a)
+        if(Object.keys(look).length)a.appearance=look
+      }
       if (o.parts && (a.key || a.trace || a.vector)) {
         const entries = Object.entries(o.parts)
         requireValue(entries.length <= 12000, 'Too many icon parts')

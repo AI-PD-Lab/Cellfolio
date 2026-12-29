@@ -1,0 +1,1095 @@
+// Appearance is edited on a private copy. Apply makes a single undo entry.
+// A section that wasn't touched retains the individual values on each object.
+function appearanceDialog(initial = '') {
+  const A = Appearance
+  const items = current().filter((o) => !o.locked && !o.hidden),
+    base = items[0]
+  if (!base) return toast('Select unlocked layers first.')
+  const shapes = items.every(A.shape)
+  const { button: b, show, field: f, both, options, help } = LabUI
+  const titles = { paints: 'Fills & strokes', masks: 'Masks', effects: 'Effects' }
+  const titles2 = { fill: 'Fill', stroke: 'Stroke', ...A.masks, ...A.effects }
+  const icons2 = {
+    stroke: 'pen-line',
+    fill: 'paint-bucket',
+    linear: 'blend',
+    radial: 'circle-dot',
+    ellipse: 'circle',
+    rect: 'square',
+    path: 'spline',
+    shadow: 'layers',
+    glow: 'sun',
+    outline: 'scan',
+    hue: 'palette',
+    color: 'paint-bucket',
+    blur: 'droplets',
+    bevel: 'box',
+    emboss: 'box',
+    contrast: 'contrast',
+    saturation: 'palette',
+    brightness: 'sun',
+  }
+  const cap = (v) => v.charAt(0).toUpperCase() + v.slice(1).replaceAll('-', ' ')
+  const choices = (a) => a.map((v) => [v, cap(v)])
+  const first = (o) => {
+    const a = clone(o.appearance || {})
+    a.paints = shapes ? (a.paints ? A.validate({ paints: a.paints }, o).paints : A.legacy(o)) : []
+    a.effects ??= []
+    a.masks ??= []
+    if (o.blur) a.effects.push(A.effect({ kind: 'blur', blur: o.blur }))
+    if (o.shadow) a.effects.push(A.effect({ kind: 'shadow', ...o.shadow }))
+    return a
+  }
+  let stacks = first(base),
+    mode = initial || (shapes ? 'paints' : 'effects'),
+    at = stacks[mode].length - 1
+  let dirty = new Set(),
+    opacity = base.opacity ?? 1,
+    blend = base.blend || 'normal',
+    stopIndex = 0,
+    zoom = 1,
+    context = 'detail',
+    compared = false,
+    drag = null,
+    valid = true
+  let colorChanged = false,
+    strokeChanged = false,
+    resetPaints = false,
+    widthChanged = false,
+    activeField = '',
+    hover = null
+  const undo = [],
+    redo = []
+  const ui = show({
+    name: 'Appearance',
+    icon: 'blend',
+    cls: 'ap',
+    toolbar:
+      b('undo', 'undo-2', '', 'Undo appearance change') +
+      b('redo', 'redo-2', '', 'Redo appearance change') +
+      '<span class="lab-divider"></span>' +
+      b('copy', 'copy-plus', 'Save style', 'Keep this style in this browser') +
+      b('styles', 'library', 'Styles', 'Apply or remove a saved style') +
+      b(
+        'clear',
+        'eraser',
+        'Clear',
+        'Clear fills, strokes, masks and effects and return to the native style',
+      ),
+    left: '<div class="lab-side-head"><h3>Appearance</h3><span class="ap-target"></span></div><div class="lab-scroll" id="apStack"></div>',
+    center:
+      '<div class="ap-cbar lab-row"><div id="apScope"></div><div class="spacer"></div>' +
+      b('compare', 'columns-2', 'Original', 'Toggle the unedited selection') +
+      '<span class="lab-divider"></span>' +
+      b('less', 'minus', '', 'Zoom out') +
+      b('fit', 'scan', 'Fit') +
+      b('more', 'plus', '', 'Zoom in') +
+      '</div>' +
+      '<div id="apPreview"><svg xmlns="http://www.w3.org/2000/svg" aria-label="Appearance preview"></svg></div>' +
+      '<div id="apHelp" class="lab-help"></div>',
+    right:
+      '<div class="lab-side-head"><h3 id="apTitle"></h3></div><div class="lab-scroll" id="apPanel"></div>',
+    bottom: b('cancelChanges', 'rotate-ccw', 'Reset', 'Reset this editor'),
+    accept: 'Apply appearance',
+  })
+  const { query: q, all } = ui
+  const svg = q('#apPreview svg'),
+    panel = q('#apPanel')
+  const go = (k) => q('[data-cmd="' + k + '"]')
+  const list = () => stacks[mode],
+    entry = () => list()[at]
+  const toData = () =>
+    JSON.stringify({
+      stacks,
+      mode,
+      at,
+      opacity,
+      blend,
+      dirty: [...dirty],
+      colorChanged,
+      strokeChanged,
+      widthChanged,
+      resetPaints,
+    })
+  let last = toData()
+  const msg = () =>
+    items.length === 1
+      ? 'Apply keeps the artwork editable.'
+      : 'Editing ' + items.length + ' layers. Only the sections you change will be shared.'
+  const btn = (k, i, t) => b(k, i, '', t)
+  const pick = (k, t, v, choices) => f(k, t, v, 'select', { choices })
+  const range = (k, t, v, lo = 0, hi = 100, step = 1) => f(k, t, v, 'range', { min: lo, max: hi, step })
+  const num = (k, t, v, min, max, step = 0.01) => f(k, t, v, 'number', { min, max, step })
+  const hex = (k, t, v) => f(k, t, v, 'color')
+  const cap01 = (v) => Math.min(1, Math.max(0, v))
+  const round = (v) => Math.round(v * 100) / 100
+  const check = (k, t, v) => f(k, t, v, 'check')
+  const limit = (k) => ({ paints: 16, effects: 16, masks: 8 })[k]
+  const heading = (v) => v.name || titles2[v.kind]
+  const row = (body) => '<div class="lab-row ap-row">' + body + '</div>'
+  const selected = items.map((o) => o.id)
+  const label = items.length > 1 ? items.length + ' layers' : layerCaption(base)
+  q('.ap-target').textContent = label
+  ui.dirty = () => dirty.size > 0
+  ui.message(msg())
+  function record(key, skip = false) {
+    if (key) dirty.add(key)
+    const now = toData()
+    if (now !== last) {
+      if (!skip) {
+        undo.push(last)
+        if (undo.length > 60) undo.shift()
+      }
+      redo.length = 0
+      last = now
+    }
+    go('undo').disabled = !undo.length
+    go('redo').disabled = !redo.length
+  }
+  function restore(value) {
+    const a = JSON.parse(value)
+    stacks = a.stacks
+    mode = a.mode
+    at = a.at
+    blend = a.blend
+    opacity = a.opacity
+    dirty = new Set(a.dirty)
+    colorChanged = a.colorChanged
+    strokeChanged = a.strokeChanged
+    resetPaints = a.resetPaints
+    widthChanged = a.widthChanged
+    stopIndex = 0
+    activeField = ''
+    last = value
+    redraw(true)
+  }
+  function history(forward) {
+    const source = forward ? redo : undo,
+      dest = forward ? undo : redo
+    if (!source.length) return
+    dest.push(toData())
+    restore(source.pop())
+  }
+  function update(o) {
+    const next = { ...o }
+    if (dirty.has('opacity')) next.opacity = opacity
+    if (dirty.has('blend')) {
+      if (blend === 'normal') delete next.blend
+      else next.blend = blend
+    }
+    const a = { ...o.appearance }
+    for (const k of Object.keys(titles))
+      if (dirty.has(k)) {
+        if (stacks[k].length || (k === 'paints' && !resetPaints)) a[k] = clone(stacks[k])
+        else delete a[k]
+        if (k === 'effects') {
+          delete next.shadow
+          delete next.blur
+        }
+        if (k === 'paints') {
+          for (const v of a.paints || [])
+            if (v.primary) {
+              if (v.kind === 'fill') {
+                if (colorChanged)
+                  next.color = v.type === 'linear' || v.type === 'radial' ? v.stops[0][1] : v.color
+                if (v.type === 'solid') delete next.gradient
+              } else {
+                if (strokeChanged) next.stroke = v.stops?.[0][1] || v.color
+                if (widthChanged) {
+                  const w = v.width / A.strokeFactor(o)
+                  if (w >= 0.1 && w <= 100) next.weight = w
+                  else delete v.primary
+                }
+              }
+            }
+        }
+      }
+    if (Object.keys(a).length) next.appearance = A.validate(a, next)
+    else delete next.appearance
+    return next
+  }
+  function apply() {
+    if (!valid || drag) return
+    if (!dirty.size) return ui.close()
+    const replacements = items.map(update)
+    const checked = engine.validate({
+      ...doc,
+      things: doc.things.map((o) => (items.includes(o) ? replacements[items.indexOf(o)] : o)),
+    })
+    const replace = new Map(checked.things.filter((o) => selected.includes(o.id)).map((o) => [o.id, o]))
+    ui.close()
+    change(() => {
+      doc.things = doc.things.map((o) => replace.get(o.id) || o)
+    })
+  }
+  const stateColor = (v) => {
+    if (v.stops?.length)
+      return (
+        'linear-gradient(90deg,' + v.stops.map(([p, c]) => c + ' ' + round(p * 100) + '%').join(',') + ')'
+      )
+    return v.color || ''
+  }
+  function stackUI() {
+    const out = q('#apStack')
+    const row = (v, i, k) =>
+      '<div draggable="true" class="ap-item' +
+      (k === mode && at === i ? ' current' : '') +
+      '" data-section="' +
+      k +
+      '" data-index="' +
+      i +
+      '">' +
+      btn('visible:' + k + ':' + i, v.hidden ? 'eye-off' : 'eye', v.hidden ? 'Show' : 'Hide') +
+      '<button type="button" class="ap-choice" data-cmd="pick:' +
+      k +
+      ':' +
+      i +
+      '">' +
+      (stateColor(v)
+        ? '<i class="ap-sample" style="background:' + stateColor(v) + '"></i>'
+        : ico(icons2[v.kind] || 'sliders-horizontal')) +
+      '<span>' +
+      esc(heading(v)) +
+      (v.kind === 'stroke' ? ' · ' + round(v.width) + ' px' : '') +
+      '</span><small>' +
+      Math.round(v.opacity * 100) +
+      '%</small></button></div>'
+    out.innerHTML =
+      Object.entries(titles)
+        .filter(([k]) => shapes || k !== 'paints')
+        .map(
+          ([k, t]) =>
+            '<div class="ap-block"><div class="lab-row"><button type="button" class="ap-label" data-cmd="pick:' +
+            k +
+            '">' +
+            esc(t) +
+            '</button><div class="spacer"></div>' +
+            (k === 'paints'
+              ? btn('add:paints:fill', 'paint-bucket', 'Add fill') +
+                btn('add:paints:stroke', 'pen-line', 'Add stroke')
+              : btn('menu:' + k, 'plus', 'Add ' + (k === 'masks' ? 'mask' : 'effect'))) +
+            '</div>' +
+            (k === 'paints'
+              ? ''
+              : '<select class="ap-add-select" aria-label="Add ' +
+                (k === 'masks' ? 'mask' : 'effect') +
+                '" data-bind="add:' +
+                k +
+                '"><option value="">Add ' +
+                (k === 'masks' ? 'mask' : 'effect') +
+                '…</option>' +
+                options(
+                  Object.entries(k === 'masks' ? A.masks : A.effects).filter(([kind]) => kind !== 'path'),
+                ) +
+                '</select>') +
+            stacks[k]
+              .map((v, i) => row(v, i, k))
+              .reverse()
+              .join('') +
+            (k === 'paints' && !stacks.paints.length ? help('Add a fill or a stroke.') : '') +
+            '</div>',
+        )
+        .join('') +
+      '<div class="ap-block"><h4>Object</h4>' +
+      pick('blend', 'Blend', blend, choices(A.modes)) +
+      range('opacity', 'Opacity (%)', round(opacity * 100)) +
+      '</div>'
+    icons()
+  }
+  function coords(p, mask = false) {
+    const prefix = 'v.'
+    const fields = ['start', 'end'].map((k, i) =>
+      both(
+        ...['X', 'Y'].map((axis, j) =>
+          num(
+            prefix + k + '.' + j,
+            (i ? 'End ' : 'Start ') + axis + ' (%)',
+            round(p[k][j] * 100),
+            -1000,
+            1000,
+          ),
+        ),
+      ),
+    )
+    return (
+      fields.join('') +
+      row(
+        b('reverse', 'arrow-right-left', 'Reverse') +
+          b('horizontal', 'move-horizontal', 'Horizontal') +
+          b('vertical', 'move-vertical', 'Vertical'),
+      )
+    )
+  }
+  function colors(v) {
+    const ramp = v.type === 'linear' || v.type === 'radial'
+    if (!ramp) {
+      return (
+        hex('v.color', 'Color', v.color) +
+        (v.type === 'solid'
+          ? ''
+          : range('v.spacing', 'Repeat (px)', v.spacing, 2, 200, 0.5) +
+            range('v.thickness', 'Thickness (px)', v.thickness, 0.1, 80, 0.1) +
+            range('v.angle', 'Angle (°)', v.angle, -180, 180) +
+            check('background', 'Include background', !!v.background) +
+            (v.background ? hex('v.background', 'Background', v.background) : ''))
+      )
+    }
+    const stops = v.stops
+    stopIndex = Math.max(0, Math.min(stops.length - 1, stopIndex))
+    const [where, c, a] = stops[stopIndex]
+    return (
+      '<div class="ap-stops"><div class="ap-track" style="background:' +
+      stateColor(v) +
+      '"></div>' +
+      stops
+        .map(
+          ([x, ink], i) =>
+            '<button type="button" data-cmd="stop:' +
+            i +
+            '" data-stop="' +
+            i +
+            '" title="Stop ' +
+            (i + 1) +
+            '" style="--ink:' +
+            ink +
+            ';left:' +
+            x * 100 +
+            '%" class="' +
+            (i === stopIndex ? 'picked' : '') +
+            '"></button>',
+        )
+        .join('') +
+      '</div>' +
+      row(
+        btn('minusStop', 'minus', 'Remove stop') +
+          '<span>Stop ' +
+          (stopIndex + 1) +
+          ' of ' +
+          stops.length +
+          '</span>' +
+          btn('plusStop', 'plus', 'Add stop'),
+      ) +
+      hex('stop.color', 'Color', c) +
+      range('stop.at', 'Position (%)', round(where * 100), 0, 100, 0.1) +
+      range('stop.opacity', 'Stop opacity (%)', round(a * 100)) +
+      pick(
+        'v.spread',
+        'Outside stops',
+        v.spread,
+        ['pad', 'repeat', 'reflect'].map((k) => [k, k === 'pad' ? 'Extend' : cap(k)]),
+      ) +
+      (v.type === 'radial' ? range('v.radius', 'Aspect ratio', v.radius, 0.05, 5, 0.05) : '') +
+      coords(v)
+    )
+  }
+  function pen(v) {
+    return (
+      num('v.width', 'Stroke width (px)', v.width, 0.01, 500) +
+      both(
+        pick('v.side', 'Position', v.side, choices(['inside', 'center', 'outside'])),
+        pick('v.join', 'Join', v.join, choices(['miter', 'round', 'bevel'])),
+      ) +
+      pick('v.cap', 'Line cap', v.cap, choices(['round', 'butt', 'square'])) +
+      f('dash', 'Dash lengths (px)', v.dashes?.join(' ') || '', 'text', { placeholder: 'Solid' }) +
+      (v.dashes ? num('v.phase', 'Dash offset (px)', v.phase || 0, -5000, 5000) : '')
+    )
+  }
+  function paintPanel(v) {
+    return (
+      pick('v.type', 'Paint', v.type, choices(A.paints)) +
+      (v.kind === 'stroke' ? pen(v) : '') +
+      colors(v) +
+      pick('v.blend', 'Blend', v.blend, choices(A.modes))
+    )
+  }
+  function effectPanel(v) {
+    let html = ''
+    if (v.color) html += hex('v.color', v.light ? 'Shade' : 'Color', v.color)
+    if (v.light) html += hex('v.light', 'Highlight', v.light)
+    if (v.x != null)
+      html += both(num('v.x', 'Offset X (px)', v.x, -500, 500), num('v.y', 'Offset Y (px)', v.y, -500, 500))
+    if (v.blur != null) html += range('v.blur', 'Blur (px)', v.blur, 0, 120, 0.25)
+    if (v.spread != null) html += range('v.spread', 'Spread (px)', v.spread, 0, 100, 0.25)
+    if (v.depth != null)
+      html +=
+        range('v.depth', 'Depth (px)', v.depth, 0.1, 120, 0.1) +
+        range('v.angle', 'Lighting (°)', v.angle, -180, 180)
+    if (v.kind === 'outline')
+      html +=
+        range('v.width', 'Width (px)', v.width, 0.1, 100, 0.1) +
+        pick('v.side', 'Position', v.side, choices(['outside', 'center', 'inside']))
+    if (v.amount != null)
+      html +=
+        v.kind === 'hue'
+          ? range('v.amount', 'Angle (°)', v.amount, -360, 360)
+          : range('v.amount', titles2[v.kind], v.amount, 0, 4, 0.02)
+    return html
+  }
+  function maskPanel(v) {
+    return (
+      check('v.invert', 'Invert', v.invert) +
+      range('v.feather', 'Feather (px)', v.feather, 0, 150, 0.25) +
+      (v.start
+        ? coords(v, true)
+        : both(
+            num('v.x', 'Left (%)', round(v.x * 100), -10000, 10000),
+            num('v.y', 'Top (%)', round(v.y * 100), -10000, 10000),
+          ) +
+          both(
+            num('v.w', 'Width (%)', round(v.w * 100), 0.01, 100000),
+            num('v.h', 'Height (%)', round(v.h * 100), 0.01, 100000),
+          ) +
+          (v.kind === 'rect' ? range('v.radius', 'Corners (%)', round(v.radius * 100), 0, 50) : '') +
+          range('v.angle', 'Rotation (°)', v.angle, -180, 180))
+    )
+  }
+  function panelUI(reset = false) {
+    const v = entry()
+    const old = panel.scrollTop
+    q('#apTitle').textContent = v ? heading(v) : titles[mode]
+    if (!v) {
+      const add =
+        mode === 'paints' ? { fill: 'Fill', stroke: 'Stroke' } : mode === 'masks' ? A.masks : A.effects
+      panel.innerHTML =
+        '<div class="ap-empty">' +
+        help('Choose an item to add it to the selected artwork.') +
+        Object.entries(add)
+          .filter(([k]) => k !== 'path')
+          .map(([k, t]) => b('add:' + mode + ':' + k, icons2[k] || 'sliders-horizontal', t))
+          .join('') +
+        '</div>'
+    } else {
+      panel.innerHTML =
+        row(
+          btn('raise', 'arrow-up', 'Move up') +
+            btn('lower', 'arrow-down', 'Move down') +
+            btn('duplicate', 'copy-plus', 'Duplicate') +
+            btn('remove', 'trash-2', 'Remove') +
+            '<div class="spacer"></div>' +
+            b('reset', 'rotate-ccw', 'Reset'),
+        ) +
+        f('v.name', 'Name', v.name || '', 'text', { maxlength: 80, placeholder: titles2[v.kind] }) +
+        range('v.opacity', mode === 'masks' ? 'Mask strength (%)' : 'Opacity (%)', round(v.opacity * 100)) +
+        (mode === 'paints' ? paintPanel(v) : mode === 'masks' ? maskPanel(v) : effectPanel(v))
+      go('raise').disabled = at === list().length - 1
+      go('lower').disabled = at === 0
+      go('duplicate').disabled = list().length >= limit(mode)
+      if (go('minusStop')) go('minusStop').disabled = v.stops.length <= 2
+      if (go('plusStop')) go('plusStop').disabled = v.stops.length >= 20
+    }
+    panel.scrollTop = reset ? 0 : old
+    icons()
+  }
+
+  const initialData = toData()
+  function pickEntry(k, i) {
+    mode = k
+    at = i
+    stopIndex = 0
+    activeField = ''
+    last = toData()
+  }
+  function preview() {
+    try {
+      const changed = new Map(items.map((o) => [o, update(o)]))
+      const results = compared ? items : items.map((o) => changed.get(o))
+      const full = context === 'page'
+      const box = full ? { x: 0, y: 0, w: doc.w, h: doc.h } : geo.box(items)
+      const pad = full
+        ? Math.max(box.w, box.h) * 0.025
+        : Math.max(14, Math.max(box.w, box.h) * 0.12, ...results.map((o) => A.padding(o.appearance) + 6))
+      const w = (box.w + 2 * pad) / zoom,
+        h = (box.h + 2 * pad) / zoom
+      svg.setAttribute('viewBox', [box.x + (box.w - w) / 2, box.y + (box.h - h) / 2, w, h].join(' '))
+      const shown = full ? doc.things.map((o) => (compared ? o : changed.get(o) || o)) : results
+      const bg = full
+        ? '<rect width="' + doc.w + '" height="' + doc.h + '" fill="' + (doc.paper || '#ffffff') + '"/>'
+        : ''
+      const v = entry()
+      let handles = '',
+        message = compared
+          ? 'Original artwork. Select Original to return to the edited preview.'
+          : 'Drag rows to reorder them within each section.'
+      if (v && !compared && !v.hidden && base.w && base.h && (v.start || mode === 'masks')) {
+        const z = Math.max(w / Math.max(1, svg.clientWidth), h / Math.max(1, svg.clientHeight))
+        const guide = (d) =>
+          '<path d="' +
+          d +
+          '" stroke="white" stroke-width="' +
+          3 * z +
+          '" fill="none"/><path d="' +
+          d +
+          '" stroke="#5534bf" stroke-width="' +
+          1.25 * z +
+          '" fill="none" stroke-dasharray="' +
+          5 * z +
+          ' ' +
+          3 * z +
+          '"/>'
+        const handle = (p, k, c) =>
+          '<circle cx="' +
+          p[0] +
+          '" cy="' +
+          p[1] +
+          '" r="' +
+          6 * z +
+          '" fill="' +
+          c +
+          '" stroke="white" stroke-width="' +
+          3 * z +
+          '"/><circle data-handle="' +
+          k +
+          '" tabindex="0" role="button" aria-label="Move ' +
+          k +
+          '" cx="' +
+          p[0] +
+          '" cy="' +
+          p[1] +
+          '" r="' +
+          7 * z +
+          '" fill="transparent" stroke="#5534bf" stroke-width="' +
+          1.5 * z +
+          '"/>'
+        const point = ([x, y]) => [x * base.w, y * base.h]
+        handles =
+          '<g transform="translate(' +
+          base.x +
+          ' ' +
+          base.y +
+          ') rotate(' +
+          base.rot +
+          ' ' +
+          base.w / 2 +
+          ' ' +
+          base.h / 2 +
+          ')" id="apHandleSpace">'
+        if (v.start) {
+          const a = point(v.start),
+            b = point(v.end)
+          handles +=
+            guide('M' + a.join(' ') + 'L' + b.join(' ')) +
+            handle(a, 'start', v.stops?.[0][1] || '#5534bf') +
+            handle(b, 'end', v.stops?.at(-1)[1] || '#ffffff')
+          message = 'Drag the two handles to position the ' + (mode === 'paints' ? 'gradient.' : 'fade.')
+        } else {
+          const x = v.x * base.w,
+            y = v.y * base.h,
+            w = v.w * base.w,
+            h = v.h * base.h
+          handles +=
+            '<g transform="rotate(' +
+            v.angle +
+            ' ' +
+            (x + w / 2) +
+            ' ' +
+            (y + h / 2) +
+            ')">' +
+            guide('M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + -w + 'Z') +
+            handle([x + w * 0.5, y + h * 0.5], 'center', '#5534bf') +
+            handle([x + w, y + h], 'size', '#ffffff') +
+            '</g>'
+          message = 'Drag the center to move the mask or its corner to scale from the center.'
+        }
+        handles += '</g>'
+      }
+      if (items.length > 1 && handles) message += ' Handles are shown on the first layer.'
+      q('#apHelp').textContent = message
+      svg.innerHTML = bg + shown.map((o) => svgThing(o, false)).join('') + handles
+      ui.message(msg())
+      valid = true
+      ui.wait(false)
+    } catch (e) {
+      valid = false
+      ui.wait(true)
+      ui.check(e)
+    }
+  }
+  function redraw(reset = false) {
+    stackUI()
+    panelUI(reset)
+    q('#apScope').innerHTML = LabUI.toggle(
+      'scope:',
+      [
+        ['detail', 'Selection'],
+        ['page', 'Figure'],
+      ],
+      context,
+    )
+    go('compare').classList.toggle('is-on', compared)
+    go('compare').setAttribute('aria-pressed', String(compared))
+    icons()
+    record()
+    preview()
+  }
+  function add(k, kind, v) {
+    if (stacks[k].length >= limit(k)) throw Error('Use up to ' + limit(k) + ' ' + k + ' per object.')
+    const a = v ? clone(v) : A.defaults(k, kind)
+    if (v) delete a.primary
+    if (k === 'paints') resetPaints = false
+    if (k === 'paints' && !v && !stacks[k].some((p) => p.kind === a.kind)) {
+      a.primary = true
+      if (a.kind === 'stroke') strokeChanged = widthChanged = true
+      else colorChanged = true
+    }
+    const idx = v ? at + 1 : stacks[k].length
+    stacks[k].splice(idx, 0, a)
+    mode = k
+    at = idx
+    stopIndex = 0
+    record(mode)
+    redraw(true)
+    q('#apStack .current')?.scrollIntoView({ block: 'nearest' })
+  }
+  function moveEntry(k, from, to) {
+    const l = stacks[k]
+    if (from === to || to < 0 || to >= l.length) return
+    l.splice(to, 0, l.splice(from, 1)[0])
+    mode = k
+    at = to
+    stopIndex = 0
+    record(mode)
+    redraw()
+  }
+  function edited(k, key, eventName, rerender = false) {
+    compared = false
+    const skip = activeField === key
+    activeField = eventName === 'input' ? key : ''
+    record(k, skip)
+    if (rerender) return redraw()
+    if (eventName === 'change' && k !== 'opacity' && k !== 'blend') stackUI()
+    go('compare').classList.remove('is-on')
+    go('compare').setAttribute('aria-pressed', 'false')
+    preview()
+  }
+  function syncStops(v) {
+    if (v.primary && v.color !== v.stops[0][1]) {
+      if (v.kind === 'fill') colorChanged = true
+      else strokeChanged = true
+    }
+    v.color = v.stops[0][1]
+    if (q('.ap-track')) q('.ap-track').style.background = stateColor(v)
+    all('#apPanel [data-stop]').forEach((el, i) => {
+      const s = v.stops[i]
+      if (!s) return
+      el.style.setProperty('--ink', s[1])
+      el.style.left = s[0] * 100 + '%'
+    })
+  }
+  ui.field = (key, field, eventName) => {
+    if (!q('#labOverlay').hidden) return
+    if (key.startsWith('add:')) {
+      if (eventName === 'change' && field.value) add(key.split(':')[1], field.value)
+      return
+    }
+    if (['checkbox', 'select-one'].includes(field.type) && eventName === 'input') return
+    const isNumber = ['range', 'number'].includes(field.type)
+    if (
+      isNumber &&
+      (!Number.isFinite(field.valueAsNumber) ||
+        field.validity.rangeOverflow ||
+        field.validity.rangeUnderflow)
+    ) {
+      if (eventName === 'change') redraw()
+      return
+    }
+    let val = isNumber ? field.valueAsNumber : field.type === 'checkbox' ? field.checked : field.value
+    if (key === 'opacity' || key === 'blend') {
+      if (key === 'opacity') opacity = cap01(val / 100)
+      else blend = val
+      return edited(key, key, eventName)
+    }
+    const v = entry()
+    if (!v) return
+    const [scope, name, axis] = key.split('.')
+    let rebuild = false
+    if (key === 'dash') {
+      if (eventName !== 'change') return
+      const parts = val.trim() ? val.trim().split(/[ ,]+/).map(Number) : []
+      try {
+        const clean = A.paint({ ...v, dashes: parts })
+        list()[at] = clean
+        rebuild = true
+      } catch (e) {
+        panelUI()
+        throw e
+      }
+    } else if (key === 'background') {
+      if (val) v.background = '#FFFFFF'
+      else delete v.background
+      rebuild = true
+    } else if (scope === 'stop') {
+      const l = v.stops
+      if (name === 'color') l[stopIndex][1] = val
+      if (name === 'opacity') l[stopIndex][2] = val / 100
+      if (name === 'at') {
+        const min = l[stopIndex - 1]?.[0] ?? 0,
+          max = l[stopIndex + 1]?.[0] ?? 1
+        const n = Math.max(min, Math.min(val / 100, max))
+        l[stopIndex][0] = n
+        field.value = round(n * 100)
+        field.nextElementSibling.value = field.value
+      }
+      syncStops(v)
+    } else if (scope === 'v') {
+      if (axis != null) v[name][Number(axis)] = val / 100
+      else if (name === 'type') {
+        list()[at] = A.paint({ ...v, type: val })
+        stopIndex = 0
+        rebuild = true
+      } else {
+        if (name === 'opacity' || (mode === 'masks' && ['x', 'y', 'w', 'h', 'radius'].includes(name)))
+          val /= 100
+        if (name === 'color' && v.primary) {
+          if (v.kind === 'fill') colorChanged = true
+          else strokeChanged = true
+        }
+        if (name === 'width' && v.primary) widthChanged = true
+        v[name] = val
+        if (name === 'name') q('#apTitle').textContent = heading(v)
+      }
+    } else return
+    edited(mode, key, eventName, rebuild)
+  }
+  const storeKey = 'cellfolio.appearances.1'
+  function presets() {
+    const out = []
+    try {
+      for (const p of JSON.parse(localStorage.getItem(storeKey) || '[]').slice(0, 100)) {
+        if (
+          typeof p.name !== 'string' ||
+          p.name.length > 80 ||
+          !A.modes.includes(p.blend) ||
+          !Number.isFinite(p.opacity)
+        )
+          continue
+        const stack = A.validate(p.stack, { kind: 'rect' })
+        out.push({ name: p.name, stack, blend: p.blend, opacity: cap01(p.opacity) })
+      }
+    } catch {}
+    return out
+  }
+  function storeStyles(l) {
+    try {
+      localStorage.setItem(storeKey, JSON.stringify(l))
+    } catch {
+      throw Error('The saved style library is full. Remove a style first.')
+    }
+  }
+  function saveStyle() {
+    const l = presets()
+    ui.overlay(
+      'Save style',
+      f('apStyle', 'Style name', 'Style ' + (l.length + 1), 'text', { maxlength: 80 }) +
+        help('This style will be available in other figures on this device. Existing names are updated.'),
+      'Save style',
+      (layer) => {
+        const name = layer.querySelector('input').value.trim()
+        if (!name) throw Error('Name this style.')
+        const next = l.filter((p) => p.name !== name)
+        if (next.length >= 100) throw Error('Remove a saved style first.')
+        const stack = A.validate(stacks, { kind: 'rect' })
+        if (!shapes || resetPaints) delete stack.paints
+        next.unshift({ name, stack, blend, opacity })
+        storeStyles(next)
+        ui.message('Saved “' + name + '”.')
+      },
+    )
+  }
+  function styles() {
+    const l = presets()
+    if (!l.length) return ui.message('Use Save style to keep your first style on this device.')
+    ui.overlay(
+      'Saved styles',
+      pick(
+        'apStyle',
+        'Style',
+        0,
+        l.map((p, i) => [i, p.name]),
+      ) +
+        row(b('deleteStyle', 'trash-2', 'Remove style')) +
+        help(
+          'Applying replaces the current masks, effects, blend and opacity. On shapes it also replaces stored paints.',
+        ),
+      'Use style',
+      (layer) => {
+        const p = l[layer.querySelector('select').value]
+        if (!p) throw Error('Choose a saved style.')
+        const s = p.stack
+        stacks.effects = clone(s.effects || [])
+        stacks.masks = clone(s.masks || [])
+        if (shapes && s.paints) {
+          stacks.paints = clone(s.paints)
+          dirty.add('paints')
+          colorChanged = strokeChanged = widthChanged = true
+          resetPaints = false
+        }
+        opacity = p.opacity
+        blend = p.blend
+        for (const k of ['masks', 'effects', 'opacity', 'blend']) dirty.add(k)
+        at = list().length - 1
+        stopIndex = 0
+        record()
+        redraw(true)
+      },
+    )
+  }
+  ui.action = (cmd) => {
+    const [key, k, i] = cmd.split(':')
+    const v = entry()
+    activeField = ''
+    if (key === 'accept') return apply()
+    if (key === 'undo' || key === 'redo') return history(key === 'redo')
+    if (key === 'cancelChanges') {
+      if (toData() !== initialData) {
+        undo.push(toData())
+        redo.length = 0
+        restore(initialData)
+      }
+      return
+    }
+    if (key === 'clear') {
+      stacks = { masks: [], effects: [], paints: [] }
+      resetPaints = true
+      dirty = new Set(
+        shapes
+          ? ['paints', 'effects', 'masks', 'opacity', 'blend']
+          : ['effects', 'masks', 'opacity', 'blend'],
+      )
+      opacity = 1
+      blend = 'normal'
+      at = -1
+      stopIndex = 0
+      record()
+      redraw(true)
+      return
+    }
+    if (key === 'copy') return saveStyle()
+    if (key === 'styles') return styles()
+    if (key === 'deleteStyle') {
+      const l = presets()
+      l.splice(Number(q('#labOverlay select').value), 1)
+      storeStyles(l)
+      ui.dismiss()
+      styles()
+      return
+    }
+    if (key === 'scope') {
+      context = k
+      zoom = 1
+      redraw()
+      return
+    }
+    if (key === 'compare') {
+      compared = !compared
+      redraw()
+      return
+    }
+    if (['more', 'less', 'fit'].includes(key)) {
+      zoom = key === 'fit' ? 1 : Math.max(0.15, Math.min(16, zoom * (key === 'more' ? 1.3 : 1 / 1.3)))
+      preview()
+      return
+    }
+    if (key === 'pick' || key === 'menu') {
+      pickEntry(k, i == null ? -1 : Number(i))
+      redraw(true)
+      if (key === 'menu') {
+        const field = q('select[data-bind="add:' + k + '"]')
+        field.focus()
+        try {
+          field.showPicker?.()
+        } catch {}
+      }
+      return
+    }
+    if (key === 'visible') {
+      const row = stacks[k][i]
+      row.hidden = !row.hidden
+      record(k)
+      redraw()
+      return
+    }
+    if (key === 'add') return add(k, i)
+    if (!v) return
+    if (key === 'duplicate') return add(mode, v.kind, v)
+    if (key === 'raise' || key === 'lower') return moveEntry(mode, at, at + (key === 'raise' ? 1 : -1))
+    if (key === 'remove') {
+      list().splice(at, 1)
+      at = Math.min(at, list().length - 1)
+      stopIndex = 0
+    } else if (key === 'reset') {
+      list()[at] =
+        v.kind === 'path'
+          ? A.mask({ kind: 'path', d: v.d, matrix: v.matrix, evenOdd: v.evenOdd })
+          : A.defaults(mode, v.kind)
+      if (v.primary) {
+        list()[at].primary = true
+        if (v.kind === 'stroke') strokeChanged = widthChanged = true
+        else colorChanged = true
+      }
+      stopIndex = 0
+    } else if (key === 'stop') {
+      stopIndex = Number(k)
+      panelUI()
+      return
+    } else if (key === 'plusStop') {
+      const l = v.stops
+      const j = stopIndex === l.length - 1 ? stopIndex - 1 : stopIndex
+      const [x, a, u] = l[j],
+        [y, c, t] = l[j + 1]
+      const ink =
+        '#' +
+        [1, 3, 5]
+          .map((i) =>
+            Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(c.slice(i, i + 2), 16)) / 2)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('')
+      l.splice(j + 1, 0, [(x + y) / 2, ink, (u + t) / 2])
+      stopIndex = j + 1
+    } else if (key === 'minusStop') {
+      v.stops.splice(stopIndex, 1)
+      stopIndex = Math.min(stopIndex, v.stops.length - 1)
+      syncStops(v)
+    } else if (key === 'reverse') {
+      ;[v.start, v.end] = [v.end, v.start]
+    } else if (key === 'horizontal' || key === 'vertical') {
+      v.start =
+        v.kind === 'radial' || v.type === 'radial' ? [0.5, 0.5] : key === 'horizontal' ? [0, 0.5] : [0.5, 0]
+      v.end = key === 'horizontal' ? [1, 0.5] : [0.5, 1]
+    } else return
+    record(mode)
+    redraw()
+  }
+  ui.keys = (e) => {
+    if ((e.metaKey || e.ctrlKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
+      e.preventDefault()
+      history(e.shiftKey || e.key.toLowerCase() === 'y')
+    }
+  }
+  function displace(key, v, old, dx, dy) {
+    if (key === 'start' || key === 'end') {
+      v[key] = [
+        Math.min(10, Math.max(-10, old[key][0] + dx / base.w)),
+        Math.min(10, Math.max(-10, old[key][1] + dy / base.h)),
+      ]
+    } else if (key === 'center') {
+      v.x = Math.min(100, Math.max(-100, old.x + dx / base.w))
+      v.y = Math.min(100, Math.max(-100, old.y + dy / base.h))
+    } else {
+      const [u, t] = geo.rotate(dx, dy, -old.angle)
+      const w = Math.min(1000, Math.max(0.0001, old.w + (2 * u) / base.w)),
+        h = Math.min(1000, Math.max(0.0001, old.h + (2 * t) / base.h))
+      v.x = Math.min(100, Math.max(-100, old.x + (old.w - w) / 2))
+      v.y = Math.min(100, Math.max(-100, old.y + (old.h - h) / 2))
+      v.w = w
+      v.h = h
+    }
+  }
+  svg.onpointerdown = (e) => {
+    const key = e.target.dataset.handle
+    if (!key || e.button !== 0 || !entry()) return
+    e.preventDefault()
+    const inv = q('#apHandleSpace').getScreenCTM().inverse()
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(inv)
+    drag = { key, p, inv, old: clone(entry()), state: toData(), id: e.pointerId }
+    svg.setPointerCapture(e.pointerId)
+  }
+  svg.onpointermove = (e) => {
+    if (!drag || drag.id !== e.pointerId) return
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(drag.inv)
+    displace(drag.key, entry(), drag.old, p.x - drag.p.x, p.y - drag.p.y)
+    dirty.add(mode)
+    preview()
+  }
+  svg.onpointerup = (e) => {
+    if (drag?.id !== e.pointerId) return
+    drag = null
+    record(mode)
+    redraw()
+  }
+  svg.onpointercancel = () => {
+    if (!drag) return
+    const { state } = drag
+    drag = null
+    restore(state)
+  }
+  svg.onkeydown = (e) => {
+    const key = e.target.dataset.handle
+    if (!key || !['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].includes(e.key)) return
+    e.preventDefault()
+    const d = e.shiftKey ? 10 : 1
+    displace(
+      key,
+      entry(),
+      clone(entry()),
+      d * ((e.key === 'ArrowRight') - (e.key === 'ArrowLeft')),
+      d * ((e.key === 'ArrowDown') - (e.key === 'ArrowUp')),
+    )
+    record(mode)
+    redraw()
+    q('[data-handle="' + key + '"]')?.focus()
+  }
+  const shelf = q('#apStack')
+  shelf.ondragstart = (e) => {
+    const { section, index } = e.target.closest('.ap-item')?.dataset || {}
+    if (!section) return
+    hover = { section, index: Number(index) }
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', section)
+  }
+  shelf.ondragover = (e) => {
+    const row = e.target.closest('.ap-item')
+    if (!hover || row?.dataset.section !== hover.section) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    for (const n of all('.ap-drag')) n.classList.remove('ap-drag')
+    row.classList.add('ap-drag')
+  }
+  shelf.ondrop = (e) => {
+    const row = e.target.closest('.ap-item')
+    if (!hover || row?.dataset.section !== hover.section) return
+    e.preventDefault()
+    const { section, index } = hover
+    hover = null
+    moveEntry(section, index, Number(row.dataset.index))
+  }
+  shelf.ondragend = () => {
+    hover = null
+    for (const n of all('.ap-drag')) n.classList.remove('ap-drag')
+  }
+  const observer = new ResizeObserver(() => {
+    if (ui.alive() && !drag) preview()
+  })
+  observer.observe(svg)
+  ui.events.signal.addEventListener('abort', () => observer.disconnect())
+  redraw(true)
+}
+acts.appearance = () => appearanceDialog()
+acts.effects = () => appearanceDialog('effects')
+acts.shapeMask = () => {
+  const selected = doc.things.filter((o) => sel.includes(o.id) && !o.hidden)
+  const source = selected.filter(Appearance.shape).at(-1)
+  if (selected.length < 2 || !source)
+    return toast('Select artwork and a front rectangle, ellipse or curve to use as its mask.')
+  try {
+    const edited = engine.author.edit(
+      doc,
+      [
+        {
+          op: 'appearance',
+          ids: selected.map((o) => o.id),
+          options: { action: 'shapeMask', from: source.id, hideSource: true },
+        },
+      ],
+      sel,
+    )
+    change(() => {
+      doc = edited.doc
+      sel = edited.selection
+    })
+    toast('Clipped to ' + layerCaption(source) + '. The original shape is hidden in Layers.')
+  } catch (e) {
+    toast(e.message)
+  }
+}

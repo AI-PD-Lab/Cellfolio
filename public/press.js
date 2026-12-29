@@ -178,6 +178,12 @@ function createPress(lib, renderer, readFont) {
       .replace(/font-weight="([6789]00)"/g, 'font-weight="bold"')
   }
   const special = (o) =>
+    o.appearance?.masks?.length ||
+    o.appearance?.effects?.length ||
+    o.appearance?.paints?.some(
+      (v) =>
+        v.side === 'outside' || v.blend !== 'normal' || !['solid', 'linear', 'radial'].includes(v.type),
+    ) ||
     o.blur ||
     o.shadow ||
     o.hue ||
@@ -189,6 +195,7 @@ function createPress(lib, renderer, readFont) {
     const bounds = G.bounds(o)
     const pad = Math.ceil(
       Math.max(4, (o.weight || 0) * 6, (o.unit || 0) * 2, (o.fs || 0) * 0.5) +
+        (o.appearance ? Appearance.padding(o.appearance) : 0) +
         (o.blur || 0) * 4 +
         (o.shadow ? (o.shadow.blur || 0) * 4 + Math.max(Math.abs(o.shadow.x), Math.abs(o.shadow.y)) : 0),
     )

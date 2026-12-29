@@ -14,6 +14,7 @@ export const extensions = [
   'public/links.js',
   'public/worksheets.js',
   'public/batch.js',
+  'public/appearance.js',
   'public/routes.js',
   'public/geometry.js',
   'public/authoring.js',
@@ -30,10 +31,11 @@ export const {
   ScientificDrawing,
   Worksheets,
   ImageBatch,
+  Appearance,
 } = vm.runInThisContext(
   '(()=>{' +
     extensions +
-    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,createEngine:(' +
+    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,createEngine:(' +
     layout +
     ')}})()',
 )

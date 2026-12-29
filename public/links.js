@@ -53,7 +53,7 @@ const FigureLinks = (() => {
       'radius',
       'route',
     ],
-    effects: ['blur', 'shadow', 'blend', 'opacity'],
+    effects: ['blur', 'shadow', 'blend', 'opacity', 'appearance'],
     crop: ['crop', 'flip', 'flipY', 'skew'],
     size: ['w', 'h', 'rot'],
   }
@@ -455,6 +455,10 @@ const FigureLinks = (() => {
     record(o, ['color', 'stroke'])
     record(o.gradient, ['fill', 'end'])
     record(o.shadow, ['color'])
+    for (const entry of [...(o.appearance?.paints || []), ...(o.appearance?.effects || [])]) {
+      record(entry, ['color', 'background', 'light'])
+      for (const stop of entry.stops || []) record(stop, [1])
+    }
     record(o.duplex, ['first', 'second'])
     for (const p of Object.values(o.parts || {})) record(p, ['fill', 'stroke', 'end', 'tint'])
     for (const p of o.vector?.layers || []) record(p, ['fill', 'stroke', 'color'])

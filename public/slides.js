@@ -273,6 +273,7 @@ async function createSlides(lib, project, pages, a, report) {
       const isLine = ['line', 'arrow', 'leader'].includes(o.kind)
       if (
         special(o) ||
+        o.appearance ||
         o.brush ||
         o.bend ||
         o.controls ||

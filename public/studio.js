@@ -243,7 +243,7 @@ function paint() {
         ? btn('nodes', 'spline', 'Nodes', 'Edit curve nodes', 'toolCaption')
         : '') +
       (sel.length===1&&isLine(o)&&!o.brush?btn('route','route','Line','Edit line, endpoints and label','toolCaption'):'')+
-      btn('effects', 'blend', '', 'Layer effects') +
+      btn('appearance', 'blend', '', 'Appearance · fills, strokes, masks & effects') +
       (sel.length > 1
         ? btn(
             'transformSelection',

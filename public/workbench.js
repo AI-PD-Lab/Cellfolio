@@ -320,6 +320,7 @@ const styleFields = [
   'gradient',
   'blend',
   'shadow',
+  'appearance',
   'blur',
   'weight',
   'hue',
@@ -479,7 +480,8 @@ stage.oncontextmenu = (e) => {
           ? [['route', 'route', 'Line & connector…']]
           : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
-        ['effects', 'blend', 'Layer effects…'],
+        ['appearance', 'blend', 'Appearance…'],
+        ...(sel.length > 1 && current().some(Appearance.shape) ? [['shapeMask', 'scan', 'Mask with top shape']] : []),
         ...(sel.length === 1 && isCurveShape(one()) ? [['nodes', 'spline', 'Edit nodes…']] : []),
         ...(canCombine() ? Object.entries(booleanOps).map(([k, v]) => [k, 'combine', v]) : []),
         ...(current().some((o) => o.kind === 'rect' && !o.locked)

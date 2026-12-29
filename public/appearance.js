@@ -1,0 +1,935 @@
+// A shared, declarative appearance stack. Values are checked before any SVG is
+// generated. Paths, transforms, colors and filter primitives never accept markup.
+const Appearance = (() => {
+  const modes = [
+    'normal',
+    'multiply',
+    'screen',
+    'overlay',
+    'darken',
+    'lighten',
+    'color-dodge',
+    'color-burn',
+    'hard-light',
+    'soft-light',
+    'difference',
+    'exclusion',
+    'hue',
+    'saturation',
+    'color',
+    'luminosity',
+  ]
+  const paints = ['solid', 'linear', 'radial', 'hatch', 'dots', 'grid']
+  const effects = {
+    shadow: 'Outer shadow',
+    innerShadow: 'Inner shadow',
+    glow: 'Outer glow',
+    innerGlow: 'Inner glow',
+    outline: 'Outline',
+    blur: 'Gaussian blur',
+    color: 'Color overlay',
+    bevel: 'Bevel',
+    emboss: 'Emboss',
+    saturation: 'Saturation',
+    brightness: 'Brightness',
+    contrast: 'Contrast',
+    hue: 'Hue shift',
+  }
+  const masks = {
+    linear: 'Linear fade',
+    radial: 'Radial fade',
+    rect: 'Rectangle',
+    ellipse: 'Ellipse',
+    path: 'Curve',
+  }
+  const parts = ['paints', 'effects', 'masks']
+  const shape = (o) => ['rect', 'ellipse', 'path'].includes(o?.kind)
+  const check = (v, m = 'Check the appearance settings.') => {
+    if (!v) throw Error(m)
+  }
+  const obj = (v, names) => {
+    check(v && typeof v === 'object' && !Array.isArray(v))
+    for (const k of Object.keys(v))
+      check(names.split(' ').includes(k), 'Unknown appearance setting “' + k.slice(0, 40) + '”.')
+  }
+  const n = (v, lo = 0, hi = 1) => {
+    check(Number.isFinite(v) && v >= lo && v <= hi, 'Use values from ' + lo + ' to ' + hi + '.')
+    return v
+  }
+  const index = (v, arr, append = false) => {
+    check(
+      Number.isInteger(v) && v >= 0 && v < arr.length + Number(append),
+      'Choose an existing entry in this stack.',
+    )
+    return v
+  }
+  const color = (v) => {
+    check(typeof v === 'string' && /^#[a-f\d]{6}$/i.test(v), 'Choose a six-digit hex color.')
+    return v
+  }
+  const bool = (v) => {
+    check(typeof v === 'boolean')
+    return v
+  }
+  const pick = (v, list) => {
+    check(list.includes(v), 'Choose a valid appearance option.')
+    return v
+  }
+  const arr = (values, len, lo, hi) => {
+    check(Array.isArray(values) && values.length === len)
+    return values.map((x) => n(x, lo, hi))
+  }
+  const label = (v) => {
+    check(typeof v === 'string' && v.length <= 80, 'Use a layer name of at most 80 characters.')
+    return v
+  }
+  function shared(v) {
+    return {
+      ...(v.name ? { name: label(v.name) } : {}),
+      ...(v.hidden != null ? { hidden: bool(v.hidden) } : {}),
+      opacity: n(v.opacity ?? 1),
+    }
+  }
+  function stops(v, fallback) {
+    const l = v ?? fallback
+    check(Array.isArray(l) && l.length >= 2 && l.length <= 20, 'Choose 2–20 color stops.')
+    return l.map((p, i) => {
+      check(
+        Array.isArray(p) && (p.length === 2 || p.length === 3) && (!i || p[0] >= l[i - 1][0]),
+        'Put gradient stops in order.',
+      )
+      return [n(p[0]), color(p[1]), n(p[2] ?? 1)]
+    })
+  }
+  function coords(v) {
+    return { start: arr(v.start ?? [0, 0.5], 2, -10, 10), end: arr(v.end ?? [1, 0.5], 2, -10, 10) }
+  }
+  function paint(v) {
+    obj(
+      v,
+      'kind type color primary start end opacity blend hidden name stops spread radius width side cap join dashes phase angle spacing thickness background',
+    )
+    const kind = pick(v.kind, ['fill', 'stroke']),
+      type = pick(v.type || 'solid', paints)
+    const result = {
+      kind,
+      type,
+      ...shared(v),
+      blend: pick(v.blend || 'normal', modes),
+      color: color(v.color ?? '#496EBC'),
+    }
+    if (v.primary != null) result.primary = bool(v.primary)
+    if (kind === 'stroke') {
+      Object.assign(result, {
+        width: n(v.width ?? 2, 0.01, 500),
+        side: pick(v.side || 'center', ['outside', 'center', 'inside']),
+        join: pick(v.join || 'round', ['round', 'miter', 'bevel']),
+        cap: pick(v.cap || 'round', ['butt', 'square', 'round']),
+      })
+      if (v.dashes?.length) {
+        check(
+          Array.isArray(v.dashes) && v.dashes.length <= 32 && v.dashes.some((d) => d > 0),
+          'Give up to 32 dash lengths.',
+        )
+        result.dashes = v.dashes.map((x) => n(x, 0, 5000))
+        result.phase = n(v.phase ?? 0, -5000, 5000)
+      }
+    }
+    if (['linear', 'radial'].includes(type)) {
+      Object.assign(result, coords(v), {
+        spread: pick(v.spread ?? 'pad', ['pad', 'repeat', 'reflect']),
+        stops: stops(v.stops, [
+          [0, v.color || '#496EBC'],
+          [1, '#C9E9FF'],
+        ]),
+      })
+      if (type === 'radial') {
+        if (!v.start) result.start = [0.5, 0.5]
+        result.radius = n(v.radius ?? 1, 0.01, 10)
+      }
+    } else if (type !== 'solid') {
+      result.spacing = n(v.spacing ?? 12, 2, 500)
+      result.thickness = n(v.thickness ?? 2, 0.1, 100)
+      result.angle = n(v.angle ?? 45, -360, 360)
+      if (v.background) result.background = color(v.background)
+    }
+    return result
+  }
+  function effect(v) {
+    obj(v, 'kind name hidden color light opacity blur spread x y width side angle depth amount')
+    const kind = pick(v.kind, Object.keys(effects))
+    const result = { kind, ...shared(v) }
+    if (['hue', 'saturation', 'contrast', 'brightness'].includes(kind))
+      result.amount = n(
+        v.amount ?? (kind === 'hue' ? 30 : 1),
+        kind === 'hue' ? -360 : 0,
+        kind === 'hue' ? 360 : 4,
+      )
+    else if (kind !== 'blur')
+      result.color = color(v.color ?? (kind.includes('Glow') || kind === 'glow' ? '#81CCFF' : '#344269'))
+    if (['blur', 'glow', 'shadow', 'innerGlow', 'innerShadow', 'bevel', 'emboss'].includes(kind))
+      result.blur = n(v.blur ?? 4, 0, 120)
+    if (['glow', 'shadow', 'innerGlow', 'innerShadow'].includes(kind))
+      result.spread = n(v.spread ?? 0, 0, 100)
+    if (['shadow', 'innerShadow'].includes(kind)) {
+      result.x = n(v.x ?? 3, -500, 500)
+      result.y = n(v.y ?? 4, -500, 500)
+    }
+    if (kind === 'outline') {
+      result.width = n(v.width ?? 2, 0.1, 150)
+      result.side = pick(v.side ?? 'outside', ['outside', 'inside', 'center'])
+    }
+    if (['bevel', 'emboss'].includes(kind)) {
+      result.light = color(v.light ?? '#ffffff')
+      result.depth = n(v.depth ?? 3, 0.1, 120)
+      result.angle = n(v.angle ?? 45, -360, 360)
+    }
+    return result
+  }
+  function mask(v) {
+    obj(v, 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle')
+    const kind = pick(v.kind, Object.keys(masks))
+    const result = {
+      kind,
+      ...shared(v),
+      invert: bool(v.invert ?? false),
+      feather: n(v.feather ?? 0, 0, 150),
+    }
+    if (['linear', 'radial'].includes(kind)) {
+      Object.assign(result, coords(v))
+      if (kind === 'radial' && !v.start) result.start = [0.5, 0.5]
+    } else {
+      result.x = n(v.x ?? 0, -100, 100)
+      result.y = n(v.y ?? 0, -100, 100)
+      result.w = n(v.w ?? 1, 0.00001, 1000)
+      result.h = n(v.h ?? 1, 0.00001, 1000)
+      result.angle = n(v.angle ?? 0, -360, 360)
+      if (kind === 'path') {
+        check(
+          typeof v.d === 'string' &&
+            v.d.length < 250000 &&
+            /^[Mm][MmZzLlHhVvCcSsQqTtAa0-9eE+.,\s-]+$/.test(v.d),
+          'Provide a valid vector mask path.',
+        )
+        result.d = v.d
+        result.matrix = arr(v.matrix ?? [1, 0, 0, 1, 0, 0], 6, -1e9, 1e9)
+        result.evenOdd = bool(v.evenOdd ?? false)
+      }
+      if (kind === 'rect') result.radius = n(v.radius ?? 0, 0, 0.5)
+    }
+    return result
+  }
+  function validate(v, o) {
+    obj(v, 'paints effects masks')
+    const out = {}
+    for (const [k, fn, max] of [
+      ['paints', paint, 16],
+      ['masks', mask, 8],
+      ['effects', effect, 16],
+    ]) {
+      if (v[k] == null) continue
+      check(Array.isArray(v[k]) && v[k].length <= max, 'Use up to ' + max + ' ' + k + ' per object.')
+      if (k === 'paints') check(shape(o), 'Choose a rectangle, ellipse or curve for fills and strokes.')
+      if (v[k].length || k === 'paints') out[k] = v[k].map(fn)
+      if (k === 'paints') {
+        for (const kind of ['stroke', 'fill'])
+          check(
+            out[k].filter((p) => p.kind === kind && p.primary).length <= 1,
+            'Only one fill and one stroke can follow the toolbar colors.',
+          )
+        for (const p of out[k]) {
+          if (!p.primary) continue
+          const c = p.kind === 'fill' ? o.color : o.stroke
+          if (c) {
+            p.color = color(c)
+            if (p.stops) p.stops[0][1] = c
+          }
+          if (p.kind === 'stroke' && o.weight)
+            p.width = Math.max(0.01, Math.min(500, o.weight * strokeFactor(o)))
+        }
+      }
+    }
+    return out
+  }
+  const css = (blend) => (blend && blend !== 'normal' ? ' style="mix-blend-mode:' + blend + '"' : '')
+  const frac = (v) => Math.round(v * 100000) / 100000
+  function ax(p) {
+    return { x1: p.start[0], y1: p.start[1], x2: p.end[0], y2: p.end[1] }
+  }
+  function grad(type, id, p, body) {
+    const { x1, y1, x2, y2 } = ax(p)
+    const coords =
+      type === 'linear'
+        ? 'x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"'
+        : 'cx="' +
+          x1 +
+          '" cy="' +
+          y1 +
+          '" r="' +
+          Math.max(0.0001, Math.hypot(x2 - x1, y2 - y1)) +
+          '" gradientTransform="translate(' +
+          x1 +
+          ' ' +
+          y1 +
+          ') rotate(' +
+          frac((Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI) +
+          ') scale(1 ' +
+          (p.radius ?? 1) +
+          ') translate(' +
+          -x1 +
+          ' ' +
+          -y1 +
+          ')"'
+    return (
+      '<' +
+      type +
+      'Gradient id="' +
+      id +
+      '" ' +
+      coords +
+      ' spreadMethod="' +
+      (p.spread || 'pad') +
+      '">' +
+      body +
+      '</' +
+      type +
+      'Gradient>'
+    )
+  }
+  const stop = (x, c, a) => '<stop offset="' + x + '" stop-color="' + c + '" stop-opacity="' + a + '"/>'
+  function paintSource(p, id, c, ratio) {
+    if (p.type === 'solid') return ''
+    if (['linear', 'radial'].includes(p.type))
+      return grad(
+        p.type,
+        id,
+        p,
+        p.stops.map(([x, ink, a], i) => stop(x, !i && p.primary ? c : ink, a)).join(''),
+      )
+    const s = p.spacing / ratio,
+      t = p.thickness / ratio,
+      z = s / 2
+    const bg = p.background
+      ? '<rect width="' + s + '" height="' + s + '" fill="' + p.background + '"/>'
+      : ''
+    const line =
+      p.type === 'dots'
+        ? '<circle cx="' + z + '" cy="' + z + '" r="' + Math.min(z, t / 2) + '" fill="' + c + '"/>'
+        : '<path d="M0 ' +
+          z +
+          'H' +
+          s +
+          (p.type === 'grid' ? ' M' + z + ' 0V' + s : '') +
+          '" stroke="' +
+          c +
+          '" stroke-width="' +
+          t +
+          '"/>'
+    return (
+      '<pattern id="' +
+      id +
+      '" width="' +
+      s +
+      '" height="' +
+      s +
+      '" patternUnits="userSpaceOnUse" patternTransform="rotate(' +
+      p.angle +
+      ')">' +
+      bg +
+      line +
+      '</pattern>'
+    )
+  }
+  function geometry(o) {
+    if (o.kind === 'path')
+      return (
+        'path transform="scale(' +
+        o.w +
+        ' ' +
+        o.h +
+        ') matrix(' +
+        o.matrix.join(' ') +
+        ')" d="' +
+        o.d +
+        '" fill-rule="' +
+        (o.evenOdd ? 'evenodd' : 'nonzero') +
+        '"'
+      )
+    if (o.kind === 'rect')
+      return 'rect width="' + o.w + '" height="' + o.h + '" rx="' + (o.radius ?? 6) + '"'
+    return 'ellipse cx="' + o.w / 2 + '" cy="' + o.h / 2 + '" rx="' + o.w / 2 + '" ry="' + o.h / 2 + '"'
+  }
+  function strokeFactor(o) {
+    if (o.kind !== 'path') return 1
+    const [a, b, c, d] = o.matrix
+    return Math.max(0.000001, Math.sqrt(Math.abs((a * d - b * c) * o.w * o.h)))
+  }
+  function legacy(o) {
+    const list = []
+    if (!shape(o)) return list
+    if (!o.noFill) {
+      const p = { kind: 'fill', type: 'solid', color: o.color || '#9AB2D4', primary: true }
+      if (o.gradient) {
+        const g = o.gradient,
+          k = (g.angle * Math.PI) / 180
+        p.type = g.ramp
+        p.stops = [
+          [0, g.fill, 1],
+          [1, g.end, 1],
+        ]
+        p.start = p.type === 'linear' ? [0.5 - 0.5 * Math.cos(k), 0.5 - 0.5 * Math.sin(k)] : [0.38, 0.32]
+        p.end = p.type === 'linear' ? [0.5 + 0.5 * Math.cos(k), 0.5 + 0.5 * Math.sin(k)] : [1.08, 0.32]
+      }
+      list.push(paint(p))
+    }
+    if (o.stroke) {
+      const sf = strokeFactor(o)
+      list.push(
+        paint({
+          kind: 'stroke',
+          color: o.stroke,
+          primary: true,
+          width: Math.max(0.01, Math.min(500, (o.weight ?? 3) * sf)),
+          cap: o.cap || 'butt',
+          join: o.join || 'miter',
+          dashes: o.dashes?.map((v) => Math.min(5000, v * sf)),
+        }),
+      )
+    }
+    return list
+  }
+  function drawPaints(o, stack, id) {
+    const shape = geometry(o),
+      ratio = strokeFactor(o)
+    let out = ''
+    for (const [i, p] of stack.entries()) {
+      if (p.hidden) continue
+      const token = id + '-p' + i,
+        fill = p.kind === 'fill'
+      const color = p.primary ? (fill ? o.color : o.stroke) || p.color : p.color
+      const src = paintSource(p, token, color, ratio)
+      const ink = src ? 'url(#' + token + ')' : color
+      let extra = src,
+        wrap = '',
+        code = ''
+      if (!fill) {
+        const sw =
+          ((p.primary && o.weight ? o.weight * ratio : p.width) * (p.side === 'center' ? 1 : 2)) / ratio
+        code =
+          'fill="none" stroke="' +
+          ink +
+          '" stroke-width="' +
+          sw +
+          '" stroke-linecap="' +
+          p.cap +
+          '" stroke-linejoin="' +
+          p.join +
+          '"'
+        if (p.dashes)
+          code +=
+            ' stroke-dasharray="' +
+            p.dashes.map((x) => x / ratio).join(' ') +
+            '" stroke-dashoffset="' +
+            (p.phase || 0) / ratio +
+            '"'
+        if (p.side === 'inside') {
+          extra +=
+            '<clipPath id="' +
+            token +
+            '-clip"><' +
+            shape +
+            ' clip-rule="' +
+            (o.evenOdd ? 'evenodd' : 'nonzero') +
+            '"/></clipPath>'
+          wrap = ' clip-path="url(#' + token + '-clip)"'
+        }
+        if (p.side === 'outside') {
+          const bounds = box(o, p.width * 4 + 10)
+          extra +=
+            '<mask id="' +
+            token +
+            '-out" maskUnits="userSpaceOnUse" ' +
+            bounds +
+            '><rect ' +
+            bounds +
+            ' fill="white"/><' +
+            shape +
+            ' fill="black"/></mask>'
+          wrap = ' mask="url(#' + token + '-out)"'
+        }
+      } else code = 'fill="' + ink + '" stroke="none"'
+      out +=
+        (extra ? '<defs>' + extra + '</defs>' : '') +
+        '<g opacity="' +
+        p.opacity +
+        '"' +
+        css(p.blend) +
+        wrap +
+        '><' +
+        shape +
+        ' ' +
+        code +
+        '/></g>'
+    }
+    return '<g style="isolation:isolate">' + out + '</g>'
+  }
+  function box(o, pad) {
+    return (
+      'x="' + -pad + '" y="' + -pad + '" width="' + (o.w + 2 * pad) + '" height="' + (o.h + 2 * pad) + '"'
+    )
+  }
+  function fade(o, m, id, content, pad) {
+    const bounds = box(o, pad)
+    const a = m.invert ? 'white' : 'black',
+      b = m.invert ? 'black' : 'white'
+    let def = '',
+      inner
+    if (['linear', 'radial'].includes(m.kind)) {
+      def = grad(m.kind, id + '-gradient', m, stop(0, b, 1) + stop(1, a, 1))
+      inner = '<rect width="' + o.w + '" height="' + o.h + '" fill="url(#' + id + '-gradient)"/>'
+    } else {
+      const w = m.w * o.w,
+        h = m.h * o.h,
+        x = m.x * o.w,
+        y = m.y * o.h
+      const g =
+        m.kind === 'ellipse'
+          ? 'ellipse cx="' + w / 2 + '" cy="' + h / 2 + '" rx="' + w / 2 + '" ry="' + h / 2 + '"'
+          : m.kind === 'rect'
+            ? 'rect width="' + w + '" height="' + h + '" rx="' + m.radius * Math.min(w, h) + '"'
+            : 'path transform="scale(' +
+              w +
+              ' ' +
+              h +
+              ') matrix(' +
+              m.matrix.join(' ') +
+              ')" d="' +
+              m.d +
+              '" fill-rule="' +
+              (m.evenOdd ? 'evenodd' : 'nonzero') +
+              '"'
+      inner =
+        '<g transform="translate(' +
+        x +
+        ' ' +
+        y +
+        ') rotate(' +
+        m.angle +
+        ' ' +
+        w / 2 +
+        ' ' +
+        h / 2 +
+        ')"><' +
+        g +
+        ' fill="' +
+        b +
+        '"/></g>'
+    }
+    if (m.feather) {
+      def +=
+        '<filter id="' +
+        id +
+        '-blur" filterUnits="userSpaceOnUse" ' +
+        bounds +
+        '><feGaussianBlur stdDeviation="' +
+        m.feather +
+        '"/></filter>'
+      inner = '<g filter="url(#' + id + '-blur)">' + inner + '</g>'
+    }
+    // Interpolate the mask with white when density is below one.
+    def +=
+      '<mask id="' +
+      id +
+      '" maskUnits="userSpaceOnUse" ' +
+      bounds +
+      '><rect ' +
+      bounds +
+      ' fill="' +
+      a +
+      '"/>' +
+      inner +
+      (m.opacity < 1 ? '<rect ' + bounds + ' fill="white" opacity="' + (1 - m.opacity) + '"/>' : '') +
+      '</mask>'
+    return '<defs>' + def + '</defs><g mask="url(#' + id + ')">' + content + '</g>'
+  }
+
+  function padding(a) {
+    let v = 0
+    for (const p of a?.paints || [])
+      if (p.kind === 'stroke' && !p.hidden) v = Math.max(v, p.width * (p.join === 'miter' ? 4 : 1))
+    for (const p of a?.effects || [])
+      if (!p.hidden) {
+        if (['glow', 'shadow', 'blur', 'emboss'].includes(p.kind))
+          v +=
+            (p.blur || 0) * 4 +
+            (p.spread || 0) +
+            Math.max(Math.abs(p.x || 0), Math.abs(p.y || 0), p.depth || 0)
+        if (p.kind === 'outline') v += p.width
+      }
+    return Math.ceil(v)
+  }
+  function filterStack(o, effects, id, body, pad) {
+    const chain = effects.filter((v) => !v.hidden && v.opacity > 0)
+    if (!chain.length) return body
+    const code = []
+    let input = 'SourceGraphic',
+      seq = 0
+    function emit(tag, attr, inside = '') {
+      const name = 'r' + ++seq
+      code.push('<' + tag + ' ' + attr + ' result="' + name + '">' + inside + '</' + tag + '>')
+      return name
+    }
+    const alpha = (src) =>
+      emit(
+        'feColorMatrix',
+        'in="' + src + '" type="matrix" values="0 0 0 0 0   0 0 0 0 0   0 0 0 0 0   0 0 0 1 0"',
+      )
+    const offset = (src, x, y) =>
+      x || y ? emit('feOffset', 'in="' + src + '" dx="' + x + '" dy="' + y + '"') : src
+    const morph = (src, width) =>
+      width
+        ? emit(
+            'feMorphology',
+            'in="' +
+              src +
+              '" operator="' +
+              (width < 0 ? 'erode' : 'dilate') +
+              '" radius="' +
+              Math.abs(width) +
+              '"',
+          )
+        : src
+    const smooth = (src, r) =>
+      r ? emit('feGaussianBlur', 'in="' + src + '" stdDeviation="' + r + '"') : src
+    const comp = (a, b, op = 'over') =>
+      emit('feComposite', 'in="' + a + '" in2="' + b + '" operator="' + op + '"')
+    const tint = (a, c, strength) =>
+      comp(emit('feFlood', 'flood-color="' + c + '" flood-opacity="' + strength + '"'), a, 'in')
+    const mix = (src, opacity) =>
+      opacity >= 1
+        ? src
+        : emit(
+            'feComposite',
+            'in="' +
+              src +
+              '" in2="' +
+              input +
+              '" operator="arithmetic" k2="' +
+              opacity +
+              '" k3="' +
+              (1 - opacity) +
+              '"',
+          )
+    const inner = (a, x, y, r, width = 0) => comp(a, offset(smooth(morph(a, -width), r), x, y), 'out')
+    for (const e of chain) {
+      const k = e.kind
+      if (k === 'blur') input = mix(smooth(input, e.blur), e.opacity)
+      else if (k === 'hue' || k === 'saturation')
+        input = mix(
+          emit(
+            'feColorMatrix',
+            'in="' +
+              input +
+              '" type="' +
+              (k === 'hue' ? 'hueRotate' : 'saturate') +
+              '" values="' +
+              e.amount +
+              '"',
+          ),
+          e.opacity,
+        )
+      else if (k === 'brightness' || k === 'contrast') {
+        const intercept = k === 'contrast' ? (1 - e.amount) / 2 : 0
+        input = mix(
+          emit(
+            'feComponentTransfer',
+            'in="' + input + '"',
+            ['R', 'G', 'B']
+              .map(
+                (c) =>
+                  '<feFunc' + c + ' type="linear" slope="' + e.amount + '" intercept="' + intercept + '"/>',
+              )
+              .join(''),
+          ),
+          e.opacity,
+        )
+      } else {
+        const a = alpha(input)
+        if (k === 'color') input = mix(tint(a, e.color, 1), e.opacity)
+        else if (k === 'outline') {
+          const r = k === 'outline' && e.side === 'center' ? e.width * 0.5 : e.width
+          const halo =
+            e.side === 'outside'
+              ? comp(morph(a, r), a, 'out')
+              : e.side === 'inside'
+                ? comp(a, morph(a, -r), 'out')
+                : comp(morph(a, r), morph(a, -r), 'out')
+          input = comp(tint(halo, e.color, e.opacity), input)
+        } else if (k === 'bevel' || k === 'emboss') {
+          const x = e.depth * Math.cos((e.angle * Math.PI) / 180),
+            y = e.depth * Math.sin((e.angle * Math.PI) / 180)
+          const light = inner(a, x, y, e.blur),
+            dark = inner(a, -x, -y, e.blur)
+          input = comp(tint(light, e.light, e.opacity), comp(tint(dark, e.color, e.opacity), input))
+          if (k === 'emboss') {
+            const l = comp(offset(smooth(a, e.blur), -x, -y), a, 'out')
+            const d = comp(offset(smooth(a, e.blur), x, y), a, 'out')
+            input = comp(input, comp(tint(l, e.light, e.opacity), tint(d, e.color, e.opacity)))
+          }
+        } else if (k === 'innerShadow' || k === 'innerGlow') {
+          const v = inner(a, e.x || 0, e.y || 0, e.blur, e.spread)
+          input = comp(tint(v, e.color, e.opacity), input)
+        } else {
+          const v = offset(smooth(morph(a, e.spread), e.blur), e.x || 0, e.y || 0)
+          input = comp(input, tint(v, e.color, e.opacity))
+        }
+      }
+    }
+    return (
+      '<defs><filter id="' +
+      id +
+      '" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB" ' +
+      box(o, pad) +
+      '>' +
+      code.join('') +
+      '</filter></defs><g filter="url(#' +
+      id +
+      ')">' +
+      body +
+      '</g>'
+    )
+  }
+  function draw(o, body, id) {
+    const a = validate(o.appearance, o)
+    let target = a.paints ? drawPaints(o, a.paints, id) : body
+    const pad = Math.max(
+      12,
+      padding(a) + 6,
+      (o.unit || 0) * 2,
+      (o.weight || 0) * 6,
+      (o.fs || 0) * 0.6,
+      ['strand', 'line', 'leader', 'arrow'].includes(o.kind) ? Math.max(o.h, o.w) : 0,
+    )
+    for (const [i, m] of (a.masks || []).entries())
+      if (!m.hidden) target = fade(o, m, id + '-mask' + i, target, pad)
+    if (a.effects) target = filterStack(o, a.effects, id + '-fx', target, pad)
+    return target
+  }
+  function pathMask(source, dest) {
+    check(shape(source) && source !== dest, 'Use a separate rectangle, ellipse or curve as the mask.')
+    check(
+      dest.w > 0 && dest.h > 0 && source.w > 0 && source.h > 0,
+      'Choose objects with a nonzero width and height.',
+    )
+    const rotate = (point, o, ang) => {
+      const x = o.x + o.w / 2,
+        y = o.y + o.h / 2,
+        t = (ang * Math.PI) / 180,
+        c = Math.cos(t),
+        s = Math.sin(t)
+      return [x + (point[0] - x) * c - (point[1] - y) * s, y + (point[0] - x) * s + (point[1] - y) * c]
+    }
+    const [a, b, c, d, e, f] =
+      source.kind === 'path' ? source.matrix : [1 / source.w, 0, 0, 1 / source.h, 0, 0]
+    const map = (x, y) => {
+      const st = [source.x + (x * a + y * c + e) * source.w, source.y + (x * b + y * d + f) * source.h]
+      const [u, v] = rotate(rotate(st, source, source.rot || 0), dest, -(dest.rot || 0))
+      return [(u - dest.x) / dest.w, (v - dest.y) / dest.h]
+    }
+    const [x, y] = map(0, 0),
+      [u, v] = map(1, 0),
+      [p, q] = map(0, 1)
+    const w = source.w,
+      h = source.h,
+      r = Math.min(source.radius ?? 6, w / 2, h / 2)
+    const arc = ' A' + r + ' ' + r + ' 0 0 1 '
+    let line = source.d
+    if (source.kind === 'rect')
+      line = r
+        ? 'M' +
+          r +
+          ' 0 H' +
+          (w - r) +
+          arc +
+          w +
+          ' ' +
+          r +
+          ' V' +
+          (h - r) +
+          arc +
+          (w - r) +
+          ' ' +
+          h +
+          ' H' +
+          r +
+          arc +
+          '0 ' +
+          (h - r) +
+          ' V' +
+          r +
+          arc +
+          r +
+          ' 0Z'
+        : 'M0 0H' + w + 'V' + h + 'H0Z'
+    if (source.kind === 'ellipse')
+      line =
+        'M0 ' +
+        h / 2 +
+        'A' +
+        w / 2 +
+        ' ' +
+        h / 2 +
+        ' 0 1 1 ' +
+        w +
+        ' ' +
+        h / 2 +
+        'A' +
+        w / 2 +
+        ' ' +
+        h / 2 +
+        ' 0 1 1 0 ' +
+        h / 2 +
+        'Z'
+    return mask({
+      kind: 'path',
+      name: (source.layerName || 'Vector mask').slice(0, 80),
+      d: line,
+      matrix: [u - x, v - y, p - x, q - y, x, y],
+      evenOdd: !!source.evenOdd,
+    })
+  }
+  const starter = {
+    paints: () => [
+      paint({ kind: 'fill', color: '#4478D1' }),
+      paint({ kind: 'stroke', color: '#254A79', width: 2 }),
+    ],
+    effects: () =>
+      Object.keys(effects).map((kind) =>
+        effect({
+          kind,
+          opacity: ['shadow', 'innerShadow', 'glow', 'innerGlow', 'color', 'bevel', 'emboss'].includes(kind)
+            ? 0.5
+            : 1,
+        }),
+      ),
+    masks: () => ['linear', 'radial', 'ellipse', 'rect'].map((kind) => mask({ kind })),
+  }
+  function defaults(section, kind) {
+    const entry = starter[section]().find((v) => v.kind === kind)
+    check(entry, 'Choose an available appearance item.')
+    return entry
+  }
+  function edit(o, a, source) {
+    const { action, section, values, index: i, to } = a
+    const stack = structuredClone(o.appearance || {})
+    if (action === 'set') {
+      const checked = values && validate(values, o)
+      if (!checked || !Object.keys(checked).length) delete o.appearance
+      else o.appearance = checked
+      return
+    }
+    if (action === 'clear' && !section) {
+      delete o.appearance
+      return
+    }
+    if (action === 'shapeMask') {
+      ;(stack.masks ||= []).push({ ...pathMask(source, o), ...values })
+    } else {
+      pick(section, parts)
+      if (action === 'clear') delete stack[section]
+      else {
+        const list = stack[section] ?? (section === 'paints' ? legacy(o) : [])
+        if (action === 'add') list.splice(index(i ?? list.length, list, true), 0, values)
+        else {
+          const idx = index(i, list)
+          if (action === 'update') {
+            list[idx] = { ...list[idx], ...values }
+            if (section === 'paints' && list[idx].primary) {
+              const p = paint(list[idx])
+              list[idx] = p
+              if (values.color || values.stops) {
+                const ink = values.stops && p.stops ? p.stops[0][1] : p.color
+                if (p.stops) p.stops[0][1] = ink
+                if (p.kind === 'fill') {
+                  o.color = ink
+                  if (o.gradient) o.gradient.fill = ink
+                } else o.stroke = ink
+              }
+              if (p.kind === 'stroke' && values.width != null) {
+                const w = p.width / strokeFactor(o)
+                if (w >= 0.1 && w <= 100) o.weight = w
+                else delete p.primary
+              }
+            }
+          } else if (action === 'duplicate') {
+            const duplicate = structuredClone(list[idx])
+            delete duplicate.primary
+            list.splice(idx + 1, 0, duplicate)
+          } else if (action === 'move') list.splice(index(to, list), 0, list.splice(idx, 1)[0])
+          else if (action === 'remove') list.splice(idx, 1)
+          else throw Error('Choose an appearance action.')
+        }
+        stack[section] = list
+      }
+    }
+    const result = validate(stack, o)
+    if (Object.keys(result).length) o.appearance = result
+    else delete o.appearance
+  }
+  function guide() {
+    return {
+      usage:
+        'An object can have up to 16 paints on vector shapes, 8 masks on any layer, then 16 effects. Stacks are back to front. Individual entries may have name, hidden and opacity 0–1. Use action set with values {paints, masks, effects} for a full replacement, or add/update/duplicate/move/remove/clear on a section. Indices start at 0. A primary paint tracks the toolbar color and stroke weight. Removing all paints makes the shape invisible. Clearing the paints section restores native formatting. For a fitted path snapshot, use shapeMask with from and optional hideSource.',
+      effects: starter.effects(),
+      masks: starter.masks(),
+      paints: starter.paints(),
+      paintTypes: paints,
+      blendModes: modes,
+      coordinates:
+        'Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
+      gradient: {
+        kind: 'fill',
+        type: 'linear',
+        start: [0, 0],
+        end: [1, 1],
+        spread: 'reflect',
+        stops: [
+          [0, '#2C7183', 1],
+          [0.5, '#4BBDA0', 1],
+          [1, '#C6EEE3', 0.95],
+        ],
+      },
+      pattern: {
+        kind: 'stroke',
+        type: 'hatch',
+        color: '#373554',
+        background: '#ffffff',
+        spacing: 6,
+        thickness: 2,
+        angle: 30,
+        side: 'outside',
+        width: 8,
+        dashes: [18, 4],
+      },
+    }
+  }
+  return {
+    validate,
+    shape,
+    mask,
+    effect,
+    paint,
+    paints,
+    modes,
+    effects,
+    masks,
+    pathMask,
+    draw,
+    padding,
+    legacy,
+    defaults,
+    strokeFactor,
+    edit,
+    guide,
+  }
+})()

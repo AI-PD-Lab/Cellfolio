@@ -1,0 +1,205 @@
+#lab.ap:not(.hide-left) {
+  --left: 246px;
+}
+#lab.ap:not(.hide-right) {
+  --right: 294px;
+}
+#lab.ap .lab-side-head {
+  border-bottom: 1px solid var(--rule);
+  padding: 16px;
+}
+#lab.ap .ap-target {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 4px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+#lab.ap .ap-block {
+  padding: 9px 11px 15px;
+  border-bottom: 1px solid var(--rule);
+}
+#lab.ap .ap-block:last-child {
+  padding: 15px 16px;
+}
+#lab.ap .ap-block > .lab-row {
+  margin-bottom: 4px;
+}
+#lab.ap .ap-block button {
+  padding: 6px;
+  min-height: 28px;
+  flex-shrink: 0;
+}
+#lab.ap .ap-label {
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+#lab.ap .ap-add-select {
+  margin: 0 0 7px;
+  border-color: #e1e4ee;
+  color: #4f586e;
+}
+#lab.ap .ap-item {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  cursor: grab;
+  height: 37px;
+  padding-right: 2px;
+  gap: 0;
+  user-select: none;
+  transition: background 0.1s;
+}
+#lab.ap .ap-item:hover {
+  background: #f4f4fa;
+}
+#lab.ap .ap-item.current {
+  background: #eeebff;
+  color: #563cca;
+}
+#lab.ap .ap-item.ap-drag {
+  box-shadow: 0 -2px #644ce0;
+}
+#lab.ap .ap-item .ap-choice {
+  flex: 1;
+  cursor: grab;
+  gap: 8px;
+  text-align: left;
+  justify-content: flex-start;
+  background: none;
+  color: inherit;
+}
+#lab.ap .ap-item .ap-choice span {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+#lab.ap .ap-item .ap-choice small {
+  font-size: 11px;
+  color: var(--subtle);
+  font-feature-settings: 'tnum';
+}
+#lab.ap .ap-sample {
+  display: block;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #17172a26;
+  flex: none;
+}
+#lab.ap .ap-cbar {
+  padding: 10px 14px;
+  min-height: 49px;
+  overflow: auto;
+  scrollbar-width: none;
+  flex: none;
+  background: white;
+  border-bottom: 1px solid var(--rule);
+}
+#lab.ap .ap-cbar button {
+  flex-shrink: 0;
+}
+#apPreview {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin: 20px;
+  box-shadow: 0 1px 5px #2920380d;
+  border-radius: 5px;
+  overflow: hidden;
+  background: repeating-conic-gradient(#f4f5f8 0 25%, white 0 50%) 0 0/24px 24px;
+}
+#apPreview svg {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  isolation: isolate;
+}
+#apPreview [data-handle] {
+  cursor: grab;
+  outline-offset: 3px;
+}
+#apPreview [data-handle='size'] {
+  cursor: nwse-resize;
+}
+#lab.ap #apHelp {
+  flex: none;
+  padding: 0 18px 16px;
+  margin: 0;
+  text-align: center;
+  min-height: 40px;
+}
+#lab.ap #apPanel {
+  padding: 14px 16px 24px;
+}
+#lab.ap .ap-row {
+  gap: 4px;
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+}
+#lab.ap .ap-row button {
+  padding: 5px 6px;
+}
+#lab.ap .ap-row span {
+  font-size: 12px;
+}
+#lab.ap .ap-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+#lab.ap .ap-empty button {
+  justify-content: flex-start;
+  height: 36px;
+  gap: 10px;
+}
+#lab.ap .ap-stops {
+  position: relative;
+  margin: 8px 10px 18px;
+  isolation: isolate;
+  height: 34px;
+}
+#lab.ap .ap-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #272c4918;
+}
+#lab.ap .ap-stops button {
+  position: absolute;
+  top: 23px;
+  margin-left: -8px;
+  width: 16px;
+  min-height: 19px;
+  border-radius: 3px;
+  background: var(--ink);
+  box-shadow: 0 1px 3px #34344d66;
+  border: 2px solid white;
+  padding: 0;
+}
+#lab.ap .ap-stops button.picked {
+  outline: 2px solid #6849db;
+  z-index: 1;
+}
+@media (max-width: 1100px) {
+  #lab.ap:not(.hide-left) {
+    --left: 217px;
+  }
+  #lab.ap:not(.hide-right) {
+    --right: 252px;
+  }
+  #lab.ap .ap-cbar {
+    padding: 8px;
+  }
+  #lab.ap .ap-cbar [data-cmd='compare'] span {
+    display: none;
+  }
+  #lab.ap .ap-cbar button {
+    padding: 6px;
+  }
+}

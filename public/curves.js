@@ -83,7 +83,8 @@ function curveCommands() {
     '<h3>Vector tools</h3>' +
     btn('pen', 'pen-tool', 'Pen tool') +
     btn('nodes', 'spline', 'Edit nodes') +
-    btn('effects', 'blend', 'Layer effects') +
+    btn('appearance', 'blend', 'Appearance') +
+    btn('shapeMask', 'scan', 'Mask with top shape') +
     '<h3>Combine shapes</h3>' +
     Object.entries(booleanOps)
       .map(([op, title], i) => btn(op, ['combine', 'minus-square', 'combine', 'ungroup'][i], title))
@@ -419,113 +420,4 @@ function nodeEditor(o, part) {
   fit()
   draw()
   return true
-}
-acts.effects = () => {
-  const items = current().filter((o) => !o.locked),
-    base = items[0]
-  if (!base) return toast('Select unlocked layers first.')
-  const shapes = items.every(isCurveShape),
-    r = base.gradient,
-    shadow = base.shadow
-  modal(
-    'Layer effects',
-    '<div class="fxForm"><div id="fxPreview"></div><div><label>Blend mode<select id="fxBlend">' +
-      layerBlends
-        .map(
-          (v) =>
-            '<option value="' +
-            v +
-            '">' +
-            v[0].toUpperCase() +
-            v.slice(1).replaceAll('-', ' ') +
-            '</option>',
-        )
-        .join('') +
-      '</select></label>' +
-      artRange('fxBlur', 'Blur', 0, 50, base.blur || 0, ' px') +
-      (shapes
-        ? '<h4>Fill</h4><div class="peRow"><input type="color" aria-label="First color" id="fxFill" value="' +
-          (r?.fill || base.color) +
-          '"><select id="fxRamp" aria-label="Gradient"><option value="">Solid</option><option value="linear">Linear</option><option value="radial">Radial</option></select><input id="fxEnd" type="color" aria-label="Second color" value="' +
-          (r?.end || '#e4edff') +
-          '"></div>' +
-          artRange('fxAngle', 'Angle', -180, 180, r?.angle || 0, '°')
-        : '') +
-      '<h4><label><input id="fxShadow" type="checkbox" ' +
-      (shadow ? 'checked' : '') +
-      '> Drop shadow</label></h4><div id="fxSettings"><div class="peRow"><input id="fxColor" type="color" aria-label="Shadow color" value="' +
-      (shadow?.color || '#163358') +
-      '">' +
-      artRange('fxOpacity', 'Opacity', 0, 100, Math.round((shadow?.opacity ?? 0.35) * 100)) +
-      '</div>' +
-      artRange('fxSoft', 'Softness', 0, 65, shadow?.blur ?? 8, ' px') +
-      '<div class="peRow">' +
-      numericField('fxX', 'Offset X', shadow?.x ?? 4, -500, 500, 0.1) +
-      numericField('fxY', 'Offset Y', shadow?.y ?? 7, -500, 500, 0.1) +
-      '</div></div><button id="fxRemove" type="button" class="border">Clear effects</button></div></div>',
-    'Apply effects',
-  )
-  const form = dialog.querySelector('form'),
-    preview = $('#fxPreview')
-  $('#fxBlend').value = base.blend || 'normal'
-  if (shapes) $('#fxRamp').value = r?.ramp || ''
-  let applyFill = false
-  function read() {
-    const v = {
-      blend: $('#fxBlend').value === 'normal' ? undefined : $('#fxBlend').value,
-      blur: +$('#fxBlur').value || undefined,
-      shadow: undefined,
-    }
-    if ($('#fxShadow').checked)
-      v.shadow = {
-        color: $('#fxColor').value,
-        x: +$('#fxX').value,
-        y: +$('#fxY').value,
-        opacity: +$('#fxOpacity').value / 100,
-        blur: +$('#fxSoft').value,
-      }
-    if (shapes && applyFill) {
-      const ramp = $('#fxRamp').value
-      v.color = $('#fxFill').value
-      v.noFill = false
-      v.gradient = ramp
-        ? { ramp, fill: v.color, end: $('#fxEnd').value, angle: +$('#fxAngle').value }
-        : undefined
-    }
-    return v
-  }
-  function show(e) {
-    if (e && ['fxFill', 'fxEnd', 'fxAngle', 'fxRamp'].includes(e.target.id)) applyFill = true
-    $('#fxSettings').hidden = !$('#fxShadow').checked
-    if (shapes) {
-      $('#fxAngle').parentElement.hidden = $('#fxRamp').value !== 'linear'
-      $('#fxEnd').hidden = !$('#fxRamp').value
-    }
-    for (const a of form.querySelectorAll('input[type=range]'))
-      a.previousElementSibling.value =
-        a.value + (a.id === 'fxAngle' ? '°' : a.id === 'fxOpacity' ? '%' : ' px')
-    const v = read()
-    preview.innerHTML = svgDoc({
-      ...doc,
-      things: doc.things.map((o) => (items.includes(o) ? { ...o, ...v } : o)),
-    })
-  }
-  $('#fxRemove').onclick = () => {
-    $('#fxShadow').checked = false
-    $('#fxBlur').value = 0
-    $('#fxBlend').value = 'normal'
-    if (shapes) {
-      $('#fxRamp').value = ''
-      applyFill = true
-    }
-    show()
-  }
-  form.oninput = show
-  form.onsubmit = (e) => {
-    e.preventDefault()
-    const v = read()
-    change(() => items.forEach((o) => Object.assign(o, clone(v))))
-    dialog.close()
-  }
-  show()
 }
