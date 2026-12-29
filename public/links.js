@@ -33,7 +33,7 @@ const FigureLinks = (() => {
     paint: ['color', 'noFill', 'gradient', 'parts', 'hue', 'originalInk', 'mlTone'],
     stroke: ['stroke', 'weight', 'tip', 'dashed', 'dashes', 'cap', 'join'],
     wording: ['text', 'wraps', 'runs', 'bold', 'italic', 'underline'],
-    type: ['family', 'fs', 'align', 'tracking', 'leading'],
+    type: ['family', 'fs', 'align', 'tracking', 'leading', 'typeset'],
     geometry: [
       'key',
       'd',
@@ -153,6 +153,7 @@ const FigureLinks = (() => {
     }
   }
   function remap(copies) {
+    if (typeof TypeLayout !== 'undefined') TypeLayout.remap(copies)
     const instances = new Map()
     for (const o of copies) {
       if (!o.symbol) continue
@@ -311,7 +312,7 @@ const FigureLinks = (() => {
     if (action === 'create') {
       check(selected.length, 'Select the layers to link first.')
       unlocked(selected)
-      check(!selected.some((o) => o.symbol), 'Detach existing links first.')
+      check(!selected.some((o) => o.symbol || o.flow), 'Detach existing links first.')
       const symbol = id(a.id ?? uid()),
         instance = uid()
       check(!all.some((o) => o.symbol?.id === symbol), 'A symbol with this ID already exists.')

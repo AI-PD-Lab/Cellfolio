@@ -153,6 +153,7 @@ function snapshot() {
 }
 function finish() {
   if(linkSnapshot && linkSnapshot===past.at(-1))FigureLinks.sync(linkSnapshot,doc)
+  TypeLayout.refresh(doc,linkSnapshot)
   linkSnapshot=null
   paint()
   save()
@@ -239,6 +240,9 @@ function paint() {
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
+      (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
+      (sel.length===2&&current().some(v=>v.kind==='text')&&current().some(PathStudio.shape)?btn('typePath','baseline','Follow curve','','toolCaption'):'')+
+      (sel.length>1&&current().every(v=>v.kind==='text')?btn('typeFlow','link','Link frames','','toolCaption'):'')+
       (sel.length===1&&o.parametric?btn('editShape','shapes','Shape','Change shape parameters','toolCaption'):'')+
       (sel.length === 1 && isCurveShape(o)
         ? btn('nodes', 'spline', 'Nodes', 'Edit curve nodes', 'toolCaption')
@@ -519,6 +523,10 @@ function panelUI() {
           'Click or drag on the canvas',
           'border wide',
         ) +
+        btn('typeStudio','type','Text studio','Paragraphs, columns, styles and text on curves','primary labPanelButton')+
+        btn('typeArc','orbit','Curved label')+
+        btn('typePath','spline','Text on selection')+
+        btn('typeFlow','link','Link text frames')+
         btn('typography', 'baseline', 'Format text boxes') +
         btn('findText', 'search', 'Find and replace') +
         btn('addKey', 'list', 'Add a color key') +

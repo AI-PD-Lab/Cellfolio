@@ -1,0 +1,234 @@
+#lab.ty-studio,
+#lab.ty-flow {
+  --left: min(27vw, 310px);
+  --right: min(27vw, 310px);
+}
+#lab.ty-flow {
+  --right: min(30vw, 345px);
+}
+#lab.ty-studio.hide-left,
+#lab.ty-flow.hide-left {
+  --left: 0px;
+}
+#lab.ty-studio.hide-right,
+#lab.ty-flow.hide-right {
+  --right: 0px;
+}
+#tyHead,
+#tyInfo {
+  padding: 10px 14px;
+  background: white;
+  min-height: 44px;
+}
+#tyHead {
+  border-bottom: 1px solid var(--rule);
+}
+#tyInfo {
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--subtle);
+}
+#tyHead select {
+  max-width: 164px;
+  min-width: 108px;
+}
+#tyHead input[type='number'] {
+  max-width: 78px;
+  min-width: 60px;
+}
+#tyHead input[type='color'] {
+  width: 32px;
+  min-width: 26px;
+}
+#lab #tyText {
+  display: block;
+  width: 100%;
+  height: clamp(130px, 26vh, 360px);
+  min-height: 88px;
+  margin: 6px 0 15px;
+  line-height: 1.55;
+  padding: 10px;
+  font-size: 15px;
+  resize: vertical;
+  user-select: text;
+  letter-spacing: normal;
+}
+#tyCanvas {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 18px;
+}
+#tyCanvas > svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: visible;
+}
+#tyCanvas.ty-all > svg {
+  overflow: hidden;
+}
+#tyCanvas .ty-guides > * {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-width: 1;
+  stroke: #9b8ddd;
+  stroke-dasharray: 4 4;
+}
+#tyCanvas .ty-handle {
+  fill: #6548d5;
+  stroke: white;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  cursor: grab;
+  touch-action: none;
+}
+#tyCanvas .ty-handle[data-knob='corner'] {
+  cursor: nwse-resize;
+}
+#tyCanvas .ty-handle[data-knob='start'] {
+  fill: #0a8c83;
+}
+#tyTabs {
+  padding: 15px 13px 0;
+}
+#tyTabs .lab-switch {
+  width: 100%;
+}
+#tyTabs .lab-switch button {
+  flex: 1;
+}
+#tyStyles,
+#tyInsert {
+  margin-top: 16px;
+}
+#tyStyles h4 {
+  margin-bottom: 9px;
+}
+#tyStyles select {
+  min-width: 0;
+  flex: 1;
+}
+#lab .ty-marks {
+  gap: 2px;
+  margin: 6px 0;
+}
+#lab .ty-marks button {
+  flex: 1;
+  padding: 5px;
+}
+#lab .ty-glyphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28px, 1fr));
+  gap: 2px;
+}
+#lab .ty-glyphs button {
+  padding: 3px;
+  font-size: 16px;
+}
+#lab .ty-swatch .lab-field > span {
+  display: none;
+}
+#lab .ty-swatch .lab-field {
+  margin: 0;
+}
+#lab .ty-swatch {
+  min-height: 40px;
+}
+#lab button.ty-wide {
+  width: 100%;
+  justify-content: flex-start;
+  background: #f3f1ff;
+  color: #4f379f;
+  margin: 6px 0 4px;
+  overflow: hidden;
+}
+#lab button.ty-wide:hover {
+  background: #e8e4fa;
+}
+#lab.ty-flow p:not(.lab-error) {
+  margin: 0 0 11px;
+  color: var(--subtle);
+  line-height: 1.45;
+  font-size: 12px;
+}
+#lab #tfGroup {
+  max-width: 230px;
+}
+#tfOrder h3,
+#lab.ty-flow .lab-side-head h3 {
+  margin-bottom: 10px;
+}
+.tf-frame {
+  display: flex;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+  gap: 4px;
+}
+.tf-frame > div {
+  flex: 1;
+  min-width: 0;
+}
+.tf-frame > span {
+  min-width: 22px;
+  border-radius: 20px;
+  text-align: center;
+  padding: 4px 2px;
+  color: #593fbe;
+  background: #eae7ff;
+  font-size: 12px;
+  margin-right: 4px;
+}
+.tf-frame strong,
+.tf-frame p {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lab .tf-frame button {
+  padding: 4px;
+}
+#lab.ty-flow .tf-frame p:not(.lab-error) {
+  margin: 3px 0 0;
+}
+#tfPreview > div {
+  padding: 16px;
+  margin-bottom: 12px;
+}
+#tfPreview .lab-row {
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--subtle);
+}
+#tfPreview svg {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-height: 300px;
+  background: white;
+  box-shadow: 0 2px 6px #26364f0e;
+}
+#tfPreview .tf-empty {
+  margin: 10% auto;
+  text-align: center;
+  max-width: 390px;
+}
+#lab.ty-flow .tf-empty h3 {
+  margin: 10px 0;
+}
+@media (max-width: 890px) {
+  #lab.ty-studio,
+  #lab.ty-flow {
+    --left: 290px;
+    --right: 290px;
+  }
+  #lab #tyInfo {
+    font-size: 11px;
+  }
+}

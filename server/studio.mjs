@@ -110,6 +110,12 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       },
     ),
     make(
+      'inspect_text',
+      'Check text layout, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout.',
+      { id, board, object: layerId, offset: index, limit: index, glyphs: bool },
+      ['id', 'object'],
+    ),
+    make(
       'inspect_curve',
       'Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines.',
       { id, board, ids: array(layerId, 80), offset: index, limit: index, regions: bool, paths: bool },
@@ -1042,6 +1048,10 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       check(a.key ? !a.id && !a.object : !!a.object && !!a.id, 'Provide key, or a project and layer ID.')
       const o = a.key ? { key: a.key } : resolve(B.choose((await read(a.id)).doc, a.board), a.object)
       return engine.graphics().inspect(o, a)
+    }
+    if (name === 'inspect_text') {
+      const d = B.choose((await read(a.id)).doc, a.board)
+      return editor.TypeLayout.inspect(d, resolve(d, a.object), a)
     }
     if (name === 'inspect_curve') {
       const d = B.choose((await read(a.id)).doc, a.board)

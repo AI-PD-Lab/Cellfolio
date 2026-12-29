@@ -43,7 +43,7 @@ function createAuthoring(engine, library) {
     rect: 'color stroke weight radius noFill gradient mlTone mlPanel',
     ellipse: 'color stroke weight noFill gradient',
     path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
-    text: 'text color fs family align leading tracking bold italic underline runs wraps originalInk',
+    text: 'text color fs family align leading tracking bold italic underline runs wraps originalInk typeset',
     icon: 'key hue parts crop skew',
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     chart: 'chart',
@@ -57,6 +57,14 @@ function createAuthoring(engine, library) {
   const styleFields =
     'color stroke weight noFill radius gradient opacity blend blur shadow appearance hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
   const help = {
+    story: [
+      'action frames text merge separator full',
+      'Link independent text frames in the supplied frames order, including across artboards by ID. With no frames use the selection in stacking order. Actions link, add, order, unlink. Text is merged by default with a newline separator. Pass text to replace the story or merge false to retain only the first frame text. Unlink splits at frame boundaries, hides empty copies and keeps overflow in the last frame. Pass full true for full copies.',
+    ],
+    typeset: [
+      'action values format style start end clear bold italic underline script fit from index padding keepBox hideSource keep separate',
+      'Style a frame, range of letters, or curved text. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options.',
+    ],
     shape: [
       'action type values reset x y w h rot id layerName color stroke noFill width',
       'Add, change or convert a parametric path. Use browse_shapes for the named parameters.',
@@ -98,7 +106,7 @@ function createAuthoring(engine, library) {
       'Add native editable objects. Each needs kind and x,y,w,h. Use custom ids to refer to them later in this transaction.',
     ],
     text: [
-      'text x y w h fs color family align leading tracking bold italic underline layerName id',
+      'text x y w h fs color family align leading tracking bold italic underline layerName id typeset',
       'Add a label or multiline frame, using the top left corner.',
     ],
     icon: [
@@ -217,6 +225,12 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
+    typeset: {
+      action: 'set',
+      values: { font: 'inter', mode: 'wave', bend: 0.6 },
+      format: { fs: 32, align: 'middle' },
+    },
+    story: { action: 'link', frames: ['first', 'second'], merge: true },
     shape: {
       type: 'organic',
       values: { seed: 26, roughness: 24 },
@@ -328,6 +342,7 @@ function createAuthoring(engine, library) {
         ...(command === 'appearance' ? Appearance.guide() : {}),
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
+        ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
               route: {
@@ -752,6 +767,7 @@ function createAuthoring(engine, library) {
   }
   function richText(o, a, replace) {
     check(o.kind === 'text', 'Select text frames.')
+    if (o.typeset) return replace ? TypeLayout.replace(o, a) : TypeLayout.range(o, a)
     const flags = getFlags(o)
     if (replace) {
       const key = title(a.find, 4000),
@@ -807,7 +823,8 @@ function createAuthoring(engine, library) {
     const values = a.values ?? {}
     if (o.kind === 'text') {
       if ('text' in values && values.text !== o.text) {
-        delete o.runs
+        if (o.typeset) TypeLayout.changeText(o, values.text)
+        else delete o.runs
         delete o.wraps
       }
       if (['w', 'tracking', 'fs', 'family'].some((k) => k in values)) delete o.wraps
@@ -1036,6 +1053,7 @@ function createAuthoring(engine, library) {
       check(own(help, op), 'Unknown editor command.')
       only(a, help[op][0], 'command')
       safeOptions(a)
+      if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
       if (op === 'swatch') return FigureLinks.swatch(d, a, resolve(ids ?? selected))
       if (op === 'artboard') {
@@ -1127,6 +1145,7 @@ function createAuthoring(engine, library) {
         check(['update', 'convert'].includes(a.action), 'Choose a shape action.')
         return items.map((o) => Parametric.revise(o, a))
       }
+      if (op === 'typeset') return TypeLayout.apply(d, items, a, a.from ? key(a.from) : null)
       if (op === 'curve') return PathStudio.edit(d, items, a)
       if (op === 'appearance') {
         const source = a.action === 'shapeMask' ? key(a.from) : null
@@ -1325,8 +1344,10 @@ function createAuthoring(engine, library) {
           (['swatch'].includes(cmd.op) && ['update', 'delete', 'sample'].includes(cmd.options?.action))
             ? null
             : FigureLinks.capture(d)
+        const beforeText = TypeLayout.capture(d)
         const result = perform(cmd)
         if (links) FigureLinks.sync(links, d)
+        TypeLayout.refresh(d, beforeText)
         if (result) selected = result.map((o) => o.id)
         if (cmd.as != null) {
           check(validId(cmd.as) && !named.has(cmd.as), 'Name each selection once, without the @ prefix.')
@@ -1374,6 +1395,7 @@ function createAuthoring(engine, library) {
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
+      ...(o.typeset ? { textLayout: TypeLayout.measure(o), ...(o.flow ? { flow: o.flow } : {}) } : {}),
       ...(o.parametric ? { parametric: o.parametric } : {}),
       ...(o.appearance
         ? {
@@ -1412,6 +1434,7 @@ function createAuthoring(engine, library) {
     FigureLinks,
     PathStudio,
     Parametric,
+    TypeLayout,
     Routes,
   }
   return studio

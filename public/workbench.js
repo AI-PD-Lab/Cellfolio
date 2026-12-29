@@ -480,6 +480,9 @@ stage.oncontextmenu = (e) => {
           ? [['route', 'route', 'Line & connector…']]
           : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
+        ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…']]:[]),
+        ...(current().some(PathStudio.shape)?[['typePath','baseline','Place text on curve…']]:[]),
+        ...(current().some(o=>o.kind==='text')?[['typeFlow','link','Link text frames…']]:[]),
         ...(sel.length===1&&one().parametric ? [['editShape','shapes','Edit shape…']] : []),
         ['appearance', 'blend', 'Appearance…'],
         ...(current().every(PathStudio.shape) ? [['pathStudio','spline','Curve studio…']] : []),

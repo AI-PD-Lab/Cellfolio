@@ -279,6 +279,7 @@ async function createSlides(lib, project, pages, a, report) {
         o.controls ||
         o.crop ||
         o.textPath ||
+        o.typeset ||
         o.route ||
         o.skew ||
         (!isLine && !['rect', 'ellipse', 'text'].includes(o.kind))

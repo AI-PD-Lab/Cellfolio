@@ -134,6 +134,7 @@ const Artboards = (() => {
     const ids = new Set(all.map((o) => o.id))
     ok(ids.size === all.length, 'Each layer needs a unique ID across all artboards.')
     if (typeof FigureLinks !== 'undefined') FigureLinks.validate(raw, doc, all)
+    if (typeof TypeLayout !== 'undefined') TypeLayout.refresh(doc)
     const sources = new Set(all.filter((o) => o.imageLab).map((o) => o.id))
     for (const entry of [...(doc.sheets || []), ...all.map((o) => o.chart).filter(Boolean)])
       if (entry.imageResult && !sources.has(entry.imageResult.image)) delete entry.imageResult

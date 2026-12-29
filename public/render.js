@@ -133,6 +133,7 @@ function textPieces(o) {
   return o.runs?.length ? o.runs : [[0, o.text.length, baseFlags(o)]]
 }
 function drawTextBox(o) {
+  if(o.typeset)return TypeLayout.draw(o,'cf-type-'+ ++shapeSerial)
   const align = o.align || 'middle',
     x = align === 'start' ? 0 : align === 'end' ? o.w : o.w / 2
   const lines = [[]],

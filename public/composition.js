@@ -536,6 +536,13 @@ acts.expandDiagram = async () => {
 }
 // A replacement inherits the formatting of its first matched character.
 function replaceLabel(o, needle, value) {
+  if(o.typeset&&needle){
+    const count=o.text.split(needle).length-1
+    if(!count)return {o,count}
+    const result=structuredClone(o)
+    TypeLayout.replace(result,{find:needle,replace:value,caseSensitive:true})
+    return {o:result,count}
+  }
   const pieces = textPieces(o),
     styles = new Uint8Array(o.text.length)
   for (const [a, b, bits] of pieces) styles.fill(bits, a, b)

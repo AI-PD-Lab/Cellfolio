@@ -551,6 +551,11 @@ function createEngine(library) {
           if (number(o.leading, 1, 2.5)) a.leading = o.leading
           if (o.underline === true) a.underline = true
           const length = a.text.length
+          if(o.typeset!=null) a.typeset=TypeLayout.validate(o.typeset,length)
+          if(o.flow!=null){
+            requireValue(a.typeset?.mode==='frame'&&!o.symbol,'A text story needs independent text frames.')
+            a.flow=TypeLayout.flowData(o.flow,length)
+          }
           if (
             Array.isArray(o.wraps) &&
             o.wraps.length < length &&

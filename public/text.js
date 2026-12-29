@@ -47,6 +47,7 @@ function fillType(el, o) {
 // Use the browser's own font metrics, then share the breaks with the SVG exporter.
 let measureBox
 function reflowText(o, fit = false) {
+  if(o.typeset){delete o.wraps;return}
   if (!measureBox) {
     measureBox = document.createElement('div')
     measureBox.className = 'typeBody typeMeasure'
@@ -199,6 +200,7 @@ function endType(commit = true) {
   return true
 }
 function editText(original, x = doc.w / 2, y = doc.h / 2, fs = 28, frame) {
+  if(original?.typeset)return openTypeStudio(original)
   if (typeSession && !endType()) return
   const w = Math.min(doc.w, Math.max(46, frame?.w || Math.max(280, fs * 10)))
   const h = Math.max(fs * 1.25, frame?.h || 0)
