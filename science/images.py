@@ -66,6 +66,7 @@ def runtime():
     try:
         import lumen
         import lumen.core.ops  # noqa: F401
+        import pixel_ops  # noqa: F401
         from lumen.core.registry import REGISTRY
         from lumen.core.luts import LUT_NAMES
     except ImportError:
@@ -93,7 +94,9 @@ def runtime():
     commands = {}
     for key in sorted(REVIEWED):
         op = REGISTRY.ops.get(key)
-        if not op or not op.func.__module__.startswith("lumen.core.ops."):
+        if not op or not (
+            op.func.__module__.startswith("lumen.core.ops.") or op.func.__module__ == "pixel_ops"
+        ):
             continue
         if any(
             re.search(r"(^|_)(file|folder|path|url|script|expression|command|save|macro)($|_)", p.name)
@@ -127,6 +130,7 @@ def image_catalog():
                 )
             }
         )
+        commands[-1]["source"] = "Cellfolio" if op.func.__module__ == "pixel_ops" else "Lumen"
         if d["id"] in SEEDED:
             commands[-1]["seeded"] = True
     return clean(

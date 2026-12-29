@@ -214,6 +214,11 @@ process.shadows
 process.sharpen
 process.smooth
 process.subtract_background
+regions.bands
+regions.combine
+regions.overlap
+regions.stats
+regions.trace
 registration.align_channels
 registration.align_stack
 registration.align_time_3d

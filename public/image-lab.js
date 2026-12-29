@@ -393,6 +393,55 @@ async function openImageLab({ target = null, files = null } = {}) {
       })
       .join('')
   }
+  function visibleROI(r) {
+    return (
+      !r.position ||
+      (active().display.mode === 'composite' ? ['t', 'z'] : ['t', 'z', 'c']).every(
+        (k) => regionPlane(r)[k] == null || regionPlane(r)[k] === active().display[k],
+      )
+    )
+  }
+  function changeRegion(r) {
+    clearDrawing()
+    if (!r) return
+    if (r.type === 'mask' && !r.rle) {
+      marks()
+      throw Error('Use a smaller mask to move this region.')
+    }
+    const { outlines, ...geometry } = r
+    return adjust(
+      (s) => {
+        if (s.regionIndex != null) {
+          const index = s.regionIndex
+          s.rois = cleanRegions()
+          if (!s.rois[index]) throw Error('Select the saved area again.')
+          s.rois[index] = geometry
+        } else s.roi = geometry
+      },
+      trial ? 'adjust' : 'region',
+    )
+  }
+  function startMove(e, x, y) {
+    if (busy) return
+    const r = baseResult.region
+    const grip = RegionEdit.nearest(r, x, y, scale)
+    if (r?.points && (e.shiftKey || e.ctrlKey || e.metaKey)) {
+      const next = RegionEdit.vertex(r, x, y, scale, e.ctrlKey || e.metaKey)
+      if (next) return ui.event(changeRegion, next)
+      message('Shift-click an edge to add a point. ⌘/Ctrl-click a handle to remove it.')
+      return
+    }
+    if (!r || (grip == null && !RegionEdit.hit(r, x, y, scale))) {
+      const i = showRegions
+        ? (baseResult.regions || []).findLastIndex((o) => visibleROI(o) && RegionEdit.hit(o, x, y, scale))
+        : -1
+      if (i >= 0) return ui.event(ui.action, 'selectRegion:' + i)
+      return message('Choose a saved area in Regions or draw a selection.')
+    }
+    if (r.type === 'mask' && !r.rle) return message('Use a smaller mask to edit this region.', true)
+    viewport.setPointerCapture(e.pointerId)
+    stroke = { type: 'move', x, y, region: r, grip: grip ?? -1 }
+  }
   function marks() {
     if (!result || showOriginal) {
       overlay.innerHTML = ''
@@ -400,11 +449,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     }
     const regions = showRegions
       ? (result.regions || []).filter(
-          (r) =>
-            !r.position ||
-            (active().display.mode === 'composite' ? ['t', 'z'] : ['t', 'z', 'c']).every(
-              (k) => regionPlane(r)[k] == null || regionPlane(r)[k] === active().display[k],
-            ),
+          (r, i) => visibleROI(r) && !(stroke?.type === 'move' && recipe.regionIndex === i),
         )
       : []
     const roi = selection()
@@ -419,7 +464,8 @@ async function openImageLab({ target = null, files = null } = {}) {
         ? markShape(trialRoi, '#ffc946', brush * scale)
         : markShape(trialRoi, '#251637', 3.3) + markShape(trialRoi, '#ffde5d', 1.8)) +
       (points.length ? markShape({ type: 'point', points }, '#ffde5d', 1.5) : '') +
-      nameLabels(regions)
+      nameLabels(regions) +
+      (tool === 'move' ? RegionEdit.draw(roi, scale) : '')
     const desc = q('#ilSelection')
     if (desc)
       desc.textContent = points.length
@@ -430,6 +476,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     const tools = [
       ['inspect', 'scan-search', 'Inspect a pixel'],
       ['hand', 'hand', 'Pan'],
+      ['move', 'move', 'Edit region · A'],
       ['rect', 'square-dashed', 'Rectangle'],
       ['oval', 'circle-dashed', 'Ellipse'],
       ['polygon', 'pentagon', 'Polygon · double-click to finish'],
@@ -443,6 +490,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     const labels = {
       inspect: 'Inspect',
       hand: 'Pan',
+      move: 'Edit region',
       rect: 'Rectangle',
       oval: 'Ellipse',
       line: 'Line',
@@ -468,6 +516,9 @@ async function openImageLab({ target = null, files = null } = {}) {
       polygon: 'Click vertices · Double-click or Enter to finish',
       polyline: 'Click vertices · Double-click or Enter to finish',
       hand: 'Drag to pan',
+      move: selection()?.points
+        ? 'Drag vertices · Shift-click to add · ⌘/Ctrl-click to remove'
+        : 'Drag a region or handle · Arrow keys to nudge',
       inspect: 'Click for pixel values',
       paint: 'Paint a stroke',
       erase: 'Erase a stroke',
@@ -589,7 +640,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     view: ['adjust', 'color', 'type'],
     filter: ['filters', 'process', 'noise', 'math'],
     measure: ['analyze', 'morpho', 'mesh'],
-    regions: ['selection', 'overlay', 'edit'],
+    regions: ['selection', 'overlay', 'edit', 'regions'],
     mask: ['threshold', 'binary', 'segment', 'segment3d'],
     series: ['stacks', 'tracking', 'timelapse', 'registration'],
     geometry: ['image'],
@@ -611,6 +662,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     tracking: 'route',
     morpho: 'shapes',
     selection: 'scan',
+    regions: 'scan-line',
     edit: 'pen-tool',
     segment: 'scan-line',
     segment3d: 'box',
@@ -1081,7 +1133,14 @@ async function openImageLab({ target = null, files = null } = {}) {
         ? controls +
             '<div class="lab-row lab-wrap">' +
             b('op:analyze.measure', 'ruler', 'Measure', '', 'border') +
-            b('saveRegion', 'plus', 'Save region', '', 'lab-link') +
+            b('tool:move', 'move', 'Edit', 'Move or reshape · A', tool === 'move' ? 'is-on' : '') +
+            b(
+              'saveRegion',
+              'plus',
+              (editing >= 0 ? trial : recipe).regionIndex != null ? 'Save copy' : 'Save region',
+              '',
+              'lab-link',
+            ) +
             b('clear', 'x', 'Clear') +
             '</div>' +
             (!['point', 'line', 'polyline'].includes(r.type)
@@ -1114,9 +1173,9 @@ async function openImageLab({ target = null, files = null } = {}) {
             b(
               'selectRegion:' + i,
               'scan',
-              (r.group ? r.group + ' · ' : '') + (r.name || 'Region ' + (i + 1)),
-              describeRoi(r),
-              '',
+              i + 1 + ' · ' + (r.name || 'Region') + (r.group ? ' · G' + r.group : ''),
+              (r.name || 'Region') + ' · ' + describeRoi(r) + (r.group ? ' · Group ' + r.group : ''),
+              (editing >= 0 ? trial : recipe).regionIndex === i ? 'is-on' : '',
             ) +
             b('renameRegion:' + i, 'pencil', '', 'Edit region, group or color') +
             b('removeRegion:' + i, 'trash-2', '', 'Remove region') +
@@ -1126,7 +1185,11 @@ async function openImageLab({ target = null, files = null } = {}) {
       '</div>' +
       (rois.length
         ? '<div class="lab-row lab-wrap">' +
-          b('op:analyze.multi_measure', 'ruler', 'Measure all') +
+          b('op:regions.stats', 'ruler', 'Measure all') +
+          b('op:regions.trace', 'chart-spline', 'Trace') +
+          (rois.length > 1
+            ? b('op:regions.combine', 'combine', 'Combine') + b('op:regions.overlap', 'blend', 'Overlap')
+            : '') +
           b('clearRegions', 'list-x', 'Clear all') +
           '</div>'
         : help('No saved regions yet.')) +
@@ -1387,6 +1450,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     const reveal = [
       'analyze.plot_profile',
       'stacks.z_profile',
+      'regions.trace',
       'analyze.histogram',
       'analyze.stack_histogram',
     ].includes(op.id)
@@ -1403,6 +1467,9 @@ async function openImageLab({ target = null, files = null } = {}) {
             'tracking.track',
             'analyze.skeleton',
             'analyze.directionality',
+            'regions.stats',
+            'regions.bands',
+            'regions.overlap',
           ].includes(op.id)
         ? 'table'
         : 'image'
@@ -1438,6 +1505,8 @@ async function openImageLab({ target = null, files = null } = {}) {
         ? { ...clone(recipe.steps[at]), enabled: true }
         : { op: key, scope: 'stack', params: defaultArgs(op) }
     trial.params ||= {}
+    if (key === 'regions.trace' && at < 0)
+      trial.params.axis = stored().shape.t > 1 ? 'Time' : stored().shape.z > 1 ? 'Z slices' : 'Channels'
     if (key === 'image.canvas_size' && at < 0)
       Object.assign(trial.params, { width: stored().shape.x, height: stored().shape.y })
     if (key === 'threshold.set' && at < 0)
@@ -1807,11 +1876,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       marks()
       return
     }
-    if (where === 'roi')
-      return adjust((s) => {
-        delete s.regionIndex
-        s.roi = { ...baseResult.region, [key]: value }
-      })
+    if (where === 'roi' && baseResult.region) return changeRegion({ ...baseResult.region, [key]: value })
     if (where === 'cutout')
       return adjust((s) => {
         if (value) s.cutout = value
@@ -1892,6 +1957,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     if (trialApplied && JSON.stringify(active().shape) !== JSON.stringify(stored().shape))
       return message('Apply the geometry change before making another selection.')
     const [x, y] = imagePosition(e)
+    if (tool === 'move') return startMove(e, x, y)
     if (tool === 'inspect') {
       ui.event(
         probe,
@@ -1939,6 +2005,11 @@ async function openImageLab({ target = null, files = null } = {}) {
       return
     }
     const { x: x0, y: y0, type } = stroke
+    if (type === 'move') {
+      drawing = RegionEdit.drag(stroke, x, y, active().shape, e.shiftKey)
+      marks()
+      return
+    }
     if (e.shiftKey && ['oval', 'rect'].includes(type)) {
       const d = Math.min(Math.abs(x - x0), Math.abs(y - y0))
       x = x0 + Math.sign(x - x0) * d
@@ -1971,6 +2042,15 @@ async function openImageLab({ target = null, files = null } = {}) {
     stroke = null
     if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId)
     if (prev.type === 'hand') return
+    if (prev.type === 'move') {
+      if (drawing && JSON.stringify(drawing) !== JSON.stringify(prev.region))
+        ui.event(changeRegion, drawing)
+      else {
+        clearDrawing()
+        marks()
+      }
+      return
+    }
     if (['paint', 'erase'].includes(prev.type)) {
       clearDrawing()
       const op = {
@@ -2341,6 +2421,10 @@ async function openImageLab({ target = null, files = null } = {}) {
     }
     showOriginal = false
     tool = next
+    if (next === 'move' && !trial) {
+      side = 'region'
+      rightPanel()
+    }
     view = 'image'
     clearDrawing()
     views()
@@ -2372,6 +2456,18 @@ async function openImageLab({ target = null, files = null } = {}) {
       return
     }
     if (e.ctrlKey || e.metaKey) return
+    if (e.key.startsWith('Arrow') && tool === 'move' && baseResult.region && e.target === viewport) {
+      e.preventDefault()
+      const step = e.shiftKey ? 10 : 1
+      const dir = {
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+      }[e.key]
+      if (dir && !busy) ui.event(changeRegion, RegionEdit.shift(baseResult.region, ...dir, stored().shape))
+      return
+    }
     if (e.key === 'Enter' && points.length) {
       e.preventDefault()
       ui.event(finishPoints)
@@ -2387,6 +2483,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     if (e.key === '0') center()
     const direct = {
       v: 'inspect',
+      a: 'move',
       h: 'hand',
       r: 'rect',
       o: 'oval',

@@ -1643,3 +1643,17 @@
     opacity: 1;
   }
 }
+#ilViewport[data-tool='move'] {
+  cursor: move;
+}
+#lab .il-rois button:first-child span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#lab #ilToolBar {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+#lab #ilToolBar button {
+  flex-shrink: 0;
+}
