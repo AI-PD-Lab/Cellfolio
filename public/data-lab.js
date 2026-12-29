@@ -1973,10 +1973,20 @@ async function openDataLab({
       showOutside: () => settings.memberType !== 'lists',
       cutRows: () => settings.clusterAxis !== 'columns',
       cutCols: () => settings.clusterAxis !== 'rows',
+      sampleDesign: () => colIndices.length > 1,
+      withinCorr: () => settings.summaryT === 'paired',
+      marginLo: () => settings.marginScale === 'difference' && settings.marginType !== 'upper',
+      marginHi: () => settings.marginScale === 'difference' && settings.marginType !== 'lower',
+      ratioLo: () => settings.marginScale === 'ratio' && settings.marginType !== 'upper',
+      ratioHi: () => settings.marginScale === 'ratio' && settings.marginType !== 'lower',
+      ratioNull: () =>
+        key !== 'equivalence' || (settings.marginScale === 'ratio' && colIndices.length === 1),
       fractionTest: () => settings.fractionLabels !== 'none',
       rateTest: () => settings.fractionLabels !== 'none',
       scorePooled: () => ['barnard', 'both'].includes(settings.unconditional),
       adjust: () =>
+        settings.summaryFollow !== 'none' &&
+        settings.longFollow !== 'none' &&
         settings.fractionLabels !== 'none' &&
         (!m.controls.includes('pairSurvival') || settings.pairSurvival) &&
         settings.contrastSet !== 'none' &&
@@ -1984,7 +1994,10 @@ async function openDataLab({
       family: () => settings.contrastSet !== 'none',
       contrastFactor: () => settings.contrastSet !== 'none',
       compareAt: () => settings.contrastSet !== 'none',
-      reference: () => !m.controls.includes('anchorX') || settings.anchorX === 'custom',
+      reference: () =>
+        (key !== 'summary_t' || settings.summaryT === 'one') &&
+        (key !== 'equivalence' || (settings.marginScale === 'difference' && colIndices.length === 1)) &&
+        (!m.controls.includes('anchorX') || settings.anchorX === 'custom'),
       precision: () => settings.transform === 'round',
       factor: () => ['linear', 'power', 'reciprocalX'].includes(settings.transform),
       offset: () => ['linear', 'reciprocalX'].includes(settings.transform),

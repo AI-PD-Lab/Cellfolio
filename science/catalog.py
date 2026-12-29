@@ -10,6 +10,7 @@ import flows
 import spatial_views
 import preparation
 import counts
+import extended_tests
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -297,6 +298,7 @@ flows.register(CONTROLS, ALIASES, select, number, check, vector)
 spatial_views.register(CONTROLS, ALIASES, select, number, check, vector)
 preparation.register(CONTROLS, ALIASES, select, number, check, vector)
 counts.register(CONTROLS, ALIASES, select, number, check, vector)
+extended_tests.register(CONTROLS, ALIASES, select, number, check, vector)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
@@ -378,6 +380,7 @@ def sample(name):
         or spatial_views.sample(name, rng)
         or preparation.sample(name, rng)
         or counts.sample(name, rng)
+        or extended_tests.sample(name, rng)
     )
     if custom:
         h, rows = custom
