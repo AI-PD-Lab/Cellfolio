@@ -841,3 +841,28 @@ test(
     assert.deepEqual((await read(raw)).rows, table.rows)
   },
 )
+
+test(
+  'Power analyses accept settings alone and place both curves and the allocation without an example',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const { execute, read } = memory(sci)
+    const options = { planDesign: 'two', planRatio: 1, attrition: 20 }
+    const created = await execute('analyze_figure', {
+      method: 'plan_t',
+      options,
+      outputs: [{ kind: 'plot' }, { kind: 'plot', index: 1 }, { kind: 'table', index: 1 }],
+    })
+    const { doc } = await read(created.id)
+    assert.equal(doc.things.length, 3)
+    assert.equal(doc.sheets[0].origin, 'Design settings')
+    assert.deepEqual(doc.things[2].chart.table.rows, [
+      ['A', 64, 80],
+      ['B', 64, 80],
+    ])
+    assert.equal(doc.things[1].chart.link.options.attrition, 20)
+    await assert.rejects(execute('analyze_figure', { method: 'welch' }), /Choose a worksheet/)
+  },
+)

@@ -984,6 +984,86 @@ function plotAppearance(c) {
   )
 }
 
+// Planning tools describe a prospective design. A worksheet can stay open
+// while the power curves and the allocation are recomputed from settings.
+const DesignUI = (() => {
+  function units(k, s) {
+    if (k === 'plan_survival') return 'Events'
+    if (k === 'plan_anova') return 'N per group'
+    if (k === 'plan_cluster') return 'Clusters per arm'
+    if (k === 'plan_proportion' && s.planProportions === 'two') return 'N in A'
+    if (s.planDesign === 'paired' || s.precisionModel === 'correlation' || k === 'plan_correlation')
+      return 'Complete pairs'
+    if (s.planDesign === 'two') return k === 'plan_equivalence' ? 'N per group' : 'N in A'
+    if (s.precisionModel === 'difference') return 'N per group'
+    return 'Total N'
+  }
+  function label(k, s, name, base) {
+    if (name === 'availableN') return units(k, s)
+    if (name === 'attrition' && k === 'plan_cluster') return 'Lost clusters (%)'
+    if (name === 'planP0' && k === 'plan_precision') return 'Expected proportion'
+    if (name === 'planSD' && s.planDesign === 'paired') return 'SD of paired differences'
+    if (name === 'planChange' && s.planDesign === 'one') return 'Distance from null mean'
+    if (name === 'planChange' && s.planDesign === 'paired') return 'Absolute paired difference'
+    return base
+  }
+  function rules(s) {
+    const given = () => s.planGoal !== 'effect'
+    return {
+      availableN: () => (s.precisionGoal ? s.precisionGoal === 'width' : s.planGoal !== 'sample'),
+      targetPower: () => s.planGoal !== 'power',
+      planTests: () => s.planFamily !== 'single',
+      planRatio: () => s.planDesign === 'two' || s.planProportions === 'two',
+      planChange: given,
+      planAnovaEffect: given,
+      planRegressionEffect: given,
+      planChi: given,
+      planEquiv: given,
+      planHR: given,
+      planP1: given,
+      planPDirection: () => !given(),
+      precisionWidth: () => s.precisionGoal === 'sample',
+      planR: () => (s.precisionModel ? s.precisionModel === 'correlation' : given()),
+      planP0: () => !s.precisionModel || s.precisionModel === 'proportion',
+      planSD: () => !s.precisionModel || ['mean', 'difference'].includes(s.precisionModel),
+    }
+  }
+  function overview(k, s, r) {
+    const summary = r.tables[0]
+    if (!summary) return ''
+    const precision = k === 'plan_precision'
+    const effect = s.planGoal === 'effect'
+    const values = summary.rows[0]
+    const loss = +s.attrition > 0
+    const indices = precision ? [0, loss ? 2 : 1, 3, 4] : [0, loss ? 2 : 1, effect || loss ? 3 : 5, 4]
+    if (!loss && values[0] === values[1]) indices.splice(1, 1)
+    const form = (v, h) =>
+      ['Power', 'Per-test α'].includes(h)
+        ? Number((v * 100).toPrecision(4)) + '%'
+        : Number(v.toPrecision(5)).toLocaleString('en-US', { maximumSignificantDigits: 6 })
+    return indices
+      .map((i) => {
+        let text = summary.headers[i],
+          value = values[i]
+        if (i === 1) text = k === 'plan_cluster' ? 'Total clusters' : 'Total N'
+        if (i === 2) text = k === 'plan_cluster' ? 'Recruit clusters' : 'Allowing for loss'
+        if (text === 'Standardized difference') text = s.planDesign === 'paired' ? 'Cohen dz' : 'Cohen d'
+        const metric = Number.isFinite(value) ? form(value, text) : '–'
+        return (
+          '<div title="' +
+          esc(text + ' · ' + String(value)) +
+          '"><span>' +
+          esc(text) +
+          '</span><strong>' +
+          esc(metric) +
+          '</strong></div>'
+        )
+      })
+      .join('')
+  }
+  return { label, rules, overview }
+})()
+
 function methodThumb(key) {
   // Tiny drawings make the gallery scannable without calculation or a network request.
   const path = (d, c = '#5870c2', fill = 'none', w = 1.6) =>
@@ -993,6 +1073,15 @@ function methodThumb(key) {
     z = '#1d9985',
     r = '#e66d48',
     k = '#4f5970'
+  if (key.settingsOnly)
+    return (
+      '<svg class="mini" viewBox="0 0 40 27" aria-hidden="true">' +
+      path('M4 3V24H36', '#b6bed0') +
+      (key.id === 'plan_precision'
+        ? path('M5 4Q10 19 35 21', a) + dot(17, 16, r, 2.4)
+        : path('M5 22C20 22 15 5 35 4', a) + path('M4 8H23V24', z, 'none', 1) + dot(23, 8, r, 2.4)) +
+      '</svg>'
+    )
   const special = DisplayUI.thumbnail(key, { path, dot, a, r, z, k })
   if (special) return '<svg class="mini" viewBox="0 0 40 27" aria-hidden="true">' + special + '</svg>'
   const lines = path('M4 3V24H36', '#b6bed0')
@@ -1256,7 +1345,7 @@ async function openDataLab({
       '<input id="dlSearch" type="search" placeholder="Search all tools…" aria-label="Search graphs and analyses" aria-controls="dlMethods"></label><select id="dlCategory" data-bind="category" aria-label="Graph and analysis categories"></select></div><div class="lab-list lab-scroll" id="dlMethods"></div>',
     center:
       '<div class="dl-nav"><div id="dlViews"></div><div class="spacer"></div><div id="dlSource" class="lab-row"></div></div>' +
-      '<div id="dlSpace"><div id="dlChart" class="lab-card"><div class="lab-card-head" id="dlPlotBar"></div><div class="dl-visual" id="dlPreview"></div></div>' +
+      '<div id="dlSpace"><div id="dlChart" class="lab-card"><div class="lab-card-head" id="dlPlotBar"></div><div id="dlDesign" hidden aria-live="polite"></div><div class="dl-visual" id="dlPreview"></div></div>' +
       '<div id="dlResult" class="lab-card" hidden></div>' +
       '<div id="dlWorksheet" class="lab-card"><div class="lab-card-head" id="dlSheetBar"></div><div id="dlGridWrap"></div></div></div>',
     right: '<div class="lab-side-head" id="dlTabs"></div><div class="lab-scroll" id="dlInspector"></div>',
@@ -1449,7 +1538,7 @@ async function openDataLab({
     if (!ui.alive() || pending !== loadId || m !== lookup()) return
     const t = Worksheets.asSheet(cache.get(key), m.title, id(), {
       example: true,
-      origin: 'Synthetic example',
+      origin: m.settingsOnly ? 'Design settings' : 'Synthetic example',
     })
     if (custom) {
       settings = controlsFor()
@@ -1586,7 +1675,8 @@ async function openDataLab({
       'dot',
     ]
     style = Object.fromEntries(Object.entries(style).filter(([k]) => keep.includes(k)))
-    if (view === 'results' || view === 'data') view = 'split'
+    if (m.settingsOnly && !workflow) view = 'graph'
+    else if (view === 'results' || view === 'data') view = 'split'
     if (innerWidth < 890) ui.root.classList.remove('show-left')
     methods()
     if (!workflow && (!source() || scratch.has(currentId))) return example()
@@ -1968,6 +2058,7 @@ async function openDataLab({
     const controlsFromColumns = settings.normAcross === 'controls'
     const massUnit = (v) => ['mgL', 'ugml', 'ngml'].includes(v)
     const rules = {
+      ...DesignUI.rules(settings),
       normLow: () => !controlsFromColumns,
       normHigh: () => !controlsFromColumns,
       lowLevel: () => !controlsFromColumns && settings.normLow === 'given',
@@ -2163,7 +2254,7 @@ async function openDataLab({
               max: 99.999,
               unit: '%',
             })
-          return f('option.' + k, ctl.label, v, 'number', ctl)
+          return f('option.' + k, DesignUI.label(key, settings, k, ctl.label), v, 'number', ctl)
         }
         if (ctl.type === 'vector')
           return f('option.' + k, ctl.label, Array.isArray(v) ? v.join(', ') : v, 'text', {
@@ -2202,7 +2293,7 @@ async function openDataLab({
       '</h3>' +
       help(m.help) +
       '</div>' +
-      (key === 'function' ? '' : variables + columns) +
+      (key === 'function' || m.settingsOnly ? '' : variables + columns) +
       (fields ? section('Settings', fields, true, 'controls') : '') +
       '<div class="lab-pad"><div class="lab-row">' +
       b('run', 'play', 'Run again', '', 'border') +
@@ -2349,6 +2440,9 @@ async function openDataLab({
       if (style.secondAxis === 'series' && value.plot) AxisUI.assign(style, value.plot)
       inspectorSource = value
       const box = q('#dlPreview')
+      const metrics = q('#dlDesign')
+      metrics.hidden = frozen || !lookup()?.settingsOnly || !result || kind !== 'plot'
+      metrics.innerHTML = metrics.hidden ? '' : DesignUI.overview(key, settings, result)
       const audit = { collect: true }
       box.innerHTML = ScientificDrawing.svg(value, audit)
       lastAudit = audit
@@ -2369,11 +2463,13 @@ async function openDataLab({
       const linked = Artboards.items(doc).filter((o) => o.chart?.link?.sheet === currentId).length
       let info = frozen
         ? 'Saved result · Style only'
-        : result.rows +
-          ' rows · ' +
-          result.columns.length +
-          (result.columns.length === 1 ? ' column' : ' columns') +
-          (linked ? ' · ' + linked + ' linked object' + (linked === 1 ? '' : 's') : '')
+        : lookup()?.settingsOnly
+          ? 'Design settings · Worksheet values are ignored'
+          : result.rows +
+            ' rows · ' +
+            result.columns.length +
+            (result.columns.length === 1 ? ' column' : ' columns') +
+            (linked ? ' · ' + linked + ' linked object' + (linked === 1 ? '' : 's') : '')
       if (kind === 'table') {
         const t = value.table
         if (t.rows.length > (style.rowCount || 10) || t.headers.length > (style.colCount || 6))
@@ -2411,6 +2507,7 @@ async function openDataLab({
     value = null
     inspectorSource = null
     ui.message('Updating results…', false, true)
+    q('#dlDesign').hidden = true
     q('#dlPreview').classList.add('is-pending')
     function compute() {
       task = calculate(stamp).finally(() => {
@@ -2437,7 +2534,7 @@ async function openDataLab({
         }
       }
       const data = Worksheets.contents(t)
-      const independent = ['simulate', 'power', 'simulate_counts'].includes(key)
+      const independent = lookup()?.settingsOnly || ['simulate', 'power', 'simulate_counts'].includes(key)
       if (!data.rows.length && independent) data.rows = [data.headers.map(() => null)]
       if (!data.rows.length) throw Error('Enter observations below, paste a table or try the example.')
       const answer = await request(
@@ -2473,7 +2570,7 @@ async function openDataLab({
         '<div class="lab-placeholder">' +
         ico('table-properties') +
         '<h3>' +
-        (noData() ? 'Start with data' : 'Check the input') +
+        (lookup()?.settingsOnly ? 'Check the design' : noData() ? 'Start with data' : 'Check the input') +
         '</h3>' +
         help(error.message) +
         '<div class="lab-row lab-wrap">' +
@@ -3124,6 +3221,7 @@ async function openDataLab({
     if (!lookup()) throw Error('The saved analysis is unavailable in this version.')
     if (link && !source()) throw Error('The source sheet was not included with this result.')
     mode = area(lookup())
+    if (lookup().settingsOnly && view === 'split') view = 'graph'
     settings = { ...controlsFor(), ...settings }
     methods()
     q('#dlMethods .is-on')?.scrollIntoView({ block: 'nearest' })

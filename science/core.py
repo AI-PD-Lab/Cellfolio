@@ -195,6 +195,8 @@ class Analysis:
         self.seed = integer(self.options.get("seed", 42), "seed", 0, 2147483647)
         self.rng = np.random.default_rng(self.seed)
         table = body.get("table") or {}
+        if not table and meta.get("settingsOnly"):
+            table = {"headers": ["Design"], "rows": [[meta["title"]]]}
         require(isinstance(table, dict), "Provide a data table.")
         data = rows_to_table(table.get("headers"), table.get("rows"))
         all_cols = data["headers"]

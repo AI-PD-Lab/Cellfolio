@@ -88,7 +88,7 @@ class Science(unittest.TestCase):
         t = out["tables"]
         self.assertEqual(t[2]["rows"], [[4, 2, 2], [9, 4, 5], [12, 6, 6]])
         self.assertEqual(t[1]["rows"][0][5], 2)
-        self.assertIn("2 incomplete row", out["notes"][1])
+        self.assertIn("2 incomplete row(s) omitted as whole rows.", out["notes"])
         self.assertEqual([r[1] for r in run("welch", rows)["tables"][0]["rows"]], [4, 4])
         one = run("one_sample", [[1], [2], [3]], reference=1)["tables"][1]["rows"][0]
         close([one[0], one[4], one[5], one[6]], [1, np.sqrt(3), 2, 1 - np.sqrt(0.6)])

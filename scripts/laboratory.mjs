@@ -316,7 +316,7 @@ export const laboratoryTools = [
   ),
   def(
     'analyze_data',
-    'Run a named local analysis or graph. Returns result tables, editable plot data, warnings and method versions. Use science_catalog with the exact id for options and design.',
+    'Run a named local analysis or graph. Supply table unless the method has settingsOnly. Returns result tables, editable plot data, warnings and method versions. Use science_catalog with the exact id for options and design.',
     {
       method: { type: 'string' },
       table: worksheet,
@@ -326,7 +326,7 @@ export const laboratoryTools = [
       ),
       includePlots: { type: 'boolean', description: 'Include numeric plot specifications, default true.' },
     },
-    ['method', 'table'],
+    ['method'],
   ),
   def(
     'read_regions',

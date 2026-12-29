@@ -291,7 +291,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       ),
       make(
         'analyze_figure',
-        'Run an analysis or graph on an existing sheet, new table or synthetic example. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods.',
+        'Run an analysis or graph on an existing sheet, new table or synthetic example. For settingsOnly methods omit all three. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods.',
         {
           ...base,
           method: text('Analysis ID'),
@@ -752,17 +752,22 @@ export function studioService({ engine, science, save, read, manage, summary, ob
   }
   async function analysis(a) {
     const d = await root(a)
-    check(
-      Number(!!a.sheet) + Number(!!a.table) + Number(!!a.example) === 1,
-      'Choose a worksheet, new table or synthetic example.',
-    )
+    const sources = Number(!!a.sheet) + Number(!!a.table) + Number(!!a.example)
+    const design = sources
+      ? null
+      : (await science.run('catalog')).methods.find((m) => m.id === a.method && m.settingsOnly)
+    check(sources === 1 || design, 'Choose a worksheet, new table or synthetic example.')
     const input = a.sheet
       ? lookup(d, a.sheet)
       : newSheet(
           d,
           a.table || (await science.run('sample', { method: a.method })),
-          a.title || a.method,
-          a.example ? { example: true, origin: 'Synthetic example' } : {},
+          a.title || design?.title || a.method,
+          design
+            ? { origin: 'Design settings' }
+            : a.example
+              ? { example: true, origin: 'Synthetic example' }
+              : {},
         )
     const options = a.options || {}
     const result = await analyze({ method: a.method, table: W.contents(input), options })

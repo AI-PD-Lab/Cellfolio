@@ -64,6 +64,14 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     known.categories.reduce((n, c) => n + c.count, 0),
     known.available,
   )
+  const plan = await api.execute('science_catalog', { area: 'analysis', id: 'plan_t' })
+  assert.equal(plan.command.settingsOnly, true)
+  const power = await api.execute('analyze_data', {
+    method: 'plan_t',
+    options: { planDesign: 'paired', attrition: 15 },
+  })
+  assert.deepEqual(power.tables[0].rows[0].slice(0, 3), [34, 34, 40])
+  assert.equal(power.plots.length, 2)
   const math = await api.execute('science_catalog', { area: 'analysis', id: 'calculate' })
   assert.ok(math.functions.includes('rolling'))
   assert.match(math.guide, /col\(/)
