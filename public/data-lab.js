@@ -2241,7 +2241,10 @@ async function openDataLab({
       fractionTest: () => settings.fractionLabels !== 'none',
       rateTest: () => settings.fractionLabels !== 'none',
       scorePooled: () => ['barnard', 'both'].includes(settings.unconditional),
+      ratingWeights: () => settings.ratingScale === 'ordinal',
+      loaBands: () => settings.agreementBoot !== 0,
       adjust: () =>
+        (key !== 'roc' || colIndices.length > 2) &&
         settings.distancePairs !== false &&
         settings.summaryFollow !== 'none' &&
         settings.longFollow !== 'none' &&
@@ -2262,9 +2265,11 @@ async function openDataLab({
       span: () => settings.smoother === 'lowess',
       iterations: () => key !== 'goodness' || settings.gofSimulation,
       seed: () =>
-        key === 'goodness'
+        settings.rankPermute !== 0 &&
+        settings.agreementBoot !== 0 &&
+        (key === 'goodness'
           ? settings.gofSimulation
-          : !m.controls.includes('posthoc') || settings.posthoc === 'dunnett',
+          : !m.controls.includes('posthoc') || settings.posthoc === 'dunnett'),
       window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
       order: () => settings.operation === 'savgol',
       start: () => settings.reshape === 'prune',

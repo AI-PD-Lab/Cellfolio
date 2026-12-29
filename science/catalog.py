@@ -23,6 +23,7 @@ import temporal
 import probability
 import multivariate
 import lifetime
+import agreement
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -331,6 +332,7 @@ temporal.register(CONTROLS, ALIASES, select, number, check, vector)
 probability.register(CONTROLS, ALIASES, select, number, check, vector)
 multivariate.register(CONTROLS, ALIASES, select, number, check, vector)
 lifetime.register(CONTROLS, ALIASES, select, number, check, vector)
+agreement.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -426,6 +428,7 @@ def sample(name):
         or probability.sample(name, rng)
         or multivariate.sample(name, rng)
         or lifetime.sample(name, rng)
+        or agreement.sample(name, rng)
     )
     if custom:
         h, rows = custom
