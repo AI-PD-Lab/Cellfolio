@@ -2146,6 +2146,9 @@ async function openDataLab({
       baseline: () =>
         (!settings.peakBase || settings.peakBase === 'constant') &&
         (!settings.peakOffset || settings.peakOffset === 'fixed'),
+      lawAt: () => !['quantile', 'central'].includes(settings.lawTail),
+      lawTo: () => ['between', 'outside'].includes(settings.lawTail),
+      lawProbability: () => ['quantile', 'central'].includes(settings.lawTail),
       changePenalty: () => settings.changeCriterion === 'penalty',
       changeK: () => settings.changeCriterion === 'fixed',
       seasonOther: () => settings.seriesSeason === 'mstl',
@@ -2331,6 +2334,12 @@ async function openDataLab({
     const fields = m.controls
       .map((k) => {
         if (rules[k] && !rules[k]()) return ''
+        if (
+          m.lawControls &&
+          !['law', 'lawTail', 'lawAt', 'lawTo', 'lawProbability'].includes(k) &&
+          !m.lawControls[settings.law]?.includes(k)
+        )
+          return ''
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
         const vectors = CurveUI.control(m, inputOptions(), meta, k)

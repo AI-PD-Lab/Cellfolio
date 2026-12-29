@@ -62,6 +62,7 @@ def register(methods):
     assign("coherence lag_correlation", "X|Reference|Response")
     assign("autocorrelation seasonal arima holt_winters change_points sen_trend", "X|Signal")
     assign("arimax", "X|Response|Predictor+")
+    assign("fit_distribution compare_distributions test_distribution", "Measurement")
     assign("peak_find", "X|Signal")
     assign("peak_fit", "X|Signal", "peakSD", **{"true": "X|Signal|SD"})
     assign("rout_curve rout_equation", "X|Y")
