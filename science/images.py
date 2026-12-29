@@ -52,7 +52,7 @@ SAFE_FIELDS = {
     "name",
     "seed",
 }
-LOCAL = ("pixel_ops", "registration_ops", "pixel_formula", "volume_mesh", "fiji_ops")
+LOCAL = ("pixel_ops", "tracking_ops", "registration_ops", "pixel_formula", "volume_mesh", "fiji_ops")
 SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
 WORK = None
 
@@ -71,6 +71,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import tracking_ops  # noqa: F401
         import registration_ops  # noqa: F401
         import pixel_formula  # noqa: F401
         import volume_mesh  # noqa: F401
@@ -149,6 +150,10 @@ def image_catalog():
 
             commands[-1]["formulaGuide"] = pixel_formula.PRESETS
             commands[-1]["scope_param"] = d["id"] == "pixels.formula"
+        if d["id"] == "tracking.edit_model":
+            import tracking_ops
+
+            commands[-1]["editGuide"] = tracking_ops.MODEL_HELP
         if d["id"] in SEEDED:
             commands[-1]["seeded"] = True
     return clean(
@@ -389,8 +394,19 @@ def params_for(op, raw, session):
         elif p.type == "choice":
             require(isinstance(value, str) and (not p.choices or value in p.choices), "Check " + p.label + ".")
         elif p.type in ("string", "text", "color"):
+            limit = (
+                12 * 1024**2
+                if (op.id, p.name) == ("tracking.load_model", "xml")
+                else 512000
+                if (op.id, p.name) == ("tracking.edit_model", "changes")
+                else 120000
+                if p.type == "text"
+                else 2048
+            )
+            if (op.id, p.name) == ("tracking.edit_model", "changes") and isinstance(value, list):
+                value = json.dumps(value)
             require(
-                isinstance(value, str) and len(value) <= (120000 if p.type == "text" else 2048),
+                isinstance(value, str) and len(value) <= limit,
                 p.label + " needs a short text value.",
             )
             if p.type == "color":
@@ -571,6 +587,9 @@ def add_graph(output, response):
                 )
     if response.get("plot"):
         plot = response["plot"]
+        if isinstance(plot.get("trajectory"), dict):
+            output["plots"].append(plot["trajectory"])
+            return
         curves = plot.get("series", [])
         title = str(plot.get("title", "Profile"))[:120]
         x = plot.get("x", [])
@@ -720,6 +739,7 @@ def image_job(body):
             "orbit",
             "probe",
             "thumbnails",
+            "includeTracks",
             "returnPreview",
             "includeRegions",
         },
@@ -755,7 +775,12 @@ def image_job(body):
     )
     steps = recipe.get("steps", [])
     require(isinstance(steps, list) and len(steps) <= 80, "Use up to 80 steps per recipe.")
-    require(len(json.dumps(recipe)) <= 4_000_000, "Keep recipe controls under 4 MB.")
+    has_model = any(isinstance(s, dict) and s.get("op") == "tracking.load_model" for s in steps)
+    limit = 19 * 1024**2 if has_model else 4_000_000
+    require(
+        len(json.dumps(recipe, ensure_ascii=False, separators=(",", ":")).encode()) <= limit,
+        "Reduce the total recipe size or the number of embedded models.",
+    )
     if "layers" in recipe:
         require(
             isinstance(recipe["layers"], list) and len(recipe["layers"]) <= 48, "Use up to 48 image layers."
@@ -848,7 +873,10 @@ def image_job(body):
             y = integer(pos[1], "Y", 0, img.height - 1)
             samples.append([x, y, *img.data[img.display.t, img.display.z, :, y, x]])
         output["pixels"] = samples
-    import volume_view, volume_mesh, registration_ops
+    import volume_view, volume_mesh, registration_ops, tracking_ops
+
+    if bool_value(body.get("includeTracks", False), "Include trajectories"):
+        output["tracking"] = tracking_ops.model(session, img)
 
     kind = choice(
         body.get("export", "preview"),
@@ -866,6 +894,7 @@ def image_job(body):
             *sequence.KINDS,
             *volume_view.KINDS,
             *registration_ops.REGISTRATION,
+            *tracking_ops.EXPORTS,
         ],
         "export format",
     )
@@ -916,6 +945,12 @@ def image_job(body):
         output["notes"].append(
             "TSV contains the active plane. Raw data use little-endian samples ordered by channel, then slice and time."
         )
+    if kind in tracking_ops.EXPORTS:
+        output["file"] = tracking_ops.export(session, img, kind)
+        if kind == "trackmate":
+            output["notes"].append(
+                "TrackMate XML references image.tif. Save that image separately as an ImageJ TIFF beside the model, or select the matching image in Fiji."
+            )
     if kind in registration_ops.REGISTRATION:
         output["file"] = registration_ops.export(session, kind)
     if kind == "lut":

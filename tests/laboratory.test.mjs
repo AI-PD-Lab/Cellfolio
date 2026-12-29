@@ -157,6 +157,44 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     returnPreview: false,
   })
   assert.equal(invalidMapping.isError, true)
+  const modelGuide = await api.execute('science_catalog', { area: 'images', id: 'tracking.edit_model' })
+  const motion = await talk('process_image', {
+    sources: [{ sample: 'timelapse' }],
+    recipe: {
+      steps: [
+        {
+          op: 'tracking.edit_model',
+          params: { changes: modelGuide.command.editGuide.changes.slice(0, 5) },
+        },
+        { op: 'tracking.motion', params: { minimum: 2 } },
+      ],
+    },
+    includeTracks: true,
+    export: 'trackmate',
+    returnPreview: false,
+  })
+  assert.equal(motion.isError, undefined, motion.content[0].text.slice(0, 200))
+  const track = JSON.parse(motion.content[0].text)
+  assert.equal(track.tracking.tracks[0].name, 'Path A')
+  assert.equal(track.tracking.spots.length, 2)
+  assert.equal(track.tracking.spots[1].x, 19.5)
+  assert.equal(track.plots[0].series[0].points[0][0], 2)
+  const model = motion.content[1].resource
+  assert.equal(model.mimeType, 'application/xml')
+  const traced = await talk('process_image', {
+    sources: [{ sample: 'timelapse' }],
+    recipe: {
+      steps: [
+        { op: 'tracking.load_model', params: { xml: Buffer.from(model.blob, 'base64').toString('utf8') } },
+      ],
+    },
+    includeTracks: true,
+    returnPreview: false,
+    export: 'track_features',
+  })
+  assert.equal(traced.isError, undefined, traced.content[0].text.slice(0, 200))
+  assert.deepEqual(JSON.parse(traced.content[0].text).tracking.tracks[0].edges, [[43, 44]])
+  assert.equal(traced.content[1].resource.mimeType, 'application/zip')
   const palette = {
     name: 'Dawn',
     colors: ['#000000', '#ff4400', '#ffffff'],

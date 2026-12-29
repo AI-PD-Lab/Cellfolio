@@ -647,6 +647,8 @@ async function openImageLab({ target = null, files = null } = {}) {
     'type.32bit',
     'type.rgb',
     'tracking.track',
+    'tracking.edit_model',
+    'tracking.motion',
     'segment.label_filter',
     'registration.align_stack',
   ]
@@ -924,6 +926,9 @@ async function openImageLab({ target = null, files = null } = {}) {
             'Adjust color, retouch, combine images and edit masks',
             recipe.layers?.length ? 'is-on' : 'border',
           )
+        : '') +
+      (stored()?.shape.t > 1 && !showOriginal && !trial
+        ? b('tracks', 'route', 'Tracks', 'View and correct trajectories or mark spots by hand', 'border')
         : '') +
       (stored()?.shape.z > 1 && !showOriginal && !trial
         ? b(
@@ -1387,6 +1392,8 @@ async function openImageLab({ target = null, files = null } = {}) {
         '</div>'
       )
     function control(p) {
+      const trackControl = ImageTracks.controls(trial, p.name)
+      if (trackControl) return trackControl
       const k = 'arg.' + p.name
       const val = trial.params[p.name] ?? p.default
       let type = 'text',
@@ -1670,6 +1677,8 @@ async function openImageLab({ target = null, files = null } = {}) {
       'regions.trace',
       'analyze.histogram',
       'analyze.stack_histogram',
+      'tracking.motion',
+      'tracking.profiles',
     ].includes(op.id)
       ? 'plot'
       : [
@@ -2622,6 +2631,7 @@ async function openImageLab({ target = null, files = null } = {}) {
           ['matrix', 'Pixel values · current plane as TSV'],
           ...regionFormats(),
           ...ImageAlignment.exports(recipe),
+          ...ImageTracks.menu(recipe),
           ['recipe', 'Recipe · processing steps'],
           ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
         ],
@@ -2664,7 +2674,8 @@ async function openImageLab({ target = null, files = null } = {}) {
       file.value = ''
       if (!upload) return
       try {
-        if (upload.size > 4_100_000) throw Error('Choose a smaller recipe or set of regions.')
+        if (upload.size > (regions ? 4_100_000 : 20 * 1024 ** 2))
+          throw Error('Choose a smaller recipe or set of regions.')
         if (regions) {
           const data = /\.(zip|roi)$/i.test(upload.name)
             ? await request(
@@ -2902,9 +2913,9 @@ async function openImageLab({ target = null, files = null } = {}) {
               : 'Unlink · ' + linkedResults.length
         },
       )
-    if (action === 'markPairs' || action === 'arrangeTiles' || action === 'mappingText') {
-      if (!trial || busy)
-        throw Error('Choose a registration tool and wait for the inputs to finish loading.')
+    if (action === 'tracks' && !trial && !busy) choose('tracking.edit_model')
+    if (['markPairs', 'arrangeTiles', 'mappingText', 'tracks', 'trackXML'].includes(action)) {
+      if (!trial || busy) throw Error('Choose a tool and wait for the input images to finish loading.')
       const step = trial
       const update = (values, op = step.op) => {
         if (!ready() || trial !== step) return false
@@ -2920,10 +2931,26 @@ async function openImageLab({ target = null, files = null } = {}) {
         lastResponseKey = null
         result = baseResult
         showState()
-        message('Coordinates loaded. Preview the alignment before applying it.')
+        message(
+          op.startsWith('tracking.')
+            ? 'Tracking settings ready. Apply to update paths and measurements.'
+            : 'Coordinates loaded. Preview the alignment before applying it.',
+        )
         return true
       }
       if (action === 'mappingText') return ImageAlignment.textFile(step, update)
+      if (action === 'trackXML') return ImageTracks.openXML(update)
+      if (action === 'tracks') {
+        if (step.op !== 'tracking.edit_model')
+          throw Error('Apply or cancel the current tool before editing trajectories.')
+        const input = { ...(editing >= 0 ? inputOnly(step) : recipe), overlays: false }
+        return ImageTracks.edit(ui, {
+          image: stored(),
+          step,
+          run: (options) => runtimeImage(input, options),
+          update,
+        })
+      }
       const thumbnails = async (ids, maxSide) => {
         const input = editing >= 0 ? inputOnly(step) : recipe
         const data = await runtimeImage(input, {

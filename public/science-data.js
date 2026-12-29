@@ -88,18 +88,20 @@ const ScienceData = (() => {
   const fonts = ['Arial', 'Helvetica', 'Georgia', 'Times New Roman', 'Verdana', 'Courier New']
   const families = ['landscape', 'classic', 'wide', 'square', 'portrait', 'strip']
   const note = (v) => text(v, 450)
-  function plain(data, max = 20000) {
+  function plain(data, max = 20000, limits = {}) {
     let n = 0
-    function copy(v, depth) {
+    function copy(v, depth, bound = 120000) {
       valid(++n <= max && depth < 12, 'Settings are too large or deeply nested.')
       if (isObject(v)) {
         const names = Object.keys(v)
         valid(names.length <= 500 && names.every(key), 'Invalid setting name.')
-        return Object.fromEntries(names.map((k) => [k, copy(v[k], depth + 1)]))
+        return Object.fromEntries(
+          names.map((k) => [k, copy(v[k], depth + 1, Object.hasOwn(limits, k) ? limits[k] : undefined)]),
+        )
       }
       if (Array.isArray(v)) return v.map((c) => copy(c, depth + 1))
       valid(
-        v == null || typeof v === 'boolean' || numeric(v) || (typeof v === 'string' && v.length <= 120000),
+        v == null || typeof v === 'boolean' || numeric(v) || (typeof v === 'string' && v.length <= bound),
         'Invalid setting value.',
       )
       return v
@@ -245,7 +247,8 @@ const ScienceData = (() => {
     )
     let bytes = 0
     const sources = value.sources.map((src) => {
-      if (['stack', 'spots', 'rgb', 'timelapse', 'volume'].includes(src.sample)) return { sample: src.sample }
+      if (['stack', 'spots', 'rgb', 'timelapse', 'volume'].includes(src.sample))
+        return { sample: src.sample }
       if (src.canvas) {
         valid(
           isObject(src.canvas) && whole(src.canvas.width, 1, 16384) && whole(src.canvas.height, 1, 16384),
@@ -276,13 +279,14 @@ const ScienceData = (() => {
         level: src.level ?? 0,
       }
     })
-    const recipe = plain(value.recipe || {}, 300000)
+    const recipe = plain(value.recipe || {}, 300000, { xml: 12 * 1024 ** 2, changes: 512000 })
     valid(
       isObject(recipe) &&
         Array.isArray(recipe.steps || []) &&
         (recipe.steps || []).length <= 80 &&
         (recipe.steps || []).every((step) => isObject(step) && key(step.op)) &&
-        JSON.stringify(recipe).length <= 4000000,
+        JSON.stringify(recipe).length <=
+          (recipe.steps?.some((step) => step.op === 'tracking.load_model') ? 19 * 1024 ** 2 : 4000000),
       'Invalid Image Lab recipe.',
     )
     return { sources, recipe, ...(value.engine ? { engine: text(value.engine) } : {}) }
@@ -361,6 +365,8 @@ const ScienceData = (() => {
     if (value.invertY === true) out.invertY = true
     if (value.dual === true) out.dual = true
     if (value.equal === true) out.equal = true
+    if (Array.isArray(value.colors) && value.colors.length <= 384 && value.colors.every(color))
+      out.colors = value.colors.slice()
     if (value.legend === false) out.legend = false
     if (
       Array.isArray(value.domain) &&
@@ -1281,6 +1287,7 @@ const ScienceData = (() => {
     valid(isObject(c) && !!c.plot !== !!c.table, 'Choose one graph or table.')
     const d = c.plot ? { plot: plot(c.plot) } : { table: table(c.table) }
     const s = style(c.style)
+    if (d.plot?.colors && !s.tones && !s.palette) s.tones = d.plot.colors.map((color) => ({ color }))
     if (d.plot?.dual && s.secondAxis == null) s.secondAxis = 'series'
     const result = {
       type: 'scientific',

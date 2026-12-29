@@ -3228,3 +3228,175 @@
     height: clamp(210px, 35vh, 310px);
   }
 }
+
+/* Trajectory editor */
+#lab #ilOutputs:has([data-cmd='tracks']) {
+  max-width: 70%;
+  min-width: 0;
+}
+#lab #ilOutputs:has([data-cmd='tracks']) select {
+  min-width: 62px;
+}
+#lab .it-action {
+  margin: 14px 0;
+}
+#lab .it-action p {
+  margin-top: 7px;
+  line-height: 1.55;
+}
+#lab .lab-pop:has(.it-editor) {
+  width: min(1120px, 91vw);
+  max-height: calc(95vh - 45px);
+}
+#lab .it-editor {
+  --it-height: clamp(340px, 59vh, 660px);
+  font-variant-numeric: tabular-nums;
+}
+#lab .it-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  gap: 15px;
+}
+#lab .it-bar {
+  margin-bottom: 13px;
+}
+#lab .it-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  height: var(--it-height);
+}
+#lab .it-view {
+  position: relative;
+  min-height: 180px;
+  flex: 1;
+  background: #121729;
+  border-radius: 11px;
+  overflow: hidden;
+}
+#lab .it-view canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  touch-action: none;
+}
+#lab .it-view canvas:focus-visible {
+  outline: 3px solid #9777fd;
+  outline-offset: -3px;
+  border-radius: 11px;
+}
+#lab .it-callout {
+  position: absolute;
+  bottom: 15px;
+  left: 15px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: white;
+  background: #151c33e0;
+}
+#lab .it-play input {
+  flex: 1;
+}
+#lab .it-play span {
+  width: 86px;
+  text-align: right;
+  font-size: 12px;
+}
+#lab .it-play button {
+  flex: none;
+}
+#lab .it-guide {
+  line-height: 1.5;
+  min-height: 37px;
+}
+#lab .it-side {
+  display: flex;
+  gap: 9px;
+  flex-direction: column;
+  padding: 2px 6px 4px 2px;
+  max-height: var(--it-height);
+}
+#lab .it-side > * {
+  flex: none;
+}
+#lab .it-side h4 {
+  font-size: 13px;
+  letter-spacing: 0;
+  margin: 6px 0 0;
+}
+#lab .it-side h4:first-child,
+#lab .it-side .it-spots h4 {
+  margin-top: 0;
+}
+#lab .it-side .it-style input[type='color'] {
+  flex: none;
+  width: 36px;
+  height: 34px;
+  padding: 2px;
+}
+#lab .it-side .it-style input[type='text'] {
+  flex: 1;
+}
+#lab .it-side label.lab-row span {
+  flex: none;
+}
+#lab .it-side label.lab-row input {
+  min-width: 0;
+  flex: 1;
+}
+#lab .it-side .it-pos label {
+  flex: 1;
+}
+#lab .it-side .lab-check {
+  margin: 0;
+}
+#lab .it-side button {
+  font-size: 12px;
+}
+#lab .it-edges .lab-row {
+  justify-content: space-between;
+}
+#lab .it-edges button[data-unlink] {
+  font-size: 19px;
+  color: #777b93;
+}
+#lab .it-edges button[data-unlink]:hover {
+  background: #fff0eb;
+  color: #ad3924;
+}
+#lab .it-edges {
+  max-height: 100px;
+  overflow: auto;
+}
+#lab .it-side .lab-quiet {
+  margin: 0;
+  line-height: 1.45;
+}
+@media (max-width: 1210px) {
+  #lab #ilOutputs:has([data-cmd='tracks']) .il-example {
+    display: none;
+  }
+}
+@media (max-width: 1050px) {
+  #lab #ilOutputs:has([data-cmd='tracks']) button span {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  #lab .it-main {
+    grid-template-columns: minmax(0, 1fr) 170px;
+    gap: 10px;
+  }
+  #lab .it-bar button span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #lab #ilOutputs:has([data-cmd='tracks']) {
+    max-width: 100%;
+  }
+}
