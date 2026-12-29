@@ -43,7 +43,7 @@ function createAuthoring(engine, library) {
     rect: 'color stroke weight radius noFill gradient mlTone mlPanel',
     ellipse: 'color stroke weight noFill gradient',
     path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
-    text: 'text color fs family align leading tracking bold italic underline runs wraps originalInk typeset',
+    text: 'text color fs family align leading tracking glyphWidth slant bold italic underline runs wraps originalInk typeset',
     icon: 'key hue parts crop skew',
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     chart: 'chart',
@@ -55,7 +55,7 @@ function createAuthoring(engine, library) {
   const common =
     'x y w h rot opacity flip flipY locked hidden group layerName tag blend blur shadow appearance'
   const styleFields =
-    'color stroke weight noFill radius gradient opacity blend blur shadow appearance hue bold italic underline fs family align leading tracking dashed tip cap join dashes'
+    'color stroke weight noFill radius gradient opacity blend blur shadow appearance hue bold italic underline fs family align leading tracking glyphWidth slant dashed tip cap join dashes'
   const help = {
     story: [
       'action frames text merge separator full',
@@ -110,7 +110,7 @@ function createAuthoring(engine, library) {
       'Add native editable objects. Each needs kind and x,y,w,h. Use custom ids to refer to them later in this transaction.',
     ],
     text: [
-      'text x y w h fs color family align leading tracking bold italic underline layerName id typeset',
+      'text x y w h fs color family align leading tracking glyphWidth slant bold italic underline layerName id typeset',
       'Add a label or multiline frame, using the top left corner.',
     ],
     icon: [
@@ -211,6 +211,10 @@ function createAuthoring(engine, library) {
     brushPath: [
       'points unit spacing closed follow smooth offset key',
       'Reshape selected repeating brushes or change their spacing and motif.',
+    ],
+    releaseChart: [
+      'detail keepSource background grouped',
+      'Split a scientific graph or results table into editable Cellfolio shapes, curves and text. detail is auto, separate or compact. By default keepSource hides the live graph with its worksheet intact. Set background false to omit the graph page fill.',
     ],
     chartStyle: [
       'values clear preset replace keepBox from copySeries copyScales',
@@ -321,6 +325,7 @@ function createAuthoring(engine, library) {
     parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
     crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
     style: { values: { color: '#177869', stroke: '#153747', weight: 2 } },
+    releaseChart: { detail: 'compact', keepSource: true },
     chartStyle: { values: { palette: 'plum', ratio: 'wide', grid: 'major' } },
     module: { label: 'Encoder', subtitle: 'Four stages', tone: 2, style: { mode: 'solid' } },
     network: { widths: [3, 5, 3] },
@@ -498,7 +503,8 @@ function createAuthoring(engine, library) {
       const label = title(a.text, 4000),
         fs = n(a.fs ?? 24, 0.1, 5000),
         lines = label.split('\n')
-      const width = w ?? Math.max(...lines.map((s) => s.length)) * fs * 0.62
+      const width =
+        w ?? (Math.max(...lines.map((s) => s.length)) * fs * 0.62 * n(a.glyphWidth ?? 100, 1, 10000)) / 100
       const height = h ?? fs * (1.36 + (lines.length - 1) * (a.leading ?? 1.25))
       return [
         put(
@@ -833,7 +839,7 @@ function createAuthoring(engine, library) {
         else delete o.runs
         delete o.wraps
       }
-      if (['w', 'tracking', 'fs', 'family'].some((k) => k in values)) delete o.wraps
+      if (['w', 'tracking', 'glyphWidth', 'fs', 'family'].some((k) => k in values)) delete o.wraps
       if (o.runs && ['bold', 'italic', 'underline'].some((k) => k in values)) richText(o, values, false)
     }
     if (o.kind === 'path' && ('d' in values || 'matrix' in values)) {
@@ -859,6 +865,8 @@ function createAuthoring(engine, library) {
       fs: [0.01, 5000],
       leading: [1, 2.5],
       tracking: [-0.1, 0.5],
+      glyphWidth: [1, 10000],
+      slant: [-89, 89],
       hue: [0, 360],
       bend: [-1, 1],
     }
@@ -1165,6 +1173,7 @@ function createAuthoring(engine, library) {
       }
       if (op === 'typeset') return TypeLayout.apply(d, items, a, a.from ? key(a.from) : null)
       if (op === 'bioBrush') return BioBrush.apply(d, items, a)
+      if (op === 'releaseChart') return ChartLayers.apply(d, items, a)
       if (op === 'curve') return PathStudio.edit(d, items, a)
       if (op === 'appearance') {
         const source = a.action === 'shapeMask' ? key(a.from) : null
@@ -1464,6 +1473,7 @@ function createAuthoring(engine, library) {
     validId,
     safeOptions,
     ScienceData,
+    ChartLayers,
     ScientificDrawing,
     Worksheets,
     Artboards,

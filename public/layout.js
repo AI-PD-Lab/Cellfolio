@@ -586,6 +586,8 @@ function createEngine(library) {
           )
             a.runs = o.runs
           if (number(o.tracking, -0.1, 0.5)) a.tracking = o.tracking
+          if (number(o.glyphWidth, 1, 10000)) a.glyphWidth = o.glyphWidth
+          if (number(o.slant, -89, 89)) a.slant = o.slant
           a.fs = number(o.fs, 0.01, 5000) ? o.fs : 24
         } else if (number(o.weight, 0.1, 100)) a.weight = o.weight
       }

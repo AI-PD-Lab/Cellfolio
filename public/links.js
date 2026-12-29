@@ -33,7 +33,7 @@ const FigureLinks = (() => {
     paint: ['color', 'noFill', 'gradient', 'parts', 'hue', 'originalInk', 'mlTone'],
     stroke: ['stroke', 'weight', 'tip', 'dashed', 'dashes', 'cap', 'join'],
     wording: ['text', 'wraps', 'runs', 'bold', 'italic', 'underline'],
-    type: ['family', 'fs', 'align', 'tracking', 'leading', 'typeset'],
+    type: ['family', 'fs', 'align', 'tracking', 'leading', 'glyphWidth', 'slant', 'typeset'],
     geometry: [
       'key',
       'd',

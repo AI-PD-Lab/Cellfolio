@@ -524,3 +524,65 @@ acts.moduleBlock = () => {
     },
   )
 }
+
+acts.releaseChart = () => {
+  const source = one()
+  let counts
+  try {
+    counts = ChartLayers.preview(source)
+  } catch (e) {
+    return toast(e.message)
+  }
+  const free = 1500 - doc.things.length
+  const chartName = source.chart.title || source.layerName || 'Graph'
+  const note =
+    counts.compact > free
+      ? 'This artboard has room for ' + free + ' layers. Reduce the number of points or use a new artboard.'
+      : 'Compact mode combines consecutive marks of the same style into editable paths.'
+  modal(
+    'Release graph layers',
+    '<div class="graph-release"><div class="graph-release-thumb">' +
+      ScientificDrawing.svg(source.chart) +
+      '</div><strong>' +
+      esc(chartName) +
+      '</strong>' +
+      '<p>Turn this view into a snapshot with editable text and shapes. Released layers stay independent of future data changes.</p>' +
+      '<label>Detail<select id="graphDetail"><option value="auto">Automatic</option><option value="separate">Individual marks · ' +
+      counts.objects +
+      ' layers</option><option value="compact">Compact · ' +
+      counts.compact +
+      ' layers</option></select></label>' +
+      '<label><input id="graphKeep" type="checkbox" checked>Keep the linked graph as a hidden layer</label>' +
+      '<label><input id="graphGroup" type="checkbox">Group the released layers</label>' +
+      (!source.chart.style.transparent
+        ? '<label><input id="graphBg" type="checkbox" checked>Include the background</label>'
+        : '') +
+      '<p>' +
+      esc(note) +
+      '</p></div>',
+    'Release layers',
+    () => {
+      try {
+        const result = engine.author.edit(doc, [
+          {
+            op: 'releaseChart',
+            ids: [source.id],
+            options: {
+              detail: $('#graphDetail').value,
+              keepSource: $('#graphKeep').checked,
+              grouped: $('#graphGroup').checked,
+              background: !!$('#graphBg')?.checked,
+            },
+          },
+        ])
+        change(() => {
+          doc = result.doc
+          sel = result.selection
+        })
+        toast('Created ' + result.selection.length + ' editable layers.')
+      } catch (e) {
+        toast(e.message)
+      }
+    },
+  )
+}

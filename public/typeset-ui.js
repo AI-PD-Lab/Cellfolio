@@ -406,6 +406,10 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
         number('f.tracking', 'Spacing (em)', o.tracking ?? 0, -0.1, 0.5),
         amount('baseline', 'Raise (em)'),
       ) +
+      both(
+        number('f.glyphWidth', 'Width (%)', o.glyphWidth ?? 100, 1, 10000),
+        number('f.slant', 'Slant (°)', o.slant ?? 0, -89, 89),
+      ) +
       choice('case', 'Capitalization') +
       both(bool('kern', 'Kerning'), bool('strike', 'Strike')) +
       help(
@@ -683,10 +687,16 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
             underline = false,
             leading = 1.25,
             tracking = 0,
+            glyphWidth = 100,
+            slant = 0,
             align = 'middle',
           } = o
           styles = [
-            [name, { color, fs, bold, italic, underline, leading, tracking, align }, values],
+            [
+              name,
+              { color, fs, bold, italic, underline, leading, tracking, glyphWidth, slant, align },
+              values,
+            ],
             ...styles.filter((v) => v[0] !== name),
           ].slice(0, 40)
           saved()

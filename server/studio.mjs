@@ -1114,6 +1114,13 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         style: c.style,
         canvas: { x: layer.x, y: layer.y, w: layer.w, h: layer.h },
         intrinsic: { width, height },
+        layers: (() => {
+          try {
+            return editor.ChartLayers.preview(layer)
+          } catch (e) {
+            return { warning: e.message }
+          }
+        })(),
         link: c.link || null,
         ...(source ? { source: meta(source), current: source.revision === c.link.revision } : {}),
         change:

@@ -2093,3 +2093,48 @@
     max-width: 170px;
   }
 }
+
+.graph-release {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0;
+}
+.graph-release-thumb {
+  aspect-ratio: 2.55;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  border: 1px solid #e4e6f0;
+  border-radius: 10px;
+  overflow: hidden;
+  padding: 7px;
+}
+.graph-release-thumb svg {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+#dialog .graph-release label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  font-weight: 500;
+  line-height: 1.35;
+  margin: 0;
+}
+#dialog .graph-release input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  margin: 0;
+}
+.graph-release p {
+  line-height: 1.5;
+  margin: 0;
+  color: #62697d;
+}
+.graph-release strong {
+  overflow-wrap: anywhere;
+}

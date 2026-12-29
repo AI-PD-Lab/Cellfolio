@@ -16,7 +16,7 @@ function textStyle(el, o) {
     color: o.color,
     lineHeight: String(o.leading || 1.25),
     textAlign: { start: 'left', middle: 'center', end: 'right' }[o.align] || 'center',
-    width: Math.max(o.w, 1) + 'px',
+    width: Math.max((o.w * 100) / (o.glyphWidth || 100), 0.01) + 'px',
     fontWeight: o.bold ? '700' : '400',
     fontStyle: o.italic ? 'italic' : 'normal',
     textDecoration: o.underline ? 'underline' : 'none',
@@ -47,7 +47,10 @@ function fillType(el, o) {
 // Use the browser's own font metrics, then share the breaks with the SVG exporter.
 let measureBox
 function reflowText(o, fit = false) {
-  if(o.typeset){delete o.wraps;return}
+  if (o.typeset) {
+    delete o.wraps
+    return
+  }
   if (!measureBox) {
     measureBox = document.createElement('div')
     measureBox.className = 'typeBody typeMeasure'
@@ -109,6 +112,9 @@ function positionEditor() {
   const original = page.querySelector('[data-id="' + o.id + '"]')
   if (original) original.style.visibility = 'hidden'
   textStyle(body, o)
+  const stretch = (o.glyphWidth || 100) / 100
+  body.style.marginLeft = (o.w - o.w / stretch) / 2 + 'px'
+  body.style.transform = 'skewX(' + -(o.slant || 0) + 'deg) scaleX(' + stretch + ')'
   box.style.width = o.w + 'px'
   box.style.minHeight = o.h + 'px'
   const h = Math.max(o.h, body.offsetHeight)
@@ -200,7 +206,7 @@ function endType(commit = true) {
   return true
 }
 function editText(original, x = doc.w / 2, y = doc.h / 2, fs = 28, frame) {
-  if(original?.typeset)return openTypeStudio(original)
+  if (original?.typeset) return openTypeStudio(original)
   if (typeSession && !endType()) return
   const w = Math.min(doc.w, Math.max(46, frame?.w || Math.max(280, fs * 10)))
   const h = Math.max(fs * 1.25, frame?.h || 0)

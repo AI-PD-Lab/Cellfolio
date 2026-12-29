@@ -1001,7 +1001,13 @@ function svgThing(o, edit) {
     const [cw, ch] = o.chart.type === 'scientific' ? ScienceData.sizes(o.chart) : [640, 400]
     b = group('scale(' + w / cw + ' ' + h / ch + ')', chartDrawing(o.chart))
   }
-  if (o.kind === 'text') b = drawTextBox(o)
+  if (o.kind === 'text') {
+    if (!o.typeset && (o.glyphWidth || o.slant)) {
+      const fx = (o.glyphWidth || 100) / 100
+      const shear = -Math.tan((o.slant || 0) * Math.PI / 180)
+      b = group('matrix(' + [fx,0,shear,1,-shear*h/2,0].join(' ') + ')',drawTextBox({...o,w:w/fx}))
+    } else b = drawTextBox(o)
+  }
   const rampID = o.gradient ? 'cf-gradient-' + ++shapeSerial : ''
   const appearance =
     ' fill="' +

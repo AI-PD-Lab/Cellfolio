@@ -280,6 +280,8 @@ async function createSlides(lib, project, pages, a, report) {
         o.crop ||
         o.textPath ||
         o.typeset ||
+        (o.glyphWidth && o.glyphWidth !== 100) ||
+        o.slant ||
         o.route ||
         o.skew ||
         (!isLine && !['rect', 'ellipse', 'text'].includes(o.kind))

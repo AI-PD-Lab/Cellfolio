@@ -70,7 +70,7 @@ const TypeLayout = (() => {
     upright: false,
   }
   const keys = [...Object.keys(choices), ...Object.keys(sizes), ...colors, ...toggles, 'points', 'marks']
-  const baseKeys = 'text fs color leading tracking w h rot align bold italic underline x y'
+  const baseKeys = 'text fs color leading tracking glyphWidth slant w h rot align bold italic underline x y'
   const check = (v, m = 'Check the text settings.') => {
     if (!v) throw Error(m)
   }
@@ -330,13 +330,14 @@ const TypeLayout = (() => {
         }
         const glyph = faceData.body[c]
         const scale = fs / faceData.units
+        const widthFactor = (o.glyphWidth || 100) / 100
         const space = c === ' '
         const kern =
           t.kern && prev?.font === font && prev.bold === !!(g & 1) && prev.fs === fs
-            ? (faceData.kern[prev.c + c] || 0) * scale
+            ? (faceData.kern[prev.c + c] || 0) * scale * widthFactor
             : 0
-        const width = (glyph?.[0] ?? faceData.units * 0.64) * scale * (tab ? 4 : 1)
-        const extra = (m.tracking ?? o.tracking ?? 0) * fs
+        const width = (glyph?.[0] ?? faceData.units * 0.64) * scale * widthFactor * (tab ? 4 : 1)
+        const extra = (m.tracking ?? o.tracking ?? 0) * fs * widthFactor
         const u = {
           c,
           position: i,
@@ -656,6 +657,9 @@ const TypeLayout = (() => {
   function draw(o, id) {
     const t = validate(o.typeset || {}, o.text.length),
       result = layout(o)
+    const stretch = (o.glyphWidth || 100) / 100
+    const dimension =
+      (o.slant ? ' skewX(' + -o.slant + ')' : '') + (stretch !== 1 ? ' scale(' + stretch + ' 1)' : '')
     const defs = [],
       back = [],
       body = [],
@@ -704,6 +708,7 @@ const TypeLayout = (() => {
         body.push(
           '<text transform="' +
             transform +
+            dimension +
             '" font-size="' +
             g.fs +
             '" fill="' +
@@ -736,6 +741,7 @@ const TypeLayout = (() => {
           g.color +
           '" transform="' +
           transform +
+          dimension +
           (g.italic ? ' skewX(-11)' : '') +
           ' scale(' +
           g.scale +
@@ -800,9 +806,10 @@ const TypeLayout = (() => {
       const radians = g.angle || 0,
         s = Math.sin(radians),
         c = Math.cos(radians)
-      const shear = g.italic ? Math.tan(toRad(11)) : 0
+      const stretch = (o.glyphWidth || 100) / 100
+      const shear = (g.italic ? stretch * Math.tan(toRad(11)) : 0) + Math.tan(toRad(o.slant || 0))
       const d = g.d.replace(/(-?\d+)(?:\s+|(?=-))(-?\d+)/g, (_, x, y) => {
-        const u = (Number(x) + Number(y) * shear) * g.scale,
+        const u = (Number(x) * stretch + Number(y) * shear) * g.scale,
           v = -Number(y) * g.scale
         return ' ' + f(g.x + c * u - s * v) + ' ' + f(g.y + s * u + c * v) + ' '
       })
@@ -865,6 +872,8 @@ const TypeLayout = (() => {
     if (color != null) o.color = ink(color)
     if (leading != null) o.leading = num(leading, 1, 2.5)
     if (tracking != null) o.tracking = num(tracking, -0.1, 0.5)
+    if (main.glyphWidth != null) o.glyphWidth = num(main.glyphWidth, 1, 10000)
+    if (main.slant != null) o.slant = num(main.slant, -89, 89)
     if (align != null) o.align = one(align, ['start', 'middle', 'end'])
     if (x != null) o.x = num(x, -50000, 50000)
     if (y != null) o.y = num(y, -50000, 50000)
@@ -1132,7 +1141,7 @@ const TypeLayout = (() => {
       style: markKeys,
       markRanges,
       units:
-        'Local pixels. Tracking and baseline use em units. Rotation in degrees. Baseline start/end are fractions. Range offsets are UTF-16, end exclusive.',
+        'Local pixels. Tracking and baseline use em units. Rotation and rightward slant in degrees. glyphWidth is horizontal scale as a percentage (100 is normal). Baseline start/end are fractions. Range offsets are UTF-16, end exclusive.',
       notes: [
         'Add typeset to a new text command, or pass values on a typeset command. Null clears an optional color.',
         'The attach action samples a path, line, rectangle or ellipse in from. index selects a subpath. keepBox fits the curve into the text frame instead of moving the frame.',

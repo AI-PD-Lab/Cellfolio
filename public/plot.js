@@ -146,7 +146,7 @@ const ScientificDrawing = (() => {
     }
     return n ? label.slice(0, n).trimEnd() + '…' : '…'
   }
-  function context(c) {
+  function context(c, trace) {
     const s = c.style || {},
       [W, H] = ScienceData.sizes(c)
     const dark = s.theme === 'dark',
@@ -171,6 +171,10 @@ const ScientificDrawing = (() => {
         '" stroke="none" stroke-linecap="round" stroke-linejoin="round">',
     ]
     const add = (v) => out.push(v)
+    let clipBox = null
+    const clipTrace = (box) => {
+      clipBox = box
+    }
     function rect(x, y, w, h, fill, stroke = 'none', sw = 0, r = 0) {
       if (w < 0) {
         x += w
@@ -180,6 +184,7 @@ const ScientificDrawing = (() => {
         y += h
         h = -h
       }
+      trace?.({ kind: 'rect', x, y, w, h, fill, stroke, sw, r: Math.min(w / 2, h / 2, r), clip: clipBox })
       add(
         '<rect x="' +
           fmt(x) +
@@ -202,6 +207,7 @@ const ScientificDrawing = (() => {
     }
     function path(d, stroke, sw = 1, fill = 'none', pattern = 'solid') {
       if (!d) return
+      trace?.({ kind: 'path', d, stroke, sw, fill, pattern, clip: clipBox })
       const dash =
         pattern === 'dash' ? ' stroke-dasharray="6 5"' : pattern === 'dot' ? ' stroke-dasharray="1 4"' : ''
       add(
@@ -224,6 +230,20 @@ const ScientificDrawing = (() => {
     const label = (x, y, value, size = fs, align = 'middle', fill = ink, bold = false, max, rotate = 0) => {
       if (value == null || value === '') return
       const valueText = shorten(value, size, max)
+      trace?.({
+        kind: 'text',
+        x,
+        y,
+        text: valueText,
+        full: String(value),
+        size,
+        align,
+        fill,
+        bold,
+        rotate,
+        width: estimate(valueText, size),
+        clip: clipBox,
+      })
       add(
         '<text x="' +
           fmt(x) +
@@ -249,7 +269,18 @@ const ScientificDrawing = (() => {
       const fill = hollow ? bg : color,
         sw = hollow ? Math.min(r * 0.5, 1.8) : 0.5
       if (symbol === 'square') rect(x - r * 0.9, y - r * 0.9, r * 1.8, r * 1.8, fill, color, sw)
-      else if (symbol === 'circle')
+      else if (symbol === 'circle') {
+        trace?.({
+          kind: 'ellipse',
+          x: x - r,
+          y: y - r,
+          w: 2 * r,
+          h: 2 * r,
+          stroke: color,
+          sw,
+          fill,
+          clip: clipBox,
+        })
         add(
           '<circle cx="' +
             fmt(x) +
@@ -265,7 +296,7 @@ const ScientificDrawing = (() => {
             sw +
             '"/>',
         )
-      else if (symbol === 'plus' || symbol === 'cross') {
+      } else if (symbol === 'plus' || symbol === 'cross') {
         if (symbol === 'plus') {
           line(x - r, y, x + r, y, color, 1.7)
           line(x, y - r, x, y + r, color, 1.7)
@@ -356,6 +387,7 @@ const ScientificDrawing = (() => {
       marker,
       xy,
       out,
+      clipTrace,
     }
   }
   function table(c, g) {
@@ -1010,6 +1042,7 @@ const ScientificDrawing = (() => {
     if (['both'].includes(grid) || ((grid === 'major' || grid === 'dotted') && !horizontal)) {
       for (const tick of vAxis.ticks) line(L, Vpos(tick), R, Vpos(tick), hair, 1, gridDash)
     }
+    g.clipTrace([L - 0.25, T - 0.25, w + 0.5, h + 0.5])
     const clip = 'cfplot' + ++serial
     add(
       '<defs><clipPath id="' +
@@ -1396,6 +1429,7 @@ const ScientificDrawing = (() => {
     }
     later.forEach((f) => f())
     add('</g>')
+    g.clipTrace(null)
     above.forEach((f) => f())
     const hNudge = angle ? Math.min(16, fs) : 0
     if (s.frame === 'box') rect(L, T, w, h, 'none', s.lineColor || ink, pen)
@@ -1528,8 +1562,8 @@ const ScientificDrawing = (() => {
     }
     chartLeg.draw()
   }
-  function render(c) {
-    const g = context(c)
+  function render(c, trace) {
+    const g = context(c, typeof trace === 'function' ? trace : null)
     if (c.table) table(c, g)
     else if (typeof SpecialPlots !== 'undefined' && SpecialPlots.kind(c.plot.series[0].shape))
       SpecialPlots.draw(c, g, { legend, axis, format, mix, estimate, shade, pathLine, clamp, fmt, xml })
