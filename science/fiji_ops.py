@@ -17,7 +17,7 @@ SCOPE = ContextVar("cf_fiji_scope", default="stack")
 
 
 def scoped(session, key, params, scope, roi):
-    """Image operations batch the selected planes in a single adapter call."""
+    """Image operations batch the selected planes in a single component call."""
     token = SCOPE.set(scope)
     try:
         return session.run_op(key, params, scope=scope, roi=roi, record=False)
@@ -26,12 +26,14 @@ def scoped(session, key, params, scope, roi):
 
 
 def describe(key):
-    adapter, volume = ADAPTERS[key]
+    component, volume = ADAPTERS[key]
     return dict(
-        source="Fiji",
-        component=ij.ADAPTERS[adapter][0],
+        source="Cellfolio",
+        family="ImageJ",
+        builtIn=True,
+        component=component,
         scope_param=not volume,
-        unavailable=ij.availability(adapter),
+        unavailable="",
     )
 
 
@@ -51,20 +53,7 @@ def matrix(v):
         and all(len(r) == len(rows[0]) for r in rows),
         "Use a rectangular kernel with odd width and height, up to 31 × 31. Put each row on a separate line.",
     )
-    return [len(rows[0]), len(rows), *(x for r in rows for x in r)]
-
-
-def encode(schema, values):
-    params = []
-    for p in schema:
-        v = values[p.name]
-        if p.type == "choice":
-            params.append(p.choices.index(v))
-        elif p.type == "text":
-            params.extend(matrix(v))
-        else:
-            params.append(v)
-    return params
+    return np.asarray(rows, dtype=np.float32)
 
 
 def measurement_table(name, records, positions, img):
@@ -81,7 +70,7 @@ def measurement_table(name, records, positions, img):
     return dict(name=name, columns=["Frame", "Slice", "Channel", "Index", "Length unit", *cols], rows=rows)
 
 
-def prepare(key, volume, ctx, values, params):
+def prepare(key, volume, ctx, params):
     img = ctx.img
     h, w = img.height, img.width
     ctx.scope = SCOPE.get()
@@ -97,18 +86,18 @@ def prepare(key, volume, ctx, values, params):
         coords = ctx.planes()
     require(
         len(coords) * w * h <= 24000000 and z * w * h <= 16000000,
-        "Choose fewer planes or smaller images. Fiji accepts up to 16 million samples per volume and 24 million per step.",
+        "Choose fewer planes or smaller images. Use up to 16 million samples per volume and 24 million per step.",
     )
     require(len(coords) // z <= 25000, "Use at most 25,000 planes per step.")
     if key in ("rank3d", "gaussian3d", "projection"):
         require(z >= 2, "Use a stack with at least two Z slices.")
     if key == "rank3d":
-        work = w * h * len(coords) * np.prod([2 * r + 1 for r in params[1:]])
+        work = w * h * len(coords) * np.prod([2 * r + 1 for r in [params["radius_" + i] for i in "xyz"]])
         require(work <= 1_200_000_000, "Reduce the 3D radius or use a smaller stack.")
-    if key in ("hessian", "structure") and params[2] > 1:
+    if key in ("hessian", "structure") and params["eigenvalue"].startswith("Third"):
         require(z >= 3, "The third eigenvalue requires a volume with at least three slices.")
     if key == "derivative":
-        require(not values["order_z"] or z >= 2, "Use Z order 0 on a single plane.")
+        require(not params["order_z"] or z >= 2, "Use Z order 0 on a single plane.")
     if key in ("clahe", "local"):
         require(
             img.data.dtype == np.uint8 or key != "local",
@@ -118,10 +107,13 @@ def prepare(key, volume, ctx, values, params):
     if key == "equalize":
         require(img.data.dtype != np.float32, "Histogram equalization requires 8- or 16-bit values.")
     if key == "particles":
-        require(params[0] <= params[1] and params[2] <= params[3], "Check the area and circularity limits.")
+        require(
+            params["minimum"] <= params["maximum"] and params["min_circularity"] <= params["max_circularity"],
+            "Check the area and circularity limits.",
+        )
     if key == "kernel":
         require(
-            params[1] * params[2] * w * h * len(coords) <= 2500000000,
+            params["kernel"].size * w * h * len(coords) <= 2500000000,
             "Choose a smaller kernel or crop the image first.",
         )
     if key in ("edm", "ultimate", "skeleton", "outline", "morphology", "watershed", "particles"):
@@ -133,46 +125,45 @@ def prepare(key, volume, ctx, values, params):
                 "Use a binary image with foreground values 1 or 255. Apply a threshold first.",
             )
             planes[i] = (plane != 0).astype(np.uint8) * 255
-            if key in ("edm", "ultimate") and not params[0]:
+            if key in ("edm", "ultimate") and not params["edges"]:
                 require(
                     not np.all(planes[i]), "Include background pixels or treat the image edges as background."
                 )
     else:
         planes = np.stack([img.data[k] for k in coords])
         if img.data.dtype == np.float32:
-            require(np.isfinite(planes).all(), "Resolve nonfinite pixels before processing with Fiji.")
+            require(np.isfinite(planes).all(), "Resolve nonfinite pixels before processing.")
     return planes, coords, z
 
 
-def process(ctx, key, name, params, schema, result, volume, adapter):
-    issue = ij.availability(adapter)
-    require(not issue, issue)
+def process(ctx, key, name, params, result, volume):
     img = ctx.img
-    cfg = encode(schema, params)
-    planes, coords, z = prepare(key, volume, ctx, params, cfg)
+    if key == "kernel":
+        params = dict(params, kernel=matrix(params["kernel"]))
+    planes, coords, z = prepare(key, volume, ctx, params)
     cal = img.calibration
     sizes = (cal.pixel_width, cal.pixel_height, cal.pixel_depth) if cal.scaled else (1, 1, 1)
-    if adapter == "CellfolioFeatures" and cfg[1]:
+    if params.get("physical"):
         require(cal.scaled, "Set the pixel calibration first, or choose pixel units for feature size.")
     use_mask = ctx.mask
     if ctx.roi:
         require(use_mask is not None, "Use an area selection, or clear the line or point selection first.")
-    version, data, records = ij.run(
-        adapter, key, planes, z, cfg, sizes, use_mask if result == "table" else None
-    )
+    data, records = ij.run(key, planes, z, params, sizes, use_mask if result == "table" else None)
     if key == "auto_threshold" and use_mask is not None:
         for i, _, entries in records:
             entries = np.array(entries)
             entries[0, -1] = np.count_nonzero(data[i][use_mask])
             records[i] = (i, records[i][1], entries)
     table = measurement_table(name, records, coords, img)
-    detail = f"ImageJ {version} · {len(coords)} " + ("plane" if len(coords) == 1 else "planes")
+    detail = f"ImageJ-style · {len(coords)} " + ("plane" if len(coords) == 1 else "planes")
     if result == "table":
         return OpResult(table=table, message=detail + f" · {sum(len(d) for _, _, d in records):,} measurements")
     n = img.nt * img.nc if key == "projection" else len(coords)
-    require(data is not None and len(data) == n, "Fiji returned a different number of planes than expected.")
+    require(
+        data is not None and len(data) == n, "The filter returned a different number of planes than expected."
+    )
     if result == "replace":
-        require(data.dtype == img.data.dtype, "Fiji returned an unexpected pixel type.")
+        require(data.dtype == img.data.dtype, "The filter returned an unexpected pixel type.")
         full = img.data.copy()
         for k, r in zip(coords, data):
             if use_mask is None:
@@ -216,13 +207,13 @@ def add(
     *,
     result="replace",
     volume=False,
-    adapter=ij.BASE,
+    component=ij.BASE,
     keywords=None,
     rgb=True,
 ):
     schema = schema or []
     code = "fiji." + key
-    ADAPTERS[code] = (adapter, volume)
+    ADAPTERS[code] = (component, volume)
     if result in ("mask", "derive", "float"):
         description += " Creates a new image. An area selection clips the output."
     elif result == "replace":
@@ -231,7 +222,7 @@ def add(
     @op(
         code,
         name,
-        "Fiji/" + group,
+        "ImageJ/" + group,
         kind="analysis" if result == "table" else "image",
         description=description,
         params=schema,
@@ -239,10 +230,10 @@ def add(
         roi_aware=True,
         preview=False,
         supports_rgb=rgb,
-        keywords=["Fiji", "ImageJ", ij.ADAPTERS[adapter][0], *(keywords or [])],
+        keywords=["Fiji", "ImageJ", component, *(keywords or [])],
     )
     def native(ctx, **values):
-        return process(ctx, key, name, values, schema, result, volume, adapter)
+        return process(ctx, key, name, values, result, volume)
 
 
 def radius(value=2):
@@ -259,10 +250,10 @@ def sigma_axes(dims):
     ]
 
 
-FILTER = "ImageJ filters"
+FILTER = "Filters"
 MASK = "Threshold and masks"
 VOLUME = "Z stacks"
-FEATURE = "ImageScience features"
+FEATURE = "Scale-space features"
 MEASURE = "Measurement"
 
 add(
@@ -301,7 +292,7 @@ add(
     "unsharp",
     "Unsharp mask",
     FILTER,
-    "Sharpen fine edges using ImageJ’s unsharp filter.",
+    "Sharpen fine edges with an unsharp filter.",
     [number("sigma", "Radius · px", 2, 0.1, 200), number("weight", "Mask weight", 0.6, 0.01, 0.99)],
 )
 add(
@@ -355,14 +346,14 @@ add(
     "clahe",
     "Enhance local contrast",
     FILTER,
-    "Contrast-limited adaptive histogram equalization with the Fiji mpicbg library.",
+    "Improve local contrast using contrast-limited adaptive histogram equalization.",
     [
         count("radius", "Block radius · px", 25, 1, 256),
         count("bins", "Histogram bins", 256, 2, 256),
         number("slope", "Maximum slope", 3, 1, 100),
         check("fast", "Interpolate local mappings", True),
     ],
-    adapter="CellfolioClahe",
+    component="Local contrast",
     keywords=["CLAHE"],
 )
 add(
@@ -403,7 +394,7 @@ add(
     "local",
     "Auto Local Threshold",
     MASK,
-    "Run Fiji’s local threshold plugin on 8-bit images. Parameters set to zero use plugin defaults.",
+    "Separate objects on 8-bit images with an adaptive threshold. Zero uses each method’s default.",
     [
         choice(
             "method",
@@ -416,7 +407,7 @@ add(
         check("invert", "Invert output"),
     ],
     result="mask",
-    adapter="CellfolioLocal",
+    component="Local thresholds",
     keywords=["Phansalkar", "Niblack", "Bernsen", "Sauvola", "Otsu", "adaptive"],
 )
 add(
@@ -522,7 +513,7 @@ add(
     "particles",
     "Analyze particles",
     MEASURE,
-    "Measure white objects in a binary image with ImageJ’s Particle Analyzer. Size limits are in square pixels.",
+    "Measure white objects in a binary image using their connected regions. Size limits are in square pixels.",
     [
         number("minimum", "Minimum size · px²", 0, 0, 1e12),
         number("maximum", "Maximum size · px²", 1e9, 0, 1e12),
@@ -581,6 +572,6 @@ for key, name, desc, options in [
         ],
         result="float",
         volume=True,
-        adapter="CellfolioFeatures",
+        component="Scale-space features",
         keywords=["FeatureJ", "structure tensor" if key == "structure" else key],
     )

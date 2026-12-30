@@ -570,7 +570,7 @@ const GuideBook = (() => {
         'lab:volume',
       ],
     ],
-    'Some operations require a separate installation of Fiji. Unavailable commands are identified in the tool browser.',
+    'ImageJ tools run inside Cellfolio. When comparing with older projects, check masks and measurements after replaying a recipe.',
     ['image:analyze.stack_histogram', 'lab:tracks', 'lab:markObjects'],
   )
   add(

@@ -67,12 +67,6 @@ def hygiene(home):
     # The operation allow-list is the primary boundary. This also prevents
     # accidental calls out to network services, shell tools and plugin bridges.
     def local_only(event, args):
-        if event == "subprocess.Popen":
-            # Never grant a general process or script interface. The ImageJ
-            # adapter checks the executable, every argument, cwd and environment.
-            fiji = sys.modules.get("ij_runtime")
-            if fiji is not None and fiji.fixed_launch(args, root):
-                return
         if event in (
             "socket.connect",
             "socket.bind",

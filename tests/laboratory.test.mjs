@@ -234,7 +234,9 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const images = await api.execute('science_catalog', { area: 'images', query: 'gaussian' })
   assert.ok(images.commands.some((c) => c.id === 'filters.gaussian'))
   const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
-  assert.equal(fiji.command.source, 'Fiji')
+  assert.equal(fiji.command.source, 'Cellfolio')
+  assert.equal(fiji.command.family, 'ImageJ')
+  assert.equal(images.fiji.builtIn, true)
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
   const restoration = await api.execute('science_catalog', { area: 'images', id: 'restore.detail' })
   const motionBlur = restoration.command.restorationGuide.examples[1]
@@ -359,13 +361,14 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     recipe: { steps: [{ op: 'fiji.projection' }, { op: 'fiji.measure' }] },
     returnPreview: false,
   })
-  if (images.fiji.available) {
+  assert.equal(images.fiji.available, true)
+  {
     assert.equal(native.isError, undefined, native.content[0].text.slice(0, 200))
     const result = JSON.parse(native.content[0].text)
-    assert.equal(result.history[1].engine, 'ImageJ')
+    assert.equal(result.history[1].engine, 'Cellfolio ImageJ')
     assert.ok(result.history[1].version)
     assert.equal(result.tables[0].rows.length, 2)
-  } else assert.equal(native.isError, true)
+  }
   const calculation = await api.execute('science_catalog', { area: 'images', id: 'pixels.formula' })
   assert.ok(calculation.command.formulaGuide.examples['Horizontal derivative'])
   const diff = await api.execute('process_image', {

@@ -315,8 +315,8 @@ const GuideUI = (() => {
       const statusText = info.science
         ? [
             info.engine ? 'Science ' + info.engine : 'Science offline',
-            info.lumen ? 'Lumen ' + info.lumen : 'Images offline',
-            info.fiji ? 'ImageJ ' + info.fiji : 'Fiji unavailable',
+            info.lumen ? 'Image Lab built in' : 'Images offline',
+            info.fiji ? 'ImageJ tools ' + info.fiji : '',
           ].join(' · ')
         : 'For local statistics and Image Lab, open the desktop science edition.'
       const sets = [

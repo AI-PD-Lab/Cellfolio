@@ -34,7 +34,7 @@ The local science engine uses [Lumen](https://github.com/Jetzu/Lumen) 0.1.1. A [
 
 The [science requirements](../science/requirements.txt) list the Python packages used for this build. The [build script](../science/freeze.py) collects distribution notices under `science/Notices/` in the app resources. That folder includes `Components.txt`, the Lumen license, Python notices and bundled third-party notices, including PDFium components. Preserve the relevant license files when distributing a build.
 
-The optional native Fiji adapters locate a separate local Fiji installation. Cellfolio does not ship Fiji's Java runtime, jars or third-party plugins. See [Fiji](https://imagej.net/software/fiji/) and the documentation for the specific components installed on your machine.
+Cellfolio includes its own [ImageJ-style operations](../tests/fixtures/README.md), using the embedded numeric library alongside local implementations of adaptive filters and scale-space measurements. No Java installation, ImageJ jar or Fiji plugin is shipped or required. See the [ImageJ documentation](https://imagej.net/ij/) for the original workflows.
 
 ## Examples
 

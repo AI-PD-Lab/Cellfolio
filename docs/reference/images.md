@@ -2,7 +2,7 @@
 
 # Image operations and layer effects
 
-The Image Lab catalog has 426 operations and 104 layer effects. Use `science_catalog` for accepted parameters. Source identifies the implementation. Fiji rows require a compatible local Fiji installation and may be unavailable. The layer list covers non-destructive adjustments and filters.
+The Image Lab catalog has 426 operations and 104 layer effects. Use `science_catalog` for accepted parameters. Source identifies the implementation. All operations are built in. The fiji.* identifiers preserve compatibility with earlier recipes. The layer list covers non-destructive adjustments and filters.
 
 Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -126,61 +126,6 @@ Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/ref
 | Select Bounding Box (guess background) | `selection.select_bounding_box` | Lumen |
 | Specify | `selection.specify` | Lumen |
 | Wand (trace region) | `selection.wand` | Lumen |
-
-## Fiji/ImageJ filters (11)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Enhance local contrast | `fiji.clahe` | Fiji |
-| Edges, sharpen or smooth | `fiji.edge` | Fiji |
-| Histogram equalization | `fiji.equalize` | Fiji |
-| Gaussian blur | `fiji.gaussian` | Fiji |
-| Convolve with a kernel | `fiji.kernel` | Fiji |
-| Enhance contrast | `fiji.normalize` | Fiji |
-| Remove outliers | `fiji.outliers` | Fiji |
-| Rank filters | `fiji.rank` | Fiji |
-| Subtract background | `fiji.rolling_ball` | Fiji |
-| Top-hat filter | `fiji.top_hat` | Fiji |
-| Unsharp mask | `fiji.unsharp` | Fiji |
-
-## Fiji/ImageScience features (5)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Gaussian derivatives | `fiji.derivative` | Fiji |
-| Gradient magnitude | `fiji.edges` | Fiji |
-| Hessian eigenvalues | `fiji.hessian` | Fiji |
-| Laplacian of Gaussian | `fiji.laplacian` | Fiji |
-| Structure tensor | `fiji.structure` | Fiji |
-
-## Fiji/Measurement (2)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Measure selection | `fiji.measure` | Fiji |
-| Analyze particles | `fiji.particles` | Fiji |
-
-## Fiji/Threshold and masks (9)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Auto threshold | `fiji.auto_threshold` | Fiji |
-| Euclidean distance map | `fiji.edm` | Fiji |
-| Auto Local Threshold | `fiji.local` | Fiji |
-| Find maxima | `fiji.maxima` | Fiji |
-| Binary morphology | `fiji.morphology` | Fiji |
-| Binary outline | `fiji.outline` | Fiji |
-| Skeletonize | `fiji.skeleton` | Fiji |
-| Ultimate eroded points | `fiji.ultimate` | Fiji |
-| Watershed | `fiji.watershed` | Fiji |
-
-## Fiji/Z stacks (3)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Gaussian blur 3D | `fiji.gaussian3d` | Fiji |
-| Z projection | `fiji.projection` | Fiji |
-| 3D filters | `fiji.rank3d` | Fiji |
 
 ## Image (7)
 
@@ -343,6 +288,61 @@ Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/ref
 | RGB Color | `type.rgb` | Lumen |
 | RGB Stack | `type.rgb_stack` | Lumen |
 | Stack to RGB (slices as R, G, B) | `type.slices_to_rgb` | Lumen |
+
+## ImageJ/Filters (11)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Enhance local contrast | `fiji.clahe` | Cellfolio |
+| Edges, sharpen or smooth | `fiji.edge` | Cellfolio |
+| Histogram equalization | `fiji.equalize` | Cellfolio |
+| Gaussian blur | `fiji.gaussian` | Cellfolio |
+| Convolve with a kernel | `fiji.kernel` | Cellfolio |
+| Enhance contrast | `fiji.normalize` | Cellfolio |
+| Remove outliers | `fiji.outliers` | Cellfolio |
+| Rank filters | `fiji.rank` | Cellfolio |
+| Subtract background | `fiji.rolling_ball` | Cellfolio |
+| Top-hat filter | `fiji.top_hat` | Cellfolio |
+| Unsharp mask | `fiji.unsharp` | Cellfolio |
+
+## ImageJ/Measurement (2)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Measure selection | `fiji.measure` | Cellfolio |
+| Analyze particles | `fiji.particles` | Cellfolio |
+
+## ImageJ/Scale-space features (5)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Gaussian derivatives | `fiji.derivative` | Cellfolio |
+| Gradient magnitude | `fiji.edges` | Cellfolio |
+| Hessian eigenvalues | `fiji.hessian` | Cellfolio |
+| Laplacian of Gaussian | `fiji.laplacian` | Cellfolio |
+| Structure tensor | `fiji.structure` | Cellfolio |
+
+## ImageJ/Threshold and masks (9)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Auto threshold | `fiji.auto_threshold` | Cellfolio |
+| Euclidean distance map | `fiji.edm` | Cellfolio |
+| Auto Local Threshold | `fiji.local` | Cellfolio |
+| Find maxima | `fiji.maxima` | Cellfolio |
+| Binary morphology | `fiji.morphology` | Cellfolio |
+| Binary outline | `fiji.outline` | Cellfolio |
+| Skeletonize | `fiji.skeleton` | Cellfolio |
+| Ultimate eroded points | `fiji.ultimate` | Cellfolio |
+| Watershed | `fiji.watershed` | Cellfolio |
+
+## ImageJ/Z stacks (3)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Gaussian blur 3D | `fiji.gaussian3d` | Cellfolio |
+| Z projection | `fiji.projection` | Cellfolio |
+| 3D filters | `fiji.rank3d` | Cellfolio |
 
 ## Light/HDR (2)
 

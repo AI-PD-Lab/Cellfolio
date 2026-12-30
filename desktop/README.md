@@ -36,17 +36,14 @@ On Windows, the default virtual environment executable is `science\.venv\Scripts
 | --- | --- |
 | `CELLFOLIO_PYTHON` | Override the default Python executable in development. |
 | `CELLFOLIO_SCIENCE` | Use an existing frozen worker executable in development. Takes precedence over Python. |
-| `CELLFOLIO_FIJI_HOME` | Optional root of an existing local Fiji installation. |
 | `CELLFOLIO_DIR`, `PORT` | Local Project directory and loopback port. Defaults are `.figures/` and `4173`. |
 | `CELLFOLIO_WITH_SCIENCE` | Desktop packaging. Set to `1` to require a frozen runtime on the matching host or `0` to omit it. |
 
 The packaged desktop process discovers the bundled worker under its own Resources directory. It does not need the development virtual environment. A science build includes Lumen's core under its [noncommercial license and notice](../docs/credits.md#optional-science-components).
 
-## Local Fiji
+## Built-in ImageJ tools
 
-Install Fiji separately to enable the supported headless ImageJ adapters. The usual Mac location is `/Applications/Fiji`. A custom installation can be selected with `CELLFOLIO_FIJI_HOME`. Choose the root containing the jars and Java runtime. Restart the editor and MCP client after changing the location.
-
-Cellfolio checks which components are present. Missing components leave their commands unavailable. The [runtime adapter](../science/ij_runtime.py) checks for Fiji's Java tools and precompiled Cellfolio adapters. An installation with a JDK can compile missing adapters locally. The desktop build precompiles the available adapters when the necessary components and compiler are present. It does not copy Fiji itself.
+The Image Lab worker includes the image algorithms and the recording translator. All 30 earlier `fiji.*` commands now use [in-process implementations](../science/ij_runtime.py). The application does not search for Fiji, load third-party plugins or start Java for a recipe. The [compatibility checks](../tests/fixtures/README.md) run offline. Results can differ from other software, especially on nearly equal gradients.
 
 ## Test and rebuild references
 
@@ -59,7 +56,7 @@ node scripts/reference.mjs --check
 npm run build
 ```
 
-Set `CELLFOLIO_FIJI_ALL=1` for the extended Fiji adapter checks. Some comparison tests use `IJ_JAR` pointing to a local ImageJ 1.x jar. To regenerate the [catalogs](../docs/reference/mcp.md) after changing the registries or version, run `node scripts/reference.mjs` with the science environment configured.
+Two optional external file interoperability checks use `IJ_JAR` pointing to a local ImageJ 1.x jar. Omit it for an entirely self-contained test of the image engine. To regenerate the [catalogs](../docs/reference/mcp.md) after changing the registries or version, run `node scripts/reference.mjs` with the science environment configured.
 
 The browser checks use Chrome, `playwright-core` and a working local engine. The harness launches a loopback server and a disposable project directory for each scenario.
 

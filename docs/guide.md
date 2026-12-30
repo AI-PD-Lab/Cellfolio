@@ -28,7 +28,7 @@ The plotted values come from the pixels in the measurement regions. Display brig
 - **Right-click** to align, distribute, order or group a selection. **Arrange** gives precise coordinates, reference points and free or proportional scaling. The layer tree can select an object behind another one.
 - **Guide → Installed tools** reports the current version and capabilities. Export a tool list if you need to compare two installations. The list excludes project content and connection details.
 
-<p align="center"><img src="images/installed-tools.png" width="860" alt="Local science, Lumen and ImageJ versions with searchable tool and command lists"></p>
+<p align="center"><img src="images/installed-tools.png" width="860" alt="Built-in analysis and imaging tools with searchable command lists"></p>
 
 ## Graphs and analysis
 
@@ -50,7 +50,7 @@ The [data catalog](reference/data.md) lists the available methods, equation gall
 
 ## Image Lab
 
-The [image catalog](reference/images.md) lists each operation and the implementation it uses. This version exposes 360 Lumen operations, 36 Cellfolio operations and 30 adapters for local Fiji components. The **Layers** editor has its own set of adjustment and filter layers.
+The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 426 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 66 Cellfolio operations, including 30 ImageJ-style tools. The **Layers** editor has its own set of adjustment and filter layers.
 
 | To do this | In Image Lab |
 | --- | --- |
@@ -63,7 +63,7 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 | Make a presentation copy | Use reversible layers and masks. Keep raw images and the processing record separately. Clearly distinguish illustrative editing from quantitative results. |
 | Replay a workflow | Review the steps, regions and scale. Batch processing applies a common recipe to compatible sources. Inspect individual failures and results. |
 
-The ImageJ macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. Native ImageJ adapters need the [local Fiji setup](../desktop/README.md#local-fiji).
+The ImageJ macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. Choose **ImageJ tools** to use the built-in ImageJ-style filters for compatible commands. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
 

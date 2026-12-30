@@ -85,7 +85,7 @@ The [data catalog](docs/reference/data.md) includes 86 graph methods, 169 analys
 
 ### Inspect stacks, volumes and trajectories
 
-Review slices and channels, calibrate an image, segment objects, edit tracks and measure regions. Image Lab uses the [Lumen](https://github.com/Jetzu/Lumen) processing core alongside Cellfolio operations and optional adapters to a local Fiji installation. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
+Review slices and channels, calibrate an image, segment objects, edit tracks and measure regions. Image Lab includes the [Lumen processing library](science/lumen/UPSTREAM.md) and 30 built-in [ImageJ-style tools](tests/fixtures/README.md). All 426 operations run inside Cellfolio without installing another imaging program. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
 
 <p align="center"><img src="docs/images/volume.png" width="930" alt="Two-channel synthetic bead volume with rotation, density and clipping controls"></p>
 

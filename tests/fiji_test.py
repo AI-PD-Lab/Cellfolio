@@ -1,13 +1,14 @@
-"""Roundtrip checks against the optional installed ImageJ and Fiji libraries."""
+"""ImageJ-style recipes run entirely inside the embedded image engine."""
 
 from pathlib import Path
-import base64, io, os, sys, unittest
+import base64, io, sys, unittest
+from unittest.mock import patch
 import numpy as np
 from numpy.testing import assert_allclose as close, assert_array_equal as equal
 import tifffile
 
 sys.path.insert(0, str(Path(__file__).parent))
-from images_test import lab, tiff, image_catalog, runtime
+from images_test import lab, tiff, image_catalog
 import ij_runtime as ij
 
 
@@ -22,7 +23,9 @@ class Protocol(unittest.TestCase):
         cmds = [v for v in meta["commands"] if v["id"].startswith("fiji.")]
         self.assertGreaterEqual(len(cmds), 30)
         for v in cmds:
-            self.assertEqual(v["source"], "Fiji")
+            self.assertEqual(v["source"], "Cellfolio")
+            self.assertEqual(v["family"], "ImageJ")
+            self.assertTrue(v["builtIn"])
             self.assertIn(v["component"], meta["fiji"]["components"])
             self.assertEqual(not v["unavailable"], meta["fiji"]["components"][v["component"]])
         for step in (
@@ -34,27 +37,14 @@ class Protocol(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lab(step, returnPreview=False)
 
-    def test_adapter_allowlist(self):
-        root = ij.workspace().parent.resolve()
-        self.assertFalse(ij.fixed_launch(("java", ["java"], str(ij.workspace()), {}), root))
-        if not ij.status()["available"]:
-            return
-        command = ij.command(ij.BASE)
-        args = [command[0], command, str(ij.workspace()), ij.environment()]
-        self.assertTrue(ij.fixed_launch(args, root))
-        for index, bad in [
-            (0, "java"),
-            (1, command + ["other"]),
-            (2, str(root)),
-            (3, {**ij.environment(), "CLASSPATH": "other"}),
-        ]:
-            altered = args.copy()
-            altered[index] = bad
-            self.assertFalse(ij.fixed_launch(altered, root))
-        self.assertFalse(ij.fixed_launch(args, root / "different"))
+    def test_no_external_process(self):
+        self.assertTrue(ij.status()["builtIn"])
+        with patch("subprocess.Popen", side_effect=AssertionError("Unexpected launch")):
+            result = lab("fiji.gaussian", "fiji.auto_threshold", "fiji.particles", returnPreview=False)
+        self.assertEqual(len(result["tables"]), 2)
+        self.assertEqual({v["engine"] for v in result["history"]}, {"Cellfolio ImageJ"})
 
 
-@unittest.skipUnless(ij.status()["available"], "Install Fiji to run headless ImageJ tests")
 class Native(unittest.TestCase):
     def test_measure_and_mask(self):
         v = np.arange(128, dtype=np.uint16).reshape(8, 16) + 34000
@@ -150,9 +140,6 @@ class Native(unittest.TestCase):
         close(g[2, 10, 10], v[2, 10, 10], rtol=1e-5)
         self.assertEqual(g.dtype, v.dtype)
 
-    @unittest.skipUnless(
-        os.environ.get("CELLFOLIO_FIJI_ALL"), "Set CELLFOLIO_FIJI_ALL to exercise every installed adapter"
-    )
     def test_all_steps(self):
         a = np.zeros((80, 80), dtype="u1")
         a[16:45, 8:26] = 150
@@ -161,7 +148,7 @@ class Native(unittest.TestCase):
         a[57:76, 65:77] = 67
         binary = {"edm", "ultimate", "morphology", "outline", "skeleton", "watershed", "particles"}
         for item in image_catalog()["commands"]:
-            if item["source"] != "Fiji" or item["unavailable"]:
+            if not item["id"].startswith("fiji."):
                 continue
             d = item["id"]
             k = d.split(".")[1]
@@ -175,7 +162,7 @@ class Native(unittest.TestCase):
             )
             with self.subTest(command=d):
                 r = lab(d, src=[tiff(pixels, "ZYX" if vol else "YX")], returnPreview=False)
-                self.assertEqual(r["history"][0]["engine"], "ImageJ")
+                self.assertEqual(r["history"][0]["engine"], "Cellfolio ImageJ")
                 self.assertAlmostEqual(r["histogram"]["n"], 80 * 80)
                 self.assertTrue(r["history"][0]["version"])
                 if k in ("local", "auto_threshold", "morphology", "skeleton"):

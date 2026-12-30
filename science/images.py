@@ -785,10 +785,10 @@ def run_step(session, step, index, ops, output, active_roi):
             import fiji_ops
 
             desc = fiji_ops.describe(key)
-            item["engine"] = "ImageJ"
+            item["engine"] = "Cellfolio ImageJ"
             item["component"] = desc["component"]
             result = fiji_ops.scoped(session, key, params, scope, roi)
-            item["version"] = result.get("message", "").split(" · ")[0].removeprefix("ImageJ ")
+            item["version"] = fiji_ops.ij.VERSION
             return result
         if key == "pixels.formula":
             # Lumen's plane operations preserve dtype and its whole-image
@@ -1014,11 +1014,13 @@ def image_job(body):
             raise ValueError(f"Step {i + 1} · {str(error)[:350]}") from None
     native_versions = list(
         dict.fromkeys(
-            r["version"] for r in output["history"] if r.get("engine") == "ImageJ" and r.get("version")
+            r["version"]
+            for r in output["history"]
+            if r.get("engine") == "Cellfolio ImageJ" and r.get("version")
         )
     )
     if native_versions:
-        output["engine"] += " · Fiji / ImageJ " + ", ".join(native_versions)
+        output["engine"] += " · ImageJ-style tools " + ", ".join(native_versions)
     camera_versions = {x["camera"]["libraw"] for x in output["sources"] if "camera" in x}
     if camera_versions:
         output["engine"] += " · LibRaw " + ", ".join(sorted(camera_versions))

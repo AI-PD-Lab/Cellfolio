@@ -136,7 +136,7 @@ async function openImageLab({
   const selection = () => drawing || result?.region
   const images = () => baseResult?.images || []
   const lookup = (key) =>
-    (commands.get(key)?.source === 'Fiji' ? 'Fiji · ' : '') + (commands.get(key)?.name || key)
+    (commands.get(key)?.family === 'ImageJ' ? 'ImageJ · ' : '') + (commands.get(key)?.name || key)
   const firstDoc = doc
   const ready = () => ui.alive() && doc === firstDoc
   const dirty = () => changed || !!trial
@@ -744,15 +744,7 @@ async function openImageLab({
     const quick = ['analyze.measure', 'analyze.particles', 'analyze.plot_profile', 'analyze.histogram']
     const native = category === 'fiji' && !search
     const engine = native
-      ? '<div class="il-fiji-note' +
-        (meta.fiji?.available ? '' : ' is-unavailable') +
-        '">' +
-        (meta.fiji?.available
-          ? '<strong>Fiji · ImageJ ' +
-            esc(meta.fiji.version) +
-            '</strong><span>Runs locally on a copy. Apply a step to keep it in your recipe.</span>'
-          : esc(meta.fiji?.help || 'Install Fiji to use these tools.')) +
-        '</div>'
+      ? '<div class="il-fiji-note"><strong>Built into Image Lab</strong><span>Apply ImageJ-style filters to a copy. Each step stays editable.</span></div>'
       : ''
     let prior = ''
     list.innerHTML =
@@ -790,7 +782,7 @@ async function openImageLab({
               b(
                 'op:' + op.id,
                 iconsByType[op.id.split('.')[0]] || 'sliders-horizontal',
-                cleanTitle(op.name) + (op.source === 'Fiji' && !native ? ' · Fiji' : ''),
+                cleanTitle(op.name) + (op.family === 'ImageJ' && !native ? ' · ImageJ' : ''),
                 op.unavailable || op.description || op.name,
                 trial?.op === op.id ? 'is-on' : '',
                 op.unavailable ? 'aria-disabled="true"' : '',
@@ -1560,11 +1552,8 @@ async function openImageLab({
       esc(cleanTitle(op.name)) +
       '</h3>' +
       editStep +
-      (op.source === 'Fiji'
-        ? '<div class="il-fiji-tag">Fiji · ' +
-          esc(op.component) +
-          (op.component === 'ImageJ' ? ' ' + esc(meta.fiji.version) : '') +
-          '</div>'
+      (op.family === 'ImageJ'
+        ? '<div class="il-fiji-tag">Built in · ' + esc(op.component) + '</div>'
         : '') +
       help(op.description || op.category) +
       hint +
@@ -3714,7 +3703,7 @@ async function openImageLab({
         ['measure', 'Measure and analyze'],
         ['series', 'Stacks and tracking'],
         ['regions', 'Regions and overlays'],
-        ['fiji', meta.fiji?.available ? 'Fiji · ImageJ' : 'Fiji · installation needed'],
+        ['fiji', 'ImageJ tools'],
       ],
       category,
     )

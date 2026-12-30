@@ -254,7 +254,7 @@ def read(source, prefer=False):
                         op=op.id,
                         name=op.name,
                         scope=step["scope"],
-                        engine="Fiji" if op.id.startswith("fiji.") else "Lumen",
+                        engine="ImageJ tools" if op.id.startswith("fiji.") else "Image Lab",
                     )
                 )
         except (ValueError, TypeError, KeyError, OverflowError, IndexError) as e:
@@ -440,7 +440,7 @@ def job(body):
     images.fields(body, {"source", "recipe", "preferFiji", "query"})
     q = body.get("query", "")
     require(isinstance(q, str) and len(q) <= 120, "Provide a short search term.")
-    prefer = images.bool_value(body.get("preferFiji", False), "Prefer Fiji")
+    prefer = images.bool_value(body.get("preferFiji", False), "Prefer ImageJ tools")
     if "source" in body:
         require("recipe" not in body and not q, "Choose a recording or a recipe.")
         return clean(read(body["source"], prefer))

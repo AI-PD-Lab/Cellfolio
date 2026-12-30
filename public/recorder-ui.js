@@ -1,6 +1,6 @@
 // ImageJ recordings are translated to the same reviewed steps as the tool list.
 // Code typed here is never forwarded to an interpreter or to Fiji.
-function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
+function imageRecorder(ui, { recipe, name, initial, apply }) {
   const send = (input) => LabUI.request('image_macro', input, ui.events.signal)
   const current = recipe.steps.length > 0
   const btn = (id, icon, label, cls = '') =>
@@ -32,14 +32,8 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
     '</div><div class="ijm-code"><div aria-hidden="true" data-ijm="lines"></div><textarea data-ijm="source" placeholder="Paste an ImageJ recording here, or choose an example." aria-label="ImageJ macro text" spellcheck="false" wrap="off" maxlength="65536" autocapitalize="off" autocomplete="off"></textarea></div>' +
     '<div class="lab-row lab-wrap ijm-summary"><strong data-ijm="status" role="status">Reading recorder commands…</strong><div class="spacer"></div>' +
     '<label class="lab-check" title="' +
-    esc(
-      meta.fiji?.available
-        ? 'Run matching tools with the local Fiji installation'
-        : 'Install Fiji to use native operations',
-    ) +
-    '"><input type="checkbox" data-ijm="native" ' +
-    (meta.fiji?.available ? '' : 'disabled') +
-    '>Prefer Fiji</label>' +
+    'Use built-in ImageJ-style filters when an equivalent is available. Both choices run in Cellfolio.' +
+    '"><input type="checkbox" data-ijm="native">ImageJ tools</label>' +
     '<select data-ijm="mode" aria-label="Apply recording" ' +
     (current ? '' : 'hidden') +
     '><option value="append">After my steps</option><option value="replace">Replace my steps</option></select></div>' +
@@ -193,7 +187,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
             .join('')
         return
       }
-      if (meta.fiji?.available) field('native').checked = recipe.steps.some((s) => s.op.startsWith('fiji.'))
+      field('native').checked = recipe.steps.some((s) => s.op.startsWith('fiji.'))
       set(data.text, true, data.notes)
     } catch (e) {
       if (alive() && ticket === serial) failure(e.message)

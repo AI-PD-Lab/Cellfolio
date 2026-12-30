@@ -80,15 +80,16 @@ try {
   const table = await call('analysis_example', { method: 'welch' })
   const fit = await call('analyze_data', { method: 'welch', table })
   assert.ok(fit.tables.length)
-  const fiji = !!images.fiji?.available
-  const steps = fiji ? [{ op: 'fiji.projection' }, { op: 'fiji.measure' }] : [{ op: 'analyze.measure' }]
+  const fiji = !!images.fiji?.builtIn
+  assert.ok(fiji, 'Missing the built-in ImageJ tools')
+  const steps = [{ op: 'fiji.projection' }, { op: 'fiji.measure' }]
   const image = await call('process_image', {
     sources: [{ sample: 'stack' }],
     recipe: { steps },
     returnPreview: false,
   })
   assert.ok(image.tables[0].rows.length)
-  if (fiji) assert.equal(image.history[1].engine, 'ImageJ')
+  assert.equal(image.history[1].engine, 'Cellfolio ImageJ')
   console.log(
     JSON.stringify({
       version: init.serverInfo.version,

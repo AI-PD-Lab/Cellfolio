@@ -13,7 +13,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await wait('$("#ilBitmap").naturalWidth>0')
   await p.locator('#lab [data-bind=category]').selectOption('fiji')
   assert.equal((await p.locator('#ilCommands .lab-choice').count()) >= 30, true)
-  if (!(await p.locator('.il-fiji-note strong').count())) return
+  assert.match(await p.locator('.il-fiji-note strong').innerText(), /built into image lab/i)
   await step('op:fiji.gaussian')
   await p.locator('[data-bind="arg.sigma_x"]').fill('2.25')
   await p.keyboard.press('Tab')

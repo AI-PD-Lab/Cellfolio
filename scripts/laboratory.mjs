@@ -628,7 +628,7 @@ export const laboratoryTools = [
       preferFiji: {
         type: 'boolean',
         description:
-          'Use native adapters for matching commands. Processing then requires a local Fiji installation.',
+          'Choose the built-in ImageJ-style filters for matching commands. Both modes run within Cellfolio.',
       },
       recipe,
       query: { type: 'string', maxLength: 120 },
@@ -685,7 +685,7 @@ export const laboratoryTools = [
   ),
   def(
     'process_image',
-    'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for settings. Commands starting with fiji. require a compatible local Fiji installation. Inspect fiji.components and the command’s unavailable reason.',
+    'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for settings. All filters, including fiji.* recipe IDs, run inside Cellfolio. ImageJ-style results may differ from other implementations.',
     {
       sources: list(sourceImage, 12),
       recipe,
