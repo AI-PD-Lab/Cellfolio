@@ -98,6 +98,9 @@ function exportBox(figure = doc, format = 'png') {
   const formats = [
     ['png', 'PNG image'],
     ['print', 'Publication PNG · mm and dpi'],
+    ...(!selection && PrintProof.available()
+      ? [['profiles', 'Print profiles · CMYK, TIFF, separations']]
+      : []),
     ['pdf', 'PDF · vector pages'],
     ['pptx', 'PowerPoint · editable slides'],
     ['svg', 'SVG vector'],
@@ -130,6 +133,7 @@ function exportBox(figure = doc, format = 'png') {
     credits: 'Artwork sources, authors and license information for the selected area.',
     affinity: 'Transfer a layered drawing through the installed Affinity application.',
     print: 'Set the final print width and resolution in the next step.',
+    profiles: 'Proof in the printer’s ICC profile and save flattened TIFF, JPEG, PDF or grayscale plates.',
     zip: 'Separate named files plus an index and artwork credits. Each slice uses its own boundaries.',
   }
   picker.innerHTML =
@@ -285,7 +289,9 @@ function exportBox(figure = doc, format = 'png') {
       flat && a.flatten
         ? 'Each page will be one high-resolution image. Text and individual layers will be flattened.'
         : notes[fmt]
-    q('[data-pub=publish]').textContent = ['affinity', 'print'].includes(fmt) ? 'Continue' : 'Download'
+    q('[data-pub=publish]').textContent = ['affinity', 'print', 'profiles'].includes(fmt)
+      ? 'Continue'
+      : 'Download'
     q('[data-pub=publish]').disabled = !targets.length
     q('#pbPreview').classList.toggle('pbClear', !q('#bg').parentElement.hidden && a.transparent)
     if (!targets.length) {
@@ -369,6 +375,15 @@ function exportBox(figure = doc, format = 'png') {
       target = produce(a)[0]
     const d = area(target, a),
       fmt = a.format
+    if (fmt === 'profiles') {
+      const board = q('#pbBoard').value
+      picker.close()
+      return ProofUI.open({
+        board: target[0] || board || active,
+        tab: 'print',
+        area: a.slice ? 'slice-' + a.slice : a.bleed ? 'bleed' : '',
+      })
+    }
     if (['print', 'affinity'].includes(fmt)) {
       picker.close()
       return fmt === 'print' ? printDialog(d) : affinityDialog(d)

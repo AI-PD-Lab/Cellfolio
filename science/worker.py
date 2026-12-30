@@ -101,6 +101,10 @@ def calculate(data):
     op = data.get("action")
     if op == "ping":
         return dict(version=VERSION)
+    if op == "print_proof":
+        from print_proof import run as print_proof
+
+        return print_proof(params)
     if op == "layer_document":
         from layer_files import exchange
 

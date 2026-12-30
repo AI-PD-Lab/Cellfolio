@@ -285,6 +285,32 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       'manage',
     ),
   ]
+  if (science && engine.graphics?.png) {
+    tools.push(
+      make(
+        'print_figure',
+        'Soft-proof a figure or export flattened ICC-tagged TIFF, JPEG or PDF files and CMYK separation plates. Omit id to list installed profiles, or supply profileBytes to inspect your own ICC file. Preview mode returns an sRGB preview. Ink and gamut statistics refer to the rendered pixels at the reported resolution.',
+        {
+          id,
+          board,
+          slice: text('Export area ID on this board.'),
+          bleed: bool,
+          selection: array(layerId, 1500),
+          padding: number,
+          profile: text('Profile key from print_figure. Use a printer-supplied profile for production.'),
+          profileBytes: text('Base64 ICC file, version 2 or 4, up to 8 MiB. Omit profile when supplied.'),
+          intent: oneOf('relative', 'perceptual', 'absolute', 'saturation'),
+          compensate: bool,
+          view: oneOf('proof', 'gamut', 'ink', 'overInk', 'cyan', 'magenta', 'yellow', 'black'),
+          inkLimit: number,
+          format: oneOf('tiff', 'jpeg', 'pdf', 'plates'),
+          widthMM: number,
+          dpi: number,
+          previewWidth: index,
+        },
+      ),
+    )
+  }
   if (science) {
     const image = precise('process_image')
     const settings = precise('analyze_data')
@@ -1146,6 +1172,62 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       things: things.map((o) => ({ ...o, x: o.x - b.x + padding, y: o.y - b.y + padding })),
     }
   }
+  async function printFigure(a) {
+    check(!(a.profile && a.profileBytes), 'Use a named system profile or one uploaded ICC profile.')
+    let profile = a.profileBytes ? { bytes: a.profileBytes } : a.profile
+    const render = (options) => science.run('print_proof', options)
+    if (!a.id) return profile ? render({ mode: 'inspect', profile }) : render({ mode: 'list' })
+    if (!profile) {
+      const { profiles } = await render({ mode: 'list' })
+      profile = profiles.find((p) => p.space === 'CMYK')?.key || 'srgb'
+    }
+    const original = engine.validate((await read(a.id)).doc),
+      single = B.page(original, a.board)
+    check(
+      [a.slice, a.bleed, a.selection].filter(Boolean).length <= 1,
+      'Choose a slice, bleed or selection.',
+    )
+    const d = a.selection ? selectArea(single, a.selection, a.padding) : B.cropped(single, a.slice, a.bleed)
+    const graphics = engine.graphics()
+    const { widthMM, width, height } = editor.Preflight.paper(
+      d,
+      editor.Preflight.settings({ widthMM: a.widthMM || 0, dpi: a.dpi ?? 300 }),
+    )
+    check(widthMM <= 2500, 'Use a print width of up to 2500 mm.')
+    if (a.format)
+      check(
+        !a.view || a.view === 'proof',
+        'Ink and gamut overlays are for preview. Choose a print format without a proof overlay.',
+      )
+    else check(!a.previewWidth || a.previewWidth <= 4000, 'Use a preview width up to 4000 px.')
+    const size = a.format
+      ? width
+      : a.previewWidth || Math.max(32, Math.min(1600, Math.floor((2400 * d.w) / d.h)))
+    const pic = await graphics.png(d, { width: size })
+    const result = await render({
+      image: pic.bytes,
+      mode: a.format ? 'export' : 'preview',
+      view: a.view,
+      intent: a.intent,
+      compensate: a.compensate,
+      profile,
+      widthMM,
+      inkLimit: a.inkLimit,
+      format: a.format,
+      credits: graphics.credits(d),
+    })
+    result.output = { width, height, widthMM }
+    if (result.file) {
+      const { ext, type, bytes } = result.file
+      const filename =
+        (d.name.replace(/[^\w -]/g, '').trim() || 'Figure') + '-' + result.profile.space + '.' + ext
+      const uri = 'cellfolio://export/' + encodeURIComponent(a.id) + '/' + encodeURIComponent(filename)
+      result.resource = { uri, mimeType: type, blob: bytes }
+      result.name = filename
+      delete result.file
+    }
+    return result
+  }
   async function exportFigure(a) {
     const original = engine.validate((await read(a.id)).doc),
       type = a.format
@@ -1436,6 +1518,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       check(l.length * (a.limit ?? 100) <= 5000, 'Request fewer curves or fewer nodes per curve.')
       return { curves: l.map((o) => P.inspect(o, a)) }
     }
+    if (name === 'print_figure') return printFigure(a)
     if (name === 'preflight_figure') return preflight(a)
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
     if (name === 'manage_figure') return manage(a.id, a)

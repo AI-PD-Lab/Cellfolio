@@ -186,6 +186,7 @@ async function setup() {
           { label: 'Snap Settings…', click: act('snapSettings') },
           { label: 'Measure Distance & Area', click: act('measure') },
           { label: 'Publication Proof…', click: act('preflight') },
+          { label: 'Print Profiles & Separations…', click: act('printProof') },
           { label: 'View in Grayscale…', click: act('grayscale') },
           { role: 'togglefullscreen' },
         ],

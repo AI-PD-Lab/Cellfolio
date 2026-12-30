@@ -483,3 +483,104 @@
     padding: 5px;
   }
 }
+#proofBox #pf-print {
+  padding-right: 7px;
+}
+#proofBox #pf-print label {
+  margin-bottom: 8px;
+}
+#pf-print .ppDevice,
+#pf-print .ppRow,
+#pf-print .ppLine,
+#pf-print .ppPlates {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+#pf-print .ppDevice label,
+#pf-print .ppRow label:first-child {
+  min-width: 0;
+  flex: 1;
+}
+#pf-print .ppRow label + label {
+  width: 93px;
+}
+#pf-print .ppDevice button {
+  margin-bottom: 8px;
+  white-space: nowrap;
+  height: 33px;
+}
+#pf-print .ppLine {
+  align-items: center;
+  font-size: 12px;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+#pf-print .ppPlates {
+  gap: 4px;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+#proofBox #pf-print .ppPlates button {
+  font-size: 11px;
+  gap: 5px;
+  padding: 4px 2px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+}
+#pf-print .ppPlates i {
+  width: 8px;
+  height: 8px;
+  background: #282937;
+  border-radius: 50%;
+}
+#pf-print [data-plate='cyan'] i {
+  background: #069dcc;
+}
+#pf-print [data-plate='magenta'] i {
+  background: #d53391;
+}
+#pf-print [data-plate='yellow'] i {
+  background: #f1c81a;
+}
+#pp-summary:not(:empty) {
+  background: #f4f4fb;
+  font-size: 12px;
+  padding: 11px;
+  border-radius: 9px;
+}
+#pp-info {
+  margin-top: 0;
+}
+#pp-size.ppError {
+  color: #b72b50;
+}
+#proofBox #pp-export {
+  width: auto;
+  white-space: nowrap;
+}
+#pp-summary .ppCaption {
+  color: #606887;
+  font-size: 11px;
+  margin-bottom: 9px;
+}
+#pp-space {
+  height: 1px;
+  background: #e2e4ef;
+  margin: 14px 0;
+}
+#pf-print .pfRules {
+  margin: 8px 0 0;
+}
+#proofBox #pf-print .pfRules label {
+  margin-bottom: 0;
+}
+#proofBox #pf-print input[type='checkbox'] {
+  margin-top: 0;
+}
+#proofBox select {
+  appearance: auto;
+}

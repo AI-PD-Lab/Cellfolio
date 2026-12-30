@@ -115,7 +115,7 @@ const ProofUI = (() => {
     ' px  ·  ' +
     o.dpi +
     ' dpi'
-  function open({ board = B.active(doc), view = 'normal', tab = 'checks' } = {}) {
+  function open({ board = B.active(doc), view = 'normal', tab = 'checks', area = '' } = {}) {
     const modal = document.createElement('dialog')
     modal.id = 'proofBox'
     modal.setAttribute('aria-labelledby', 'pf-heading')
@@ -139,6 +139,7 @@ const ProofUI = (() => {
       '</header>' +
       '<div class="pfBody"><section class="pfVisual"><div class="pfTop">' +
       select('mode', P.modes, view, 'Color proof') +
+      '<select id="pf-area" aria-label="Print area" hidden></select>' +
       checkbox('compare', 'Compare', false) +
       '<div class="spacer"></div>' +
       button('out', '', 'minus') +
@@ -194,6 +195,7 @@ const ProofUI = (() => {
       button('discard', 'Discard') +
       button('apply', 'Apply changes', '', 'primary') +
       button('publish', 'Export…', 'download', 'primary') +
+      '<button class="primary" id="pp-export" type="button" hidden disabled>Save print file</button>' +
       '</footer>'
     document.body.appendChild(modal)
     const q = (k) => modal.querySelector('#pf-' + k),
@@ -209,7 +211,34 @@ const ProofUI = (() => {
       after,
       press,
       working = false
-    const page = () => B.page(d, board)
+    const sheet = () => B.page(d, board)
+    let cached
+    const page = () => {
+      const current = sheet()
+      if (tab !== 'print' || !area) return current
+      if (!cached || cached.items !== current.things || cached.board !== board || cached.area !== area) {
+        cached = {
+          items: current.things,
+          board,
+          area,
+          view: B.cropped(current, area.startsWith('slice-') ? area.slice(6) : null, area === 'bleed'),
+        }
+      }
+      return cached.view
+    }
+    const areas = () => {
+      const p = sheet()
+      q('area').replaceChildren(new Option('Artboard', ''))
+      if (p.bleed) q('area').add(new Option('Include bleed', 'bleed'))
+      for (const row of p.slices || []) q('area').add(new Option('Slice · ' + row.name, 'slice-' + row.id))
+      if (!Array.from(q('area').options).some((o) => o.value === area)) area = ''
+      q('area').value = area
+    }
+    const printFormat = () => {
+      if (!report) return
+      const widthMM = (report.format.widthMM * page().w) / sheet().w
+      return P.paper(page(), { widthMM, dpi: report.format.dpi })
+    }
     const msg = (text = '', bad = false) => {
       q('msg').textContent = text
       q('msg').classList.toggle('bad', bad)
@@ -221,7 +250,13 @@ const ProofUI = (() => {
         btn('tab-' + k).setAttribute('aria-pressed', String(k === tab))
       }
       const print = tab === 'print'
-      q('mode').disabled = print
+      btn('publish').hidden = dirty || print
+      modal.querySelector('#pp-export').hidden = !print
+      q('mode').hidden = print
+      q('area').hidden = !print
+      if (report) q('dim').textContent = fmt(print ? printFormat() : report.format)
+      if (print) q('selected').hidden = true
+      else if (report) mark()
       q('page').classList.toggle('pfPicker', tab === 'colors')
       if (print) press?.refresh()
     }
@@ -391,11 +426,12 @@ const ProofUI = (() => {
     }
     function refresh(redraw = true) {
       const currentColors = redraw ? [] : report?.renderedColors
-      report = P.analyze(page(), values)
-      q('dim').textContent = fmt(report.format)
+      areas()
+      report = P.analyze(sheet(), values)
+      q('dim').textContent = fmt(tab === 'print' ? printFormat() : report.format)
       q('auto').textContent = 'Artboard width · ' + f(page().printWidth || (page().w * 25.4) / 96) + ' mm'
       btn('apply').hidden = btn('discard').hidden = !dirty
-      btn('publish').hidden = dirty
+      btn('publish').hidden = dirty || tab === 'print'
       btn('width').disabled = !values.widthMM || values.widthMM === page().printWidth
       report.renderedColors = currentColors
       palette()
@@ -510,7 +546,17 @@ const ProofUI = (() => {
         }
         if (k === 'report')
           return download(
-            JSON.stringify({ name: d.name, board, ...report, criteria: P.criteria }, null, 2),
+            JSON.stringify(
+              {
+                name: d.name,
+                board,
+                ...report,
+                criteria: P.criteria,
+                ...(tab === 'print' ? { print: press?.report(), area } : {}),
+              },
+              null,
+              2,
+            ),
             'application/json',
             'json',
             d.name + ' · publication check',
@@ -545,7 +591,14 @@ const ProofUI = (() => {
       view = q('mode').value
       render()
     }
+    q('area').onchange = () => {
+      area = q('area').value
+      focus = ''
+      zoom = 1
+      refresh()
+    }
     q('board').onchange = () => {
+      area = ''
       board = q('board').value
       focus = ''
       zoom = 1
@@ -571,12 +624,16 @@ const ProofUI = (() => {
     if (hasPrint)
       press = PrintProof.attach(q('print'), {
         page,
-        format: () => report?.format,
+        format: printFormat,
+        describe: (format) => {
+          if (tab === 'print') q('dim').textContent = fmt(format)
+        },
         original: () => original,
         show: showAfter,
         msg,
         current: () => modal.open && tab === 'print',
         busy: (v) => {
+          q('board').disabled = q('area').disabled = v
           working = v
         },
       })

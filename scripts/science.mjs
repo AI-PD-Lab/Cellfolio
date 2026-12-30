@@ -17,6 +17,7 @@ const actions = new Set([
   'workbook',
   'read_regions',
   'layer_document',
+  'print_proof',
   'image_catalog',
   'image_palette',
   'image_macro',

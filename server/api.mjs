@@ -483,7 +483,7 @@ export function service(engine, store, origin, science = null) {
         })
         delete data.bytes
       }
-      if (['export_figure', 'batch_images'].includes(params.name) && data.resource) {
+      if (['export_figure', 'batch_images', 'print_figure'].includes(params.name) && data.resource) {
         content.push({ type: 'resource', resource: data.resource })
         data.uri = data.resource.uri
         delete data.resource
