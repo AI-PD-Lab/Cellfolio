@@ -535,6 +535,10 @@ test(
     const call = (name, args) => api.execute(name, args)
     const find = await call('science_catalog', { area: 'layers', query: 'curves' })
     assert.equal(find.commands[0].id, 'curves')
+    const manipulations = await call('science_catalog', { area: 'layers', query: 'liquify' })
+    assert.ok(manipulations.commands.find((v) => v.id === 'warp'))
+    const warp = await call('science_catalog', { area: 'layers', id: 'warp' })
+    assert.equal(warp.examples.length, 4)
     const curve = await call('science_catalog', { area: 'layers', id: 'curves' })
     assert.deepEqual(curve.layer.params.knots[0], [0, 0])
     const src = await call('edit_image', { sources: [{ sample: 'spots' }], recipe: { steps: [] } })
@@ -544,6 +548,20 @@ test(
       curve.layer,
       { kind: 'fill', gradient: 'linear', color: '#A21331', mask: { kind: 'linear', angle: 90 } },
     ]
+    const editable = await call('edit_image', { ...args, layers: warp.examples })
+    const brush = warp.examples.at(-1)
+    brush.strokes.push({ mode: 'freeze', points: [[42, 30]], radius: 25 })
+    const after = await call('read_image', {
+      ...args,
+      id: editable.id,
+      layers: warp.examples,
+      showFreeze: 3,
+      probe: [[6, 5]],
+    })
+    assert.equal(after.displayLayers, 4)
+    assert.deepEqual(after.pixels, a.pixels)
+    const unmarked = await call('read_image', { ...args, id: editable.id, layers: warp.examples })
+    assert.notEqual(after.preview, unmarked.preview)
     const modified = await call('edit_image', { ...args, layers })
     const b = await call('read_image', { ...args, id: modified.id, probe: [[6, 5]] })
     assert.deepEqual(a.pixels, b.pixels)

@@ -381,3 +381,32 @@
     flex-wrap: wrap;
   }
 }
+
+#lab .px-warp-brushes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  padding: 4px;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+#lab .px-warp-brushes button {
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 11.5px;
+  padding: 6px 2px;
+  letter-spacing: -0.01em;
+}
+#lab .px-warp-brushes button > span {
+  max-width: 100%;
+}
+#lab .px-screen [data-pin] {
+  cursor: move;
+}
+#lab #pxMore > div {
+  max-height: 48vh;
+  overflow-y: auto;
+}

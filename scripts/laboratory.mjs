@@ -271,7 +271,7 @@ const orbit = {
 }
 const layerSchema = obj(
   {
-    kind: { enum: ['adjust', 'paint', 'image', 'fill', 'opacity', 'transform'] },
+    kind: { enum: ['adjust', 'paint', 'image', 'fill', 'opacity', 'transform', 'warp'] },
     name: { type: 'string', maxLength: 100 },
     visible: { type: 'boolean' },
     clip: { type: 'boolean', description: 'Protect existing transparency.' },
@@ -279,7 +279,10 @@ const layerSchema = obj(
     blend: optionalText('Blend mode, default normal. See science_catalog area layers.'),
     opacity: { type: 'number', minimum: 0, maximum: 1 },
     effect: optionalText('Adjustment ID from science_catalog area layers.'),
-    params: type('object', 'Adjustment controls.'),
+    params: type(
+      'object',
+      'Adjustment or warp controls. For warp use method perspective, mesh, pins or liquify. See science_catalog area layers, id warp.',
+    ),
     mask: type(
       'object',
       'A saved area, luminance/color range, painted mask or gradient. See science_catalog area layers.',
@@ -350,7 +353,7 @@ const def = (name, description, properties, required = []) => ({
 export const laboratoryTools = [
   def(
     'science_catalog',
-    'Search graph, statistics, image commands and display layers. Use area layers to discover image adjustments, brush, transform and mask settings. Pass id to get required columns, settings, model equations, limits and defaults.',
+    'Search graph, statistics, image commands and display layers. Use area layers to discover image adjustments, warp, brush, transform and mask settings. Pass id to get required columns, settings, model equations, limits and defaults.',
     {
       area: { enum: ['analysis', 'images', 'layers'] },
       query: { type: 'string', maxLength: 120 },
@@ -513,6 +516,7 @@ export const laboratoryTools = [
       maxSide: { type: 'integer', minimum: 64, maximum: 8192 },
       thresholdPreview: { type: 'boolean' },
       showMask: { ...index, description: 'Preview this layer mask (zero based).' },
+      showFreeze: { ...index, description: 'Preview protected areas in a liquify layer (zero based).' },
       returnPreview: { type: 'boolean' },
       includeRegions: { type: 'boolean' },
       includeMarks: type(
@@ -568,6 +572,7 @@ export async function scienceCall(service, name, args) {
   if (name === 'science_catalog') {
     if (args.area === 'layers') {
       const cat = (await service.run('image_catalog')).layers
+      if (args.id === 'warp') return cat.warp
       if (args.id) {
         const effect = cat.effects.find((v) => v.id === args.id)
         if (!effect) throw Error('Choose a layer effect ID from science_catalog.')
@@ -580,7 +585,16 @@ export async function scienceCall(service, name, args) {
           },
         }
       }
-      const { effects, ...settings } = cat
+      const { effects: adjustments, ...settings } = cat
+      const effects = [
+        ...adjustments,
+        {
+          id: 'warp',
+          name: 'Warp, perspective, mesh, pins & liquify',
+          section: 'Distort',
+          keywords: settings.warp.brushes,
+        },
+      ]
       const matches = ScienceData.findTools(
         args.category ? effects.filter((v) => v.section === args.category) : effects,
         args.query || '',

@@ -593,13 +593,23 @@ def draw(img, session, settings, notes):
         result.putalpha(
             Image.fromarray(np.where(mask, alpha if alpha is not None else 255, 0).astype(np.uint8))
         )
-    if settings.get("layers") or settings.get("_show_mask") is not None:
+    if (
+        settings.get("layers")
+        or settings.get("_show_mask") is not None
+        or settings.get("_show_freeze") is not None
+    ):
         import photo
 
         result = photo.render(
-            result, img, session, settings.get("layers", []), settings.get("_roi"), settings.get("_show_mask")
+            result,
+            img,
+            session,
+            settings.get("layers", []),
+            settings.get("_roi"),
+            settings.get("_show_mask"),
+            settings.get("_show_freeze"),
         )
-        if settings.get("_show_mask") is not None:
+        if settings.get("_show_mask") is not None or settings.get("_show_freeze") is not None:
             return result
     if img.overlay and settings.get("overlays", True):
         result = blend_images(result, img, session, notes)
@@ -820,6 +830,7 @@ def image_job(body):
             "export",
             "thresholdPreview",
             "showMask",
+            "showFreeze",
             "sequence",
             "volume",
             "draft3d",
@@ -891,6 +902,13 @@ def image_job(body):
         output["displayLayers"] = len(recipe["layers"])
         output["notes"].append(
             "Image layers affect the displayed image and rendered exports only. Pixel values, measurements and TIFF data exclude these edits."
+        )
+    if any(
+        isinstance(v, dict) and v.get("kind") == "warp" and v.get("visible", True)
+        for v in recipe.get("layers", [])
+    ):
+        output["notes"].append(
+            "Display warps change spatial relationships. Measurements and scale bars still use the original coordinates."
         )
     for i, source in enumerate(sources):
         img, meta = decode(source, output["notes"])
@@ -1032,8 +1050,20 @@ def image_job(body):
     elif body.get("returnPreview", True) or kind == "png":
         limit = integer(body.get("maxSide", 1400), "preview resolution", 64, 8192) if kind != "png" else None
         mask = body.get("showMask") if kind == "preview" else None
-        image = draw(img, session, {**recipe, "_roi": active_roi, "_show_mask": mask}, output["notes"])
-        if mask is None and output["threshold"] and body.get("thresholdPreview") and kind == "preview":
+        freeze = body.get("showFreeze") if kind == "preview" else None
+        image = draw(
+            img,
+            session,
+            {**recipe, "_roi": active_roi, "_show_mask": mask, "_show_freeze": freeze},
+            output["notes"],
+        )
+        if (
+            mask is None
+            and freeze is None
+            and output["threshold"]
+            and body.get("thresholdPreview")
+            and kind == "preview"
+        ):
             threshold = output["threshold"]
             plane = img.current_plane()
             mask = (plane >= threshold["lower"]) & (plane <= threshold["upper"])

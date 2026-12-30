@@ -11,6 +11,7 @@ import math
 import re
 
 import numpy as np
+import photo_warp
 from core import finite, integer, require
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -55,7 +56,7 @@ PAINT = [
     "smudge",
     "restore",
 ]
-KINDS = ["adjust", "image", "fill", "paint", "opacity", "transform"]
+KINDS = ["adjust", "image", "fill", "paint", "opacity", "transform", "warp"]
 BUDGET = 170_000_000
 MAX_PIXELS = 17_000_000
 MAX_LAYERS = 48
@@ -288,6 +289,7 @@ def catalog():
         modes=MODE_NAMES,
         brushes=PAINT,
         kinds=KINDS,
+        warp=photo_warp.catalog(),
         maxLayers=MAX_LAYERS,
         maxPixels=MAX_PIXELS,
         units="px",
@@ -966,7 +968,7 @@ def paint(base, strokes, original, mode, budget, keep=False):
     return result
 
 
-def render(original, img, session, layers, roi=None, show_mask=None):
+def render(original, img, session, layers, roi=None, show_mask=None, show_freeze=None):
     """Render a plane without mutating its image, LUTs, selections or measurements."""
     from images import draw, select_image
 
@@ -977,6 +979,14 @@ def render(original, img, session, layers, roi=None, show_mask=None):
         and w * h * sum(1 for v in layers if isinstance(v, dict) and v.get("visible", True)) <= BUDGET,
         "Use a smaller image, fewer layers or a cropped region for display edits.",
     )
+    if show_freeze is not None:
+        show_freeze = integer(show_freeze, "Liquify layer", 0, len(layers) - 1)
+        require(
+            show_mask is None
+            and isinstance(layers[show_freeze], dict)
+            and layers[show_freeze].get("kind") == "warp",
+            "Preview a single liquify layer.",
+        )
     if show_mask is not None:
         show_mask = integer(show_mask, "Mask layer", 0, len(layers) - 1)
     original = array(original.convert("RGBA"))
@@ -1024,7 +1034,7 @@ def render(original, img, session, layers, roi=None, show_mask=None):
                 isinstance(layer.get("name", ""), str) and len(layer.get("name", "")) <= 100,
                 "Enter a shorter layer name.",
             )
-            if show_mask != i and (not layer.get("visible", True) or opacity <= 0):
+            if show_mask != i and show_freeze != i and (not layer.get("visible", True) or opacity <= 0):
                 continue
             mask = mask_layer(a, layer.get("mask"), img, session, roi, budget)
             if show_mask == i:
@@ -1060,7 +1070,11 @@ def render(original, img, session, layers, roi=None, show_mask=None):
             elif kind == "paint":
                 a = mix(a, paint(a, layer.get("strokes", []), original, mode, budget, keep), strength)
             else:
-                if kind == "transform":
+                if kind == "warp":
+                    result = photo_warp.apply(a, layer, budget, preview=show_freeze == i)
+                    if show_freeze == i:
+                        return as_image(result)
+                elif kind == "transform":
                     result = array(transform(as_image(a), layer.get("transform", {}), (w, h)))
                 else:
                     effect = layer.get("effect")
