@@ -1084,6 +1084,7 @@ function svgThing(o, edit) {
   if (o.dashed && !o.route) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
   if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
   if(o.appearance) b=Appearance.draw(o,b,'cf-fx-'+ ++shapeSerial)
+  if (o.scaleBar) b += ScaleMarks.draw(o)
   const hit =
     edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
       ? '<rect class="hit" width="' + w + '" height="' + h + '"/>'

@@ -507,6 +507,9 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       guides: doc.guides,
       drafting: doc.drafting,
       outside: outside(doc),
+      scales: doc.things
+        .filter((o) => o.metric)
+        .map((o) => ({ id: o.id, field: editor.ScaleMarks.visible(o), bar: editor.ScaleMarks.plan(o) })),
     }
   }
   function safeLayer(o, recipes) {
@@ -960,13 +963,15 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     const attrs = {
       src: result.preview,
       iconName: active.name,
+      ...editor.ScaleMarks.fromLab(result, recipe),
       ...(keep ? { imageLab: S.imageLab({ sources, recipe, engine: result.engine }) } : {}),
     }
     let object,
       logs = []
     if (update) {
       check(!a.box?.id || a.box.id === target.id, 'Keep the current ID or create a copy.')
-      const { trace, vector, pdbCode, imageLab, ...base } = target
+      const { trace, vector, pdbCode, imageLab, metric, ...base } = target
+      if (!attrs.metric || attrs.metric.unit !== metric?.unit) delete base.scaleBar
       const source = result.sources[0].shape
       if (source.x / source.y !== w / h || target.imageLab?.recipe?.presentation) {
         const ratio = Math.min(base.w / w, base.h / h)

@@ -45,7 +45,7 @@ acts.crop = () => {
     ['polygon', 'pentagon', 'Polygon'],
   ]
   modal(
-    'Crop icon',
+    o.kind === 'image' ? 'Crop image' : 'Crop icon',
     '<div class="cropStudio"><div class="cropFrame"><svg id="cropCanvas" xmlns="http://www.w3.org/2000/svg"></svg></div><div class="cropControls"><h3>Mask</h3><div class="cropChoice">' +
       shapes
         .map(
@@ -67,7 +67,10 @@ acts.crop = () => {
     w = (full.w * 360) / size,
     h = (full.h * 360) / size
   canvas.setAttribute('viewBox', '-20 -20 ' + (w + 40) + ' ' + (h + 40))
-  const body = svgThing({ ...full, x: 0, y: 0, w, h, rot: 0, opacity: 1, skew: 0 }, false)
+  const body = svgThing(
+    { ...full, scaleBar: undefined, x: 0, y: 0, w, h, rot: 0, opacity: 1, skew: 0 },
+    false,
+  )
   const clamp = (v, l = 0, r = 1) => Math.min(r, Math.max(l, v))
   function render() {
     const X = c.x * w,
@@ -84,6 +87,9 @@ acts.crop = () => {
       y +
       '" r="5.6" stroke="#6747d8" stroke-width="1.8" fill="white" style="cursor:move"/>'
     const contour = cropContour(c, W, H)
+    const preview = { ...full, ...cropResult(full, c) }
+    const bar = ScaleMarks.plan(preview)
+    const warning = bar?.warning
     const grips = p
       ? p.map(([u, v], i) => handle(u * W, v * H, 'p' + i)).join('')
       : [
@@ -113,12 +119,21 @@ acts.crop = () => {
         '<g data-grip="move" style="cursor:move" fill="transparent" stroke="#6446d8" vector-effect="non-scaling-stroke" stroke-width="1.5">' +
           contour +
           '</g>' +
+          (bar && !warning
+            ? '<g pointer-events="none" transform="scale(' +
+              360 / size +
+              ')">' +
+              ScaleMarks.draw(preview) +
+              '</g>'
+            : '') +
           grips,
       )
     for (const btn of $$('[data-mask]')) btn.classList.toggle('active', btn.dataset.mask === c.shape)
-    $('#cropHint').textContent = p
-      ? 'Drag a point to reshape. Click an edge to add a point. Option-click a point to remove it.'
-      : 'Drag a handle to crop. Move the frame to reposition it. The original stays available.'
+    $('#cropHint').textContent = warning
+      ? warning + ' The bar will be hidden for this crop.'
+      : p
+        ? 'Drag a point to reshape. Click an edge to add a point. Option-click a point to remove it.'
+        : 'Drag a handle to crop. Move the frame to reposition it. The original stays available.'
   }
   for (const b of $$('[data-mask]'))
     b.onclick = () => {

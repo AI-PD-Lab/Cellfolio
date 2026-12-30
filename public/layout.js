@@ -503,6 +503,11 @@ function createEngine(library) {
         )
         a.src = o.src
         if (o.imageLab) a.imageLab = ScienceData.imageLab(o.imageLab)
+        if (o.metric) a.metric = ScaleMarks.metric(o.metric)
+        if (o.scaleBar) {
+          requireValue(a.metric, 'Calibrate this image first.')
+          a.scaleBar = ScaleMarks.settings(o.scaleBar)
+        }
         if (typeof o.pdbCode === 'string' && /^[0-9][A-Z0-9]{3}$/.test(o.pdbCode)) a.pdbCode = o.pdbCode
         if (o.vector) {
           const { w, h, ink, layers, outline } = o.vector

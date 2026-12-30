@@ -445,3 +445,30 @@ path.daMove:hover {
     max-height: 18vh;
   }
 }
+#dialog .smWhere .plotRow label {
+  margin: 5px 0;
+}
+#dialog .smWhere .plotRow .saveLook {
+  margin: 9px 0;
+}
+.smInput {
+  overflow: auto;
+  max-height: 65vh;
+  padding-inline: 3px;
+  scrollbar-width: thin;
+}
+#smResult {
+  font-variant-numeric: tabular-nums;
+  color: #5a40b6;
+  text-align: center;
+}
+#dialog .smEditor .sub {
+  line-height: 1.55;
+}
+#dialog .smEditor #plotPreview > svg {
+  max-height: 42vh;
+}
+#smSeparate {
+  margin-top: 8px;
+  font-size: 12px;
+}

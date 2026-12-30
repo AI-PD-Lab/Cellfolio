@@ -198,7 +198,7 @@ acts.repeatCopies = () => {
     },
   )
 }
-acts.scaleBar = () => {
+acts.separateScaleBar = () => {
   const source = one()
   const region =
     sel.length === 1 && source.kind === 'image' ? geo.bounds(source) : { x: 0, y: 0, w: doc.w, h: doc.h }

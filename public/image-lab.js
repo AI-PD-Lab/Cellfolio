@@ -2479,11 +2479,16 @@ async function openImageLab({ target = null, files = null } = {}) {
       const attrs = {
         src: data.preview,
         iconName: name(),
+        ...ScaleMarks.fromLab(data, recipe),
         ...(keep ? { imageLab: ScienceData.imageLab({ sources, recipe, engine: data.engine }) } : {}),
       }
       let object
       if (target && !asCopy) {
         object = { ...target }
+        if (!attrs.metric) {
+          delete object.metric
+          delete object.scaleBar
+        } else if (attrs.metric.unit !== object.metric?.unit) delete object.scaleBar
         for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
         const shape = (result.sources[0] || active(result)).shape
         if (w / h !== shape.x / shape.y || target?.imageLab?.recipe?.presentation) {

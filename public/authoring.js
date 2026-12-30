@@ -105,6 +105,10 @@ function createAuthoring(engine, library) {
       'rows cols margin gutter x y visible clear insets rowGap locked',
       'Set nonprinting panel guides. Use a single margin or insets [top, right, bottom, left]. gutter is shared unless rowGap is provided. x and y list custom positions, up to 64 per axis. All positions are in page pixels. Set locked to fix ruler guides.',
     ],
+    scaleBar: [
+      'field values display clear forget',
+      'Set physical calibration or a linked, crop-aware scale bar on one or more images.',
+    ],
     constraints: [
       'frame x y width height fit styles minWidth minHeight maxWidth maxHeight together clear',
       'Anchor a layer or selection to the artboard or another layer and choose how it follows a resize.',
@@ -374,6 +378,7 @@ function createAuthoring(engine, library) {
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
+        ...(command === 'scaleBar' ? ScaleMarks.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
@@ -868,6 +873,10 @@ function createAuthoring(engine, library) {
     if (o.kind === 'image' && ('src' in values || 'imageLab' in values)) {
       check(!o.imageLab, 'Use edit_image for an editable image so linked results stay in sync.')
       check(!('imageLab' in values), 'Use edit_image to create an image recipe.')
+      if (values.src !== o.src) {
+        delete o.metric
+        delete o.scaleBar
+      }
     }
     if (o.kind === 'chart' && 'chart' in values)
       check(
@@ -1223,6 +1232,10 @@ function createAuthoring(engine, library) {
         check(['update', 'convert'].includes(a.action), 'Choose a shape action.')
         return items.map((o) => Parametric.revise(o, a))
       }
+      if (op === 'scaleBar') {
+        for (const o of items) ScaleMarks.apply(o, a)
+        return items
+      }
       if (op === 'constraints')
         return Constraints.assign(d, items, a.frame != null ? { ...a, frame: key(a.frame).id } : a)
       if (op === 'snap') return Drafting.apply(d, items, a, geometry)
@@ -1472,6 +1485,7 @@ function createAuthoring(engine, library) {
       rot: o.rot || 0,
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group, folders: LayerTree.path(o) } : {}),
+      ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
       ...(o.symbol ? { symbol: o.symbol } : {}),
       ...(o.inks ? { inks: o.inks } : {}),
@@ -1533,6 +1547,7 @@ function createAuthoring(engine, library) {
     Drafting,
     Constraints,
     LayerTree,
+    ScaleMarks,
     Routes,
   }
   return studio

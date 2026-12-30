@@ -516,6 +516,7 @@ stage.oncontextmenu = (e) => {
         ['cut', 'scissors', 'Cut'],
         ['duplicate', 'copy-plus', 'Duplicate'],
         ['transformSelection', 'scaling', 'Transform selection…'],
+        ...(sel.length===1&&one().kind==='image'?[['scaleBar','ruler','Calibrate & add scale bar…']]:[]),
         ['constraints','pin','Layout constraints…'],
         ['isolateLayers','scan','Isolate selection'],
         ['repeatCopies', 'repeat', 'Repeat selection…'],
