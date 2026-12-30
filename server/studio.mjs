@@ -1,6 +1,6 @@
 // An MCP operation works on a validated private copy. Nothing is written until
 // the last calculation, layer edit and document check have all succeeded.
-export function studioService({ engine, science, save, read, list, manage, summary, objectSpec }) {
+export function studioService({ engine, science, artwork, save, read, list, manage, summary, objectSpec }) {
   const editor = engine.author
   if (!editor) return { tools: [] }
   const {
@@ -66,6 +66,13 @@ export function studioService({ engine, science, save, read, list, manage, summa
   if(science&&engine.graphics?.png)available.push('psd','ora')
   if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
+  const assetId = text('Library ID from list_assets.')
+  const assetFields = {
+    name: text('Artwork name.'),
+    tags: array(text(), 12),
+    folder: text('Collection name. Empty for unfiled artwork.'),
+    favorite: bool,
+  }
   const tools = [
     make(
       'workspace_guide',
@@ -144,6 +151,73 @@ export function studioService({ engine, science, save, read, list, manage, summa
       { id, style: text('Optional style ID.') },
       ['id'],
     ),
+    make(
+      'asset_guide',
+      'Learn what saved artwork contains and how to exchange a kit or reuse a selection.',
+      {},
+    ),
+    ...(artwork
+      ? [
+          make(
+            'list_assets',
+            'Find saved artwork by name, tags or folder. Page with the returned cursor. Use trash for deleted artwork.',
+            { query: text(), folder: text(), favorite: bool, trash: bool, cursor: text() },
+          ),
+          make(
+            'inspect_asset',
+            'Inspect reusable layers. Set includeProject only to retrieve the full artwork including saved data.',
+            { assetId, includeProject: bool },
+            ['assetId'],
+          ),
+          make(
+            'save_asset',
+            'Save named layers to the artwork library. Omit ids to save the whole artboard. IncludeData adds originals and complete linked worksheets. Plotted values, hidden layers and image pixels are still part of the drawing by default.',
+            { id, board, ids: array(layerId, 1500), ...assetFields, includeData: bool },
+            ['id', 'name'],
+            'write',
+          ),
+          make(
+            'place_asset',
+            'Place an independent editable copy in a new revision or project. Set center x,y and optional scale or artworkWidth, clockwise angle and fit within page. Set symbol to start a symbol.',
+            {
+              ...base,
+              assetId,
+              x: number,
+              y: number,
+              scale: number,
+              artworkWidth: number,
+              angle: number,
+              group: bool,
+              fit: bool,
+              symbol: bool,
+              preview: bool,
+              dryRun: bool,
+            },
+            ['assetId'],
+            'write',
+          ),
+          make(
+            'manage_asset',
+            'Rename, move, tag or favorite an asset with update. Duplicate, trash or restore saved artwork without changing earlier insertions.',
+            { assetId, action: oneOf('update', 'duplicate', 'trash', 'restore'), ...assetFields },
+            ['assetId', 'action'],
+            'manage',
+          ),
+          make(
+            'export_assets',
+            'Return an editable artwork kit. May contain original data saved with these assets.',
+            { assetIds: array(assetId, 100) },
+            ['assetIds'],
+          ),
+          make(
+            'import_assets',
+            'Import a Cellfolio artwork kit as new library entries.',
+            { kit: obj },
+            ['kit'],
+            'write',
+          ),
+        ]
+      : []),
     make(
       'protein_guide',
       'View protein drawing styles, color palettes and camera settings. Use edit_figure with op protein for PDB or mmCIF text. Use import_protein to fetch a public accession.',
@@ -2162,6 +2236,31 @@ export function studioService({ engine, science, save, read, list, manage, summa
       }
       return { styles, unused: editor.TypeStyles.unused(doc) }
     }
+    if (name === 'asset_guide') return { ...editor.ArtworkKit.guide(), available: !!artwork }
+    if (name === 'list_assets') return artwork.list(a)
+    if (name === 'inspect_asset') {
+      const r = await artwork.get(a.assetId)
+      return {
+        ...artwork.info(r),
+        layers: r.doc.things.map(editor.layerInfo),
+        ...(a.includeProject ? { artwork: r.doc } : {}),
+      }
+    }
+    if (name === 'save_asset') {
+      const { id, ids, ...meta } = a
+      const doc = editor.ArtworkKit.capture(engine, (await read(id)).doc, ids, meta)
+      return artwork.run({ op: 'save', ...meta, doc })
+    }
+    if (name === 'manage_asset') return artwork.manage(a)
+    if (name === 'place_asset') {
+      const { assetId, x, y, artworkWidth, scale, angle, fit, symbol, group } = a
+      const r = await artwork.get(assetId)
+      const options = { artwork: r.doc, x, y, width: artworkWidth, scale, angle, fit, symbol, group }
+      const { doc, selection, log } = editor.edit(await root(a), [{ op: 'asset', options }])
+      return finish(doc, a, { selection, log, assetId })
+    }
+    if (name === 'export_assets') return { kit: await artwork.run({ op: 'export', assetIds: a.assetIds }) }
+    if (name === 'import_assets') return artwork.run({ op: 'import', kit: a.kit })
     if (name === 'protein_guide') return editor.ProteinArt.guide()
     if (name === 'inspect_protein') {
       if (a.text != null) {

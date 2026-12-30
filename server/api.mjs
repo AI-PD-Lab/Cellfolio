@@ -1,3 +1,4 @@
+import { createAssetService } from './assets.mjs'
 import { studioService } from './studio.mjs'
 // The same service is used by the Site Worker, local HTTP and local MCP.
 const str = (description, maxLength = 80) => ({ type: 'string', description, maxLength, minLength: 1 })
@@ -300,7 +301,8 @@ export function service(engine, store, origin, science = null) {
     ...(record.doc.artboards ? { boardCount: record.doc.artboards.length } : {}),
     url: origin + '/#figure=' + record.id,
   })
-  const studio = studioService({ engine, science, save, read, list, manage, summary, objectSpec })
+  const artwork = createAssetService(engine, store?.assets?.(), limit)
+  const studio = studioService({ engine, science, artwork, save, read, list, manage, summary, objectSpec })
   const tools = baseTools.concat(studio.tools, science?.tools || [])
   async function save(doc, source, parent) {
     doc = engine.validate(doc)
@@ -509,15 +511,16 @@ export function service(engine, store, origin, science = null) {
       return { ...base, result: { isError: true, content: [{ type: 'text', text: e.message }] } }
     }
   }
-  return { save, read, list, manage, execute, rpc }
+  return { save, read, list, manage, execute, rpc, artwork }
 }
-export function bucketStore(bucket, user) {
-  const prefix = 'figures/' + encodeURIComponent(user) + '/'
+export function bucketStore(bucket, user, shelf = false) {
+  const prefix = (shelf ? 'artwork/' : 'figures/') + encodeURIComponent(user) + '/'
   async function put(r, meta) {
     const summary = encodeURIComponent(JSON.stringify({ ...meta, url: undefined }))
     await bucket.put(prefix + r.id, JSON.stringify(r), { customMetadata: { summary } })
   }
   return {
+    assets: () => bucketStore(bucket, user, true),
     write: put,
     update: put,
     async read(key) {
@@ -572,6 +575,12 @@ export async function handle(request, engine, store, base, science = null) {
       return answer ? json(answer) : new Response(null, { status: 202 })
     }
     requireUser()
+    if (p === '/api/assets' && post) {
+      ensure(api.artwork, 'This workspace does not have a saved artwork library.')
+      ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
+      ensure(Number(request.headers.get('content-length')) <= (store?.maxBytes || maxBytes), 'Artwork file too large')
+      return json(await api.artwork.run(await request.json()))
+    }
     if (p === '/api/figures' && post) {
       ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
       ensure(

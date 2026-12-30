@@ -149,6 +149,10 @@ function createAuthoring(engine, library) {
       'action id name newId kind base next values pack start end thenNext apply capture keepLocal inherit replace styles',
       'Create and apply linked paragraph or character styles across all artboards. Use install for a preset pack. Create with capture=true or sample a selected layer. Update a style by ID or duplicate with inherit=true. Use apply, clear, reset or detach on text, optionally on a range. Delete retains formatting. Use select to find usages on the active page and inspect_text_styles for the full book.',
     ],
+    asset: [
+      'artwork x y angle group symbol fit width scale',
+      'Insert a portable artwork document with independent layers and resources. Use place_asset for a saved library ID.',
+    ],
     paste: [
       'mode name sheet delimiter decimal header text id layerName x y w h theme',
       'Import delimited text as a new worksheet. Pass mode table for a linked editable table or worksheet for data only. Name the new sheet with name and an unused sheet ID. Use inspect_paste to check parsing, column types and suggested graphs. delimiter is auto, tab, comma, semicolon, pipe or column. decimal is auto, point or comma. header is true, false or auto.',
@@ -490,6 +494,7 @@ function createAuthoring(engine, library) {
         ...(command === 'flood' ? { flood: VectorFlood.guide() } : {}),
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
+        ...(command === 'asset' ? ArtworkKit.guide() : {}),
         ...(command === 'protein' ? ProteinArt.guide() : {}),
         ...(command === 'branch' ? BranchArrows.guide() : {}),
         ...(command === 'table' ? FigureTables.guide() : {}),
@@ -1346,6 +1351,7 @@ function createAuthoring(engine, library) {
       masterId = null
       threadId = null
       pastedSheet = null
+      if (op === 'asset') return ArtworkKit.place(engine, d, a)
       if (op === 'paste') {
         const {
           text,
@@ -2066,6 +2072,7 @@ function createAuthoring(engine, library) {
     ScientificDrawing,
     Worksheets,
     Artboards,
+    ArtworkKit,
     FigureLinks,
     PathStudio,
     InkStudio,

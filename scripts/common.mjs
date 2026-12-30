@@ -78,6 +78,7 @@ export const extensions = [
   'public/versions.js',
   'public/assistant-edits.js',
   'public/paste-data.js',
+  'public/artwork-kit.js',
   'public/authoring.js',
   'public/press.js',
   'public/slide-charts.js',

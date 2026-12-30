@@ -53,6 +53,7 @@ async function placePersonal(o, x = doc.w / 2, y = doc.h / 2) {
 async function personalPanel(el) {
   el.classList.add('personal')
   el.innerHTML =
+    '<div id="assetStrip"></div>' +
     btn('createIcon', 'image-plus', 'Image to icon', '', 'border') +
     btn('proteinIcon', 'waypoints', 'Import protein', '', 'border') +
     (location.protocol === 'cellfolio:'
@@ -64,6 +65,7 @@ async function personalPanel(el) {
     '<div class="field">' +
     ico('search') +
     '<input type="search" aria-label="Search my icons" placeholder="Search my icons"></div><div class="personalGrid"></div>'
+  ArtworkUI.panel(el.querySelector('#assetStrip'))
   const input = el.querySelector('input'),
     grid = el.querySelector('.personalGrid')
   try {

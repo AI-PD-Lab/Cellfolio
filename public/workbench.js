@@ -542,6 +542,7 @@ stage.oncontextmenu = (e) => {
             ]
           : current().every(Sequences.repeatable)?[['sequences','repeat','Blend & repeat…']]:[]),
         ['repeatCopies', 'repeat', 'Repeat selection…'],
+        ['saveArtwork', 'bookmark-plus', 'Save to My icons…'],
         ['selectionExport', 'download', 'Export selection…'],
         ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),
         ['colorStudio', 'palette', 'Color studio…'],

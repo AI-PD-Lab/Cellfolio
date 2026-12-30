@@ -266,6 +266,8 @@ const ToolIndex = (() => {
       ['panel:icons', 'Icon library', 'bio ML scientific illustration', 'browse_icons'],
       ['panel:personal', 'My icons', 'custom library', 'browse_icons'],
       ['upload', 'Place an image', 'PNG SVG JPEG bitmap WebP import', 'add'],
+      ['artworkLibrary', 'Saved artwork', 'reuse assets collections kits groups library', 'list_assets'],
+      ['saveArtwork', 'Save artwork to My icons', 'reuse asset group panel kit', 'save_asset'],
       ['createIcon', 'Make an icon from an image', 'convert stylize trace recolor vector'],
       ['reuseImage', 'Restyle selected image', 'vectorize recolor shade', 'parts', 'image'],
       ['proteinIcon', 'Protein structure to icon', 'PDB mmCIF import accession PyMOL ChimeraX protein', 'protein_guide'],

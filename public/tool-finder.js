@@ -114,9 +114,16 @@ const ToolFinder = (() => {
         const [data, images] = PrintProof.available()
           ? await Promise.all(['catalog', 'image_catalog'].map((k) => LabUI.catalog(k).catch(() => null)))
           : []
-        const extra = [...personal, ...T.science(data, images)]
+        const saved = (await ArtworkUI.all().catch(() => [])).map((v) => ({
+          id: 'artwork:' + v.id,
+          title: v.name,
+          group: v.folder || 'Saved artwork',
+          section: 'icon',
+          tags: ['custom saved artwork', v.folder, ...v.tags].join(' '),
+        }))
+        const extra = [...personal, ...saved, ...T.science(data, images)]
         list = [
-          ...list.filter((r) => !r.id.startsWith('mine:') && !/^(data|image|effect):/.test(r.id)),
+          ...list.filter((r) => !/^(mine|artwork):/.test(r.id) && !/^(data|image|effect):/.test(r.id)),
           ...extra,
         ]
         map = new Map(list.map((row) => [row.id, row]))
@@ -197,6 +204,7 @@ const ToolFinder = (() => {
       if (prefix === 'shape') return ShapeGallery.open(null, value)
       if (prefix === 'brush') return BrushGallery.open(null, null, value)
       if (prefix === 'icon') return await addIcon(value)
+      if (prefix === 'artwork') return await ArtworkUI.place(value)
       if (prefix === 'mine') {
         const record = await personalStore('get', value)
         if (!record) throw Error('This icon has been removed.')
