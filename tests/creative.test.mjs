@@ -10,6 +10,7 @@ const graphics = vm.runInNewContext(
     read('public/art.js'),
     read('public/biobrush.js'),
     read('public/render.js'),
+    read('public/planes.js'),
     read('public/crop.js'),
     '({exportSvg,strandGeometry,framedArtwork,cropResult,uncropped,art})',
   ].join('\n'),
@@ -82,6 +83,12 @@ test('Cropping a rotated object can be undone after reloading the project', () =
   }
   const d = validate({ ...o, ...graphics.cropResult(o, mask) })
   const restored = graphics.uncropped(d.things[0])
+  const projected = { ...o, plane: engine.author.PlaneStudio.settings({ face: 'right', spin: 25 }, true) }
+  const clipped = validate({ ...projected, ...graphics.cropResult(projected, mask) })
+  const unprojected = graphics.uncropped(clipped.things[0])
+  for (const k of ['x', 'y', 'w', 'h', 'rot', 'skew'])
+    assert.ok(Math.abs(o[k] - unprojected[k]) < 1e-8)
+  assert.match(graphics.exportSvg(clipped), /matrix\(/)
   for (const k of ['x', 'y', 'w', 'h', 'rot', 'skew']) assert.ok(Math.abs(o[k] - restored[k]) < 1e-8)
   assert.match(graphics.exportSvg(d), /<clipPath .*?<polygon points=/)
   assert.throws(() => validate({ ...o, crop: { ...mask, w: 1 } }), /Invalid crop/)
