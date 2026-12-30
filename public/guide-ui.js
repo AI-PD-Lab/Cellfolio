@@ -52,11 +52,12 @@ const GuideUI = (() => {
     }
     return info
   }
-  function open(page = 'read') {
+  function open(page = 'read', initialTopic) {
     if ($('dialog[open]') || typeSession || drag) return
     popup.hidden = true
     const prefs = saved(),
       dialog = document.createElement('dialog')
+    if (B.topics.some((t) => t.id === initialTopic)) prefs.topic = initialTopic
     let mode = Object.hasOwn(tabs, page) ? page : 'read',
       pinned = false,
       info,

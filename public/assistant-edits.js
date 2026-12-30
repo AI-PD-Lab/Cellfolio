@@ -66,6 +66,8 @@ const AssistantEdits = (() => {
         ? o.text
         : o.layerName ||
           lookup?.(o.key)?.name ||
+          (o.chemical && 'Chemical structure') ||
+          (o.trace?.illustration && 'Protein structure') ||
           o.parametric?.type ||
           o.ribbon?.preset ||
           o.chart?.method ||
@@ -96,8 +98,11 @@ const AssistantEdits = (() => {
         h: num(o.h),
       }
       if (o.locked) layer.locked = true
-      if (o.kind === 'text') layer.text = take(o.text, 220)
-      else if (o.layerName || o.key || o.parametric || o.ribbon) layer.name = display(o, lookup)
+      if (o.kind === 'text') {
+        layer.text = take(o.text, 220)
+        if (o.text?.length > layer.text.length) layer.truncated = true
+      } else if (o.layerName || o.key || o.parametric || o.ribbon || o.chemical || o.trace?.illustration)
+        layer.name = display(o, lookup)
       if (o.diagram) {
         const d = o.diagram
         layer.diagram = {

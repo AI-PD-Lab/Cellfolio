@@ -702,16 +702,16 @@ const GuideBook = (() => {
     'assistant',
     'Work with an assistant',
     'messages-square',
-    'Review proposed changes in the app, or give a connected client access to saved projects through MCP.',
+    'Get layout feedback, preview edits and draft diagrams on this device. Optional MCP connections can work on saved projects.',
     [
       [
         'Ask about the figure',
-        'Open Assistant and select a configured provider. Review the selection and the context summary before sending.',
+        'Open Assistant. Select a few layers and ask “What am I editing?” or “Check the layout”. Try “Align the labels along their top edge” or write steps separated by arrows for a draft.',
         'panel:assistant',
       ],
       [
         'Inspect a proposal',
-        'Compare the original and the proposed layers. Apply only the changes you want. Undo returns to the previous state.',
+        'Compare the original and the proposed layers. Check the wording and visual result before you apply. A single undo restores the original.',
       ],
       [
         'Use a saved figure',
@@ -724,7 +724,7 @@ const GuideBook = (() => {
         'history',
       ],
     ],
-    'Connected chat may send text and figure metadata to the chosen provider. The project server has broader access, including stored worksheets and images. Connect only trusted clients.',
+    'Cellfolio starts on this device. If you choose a connection, chat can send text and figure metadata to that provider. The project server has broader access, including stored worksheets and images. Connect only trusted clients.',
     ['panel:projects', 'review'],
   )
   function filter(query = '', group = '') {

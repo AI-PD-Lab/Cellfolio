@@ -169,3 +169,51 @@
     background: #fff;
   }
 }
+
+#chatPane .modelRow #models {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#chatPane .bubble .chatTool,
+#chatPane .bubble .chatGuide {
+  width: 100%;
+  text-align: left;
+  min-height: 32px;
+  justify-content: flex-start;
+  white-space: normal;
+  height: auto;
+  line-height: 1.4;
+  padding: 6px 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: white;
+}
+#chatPane .bubble .chatGuide {
+  background: transparent;
+  padding-left: 0;
+  border: 0;
+}
+#chatPane .bubble button:hover {
+  color: #382295;
+}
+#chatPane #connectionNote {
+  padding: 0 4px;
+}
+#chatPane #dataNotice {
+  padding-right: 7px;
+}
+#chatPane #composer {
+  flex: none;
+}
+#chatPane #messages {
+  margin: 0;
+  padding: 0 2px 6px 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+#chatPane .chatStart {
+  padding-top: 10px;
+}
+#chatPane .suggestion {
+  margin: 4px 0;
+}

@@ -38,7 +38,7 @@ function canvasSummary() {
 }
 function makePlan(result, prompt) {
   if (!Array.isArray(result.stages) || result.stages.length < 2 || result.stages.length > 8)
-    throw Error('Try naming two to six stages in your request.')
+    throw Error('Try naming two to eight stages in your request.')
   let unmatched = []
   const steps = result.stages.map((s, i) => {
     const label = String(s.label || s.icon || 'Stage ' + (i + 1))
@@ -66,39 +66,95 @@ function makePlan(result, prompt) {
     unmatched,
   }
 }
-async function sendChat(prompt, asDraft, propose = false) {
-  if (chatBusy || !modelId || !prompt.trim()) return
-  const state = propose ? AssistantReview.capture() : null
+let chatTask,
+  providerCheck = 0,
+  findingConnections = false
+const builtInChatTools = () => ({ id: 'built-in', name: 'Cellfolio · Figure tools', local: true, model: false })
+
+async function chatResult(provider, prompt, mode, state, previous, signal) {
+  const local = provider.id === 'built-in'
+  const ask = { question: prompt, mode, context: state?.context }
+  let requested = mode,
+    context = mode === 'edit' ? state.context : canvasSummary()
+  if (local) {
+    const env = { refs: state.refs, doc }
+    let answer = StudioAssistant.suggest(engine, ask, env)
+    if (
+      (answer.actions?.length || answer.topic) &&
+      mode !== 'draft' &&
+      /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(prompt)
+    ) {
+      env.rows = await ToolFinder.assistantTools()
+      if (signal.aborted) return null
+      answer = StudioAssistant.suggest(engine, ask, env)
+    }
+    if (!answer.generate) return { ...answer, source: 'On this device' }
+    requested = answer.generate
+    if (!provider.model)
+      return {
+        ...StudioAssistant.fallback(engine, { ...ask, mode: requested }, env),
+        source: 'On this device',
+      }
+    if (answer.context) context = answer.context
+  }
+  const response = await fetch('/api/assistant', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal,
+    body: JSON.stringify({
+      provider: provider.id,
+      question: prompt,
+      context,
+      edit: requested === 'edit',
+      history: previous,
+      draft: requested === 'draft',
+    }),
+  })
+  const r = await response.json()
+  if (r.error) throw Error(r.error)
+  const source = local
+    ? 'On-device model · Check scientific details'
+    : r.used === true
+      ? 'Read figure via MCP'
+      : r.used === false
+        ? 'Figure context was not read'
+        : ''
+  // Only trusted local lookups can supply tools. Model output is always
+  // treated as untrusted text, a diagram description or a review proposal.
+  if (requested === 'edit')
+    return { source, used: r.used, text: r.text, commands: r.commands, review: true }
+  if (requested === 'draft') return { source, title: r.title, stages: r.stages, draft: true }
+  return { text: r.text, source }
+}
+async function sendChat(prompt, asDraft = false, propose = false) {
+  const provider = providers?.find((p) => p.id === modelId)
+  if (chatBusy || !provider || !prompt.trim()) return
+  const state = propose || provider.id === 'built-in' ? AssistantReview.capture() : null
   const previous = messages
     .slice(-6)
     .map((m) => (m.me ? 'You' : 'Assistant') + ': ' + m.text)
     .join('\n')
     .slice(-1700)
   const key = chatKey
+  const task = (chatTask = new AbortController())
   chatInput = ''
   chatBusy = true
   messages.push({ me: true, text: prompt })
   refreshChat()
   try {
-    const response = await fetch('/api/assistant', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        provider: modelId,
-        question: prompt,
-        context: state?.context ?? canvasSummary(),
-        edit: propose,
-        history: previous,
-        draft: asDraft,
-      }),
-    })
-    const r = await response.json()
-    if (key !== chatKey) return
-    if (r.error) throw Error(r.error)
-    const source =
-      r.used === true ? 'Read figure via MCP' : r.used === false ? 'Figure context was not read' : ''
-    if (propose) messages.push({ ...AssistantReview.receive(r, state), source })
-    else if (asDraft) {
+    const r = await chatResult(
+      provider,
+      prompt,
+      asDraft ? 'draft' : propose ? 'edit' : 'chat',
+      state,
+      previous,
+      task.signal,
+    )
+    if (key !== chatKey || task.signal.aborted || !r) return
+    const source = r.source
+    if (r.review || Array.isArray(r.commands))
+      messages.push({ ...AssistantReview.receive(r, state), source })
+    else if (r.draft || Array.isArray(r.stages)) {
       const plan = makePlan(r, prompt)
       messages.push({
         plan,
@@ -108,116 +164,155 @@ async function sendChat(prompt, asDraft, propose = false) {
           '\n' +
           plan.steps.map((s) => s.label).join(' → ') +
           (plan.unmatched.length
-            ? '\nChoose replacement icons for these unmatched labels before opening: ' +
+            ? '\nCheck the icons for ' +
               plan.unmatched.join(', ') +
-              '.'
-            : '\nReview the suggested icons and labels before opening.'),
+              '. You can choose replacements in the draft.'
+            : '\nReview the icons and labels before opening.'),
       })
-    } else if (typeof r.text === 'string') messages.push({ text: r.text, source })
+    } else if (typeof r.text === 'string')
+      messages.push({ text: r.text, source, actions: r.actions, topic: r.topic })
     else throw Error('Try rephrasing your request.')
   } catch (err) {
-    if (key === chatKey) messages.push({ text: err.message })
+    if (key === chatKey && !task.signal.aborted) messages.push({ text: err.message })
   } finally {
-    chatBusy = false
-    refreshChat()
-    $('#prompt')?.focus()
+    if (chatTask === task) {
+      chatBusy = false
+      chatTask = undefined
+      refreshChat()
+      $('#prompt')?.focus()
+    }
   }
 }
 function refreshChat() {
   if (panel === 'assistant') panelUI()
 }
+function cancelChat() {
+  if (!chatBusy) return
+  chatKey++
+  chatTask?.abort()
+  chatTask = undefined
+  chatBusy = false
+  messages.push({ text: 'Stopped. Your figure is unchanged.' })
+  refreshChat()
+  $('#prompt')?.focus()
+}
 function resetChat() {
   chatKey++
+  chatTask?.abort()
+  chatTask = undefined
+  chatBusy = false
   messages = []
   chatInput = ''
   refreshChat()
 }
-async function discoverModels() {
-  try {
-    if (location.protocol !== 'cellfolio:') throw Error()
-    const r = await (await fetch('/api/assistant')).json()
-    providers = r.providers
-    modelNote = r.error
-    modelId =
-      providers.find((p) => p.id === (modelId || localStorage.cfAssistant))?.id || providers[0]?.id || ''
-  } catch {
-    providers = []
-    modelNote = 'Open the Cellfolio desktop app to use connected chat.'
+async function discoverModels(connections = false) {
+  if (location.protocol !== 'cellfolio:' || chatBusy) return
+  const key = ++providerCheck
+  if (connections) {
+    findingConnections = true
+    modelNote = 'Looking for optional connections…'
+    refreshChat()
   }
-  refreshChat()
+  try {
+    const r = await (await fetch('/api/assistant' + (connections ? '?connections=1' : ''))).json()
+    if (key !== providerCheck) return
+    providers = r.providers?.length ? r.providers : [builtInChatTools()]
+    if (!providers.some((o) => o.id === modelId)) {
+      modelId = 'built-in'
+      messages = []
+    }
+    modelNote = r.error || (connections ? 'Choose an assistant above to start a separate chat.' : '')
+  } catch {
+    if (key !== providerCheck) return
+    modelNote = connections ? 'No optional assistants found. Use Cellfolio on this device.' : ''
+  } finally {
+    if (key === providerCheck) {
+      findingConnections = false
+      refreshChat()
+    }
+  }
 }
 function chatPanel(p) {
+  const desktop = location.protocol === 'cellfolio:'
+  if (!providers) {
+    providers = [builtInChatTools()]
+    modelId = 'built-in'
+    if (desktop) discoverModels()
+  }
+  const provider = providers.find((o) => o.id === modelId) || providers[0] || builtInChatTools()
+  const local = provider.id === 'built-in'
+  const canEdit = local || provider.connected
+  if (chatMode === 'edit' && !canEdit) chatMode = 'chat'
   p.insertAdjacentHTML(
     'beforeend',
-    '<div id="chatPane"><div class="row modelRow"><select id="models" aria-label="Assistant provider"></select>' +
-      btn('discover', 'refresh-cw', '', 'Refresh models') +
-      btn('clearChat', 'message-square-plus', '', 'New chat') +
-      '</div><div id="messages" class="scroll" aria-live="polite"></div><form id="composer"><textarea placeholder="Ask about this figure…" aria-label="Message" maxlength="1600" id="prompt"></textarea><div class="row"><select id="chatMode" aria-label="Assistant mode"><option value="chat">Chat</option><option value="draft">Draft figure</option></select><button class="primary" title="Send" aria-label="Send">' +
-      ico('arrow-up') +
-      '</button></div></form><small id="dataNotice"></small></div>',
+    `<div id="chatPane">
+    <div class="row modelRow"><select id="models" aria-label="Assistant provider"></select>
+    ${desktop ? btn('discover', 'plug', '', 'Find optional connections to other assistants') : ''}
+    ${btn('clearChat', 'message-square-plus', '', 'New chat')}</div>
+    ${modelNote ? '<small id="connectionNote" role="status">' + esc(modelNote) + '</small>' : ''}
+    <div id="messages" class="scroll" aria-live="polite"></div>
+    <form id="composer"><textarea placeholder="Ask about this figure…" aria-label="Message" maxlength="1600" id="prompt"></textarea>
+    <div class="row"><select id="chatMode" aria-label="Assistant mode">
+    <option value="chat">Chat</option>
+    ${canEdit ? '<option value="edit">Propose edits</option>' : ''}
+    <option value="draft">Draft figure</option></select>
+    <button class="primary" type="submit" title="${chatBusy ? 'Stop' : 'Send'}" aria-label="${chatBusy ? 'Stop' : 'Send'}">${ico(chatBusy ? 'square' : 'arrow-up')}</button></div></form>
+    <small id="dataNotice"></small></div>`,
   )
   const log = $('#messages'),
     input = $('#prompt'),
     model = $('#models')
-  if (!providers) {
-    providers = []
-    modelNote = 'Checking assistants…'
-    discoverModels()
-  }
-  model.innerHTML = providers.length
-    ? providers.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>').join('')
-    : '<option>Local model</option>'
-  model.value = modelId
-  const connected = providers.find((p) => p.id === modelId)?.connected
-  if (connected) $('#chatMode').add(new Option('Propose edits', 'edit'))
-  else if (chatMode === 'edit') chatMode = 'chat'
-  const note = () => {
-    $('#dataNotice').textContent = connected
-      ? 'Send shares this chat and selected or visible labels, positions and styling with ' +
-        (modelId === 'codex' ? 'Codex' : 'Claude Code') +
-        ' via MCP. Image pixels and worksheets stay local. Account usage applies.' +
-        (chatMode === 'edit' ? ' Review changes before applying.' : '')
-      : 'Uses figure labels and positions on this device. Check scientific details before use.'
-  }
-  model.disabled = chatBusy
+  model.replaceChildren(...providers.map((o) => new Option(o.name, o.id)))
+  if (desktop) model.add(new Option('Find optional connections…', 'connect'))
+  model.value = provider.id
+  model.disabled = chatBusy || findingConnections
+  if (desktop) $('#chatPane [data-a="discover"]').disabled = model.disabled
   model.onchange = () => {
+    if (model.value === 'connect') {
+      model.value = modelId
+      return discoverModels(true)
+    }
     modelId = model.value
-    try {
-      localStorage.cfAssistant = modelId
-    } catch {}
+    modelNote = ''
     resetChat()
   }
-  if (!providers.length) log.textContent = modelNote
-  else if (!messages.length) {
+  function note() {
+    const connected = provider.connected
+    $('#dataNotice').textContent = connected
+      ? 'Send shares this chat and selected or visible labels, positions and styling with ' +
+        (provider.id === 'codex' ? 'Codex' : 'Claude Code') +
+        ' via MCP. Image pixels and worksheets stay local. Account usage applies.'
+      : local
+        ? provider.model
+          ? 'On this device. Check generated text and diagrams before use.'
+          : 'Built-in tools use the current figure. No connection needed.'
+        : 'Uses an optional local connection. Check scientific details before use.'
+  }
+  if (!messages.length) {
     log.innerHTML =
       '<div class="chatStart">' +
       ico('sparkles') +
       '<h2>Work on this figure</h2><p>' +
-      (connected
-        ? 'Ask for feedback, preview edits, or draft a new diagram.'
+      (local
+        ? 'Check the layout, preview edits or draft a new diagram.'
         : 'Ask for feedback or turn an idea into an editable draft.') +
       '</p></div>'
-    for (const [text, make] of [
-      ['Suggest a clearer layout', false],
-      ['Shorten my figure labels', connected ? 'edit' : false],
-      ...(connected
-        ? [
-            [
-              sel.length > 1
-                ? 'Align and space the selected layers'
-                : 'Improve label alignment and spacing',
-              'edit',
-            ],
-          ]
+    const prompts = [
+      ['Suggest a clearer layout', 'chat'],
+      ...(canEdit
+        ? [[sel.length > 1 ? 'Align and space the selected layers' : 'Make all labels 18 px', 'edit']]
         : []),
-      ['Draft DNA → RNA → protein', true],
-    ]) {
+      ...(provider.model || provider.connected ? [['Shorten my figure labels', 'edit']] : []),
+      ['Draft DNA → RNA → protein', 'draft'],
+      ...(local ? [['How do I edit one DNA strand?', 'chat']] : []),
+    ]
+    for (const [text, mode] of prompts) {
       const b = document.createElement('button')
       b.textContent = text
       b.className = 'border suggestion'
       b.onclick = () => {
         chatInput = input.value = text
-        $('#chatMode').value = make === 'edit' ? 'edit' : make ? 'draft' : 'chat'
+        $('#chatMode').value = mode
         $('#chatMode').dispatchEvent(new Event('change'))
         input.focus()
       }
@@ -228,39 +323,51 @@ function chatPanel(p) {
     const bubble = document.createElement('div')
     bubble.className = m.me ? 'bubble me' : 'bubble'
     bubble.textContent = m.text
-    if (m.source) {
+    function line(text) {
       const info = document.createElement('small')
-      info.textContent = m.source
+      info.textContent = text
       info.className = 'contextReceipt'
       bubble.append(info)
     }
-    if (m.proposal) {
-      const review = document.createElement('button')
-      review.textContent = 'Review edits · ' + AssistantReview.amount(m.proposal.count)
-      review.className = 'border ar-review'
-      review.onclick = () => AssistantReview.open(m)
-      bubble.append(review)
+    function button(text, run, cls = 'chatTool') {
+      const b = document.createElement('button')
+      b.textContent = text
+      b.className = 'border ' + cls
+      b.onclick = run
+      bubble.append(b)
     }
-    if (m.receipt) {
-      const receipt = document.createElement('small')
-      receipt.className = 'contextReceipt'
-      receipt.textContent = m.receipt
-      bubble.append(receipt)
-    }
-    if (m.plan) {
-      const button = document.createElement('button')
-      button.textContent = 'Review draft'
-      button.className = 'border'
-      button.onclick = () => builder(m.plan)
-      bubble.append(button)
+    if (m.source) line(m.source)
+    if (m.proposal)
+      button(
+        'Review edits · ' + AssistantReview.amount(m.proposal.count),
+        () => AssistantReview.open(m),
+        'ar-review',
+      )
+    if (m.receipt) line(m.receipt)
+    if (m.plan) button('Review draft', () => builder(m.plan))
+    if (local) {
+      for (const id of m.actions || []) {
+        if (!StudioAssistant.canOpen(id)) continue
+        const tool = ToolFinder.inspect(id)
+        if (tool && !tool.blocked) button('Open ' + tool.title, () => ToolFinder.launch(id))
+      }
+      if (m.topic && GuideBook.topics.some((t) => t.id === m.topic))
+        button('Read the guide', () => GuideUI.open('read', m.topic), 'chatGuide')
     }
     log.append(bubble)
   }
-  if (chatBusy) log.insertAdjacentHTML('beforeend', '<p class="sub">Working on your figure…</p>')
+  if (chatBusy)
+    log.insertAdjacentHTML(
+      'beforeend',
+      '<p class="sub" role="status">' +
+        (local ? 'Working on this device…' : 'Waiting for the assistant…') +
+        '</p>',
+    )
   input.value = chatInput
   input.oninput = () => (chatInput = input.value)
-  input.disabled = $('#composer button').disabled = chatBusy || !modelId
+  input.disabled = chatBusy
   $('#chatMode').value = chatMode
+  $('#chatMode').disabled = chatBusy
   $('#chatMode').onchange = (e) => {
     chatMode = e.target.value
     note()
@@ -274,7 +381,8 @@ function chatPanel(p) {
   $('#chatMode').onchange({ target: $('#chatMode') })
   $('#composer').onsubmit = (e) => {
     e.preventDefault()
-    sendChat(input.value.trim(), chatMode === 'draft', chatMode === 'edit' && connected)
+    if (chatBusy) return cancelChat()
+    sendChat(input.value.trim(), chatMode === 'draft', chatMode === 'edit' && canEdit)
   }
   input.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
@@ -282,6 +390,6 @@ function chatPanel(p) {
       $('#composer').requestSubmit()
     }
   }
-  requestAnimationFrame(() => (log.scrollTop = log.scrollHeight))
+  if (messages.length) requestAnimationFrame(() => (log.scrollTop = log.scrollHeight))
 }
-Object.assign(acts, { discover: discoverModels, clearChat: resetChat })
+Object.assign(acts, { discover: () => discoverModels(true), clearChat: resetChat })

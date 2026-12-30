@@ -2145,6 +2145,7 @@ function createAuthoring(engine, library) {
     Review,
     Versions,
     AssistantEdits,
+    StudioAssistant,
     ToolIndex,
     WorkspaceLayout,
     ColorStyle,

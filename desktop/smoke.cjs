@@ -57,12 +57,21 @@ module.exports = async function audit(win) {
     if(offline.length!==1||offline[0].id!=='built-in')throw Error('Missing built-in Cellfolio assistant')
     const available=${process.env.CELLFOLIO_CONNECTED_TEST === '1' || process.env.CELLFOLIO_LOCAL_MODEL_TEST === '1'}?(await (await fetch('/api/assistant?connections=1')).json()).providers:offline
     let ai='Built-in tools'
+    providers=offline;modelId='built-in';panel='assistant';panelUI()
+    await sendChat('Add a 24 base pair DNA brush')
+    if(!messages.at(-1)?.proposal?.count||!document.querySelector('.ar-review'))throw Error('Missing built-in editing proposal '+messages.at(-1)?.text)
+    resetChat()
+    await sendChat('Draft DNA → RNA → protein')
+    if(messages.at(-1)?.plan?.steps.length!==3)throw Error('Built-in draft failed')
+    resetChat()
     if(offline[0].model){
-      const res=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'built-in',question:'Design a three-stage diagram of data input, model training and testing.',context:'',draft:true,history:''})})
-      const reply=await res.json()
-      if(!Array.isArray(reply.stages)||reply.stages.length<2)throw Error('Built-in model failed '+(reply.error||''))
+      await sendChat('Design a three-stage diagram of data input, model training and testing.',true)
+      const reply=messages.at(-1)
+      if(!reply?.plan||reply.plan.steps.length<2)throw Error('Built-in model failed '+(reply?.text||''))
+      resetChat()
       ai='Built-in model'
     }
+    panel='icons';panelUI()
     if(available.some(p=>p.id==='codex') && ${process.env.CELLFOLIO_CONNECTED_TEST === '1'}){
       const response=await (await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'codex',context:'Title: Teal sample 48. A fictional example.',question:'Read the exact title using the figure tool and return only the title.',draft:false,history:''})})).json()
       if(!response.used||!response.text?.includes('Teal sample 48'))throw Error('Connected chat test failed '+JSON.stringify(response))

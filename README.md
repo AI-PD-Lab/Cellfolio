@@ -152,7 +152,7 @@ File formats preserve different information. Keep the original projects and revi
 
 ## Connect an assistant
 
-**In-app chat** can use a configured Codex or Claude Code installation. A single read-only figure tool supplies context. Inspect a proposed edit side by side and choose whether to apply it.
+**In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. Connections to Codex or Claude Code are optional. [Try these examples](docs/mcp.md#in-app-assistant).
 
 **The project MCP server** works with saved copies. The full desktop science build exposes 93 tools. One of them, `edit_figure`, supports 86 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 

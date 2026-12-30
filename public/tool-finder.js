@@ -556,6 +556,18 @@ const ToolFinder = (() => {
     for (const row of T.science(data, images)) map.set(row.id, row)
   }
   const assigned = () => [...options.keys].map(([id, k]) => [id, k])
-  return { open, inspect, launch, guideTools, assigned }
+  // Match requests only to Cellfolio's public tools, even when custom keyboard
+  // shortcuts refer to a person's private artwork or imported files.
+  async function assistantTools() {
+    staticList()
+    if (PrintProof.available()) {
+      const [data, images] = await Promise.all(
+        ['catalog', 'image_catalog'].map((k) => LabUI.catalog(k).catch(() => null)),
+      )
+      for (const row of T.science(data, images)) map.set(row.id, row)
+    }
+    return [...map.values()].filter((row) => StudioAssistant.canOpen(row.id))
+  }
+  return { open, inspect, launch, guideTools, assigned, assistantTools }
 })()
 acts.findTool = ToolFinder.open

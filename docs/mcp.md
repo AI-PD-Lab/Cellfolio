@@ -9,21 +9,38 @@ Cellfolio offers two ways to work with an assistant. Decide whether the assistan
 | Start | Open **Assistant** in the desktop app | Register a local server with an MCP client |
 | Context | A bounded description of the current selection or visible page | The connected Projects collection and its reusable artwork |
 | Editing | Review a proposed change and apply it in the editor | Run tools, preview changes, create revisions and manage library entries |
-| Science | The connected client can look up relevant tools | Analyze worksheets and images if the local science runtime is installed |
+| Science | Find and open built-in graphing, analysis and image tools | Analyze worksheets and images with the included desktop science engine |
 
 ## In-app Assistant
 
-Install and sign in to a supported Codex or Claude Code client separately. Open **Assistant** in the desktop app, refresh the provider list and select the client. The in-app connection is set up for the request. You do not need to register the project server.
+Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs the language model and the figure tools on your device. You can work without a network connection, account, model download or separate application.
 
-- **Chat** gives feedback. Select the objects you want the assistant to consider. For example, “Which labels in this panel repeat information already visible in the legend?”
-- **Draft figure** builds a short sequence of labeled stages for review.
-- **Propose edits** is available with a connected provider. Try “Align the selected labels on the left and space them evenly. Keep their wording.” Compare the proposed changes, then discard or apply. Applying creates one undo step. If the selection or page has changed, request an updated proposal.
+| Try this | What you can review |
+| --- | --- |
+| “What am I editing?” | The current selection, labels and sizes |
+| “Check the layout” | Publication checks, overlapping text boxes and uneven spacing |
+| “Align and space the selected layers” | Before and after views of the changes |
+| “Rotate each object 15 degrees then align their tops” | Both transformations in a single undo step |
+| “Shorten my figure labels to 6 words” | A suggested rewrite for up to six labels from the included model |
+| “Add a 24 base pair DNA brush” | An editable paired strand |
+| “How do I import a ChemDraw file?” | A step from the guide and a button to open the chemical editor |
+| “Draft Input → Encoder → Classifier” | A new figure with your exact stage labels |
+
+- **Chat** recognizes figure commands and questions about tools. A request to change the page opens a proposal for review. The language model can also suggest titles or captions.
+- **Draft figure** builds a short sequence of labeled stages for review. Supply two to eight labels separated by arrows to preserve your wording.
+- **Propose edits** accepts changes to selected or named layers. Compare the preview, then discard or apply. Applying creates one undo step. If the selection or page has changed, request an updated proposal.
+
+The built-in model can make mistakes. Check generated text, stage names, comparisons and figures before using them. Layout checks use bounded layer metadata. The model cannot see the contents of an image. The browser and lighter builds keep layout, editing, exact drafts and guide lookup without generative writing.
+
+### Optional connections
+
+Use **Find optional connections** only when you want to use another assistant. Choose an available client to start a separate chat. Codex and Claude Code use their own signed-in accounts. The in-app connection lasts for the request and does not require the project server.
 
 The connected session exposes a single read-only tool called `current_figure`. It can provide a text summary and tool lookups. Object references in editing proposals are scoped to that request. The app validates proposals against a restricted set of 25 editing operations. The tool cannot save or enumerate projects. A receipt indicates when the client used it.
 
 **Information sent.** The provider can receive your message, recent conversation and figure metadata. Ordinary chat can include the figure name, dimensions and up to 40 visible object labels and positions. Edit proposals can include up to 80 visible layers, selected attributes and diagram labels within the text budget. Cellfolio omits raw worksheet cells, image pixels and molecular coordinates from this tool. Text on the page may itself contain sensitive information. The selected provider's usage and data policies apply.
 
-Local Apple Intelligence and Ollama options depend on the machine and installed models. Connected edit proposals require a supported Codex or Claude Code installation.
+Apple Intelligence and local Ollama models can appear under optional connections. They support chat and drafting. Cellfolio’s own editing tools remain available by switching back to **Cellfolio**.
 
 ## Connect a project collection
 
