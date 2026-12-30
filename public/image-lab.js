@@ -2832,6 +2832,12 @@ async function openImageLab({
           ['psd', 'PSD · editable layers for Affinity or Photoshop'],
           ['ora', 'OpenRaster · editable layers'],
           ['tiff', 'OME-TIFF · complete image'],
+          ...([1, 3].includes(active(result).shape.c)
+            ? [
+                ['exr', 'OpenEXR · 32-bit linear light'],
+                ['hdr', 'Radiance HDR · RGBE'],
+              ]
+            : []),
           ['imagej', 'Fiji / ImageJ TIFF · stack and regions'],
           ['lut', 'Color map · ImageJ LUT for current channel'],
           ['raw', 'Raw pixels and settings · ZIP'],
@@ -2846,7 +2852,7 @@ async function openImageLab({
         ],
       }) +
         help(
-          'PNG includes your display settings and artwork overlays. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
+          'PNG includes your display settings and artwork overlays. OpenEXR and Radiance save the current linear plane before display edits. Radiance reduces color precision. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
         ) +
         help(
           'PSD and OpenRaster save visible layers from the current plane. PSD supports pixel masks. OpenRaster applies them to transparency. Effects become pixels. Layers can reveal covered content. For a flattened copy choose PNG.',

@@ -247,6 +247,11 @@ const ScienceData = (() => {
     )
     let bytes = 0
     const sources = value.sources.map((src) => {
+      if (src.sample === 'hdr') {
+        if (src.bracket != null && (!Number.isFinite(src.bracket) || Math.abs(src.bracket) > 12))
+          throw Error('Choose a test exposure between −12 and +12 EV.')
+        return { sample: 'hdr', ...(src.bracket != null ? { bracket: src.bracket } : {}) }
+      }
       if (src.sample === 'camera')
         return { sample: 'camera', ...(src.develop ? { develop: plain(src.develop, 40) } : {}) }
       if (['stack', 'spots', 'rgb', 'timelapse', 'volume'].includes(src.sample))

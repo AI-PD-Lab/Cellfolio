@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import display_luts
 import camera_raw
+import dynamic_range
 import hashlib
 import io
 import math
@@ -45,6 +46,7 @@ FORMATS = [
     "fits",
     "fit",
     *camera_raw.FORMATS,
+    *dynamic_range.FORMATS,
 ]
 EXAMPLES = {
     "spots": "Fluorescent spots · 16-bit",
@@ -53,6 +55,7 @@ EXAMPLES = {
     "volume": "Fluorescent beads · 3D phantom",
     "rgb": "RGB color chart",
     "camera": "Camera RAW · Bayer chart",
+    "hdr": "HDR · 12 stops of light",
 }
 
 
@@ -72,6 +75,8 @@ def example(key):
     from lumen.core.image import LumenImage, Calibration
 
     require(key in EXAMPLES, "Select an image example.")
+    if key == "hdr":
+        return dynamic_range.target()
     rng = np.random.default_rng(954)
     y, x = np.mgrid[:300, :400].astype("f")
     calibration = Calibration(pixel_width=0.35, pixel_height=0.35, pixel_depth=1.5, unit="µm")
@@ -376,11 +381,18 @@ def open_special(raw, name, ext, index, level, notes):
 
 def decode(item, notes):
     require(isinstance(item, dict), "Select an image from the workspace.")
+    if "bracket" in item:
+        require(item.get("sample") == "hdr", "Choose the HDR example to set a synthetic exposure.")
     if "sample" in item:
         if item["sample"] == "camera":
             img, info = camera_raw.develop(camera_raw.dng(), "Bayer chart.dng", item.get("develop", {}), notes)
             return img, {**info, "sample": "camera", "synthetic": True}
         require("develop" not in item, "Choose a camera RAW file to develop.")
+        if item["sample"] == "hdr" and "bracket" in item:
+            from core import finite
+
+            ev = finite(item["bracket"], "EV", -12, 12)
+            return dynamic_range.target(ev), {"sample": "hdr", "synthetic": True, "ev": ev}
         img = example(item["sample"])
         return img, {"sample": item["sample"], "synthetic": True}
     name = str(item.get("name", "image.png")).replace("\\", "/").rsplit("/", 1)[-1][:180]
@@ -426,6 +438,8 @@ def decode(item, notes):
         notes.append(
             "The embedded original can contain camera and location metadata. Share a rendered export to omit the original."
         )
+    elif ext in dynamic_range.FORMATS:
+        img, info = dynamic_range.decode(raw, name, ext, index, level, notes)
     elif ext in ("ora", "psd"):
         import layer_files
 

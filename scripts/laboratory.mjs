@@ -105,8 +105,15 @@ const sourceImage = obj({
   ),
   name: optionalText('Filename including suffix for uploaded bytes. Never a path.'),
   bytes: optionalText('Base64 image bytes, not a URL. Up to 64 MiB combined.'),
+  bracket: {
+    type: 'number',
+    minimum: -12,
+    maximum: 12,
+    description:
+      'For the hdr example only. Simulate a 16-bit sRGB exposure at this EV offset. Omit for the original linear 32-bit target.',
+  },
   sample: {
-    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera'],
+    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera', 'hdr'],
     description: 'Use a synthetic example instead of uploaded bytes.',
   },
   part: {
@@ -646,6 +653,8 @@ export const laboratoryTools = [
           'psd',
           'ora',
           'tiff',
+          'exr',
+          'hdr',
           'imagej',
           'lut',
           'volume',
@@ -675,7 +684,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'psd and ora export the current display plane, including visible layers and masks. Layer files can reveal covered content. Backdrop-dependent edits are rasterized. counter_xml exports Fiji Cell Counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'psd and ora export the current display plane, including visible layers and masks. Layer files can reveal covered content. Backdrop-dependent edits are rasterized. counter_xml exports Fiji Cell Counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. exr and hdr export the current Z/T plane in linear light before display edits. Input floats retain their values, unsigned RGB uses inverse sRGB, unsigned gray is normalized as linear. EXR preserves more precision and transparency. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],

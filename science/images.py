@@ -488,6 +488,7 @@ def brief(img):
         "calibration": img.calibration.to_dict(),
         "display": display_luts.snapshot(img.display),
         "overlays": len(img.overlay),
+        **({"linear": img._cf_scene_color} if hasattr(img, "_cf_scene_color") else {}),
     }
 
 
@@ -860,7 +861,20 @@ def image_job(body):
     require(isinstance(sources, list) and 1 <= len(sources) <= 12, "Choose one to twelve source images.")
     for source in sources:
         fields(
-            source, {"sample", "name", "bytes", "series", "level", "canvas", "raw", "matrix", "part", "develop"}
+            source,
+            {
+                "sample",
+                "name",
+                "bytes",
+                "series",
+                "level",
+                "canvas",
+                "raw",
+                "matrix",
+                "part",
+                "develop",
+                "bracket",
+            },
         )
     require(
         sum(len(i.get("bytes", "")) for i in sources) <= MAX_BATCH_BYTES * 4 // 3 + 2000,
@@ -1040,6 +1054,8 @@ def image_job(body):
             "psd",
             "ora",
             "tiff",
+            "exr",
+            "hdr",
             "imagej",
             "lut",
             "raw",
@@ -1182,6 +1198,10 @@ def image_job(body):
         output["notes"].append(
             "ImageJ TIFF preserves the processed pixels, calibration and region overlays. Decorative overlays and cutouts are available in PNG."
         )
+    if kind in ("hdr", "exr"):
+        import dynamic_range
+
+        output["file"] = dynamic_range.encode(img, kind, output["notes"])
     if kind == "tiff":
         output["file"] = {"type": "image/tiff", "bytes": encode_tiff(img)}
         output["notes"].append(
