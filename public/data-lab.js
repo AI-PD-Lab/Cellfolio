@@ -2447,6 +2447,8 @@ async function openDataLab({
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
         if (ctl.type === 'study') return SimulationUI.title(m, meta, settings)
+        const model = RegressionUI.field(m, k, ctl, settings, colIndices, t)
+        if (model !== null) return model
         const vectors = CurveUI.control(m, inputOptions(), meta, k)
         if (vectors !== null) return vectors
         if (ctl.type === 'classLabel') {
@@ -3364,6 +3366,14 @@ async function openDataLab({
     if (action === 'workbook') return workbook()
     if (action === 'editStep') return startRevision(currentId)
     if (action === 'accept' || action === 'saveOnly') return commit(action === 'saveOnly')
+    if (action === 'termBuilder')
+      return RegressionUI.open(ui, lookup(), source(), colIndices, inputOptions(), (updates) => {
+        settings = { ...settings, ...updates }
+        changed = true
+        ordinal = tablePage = tableIndex = 0
+        drawInspector()
+        schedule(0)
+      })
     if (action === 'chartLooks' && value) {
       const sources = Artboards.items(doc)
         .filter((o) => o.id !== target?.id && o.kind === 'chart' && o.chart.type === 'scientific')

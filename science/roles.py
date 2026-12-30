@@ -144,7 +144,7 @@ def register(methods):
     assign("stratified_counts", "Stratum?|A event|A other|B event|B other")
     assign("goodness", "Observed|Expected?", "gofLabels", **{"true": "Category|Observed|Expected?"})
     assign("logistic binary_link", "Predictor+|Outcome 0/1")
-    assign("multiple gamma ordinal", "Predictor+|Outcome")
+    assign("multiple gamma ordinal regression_models best_subsets", "Predictor+|Outcome")
     assign("poisson negative_binomial", "Predictor+|Count", "exposure", **{"true": "Predictor+|Exposure|Count"})
     assign("grouped_logit", "Predictor+|Successes|Trials")
     assign("gee", "Cluster|Predictor+|Outcome")

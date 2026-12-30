@@ -125,6 +125,24 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   ])
   const auc = await api.execute('science_catalog', { area: 'analysis', query: 'AUC' })
   assert.ok(auc.commands.some((c) => c.id === 'roc'))
+  const design = await api.execute('science_catalog', { area: 'analysis', id: 'regression_models' })
+  assert.equal(design.controls.termCoding.type, 'modelCoding')
+  assert.match(design.controls.termModels.syntax, /intercept/)
+  const predictors = await api.execute('analysis_example', { method: 'regression_models' })
+  const adjustments = await api.execute('analyze_data', {
+    method: 'regression_models',
+    table: predictors,
+    options: {
+      termModels: 'A + B | A*B + A^2 + C',
+      termCoding: { B: 'East' },
+      termFocal: 'A',
+      termBy: 'B',
+    },
+  })
+  const modelTable = (title) => adjustments.tables.find((t) => t.name === title)?.rows
+  assert.equal(modelTable('Model ranking').length, 2)
+  assert.deepEqual(modelTable('Nested comparisons')[0].slice(0, 2), [1, 2])
+  assert.equal(modelTable('Coefficient estimates').length, 8)
   const template = await api.execute('analysis_example', { method: 'welch' })
   const result = await request(url, 'analyze', { method: 'welch', table: template })
   assert.deepEqual(

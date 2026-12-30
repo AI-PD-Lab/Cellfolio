@@ -27,6 +27,7 @@ import multivariate
 import lifetime
 import agreement
 import model_checks
+import model_terms
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -344,6 +345,7 @@ multivariate.register(CONTROLS, ALIASES, select, number, check, vector)
 lifetime.register(CONTROLS, ALIASES, select, number, check, vector)
 agreement.register(CONTROLS, ALIASES, select, number, check, vector)
 model_checks.register(CONTROLS, ALIASES, select, number, check, vector)
+model_terms.register(CONTROLS, ALIASES, select, number, check, vector)
 simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
@@ -442,6 +444,7 @@ def sample(name):
         or multivariate.sample(name, rng)
         or lifetime.sample(name, rng)
         or agreement.sample(name, rng)
+        or model_terms.sample(name, rng)
     )
     if custom:
         h, rows = custom
@@ -737,6 +740,14 @@ def analyze(body):
         if control["type"] == "sheetExpression":
             require(
                 isinstance(val, str) and 1 <= len(val) <= control["maximum"], "Enter a valid worksheet formula."
+            )
+        if control["type"] == "modelTerms":
+            require(isinstance(val, str) and 1 <= len(val) <= 1800, "Use a model list up to 1,800 characters.")
+        if control["type"] == "modelColumn":
+            require(isinstance(val, str) and (val in ("auto", "none") or len(val) == 1), "Choose a predictor.")
+        if control["type"] == "modelCoding":
+            require(
+                isinstance(val, dict) and len(val) <= 26, "Supply categorical reference levels as an object."
             )
         if control["type"] == "classLabel":
             require(isinstance(val, str) and len(val) <= control["maximum"], "Choose a response class.")
