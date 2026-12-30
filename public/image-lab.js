@@ -196,6 +196,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     }
     const { steps, overlays, cutout, presentation, layers, ...before } = recipe
     const next = { steps: [...steps, { ...before, ...clone(trial) }] }
+    if (trial.rois && trial.roi === null) delete next.steps.at(-1).regionIndex
     if (overlays != null) next.overlays = overlays
     if (presentation) next.presentation = presentation
     if (layers) next.layers = layers
@@ -649,6 +650,8 @@ async function openImageLab({ target = null, files = null } = {}) {
     'tracking.track',
     'tracking.edit_model',
     'tracking.motion',
+    'segment.train_classifier',
+    'segment.restore_training',
     'segment.label_filter',
     'registration.align_stack',
   ]
@@ -1392,7 +1395,7 @@ async function openImageLab({ target = null, files = null } = {}) {
         '</div>'
       )
     function control(p) {
-      const trackControl = ImageTracks.controls(trial, p.name)
+      const trackControl = ImageTracks.controls(trial, p.name) || ImageLearning.controls(trial, p.name)
       if (trackControl) return trackControl
       const k = 'arg.' + p.name
       const val = trial.params[p.name] ?? p.default
@@ -1489,6 +1492,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       hint +
       scope +
       ImageAlignment.controls(op.id) +
+      ImageLearning.widget(trial, baseResult.classifiers) +
       (op.seeded
         ? f('seed', 'Random seed', trial.seed ?? 42, 'number', { step: 1, min: 0, max: 2147483647 }) +
           help('Use the same seed to reproduce this step.')
@@ -1693,6 +1697,7 @@ async function openImageLab({ target = null, files = null } = {}) {
             'analyze.coloc_costes',
             'morpho.analyze_regions',
             'tracking.track',
+            'segment.assess',
             'analyze.skeleton',
             'analyze.directionality',
             'regions.stats',
@@ -1750,6 +1755,16 @@ async function openImageLab({ target = null, files = null } = {}) {
       images().length > 1
     )
       trial.params.target = images().findIndex((_, i) => i !== baseResult.image)
+    if (at < 0 && ImageLearning.training.includes(key)) {
+      trial.params.output = 'Overlay'
+      trial.params.overlay_opacity = 0.5
+    }
+    if (
+      at < 0 &&
+      ['segment.assess', 'segment.uncertainty'].includes(key) &&
+      baseResult.classifiers?.length === 1
+    )
+      trial.params.model = baseResult.classifiers[0].dimensions === 3 ? 'Voxel (3D)' : 'Pixel (2D)'
     if (key === 'regions.trace' && at < 0)
       trial.params.axis = stored().shape.t > 1 ? 'Time' : stored().shape.z > 1 ? 'Z slices' : 'Channels'
     if (key === 'image.canvas_size' && at < 0)
@@ -1934,7 +1949,7 @@ async function openImageLab({ target = null, files = null } = {}) {
   function cleanRegions() {
     if (result?.regionCount > 500)
       throw Error('Export the measurements or reduce the number of regions before editing this list.')
-    const configured = editing >= 0 ? trial : recipe
+    const configured = editing >= 0 || trial?.rois ? trial : recipe
     if (configured.rois) return clone(configured.rois)
     return (baseResult.regions || []).map((r, i) => ({ regionIndex: i, name: r.name }))
   }
@@ -2632,6 +2647,7 @@ async function openImageLab({ target = null, files = null } = {}) {
           ...regionFormats(),
           ...ImageAlignment.exports(recipe),
           ...ImageTracks.menu(recipe),
+          ...ImageLearning.menu(result),
           ['recipe', 'Recipe · processing steps'],
           ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
         ],
@@ -2914,7 +2930,11 @@ async function openImageLab({ target = null, files = null } = {}) {
         },
       )
     if (action === 'tracks' && !trial && !busy) choose('tracking.edit_model')
-    if (['markPairs', 'arrangeTiles', 'mappingText', 'tracks', 'trackXML'].includes(action)) {
+    if (
+      ['markPairs', 'arrangeTiles', 'mappingText', 'tracks', 'trackXML', 'loadTraining', 'learn'].includes(
+        action,
+      )
+    ) {
       if (!trial || busy) throw Error('Choose a tool and wait for the input images to finish loading.')
       const step = trial
       const update = (values, op = step.op) => {
@@ -2932,14 +2952,78 @@ async function openImageLab({ target = null, files = null } = {}) {
         result = baseResult
         showState()
         message(
-          op.startsWith('tracking.')
-            ? 'Tracking settings ready. Apply to update paths and measurements.'
-            : 'Coordinates loaded. Preview the alignment before applying it.',
+          op.startsWith('segment')
+            ? 'Settings ready. Preview or apply to use these marks and training data.'
+            : op.startsWith('tracking.')
+              ? 'Tracking settings ready. Apply to update paths and measurements.'
+              : 'Coordinates loaded. Preview the alignment before applying it.',
         )
         return true
       }
       if (action === 'mappingText') return ImageAlignment.textFile(step, update)
       if (action === 'trackXML') return ImageTracks.openXML(update)
+      if (action === 'loadTraining') return ImageLearning.pick(update)
+      if (action === 'learn') {
+        const input = editing >= 0 ? inputOnly(step) : recipe
+        const base = baseResult
+        const regions = step.rois ? clone(step.rois) : cleanRegions()
+        return ImageLearning.editor(ui, {
+          step,
+          image: stored(),
+          models: base.classifiers,
+          regions,
+          shown: base.regions || [],
+          run: (data, view) => {
+            const { steps, layers, presentation, overlays, cutout, regionIndex, ...settings } = input
+            const current = { ...settings, position: data.position, rois: data.rois }
+            const next = { steps: [...steps], overlays: true }
+            if (view === 'image') Object.assign(next, current)
+            else {
+              const checking = view === 'compare'
+              const score = {
+                op: checking ? 'segment.assess' : 'segment.uncertainty',
+                params: { model: ImageLearning.dims(step) === 3 ? 'Voxel (3D)' : 'Pixel (2D)' },
+              }
+              if (step.op === ImageLearning.grade) {
+                if (view === 'overlay') {
+                  const id =
+                    ImageLearning.dims(step) === 3
+                      ? 'segment3d.apply_classifier'
+                      : 'segment.apply_classifier'
+                  next.steps.push({
+                    ...current,
+                    op: id,
+                    params: { output: 'Overlay', overlay_opacity: 0.55 },
+                  })
+                } else next.steps.push({ ...current, ...score })
+              } else {
+                next.steps.push({
+                  ...current,
+                  op: step.op,
+                  params: {
+                    ...step.params,
+                    ...data.params,
+                    apply_now: view === 'overlay',
+                    output: 'Overlay',
+                    overlay_opacity: step.params.overlay_opacity || 0.5,
+                  },
+                })
+                if (view !== 'overlay') next.steps.push(score)
+              }
+            }
+            return runtimeImage(next, { maxSide: 1330, includeRegions: false, thresholdPreview: false })
+          },
+          update: ({ rois, position, params }) => {
+            if (!ready() || trial !== step) return false
+            step.rois = rois
+            step.position = position
+            // Clear any index made invalid by edits to the region list.
+            step.roi = null
+            delete step.regionIndex
+            return update(params)
+          },
+        })
+      }
       if (action === 'tracks') {
         if (step.op !== 'tracking.edit_model')
           throw Error('Apply or cancel the current tool before editing trajectories.')

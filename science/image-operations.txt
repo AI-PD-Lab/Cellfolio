@@ -199,6 +199,7 @@ morpho.morphological_segmentation
 morpho.reconstruct
 morpho.region_adjacency_graph
 morpho.regional_min_max
+morpho.remove_label_at
 morpho.remove_largest_label
 morpho.replace_label
 morpho.select_label
@@ -281,6 +282,7 @@ registration.tile_collection
 registration.tile_grid
 segment.active_contour
 segment.apply_classifier
+segment.assess
 segment.classifier_info
 segment.classifier_overlay
 segment.color_clustering
@@ -292,11 +294,13 @@ segment.morph_snakes
 segment.multi_otsu
 segment.random_walker
 segment.remove_border_labels
+segment.restore_training
 segment.rois_to_labels
 segment.seeded_watershed
 segment.shrink_labels
 segment.superpixels
 segment.train_classifier
+segment.uncertainty
 segment3d.apply_classifier
 segment3d.expand_labels_3d
 segment3d.filter_labels_3d

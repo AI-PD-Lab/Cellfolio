@@ -505,6 +505,8 @@ export const laboratoryTools = [
           'imagej',
           'lut',
           'volume',
+          'classifier',
+          'classifier3d',
           'trackmate',
           'tracks_csv',
           'track_features',
@@ -527,7 +529,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],

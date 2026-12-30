@@ -195,6 +195,68 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(traced.isError, undefined, traced.content[0].text.slice(0, 200))
   assert.deepEqual(JSON.parse(traced.content[0].text).tracking.tracks[0].edges, [[43, 44]])
   assert.equal(traced.content[1].resource.mimeType, 'application/zip')
+  const trainingSource = {
+    name: 'training.tsv',
+    matrix: true,
+    bytes: Buffer.from(
+      Array.from({ length: 26 }, () => '0 '.repeat(14) + '200 '.repeat(14)).join('\n'),
+    ).toString('base64'),
+  }
+  const marks = ['class:Dark', 'class:Light', 'check:Dark', 'check:Light'].map((name, i) => ({
+    name,
+    type: 'rect',
+    x: i % 2 ? 18 : 2,
+    y: i > 1 ? 16 : 2,
+    w: 6,
+    h: 6,
+  }))
+  const trained = await talk('process_image', {
+    sources: [trainingSource],
+    recipe: {
+      steps: [
+        {
+          op: 'segment.train_classifier',
+          rois: marks,
+          params: {
+            apply_now: false,
+            classes: 'Dark,Light',
+            n_trees: 16,
+            features: ['Gaussian'],
+            max_sigma: 2,
+          },
+        },
+        { op: 'segment.assess' },
+      ],
+    },
+    export: 'classifier',
+    returnPreview: false,
+  })
+  assert.equal(trained.isError, undefined, trained.content[0].text.slice(0, 200))
+  const evaluation = JSON.parse(trained.content[0].text)
+  assert.deepEqual(evaluation.classifiers[0].counts, [36, 36])
+  assert.equal(evaluation.tables.find((t) => t.name === 'Classifier checks').rows[0][0], 72)
+  const training = trained.content[1].resource
+  assert.ok(training.uri.endsWith('.cftrain'))
+  const prediction = await api.execute('process_image', {
+    sources: [trainingSource],
+    recipe: {
+      steps: [
+        {
+          op: 'segment.restore_training',
+          params: { training: Buffer.from(training.blob, 'base64').toString() },
+        },
+      ],
+    },
+    probe: [
+      [5, 2],
+      [22, 4],
+    ],
+    returnPreview: false,
+  })
+  assert.deepEqual(
+    prediction.pixels.map((p) => p[2]),
+    [0, 1],
+  )
   const palette = {
     name: 'Dawn',
     colors: ['#000000', '#ff4400', '#ffffff'],

@@ -279,14 +279,22 @@ const ScienceData = (() => {
         level: src.level ?? 0,
       }
     })
-    const recipe = plain(value.recipe || {}, 300000, { xml: 12 * 1024 ** 2, changes: 512000 })
+    const recipe = plain(value.recipe || {}, 300000, {
+      xml: 12 * 1024 ** 2,
+      training: 12 * 1024 ** 2,
+      changes: 512000,
+    })
     valid(
       isObject(recipe) &&
         Array.isArray(recipe.steps || []) &&
         (recipe.steps || []).length <= 80 &&
         (recipe.steps || []).every((step) => isObject(step) && key(step.op)) &&
         JSON.stringify(recipe).length <=
-          (recipe.steps?.some((step) => step.op === 'tracking.load_model') ? 19 * 1024 ** 2 : 4000000),
+          (recipe.steps?.some((step) =>
+            ['tracking.load_model', 'segment.restore_training'].includes(step.op),
+          )
+            ? 19 * 1024 ** 2
+            : 4000000),
       'Invalid Image Lab recipe.',
     )
     return { sources, recipe, ...(value.engine ? { engine: text(value.engine) } : {}) }

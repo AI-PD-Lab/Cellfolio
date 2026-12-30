@@ -52,7 +52,15 @@ SAFE_FIELDS = {
     "name",
     "seed",
 }
-LOCAL = ("pixel_ops", "tracking_ops", "registration_ops", "pixel_formula", "volume_mesh", "fiji_ops")
+LOCAL = (
+    "pixel_ops",
+    "pixel_learning",
+    "tracking_ops",
+    "registration_ops",
+    "pixel_formula",
+    "volume_mesh",
+    "fiji_ops",
+)
 SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
 WORK = None
 
@@ -71,6 +79,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import pixel_learning  # noqa: F401
         import tracking_ops  # noqa: F401
         import registration_ops  # noqa: F401
         import pixel_formula  # noqa: F401
@@ -396,7 +405,7 @@ def params_for(op, raw, session):
         elif p.type in ("string", "text", "color"):
             limit = (
                 12 * 1024**2
-                if (op.id, p.name) == ("tracking.load_model", "xml")
+                if (op.id, p.name) in (("tracking.load_model", "xml"), ("segment.restore_training", "training"))
                 else 512000
                 if (op.id, p.name) == ("tracking.edit_model", "changes")
                 else 120000
@@ -428,6 +437,19 @@ def params_for(op, raw, session):
         w = cfg.get("width") or round(img.width * cfg.get("x_scale", 1))
         h = cfg.get("height") or round(img.height * cfg.get("y_scale", 1))
         check_size(w, h, img.nc, round(img.nz * cfg.get("z_scale", 1)), img.nt)
+    if op.id == "overlay.burn_image":
+        selected = (
+            [(cfg.get("image"), cfg["scale"])]
+            if cfg.get("image")
+            else [(o.get("image_id"), o.get("scale", 1)) for o in img.overlay if o.get("type") == "image"]
+        )
+        for key, factor in selected:
+            other = session.images.get(key)
+            if other:
+                require(
+                    other.width * other.height * factor**2 <= 24000000,
+                    "Choose a smaller inset scale before merging.",
+                )
     if op.id == "stacks.montage":
         n = max(img.nz, img.nc, img.nt)
         cols = cfg.get("columns") or int(np.ceil(np.sqrt(n)))
@@ -472,6 +494,53 @@ def histogram(img):
         "high": edges[-1],
         "n": len(good),
     }
+
+
+def blend_images(result, img, session, notes):
+    # Lumen's vector overlay painter leaves image items to its viewport.
+    # Respect per-plane pins and clip before resizing an oversized inset.
+    d = img.display
+    for layer in img.overlay:
+        if layer.get("type") != "image":
+            continue
+        pos = layer.get("position") or {}
+        if pos.get("t") not in (None, d.t) or pos.get("z") not in (None, d.z):
+            continue
+        src = session.images.get(layer.get("image_id"))
+        if src is None or src is img:
+            continue
+        x, y = (round(layer.get(k, 0)) for k in ("x", "y"))
+        scale = layer.get("scale", 1)
+        w, h = max(1, round(scale * src.width)), max(1, round(scale * src.height))
+        l, t = max(0, x), max(0, y)
+        r, b = min(img.width, x + w), min(img.height, y + h)
+        if l >= r or t >= b:
+            continue
+        view = src.display
+        old = (view.z, view.t)
+        try:
+            if src.metadata.get("classifier_overlay_of") == img.id:
+                view.t = min(d.t, src.nt - 1)
+                view.z = min(d.z, src.nz - 1)
+            other = draw(src, session, {"overlays": False}, notes).convert("RGBA")
+        finally:
+            view.z, view.t = old
+        if w != src.width or h != src.height or (l, t) != (x, y) or (r, b) != (x + w, y + h):
+            box = (
+                (l - x) * src.width / w,
+                (t - y) * src.height / h,
+                (r - x) * src.width / w,
+                (b - y) * src.height / h,
+            )
+            other = other.resize((r - l, b - t), resample=Image.Resampling.BILINEAR, box=box)
+        alpha = float(np.clip(layer.get("opacity", 1), 0, 1))
+        if alpha != 1:
+            other.putalpha(other.getchannel("A").point(lambda v: round(v * alpha)))
+        if result.mode == "RGBA":
+            result.alpha_composite(other, (l, t))
+        else:
+            result.paste(other, (l, t), other)
+    return result
 
 
 def draw(img, session, settings, notes):
@@ -522,6 +591,7 @@ def draw(img, session, settings, notes):
         if settings.get("_show_mask") is not None:
             return result
     if img.overlay and settings.get("overlays", True):
+        result = blend_images(result, img, session, notes)
         rgb = burn_overlay(
             np.asarray(result.convert("RGB")).copy(), img.overlay, img, d.t, d.z, session.settings
         )
@@ -657,6 +727,10 @@ def run_step(session, step, index, ops, output, active_roi):
         output["notes"].append(op.name + " runs on whole planes. The selection does not restrict it.")
 
     def run():
+        if key in ("segment.train_classifier", "segment3d.train_classifier"):
+            import pixel_learning
+
+            return pixel_learning.train(session, key, params, scope, roi)
         if key.startswith("fiji."):
             import fiji_ops
 
@@ -775,7 +849,10 @@ def image_job(body):
     )
     steps = recipe.get("steps", [])
     require(isinstance(steps, list) and len(steps) <= 80, "Use up to 80 steps per recipe.")
-    has_model = any(isinstance(s, dict) and s.get("op") == "tracking.load_model" for s in steps)
+    has_model = any(
+        isinstance(s, dict) and s.get("op") in ("tracking.load_model", "segment.restore_training")
+        for s in steps
+    )
     limit = 19 * 1024**2 if has_model else 4_000_000
     require(
         len(json.dumps(recipe, ensure_ascii=False, separators=(",", ":")).encode()) <= limit,
@@ -873,7 +950,11 @@ def image_job(body):
             y = integer(pos[1], "Y", 0, img.height - 1)
             samples.append([x, y, *img.data[img.display.t, img.display.z, :, y, x]])
         output["pixels"] = samples
-    import volume_view, volume_mesh, registration_ops, tracking_ops
+    import volume_view, volume_mesh, registration_ops, tracking_ops, pixel_learning
+
+    classifiers = pixel_learning.info(session)
+    if classifiers:
+        output["classifiers"] = classifiers
 
     if bool_value(body.get("includeTracks", False), "Include trajectories"):
         output["tracking"] = tracking_ops.model(session, img)
@@ -895,6 +976,7 @@ def image_job(body):
             *volume_view.KINDS,
             *registration_ops.REGISTRATION,
             *tracking_ops.EXPORTS,
+            *pixel_learning.FORMATS,
         ],
         "export format",
     )
@@ -944,6 +1026,11 @@ def image_job(body):
         output["file"] = export_pixels(img, kind)
         output["notes"].append(
             "TSV contains the active plane. Raw data use little-endian samples ordered by channel, then slice and time."
+        )
+    if kind in pixel_learning.FORMATS:
+        output["file"] = pixel_learning.export(session, kind)
+        output["notes"].append(
+            "Training files contain labeled numeric features. Reopening refits the estimator. Do not share sensitive sample features."
         )
     if kind in tracking_ops.EXPORTS:
         output["file"] = tracking_ops.export(session, img, kind)
