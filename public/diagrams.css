@@ -1,0 +1,387 @@
+#dialog:has(.dg) {
+  width: min(1120px, 96vw);
+  max-height: 96vh;
+  overflow: auto;
+  padding: 20px 24px;
+}
+#dialog:has(.dg) form > button.primary {
+  margin-top: 14px;
+  width: auto;
+  min-width: 190px;
+  float: right;
+}
+#dialog:has(.dg) form > .row:first-child {
+  margin-bottom: 13px;
+}
+#dialog .dg {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  grid-template-columns: minmax(0, 1.9fr) minmax(316px, 1fr);
+  gap: 21px;
+  height: clamp(420px, calc(93vh - 149px), 684px);
+  color: #33354d;
+  font-size: 13px;
+}
+.dgBody,
+.dgSide,
+#dgEditor,
+.dg label:not(.dgCheck) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+#dialog .dg button {
+  min-height: 32px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  gap: 6px;
+  white-space: nowrap;
+  justify-content: center;
+  line-height: 1.2;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+}
+#dialog .dg button svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+#dialog .dg input:not([type='checkbox']),
+#dialog .dg select,
+#dialog .dg textarea {
+  border: 1px solid #dcdfe9;
+  font:
+    500 13px/1.35 Inter,
+    Arial,
+    sans-serif;
+  margin: 0;
+  padding: 7px 9px;
+  min-width: 0;
+  width: 100%;
+  border-radius: 8px;
+  color: #242743;
+  background-color: white;
+  flex: auto;
+}
+#dialog .dg select {
+  padding-right: 26px;
+  text-overflow: ellipsis;
+}
+#dialog .dg textarea {
+  resize: vertical;
+  min-height: 55px;
+  height: auto;
+}
+#dialog .dg input[type='color'] {
+  height: 33px;
+  padding: 3px;
+  cursor: pointer;
+}
+#dialog .dg input[type='checkbox'] {
+  accent-color: var(--purple);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+#dialog .dg :is(input, textarea, select):focus {
+  outline: 2px solid #b5a7f5;
+  outline-offset: 0;
+}
+#dialog .dg label {
+  font-size: 12px;
+  font-weight: 560;
+  gap: 5px;
+  text-align: left;
+  color: #585975;
+}
+#dgTop,
+#dgLine,
+.dgRow,
+.dgPicker,
+.dgTools,
+.dgCheck,
+.dgIcon,
+#dgTabs,
+#dgStrip,
+#dgTabs,
+.dgPalettes,
+.dgToggles {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#dgTop,
+#dgLine,
+.dgRow,
+.dgPicker,
+.dgIcon {
+  justify-content: space-between;
+}
+#dgTop .dgPicker {
+  min-width: 0;
+  max-width: calc(100% - 86px);
+}
+#dgTop select {
+  max-width: 240px;
+}
+.dgTools {
+  gap: 4px;
+}
+#dgCanvas {
+  background: white;
+  border: 1px solid #e1e2ec;
+  min-height: 155px;
+  flex: 1;
+  padding: 13px;
+  overflow: hidden;
+  border-radius: 13px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+#dgCanvas svg {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  overflow: visible;
+}
+.dgSelected,
+.dgHit {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+.dgSelected {
+  stroke: #9b84ee;
+}
+.dgHit {
+  pointer-events: all;
+  cursor: grab;
+}
+.dgHit:hover {
+  stroke: #8262ed;
+}
+.dgHit:active {
+  cursor: grabbing;
+}
+#dialog #dgLine label {
+  flex-direction: row;
+  align-items: center;
+  max-width: 97px;
+}
+#dialog #dgLine label:first-child {
+  max-width: 245px;
+  flex: 1;
+}
+#dgLine label:first-child select {
+  width: auto;
+  flex: 1;
+}
+#dgLine {
+  justify-content: flex-start;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+#dgStrip {
+  overflow: auto;
+  position: relative;
+  min-height: 43px;
+  gap: 5px;
+  flex-shrink: 0;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+#dgStrip .dgChip {
+  border: 1px solid #dcdfea;
+  flex: none;
+  max-width: 157px;
+  cursor: grab;
+}
+#dgStrip .dgChip b {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+#dgStrip .dgChip svg {
+  width: 12px;
+  color: #888da2;
+}
+#dgStrip span,
+.dgIcon span,
+.dgPair span,
+#dgIcons span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#dialog .dg button.active {
+  background: #f3f0ff;
+  color: #583abf;
+  border-color: #967fec;
+}
+#dgHint,
+.dgHint,
+#dgError {
+  font-size: 12px;
+  line-height: 1.48;
+  color: #686b86;
+}
+#dgHint {
+  min-height: 19px;
+}
+#dgError {
+  color: #ae3a42;
+}
+#dgError:empty {
+  display: none;
+}
+.dgWarn {
+  color: #935015;
+}
+.dgSide,
+.dgBody {
+  min-height: 0;
+}
+.dgSide {
+  border-left: 1px solid #e6e5f0;
+  padding-left: 17px;
+}
+#dgTabs {
+  background: #f2f2f8;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+#dialog #dgTabs button {
+  flex: 1;
+  border: 1px solid transparent;
+  min-height: 28px;
+  padding: 5px 9px;
+}
+#dialog #dgTabs button.active {
+  background: #fff;
+  box-shadow: 0 1px 3px #16213918;
+}
+#dgEditor {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 3px 4px 4px;
+  gap: 12px;
+  flex: 1;
+}
+#dgEditor > * {
+  flex-shrink: 0;
+}
+.dgRow,
+.dgIcon {
+  gap: 6px;
+}
+.dgRow label,
+.dgIcon span,
+.dgRow strong {
+  flex: 1;
+}
+.dgRow strong {
+  text-align: center;
+  font-size: 12px;
+}
+.dgRow button:has(+ label) {
+  align-self: flex-end;
+}
+.dgIcon {
+  border: 1px solid #dfe1ea;
+  border-radius: 10px;
+  padding: 8px;
+}
+.dgIcon img {
+  height: 42px;
+  width: 42px;
+  object-fit: contain;
+}
+.dgIcon span {
+  font-size: 12px;
+}
+#dgIcons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#dgIcons button {
+  flex-direction: column;
+}
+#dgIcons img {
+  width: 48px;
+  height: 49px;
+  object-fit: contain;
+}
+#dgIcons span {
+  width: 100%;
+  font-size: 11px;
+}
+.dgPalettes,
+.dgToggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#dialog .dgPalettes button {
+  gap: 0;
+  justify-content: flex-start;
+  border: 1px solid #e1e2ed;
+}
+.dgSwatches i {
+  width: 10px;
+  height: 16px;
+}
+.dgSwatches span {
+  padding-left: 6px;
+  font-size: 11px;
+}
+.dgPairs {
+  display: grid;
+  gap: 2px;
+}
+#dialog .dgPairs button {
+  min-width: 0;
+  justify-content: flex-start;
+}
+@media (max-width: 900px) {
+  #dialog .dg {
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: 12px;
+  }
+  #dialog #dgLine label:first-child {
+    max-width: none;
+    flex-basis: 100%;
+  }
+  #dgTop .dgPicker {
+    flex-wrap: wrap;
+  }
+  .dgSide {
+    padding-left: 10px;
+  }
+}
+@media (max-width: 720px) {
+  #dialog .dg {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .dgSide {
+    border: none;
+    padding: 0;
+  }
+  #dgEditor {
+    max-height: 375px;
+  }
+  #dgCanvas {
+    height: 245px;
+    flex: none;
+  }
+}

@@ -193,6 +193,7 @@ const ToolFinder = (() => {
     try {
       if (prefix === 'panel') return openPanel(value)
       if (prefix === 'mode') return tool(value)
+      if (prefix === 'diagram') return DiagramUI.open(null, value)
       if (prefix === 'shape') return ShapeGallery.open(null, value)
       if (prefix === 'brush') return BrushGallery.open(null, null, value)
       if (prefix === 'icon') return await addIcon(value)

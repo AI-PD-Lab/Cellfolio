@@ -263,6 +263,7 @@ function renameLayer(o) {
 function figureTools(el) {
   el.innerHTML =
     btn('figureStudio', 'panels-top-left', 'Assemble figure', '', 'border wide') +
+    btn('diagram', 'workflow', 'Smart diagrams') +
     btn('panel-templates', 'layout-template', 'Templates') +
     btn('placeFigure', 'file-plus-2', 'Place figure') +
     btn('typography', 'baseline', 'Format text boxes') +

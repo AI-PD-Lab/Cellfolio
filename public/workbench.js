@@ -513,6 +513,7 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1&&PathStudio.shape(one())?[['bioPath','paintbrush','Brush along curve…']]:[]),
         ...(sel.length===1&&one().kind==='strand'&&!one().duplex?[['bioBrush','sliders-horizontal','Brush studio…']]:[]),
         ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush']] : []),
+        ...(sel.length===1&&one().diagram?[['editDiagram','workflow','Edit diagram…'],['releaseDiagram','ungroup','Separate diagram layers']]:[]),
         ...(sel.length === 1 && one().kind === 'chart'
           ? [['editChart', 'chart-no-axes-combined', 'Edit chart data…']]
           : []),

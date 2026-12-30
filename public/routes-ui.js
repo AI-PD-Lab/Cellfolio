@@ -297,6 +297,7 @@ function routeControls(o) {
       select('placement', 'Orientation', ['horizontal', 'along']) + field('labelSize', 'Font size', 4, 300),
     ) +
     row(field('labelAt', 'Position · 0 to 1', 0, 1) + field('labelOffset', 'Offset · px', -2000, 2000)) +
+    row(field('labelRotation', 'Rotate label · °', -360, 360)) +
     row(colors('labelColor', 'Label ink') + colors('labelPaper', 'Background')) +
     '<label class="saveLook"><input id="rt-clear" type="checkbox"' +
     (r.labelPaper === 'none' ? ' checked' : '') +

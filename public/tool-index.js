@@ -44,6 +44,12 @@ const ToolIndex = (() => {
         'master pages running header footer shared page number template apply repeat',
         'master',
       ],
+      [
+        'diagram',
+        'Smart diagrams',
+        'steps workflow timeline flowchart mind map tree cycle Gantt schedule swimlanes milestones editable',
+        'diagram',
+      ],
       ['artboards', 'Artboards and export slices', 'pages boards resize bleeds print layout', 'artboard'],
       ['addBoard', 'New artboard', 'add page', 'artboard'],
       ['placeFigure', 'Place another figure', 'combine projects panels', 'template'],
@@ -377,6 +383,14 @@ const ToolIndex = (() => {
       mcp: { name: 'editor_guide', command },
     }))
   const shapes = () => [
+    ...Diagrams.catalog().map((v) => ({
+      id: 'diagram:' + v.id,
+      title: v.name,
+      section: 'layout',
+      group: Diagrams.layouts[v.layout],
+      tags: 'smart diagram template ' + v.layout,
+      mcp: edit('diagram', { preset: v.id }),
+    })),
     ...Parametric.list({}).map((v) => ({
       id: 'shape:' + v.type,
       title: v.label,

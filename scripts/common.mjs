@@ -46,6 +46,8 @@ export const extensions = [
   'public/preflight.js',
   'public/layer-tree.js',
   'public/master-pages.js',
+  'public/diagram-layout.js',
+  'public/diagrams.js',
   'public/constraints.js',
   'public/drafting.js',
   'public/tool-index.js',

@@ -160,7 +160,9 @@ const Insets = (() => {
     )
   }
   const artwork = (things) =>
-    LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o]))
+    Diagrams.artwork(
+      LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o])),
+    )
   function frame(rows) {
     if (!rows.length) return { x: 0, y: 0, w: 1, h: 1 }
     const b = G.box(rows)

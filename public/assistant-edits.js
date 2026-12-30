@@ -1,7 +1,7 @@
 // Visible labels and positions cross the chat boundary. The mapping to actual
 // IDs, the saved project, image pixels and worksheet values stay in the editor.
 const AssistantEdits = (() => {
-  const insert = ['add', 'text', 'icon', 'shape', 'path', 'bioBrush', 'dna', 'module', 'connect']
+  const insert = ['add', 'text', 'icon', 'shape', 'path', 'bioBrush', 'dna', 'module', 'connect', 'diagram']
   const revise = [
     'move',
     'resize',
@@ -24,6 +24,7 @@ const AssistantEdits = (() => {
   const properties =
     'x y w h rot color stroke weight radius noFill layerName text fs family align leading tracking bold italic underline dashed tip hue'
   const extra = {
+    diagram: 'action preset values outline x y w h rot layerName step from to at',
     add: 'objects',
     text: 'text x y w h fs color family align leading tracking bold italic underline layerName',
     icon: 'key x y w h layerName hue',
@@ -97,6 +98,15 @@ const AssistantEdits = (() => {
       if (o.locked) layer.locked = true
       if (o.kind === 'text') layer.text = take(o.text, 220)
       else if (o.layerName || o.key || o.parametric || o.ribbon) layer.name = display(o, lookup)
+      if (o.diagram) {
+        const d = o.diagram
+        layer.diagram = {
+          layout: d.layout,
+          style: d.style,
+          count: d.steps.length,
+          steps: d.steps.slice(0, 20).map((u) => ({ step: u.id, title: take(u.title, 80) })),
+        }
+      }
       if (o.kind === 'icon') layer.key = take(o.key, 100)
       if (o.kind === 'chart' && o.chart?.method) layer.method = take(o.chart.method, 90)
       for (const k of ['color', 'stroke', 'fs', 'bold', 'align', 'rot', 'weight']) {
@@ -130,6 +140,15 @@ const AssistantEdits = (() => {
       if (op === 'set' || op === 'style') {
         item.fields = properties.split(' ')
         item.example = { values: op === 'set' ? { layerName: 'Panel A' } : { color: '#196D75', fs: 20 } }
+      }
+      if (op === 'diagram') {
+        item.targets =
+          'Insert without ids. To edit, pass one L reference in ids and action step, move, add, update, link, unlink or automatic.'
+        item.example = { preset: 'vision', values: { style: 'solid' } }
+        item.layouts = desc.layouts
+        item.presets = desc.presets.map((p) => p.id)
+        item.format =
+          'values.steps accepts strings or objects with title, note, time, lane and icon. Use auto IDs s1, s2, … and optional values.links as [from,to,label]. Or pass outline as arrow text.'
       }
       if (op === 'connect') item.example = { from: 'L1', to: '@label', kind: 'arrow' }
       if (op === 'chartStyle') {
@@ -224,7 +243,17 @@ const AssistantEdits = (() => {
       only(options, extra[op] || editor.description(op).options.join(' '))
       checkValues(options)
       const item = { op, options }
-      if (!insert.includes(op)) {
+      if (op === 'diagram') {
+        check(
+          ['insert', 'step', 'move', 'add', 'update', 'link', 'unlink', 'automatic'].includes(
+            options.action ?? 'insert',
+          ),
+          'Use the diagram editor to replace or separate this diagram.',
+        )
+        if (options.action && options.action !== 'insert')
+          check(Array.isArray(ids) && ids.length === 1, 'Select one diagram to edit.')
+      }
+      if (!insert.includes(op) || (op === 'diagram' && options.action && options.action !== 'insert')) {
         check(
           Array.isArray(ids) && ids.length && ids.length <= 100,
           'The proposal needs explicit layer references.',

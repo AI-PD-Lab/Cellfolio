@@ -269,6 +269,7 @@ function paint() {
             'toolCaption ' + (lockRatio ? 'active' : ''),
           )
         : '') +
+      (sel.length===1 && o.diagram?btn('editDiagram','workflow','Edit steps','Edit diagram layout and content','toolCaption'):'')+
       (sel.length===1 && o.inset?btn('inset','zoom-in','Detail','Edit magnified view','toolCaption'):'')+
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
@@ -369,6 +370,7 @@ function selectionName(o) {
           : o.text ||
             {
               chart: o.chart?.title || 'Chart',
+              diagram: o.diagram?.title || Diagrams.layouts[o.diagram?.layout],
               rect: 'Rectangle',
               image: 'Image',
               ellipse: 'Ellipse',
@@ -878,12 +880,13 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand', 'inset'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
+        (['text', 'path', 'chart', 'strand', 'inset', 'diagram'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
         if(isLine(one()))acts.route()
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
+        else if (one().diagram) acts.editDiagram()
         else if (one().inset) acts.inset()
         else if(one().ribbon)acts.bioBrush()
         else if (one().duplex) acts.editBrush()

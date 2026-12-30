@@ -641,6 +641,45 @@ const Preflight = (() => {
           { ...(suggestion ? { suggestion } : {}) },
         )
       }
+      if (o.diagram) {
+        const { things, warnings } = Diagrams.layout(o, null)
+        const labels = things.filter((t) => t.kind === 'text')
+        const sizes = [
+          ...labels.map((t) => t.fs),
+          ...things.filter((t) => t.route?.label).map((t) => t.route.labelSize),
+        ]
+        if (sizes.length) ptIssue(o, Math.min(...sizes), 'Diagram type')
+        const missing = new Set()
+        for (const t of things) {
+          if (t.color && !t.noFill) ink(t.color)
+          if (t.stroke) ink(t.stroke)
+          if (t.typeset) for (const ch of TypeLayout.layout(t).missing) missing.add(ch)
+        }
+        if (missing.size)
+          raise(
+            o,
+            'text',
+            'glyph',
+            'Unsupported diagram characters',
+            'Missing outlines for ' + [...missing].slice(0, 8).join(' ') + '. Edit the affected steps.',
+          )
+        for (const warning of warnings)
+          if (!warning.startsWith('Some text is smaller'))
+            raise(o, 'layout', 'diagram', 'Review the diagram', warning, 'review')
+        const d = o.diagram
+        if (
+          d.style !== 'solid' &&
+          d.layout !== 'schedule' &&
+          contrast(d.ink, d.style === 'minimal' ? paperColor : d.paper) < s.contrast
+        )
+          raise(
+            o,
+            'color',
+            'diagramContrast',
+            'Low diagram contrast',
+            'Check the text and paper colors under Edit steps, then Style.',
+          )
+      }
       if (o.chart?.type === 'scientific') {
         const c = o.chart,
           scope = c.link?.sheet,

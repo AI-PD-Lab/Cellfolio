@@ -24,6 +24,7 @@ const Routes = (() => {
     labelSize: [4, 300],
     labelAt: [0, 1],
     labelOffset: [-2000, 2000],
+    labelRotation: [-360, 360],
     startPad: [0, 1000],
     endPad: [0, 1000],
     tipScale: [0.2, 6],
@@ -111,6 +112,7 @@ const Routes = (() => {
       label: '',
       labelAt: 0.5,
       labelOffset: 0,
+      labelRotation: 0,
       labelSize: 16,
       labelColor: o.color || '#303451',
       labelPaper: '#ffffff',
@@ -433,7 +435,8 @@ const Routes = (() => {
     const info = at(r.labelAt)
     const theta = info.tangent
     const labelPos = plus(info.p, rotate([0, r.labelOffset], theta))
-    const tilt = r.placement === 'along' ? theta + (Math.abs(theta) > 90 ? 180 : 0) : -(o.rot || 0)
+    const tilt =
+      r.labelRotation + (r.placement === 'along' ? theta + (Math.abs(theta) > 90 ? 180 : 0) : -(o.rot || 0))
     const label = {
       p: labelPos,
       tilt,

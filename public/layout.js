@@ -358,6 +358,7 @@ function createEngine(library) {
             'icon',
             'image',
             'inset',
+            'diagram',
             'text',
             'ellipse',
             'rect',
@@ -497,7 +498,8 @@ function createEngine(library) {
           smooth: smooth !== false,
         })
       }
-      if (o.kind === 'inset') a.inset = Insets.validate(o.inset, validatePage)
+      if (o.kind === 'diagram') a.diagram = Diagrams.validate(o.diagram,index)
+      else if (o.kind === 'inset') a.inset = Insets.validate(o.inset, validatePage)
       else if (o.kind === 'chart') a.chart = chartData(o.chart)
       else if (o.kind === 'icon' || o.kind === 'strand') {
         requireValue(index.has(o.key), 'Missing library icon')

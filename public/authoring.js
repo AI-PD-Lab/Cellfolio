@@ -47,6 +47,7 @@ function createAuthoring(engine, library) {
     icon: 'key hue parts crop skew',
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     inset: '',
+    diagram: 'diagram',
     chart: 'chart',
     strand: 'key points unit spacing offset smooth follow closed hue duplex parts ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
@@ -125,6 +126,10 @@ function createAuthoring(engine, library) {
     guides: [
       'rows cols margin gutter x y visible clear insets rowGap locked',
       'Set nonprinting panel guides. Use a single margin or insets [top, right, bottom, left]. gutter is shared unless rowGap is provided. x and y list custom positions, up to 64 per axis. All positions are in page pixels. Set locked to fix ruler guides.',
+    ],
+    diagram: [
+      'action id layerName x y w h rot values preset outline step at from to',
+      'Insert a responsive diagram from a preset, outline or values. Use update for settings, replace for a new design, step with step ID and values, add with values, remove or move with step ID. at is a zero-based position. Use link with from, to and values, unlink or automatic. Release replaces the diagram with editable, grouped layers. Use diagram_guide for examples and inspect_diagram to read back the steps.',
     ],
     inset: [
       'action id layerName x y w h rot values sources',
@@ -425,6 +430,7 @@ function createAuthoring(engine, library) {
         ...(['dataField', 'mergeRecords'].includes(command) ? DataFields.guide() : {}),
         ...(command === 'clip' ? LayerClips.guide() : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
+        ...(command === 'diagram' ? Diagrams.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
@@ -1291,6 +1297,22 @@ function createAuthoring(engine, library) {
       }
       const items = op === 'select' && (!ids || !ids.length) ? d.things : resolve(ids ?? selected)
       if (op === 'select') return select(d, items, a)
+      if (op === 'diagram') {
+        const action = a.action || 'insert'
+        if (action === 'insert') {
+          const diagram = Diagrams.create(a, libraryIndex)
+          const [width, height] = Diagrams.dimensions(diagram)
+          return add([put(d, 'diagram', a, width, height, { diagram, rot: n(a.rot ?? 0) })])
+        }
+        check(items.length === 1 && items[0].diagram && !items[0].locked, 'Select one unlocked diagram.')
+        const o = items[0]
+        if (action === 'release') return Diagrams.release(d, o, libraryIndex)
+        o.diagram = Diagrams.edit(o.diagram, a, libraryIndex)
+        for (const k of ['x', 'y', 'rot', 'w', 'h'])
+          if (a[k] != null) o[k] = n(a[k], ['w', 'h'].includes(k) ? 0.01 : -50000)
+        if (a.layerName != null) o.layerName = title(a.layerName)
+        return items
+      }
       if (op === 'inset') {
         const action = a.action || 'create'
         only(a.values || {}, Insets.fields, 'inset')
@@ -1601,6 +1623,8 @@ function createAuthoring(engine, library) {
         o.text?.slice(0, 120) ||
         o.iconName ||
         o.chart?.title ||
+        o.diagram?.title ||
+        (o.diagram && Diagrams.layouts[o.diagram.layout]) ||
         ref?.label ||
         ref?.name ||
         o.kind,
@@ -1612,6 +1636,15 @@ function createAuthoring(engine, library) {
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group, folders: LayerTree.path(o) } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
+      ...(o.diagram
+        ? {
+            diagram: {
+              layout: o.diagram.layout,
+              steps: o.diagram.steps.length,
+              connections: Diagrams.links(o.diagram).length,
+            },
+          }
+        : {}),
       ...(o.inset ? { inset: Insets.readable(o.inset) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
       ...(o.clips ? { clips: o.clips } : {}),
@@ -1686,6 +1719,9 @@ function createAuthoring(engine, library) {
     LayerClips,
     DataFields,
     MasterPages,
+    Diagrams,
+    diagramInfo: (o) => Diagrams.inspect(o, libraryIndex),
+    diagramSpec: (a) => Diagrams.create(a, libraryIndex),
     ScaleMarks,
     Insets,
     Preflight,

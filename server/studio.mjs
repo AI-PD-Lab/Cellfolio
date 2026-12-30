@@ -120,6 +120,20 @@ export function studioService({ engine, science, save, read, list, manage, summa
       },
     ),
     make(
+      'diagram_guide',
+      'Browse responsive diagram layouts, presets and commands. Optionally read one preset or parse a text outline without creating a project. Use edit_figure with op diagram to apply.',
+      {
+        preset: oneOf(...editor.Diagrams.catalog().map((p) => p.id)),
+        outline: text('One row per step, or a simple arrow flowchart.'),
+      },
+    ),
+    make(
+      'inspect_diagram',
+      'Read an editable diagram, its connections, warnings and computed positions.',
+      { id, board, object: layerId },
+      ['id', 'object'],
+    ),
+    make(
       'chart_guide',
       'List editable graph and table styling options and presets. Get one field, a named preset, matching fields, or the full style schema.',
       {
@@ -1794,6 +1808,13 @@ export function studioService({ engine, science, save, read, list, manage, summa
       const guide = summaryTools()
       if (a.examples) guide.commands = editor.commands().map((k) => editor.description(k))
       return guide
+    }
+    if (name === 'diagram_guide')
+      return a.preset != null || a.outline != null ? { spec: editor.diagramSpec(a) } : editor.Diagrams.guide()
+    if (name === 'inspect_diagram') {
+      const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
+      check(o.diagram, 'Choose a responsive diagram layer.')
+      return editor.diagramInfo(o)
     }
     if (name === 'chart_guide') return S.styleGuide(a)
     if (name === 'inspect_chart') {

@@ -53,7 +53,7 @@ acts.selectionExport = () => {
   }
 }
 function layerTitle(o) {
-  return o.layerName || o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.chart?.title || o.kind)
+  return o.layerName || o.text || o.iconName || (o.key ? nameOf(byId[o.key]) : o.chart?.title || o.diagram?.title || (o.diagram && Diagrams.layouts[o.diagram.layout]) || o.kind)
 }
 // Make edited paint portable to vector programs that skip CSS filters.
 // Duplicate a shared gradient before tinting it so siblings keep their colors.
