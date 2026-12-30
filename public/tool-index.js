@@ -21,11 +21,22 @@ const ToolIndex = (() => {
   // title, extra search terms, MCP editor command or standalone tool, target
   const main = {
     figure: [
-      ['workspace','Customize workspace','right dock panels sidebar navigator compact studio toolbar artboards inspector preferences layout','workspace_layout'],
+      [
+        'workspace',
+        'Customize workspace',
+        'right dock panels sidebar navigator compact studio toolbar artboards inspector preferences layout',
+        'workspace_layout',
+      ],
       ['review', 'Review comments', 'feedback discussion pin reply assign resolve', 'review'],
       ['history', 'History & snapshots', 'versions restore compare undo redo branches', 'figure_history'],
       ['saveCopy', 'Save a copy', 'snapshot projects shared revision', 'manage_figure'],
       ['project', 'Download project', 'save file editable Cellfolio source', 'export_figure'],
+      [
+        'openSlides',
+        'Import PowerPoint',
+        'presentation slide deck .pptx editable figures Office artboards',
+        'import_slides',
+      ],
       ['open', 'Open a project', 'import image svg pdf table prism xlsx layers', 'import_figure'],
       [
         'dataField',
@@ -261,7 +272,12 @@ const ToolIndex = (() => {
       ['moduleBlock', 'Model block', 'encoder transformer module deep learning', 'module'],
     ],
     graph: [
-      ['facetLab','Small multiples','graph grid of graphs panel labels facet grouped plot trellis','analyze_figure'],
+      [
+        'facetLab',
+        'Small multiples',
+        'graph grid of graphs panel labels facet grouped plot trellis',
+        'analyze_figure',
+      ],
       ['dataLab', 'Data and graphs', 'statistics chart plot Prism analysis graph', 'analyze_figure'],
       [
         'sheetLab',

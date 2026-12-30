@@ -223,3 +223,13 @@ test('Unsupported PowerPoint table effects use a vector illustration with a PNG 
   assert.ok(files['ppt/media/illustration6.svg'])
   assert.ok(files['ppt/media/illustration5.png'])
 })
+
+test('PowerPoint range selection handles disjoint and descending slide numbers in the requested order', () => {
+  const { selection, label } = E.author.SlideDocuments
+  const indices = selection('5, 2–4, 5, 10-7', 10)
+  assert.deepEqual(indices, [5, 2, 3, 4, 10, 9, 8, 7])
+  assert.deepEqual(selection(label(indices), 10), indices)
+  assert.throws(() => selection('0,3', 10))
+  assert.throws(() => selection('3,7–11', 10))
+  assert.throws(() => selection('1-65', 100))
+})

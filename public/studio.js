@@ -1220,6 +1220,7 @@ async function replaceDoc(d, draftId = id(), previous = null) {
   }
 }
 function valid(d) {
+  const supported = new Set(engine.author.description().objectKinds)
   const num = (n) => Number.isFinite(n) && Math.abs(n) < 100000
   return (
     d &&
@@ -1231,19 +1232,7 @@ function valid(d) {
     d.things.every(
       (o) =>
         o &&
-        [
-          'path',
-          'chart',
-          'strand',
-          'icon',
-          'text',
-          'image',
-          'ellipse',
-          'rect',
-          'line',
-          'leader',
-          'arrow',
-        ].includes(o.kind) &&
+        supported.has(o.kind) &&
         [o.x, o.y, o.w, o.h, o.rot, o.opacity].every(num) &&
         o.w >= 0 &&
         o.h >= 0 &&
@@ -1262,6 +1251,7 @@ $('#open').onchange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
     if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})
+    if (/\.pptx$/i.test(file.name)) return await importSlideFile(file)
     if (/\.svg$/i.test(file.name)) return await importSVGFile(file)
     if (/\.(psd|ora)$/i.test(file.name)) return await importLayerFile(file)
     if (/\.af(design|photo|pub)?$/i.test(file.name)) return affinityDialog(doc, file)
@@ -1326,6 +1316,7 @@ const acts = {
       btn('review', 'message-square-text', 'Review comments') +
       btn('print', 'printer', 'Print / Save PDF') +
       btn('open', 'folder-open', 'Open project') +
+      btn('openSlides', 'presentation', 'Import PowerPoint…') +
       btn('affinity', 'layers-3', 'Affinity projects…') +
       btn('project', 'save', 'Save project file') +
       btn('artboards', 'panels-top-left', 'Artboards & slices') +

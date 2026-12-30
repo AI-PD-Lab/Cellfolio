@@ -1,0 +1,246 @@
+#dialog:has(.deck-import) {
+  width: min(1100px, 96vw);
+  padding: 21px 24px;
+  min-width: 0;
+  max-height: 96vh;
+  overflow: auto;
+}
+#dialog:has(.deck-import) form > .row:first-child {
+  margin: 0 0 16px;
+}
+#dialog:has(.deck-import) form > button.primary {
+  float: right;
+  margin-top: 16px;
+  width: auto;
+  min-width: 151px;
+}
+.deck-import {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 22px;
+  grid-template-rows: minmax(0, 1fr);
+  height: clamp(390px, calc(92vh - 146px), 640px);
+  color: #33364d;
+  font-size: 13px;
+}
+.deck-import .deck-source,
+.deck-import section {
+  min-width: 0;
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 12px;
+}
+.deck-import .deck-source {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+}
+.deck-import section {
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(52px, auto);
+}
+.deck-import .deck-top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.deck-import .deck-row,
+.deck-bottom {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.deck-import .deck-row strong,
+#deck-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+  font-size: 14px;
+}
+.deck-import .deck-row span,
+#deck-size,
+.deck-bottom span {
+  font-size: 12px;
+  color: #686b86;
+}
+#dialog .deck-import label {
+  margin: 0;
+  color: #575870;
+  font-size: 12px;
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#dialog .deck-import input:not([type='checkbox']),
+#dialog .deck-bottom select {
+  font:
+    500 13px/1.35 Inter,
+    Arial,
+    sans-serif;
+  color: #33364d;
+  padding: 7px 10px;
+  margin: 0;
+  height: 35px;
+  background-color: white;
+  border: 1px solid #dfe1ea;
+  border-radius: 8px;
+  min-width: 0;
+}
+#dialog .deck-bottom select {
+  padding-right: 25px;
+  flex-shrink: 0;
+  width: auto;
+  max-width: 215px;
+}
+#dialog .deck-import input[type='checkbox'] {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--purple);
+  flex: none;
+}
+#dialog .deck-import .border {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 33px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 550;
+}
+#dialog .deck-import .deck-source .border {
+  flex: 1;
+}
+#dialog .deck-import .border svg {
+  width: 16px;
+  height: 16px;
+}
+#deck-list {
+  overflow: auto;
+  border: 1px solid #e1e2ec;
+  padding: 4px;
+  border-radius: 11px;
+  overscroll-behavior: contain;
+}
+#deck-list > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 1px 5px 1px 8px;
+  border-radius: 7px;
+}
+#deck-list > div.chosen {
+  background: #eeeafd;
+}
+#dialog #deck-list button {
+  color: #353853;
+  font-size: 12px;
+  text-align: left;
+  width: 100%;
+  padding: 8px 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  font-weight: 500;
+  line-height: 1.55;
+  border: none;
+}
+#dialog #deck-list button b {
+  color: #787996;
+  font-weight: 550;
+  display: inline-block;
+  min-width: 21px;
+}
+#dialog #deck-list .chosen button {
+  color: var(--purple);
+}
+#deck-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  min-height: 0;
+  background: #f4f5fa;
+  border: 1px solid #e2e4ef;
+  padding: 17px;
+  border-radius: 14px;
+  font-size: 13px;
+  color: #686b86;
+}
+#dialog #deck-preview > svg {
+  max-width: 100%;
+  max-height: 100%;
+  height: 100%;
+  width: 100%;
+  filter: drop-shadow(0 1px 3px #1f265423);
+}
+#deck-index,
+#deck-refresh {
+  margin-left: auto;
+  white-space: nowrap;
+}
+#dialog #deck-index {
+  flex: none;
+}
+#dialog .deck-import .deck-notes {
+  font:
+    500 12px/1.48 Inter,
+    Arial,
+    sans-serif;
+  overflow: auto;
+  max-height: 88px;
+  color: #65657b;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+}
+#dialog .deck-import .deck-notes p {
+  margin: 0 0 5px;
+}
+#dialog .deck-bottom {
+  float: left;
+  max-width: calc(100% - 170px);
+  gap: 12px;
+  margin: 16px 0 0;
+}
+#dialog #deck-status.deck-error {
+  color: #ac303e;
+}
+@media (max-width: 800px) {
+  .deck-import {
+    grid-template-columns: 206px minmax(0, 1fr);
+    gap: 12px;
+  }
+  #dialog:has(.deck-import) {
+    padding: 15px;
+  }
+  #dialog #deck-preview {
+    padding: 5px;
+  }
+  #deck-count {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .deck-import {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  .deck-import .deck-source {
+    height: 320px;
+  }
+  .deck-import section {
+    height: 365px;
+  }
+  #dialog .deck-bottom {
+    float: none;
+    max-width: none;
+    flex-wrap: wrap;
+  }
+  #dialog:has(.deck-import) form > button.primary {
+    width: 100%;
+  }
+}

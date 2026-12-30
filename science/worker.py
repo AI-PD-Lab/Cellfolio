@@ -105,6 +105,10 @@ def calculate(data):
         from print_proof import run as print_proof
 
         return print_proof(params)
+    if op == "slide_document":
+        from slide_files import read_slides
+
+        return read_slides(params)
     if op == "layer_document":
         from layer_files import exchange
 

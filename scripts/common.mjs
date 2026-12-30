@@ -48,6 +48,7 @@ export const extensions = [
   'public/type-styles.js',
   'public/biobrush.js',
   'public/layer-project.js',
+  'public/slide-project.js',
   'public/scale-marks.js',
   'public/layer-clips.js',
   'public/insets.js',

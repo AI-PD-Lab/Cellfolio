@@ -587,6 +587,15 @@ export const laboratoryTools = [
     ['jobs'],
   ),
   def(
+    'inspect_slides',
+    'Read slide numbers, names and visibility from a local PowerPoint file without opening Office or importing layers. Use import_slides to place specific slides on artboards.',
+    {
+      name: optionalText('Original filename ending in .pptx'),
+      bytes: optionalText('Base64 PowerPoint presentation up to 64 MiB'),
+    },
+    ['name', 'bytes'],
+  ),
+  def(
     'inspect_layered_file',
     'Inspect PSD or OpenRaster bytes. Returns layer names, bounds, opacity, mask and blend settings. For supported files, use the returned recipe with process_image or edit_image and the original file as the sole source to edit individual layers.',
     {
@@ -1018,6 +1027,7 @@ export async function scienceCall(service, name, args) {
     }
     return result
   }
+  if (name === 'inspect_slides') return service.run('slide_document', { file: args, inspect: true })
   if (name === 'inspect_layered_file') return service.run('layer_document', { file: args })
   if (name === 'image_macro') {
     const { offset = 0, limit = 24, ...body } = args

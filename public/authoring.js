@@ -1799,6 +1799,7 @@ function createAuthoring(engine, library) {
     TypeStyles,
     BioBrush,
     LayerDocuments,
+    SlideDocuments,
     Drafting,
     Constraints,
     LayerTree,

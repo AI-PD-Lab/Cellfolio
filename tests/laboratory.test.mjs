@@ -50,10 +50,37 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     'analyze_data',
     'read_worksheet',
     'inspect_layered_file',
+    'inspect_slides',
+    'import_slides',
     'image_macro',
     'process_image',
   ])
     assert.ok(tools.some((t) => t.name === name))
+  const sourceDoc = engine.author.edit({ name: 'Visits', w: 900, h: 640, things: [] }, [
+    { op: 'table', options: { preset: 'groups', id: 'groups' } },
+    { op: 'artboard', options: { action: 'setup', name: 'Day 0' } },
+    { op: 'artboard', options: { action: 'duplicate', id: 'second', name: 'Day 7' } },
+  ]).doc
+  const exported = await engine.press().publish(sourceDoc, { format: 'pptx' })
+  const deck = { name: 'Study.pptx', bytes: Buffer.from(exported.data).toString('base64') }
+  const indexSlides = await api.execute('inspect_slides', deck)
+  assert.deepEqual(
+    indexSlides.slides.map((s) => s.name),
+    ['Day 0', 'Day 7'],
+  )
+  const readDeck = await api.execute('import_slides', {
+    file: deck,
+    slides: [2, 1],
+    dryRun: true,
+    preview: true,
+  })
+  assert.deepEqual(
+    readDeck.slides.map((n) => n.number),
+    [2, 1],
+  )
+  assert.equal(readDeck.slides[1].counts.table, 1)
+  assert.ok(readDeck.preview.startsWith('data:image/png;base64,'))
+  assert.ok(readDeck.dryRun)
   const catalog = await api.execute('science_catalog', { area: 'analysis', id: 'anova' })
   assert.ok(catalog.controls.posthoc.choices.some(([key]) => key === 'dunnett'))
   const known = await api.execute('science_catalog', {

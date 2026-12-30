@@ -481,6 +481,21 @@ export function studioService({ engine, science, save, read, list, manage, summa
     const image = precise('process_image')
     const settings = precise('analyze_data')
     tools.push(
+      make(
+        'import_slides',
+        'Convert selected PowerPoint slides to a new editable project with one artboard per slide. Use 1-based slide numbers in order, or omit to import all visible slides. Set includeHidden to include hidden slides and master false to omit master and layout graphics. Review notes for font, picture and chart changes. No linked content is fetched.',
+        {
+          file: record(precise('inspect_slides'), ['name', 'bytes']),
+          slides: array({ type: 'integer', minimum: 1 }, 64),
+          master: bool,
+          includeHidden: bool,
+          name,
+          preview: bool,
+          dryRun: bool,
+        },
+        ['file'],
+        'write',
+      ),
       make('import_layered_figure','Import a PSD or ORA into a new Cellfolio figure with independently movable pixel layers. Masks are applied to layer transparency. For measurements or mask controls, use inspect_layered_file with edit_image.',{file:record(precise('inspect_layered_file'),['name','bytes']), name, preview:bool,dryRun:bool},['file'],'write'),
       make(
         'edit_worksheet',
@@ -2217,6 +2232,17 @@ export function studioService({ engine, science, save, read, list, manage, summa
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
     if (name === 'manage_figure') return manage(a.id, a)
     if (name === 'export_figure') return exportFigure(a)
+    if (name === 'import_slides') {
+      check(a.file?.bytes, 'Provide a PowerPoint presentation as base64.')
+      const { file, slides, master, includeHidden } = a
+      const answer = await science.run('slide_document', { file, slides, master, includeHidden })
+      const converted = editor.SlideDocuments.project(answer, a.name || file.name)
+      return finish(
+        engine.validate(converted.project),
+        { preview: a.preview, dryRun: a.dryRun },
+        { notes: converted.notes, slides: converted.slides, format: 'pptx' },
+      )
+    }
     if (name === 'import_layered_figure'){
       check(a.file?.bytes,'Provide a layered file.')
       const content=await science.run('layer_document',{file:a.file,pixels:true})
