@@ -68,6 +68,17 @@ export function studioService({ engine, science, save, read, manage, summary, ob
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
   const tools = [
     make(
+      'workspace_guide',
+      'Find tools by topic, including icons, brushes, shapes, graphs, statistics, image commands and adjustments where installed. Each result names the next MCP tool and any command or catalog ID. Use editor_guide for edit_figure command settings. Omit query to browse.',
+      {
+        query: text('Words in the name, category or description.'),
+        section: oneOf(...Object.keys(editor.ToolIndex.sections)),
+        id: text('Get one exact entry with its prefix, for example icon:tc.'),
+        offset: index,
+        limit: index,
+      },
+    ),
+    make(
       'editor_guide',
       'Discover this installation’s figure commands, object types, styles, export formats and specialist tools. Ask for a command or kind for details.',
       {
@@ -1366,10 +1377,36 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     }
     throw Error('Unsupported export format.')
   }
+  let searchIndex
+  async function workspaceGuide(a) {
+    if (!searchIndex) {
+      const t = editor.ToolIndex
+      const loaded = new Set(tools.concat(science?.tools || []).map((t) => t.name))
+      for (const name of ['list_figures', 'list_templates']) loaded.add(name)
+      const rows = editor.toolRows().filter((v) => v.mcp && loaded.has(v.mcp.name))
+      rows.push(...t.commands(editor))
+      const warn = []
+      if (science) {
+        const [data, images] = await Promise.all(
+          ['catalog', 'image_catalog'].map((k) =>
+            science.run(k).catch((e) => {
+              warn.push(e.message)
+              return null
+            }),
+          ),
+        )
+        rows.push(...t.science(data, images))
+      }
+      if (warn.length) return { ...t.guide(rows, a), warnings: warn }
+      searchIndex = rows
+    }
+    return editor.ToolIndex.guide(searchIndex, a)
+  }
   async function execute(name, a) {
     const t = tools.find((t) => t.name === name)
     check(t, 'Unknown workspace tool.')
     verify(a, t.inputSchema, 'arguments')
+    if (name === 'workspace_guide') return workspaceGuide(a)
     if (name === 'editor_guide') {
       if (a.command || a.kind) {
         const desc = editor.description(a.command, a.kind)

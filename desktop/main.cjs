@@ -179,6 +179,7 @@ async function setup() {
       {
         label: 'View',
         submenu: [
+          { label: 'Find a Tool…', accelerator: 'CmdOrCtrl+K', click: act('findTool') },
           { label: 'Fit Canvas', accelerator: 'CmdOrCtrl+0', click: act('fit') },
           { label: 'Toggle Grid', click: act('grid') },
           { label: 'Show or Hide Rulers', click: act('rulers') },

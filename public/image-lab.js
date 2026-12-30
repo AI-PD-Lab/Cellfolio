@@ -1,6 +1,11 @@
 // An image placed in a figure contains its display PNG. Keeping the original
 // also retains a small replayable processing history, independent of Lumen windows.
-async function openImageLab({ target = null, files = null } = {}) {
+async function openImageLab({
+  target = null,
+  files = null,
+  command: initialCommand = null,
+  effect = null,
+} = {}) {
   if (target && (target.locked || target.kind !== 'image')) return toast('Select an unlocked image.')
   const linkedResults = target ? Worksheets.dependents(doc, target.id) : []
   let retainLinks = true
@@ -3293,7 +3298,10 @@ async function openImageLab({ target = null, files = null } = {}) {
     }
     if (action === 'imageLayers') {
       if (busy || trial) throw Error('Apply or cancel the current tool before editing display layers.')
+      const initialEffect = effect
+      effect = null
       return photoDialog(ui, {
+        initialEffect,
         catalog: meta.layers,
         recipe,
         result: baseResult,
@@ -3428,7 +3436,10 @@ async function openImageLab({ target = null, files = null } = {}) {
     } else if (files) await openFiles(files)
     else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
     changed = false
-    if (ready()) historyButtons()
+    if (ready()) {
+      historyButtons()
+      if (initialCommand) await ui.event(ui.action, initialCommand)
+    }
   } catch (error) {
     if (!ui.alive()) return
     ui.check(error)

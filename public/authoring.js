@@ -1563,7 +1563,11 @@ function createAuthoring(engine, library) {
         : {}),
     }
   }
+  let indexRows
   const studio = {
+    ToolIndex,
+    toolRows: () =>
+      (indexRows ||= [...ToolIndex.base(studio), ...ToolIndex.shapes(), ...ToolIndex.icons(library)]),
     edit,
     description: describe,
     commands: allCommands,

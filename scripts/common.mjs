@@ -45,6 +45,7 @@ export const extensions = [
   'public/layer-tree.js',
   'public/constraints.js',
   'public/drafting.js',
+  'public/tool-index.js',
   'public/authoring.js',
   'public/press.js',
   'public/slides.js',

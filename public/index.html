@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="biobrush.css" />
     <link rel="stylesheet" href="drafting.css" />
     <link rel="stylesheet" href="insets.css" />
+    <link rel="stylesheet" href="tool-finder.css" />
     <link rel="stylesheet" href="proof.css" />
     <link rel="stylesheet" href="layer-tree.css" />
   </head>
@@ -52,6 +53,9 @@
         </button>
       </div>
       <div class="spacer"></div>
+      <button id="findTool" data-a="findTool" title="Find a tool (Ctrl or ⌘ K)" aria-label="Find a tool">
+        <i data-lucide="search"></i><span>Find</span><kbd></kbd>
+      </button>
       <span id="save"></span
       ><button data-a="saveCopy" class="border quicksave" title="Save a copy to Projects">
         <i data-lucide="folder-plus"></i>Save copy</button
@@ -131,6 +135,7 @@
     <script src="layer-tree.js"></script>
     <script src="constraints.js"></script>
     <script src="drafting.js"></script>
+    <script src="tool-index.js"></script>
     <script src="authoring.js"></script>
     <script src="publish-ui.js"></script>
     <script src="studio.js"></script>
@@ -201,6 +206,7 @@
     <script src="biobrush-ui.js"></script>
     <script src="sources-ui.js"></script>
     <script src="image-lab.js"></script>
+    <script src="tool-finder.js"></script>
     <script src="start.js"></script>
   </body>
 </html>

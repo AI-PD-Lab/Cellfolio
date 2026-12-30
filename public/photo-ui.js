@@ -1,5 +1,8 @@
 // Display layers use the same local compositor for previews, PNG output and MCP.
-function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: only = false }) {
+function photoDialog(
+  ui,
+  { catalog, recipe, result, run, apply, initialEffect = null, selectionOnly: only = false },
+) {
   if (only)
     recipe = {
       ...recipe,
@@ -1859,5 +1862,6 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
   }
   select(at)
   resize()
-  if (result.thresholdPreview) refresh(0)
+  if (initialEffect && fx.has(initialEffect)) add('adjust', initialEffect)
+  else if (result.thresholdPreview) refresh(0)
 }

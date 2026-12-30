@@ -1,0 +1,334 @@
+#findTool {
+  gap: 6px;
+  color: #575c70;
+  height: 34px;
+  padding: 0 10px;
+}
+#findTool svg {
+  width: 17px;
+}
+#findTool kbd,
+#toolFinder kbd {
+  padding: 3px 6px;
+  border: 1px solid #e3e6ee;
+  font:
+    500 11px Inter,
+    Arial,
+    sans-serif;
+  color: #666b7d;
+  border-radius: 5px;
+  background: white;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+#toolFinder {
+  width: min(720px, 94vw);
+  max-height: 92vh;
+  padding: 0;
+  box-shadow: 0 20px 85px #15133a35;
+  color: inherit;
+  overflow: hidden;
+}
+#toolFinder::backdrop {
+  background: #24223c4f;
+}
+#toolFinder [hidden] {
+  display: none;
+}
+#toolFinder :is(.tf-head, .tf-foot, .tf-info, .tf-body, .tf-result) {
+  display: flex;
+  align-items: center;
+}
+#toolFinder button {
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 32px;
+  gap: 8px;
+  flex-shrink: 0;
+}
+#toolFinder :is(button:focus-visible, .tf-head input:focus-visible) {
+  outline-offset: -1px;
+}
+#toolFinder svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+#toolFinder .tf-head {
+  gap: 6px;
+  height: 64px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 15px 10px 20px;
+}
+#toolFinder .tf-head > svg {
+  width: 21px;
+  height: 21px;
+  color: var(--purple);
+}
+#toolFinder .tf-head input {
+  flex: 1;
+  min-width: 0;
+  font:
+    500 17px Inter,
+    Arial,
+    sans-serif;
+  width: auto;
+  height: 42px;
+  padding: 6px 9px;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  margin: 0;
+}
+#toolFinder .tf-body {
+  height: min(558px, calc(85vh - 120px));
+  align-items: stretch;
+}
+#toolFinder .tf-nav {
+  width: 162px;
+  background: #f8f9fc;
+  padding: 10px;
+  border-right: 1px solid var(--line);
+  overflow: auto;
+}
+#toolFinder .tf-nav button {
+  width: 100%;
+  height: 31px;
+  min-height: 31px;
+  margin: 1px 0;
+  justify-content: start;
+  padding: 4px 10px;
+  color: #55596d;
+  border-radius: 7px;
+}
+#toolFinder .tf-nav button svg {
+  width: 16px;
+}
+#toolFinder .tf-nav button:nth-child(3) {
+  margin-bottom: 13px;
+}
+#toolFinder .tf-nav [aria-pressed='true'] {
+  color: #5337c8;
+  background: #eae5ff;
+}
+#toolFinder .tf-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+#toolFinder .tf-info {
+  font-size: 12px;
+  padding: 14px 20px 7px;
+  justify-content: space-between;
+  color: var(--dim);
+}
+#toolFinder .tf-info strong {
+  font-weight: 550;
+}
+#toolFinder .tf-info small {
+  color: #736886;
+  font-size: 12px;
+}
+#tf-results {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 10px 12px;
+  scroll-padding-bottom: 6px;
+}
+#tf-results .tf-result {
+  padding: 8px 8px 8px 10px;
+  gap: 12px;
+  cursor: pointer;
+  border-radius: 9px;
+  min-height: 58px;
+}
+#tf-results .tf-result:hover {
+  background: #f4f6fb;
+}
+#tf-results .tf-result[aria-selected='true'] {
+  background: var(--soft);
+}
+#tf-results .tf-result[aria-disabled='true'] {
+  cursor: default;
+}
+#tf-results .tf-result[aria-disabled='true'] .tf-copy strong {
+  color: #777b8b;
+}
+#tf-results .tf-copy {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+#tf-results .tf-copy > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+#tf-results .tf-copy strong {
+  font-weight: 590;
+  font-size: 14px;
+}
+#tf-results .tf-copy span {
+  font-size: 12px;
+  color: #646b81;
+}
+#tf-results .tf-glyph {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: #5546a5;
+  background: #f5f5fc;
+  border-radius: 8px;
+  height: 38px;
+  width: 38px;
+}
+#tf-results [aria-selected='true'] .tf-glyph {
+  background: #fff;
+}
+#tf-results .tf-glyph svg {
+  width: 19px;
+  height: 19px;
+}
+#tf-results .tf-glyph img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+#tf-results button[data-tf='pin'] {
+  color: #a1a7b9;
+  background: transparent;
+  padding: 5px 7px;
+}
+#tf-results button[data-tf='pin']:hover {
+  color: var(--purple);
+}
+#tf-results button[data-tf='pin'][aria-pressed='true'] svg {
+  color: #be8019;
+  fill: #ffd573;
+}
+#tf-results button[data-tf='more'] {
+  width: 100%;
+  color: var(--purple);
+}
+#tf-results .tf-empty {
+  text-align: center;
+  margin: 15% 28px;
+  color: var(--dim);
+  line-height: 1.6;
+}
+#tf-results .tf-empty svg {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 10px;
+  color: #969db2;
+}
+#toolFinder .tf-foot {
+  border-top: 1px solid var(--line);
+  min-height: 58px;
+  padding: 9px 16px;
+  gap: 6px;
+}
+#toolFinder .tf-foot span {
+  white-space: pre-line;
+  overflow: hidden;
+  flex: 1;
+  font-size: 12px;
+  color: #5a6073;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  min-width: 0;
+}
+#toolFinder .tf-foot button {
+  padding: 6px 10px;
+}
+#toolFinder .tf-foot button.primary {
+  margin: 0;
+  width: auto;
+  min-width: 87px;
+}
+#toolFinder button:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+@media (max-width: 1375px) {
+  #findTool kbd {
+    display: none;
+  }
+}
+@media (max-width: 1240px) {
+  #findTool span {
+    display: none;
+  }
+  #findTool {
+    padding: 0 7px;
+  }
+}
+@media (max-width: 630px) {
+  #toolFinder .tf-body {
+    flex-direction: column;
+  }
+  #toolFinder .tf-nav {
+    border: 0;
+    width: 100%;
+    flex: none;
+    display: flex;
+    padding: 5px 8px;
+    gap: 3px;
+  }
+  #toolFinder .tf-nav button {
+    width: auto;
+    margin: 0 !important;
+  }
+  #toolFinder .tf-center {
+    min-height: 0;
+  }
+  #toolFinder .tf-foot {
+    flex-wrap: wrap;
+  }
+  #toolFinder .tf-foot span {
+    flex-basis: 100%;
+  }
+  #toolFinder .tf-body {
+    height: calc(85vh - 164px);
+  }
+}
+/* Keep the title editable without covering undo or search on small windows. */
+@media (max-width: 1050px) {
+  header .doc {
+    position: static;
+    transform: none;
+    margin-inline: auto;
+    max-width: 220px;
+    min-width: 0;
+    flex: 0 1 25%;
+  }
+  header .doc input {
+    width: 100%;
+  }
+  header .spacer {
+    display: none;
+  }
+}
+@media (max-width: 810px) {
+  header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (max-width: 525px) {
+  header #homeButton,
+  header [data-a='redo'] {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  header button[data-a='undo'] {
+    display: none;
+  }
+}

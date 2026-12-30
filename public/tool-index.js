@@ -1,0 +1,445 @@
+// One index for the editor, MCP discovery and the in-app assistant. A route
+// describes a control, never executable code or a user-supplied command.
+const ToolIndex = (() => {
+  const sections = {
+    figure: 'Figure',
+    layout: 'Layout',
+    draw: 'Draw',
+    style: 'Style',
+    text: 'Text',
+    library: 'Libraries',
+    graph: 'Graphs',
+    analysis: 'Statistics',
+    prepare: 'Data',
+    image: 'Image Lab',
+    effect: 'Photo',
+    brush: 'Brushes',
+    shape: 'Shapes',
+    icon: 'Icons',
+    command: 'Editor commands',
+  }
+  // title, extra search terms, MCP editor command or standalone tool, target
+  const main = {
+    figure: [
+      ['saveCopy', 'Save a copy', 'snapshot projects shared revision', 'manage_figure'],
+      ['project', 'Download project', 'save file editable Cellfolio source', 'export_figure'],
+      ['open', 'Open a project', 'import image svg pdf table prism xlsx layers', 'import_figure'],
+      ['artboards', 'Artboards and export slices', 'pages boards resize bleeds print layout', 'artboard'],
+      ['addBoard', 'New artboard', 'add page', 'artboard'],
+      ['placeFigure', 'Place another figure', 'combine projects panels', 'template'],
+      [
+        'export',
+        'Export figure',
+        'download PDF SVG PNG PPTX PowerPoint PSD OpenRaster ORA print publication',
+        'export_figure',
+      ],
+      ['selectionExport', 'Export selection', 'selected layers vector download', 'export_figure', 'any'],
+      ['printSize', 'Publication PNG', 'resolution dpi publication print width journal', 'export_figure'],
+      [
+        'preflight',
+        'Publication proof',
+        'legibility contrast image resolution warnings publication preflight check',
+        'preflight_figure',
+      ],
+      [
+        'grayscale',
+        'Grayscale preview',
+        'colour vision deuteranopia tritanopia protanopia monochrome accessibility',
+        'preflight_figure',
+      ],
+      [
+        'printProof',
+        'Print profiles and separations',
+        'ICC soft proof CMYK gamut TIFF ink plates',
+        'print_figure',
+      ],
+      ['affinity', 'Affinity exchange', 'SVG layered vector afdesign import export', 'export_figure'],
+      ['panel:assistant', 'Assistant chat', 'Codex Claude edit request help'],
+      ['panel:projects', 'Saved projects', 'files all project figures', 'list_figures'],
+      ['allTemplates', 'Figure templates', 'layout gallery builder pathway', 'list_templates'],
+      ['help', 'Keyboard help', 'shortcuts learn how'],
+    ],
+    layout: [
+      ['panel:arrange', 'Arrange selection', 'space resize scale transform skew', 'transform'],
+      ['panel:layers', 'Layer tree', 'visibility lock groups reorder hide names isolation', 'layers'],
+      ['pages', 'Canvas size and background', 'paper page aspect', 'canvas'],
+      ['figureStudio', 'Assemble figure', 'panels multi panel science grid flow layout', 'panels'],
+      ['panels', 'Add figure panels', 'labels panel letters journal layout grid', 'panels'],
+      ['pageGuides', 'Layout guides', 'column row margin gutter', 'guides'],
+      ['gridSettings', 'Rulers and grids', 'isometric column baseline guides origin', 'drafting'],
+      ['snapSettings', 'Snapping settings', 'magnet targets smart guides gaps', 'snap'],
+      ['measure', 'Measure distance and area', 'ruler dimension angle physical dimensions', 'dimension'],
+      ['constraints', 'Layout constraints', 'responsive pin anchor frame', 'constraints', 'any'],
+      [
+        'transformSelection',
+        'Transform together or separately',
+        'width height position rotate precise',
+        'transform',
+        'any',
+      ],
+      ['repeatCopies', 'Repeat selection', 'duplicate copies step repeat pattern', 'duplicate', 'any'],
+      ['inset', 'Magnified view', 'zoom linked enlargement focus callout detail', 'inset', 'any'],
+      [
+        'scaleBar',
+        'Calibrate or add a scale bar',
+        'microscopy length linked measurement ruler',
+        'scaleBar',
+      ],
+      ['align', 'Alignment and spacing', 'distribute centers match size', 'align', 'any'],
+      ['left', 'Align left', '', 'align', 'any'],
+      ['center', 'Center horizontally', 'centre', 'align', 'any'],
+      ['right', 'Align right', '', 'align', 'any'],
+      ['topEdge', 'Align top', '', 'align', 'any'],
+      ['middle', 'Center vertically', 'centre', 'align', 'any'],
+      ['bottom', 'Align bottom', '', 'align', 'any'],
+      ['spaceX', 'Distribute horizontally', 'equal spacing gaps', 'distribute', 'three'],
+      ['spaceY', 'Distribute vertically', 'equal spacing gaps', 'distribute', 'three'],
+      ['flip', 'Flip horizontally', 'mirror x', 'flip', 'any'],
+      ['flipY', 'Flip vertically', 'mirror y', 'flip', 'any'],
+      ['front', 'Bring to front', 'layer order', 'order', 'any'],
+      ['back', 'Send to back', 'layer order', 'order', 'any'],
+      ['raise', 'Bring forward', 'one layer order', 'order', 'any'],
+      ['lower', 'Send backward', 'one layer order', 'order', 'any'],
+      ['duplicate', 'Duplicate selection', 'copy layer', 'duplicate', 'any'],
+      ['same', 'Select the same type', 'family matching', 'select', 'any'],
+      ['group', 'Group selection', 'nested folders', 'group', 'multiple'],
+      ['ungroup', 'Ungroup', 'break apart dissolve group', 'ungroup', 'group'],
+      ['renameLayer', 'Rename layer', 'title', 'set', 'one'],
+      ['isolateLayers', 'Isolate selection', 'focus only edit group', 'layers', 'any'],
+      ['fit', 'Fit page to window', 'zoom reset'],
+    ],
+    draw: [
+      ['mode:select', 'Selection tool', 'move drag marquee pointer', 'select'],
+      ['mode:hand', 'Pan canvas', 'hand tool drag move view'],
+      ['mode:rect', 'Draw rectangle', 'box square', 'add'],
+      ['mode:ellipse', 'Draw ellipse', 'circle oval', 'add'],
+      ['mode:line', 'Draw line', 'connector', 'add'],
+      ['mode:arrow', 'Draw arrow', 'connector flow', 'add'],
+      ['pen', 'Pen tool', 'draw Bézier vector path curve freehand', 'path'],
+      ['shapeLibrary', 'Shape gallery', 'editable parametric geometry', 'browse_shapes'],
+      ['editShape', 'Edit shape parameters', 'live parametric handles', 'shape', 'shape'],
+      ['nodes', 'Edit vector nodes', 'Bézier points handles curve', 'curve', 'curve'],
+      [
+        'pathStudio',
+        'Curve studio',
+        'intersect subtract contour combine divide expand path offset shape builder compound boolean',
+        'curve',
+        'paths',
+      ],
+      ['shapeBuilder', 'Shape builder', 'boolean union subtract zones compound', 'curve', 'manyPaths'],
+      ['knife', 'Knife', 'slice cut through vector', 'curve', 'paths'],
+      [
+        'route',
+        'Line endpoints and routing',
+        'orthogonal label arrowheads bend connector',
+        'route',
+        'line',
+      ],
+      ['connect', 'Connect selected objects', 'link flow arrows diagram', 'connect', 'two'],
+      ['bioBrush', 'Biological brush studio', 'membrane actin strand molecular biology', 'bioBrush'],
+      [
+        'panel:brushes',
+        'Brushes and DNA',
+        'nucleotides DNA RNA duplex base pairs shorten strand membrane',
+        'dna',
+      ],
+      ['bioPath', 'Brush along curve', 'path spine biology', 'bioBrush', 'path'],
+      ['editBrush', 'Edit strand or brush', 'base pairs shorter DNA overhangs', 'brushPath', 'brush'],
+      ['repeatIcon', 'Use icon as a brush', 'pattern along path', 'brush', 'icon'],
+    ],
+    style: [
+      [
+        'appearance',
+        'Appearance',
+        'multiple fills strokes gradient effects shadows mask blend emboss blur',
+        'appearance',
+        'any',
+      ],
+      ['effects', 'Layer effects', 'shadow blur glow inner lighting', 'appearance', 'any'],
+      ['parts', 'Edit icon parts', 'layer colors shade path size individual', 'parts', 'parts'],
+      ['links', 'Symbols and global colors', 'instances linked artwork swatches', 'symbol'],
+      ['swatches', 'Document colors', 'global palette update swatch ink paint', 'swatch'],
+      ['copyStyle', 'Copy style', 'format', 'copyStyle', 'any'],
+      ['pasteStyle', 'Paste style', 'format', 'copyStyle', 'style'],
+      ['crop', 'Crop artwork', 'round mask circle polygon image', 'crop', 'picture'],
+      ['addKey', 'Add a color key', 'legend labels', 'add'],
+      ['blockStyle', 'Edit ML block style', 'solid colors palette', 'blockStyle', 'block'],
+    ],
+    text: [
+      ['mode:text', 'Text tool', 'type label', 'text'],
+      [
+        'typeStudio',
+        'Text studio',
+        'paragraph character baseline formatting type frame outline column kerning',
+        'typeset',
+        'text',
+      ],
+      ['findText', 'Find and replace text', 'rename labels', 'replaceText'],
+      ['typography', 'Format text boxes', 'font size family typography', 'set'],
+      ['typeArc', 'Text on a curve', 'arc wrap circular label', 'typeset', 'text'],
+      ['typeFlow', 'Link text frames', 'flow story columns', 'story', 'texts'],
+      ['typePath', 'Text along a path', 'follow outline curve', 'typeset', 'pathText'],
+    ],
+    library: [
+      ['panel:icons', 'Icon library', 'bio ML scientific illustration', 'browse_icons'],
+      ['panel:personal', 'My icons', 'custom library', 'browse_icons'],
+      ['upload', 'Place an image', 'PNG SVG JPEG bitmap WebP import', 'add'],
+      ['createIcon', 'Make an icon from an image', 'convert stylize trace recolor vector'],
+      ['reuseImage', 'Restyle selected image', 'vectorize recolor shade', 'parts', 'image'],
+      ['proteinIcon', 'Protein structure to icon', 'PDB import accession ChimeraX protein'],
+      ['liveChem', 'Import from ChemDraw', 'molecule chemical structure live'],
+      ['livePy', 'Import from PyMOL', 'protein structure live session'],
+      ['modelGallery', 'Model gallery', 'AI neural net machine learning diagram architecture', 'template'],
+      ['network', 'Neural network', 'layers nodes machine learning deep learning MLP', 'network'],
+      ['moduleBlock', 'Model block', 'encoder transformer module deep learning', 'module'],
+    ],
+    graph: [
+      ['dataLab', 'Data and graphs', 'statistics chart plot Prism analysis graph', 'analyze_figure'],
+      [
+        'sheetLab',
+        'Worksheet editor',
+        'spreadsheet table paste Excel CSV data formula PZFX',
+        'edit_worksheet',
+      ],
+      ['newChart', 'Quick chart', 'bar line scatter', 'graph'],
+      ['editChart', 'Edit selected chart', 'format graph data linked plot', 'inspect_chart', 'chart'],
+      [
+        'releaseChart',
+        'Convert chart to objects',
+        'expand editable vector graph parts',
+        'releaseChart',
+        'chart',
+      ],
+    ],
+    image: [
+      ['imageLab', 'Open Image Lab', 'Fiji ImageJ Lumen view pixels tools microscope', 'process_image'],
+      ['editImageLab', 'Edit selected image', 'Image Lab source layers', 'edit_image', 'image'],
+      ['lab:newImage', 'New pixel image', 'blank raster canvas', 'process_image'],
+      [
+        'lab:smartSelect',
+        'Smart selection',
+        'graph cut foreground magnetic lasso refine edges',
+        'process_image',
+      ],
+      [
+        'lab:imageLayers',
+        'Photo layers and masks',
+        'adjustments gradients brushes filter repair heal cloning inpainting liquify perspective warp',
+        'edit_image',
+      ],
+      ['lab:volume', '3D volume viewer', 'rotate microscope stack mesh projection render', 'process_image'],
+      [
+        'lab:markObjects',
+        'Cell counter and rulers',
+        'imagej point count length measure angle',
+        'process_image',
+      ],
+      ['lab:tracks', 'Track editor', 'TrackMate trajectory link points', 'process_image'],
+      ['lab:examples', 'Image examples', 'synthetic sample stacks', 'science_catalog'],
+    ],
+  }
+  const types = {
+    any: 'Select artwork',
+    one: 'Select one layer',
+    two: 'Select two layers',
+    multiple: 'Select multiple layers',
+    three: 'Select three or more layers',
+    group: 'Select a group',
+    shape: 'Select a parametric shape',
+    curve: 'Select a vector shape',
+    path: 'Select a curve',
+    paths: 'Select vector artwork',
+    manyPaths: 'Select overlapping shapes',
+    line: 'Select a line',
+    brush: 'Select a brush stroke',
+    icon: 'Select a library icon',
+    parts: 'Select editable artwork',
+    style: 'Copy a style first',
+    picture: 'Select an icon or image',
+    block: 'Select an ML block',
+    text: 'Select a text box',
+    texts: 'Select text frames',
+    pathText: 'Select text and a curve',
+    image: 'Select an image',
+    chart: 'Select a graph',
+  }
+  const normalize = (s) =>
+    String(s ?? '')
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/α/g, ' alpha ')
+      .replace(/β/g, ' beta ')
+      .replace(/[^\p{L}\d]+/gu, ' ')
+      .trim()
+  const fields = new WeakMap()
+  function rank(row, q) {
+    if (!q) return 1
+    if (!fields.has(row)) {
+      const a = normalize(row.title),
+        id = normalize(row.id),
+        b = normalize([row.group, row.tags, row.help, sections[row.section], id].filter(Boolean).join(' '))
+      fields.set(row, {
+        a,
+        id,
+        b,
+        words: new Set(a.split(' ')),
+        compact: (a + ' ' + b).replaceAll(' ', ''),
+      })
+    }
+    const { a, id, b, words, compact } = fields.get(row)
+    const exact = a === q || id === q
+    if (exact) return row.section === 'icon' ? 1980 : 2000
+    const terms = q.split(' ')
+    let score = a.startsWith(q) ? 550 : a.includes(q) ? 450 : b.includes(q) ? 150 : 0
+    for (const word of terms) {
+      if (words.has(word)) score += 120
+      else if (word.length === 1 && terms.length > 1) {
+        if (!(' ' + b + ' ').includes(' ' + word + ' ')) return 0
+        score += 28
+      } else if (a.includes(' ' + word)) score += 90
+      else if (a.includes(word)) score += 52
+      else if (b.startsWith(word) || b.includes(' ' + word)) score += 33
+      else if (b.includes(word)) score += 17
+      else if (word.length > 3 && compact.includes(word)) score += 7
+      else return 0
+    }
+    return score + Math.max(1, 36 - Math.floor(a.length / 2))
+  }
+  const search = (rows, { query = '', section, limit = 60, offset = 0 } = {}) => {
+    const candidates = rows.filter((v) => !section || v.section === section)
+    const q = normalize(query)
+    const result = q
+      ? candidates
+          .map((row) => ({ row, score: rank(row, q) }))
+          .filter((d) => d.score)
+          .sort((a, b) => b.score - a.score)
+          .map((d) => d.row)
+      : candidates
+    return {
+      total: result.length,
+      items: result.slice(offset, offset + limit),
+      ...(offset + limit < result.length ? { nextOffset: offset + limit } : {}),
+    }
+  }
+  const edit = (command, options) => ({ name: 'edit_figure', command, ...(options ? { options } : {}) })
+  const words = (...values) =>
+    values
+      .flat()
+      .filter((v) => typeof v === 'string' && v)
+      .join(' ')
+  function base(editor) {
+    const cmd = new Set(editor.commands())
+    return Object.entries(main).flatMap(([section, rows]) =>
+      rows.map(([id, title, tags, op, need]) => ({
+        id,
+        title,
+        tags,
+        section,
+        ...(need ? { need } : {}),
+        ...(op ? { mcp: cmd.has(op) ? edit(op) : { name: op } } : {}),
+      })),
+    )
+  }
+  const commands = (editor) =>
+    editor.commands().map((command) => ({
+      id: 'command:' + command,
+      title: command,
+      section: 'command',
+      help: editor.description(command).description,
+      mcp: { name: 'editor_guide', command },
+    }))
+  const shapes = () => [
+    ...Parametric.list({}).map((v) => ({
+      id: 'shape:' + v.type,
+      title: v.label,
+      section: 'shape',
+      group: v.category,
+      tags: v.tags,
+      mcp: edit('shape', { type: v.type }),
+    })),
+    ...BioBrush.catalog().map((v) => ({
+      id: 'brush:' + v.id,
+      title: v.label,
+      section: 'brush',
+      group: v.category,
+      tags: words(v.path, v.palette, 'biology'),
+      mcp: edit('bioBrush', { action: 'insert', preset: v.id }),
+    })),
+  ]
+  const info = (area, id) => ({ name: 'science_catalog', area, id })
+  function science(data, images) {
+    return [
+      ...(data?.methods || []).map((v) => ({
+        id: 'data:' + v.id,
+        title: v.title,
+        section:
+          v.section === 'Make a graph'
+            ? 'graph'
+            : ['Transform data', 'Simulate & plan'].includes(v.section)
+              ? 'prepare'
+              : 'analysis',
+        group: v.section,
+        tags: words(v.design, v.keywords),
+        help: v.help,
+        mcp: info('analysis', v.id),
+      })),
+      ...(images?.commands || []).map((v) => ({
+        id: 'image:' + v.id,
+        title: v.name.replace(/(?:\.{3}|…)$/, ''),
+        section: 'image',
+        group: v.category,
+        tags: words(v.keywords, v.kind, v.source),
+        help: v.description,
+        ...(v.unavailable ? { unavailable: v.unavailable } : {}),
+        mcp: info('images', v.id),
+      })),
+      ...(images?.layers?.effects || []).map((v) => ({
+        id: 'effect:' + v.id,
+        title: v.name,
+        section: 'effect',
+        group: v.section,
+        tags: words(
+          'adjustment filter effect',
+          v.controls.map((c) => c.title),
+        ),
+        help: v.description,
+        mcp: info('layers', v.id),
+      })),
+    ]
+  }
+  function icons(assets) {
+    return assets.map((v) => ({
+      id: 'icon:' + v.id,
+      title: v.name || v.label || v.id,
+      section: 'icon',
+      group: v.mlTopic || v.category,
+      tags: words(v.category === 'Machine learning' ? 'ML' : 'Bio', v.tags, v.category, v.author),
+      mcp: edit('icon', { key: v.id }),
+    }))
+  }
+  function describe(row) {
+    const { tags, help, need, ...result } = row
+    return {
+      ...result,
+      ...(need ? { requires: types[need] } : {}),
+      ...(help ? { description: String(help).slice(0, 512) } : {}),
+    }
+  }
+  function guide(rows, options = {}) {
+    const { id, query = '', section, offset = 0, limit = 30 } = options
+    if (typeof query !== 'string' || query.length > 256) throw Error('Search for up to 256 characters.')
+    if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 100)
+      throw Error('Choose a non-negative offset and a limit of 1–100.')
+    if (id) {
+      const row = rows.find((v) => v.id === id)
+      if (!row) throw Error('Unknown entry. Search by query first.')
+      return describe(row)
+    }
+    const result = search(rows, { query, section, offset, limit })
+    const counts = {}
+    for (const v of rows) counts[v.section] = (counts[v.section] || 0) + 1
+    return { sections: counts, ...result, items: result.items.map(describe) }
+  }
+  return { base, shapes, icons, commands, science, guide, search, sections, types }
+})()

@@ -932,7 +932,7 @@ const DrawingAids = (() => {
     (e) => {
       if (
         mode !== 'measure' ||
-        dialog.open ||
+        $('dialog[open]') ||
         !home.hidden ||
         typeSession ||
         e.metaKey ||
