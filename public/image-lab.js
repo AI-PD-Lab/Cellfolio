@@ -737,6 +737,15 @@ async function openImageLab({ target = null, files = null } = {}) {
     let prior = ''
     list.innerHTML =
       engine +
+      (native || /macro|record|ijm|imagej/i.test(search)
+        ? b(
+            'imageRecorder',
+            'file-code-2',
+            'ImageJ recordings',
+            'Import and record ImageJ commands',
+            'border lab-link',
+          )
+        : '') +
       items
         .slice(0, listLimit)
         .map((op) => {
@@ -807,6 +816,13 @@ async function openImageLab({ target = null, files = null } = {}) {
       '<div class="lab-row lab-wrap">' +
       b('recipeSave', 'download', 'Save steps', '', 'lab-link') +
       b('recipeOpen', 'folder-open', 'Load steps') +
+      b(
+        'imageRecorder',
+        'file-code-2',
+        'ImageJ recordings',
+        'Convert ImageJ macros or export recorded steps',
+        'lab-link',
+      ) +
       b('batch', 'files', 'Run batch') +
       '</div>' +
       (recipe.steps.length
@@ -2474,6 +2490,42 @@ async function openImageLab({ target = null, files = null } = {}) {
     const inserted = await figureImage(next, asCopy)
     LabUI.accept(next, [inserted])
   }
+  function imageRecorderPanel(initial) {
+    if (!baseResult || busy || trial || showOriginal)
+      throw Error('Apply tools and return to the processed view first.')
+    imageRecorder(ui, {
+      meta,
+      recipe,
+      name: name(),
+      initial,
+      apply: async (plan, append) => {
+        const { steps, layers, overlays, cutout, presentation, ...state } = recipe
+        const next = { ...clone(plan) }
+        if (append) {
+          const first = next.steps[0] || next
+          const inherited = clone(state)
+          if ('roi' in first) delete inherited.regionIndex
+          if ('regionIndex' in first) delete inherited.roi
+          for (const k of ['calibration', 'position'])
+            if (inherited[k] && first[k]) first[k] = { ...inherited[k], ...first[k] }
+          const target = { ...inherited, ...first }
+          if (first === next) Object.assign(next, target)
+          else next.steps[0] = target
+          next.steps = [...steps, ...next.steps]
+        }
+        // Display-only edits travel independently of processing steps.
+        for (const [k, v] of Object.entries({ layers, overlays, presentation, cutout }))
+          if (v != null) next[k] = v
+        const checked = ScienceData.imageLab({ recipe: next, sources })
+        const ok = await process(checked.recipe, { reveal: 'image' })
+        if (ok) {
+          left = 'history'
+          drawHistory()
+        }
+        return ok
+      },
+    })
+  }
   function batch() {
     if (!baseResult || busy || trial || showOriginal)
       throw Error('Apply tools and return to the processed view first.')
@@ -2695,7 +2747,7 @@ async function openImageLab({ target = null, files = null } = {}) {
   }
   function readPlan(regions) {
     const file = q('#ilRecipeFile')
-    file.accept = regions ? '.roi,.zip,.json' : '.json,.cfrecipe'
+    file.accept = regions ? '.roi,.zip,.json' : '.json,.cfrecipe,.ijm,.txt'
     file.onchange = async (e) => {
       const upload = e.target.files[0]
       file.value = ''
@@ -2752,6 +2804,10 @@ async function openImageLab({ target = null, files = null } = {}) {
             'folder-open',
           )
           return
+        }
+        if (/\.(ijm|txt)$/i.test(upload.name)) {
+          if (upload.size > 65536) throw Error('Choose a recording up to 64 KiB.')
+          return imageRecorderPanel(await upload.text())
         }
         const data = JSON.parse(await upload.text())
         if (data.format !== 'cellfolio.image.v1') throw Error('Choose a Cellfolio recipe.')
@@ -2916,6 +2972,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     if (action === 'discard') return discard()
     if (action === 'undo' || action === 'redo') return undo(action === 'redo')
     if (action === 'accept' || action === 'copy') return commit(action === 'copy')
+    if (action === 'imageRecorder') return imageRecorderPanel()
     if (action === 'recipeSave') return saveRecipe()
     if (action === 'roiSave') return saveRegions()
     if (action === 'recipeOpen' || action === 'roiOpen') return readPlan(action === 'roiOpen')

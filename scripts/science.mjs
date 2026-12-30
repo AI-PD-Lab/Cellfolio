@@ -18,6 +18,7 @@ const actions = new Set([
   'read_regions',
   'image_catalog',
   'image_palette',
+  'image_macro',
   'image',
 ])
 export const scienceLimit = 100 * 1024 * 1024

@@ -1,0 +1,450 @@
+"""Convert reviewed ImageJ recording statements to and from nonexecuting recipes."""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+
+from core import clean, finite, integer, require
+import images
+from ijm_reader import Reader, stringify
+from ijm_map import entries, checks, quoted, native_record, translate, format_run, NOISE, native
+
+EXAMPLES = [
+    dict(
+        name="Count bright objects",
+        text="""// Starting with bright objects on a dark background
+run("Gaussian Blur...", "sigma=1.5 stack");
+setAutoThreshold("Otsu dark");
+setOption("BlackBackground", true);
+run("Convert to Mask");
+run("Watershed", "stack");
+run("Analyze Particles...", "size=12-Infinity circularity=0.1-1.0 show=Nothing display clear add summarize stack");""",
+    ),
+    dict(
+        name="Measure a row of regions",
+        text="""// Each window becomes an editable measurement
+for (i=0; i<4; i++) {
+    makeRectangle(20 + i*30, 40, 24, 40);
+    run("Measure");
+}
+run("Select None");""",
+    ),
+    dict(
+        name="Background and contrast",
+        text="""radius = 32;
+run("Subtract Background...", "rolling=&radius sliding stack");
+run("Median...", "radius=1 stack");
+run("Enhance Contrast...", "saturated=0.35 normalize process_all");""",
+    ),
+    dict(
+        name="Intensity profile",
+        text="""makeLine(10, 40, 120, 40, 3);
+run("Plot Profile");""",
+    ),
+    dict(
+        name="Maximum projection",
+        text="""// Requires a Z series
+run("Z Project...", "projection=[Max Intensity] all");
+run("Fire");
+run("Measure");""",
+    ),
+]
+SNIPPETS = [
+    'setAutoThreshold("Otsu dark");',
+    "setThreshold(75, 255);",
+    "makeRectangle(10, 12, 45, 50);",
+    "makeOval(15, 20, 32, 32);",
+    "makeLine(10, 20, 60, 40, 2);",
+    "makePoint(20, 20);",
+    "makePolygon(10, 10, 40, 50, 20, 50);",
+    'makeSelection("polyline", newArray(10, 30, 60), newArray(10, 50, 15));',
+    'roiManager("Add");',
+    'roiManager("Select", 0);',
+    "Stack.setPosition(1, 1, 1);",
+    'setVoxelSize(0.25, 0.25, 1, "µm");',
+]
+SAMPLES = {
+    "color.arrange": {"new": "321"},
+    "filters.convolve": {"text1": "0 -1 0\n-1 5 -1\n0 -1 0", "normalize": True},
+    "image.rename": {"title": "Result"},
+    "image.canvas_size": {"width": "512", "height": "512", "position": "Center"},
+    "analyze.particles": {
+        "size": "10-Infinity",
+        "show": "Nothing",
+        "display": True,
+        "summarize": True,
+        "add": True,
+    },
+    "stacks.make_subset": {"slices": "1-3"},
+    "image.translate": {"x": "8", "y": "2", "stack": True},
+    "image.scale": {"x": "0.5", "y": "0.5", "average": True, "create": True},
+}
+POSITION = {
+    "Stack.setChannel": "c",
+    "Stack.setSlice": "z",
+    "Stack.setFrame": "t",
+    "Stack.setPosition": "czt",
+    "setSlice": "z",
+}
+SHAPES = {
+    "makeOval": "oval",
+    "makeRectangle": "rect",
+    "makePoint": "point",
+    "makeLine": "line",
+    "makePolygon": "polygon",
+    "makeSelection": "",
+}
+CAL = ["pixel_width", "pixel_height", "pixel_depth", "unit"]
+
+
+@lru_cache(maxsize=1)
+def tables():
+    _, ops, luts = images.runtime()
+    return ops, entries(ops, luts)
+
+
+def describe(q):
+    _, records = tables()
+    commands = []
+    q = q.lower().strip()
+    for name, r in records.items():
+        key = r.op.id
+        if name != r.name:
+            continue
+        if q and q not in (name + " " + key + " " + r.op.name + " " + " ".join(r.spec)).lower():
+            continue
+        raw = dict(SAMPLES.get(key, {}))
+        step = r.translate(raw)
+        p = r.op.coerce_params(step["params"])
+        try:
+            code = r.record(p, step["scope"])
+        except ValueError:
+            code = format_run(name, raw)
+        item = dict(command=name, op=key, options=r.spec, example=code, category=r.op.category)
+        native_op = native(key, p)
+        if native_op:
+            item["fiji"] = native_op[0]
+        commands.append(item)
+    return dict(
+        commands=sorted(commands, key=lambda v: v["command"].strip().rstrip(".").lower()),
+        count=len(commands),
+        operations=len({v["op"] for v in commands}),
+        examples=EXAMPLES,
+        snippets=SNIPPETS,
+        syntax="Recorder run statements, numeric and string variables, arithmetic, comments, one named macro, and fixed integer for loops with ++ or -- and braces. Up to 80 steps. No scripts, files, plugin loading or code execution.",
+        limits="Commands translate to Cellfolio settings. Compare the results before reusing a recording on research data. Scope, display defaults and plugin versions can affect output.",
+    )
+
+
+def roi_for(name, args):
+    if name == "makeSelection":
+        require(
+            len(args) == 3 and args[0] in ("polygon", "polyline", "freehand", "point"),
+            "Specify the selection type and two coordinate arrays.",
+        )
+        kind, x, y = args
+        require(
+            isinstance(x, list)
+            and isinstance(y, list)
+            and len(x) == len(y)
+            and len(x) >= (3 if kind in ("polygon", "freehand") else 2),
+            "Provide matching X and Y coordinates.",
+        )
+        return dict(type=kind, points=[[finite(a, "X", 0, 1e6), finite(b, "Y", 0, 1e6)] for a, b in zip(x, y)])
+    xy = [finite(v, "coordinate", 0, 1e6) for v in args]
+    kind = SHAPES[name]
+    if kind in ("rect", "oval") and len(xy) == 4 and min(xy[2:]) > 0:
+        return dict(type=kind, x=xy[0], y=xy[1], w=xy[2], h=xy[3])
+    if kind == "line" and len(xy) in (4, 5) and xy[:2] != xy[2:4]:
+        return dict(
+            type=kind,
+            x1=xy[0],
+            y1=xy[1],
+            x2=xy[2],
+            y2=xy[3],
+            width=finite(xy[4] if len(xy) == 5 else 1, "line width", 1, 1000),
+        )
+    if kind == "point" and len(xy) == 2:
+        return dict(type=kind, points=[xy])
+    if kind == "polygon" and 6 <= len(xy) <= 10000 and len(xy) % 2 == 0:
+        return dict(type=kind, points=[xy[i : i + 2] for i in range(0, len(xy), 2)])
+    raise ValueError(f"Check the dimensions or coordinates for {name}.")
+
+
+def convert(name, args, ops, records, pending, notes, prefer):
+    if name == "run":
+        require(
+            len(args) in (1, 2) and all(isinstance(s, str) for s in args),
+            "Use a command name and optional settings string.",
+        )
+        step, warnings = translate(records, ops, args[0], args[1] if len(args) == 2 else "", prefer)
+        notes.extend(warnings)
+        return step
+    if name in SHAPES:
+        pending.pop("regionIndex", None)
+        pending["roi"] = roi_for(name, args)
+    elif name in POSITION:
+        axes = POSITION[name]
+        require(len(axes) == len(args), "Choose one-based stack coordinates.")
+        pending.setdefault("position", {}).update({k: integer(v, k, 1, 100000) - 1 for k, v in zip(axes, args)})
+        if name == "setSlice":
+            notes.append("setSlice selects a Z slice. Use Stack.setPosition for a multichannel or time series.")
+    elif name == "setVoxelSize":
+        require(
+            len(args) == 4 and isinstance(args[3], str) and 0 < len(args[3]) <= 20,
+            "Supply width, height, depth and a short unit name.",
+        )
+        pending["calibration"] = {k: finite(v, k, 1e-15, 1e12) if k != "unit" else v for k, v in zip(CAL, args)}
+    elif name == "setThreshold":
+        require(
+            len(args) in (2, 3) and (len(args) == 2 or args[-1] in ("raw", "red", "no color")),
+            "Provide raw lower and upper thresholds.",
+        )
+        lo = finite(args[0], "lower")
+        hi = finite(args[1], "upper", lo)
+        return dict(
+            op="threshold.set", params=checks(ops["threshold.set"], dict(lower=lo, upper=hi)), scope="stack"
+        )
+    elif name == "setAutoThreshold":
+        require(len(args) == 1 and isinstance(args[0], str), "Provide the name of the threshold method.")
+        parts = args[0].strip().split()
+        require(
+            len(parts) == 1 or len(parts) == 2 and parts[1] in ("dark", "light"),
+            "Choose a threshold method and optional dark or light background.",
+        )
+        p = checks(ops["threshold.compute"], dict(method=parts[0], dark_background="dark" in parts))
+        return dict(op="threshold.compute", params=p, scope="stack")
+    elif name == "setOption" and args == ["BlackBackground", True]:
+        notes.append("Masks use white objects on black. No ImageJ preferences are changed.")
+    elif name == "setBatchMode" and len(args) == 1 and isinstance(args[0], bool):
+        notes.append("Run Batch in Image Lab to apply these steps to multiple sources.")
+    elif name == "roiManager" and len(args) > 0 and isinstance(args[0], str):
+        method = args[0].lower()
+        if method == "add" and len(args) == 1:
+            return dict(op="selection.add_to_manager", params={}, scope="stack")
+        if method == "select" and len(args) == 2:
+            pending.pop("roi", None)
+            pending["regionIndex"] = integer(args[1], "region index", 0, 4999)
+        else:
+            raise ValueError("Use roiManager Add or Select with one index.")
+    else:
+        raise ValueError(f"“{name[:60]}” is outside the supported recorder format.")
+
+
+def read(source, prefer=False):
+    ops, records = tables()
+    reader = Reader(source)
+    notes = []
+    pending = {}
+    steps = []
+    calls = []
+    for line, name, args in reader.read():
+        try:
+            step = convert(name, args, ops, records, pending, notes, prefer)
+            if step:
+                require(len(steps) < 80, "Use up to 80 processing steps.")
+                pending.update(step)
+                steps.append(pending)
+                pending = {}
+                op = ops[step["op"]]
+                calls.append(
+                    dict(
+                        line=line,
+                        op=op.id,
+                        name=op.name,
+                        scope=step["scope"],
+                        engine="Fiji" if op.id.startswith("fiji.") else "Lumen",
+                    )
+                )
+        except (ValueError, TypeError, KeyError, OverflowError, IndexError) as e:
+            raise ValueError(f"Line {line}. {str(e)[:280]}") from None
+    require(steps or pending, "Include a supported command, region, calibration or stack position.")
+    return dict(
+        recipe=dict(steps=steps, **pending), name=reader.title, steps=calls, notes=list(dict.fromkeys(notes))
+    )
+
+
+def argument_list(values):
+    return ", ".join(stringify(finite(v, "coordinate", 0, 1e6)) for v in values)
+
+
+def write_roi(r):
+    require(isinstance(r, dict), "Provide a drawing region.")
+    kind = r.get("type")
+    if kind in ("rect", "oval"):
+        return (
+            ("makeOval" if kind == "oval" else "makeRectangle")
+            + "("
+            + argument_list(r.get(k) for k in ("x", "y", "w", "h"))
+            + ");"
+        )
+    if kind == "line":
+        return (
+            "makeLine("
+            + argument_list([r.get(k) for k in ("x1", "y1", "x2", "y2")] + [r.get("width", 1)])
+            + ");"
+        )
+    pts = r.get("points", [])
+    require(
+        isinstance(pts, list)
+        and 1 <= len(pts) <= 5000
+        and all(isinstance(v, list) and len(v) == 2 for v in pts),
+        "Only simple vector selections can be recorded.",
+    )
+    if kind == "point" and len(pts) == 1:
+        return "makePoint(" + argument_list(pts[0]) + ");"
+    if kind == "polygon":
+        return "makePolygon(" + argument_list(j for pt in pts for j in pt) + ");"
+    require(kind in ("freehand", "point", "polyline"), "Choose a line or shape selection.")
+    return (
+        "makeSelection("
+        + quoted(kind)
+        + ", newArray("
+        + argument_list(p[0] for p in pts)
+        + "), newArray("
+        + argument_list(p[1] for p in pts)
+        + "));"
+    )
+
+
+def state_lines(step):
+    out = []
+    require(step.get("image") is None, "A named source switch needs a Cellfolio recipe.")
+    require(not step.get("display"), "Explicit display settings need a Cellfolio recipe.")
+    require("rois" not in step, "A saved collection of regions needs a Cellfolio recipe.")
+    if "calibration" in step:
+        v = step["calibration"]
+        require(
+            isinstance(v, dict) and set(v) == set(CAL) and isinstance(v["unit"], str),
+            "Set all three pixel dimensions and a unit, without time or value overrides.",
+        )
+        out.append("setVoxelSize(" + argument_list(v[k] for k in CAL[:-1]) + ", " + quoted(v["unit"]) + ");")
+    if "position" in step:
+        pos = step["position"]
+        images.fields(pos, set("czt"))
+        for func, axis in list(POSITION.items())[:3]:
+            if axis in pos:
+                out.append(f"{func}({integer(pos[axis], axis, 0, 99999) + 1});")
+    if "regionIndex" in step:
+        require("roi" not in step, "Choose one selection.")
+        out.append('roiManager("Select", ' + str(integer(step["regionIndex"], "index", 0, 4999)) + ");")
+    elif "roi" in step:
+        out.append(write_roi(step["roi"]) if step["roi"] is not None else 'run("Select None");')
+    return out
+
+
+def write_step(step, ops, records):
+    key = step.get("op")
+    require(isinstance(key, str) and key in ops, "Choose an Image Lab operation.")
+    op = ops[key]
+    p = op.coerce_params(checks(op, step.get("params", {})))
+    scope = step.get("scope", "stack")
+    require(scope in ("plane", "stack"), "ImageJ recordings support plane and stack scope.")
+    if key == "threshold.compute":
+        line = "setAutoThreshold(" + quoted(p["method"] + (" dark" if p["dark_background"] else "")) + ");"
+    elif key == "threshold.set":
+        line = "setThreshold(" + stringify(p["lower"]) + ", " + stringify(p["upper"]) + ");"
+    elif key == "selection.add_to_manager":
+        line = 'roiManager("Add");'
+    elif key.startswith("fiji."):
+        line = native_record(key, p, scope)
+    else:
+        variants = [e for n, e in records.items() if n == e.name and e.op.id == key]
+        require(variants, "No supported recorder equivalent for " + op.name + ".")
+        problem = None
+        for e in variants:
+            try:
+                line = e.record(p, scope)
+                break
+            except ValueError as exc:
+                problem = exc
+        else:
+            raise problem
+    # Recorder text is returned only after it has passed the same parser as
+    # imported recordings. Never silently omit a non-default setting.
+    expected = read(line, key.startswith("fiji."))["recipe"]["steps"][0]
+    require(expected["op"] == key, "The command would use a different operation.")
+    actual = op.coerce_params(expected["params"])
+    missing = [k for k in p if p[k] != actual[k]]
+    require(not missing, "These settings cannot be preserved in the recording: " + ", ".join(missing) + ".")
+    if op.kind == "plane" or key.startswith("fiji."):
+        require(scope == expected["scope"], "This scope cannot be preserved in the recording.")
+    return line
+
+
+def record(recipe):
+    ops, records = tables()
+    images.fields(
+        recipe,
+        {
+            "steps",
+            "layers",
+            "presentation",
+            "cutout",
+            "overlays",
+            "image",
+            "calibration",
+            "display",
+            "position",
+            "roi",
+            "regionIndex",
+            "rois",
+        },
+    )
+    steps = recipe.get("steps", [])
+    require(isinstance(steps, list) and len(steps) <= 80, "Provide up to 80 recipe steps.")
+    issues = []
+    notes = []
+    lines = ["// Cellfolio · Image Lab. Start with the source image open."]
+    if any(recipe.get(k) for k in ("layers", "presentation", "cutout")) or recipe.get("overlays") is False:
+        notes.append(
+            "The recording covers processing steps. Save a Cellfolio recipe to keep display layers, cutouts and presentation."
+        )
+    for i, step in enumerate(steps, 1):
+        try:
+            images.fields(step, images.SAFE_FIELDS)
+            if not images.bool_value(step.get("enabled", True), "Enabled"):
+                notes.append(f"Disabled step {i} is omitted.")
+                continue
+            command = write_step(step, ops, records)
+            state = state_lines(step)
+            lines.extend(state)
+            if step["op"] == "threshold.apply":
+                lines.append('setOption("BlackBackground", true);')
+            if step["op"] in NOISE:
+                notes.append("ImageJ draws new random noise on each run.")
+            lines.append(command)
+        except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
+            issues.append(dict(step=i, message=str(e)[:280]))
+    try:
+        lines.extend(state_lines(recipe))
+    except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
+        issues.append(dict(message=str(e)[:280]))
+    if not issues:
+        text = "\n".join(lines) + "\n"
+        try:
+            read(text)
+        except ValueError as exc:
+            # Native-only alternatives such as asymmetric 3D kernels.
+            try:
+                read(text, True)
+            except ValueError:
+                issues.append(dict(message=str(exc)[:280]))
+    return dict(
+        complete=not issues, issues=issues, notes=list(dict.fromkeys(notes)), text=None if issues else text
+    )
+
+
+def job(body):
+    images.fields(body, {"source", "recipe", "preferFiji", "query"})
+    q = body.get("query", "")
+    require(isinstance(q, str) and len(q) <= 120, "Provide a short search term.")
+    prefer = images.bool_value(body.get("preferFiji", False), "Prefer Fiji")
+    if "source" in body:
+        require("recipe" not in body and not q, "Choose a recording or a recipe.")
+        return clean(read(body["source"], prefer))
+    if "recipe" in body:
+        require(not q, "Use query only to browse recorder commands.")
+        return clean(record(body["recipe"]))
+    return clean(describe(q))

@@ -101,6 +101,10 @@ def calculate(data):
     op = data.get("action")
     if op == "ping":
         return dict(version=VERSION)
+    if op == "image_macro":
+        from ijm import job
+
+        return job(params)
     if op == "image_palette":
         from display_luts import palette_job
 

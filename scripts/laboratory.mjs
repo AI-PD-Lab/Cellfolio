@@ -468,6 +468,28 @@ export const laboratoryTools = [
     ['jobs'],
   ),
   def(
+    'image_macro',
+    'Translate ImageJ recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). Translation only. No scripts or files run. Pass the resulting recipe to process_image, batch_images or edit_image.',
+    {
+      source: {
+        type: 'string',
+        minLength: 1,
+        maxLength: 65536,
+        description:
+          'Recorded ImageJ commands with optional numeric and text constants or bounded integer for loops.',
+      },
+      preferFiji: {
+        type: 'boolean',
+        description:
+          'Use native adapters for matching commands. Processing then requires a local Fiji installation.',
+      },
+      recipe,
+      query: { type: 'string', maxLength: 120 },
+      limit: { type: 'integer', minimum: 1, maximum: 100 },
+      offset: index,
+    },
+  ),
+  def(
     'image_palette',
     'Create, inspect, import or export a channel color map. Specify one named LUT or a palette. Returns editable stops, the 256 sampled colors and a Fiji .lut file. Put the palette in recipe.display.channels[i].palette using single or composite display.',
     { lut: optionalText('Built-in color map name from science_catalog.'), palette },
@@ -742,6 +764,17 @@ export async function scienceCall(service, name, args) {
       delete result.archive
     }
     return result
+  }
+  if (name === 'image_macro') {
+    const { offset = 0, limit = 24, ...body } = args
+    const data = await service.run('image_macro', body)
+    if (data.commands) {
+      const size = Math.max(1, Math.min(100, Math.trunc(limit))),
+        start = Math.max(0, Math.trunc(offset))
+      data.commands = data.commands.slice(start, start + size)
+      if (start + size < data.count) data.nextOffset = start + size
+    }
+    return data
   }
   if (name === 'image_palette') return service.run('image_palette', args)
   if (name === 'read_regions') return service.run('read_regions', args)

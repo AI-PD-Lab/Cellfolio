@@ -48,6 +48,7 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     'analysis_example',
     'analyze_data',
     'read_worksheet',
+    'image_macro',
     'process_image',
   ])
     assert.ok(tools.some((t) => t.name === name))
@@ -98,6 +99,25 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
   assert.equal(fiji.command.source, 'Fiji')
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
+  const macros = await api.execute('image_macro', { query: 'Gaussian Blur', limit: 1 })
+  assert.equal(macros.commands[0].op, 'filters.gaussian')
+  assert.equal(macros.nextOffset, 1)
+  const recording = await talk('image_macro', {
+    source: 'for (i=0;i<3;i++){ makeOval(40*i,12,10,10); run("Measure"); }',
+  })
+  assert.equal(JSON.parse(recording.content[0].text).recipe.steps.length, 3)
+  const counts = await api.execute('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: JSON.parse(recording.content[0].text).recipe,
+    returnPreview: false,
+  })
+  assert.equal(counts.tables[0].rows.length, 3)
+  assert.equal(
+    (await api.execute('image_macro', { recipe: JSON.parse(recording.content[0].text).recipe })).complete,
+    true,
+  )
+  const external = await talk('image_macro', { source: 'run("Open...", "open=outside.tif");' })
+  assert.ok(external.isError)
   const native = await talk('process_image', {
     sources: [{ sample: 'stack' }],
     recipe: { steps: [{ op: 'fiji.projection' }, { op: 'fiji.measure' }] },

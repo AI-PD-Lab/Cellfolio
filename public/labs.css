@@ -3648,3 +3648,151 @@
     display: none;
   }
 }
+
+/* The recorder stays beside the resulting steps so a line can be checked in context. */
+#lab .lab-pop:has(.ijm-editor) {
+  width: min(994px, 94vw);
+}
+#lab .ijm-editor {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr);
+  gap: 18px;
+}
+#lab .ijm-library {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 9px;
+  contain: size;
+  padding-right: 14px;
+  border-right: 1px solid var(--rule);
+}
+#lab .ijm-library button {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 12px;
+  text-align: left;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#lab .ijm-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+#lab .ijm-main select {
+  width: auto;
+  max-width: 175px;
+  font-size: 12px;
+}
+#lab .ijm-code {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  background: #f6f7fb;
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  overflow: hidden;
+}
+#lab .ijm-code:focus-within {
+  outline: 2px solid #c8bcff;
+  outline-offset: 1px;
+}
+#lab .ijm-code [data-ijm='lines'],
+#lab .ijm-code textarea {
+  font:
+    12px/20px ui-monospace,
+    Menlo,
+    monospace;
+  padding: 11px 12px;
+  border: 0;
+  white-space: pre;
+  margin: 0;
+  height: clamp(130px, 29vh, 315px);
+  background: none;
+  outline: none;
+  box-shadow: none;
+  border-radius: 0;
+  resize: none;
+}
+#lab .ijm-code [data-ijm='lines'] {
+  text-align: right;
+  color: #7f86a3;
+  background: #eceef7;
+  overflow: hidden;
+  user-select: none;
+  padding-inline: 5px 9px;
+}
+#lab .ijm-code textarea {
+  color: #362f67;
+  overflow: auto;
+}
+#lab .ijm-main strong {
+  color: #5b42c9;
+  font-size: 13px;
+  font-weight: 640;
+}
+#lab .ijm-preview {
+  border: 1px solid var(--rule);
+  height: clamp(128px, 24vh, 240px);
+  border-radius: 9px;
+}
+#lab .ijm-preview button[data-line] {
+  width: 100%;
+  justify-content: flex-start;
+  display: flex;
+  gap: 10px;
+  padding: 7px 10px;
+  text-align: left;
+  height: auto;
+  border-radius: 0;
+}
+#lab .ijm-preview button[data-line] + button {
+  border-top: 1px solid #eef0f6;
+}
+#lab .ijm-preview b {
+  display: block;
+  min-width: 21px;
+  padding: 4px;
+  background: #eeebff;
+  border-radius: 5px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 650;
+  color: #5e43c4;
+}
+#lab .ijm-preview small {
+  margin-left: auto;
+  color: var(--subtle);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+#lab .ijm-issue,
+#lab .ijm-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  line-height: 1.55;
+  color: var(--subtle);
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+#lab .ijm-issue {
+  color: #9e3a39;
+  background: #fff5f5;
+}
+#lab .ijm-issue button,
+#lab .ijm-issue b {
+  flex-shrink: 0;
+}
+@media (max-width: 780px) {
+  #lab .ijm-editor {
+    grid-template-columns: 1fr;
+  }
+  #lab .ijm-library {
+    height: 140px;
+    border: 0;
+    padding: 0;
+  }
+}
