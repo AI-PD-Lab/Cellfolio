@@ -612,6 +612,7 @@ def draw(img, session, settings, notes):
             settings.get("_show_freeze"),
             settings.get("hideBase", False),
             settings.get("_capture"),
+            settings.get("_mask_preview"),
         )
         if settings.get("_show_mask") is not None or settings.get("_show_freeze") is not None:
             return result
@@ -834,6 +835,9 @@ def image_job(body):
             "export",
             "thresholdPreview",
             "showMask",
+            "maskView",
+            "maskRegion",
+            "maskLevel",
             "showFreeze",
             "effectSheet",
             "sequence",
@@ -1040,6 +1044,15 @@ def image_job(body):
         ],
         "export format",
     )
+    mask_preview = {}
+    if any(k in body for k in ("maskView", "maskRegion", "maskLevel")):
+        require(
+            body.get("showMask") is not None and kind == "preview",
+            "Choose showMask and preview to inspect a mask.",
+        )
+        mask_preview["view"] = body.get("maskView", "mask")
+        if bool_value(body.get("maskRegion", False), "Return mask region"):
+            mask_preview["level"] = body.get("maskLevel", 128)
     if body.get("effectSheet") is not None:
         import photo_extra
 
@@ -1084,14 +1097,20 @@ def image_job(body):
         output["exportLayers"] = [p.info() for p in capture.parts]
         if body.get("returnPreview", True):
             output["preview"] = png(image, integer(body.get("maxSide", 1400), "preview resolution", 64, 8192))
-    elif body.get("returnPreview", True) or kind == "png":
+    elif body.get("returnPreview", True) or kind == "png" or mask_preview:
         limit = integer(body.get("maxSide", 1400), "preview resolution", 64, 8192) if kind != "png" else None
         mask = body.get("showMask") if kind == "preview" else None
         freeze = body.get("showFreeze") if kind == "preview" else None
         image = draw(
             img,
             session,
-            {**recipe, "_roi": active_roi, "_show_mask": mask, "_show_freeze": freeze},
+            {
+                **recipe,
+                "_roi": active_roi,
+                "_show_mask": mask,
+                "_show_freeze": freeze,
+                "_mask_preview": mask_preview,
+            },
             output["notes"],
         )
         if (
@@ -1107,7 +1126,10 @@ def image_job(body):
             overlay = Image.new("RGB", image.size, (255, 53, 79))
             image = Image.composite(overlay, image.convert("RGB"), Image.fromarray(mask.astype("u1") * 160))
             output["thresholdPreview"] = True
-        output["preview"] = png(image, limit)
+        if "region" in mask_preview:
+            output["maskRegion"] = mask_preview["region"]
+        if body.get("returnPreview", True) or kind == "png":
+            output["preview"] = png(image, limit)
     if kind in ("roi", "rois", "regions"):
         output["file"] = export_regions(kind, session, active_roi)
     if kind in ("matrix", "raw"):

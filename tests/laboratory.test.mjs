@@ -128,6 +128,23 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     recipe: { steps: [], layers: [fill.example] },
   })
   assert.equal(patterned.isError, undefined)
+  const brush = await api.execute('science_catalog', { area: 'layers', id: 'selection' })
+  assert.ok(brush.methods.includes('Watershed'))
+  const drawn = await talk('process_image', {
+    sources: [{ sample: 'rgb' }],
+    recipe: { steps: [], layers: [{ kind: 'opacity', retain: true, mask: brush.example }] },
+    showMask: 0,
+    maskView: 'outline',
+    maskRegion: true,
+  })
+  const picked = JSON.parse(drawn.content[0].text).maskRegion
+  assert.ok(picked.rle.length)
+  const brushMeasurement = await api.execute('process_image', {
+    sources: [{ sample: 'rgb' }],
+    recipe: { steps: [{ roi: picked, op: 'analyze.measure' }] },
+    returnPreview: false,
+  })
+  assert.equal(brushMeasurement.tables[0].rows.length, 1)
   const composite = {
     sources: [{ sample: 'rgb' }],
     recipe: { steps: [], layers: [mask.example] },

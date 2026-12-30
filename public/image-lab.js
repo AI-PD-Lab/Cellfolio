@@ -520,6 +520,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       tools
         .map(([id, icon, label]) => b('tool:' + id, icon, '', label, tool === id ? 'is-on' : ''))
         .join('') +
+      b('smartSelect', 'wand-sparkles', '', 'Selection brush and magnetic lasso') +
       b('clear', 'x', '', 'Clear selection') +
       '<div class="spacer"></div>' +
       b('zoomOut', 'minus', '', 'Zoom out') +
@@ -1294,6 +1295,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     let body =
       '<div class="lab-calculation"><h3>Regions</h3>' +
       help('Measure a selection or save several regions. Coordinates are in image pixels.') +
+      b('smartSelect', 'wand-sparkles', 'Smart selection', 'Selection brush and magnetic lasso', 'border') +
       '</div>'
     const controls = fields
       .map(([k, label]) => f('roi.' + k, label, r[k] ?? 1, 'number', { min: 0 }))
@@ -3241,6 +3243,42 @@ async function openImageLab({ target = null, files = null } = {}) {
           return runtimeImage(s, { maxSide: 700, thresholdPreview: false, includeRegions: false })
         },
         apply: displayChange,
+      })
+    }
+    if (action === 'smartSelect') {
+      if (busy || trial || showOriginal)
+        throw Error('Apply the current tool and return to the processed view first.')
+      return photoDialog(ui, {
+        catalog: meta.layers,
+        recipe,
+        result: baseResult,
+        run: runtimeImage,
+        selectionOnly: true,
+        apply: async (region, mode, layer) => {
+          const place = ['hide', 'keep'].includes(mode)
+          const ok = await adjust(
+            (s) => {
+              if (place) {
+                layer.name = mode === 'keep' ? 'Cutout' : 'Erase selection'
+                layer.retain = mode === 'keep'
+                layer.mask.use = 'source'
+                for (const m of layer.masks || []) m.use = 'source'
+                ;(s.layers ||= []).push(layer)
+              } else {
+                delete s.regionIndex
+                s.roi = region
+                if (mode === 'saved')
+                  s.rois = [
+                    ...cleanRegions(),
+                    { ...region, name: 'Selection ' + (cleanRegions().length + 1) },
+                  ]
+              }
+            },
+            place ? 'display' : 'region',
+          )
+          if (!ok) throw Error(lastMessage || 'Could not apply the selection.')
+          return ok
+        },
       })
     }
     if (action === 'imageLayers') {

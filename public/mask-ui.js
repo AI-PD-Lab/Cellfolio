@@ -13,6 +13,8 @@ function pixelMaskEditor({
   check,
   controls,
   inputColor,
+  selection,
+  only,
   gradientFields,
   shapes,
   help,
@@ -21,6 +23,8 @@ function pixelMaskEditor({
 }) {
   let at = 0
   const names = {
+    guided: 'Selection brush',
+    lasso: 'Magnetic or curved lasso',
     all: 'Reveal all',
     empty: 'Hide all',
     selection: 'Current selection',
@@ -148,7 +152,7 @@ function pixelMaskEditor({
           (at ? cmds('maskMove:-1', 'arrow-up', '', 'Move mask earlier') : '') +
           (at < a.length - 1 ? cmds('maskMove:1', 'arrow-down', '', 'Move mask later') : '') +
           '<span class="spacer"></span>' +
-          cmds('clearMask', 'trash-2', '', 'Remove this mask', 'negative'),
+          (only && a.length === 1 ? '' : cmds('clearMask', 'trash-2', '', 'Remove this mask', 'negative')),
       )
     )
   }
@@ -167,6 +171,8 @@ function pixelMaskEditor({
       'edges',
       'frequency',
       'color',
+      'guided',
+      'lasso',
     ].includes(k)
     const maskTypes = Object.entries(names).filter(
       ([id]) =>
@@ -180,14 +186,23 @@ function pixelMaskEditor({
     const threshold = ['luminance', 'channel', 'saturation', 'frequency', 'edges'].includes(k)
     return (
       group(
-        l.kind === 'opacity' ? 'Erase under mask' : 'Layer mask',
+        only
+          ? 'Smart selection'
+          : l.kind === 'opacity'
+            ? l.retain
+              ? 'Keep under mask'
+              : 'Erase under mask'
+            : 'Layer mask',
         list(l) +
-          both(check('mask.invert', 'Invert', m.invert), check('showMask', 'Show mask', show)) +
+          (!only && l.kind === 'opacity' ? check('retain', 'Keep selected area', l.retain) : '') +
+          both(check('mask.invert', 'Invert', m.invert), only ? '' : check('showMask', 'Show mask', show)) +
+          selection.preview(show) +
           (at
             ? choice('mask.combine', 'Combine', m.combine || 'intersect', Object.entries(operations))
             : '') +
           choice('mask.kind', 'Mask from', k, maskTypes) +
-          (derived
+          selection.panel(m) +
+          (derived && !only
             ? choice('mask.use', 'Sample', m.use || 'composite', [
                 ['composite', 'Layers below'],
                 ['source', 'Original display'],

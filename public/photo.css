@@ -628,3 +628,53 @@
 #lab .px-grip:active {
   cursor: grabbing;
 }
+
+#lab .px-screen[data-tool='prompts'] {
+  cursor: crosshair;
+}
+#lab .px-prompt {
+  margin-block: 10px;
+}
+#lab .px-prompt .px-row {
+  margin: 8px 0;
+}
+#lab .px-prompt .is-on {
+  color: #563bba;
+  border-color: #9281de;
+  background: #f0edff;
+}
+#lab .px-prompt button[data-px='pickTool:keep'].is-on {
+  color: #0b675c;
+  border-color: #74c6b7;
+  background: #dff7f0;
+}
+#lab .px-prompt button[data-px='pickTool:remove'].is-on {
+  color: #ab2e45;
+  border-color: #eb9eae;
+  background: #fff0f3;
+}
+#lab .px-prompt .px-row button[data-px^='pickTool:'] {
+  flex: auto;
+  padding-inline: 4px;
+  min-width: 0;
+  justify-content: center;
+}
+#lab .px-refinements {
+  border-block: 1px solid var(--rule);
+  margin-block: 10px;
+  padding-block: 8px;
+}
+#lab .px-refinements summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4934a5;
+  cursor: pointer;
+}
+#lab .px-selection-only .px-stack,
+#lab .px-selection-only button[hidden] {
+  display: none;
+}
+#lab .px-selection-only .px-inspector {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}

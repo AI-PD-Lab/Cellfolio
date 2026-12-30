@@ -11,7 +11,7 @@ import math
 import re
 
 import numpy as np
-import photo_warp, photo_masks, photo_extra, photo_fill
+import photo_warp, photo_masks, photo_extra, photo_fill, photo_select
 from photo_fill import fill_layer, gradient
 from core import finite, integer, require
 from PIL import Image, ImageDraw, ImageFilter
@@ -826,6 +826,7 @@ def mask_layer(a, raw, img, session, roi, budget):
             "cy",
             "strokes",
             *photo_fill.FIELDS,
+            *photo_select.FIELDS,
             "expand",
             "hue",
             "saturation",
@@ -859,6 +860,8 @@ def mask_layer(a, raw, img, session, roi, budget):
             r = roi
         require(is_area(r), "Draw an area before making this selection mask.")
         result = to_mask(r, (h, w)).astype("f")
+    elif kind in photo_select.KINDS:
+        result = photo_select.compute(kind, a, raw, budget)
     elif kind in photo_masks.DERIVED:
         result = photo_masks.evaluate(kind, a, raw, session)
     elif kind == "alpha":
@@ -972,7 +975,16 @@ def paint(base, strokes, original, mode, budget, keep=False):
 
 
 def render(
-    original, img, session, layers, roi=None, show_mask=None, show_freeze=None, hide_base=False, capture=None
+    original,
+    img,
+    session,
+    layers,
+    roi=None,
+    show_mask=None,
+    show_freeze=None,
+    hide_base=False,
+    capture=None,
+    mask_preview=None,
 ):
     """Render a plane without mutating its image, LUTs, selections or measurements."""
     from images import draw, select_image
@@ -1038,6 +1050,7 @@ def render(
                     "cy",
                     "position",
                     "behind",
+                    "retain",
                 ],
             )
             kind = choice(layer.get("kind"), KINDS)
@@ -1046,7 +1059,13 @@ def render(
             keep = layer.get("clip", False)
             require(
                 all(
-                    isinstance(x, bool) for x in (keep, layer.get("visible", True), layer.get("behind", False))
+                    isinstance(x, bool)
+                    for x in (
+                        keep,
+                        layer.get("visible", True),
+                        layer.get("behind", False),
+                        layer.get("retain", False),
+                    )
                 ),
                 "Choose valid layer flags.",
             )
@@ -1058,9 +1077,7 @@ def render(
                 continue
             mask = photo_masks.composite(a, original, layer, img, session, roi, budget)
             if show_mask == i:
-                if np.isscalar(mask):
-                    return Image.new("L", (w, h), 255)
-                return as_image(mask[..., 0])
+                return photo_select.preview(a, mask, {} if mask_preview is None else mask_preview)
             previous = a
             raw = None
             disabled_mask = None
@@ -1115,7 +1132,7 @@ def render(
                     a = over(a, source, mode, strength, keep)
             elif kind == "opacity":
                 a = a.copy()
-                a[..., 3:] *= 1 - strength
+                a[..., 3:] *= 1 - ((1 - mask) * opacity if layer.get("retain") else strength)
             elif kind == "paint":
                 strokes = layer.get("strokes", [])
                 a = mix(a, paint(a, strokes, original, mode, budget, keep), strength)

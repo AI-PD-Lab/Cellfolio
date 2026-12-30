@@ -280,6 +280,7 @@ const layerSchema = obj(
     name: { type: 'string', maxLength: 100 },
     visible: { type: 'boolean' },
     clip: { type: 'boolean', description: 'Protect existing transparency.' },
+    retain: type('boolean', 'On opacity layers, keep the masked area instead of erasing it.'),
     behind: { type: 'boolean', description: 'Place an image or fill underneath the composite.' },
     blend: optionalText('Blend mode, default normal. See science_catalog area layers.'),
     opacity: { type: 'number', minimum: 0, maximum: 1 },
@@ -569,6 +570,20 @@ export const laboratoryTools = [
       maxSide: { type: 'integer', minimum: 64, maximum: 8192 },
       thresholdPreview: { type: 'boolean' },
       showMask: { ...index, description: 'Preview this layer mask (zero based).' },
+      maskView: {
+        enum: ['mask', 'overlay', 'outline', 'cutout', 'white', 'black'],
+        description: 'Preview style for showMask.',
+      },
+      maskRegion: type(
+        'boolean',
+        'With showMask, return a selection as maskRegion. To measure it set recipe.roi to that returned value.',
+      ),
+      maskLevel: {
+        type: 'integer',
+        minimum: 1,
+        maximum: 255,
+        description: 'Mask coverage threshold to create a selection, default 128.',
+      },
       effectSheet: {
         ...obj({
           effects: list(
@@ -646,6 +661,7 @@ export async function scienceCall(service, name, args) {
     if (args.area === 'layers') {
       const cat = (await service.run('image_catalog')).layers
       if (args.id === 'mask') return cat.mask
+      if (args.id === 'selection') return cat.mask.selection
       if (args.id === 'fill') return cat.fill
       if (args.id === 'warp') return cat.warp
       if (args.id) {
@@ -663,6 +679,12 @@ export async function scienceCall(service, name, args) {
       const { effects: adjustments, ...settings } = cat
       const effects = [
         ...adjustments,
+        {
+          id: 'selection',
+          name: 'Selection brush, graph cut and magnetic lasso',
+          section: 'Masks',
+          keywords: ['wand', 'mask', 'foreground', 'region', ...settings.mask.selection.methods],
+        },
         {
           id: 'fill',
           name: 'Color fills, gradients and patterns',

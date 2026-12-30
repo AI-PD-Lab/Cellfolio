@@ -1,5 +1,12 @@
 // Display layers use the same local compositor for previews, PNG output and MCP.
-function photoDialog(ui, { catalog, recipe, result, run, apply }) {
+function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: only = false }) {
+  if (only)
+    recipe = {
+      ...recipe,
+      hideBase: false,
+      cutout: undefined,
+      layers: [{ kind: 'opacity', mask: { kind: 'guided', refine: 2 } }],
+    }
   const { help, options, both, field } = LabUI
   const info = result.images[result.image],
     w = info.shape.x,
@@ -160,7 +167,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     reveal: 'Brush to reveal the effect. Use [ and ] to resize.',
   }
   ui.overlay(
-    'Image layers',
+    only ? 'Select pixels' : 'Image layers',
     '<div class="px-editor"><div class="px-work"><div id="pxToolbar" class="lab-row scrolling">' +
       cmds('undo', 'undo-2', '', 'Undo layer edit') +
       cmds('redo', 'redo-2', '', 'Redo layer edit') +
@@ -215,9 +222,23 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       cmds('mask', 'scan', 'Mask') +
       '</div></div></div>' +
       '<div id="pxPanel" class="lab-scroll"></div></aside></div>',
-    'Apply layers',
+    only ? 'Apply selection' : 'Apply layers',
     async (layer) => {
       if (!valid || processing || pending || drag) return false
+      if (only) {
+        const { maskRegion } = await run(
+          { ...recipe, layers: clone(layers) },
+          {
+            showMask: at,
+            maskRegion: true,
+            maskLevel: selection.level(),
+            returnPreview: false,
+            thresholdPreview: false,
+          },
+        )
+        if (!open()) return false
+        return apply(maskRegion, selection.result(), clone(layers[at]))
+      }
       return await apply(clone(layers), hideBase)
     },
     'check',
@@ -234,10 +255,17 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
   const form = root.closest('form'),
     submit = form.querySelector('button[type=submit]'),
     err = form.querySelector('.lab-error')
+  if (only) {
+    root.classList.add('px-selection-only')
+    q('.px-stack').hidden = true
+    for (const k of ['move', 'brush', 'warp', 'gallery', 'compare', 'picker'])
+      q('[data-px="' + k + '"]').hidden = true
+  }
   const note = document.createElement('span')
   note.className = 'px-footnote'
-  note.textContent =
-    'Display edits apply to PNGs, panels and movies. Measurements and raw TIFFs stay unchanged.'
+  note.textContent = only
+    ? 'Mark pixels on the original display. Measurements use the underlying channels.'
+    : 'Display edits apply to PNGs, panels and movies. Measurements and raw TIFFs stay unchanged.'
   form.lastElementChild.prepend(note)
   const command = (id) => q('[data-px="' + id + '"]')
   const value = (k) => q('[data-pval="' + k + '"]')
@@ -245,6 +273,10 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     q('#pxState').textContent = message
   }
   function hint() {
+    if (tool === 'prompts')
+      return masks.current(selected())?.kind === 'lasso'
+        ? 'Click to add points. Shift-click to insert. Drag points to adjust.'
+        : 'Draw inside the object. Option or Alt marks the background.'
     if (tool === 'axes') return 'Drag the purple center or the white handles. Hold Shift to snap to 15°.'
     if (tool === 'picker' && picking) return 'Click to sample from below this layer. H to cancel.'
     if (tool === 'warp') return warp.hint(selected())
@@ -316,7 +348,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
           ...(picking
             ? {}
             : showMask
-              ? { showMask: at }
+              ? { showMask: at, maskView: selection.view() }
               : warp.locked(selected()) && tool === 'warp'
                 ? { showFreeze: at }
                 : {}),
@@ -380,6 +412,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     refresh()
   }
   function chooseTool(next) {
+    if (only && ['move', 'brush', 'warp'].includes(next)) return
     const old = tool
     const l = selected()
     if (next === 'warp' && l?.kind !== 'warp') return add('warp', 'mesh')
@@ -418,6 +451,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     marks()
   }
   function select(index, part = 'edit') {
+    if (only) part = 'mask'
     at = layers.length ? clip(index, 0, layers.length - 1) : -1
     tab = part
     const l = selected()
@@ -426,14 +460,17 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     warp.reset()
     masks.reset()
     fills.reset()
-    showMask = false
-    if (priorMask) {
+    selection.reset()
+    showMask = only
+    if (priorMask || only) {
       showSplit()
       refresh()
     }
     tool =
       part === 'mask'
-        ? 'hand'
+        ? selection.supported(masks.current(l))
+          ? 'prompts'
+          : 'hand'
         : l?.kind === 'warp'
           ? 'warp'
           : l?.kind === 'paint'
@@ -658,7 +695,26 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       help('Click to add a point. Drag to move it. Right-click a point to remove it.')
     )
   }
+  const selection = pixelSelectionEditor({
+    w,
+    h,
+    catalog: catalog.mask.selection,
+    choice,
+    controls,
+    check,
+    slider,
+    num,
+    row,
+    both,
+    cmds,
+    help,
+    mode: () => tool,
+    only,
+    clip,
+  })
   const masks = pixelMaskEditor({
+    selection,
+    only,
     catalog: catalog.mask,
     result,
     area,
@@ -824,6 +880,11 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
                     cmds('mask', 'scan', 'Edit mask', 'Edit the erased area', 'border')
                   : transformPanel(l))
     if (l?.kind === 'fill' && tab === 'edit') fills.bind(l)
+    if (tool === 'prompts' && !selection.supported(masks.current(l))) {
+      tool = 'hand'
+      tools()
+      marks()
+    }
     if (tool === 'axes' && !axesFor(l)) {
       tool = 'hand'
       tools()
@@ -960,12 +1021,19 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     }
     if (key === 'showMask') {
       showMask = v
+      panelUI()
       showSplit()
       refresh()
       return
     }
     if (key === 'opacity' || ['brush.hardness', 'brush.flow', 'brush.strength'].includes(key)) v /= 100
     const [scope, name] = key.split('.')
+    if (scope === 'prompt') {
+      selection.settings(name, v)
+      if (name === 'view' || name === 'level') refresh()
+      marks()
+      return
+    }
     if (l.kind === 'warp' && ['wa', 'wp', 'wb'].includes(scope)) {
       const change = warp.update(l, scope, name, v)
       if (change.save) {
@@ -993,6 +1061,8 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     const rebuild = [
       'mask.kind',
       'mask.combine',
+      'retain',
+      'mask.method',
       'behind',
       'source',
       'part',
@@ -1001,6 +1071,11 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     ].includes(key)
     if (key === 'mask.kind') {
       masks.source(l, v)
+      selection.reset()
+      if (selection.supported(masks.current(l))) {
+        tool = 'prompts'
+        tools()
+      }
     } else if (scope === 'stop') {
       fills.update(l, name, v, final)
     } else if (key === 'source') {
@@ -1038,7 +1113,9 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     const together = editing === key
     saveChange(together)
     editing = final ? null : key
-    if (rebuild) panelUI()
+    if (key === 'mask.snap') {
+      if (final) panelUI()
+    } else if (rebuild) panelUI()
     if (key === 'mode') fills.repaint(l)
     if (['name', 'opacity', 'source', 'part'].includes(key) || scope === 'mask') stackUI()
     marks()
@@ -1096,6 +1173,19 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     editing = null
     const [cmd, arg] = b.dataset.px.split(':')
     const l = selected()
+    if (cmd === 'pickTool') {
+      selection.tool(arg)
+      chooseTool('prompts')
+      return
+    }
+    if (cmd === 'pickLast' || cmd === 'pickReset') {
+      selection.clear(masks.active(l), cmd === 'pickReset')
+      saveChange()
+      panelUI()
+      marks()
+      refresh(0)
+      return
+    }
     if (cmd === 'axes') return chooseTool(tool === 'axes' ? 'hand' : 'axes')
     if (l?.kind === 'fill' && cmd.startsWith('gr')) return fills.choose(l, cmd, arg)
     if (cmd === 'warpAdd') return add('warp', arg)
@@ -1188,6 +1278,10 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     if (!l) return
     if (cmd.startsWith('mask') || cmd === 'clearMask') {
       const changed = masks.act(l, cmd, arg)
+      if (selection.supported(masks.current(l))) {
+        tool = 'prompts'
+        tools()
+      }
       if (!l.mask && showMask) {
         showMask = false
         showSplit()
@@ -1248,6 +1342,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     const scale = 1 / ratio
     const l = selected()
     let html = ''
+    if (l && tool === 'prompts') html = selection.marks(masks.current(l), scale, pos, drag)
     if (l && tool === 'axes') html = fills.handles(axesFor(l), scale)
     if (l && tool === 'warp') html = warp.marks(l, scale, pos)
     if (l && tool === 'move') {
@@ -1408,7 +1503,15 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       drag = { pan: true, x: e.clientX, y: e.clientY, left: screen.scrollLeft, top: screen.scrollTop }
     } else if (tool === 'picker') return pipette(p)
     else if (!l) return
-    else if (tool === 'axes') {
+    else if (tool === 'prompts') {
+      if (!e.target.closest('#pxFrame')) return
+      try {
+        drag = selection.start(masks.current(l), e, p)
+      } catch (ex) {
+        err.textContent = ex.message
+        return
+      }
+    } else if (tool === 'axes') {
       const g = axesFor(l)
       if (!g || !e.target.closest('#pxFrame')) return
       drag = { axis: e.target.dataset.axis || 'center', g, saved: clone(l) }
@@ -1497,6 +1600,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       warp.drag(selected(), e, drag, p)
       if (!timer) refresh(30)
     }
+    if (drag?.prompts) selection.drag(masks.current(selected()), drag, p)
     if (drag?.axis) {
       fills.dragAxis(selected(), drag, p, e.shiftKey)
       if (!timer) refresh(30)
@@ -1526,6 +1630,13 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     const d = drag
     drag = null
     const l = selected()
+    if (d.prompts && l) {
+      if (e.type === 'pointercancel') Object.assign(masks.current(l), d.saved)
+      else saveChange()
+      refresh(0)
+      panelUI()
+      stackUI()
+    }
     if ((d.warp || d.axis) && l) {
       if (e.type === 'pointercancel') layers[at] = d.saved
       else saveChange()
@@ -1578,6 +1689,25 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       return
     }
     if (field) return
+    if (tool === 'prompts' && !drag) {
+      if (['Backspace', 'Delete'].includes(e.key)) {
+        e.preventDefault()
+        command('pickLast')?.click()
+        return
+      }
+      if (e.key === '[' || e.key === ']') {
+        const t = value('prompt.radius')
+        if (t) {
+          selection.settings(
+            'radius',
+            clip(+t.value + (e.key === '[' ? -1 : 1) * Math.max(1, Math.round(t.value * 0.1)), 1, +t.max),
+          )
+          panelUI()
+          marks()
+        }
+        return
+      }
+    }
     if (tool === 'axes' && e.key.startsWith('Arrow') && !drag && axesFor(selected())) {
       const g = axesFor(selected()),
         delta = e.shiftKey ? 10 : 1
@@ -1607,7 +1737,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       panelUI()
       marks()
     }
-    if (['Backspace', 'Delete'].includes(e.key) && at >= 0) {
+    if (!only && ['Backspace', 'Delete'].includes(e.key) && at >= 0) {
       e.preventDefault()
       command('delete').click()
     }

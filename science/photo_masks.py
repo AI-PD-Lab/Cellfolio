@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageFilter
 from core import finite, integer, require
-import photo_fill
+import photo_fill, photo_select
 
 KINDS = [
     "all",
@@ -17,6 +17,7 @@ KINDS = [
     "color",
     "alpha",
     *photo_fill.SHAPES,
+    *photo_select.KINDS,
     "channel",
     "hue",
     "frequency",
@@ -33,6 +34,7 @@ DERIVED = ["channel", "hue", "frequency", "edges", "curve", "image", "saturation
 def guide():
     return dict(
         kind=KINDS,
+        selection=photo_select.guide(),
         gradients=photo_fill.guide()["geometry"],
         channels=CHANNELS,
         combine=MODES,
