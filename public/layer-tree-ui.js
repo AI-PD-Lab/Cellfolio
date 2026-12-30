@@ -602,6 +602,14 @@ const LayerPanel = (() => {
     showAllLayers: () => exit(true),
   })
   return {
+    view: () => ({key, folded, trail, scroll}),
+    restore(view) {
+      key = view?.key ?? ''
+      folded = view?.folded ?? new Set()
+      trail = view?.trail ?? []
+      scroll = view?.scroll ?? 0
+      refresh()
+    },
     render,
     refresh,
     groupFor,

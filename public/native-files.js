@@ -11,6 +11,7 @@ const NativeFiles = (() => {
   const label = () => (navigator.platform?.startsWith('Mac') ? 'Show in Finder' : 'Show in folder')
   function render() {
     if (!enabled()) return
+    FigureTabs.render()
     const link = file(),
       button = $('#diskFile')
     button.hidden = !link
@@ -29,8 +30,8 @@ const NativeFiles = (() => {
     }
     icons()
   }
-  function mark() {
-    const link = file()
+  function mark(key = activeDraft) {
+    const link = links.get(key)
     if (link) {
       link.edits++
       link.dirty = true

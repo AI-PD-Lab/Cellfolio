@@ -3,7 +3,8 @@
 const CanvasClipboard = (() => {
   const mime = 'application/x-cellfolio-selection'
   let token = null,
-    writing = false
+    writing = false,
+    portable
   const active = (e) =>
     !e.defaultPrevented &&
     home.hidden &&
@@ -16,6 +17,18 @@ const CanvasClipboard = (() => {
     if (!sel.length) return false
     clip = clone(LayerClips.selection(doc.things, current()))
     Insets.preserve(clip, doc.things)
+    // Keep an independent selection inside Cellfolio. Only the opaque key
+    // goes onto the system clipboard, never a data sheet or image source.
+    const box = geo.box(clip)
+    portable = { source: activeDraft, x: box.x + box.w / 2, y: box.y + box.h / 2 }
+    try {
+      portable.artwork = ArtworkKit.capture(engine, doc, sel, {
+        name: (doc.name || 'Figure').slice(0, 76),
+        includeData: true,
+      })
+    } catch (error) {
+      portable.error = error.message
+    }
     token = crypto.randomUUID()
     return true
   }
@@ -342,6 +355,30 @@ const CanvasClipboard = (() => {
     render()
     if (!source) input.focus()
   }
-  return { show, copy }
+  function place() {
+    if (!clip.length) return
+    if (!portable || activeDraft === portable.source) return pasteItems(clip)
+    if (!portable.artwork) return toast(portable.error || 'Select the artwork again and retry.')
+    try {
+      const { artwork, x, y } = portable
+      const box = geo.box(artwork.things)
+      const centered = x < box.w / 2 || y < box.h / 2 || x + box.w / 2 > doc.w || y + box.h / 2 > doc.h
+      const result = engine.author.edit(doc, [
+        {
+          op: 'asset',
+          options: { artwork, group: false, ...(centered ? { fit: true } : { x, y }) },
+        },
+      ])
+      change(() => {
+        doc = result.doc
+        sel = result.selection
+      })
+      const n = artwork.sheets?.length
+      if (n) toast('Pasted an independent copy with ' + n + (n === 1 ? ' worksheet.' : ' worksheets.'))
+    } catch (error) {
+      toast(error.message)
+    }
+  }
+  return { show, copy, place }
 })()
 acts.pasteData = () => CanvasClipboard.show()

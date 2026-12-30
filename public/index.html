@@ -64,6 +64,7 @@
     <link rel="stylesheet" href="camera.css" />
     <link rel="stylesheet" href="color-book.css" />
     <link rel="stylesheet" href="workspace.css" />
+    <link rel="stylesheet" href="figure-tabs.css" />
     <link rel="stylesheet" href="project-shelf.css" />
   </head>
   <body>
@@ -104,6 +105,11 @@
         <i data-lucide="folder-plus"></i>Save copy</button
       ><button class="primary" data-a="export"><i data-lucide="download"></i>Export</button>
     </header>
+    <div id="figureTabs" hidden role="group" aria-label="Open figures">
+      <button id="ftAll" data-a="openTabs" title="All open figures" aria-label="All open figures"><i data-lucide="list"></i></button>
+      <div id="ftRow"></div>
+      <button data-a="new" title="New figure" aria-label="New figure"><i data-lucide="plus"></i></button>
+    </div>
     <main>
       <nav id="nav"></nav>
       <aside><div id="panel"></div><div class="wsGrip" id="wsLeft" role="separator" aria-label="Left sidebar width" aria-orientation="vertical" tabindex="0"></div></aside>
@@ -353,6 +359,7 @@
     <script src="color-ui.js"></script>
     <script src="workspace-ui.js"></script>
     <script src="native-files.js"></script>
+    <script src="figure-tabs.js"></script>
     <script src="start.js"></script>
   </body>
 </html>

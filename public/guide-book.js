@@ -632,6 +632,11 @@ const GuideBook = (() => {
         'history',
       ],
       [
+        'Switch between figures',
+        'Open several figures to see tabs at the top. Drag to reorder them or use the list to find one by name. Copying a chart between tabs brings a separate copy of the linked worksheets.',
+        'openTabs',
+      ],
+      [
         'Work on a project file',
         'On desktop, open a .cellfolio file or use File → Save project to choose a location. Local drafts update as you edit. Save file writes to disk. Save project as creates a separate file. Reopen the file after restarting to reconnect it.',
         'project',

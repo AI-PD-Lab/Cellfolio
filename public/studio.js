@@ -121,7 +121,8 @@ function largeDraft(value){
 function save() {
   if (ready) {
     markEdited()
-    NativeFiles.mark()
+    if (!FigureTabs.switching()) NativeFiles.mark()
+    FigureTabs.render()
   }
   const iteration=++saveIteration
   if(!largeDraft(doc)){
@@ -1232,30 +1233,7 @@ async function loadDoc(d) {
   await Promise.all(Insets.artwork(d.things).filter((o) => o.key).map((o) => loadIcon(o.key)))
 }
 async function replaceDoc(d, draftId = id(), previous = null) {
-  try {
-    await loadDoc(d)
-    if (!(await archiveCurrent())) return
-    closeHome()
-    past = []
-    future = []
-    doc = d
-    resetChat()
-    activeDraft = draftId
-    HistoryUI.start(previous)
-    try {
-      localStorage.cfActive = activeDraft
-    } catch {}
-    sel = []
-    mode = 'select'
-    toolbar()
-    if (innerWidth <= 900) panel = ''
-    panelUI()
-    fit()
-    finish()
-    return true
-  } catch {
-    toast('Could not load artwork. Please retry.')
-  }
+  return FigureTabs.open(d, draftId, previous)
 }
 function valid(d) {
   const supported = new Set(engine.author.description().objectKinds)
@@ -1553,7 +1531,7 @@ $('#options').onchange = (e) => {
   })
 }
 document.addEventListener('keydown', (e) => {
-  if (typeSession||$('dialog[open]')) return
+  if (typeSession||$('dialog[open]') || e.target.closest?.('#figureTabs')) return
   if (!home.hidden && e.key === 'Escape' && !dialog.open && e.target.tagName !== 'INPUT') {
     if (closeFigureMenu(true)||HomeLibrary.escape()) return
     closeHome()

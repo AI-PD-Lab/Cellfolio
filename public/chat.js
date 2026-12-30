@@ -198,13 +198,15 @@ function cancelChat() {
   refreshChat()
   $('#prompt')?.focus()
 }
-function resetChat() {
+function resetChat(state) {
   chatKey++
   chatTask?.abort()
   chatTask = undefined
   chatBusy = false
-  messages = []
-  chatInput = ''
+  const keep = state && state.modelId === modelId
+  messages = keep ? state.messages : []
+  chatInput = keep ? state.chatInput : ''
+  if (keep) chatMode = state.chatMode
   refreshChat()
 }
 async function discoverModels(connections = false) {

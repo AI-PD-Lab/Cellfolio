@@ -222,7 +222,8 @@ async function setup() {
           { label: 'Export…', accelerator: 'CmdOrCtrl+E', click: act('export') },
           { label: 'Print…', accelerator: 'CmdOrCtrl+P', click: act('print') },
           { type: 'separator' },
-          { role: isMac ? 'close' : 'quit' },
+          { label: 'Close Figure', accelerator:'CmdOrCtrl+W', click: act('closeTab') },
+          { role: isMac ? 'close' : 'quit', ...(isMac ? {accelerator: 'CmdOrCtrl+Shift+W'} : {}) },
         ],
       },
       {
@@ -240,6 +241,10 @@ async function setup() {
       {
         label: 'View',
         submenu: [
+          { label: 'Open Figures…', click: act('openTabs') },
+          { label: 'Next Figure', accelerator: 'Ctrl+Tab', click: act('nextTab') },
+          { label: 'Previous Figure', accelerator: 'Ctrl+Shift+Tab', click: act('previousTab') },
+          { type: 'separator' },
           { label: 'History and Snapshots…', click: act('history') },
           { label: 'Find a Tool…', accelerator: 'CmdOrCtrl+K', click: act('findTool') },
           { label: 'Fit Canvas', accelerator: 'CmdOrCtrl+0', click: act('fit') },

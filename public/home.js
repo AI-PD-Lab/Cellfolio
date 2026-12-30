@@ -62,6 +62,8 @@ function closeHome() {
   watcher?.disconnect()
   home.hidden = true
   home.innerHTML = ''
+  $('#figureTabs').inert = false
+  FigureTabs.visit()
   document.querySelector('main').inert = false
   $('header').inert = false
   canvas()
@@ -120,6 +122,7 @@ async function showHome() {
   const token = ++homeRun
   popup.hidden = true
   home.hidden = false
+  $('#figureTabs').inert = true
   $('main').inert = true
   $('header').inert = true
   home.innerHTML =
@@ -385,7 +388,10 @@ async function manageFigure(r, action, name) {
   if (action === 'rename') {
     if (r.source === 'Current') {
       change(() => (doc.name = name))
-    } else await putDraft(r.id, { ...figure, name }, Date.now())
+    } else {
+      await putDraft(r.id, { ...figure, name }, Date.now())
+      FigureTabs.renamed(r.id, name)
+    }
     return
   }
   if (action === 'restore') return putDraft(r.id, figure, r.created)
@@ -400,6 +406,7 @@ async function manageFigure(r, action, name) {
       await putDraft(r.id, figure, r.created)
       throw error
     }
+    FigureTabs.forget(r.id)
     doc = blank
     activeDraft = id()
     HistoryUI.start()
@@ -414,7 +421,7 @@ async function manageFigure(r, action, name) {
     try {
       localStorage.cfVacant = activeDraft
     } catch {}
-  }
+  } else FigureTabs.forget(r.id)
 }
 function nextCopyName(name, records) {
   const names = new Set(records.map((r) => r.name.toLowerCase()))

@@ -1,0 +1,146 @@
+#figureTabs {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 12px;
+  gap: 4px;
+  background: #fafafd;
+  border-bottom: 1px solid var(--line);
+}
+#figureTabs:not([hidden]) + main {
+  height: calc(100dvh - 102px);
+}
+#figureTabs button {
+  min-height: 26px;
+  padding: 3px 6px;
+  font-size: 12px;
+  background: none;
+  color: #5f6575;
+}
+#figureTabs button svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+#ftRow {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.ft-tab {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 132px;
+  max-width: min(38vw, 263px);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--dim);
+  padding: 0 3px;
+}
+.ft-tab.ft-active {
+  background: white;
+  border-color: #d5cdfb;
+  box-shadow: 0 1px 3px #3d309008;
+}
+#figureTabs .ft-tab:not(.ft-active):hover,
+#figureTabs > button:hover {
+  background: #eeedf6;
+}
+#figureTabs .ft-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-start;
+  font-weight: 530;
+}
+#figureTabs .ft-active .ft-name {
+  font-weight: 640;
+  color: #5c40ce;
+}
+#figureTabs .ft-close {
+  min-height: 20px;
+  padding: 2px;
+  color: #85889a;
+  border-radius: 5px;
+}
+#figureTabs .ft-close svg {
+  width: 13px;
+  height: 13px;
+}
+#figureTabs .ft-close:hover {
+  background: #e9e5ff;
+  color: var(--purple);
+}
+.ft-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--purple);
+  margin: 0 3px;
+}
+#figureTabs .ft-drop {
+  border-color: var(--purple);
+  background: #eeeaff;
+}
+#ftList {
+  max-height: 50dvh;
+  overflow: auto;
+  margin-top: 10px;
+}
+#ftList button {
+  justify-content: flex-start;
+  width: 100%;
+  text-align: left;
+  gap: 12px;
+  padding: 10px;
+}
+#ftList button span,
+#ftList .clip {
+  display: block;
+  min-width: 0;
+}
+#ftList button svg {
+  width: 18px;
+  color: var(--purple);
+}
+#ftList small {
+  color: var(--dim);
+  margin-top: 4px;
+}
+#ftFind {
+  min-width: 0;
+  flex: 1;
+}
+.ft-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+#dialog .ft-actions button {
+  width: auto;
+  margin: 0;
+  padding: 8px;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  #figureTabs:not([hidden]) + main aside {
+    top: 102px;
+  }
+}
+@media (max-width: 640px) {
+  #figureTabs:not([hidden]) + main {
+    height: calc(100dvh - 92px);
+  }
+  #figureTabs:not([hidden]) + main aside {
+    top: 92px;
+  }
+  #figureTabs {
+    padding-inline: 4px;
+  }
+}

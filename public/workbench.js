@@ -405,7 +405,7 @@ Object.assign(acts, {
   lower: () => moveLayer(false),
   copy: (system) => CanvasClipboard.copy(false, system),
   cut: (system) => CanvasClipboard.copy(true, system),
-  paste: () => pasteItems(clip),
+  paste: () => CanvasClipboard.place(),
   copyStyle: () => {
     if (one()) {
       styleClip = clone(one())

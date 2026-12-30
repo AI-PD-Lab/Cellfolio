@@ -29,8 +29,8 @@ const HistoryUI = (() => {
       localStorage.setItem(key(draft), project)
     } catch {}
   }
-  function start(project) {
-    branches.length = 0
+  function start(project, previous = []) {
+    branches.splice(0, branches.length, ...previous)
     if (project) link(project)
   }
   function captureBranch(previous, redo) {
@@ -580,6 +580,6 @@ const HistoryUI = (() => {
       open()
     }
   }
-  return { open, parent, link, start, captureBranch, recordBranch, switchLink }
+  return { open, parent, link, start, captureBranch, recordBranch, switchLink, branches: () => branches.slice() }
 })()
 acts.history = () => HistoryUI.open()

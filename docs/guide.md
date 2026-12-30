@@ -26,6 +26,12 @@ On desktop, double-click a `.cellfolio` file or choose **File → Open file**. *
 
 **Draft** means the latest edits are in Cellfolio. Click **Save file** to update the file. If another copy changed on disk, keep both versions by saving under a new name. After restarting, reopen the file to edit the original. **Save copy to Projects** makes a separate version available through the local MCP server. The server cannot use the editor’s file handles. In a browser, saving downloads a new project file.
 
+### Work across several figures
+
+Open two or more figures to show tabs. Drag to reorder, double-click the active name to rename, or click the list at the left to search. On desktop use Ctrl Tab and Ctrl Shift Tab to switch. Each tab keeps its own selection, zoom, layers, conversation and undo history for the session. A running assistant request stops when you switch. Close a tab to keep its draft in Home.
+
+Select layers and copy them into another open figure. Cellfolio places an independent copy and carries the source worksheets for linked plots, including upstream data. Review the copied worksheets before sharing the editable project. The system clipboard receives a layer description or selected text and a temporary reference. The data travels within Cellfolio.
+
 ## Find and arrange tools
 
 - **Find** searches drawings, commands, shapes, brushes, data methods and image tools. Press ⌘ K on macOS or Ctrl K elsewhere. Pin frequently used results or bind an available letter to one of them.

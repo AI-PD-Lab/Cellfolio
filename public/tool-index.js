@@ -30,7 +30,12 @@ const ToolIndex = (() => {
       ['review', 'Review comments', 'feedback discussion pin reply assign resolve', 'review'],
       ['history', 'History & snapshots', 'versions restore compare undo redo branches', 'figure_history'],
       ['saveCopy', 'Save a copy', 'snapshot projects shared revision', 'manage_figure'],
-      ['project', 'Download project', 'save file editable Cellfolio source', 'export_figure'],
+      ['project', 'Save project', 'download file editable Cellfolio source', 'export_figure'],
+      ['projectAs', 'Save project as', 'save copy download file editable Cellfolio source', 'export_figure'],
+      ['openTabs', 'Open figures', 'tabs documents switch find open projects'],
+      ['nextTab', 'Next figure', 'tabs documents switch projects'],
+      ['previousTab', 'Previous figure', 'tabs documents switch projects'],
+      ['closeTab', 'Close figure', 'close current tab keep draft'],
       ['openPdf','Import PDF','pages original place crop editable paths labels .pdf','import_pdf'],
       [
         'openSlides',

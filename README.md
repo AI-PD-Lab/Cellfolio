@@ -111,7 +111,7 @@ Switch to **ML icons** for 342 components and 16 starter figures. Build a model 
 
 ### Organize, review and publish
 
-Home shows project previews, folders, tags, favorites, drafts and saved copies. Use the menu on each figure to rename, duplicate or move it to Trash. Select multiple figures for batch actions. Inside a figure, use artboards, masters, linked text frames, tables, symbols and data fields. Pin review notes to a layer and compare earlier versions before restoring a change.
+Switch between open figures in [tabs](docs/guide.md#work-across-several-figures). Copy a graph between figures with its source worksheets and keep a separate undo history in each one. Home shows project previews, folders, tags, favorites, drafts and saved copies. Use the menu on each figure to rename, duplicate or move it to Trash. Select multiple figures for batch actions. Inside a figure, use artboards, masters, linked text frames, tables, symbols and data fields. Pin review notes to a layer and compare earlier versions before restoring a change.
 
 <p align="center"><img src="docs/images/projects.png" width="930" alt="Home gallery with project thumbnails, folders, labels and per-figure menus"></p>
 
