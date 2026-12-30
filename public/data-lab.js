@@ -928,47 +928,10 @@ function plotAppearance(c) {
       geometry,
       txt,
     })
-  const defaultHeat = p.continuousGrid ? 'magma' : p.domain?.[0] === 0 ? 'sequential' : 'diverge'
-  const rampColors = MatrixPlots.palettes[s.heat || defaultHeat]
   if (heat)
-    return (
-      section(
-        'Color scale',
-        select(
-          'heat',
-          'Palette',
-          [
-            ['diverge', 'Blue · white · red'],
-            ['sequential', 'Blues'],
-            ['viridis', 'Viridis'],
-            ['fire', 'Fire'],
-            ['gray', 'Grayscale'],
-            ['icefire', 'Ice and fire'],
-            ['magma', 'Magma'],
-            ['cividis', 'Cividis'],
-          ],
-          defaultHeat,
-        ) +
-          both(num('heatMin', 'Low value', ''), num('heatMax', 'High value', '')) +
-          both(picker('low', 'Low', rampColors[0]), picker('high', 'High', rampColors.at(-1))) +
-          check('colorKey', 'Show color scale', true) +
-          check('heatValues', 'Show cell values') +
-          num('heatGap', 'Cell gap', p.continuousGrid ? 0 : '', 0, 12, 0.1) +
-          both(
-            num('heatStepX', 'Label every X', 0, 0, 2000, 1),
-            num('heatStepY', 'Label every Y', 0, 0, 2000, 1),
-          ) +
-          help('Use zero for automatic label spacing.') +
-          check('reverseRamp', 'Reverse colors') +
-          ratio +
-          labelsMode,
-        true,
-      ) +
-      section('Titles and text', labels) +
-      section('Numbers', numbers) +
-      section('Page', appearance) +
-      reset
-    )
+    return positionMapStyle(c, {
+      section,both,picker,check,txt,num,select,field,help,appearance,ratio,labels,labelsMode,numbers,reset,
+    })
   return (
     FacetUI.appearance(c, { select, check, num, picker }) +
     section(
@@ -1385,6 +1348,12 @@ function methodThumb(key) {
     types[name] = types[like]
   types.qq = types.linear
   types.rmst = types.survival
+  types.sparse_map = types.factor_map = types.heatmap
+  types.plate_map = types.plate_grid =
+    '<rect x="3" y="2" width="34" height="23" rx="3" stroke="#adbad0" fill="#ffffff"/>' +
+    Array.from({ length: 15 }, (_, i) =>
+      dot(8 + (i % 5) * 6.1, 7 + Math.floor(i / 5) * 6.5, [a, '#94cbd9', z, r, '#bfd0ef'][(i + Math.floor(i / 5) * 2) % 5], 2.45),
+    ).join('')
   const category = {
     groups: 'chart-column',
     paired: 'git-compare',
@@ -1399,7 +1368,7 @@ function methodThumb(key) {
   if (!types[key.id]) return ico(category[key.design] || 'calculator')
   return (
     '<svg class="mini" viewBox="0 0 40 27" aria-hidden="true">' +
-    (['pie', 'heatmap', 'correlation', 'confusion'].includes(key.id) ? '' : lines) +
+    (['pie', 'heatmap', 'plate_map', 'plate_grid', 'sparse_map', 'factor_map', 'correlation', 'confusion'].includes(key.id) ? '' : lines) +
     types[key.id] +
     '</svg>'
   )
@@ -2231,6 +2200,9 @@ async function openDataLab({
       }
     }
     const rules = {
+      plateRows: () => settings.plateSize === 'custom',
+      plateColumns: () => settings.plateSize === 'custom',
+      mapScale: () => settings.mapValues !== 'category' || settings.mapSummary === 'count',
       ...DesignUI.rules(settings),
       baseline: () =>
         (!settings.peakBase || settings.peakBase === 'constant') &&
@@ -2449,6 +2421,12 @@ async function openDataLab({
           return ''
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
+        if (k === 'mapSummary') {
+          const choices = ctl.choices.filter(([id]) => settings.mapValues === 'category'
+            ? ['error','count','mode'].includes(id)
+            : id !== 'mode')
+          return f('option.' + k, ctl.label, v, 'select', { choices })
+        }
         if (ctl.type === 'study') return SimulationUI.title(m, meta, settings)
         const model = RegressionUI.field(m, k, ctl, settings, colIndices, t)
         if (model !== null) return model
@@ -2840,6 +2818,12 @@ async function openDataLab({
         const t = value.table
         if (t.rows.length > (style.rowCount || 10) || t.headers.length > (style.colCount || 6))
           info = 'Table preview shows a subset. Choose rows and columns in Style.'
+      }
+      if (audit.map) {
+        const {present,missing,labelsOmitted,clipped} = audit.map
+        info = present + ' values · ' + missing + ' missing' +
+          (clipped ? ' · ' + clipped + ' outside scale' : '') +
+          (labelsOmitted ? ' · ' + labelsOmitted + ' labels too small' : '')
       }
       if (value.plot?.facets) info += ' · ' + value.plot.facets.cells.length + ' panels'
       if (rotate) info += ' · Drag to rotate'
@@ -3247,6 +3231,11 @@ async function openDataLab({
           : meta.controls[k]?.type === 'number'
             ? Number(v)
             : v
+      if (k === 'mapValues') {
+        if (v === 'category' && !['error','count','mode'].includes(settings.mapSummary)) settings.mapSummary = 'error'
+        if (v === 'number' && settings.mapSummary === 'mode') settings.mapSummary = 'error'
+      }
+      if (['mapValues','mapSummary'].includes(k) && settings.mapValues === 'category' && settings.mapSummary !== 'count') settings.mapScale = 'none'
       if (lookup().roleControl === k) {
         colIndices = VariableUI.fit(lookup(), settings, colIndices)
         const required = VariableUI.slots(lookup(), settings, colIndices, source().headers.length).filter(

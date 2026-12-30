@@ -1911,7 +1911,11 @@ const ScientificDrawing = (() => {
     else if (c.plot.facets) FacetPlots.draw(c, g, trace, { context, cartesian, legend, fmt })
     else if (typeof SpecialPlots !== 'undefined' && SpecialPlots.kind(c.plot.series[0].shape))
       SpecialPlots.draw(c, g, { legend, axis, format, mix, estimate, shade, pathLine, clamp, fmt, xml })
-    else if (c.plot.series[0].shape === 'heat') heatmap(c, g)
+    else if (c.plot.series[0].shape === 'heat') {
+      if (typeof PositionMaps !== 'undefined' && PositionMaps.active(c.plot, g.s))
+        PositionMaps.draw(c,g,{estimate,format,shade,fmt,xml,clamp,mix})
+      else heatmap(c, g)
+    }
     else if (['donut', 'pie'].includes(c.plot.series[0].shape)) circular(c, g)
     else cartesian(c, g)
     const out = g.out.join('') + '</g>'

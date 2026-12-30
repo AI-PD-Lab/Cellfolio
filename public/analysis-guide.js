@@ -56,7 +56,7 @@ const AnalysisGuide = (() => {
       'matrix',
       'Show a matrix or high-dimensional table',
       'Check the units and whether rows or columns are standardized. Preserve meaningful row and column order.',
-      'heatmap cluster_map dot_matrix scatter_matrix correlogram distance_map parallel_plot biplot',
+      'heatmap sparse_map factor_map plate_map plate_grid cluster_map dot_matrix scatter_matrix correlogram distance_map parallel_plot biplot',
     ],
     [
       'intervals',

@@ -9,6 +9,7 @@ import displays
 import multiview
 import flows
 import spatial_views
+import position_maps
 import preparation
 import counts
 import extended_tests
@@ -330,6 +331,7 @@ displays.register(CONTROLS, ALIASES, select, number, check, vector)
 multiview.register(CONTROLS, ALIASES, select, number, check, vector)
 flows.register(CONTROLS, ALIASES, select, number, check, vector)
 spatial_views.register(CONTROLS, ALIASES, select, number, check, vector)
+position_maps.register(CONTROLS, ALIASES, select, number, check, vector)
 preparation.register(CONTROLS, ALIASES, select, number, check, vector)
 counts.register(CONTROLS, ALIASES, select, number, check, vector)
 extended_tests.register(CONTROLS, ALIASES, select, number, check, vector)
@@ -360,7 +362,7 @@ GALLERY = {
     "Intervals and change": "intervals forest summary_columns error_xy quantile_band residuals_plot waterfall floating gantt butterfly tornado",
     "Parts of a whole": "pie rings waffle stack_area treemap sunburst stage_funnel ternary",
     "Circular profiles": "radar polar rose polar_area radial_bars",
-    "Matrices and maps": "heatmap volcano cluster_map distance_map dot_matrix correlogram scatter_matrix",
+    "Matrices and maps": "heatmap sparse_map factor_map plate_map plate_grid volcano cluster_map distance_map dot_matrix correlogram scatter_matrix",
     "Flows and sets": "sankey alluvial chord network_map arc_graph venn upset mosaic",
     "Spatial and density": "scatter3d color_3d trajectory3d surface3d bars3d vectors3d ridges3d contours density_contours hexbin bins2d",
 }
@@ -430,6 +432,7 @@ def sample(name):
         or multiview.sample(name, rng)
         or flows.sample(name, rng)
         or spatial_views.sample(name, rng)
+        or position_maps.sample(name, rng)
         or preparation.sample(name, rng)
         or counts.sample(name, rng)
         or extended_tests.sample(name, rng)

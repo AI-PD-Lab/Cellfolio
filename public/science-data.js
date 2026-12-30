@@ -458,13 +458,17 @@ const ScienceData = (() => {
           ),
         'Check the heatmap labels.',
       )
+    if (value.gridMeta != null)
+      out.gridMeta = PositionMaps.validate(value.gridMeta, out, { valid, whole, strings, text, isObject })
     if (value.facets != null) {
       valid(!out.risk && !out.tests, 'Keep panel-specific tests in the corresponding panel.')
       out.facets = FacetPlots.validate(value.facets, series, valid, whole, strings, plot)
     }
     return out
   }
+  const mapFields = typeof PositionMaps === 'undefined' ? {colors:[], flags:[], visual:[]} : PositionMaps
   const styleChoices = {
+    ...mapFields.choices,
     facetScales: ['fixed', 'freeX', 'freeY', 'free', 'grid'],
     facetLegend: ['shared', 'each'],
     facetHeader: ['plain', 'rule', 'band'],
@@ -531,6 +535,7 @@ const ScienceData = (() => {
     'suffix',
   ]
   const styleColors = [
+    ...mapFields.colors,
     'facetFill',
     'facetInk',
     'testColor',
@@ -546,6 +551,7 @@ const ScienceData = (() => {
     'middle',
   ]
   const styleBools = [
+    ...mapFields.flags,
     'facetCount',
     'facetTranspose',
     'facetOuter',
@@ -609,6 +615,7 @@ const ScienceData = (() => {
     'hideZ',
   ]
   const styleRanges = {
+    ...mapFields.ranges,
     facetZoom: [65, 180],
     facetColumns: [1, 12, 1],
     facetGap: [0, 120],
@@ -811,6 +818,7 @@ const ScienceData = (() => {
     },
   }
   const visualKeys = [
+    ...mapFields.visual,
     'valueSize',
     'valuePlacement',
     'valueOverlap',
@@ -1214,6 +1222,12 @@ const ScienceData = (() => {
           values: { testMode: 'letters', testAlpha: 0.05, testAlphabet: 'lower', testOrder: 'forward' },
         },
         requires: 'One current p value per pair. Shared letters indicate non-rejection, not equivalence.',
+      },
+      {
+        method: 'plate_map',
+        example: true,
+        options: { plateSize:'96', mapSummary:'mean',mapScale:'column' },
+        outputs: [{ kind:'plot',index:0,style:{heat:'icefire',mapView:'plate',mapMarks:'address',mapMissing:'cross',heatValues:true,mapKey:'bottom'} }],
       },
       {
         method: 'cluster_map',

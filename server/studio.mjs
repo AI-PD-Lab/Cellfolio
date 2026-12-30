@@ -2187,7 +2187,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
           rows: rows.slice(offset, offset + limit),
         }
       }
-      const { series, categories = [], rowLabels = [], tests = [], risk = [], ...extra } = c.plot
+      const { series, categories = [], rowLabels = [], tests = [], risk = [], gridMeta, ...extra } = c.plot
       const page = (values) => ({
         total: values.length,
         values: values.slice(offset, offset + limit),
@@ -2197,6 +2197,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
         ...info,
         kind: 'plot',
         plot: extra,
+        ...(gridMeta ? { positionMap: { ...gridMeta, counts: page(gridMeta.counts) } } : {}),
         series: series.map(({ points, name, paint, shape, labels }, i) => ({
           index: i,
           name,

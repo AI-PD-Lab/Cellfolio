@@ -39,6 +39,9 @@ def register(methods):
     assign("combo", "Category|Bars|Line")
     assign("dual_axis", "X|Left Y|Right Y", "pairX", **{"true": "Left X|Left Y|Right X|Right Y"})
     assign("bars heatmap", "Category|Series+")
+    assign("plate_map", "Position|Value", "plateAddress", pair="Row|Column|Value")
+    assign("plate_grid sparse_map", "Row|Value+")
+    assign("factor_map", "Row factor|Column factor|Value")
     assign(
         "kmeans kmedoids hierarchical gaussian_mixture density_clusters",
         "Feature+",
