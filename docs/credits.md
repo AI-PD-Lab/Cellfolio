@@ -1,0 +1,41 @@
+[Cellfolio](../README.md) · [Artwork and credits](../README.md#artwork-and-credits) · [Build guide](../desktop/README.md)
+
+# Sources and component notices
+
+## Figure artwork
+
+Cellfolio records a source and license for each built-in entry. Use **File → Artwork credits** for the current figure. Keep the text file with your exported image. When you change a sourced drawing, describe your changes and retain its attribution. Check the original entry if a journal needs more detail.
+
+| Collection | Entries | Identification |
+| --- | ---: | --- |
+| [Reactome](https://reactome.org/icon-lib) | 2,569 | Stable Reactome identifiers link to [individual illustrations and metadata](https://github.com/reactome/reactome_illustrations/tree/main/icons). Each entry names its artist. [License](https://reactome.org/license). |
+| [Bioicons](https://github.com/duerrsimon/bioicons/tree/main/static/icons) | 2,520 | 465 CC0, 1,376 CC BY 3.0 and 679 CC BY 4.0 drawings. Authorship varies by entry. |
+| [Health Icons](https://healthicons.org/) | 727 | Recolored icons from the CC0 collection. |
+| [Protein Data Bank](https://www.rcsb.org/) | 169 | Cellfolio projections from the [accession list](../desktop/accessions.txt). Cite the relevant structure and paper. Verify the projection in a molecular viewer. |
+| Cellfolio | 561 | Includes 315 original ML components and 114 adjustable schematics. |
+
+The **Bio icons** and **ML icons** tabs classify the same library by use. Their totals differ from the source collections above. The ML tab also includes 27 sourced icons. Personal artwork remains separate. Cellfolio cannot determine rights to uploaded images, pasted files or private collections. A file name in the credits is a reminder to identify the source.
+
+## Editor components
+
+- Vector geometry uses [Paper.js](../public/paper-license.txt) and [Clipper](../public/clipper-license.txt).
+- Tracing uses [ImageTracerJS](../public/imagetracer.js).
+- Type and interface assets include [Inter](../public/inter-license.txt), [DejaVu](../public/DejaVu-licence.txt) and [Lucide](../public/lucide-license.txt).
+- The bundled [export and compression notices](../public/press-licenses.txt) cover components used in the offline editor. [vendor.mjs](../scripts/vendor.mjs) records the build inputs.
+- Desktop packaging uses Electron. The source and build dependencies are listed in [package-lock.json](../package-lock.json).
+
+## Optional science components
+
+The local science engine uses [Lumen](https://github.com/Jetzu/Lumen) 0.1.1. Its processing core is supplied by the builder or taken from an installed Lumen application. The packaged science edition includes the core and its notices. The Lumen user interface, assistant and personal plugins are separate.
+
+> Required Notice: Copyright (c) 2026 Jetzu (https://github.com/Jetzu/Lumen)
+
+[Lumen license, PolyForm Noncommercial 1.0.0](https://github.com/Jetzu/Lumen/blob/main/LICENSE.md) · [Lumen component notes](https://github.com/Jetzu/Lumen/blob/main/LEGAL.md)
+
+The [science requirements](../science/requirements.txt) list the Python packages used for this build. The [build script](../science/freeze.py) collects distribution notices under `science/Notices/` in the app resources. That folder includes `Components.txt`, the Lumen license, Python notices and bundled third-party notices, including PDFium components. Preserve the relevant license files when distributing a build.
+
+The optional native Fiji adapters locate a separate local Fiji installation. Cellfolio does not ship Fiji's Java runtime, jars or third-party plugins. See [Fiji](https://imagej.net/software/fiji/) and the documentation for the specific components installed on your machine.
+
+## Examples
+
+The [paired cells example](../examples/cell-pair.cellfolio) uses synthetic intensity fields, Cellfolio schematics and a Magma display map. The worksheet and graph use pixel measurements from the embedded example stack. The drawings are illustrations and the two traces illustrate the software workflow. The [ML guide](ml.md) lists references for model diagrams. No project examples represent a reported experiment.

@@ -1,0 +1,256 @@
+[Cellfolio](../README.md) · [Getting started](guide.md) · [Drawing presets](reference/artwork.md) · [ML diagrams](ml.md)
+
+# Illustration and layout
+
+Use **Find** (⌘ K or Ctrl K) to jump to a tool by name. Some actions need a selection. The result tells you what to select. In the example figures, keep an editable copy before separating a linked object into individual paths.
+
+## Assemble a figure
+
+Choose **Layout → Assemble figure** or open the [editable example](../examples/figure-assembly.cellfolio) with **File → Open project**. Try a DNA diagram above two plots, a grid of four graphs or your own selected artwork with two plots below. Give the figure a title and caption, choose a palette and preview the layout. Cellfolio creates a new project and keeps the original in Projects.
+
+<p align="center"><img src="images/figure-assembly.png" width="1060" alt="Editable three-panel figure with paired DNA strands, an interval band and a box plot"></p>
+
+- **Combine projects.** Choose **Layout → Place figure**. Pick a draft, a saved project or a local Cellfolio file. Place a copy in the center or in one half of the canvas. Groups, chart data and brush settings travel with the copy.
+- **Unify labels.** In **Text → Format text boxes**, set a common typeface, spacing or color. Scale sizes by a percentage to keep panel letters larger than captions. **Find and replace** matches case in unlocked, visible text boxes. Use **Ω** while typing to insert symbols such as μ, Δ and ±.
+- **Finish individual details.** Right-click a graph or DNA drawing and choose **Expand to editable layers**. Check the preview before applying. You can now move a label, recolor a single base or edit an individual line. The original remains hidden in **Layers**. Changes to expanded shapes are independent of the original data.
+- **Export for print.** Choose **Export → Publication PNG**. Set the width in millimeters and the resolution in dpi. Check the pixel dimensions before downloading. The PNG includes print resolution metadata. Use SVG for vector output and save the Cellfolio project to retain editing controls.
+
+## Scientific graphs
+
+The formats below apply to quick charts. For linked series, model comparisons and related data methods, see [Graphs and analysis](guide.md#graphs-and-analysis) and the [data catalog](reference/data.md).
+
+Open **Graphs**, choose a plot, then paste a spreadsheet range with a header row or open a CSV or TSV file. Double-click an existing graph to change its data, axis limits, series colors, type size and line weight. **Add a color key** creates a separate group of swatches and text labels.
+
+| Graph | Table format |
+| --- | --- |
+| Line or scatter | Numeric x followed by one to four numeric series |
+| Grouped or stacked bars | Category followed by one to four values. Stacked values must be nonnegative. |
+| Heatmap | Row name followed by up to 12 values, with one column name per value |
+| Box or strip plot | Group and one observation per row. Repeat group names for replicates. |
+| Paired observations | Subject identifier followed by two to four measurements in order |
+| Error bars | Group, estimate and symmetric error magnitude |
+| Interval band | Increasing x, estimate, lower limit and upper limit |
+
+All example data are synthetic. Box plots use linearly interpolated quartiles. Whiskers end at the most extreme observations within 1.5 interquartile ranges of the box. Hiding points keeps outliers visible. In strip plots, the horizontal line marks the median. Error bars and interval bands use the values you supply. Identify the interval or error measure in the label or caption.
+
+<details>
+<summary>Preview the graph editor</summary>
+<img src="images/scientific-graphs.png" width="960" alt="Box plot editor with group and observation columns, axis limits, colors and a median toggle">
+</details>
+
+## DNA brushes
+
+Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and drag on the canvas. Try the [editable DNA style sheet](../examples/dna-brushes.cellfolio) to compare letters, color blocks, beads, a helix, a ladder and a single strand.
+
+<p align="center"><img src="images/dna-styles.png" width="960" alt="Six DNA brush styles on an editable page"></p>
+
+Double-click a drawing to edit it. Drag a colored square to shorten one strand, or enter the number of bases to trim from its start or end. The other strand stays in place. Blue points reshape the path. **Blunt ends** resets all four ends. Closed rings have no exposed ends, so open the ring to adjust them. Set backbone and base colors independently or switch off base coloring. Letters show a repeating illustrative pattern.
+
+<details>
+<summary>Preview independent strand trimming</summary>
+<img src="images/dna-trim.png" width="960" alt="Strand A trimmed by three bases at the start and strand B by four bases at the end">
+</details>
+
+## Edit icon parts
+
+Open the [T cell and IgG example](../examples/icon-parts.cellfolio) with **File → Open project**. Double-click the T cell, or select it and choose **Edit parts**. Pick **Nucleus** in Layers. Drag a corner to resize it, then use a color overlay to change its tint while keeping the texture. **Apply changes** updates the figure. Undo restores the previous version.
+
+<p align="center"><img src="images/icon-parts.png" width="1060" alt="T cell with its nucleus selected, named layers on the left and shade, border and size controls on the right"></p>
+
+- **Select a detail.** Double-click inside the preview or choose **Show individual shapes**. Shift, Option, Ctrl or Command adds or removes parts. **Same color** selects matching paint. Use the eye and lock controls to manage individual layers.
+- **Adjust the drawing.** Drag a part or use the arrow keys to move it. Use the top handle to rotate. Set the dimensions in the icon’s own coordinates. Adjust shade, saturation, opacity, gradients and borders. Select a single curve to edit its nodes.
+- **Reuse an edit.** Select matching icons before editing, or check **All matching icons**. **Save to My icons** stores an editable local variant. **Separate to canvas** moves the selected detail onto a separate layer. Use **Reset icon** to revert to the library drawing.
+
+Search **editable antibody** or open the [eight antibody schematics](../examples/antibody-parts.cellfolio). Try selecting one Fab arm and then a single variable domain. The drawings are schematic and use different scales.
+
+<p align="center"><img src="images/antibody-parts.png" width="960" alt="One Fab arm selected in the editor with controls for its heavy and light chains"></p>
+
+Of the 6,546 library drawings, 6,114 have multiple shape elements and 432 have one. Named biological groups are available on selected illustrations. Other icons expose the original paths, shapes or color groups. Embedded raster regions remain images. Traced icons and protein drawings also support part edits. If you move parts outside the original icon bounds they can be clipped. Separate a part first to move it freely on the canvas.
+
+### Change a whole family of colors
+
+Open **Edit parts → Colors** to see related shades together. Pick a family and adjust it while comparing highlights and outlines. Save a palette for future drawings. In the part list, select several details and name the set so you can select the same parts later.
+
+<p align="center"><img src="images/color-families.png" width="930" alt="B cell illustration with separate palettes for the nucleus, cytoplasm and outlines"></p>
+
+### Start with adjustable artwork
+
+Open **Illustration studio**. Choose a cell, antibody, particle, microbe or organelle. Drag the handles on the preview or adjust the parameters under **Structure**. **Colors** changes the palette and **Groups** controls the components. Save a reusable version to **My icons** or place it on the page. Select the placed icon to resume editing. Release a copy into ordinary shapes when each component needs independent editing.
+
+## Vector tools
+
+Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. Edit a rectangle, ellipse or existing curve with **Nodes**. Drag handles independently with Option or Alt, click a segment to add a node, or switch between smooth points and corners.
+
+<p align="center"><img src="images/curve-editor.png" width="960" alt="Bézier nodes and handles on an editable closed path"></p>
+
+| Tool | How it works |
+| --- | --- |
+| **Combine shapes** | Select overlapping rectangles, ellipses or closed curves. Right-click for Union, Subtract, Intersect or XOR. Subtract cuts the upper shapes out of the bottom shape. Undo restores the source objects. |
+| **Layer effects** | Use the selection bar or right-click. Preview blend modes, blur and drop shadows. Shapes also support two-color linear and radial gradients. |
+| **Transform selection** | In Layout, scale or rotate around one shared center, each group's center or each object's own center. |
+| **Pattern brushes** | Edit parts of the repeating motif. Separate the brush into icons to customize one copy. |
+
+Keep a `.cellfolio` project to preserve part edits, geometry and effects. SVG viewers and other editors vary in how they handle filters and blends.
+
+### Fill enclosed regions
+
+Select intersecting paths and open **Vector fill**. Click enclosed areas to paint them. Set a small gap tolerance only when a contour is slightly open. Inspect the numbered regions before applying. Keep the outlines if you want to move or restyle them separately.
+
+<p align="center"><img src="images/vector-fill.png" width="930" alt="Three overlapping circles split into seven separately paintable regions"></p>
+
+### Blend, repeat and draw in perspective
+
+**Blend and repeat** distributes copies or intermediate shapes between stages. Start on a line, then try a guide path, a ring or a grid. Use **Planes** to project suitable artwork onto drawing planes. Return to the plane settings to change angles and add depth to compatible shapes. A projected drawing remains a two-dimensional illustration.
+
+## Machine learning
+
+Open **Icons → ML icons → Templates** and choose [U-Net](../examples/ml/unet.cellfolio). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **342 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
+
+<p align="center"><img src="images/ml-solid.png" width="1060" alt="Editable U-Net diagram with three skip paths between encoder and decoder blocks alongside the ML icon library"></p>
+
+| Tool | What you can build |
+| --- | --- |
+| **Block** | Choose from 297 layer and operation labels or type your own. Add dimensions, set the color and stack up to eight layers. |
+| **Block style** | Try the [solid U-Net](../examples/solid-blocks.cellfolio). Use the stage palette or pick one color. Labels switch to black or white for contrast. [Preview the controls](ml.md#choose-a-block-style). |
+| **Network** | Enter a sequence like `5, 8, 6, 2` to draw a connected network. Ungroup it to move neurons individually. |
+| **Chart** | Paste a spreadsheet range or import CSV or TSV. Choose from [ten graph types](#scientific-graphs). Double-click a plot to edit its data. |
+| **Templates** | Start with one of 16 editable figures, including [LoRA](../examples/ml/lora.cellfolio), [ViT](../examples/ml/vit.cellfolio), [image–text contrastive learning](../examples/ml/clip.cellfolio) and [model evaluation](../examples/ml/model-metrics.cellfolio). |
+
+<p align="center"><img src="images/ml-charts.png" width="1060" alt="Four editable plots showing training loss, model comparison, a confusion matrix and predictions using synthetic values"></p>
+
+The chart examples contain synthetic data. See the [illustrated guide and paper references](ml.md) or browse [all 16 example projects](../examples/ml). Run `node scripts/export-ml.mjs` to create a searchable offline gallery and 315 individual SVG files in `output/Cellfolio-ML`.
+
+## Precision layout
+
+**Layout → Layout guides** previews rows and columns with a common margin and gutter. Add custom horizontal and vertical lines at exact coordinates. With Smart guides on and Snap to grid off, drag an object near a guide to snap its center or edge into position. Hold Ctrl or ⌘ to bypass snapping. Guide settings stay in the project and never appear in the exported artwork.
+
+<p align="center"><img src="images/layout-guides.png" width="960" alt="Column and row guides with a margin, gutters and three custom lines"></p>
+
+| Tool | Try it |
+| --- | --- |
+| **Arrange → Transform** | Pick one of nine reference points. Pin the center to resize a graph in place, or pin a corner to rotate a label around it. The reference applies to numeric edits. |
+| **Arrange → Align to** | Select two or more objects and use the first or last selection as the alignment reference. The same choices appear on right-click. |
+| **Arrange → Select matching** | Select one object, then choose a property such as typeface, fill, graph type or DNA style. Selecting a match includes its group. |
+| **Layers** | Select related objects, assign a color tag and filter by that color, name or type. **Select matches** skips locked and hidden objects. Tags leave the artwork colors unchanged. |
+| **Copy style / Paste style** | Reuse a graph’s colors and line settings while retaining the target data and axis limits. Copy a DNA style without changing the target strand lengths. |
+
+<details>
+<summary>Preview layer tags and transform controls</summary>
+<img src="images/layer-tags.png" width="960" alt="Two chart layers selected with a blue tag filter">
+<img src="images/transform-origin.png" width="960" alt="Graph rotated ten degrees around its center">
+</details>
+
+### Text, tables and repeating content
+
+- **Text studio** controls paragraph layout, columns, spacing, text on a curve and linked frames. Use named paragraph and character styles to update several panels together.
+- **Text wrap** lets a caption flow around a drawing. Choose the obstacle and frame, inspect its contour and adjust the gap on each side. Check subsequent linked frames for overflow.
+- **Pin to text** attaches a small icon to a word or lets a larger object float beside a paragraph. Edit the preceding sentence to verify the anchor.
+- **Figure table** inserts a table from a pasted range or a worksheet. Set number formats, merge headings, add rules or color values. Retain the worksheet link if you want the values to refresh.
+- **Master pages** put common artwork on other artboards. **Data fields** and **Merge records** fill repeated layouts from worksheet records. Detach an instance when its content should stop following the source.
+
+## Figure layout
+
+Select the artwork for each panel and group it. In **Layout → Figure panels**, choose the rows, columns, spacing and labels. Fit the selected groups into the grid in layer order, or start with empty frames. Every label, frame and object remains editable.
+
+<p align="center"><img src="images/panels.png" width="960" alt="Four-panel figure preview with lowercase letters, adjustable margins and spacing"></p>
+
+| Tool | How to use it |
+| --- | --- |
+| **Scale bar** | Check the image calibration, set units and choose the desired length. A linked scale bar follows the image. Verify its length after cropping or scaling. |
+| **Repeat selection** | Preview up to 100 copies with a horizontal or vertical offset, rotation and a scale change at each step. |
+| **Rename layer** | Right-click an object to give it a name without changing the text on the canvas. |
+| **Export selection** | Right-click a panel or group and save that part of the figure with a small margin. |
+
+## Affinity projects
+
+On Mac, choose **Layout → Affinity projects → Open in Affinity**. Use **File → Save As** in Affinity to save an `.af` project. In a browser, choose **Save layered SVG** and open the file in Affinity.
+
+To bring changes back, export SVG from Affinity with text preserved. Choose **Layout → Open editable SVG** in Cellfolio. Check the preview and open a new figure or add the artwork as a group. Simple shapes, text and paths remain editable. Some effects and complex objects become images. Keep a `.cellfolio` copy for the original chart data, brush settings and connector relationships.
+
+The desktop app also includes an optional [Affinity script for native file transfers](../desktop/README.md#affinity-exchange). Affinity performs the conversion on your computer.
+
+## Artwork and projects
+
+### Manage a collection of figures
+
+The home screen shows the current canvas, earlier drafts and saved copies, including figures created through MCP. Search by name or sort by date. Open the **…** menu on a card or right-click it to rename, duplicate, download, export or move that figure to Trash. A duplicate has its own identity. Restore a discarded figure from **Trash**.
+
+<p align="center"><img src="images/gallery.png" width="960" alt="Project gallery with eight example previews and the per-figure actions menu open"></p>
+
+### Save a reusable panel
+
+Select the objects you want to keep. Choose **Save artwork**, name the selection and file it with tags. Review what the saved copy includes, particularly image sources and worksheet data. Use **My icons** to place a copy in another document. Use a portable artwork kit to transfer selected assets between computers.
+
+### Turn an image into a vector icon
+
+Choose **Icons → My icons → Image to icon**, or select an uploaded image and choose **Restyle**. The five previews use your image. Choose **Scientific** for a shaded illustration with an outer contour, **Flat color** for simplified fills, **Line art** for outlines or **Silhouette** for a single shape. **Original** keeps the pixels.
+
+<p align="center"><img src="images/restyle.png" width="960" alt="Five style previews of a T cell with a large vector preview, editable swatches and controls for detail and outline"></p>
+
+Start with **Remove edge background** for a plain backdrop. Adjust tolerance until the edges are clean. Choose a palette or sample colors from the image, then click any swatch to change it. Toggle **Original** and **Styled** to check small features before saving. Tracing runs locally and can merge or omit fine details. Check scientific features against the source.
+
+**Save icon** adds the result to **My icons**. Open the **…** menu there to download PNG, download SVG for a traced icon, or **Restyle as new icon** from the original image. The source stays in your local library. A figure contains the placed result.
+
+### Draw a membrane along a path
+
+Press **B** or open **Brushes**. Choose a line, arc, ring or freehand path and drag on the canvas. Start with a pattern or select a built-in icon and click **Brush**. The [example vesicle](../examples/vesicle.cellfolio) opens as an editable figure.
+
+<p align="center"><img src="images/brush.png" width="960" alt="Vesicle with a lipid bilayer ring, draggable anchors and controls for pattern, size, spacing and angle"></p>
+
+Drag a blue point to reshape the path. Click a white dot to add a point or Option-click a blue point to remove it. Switch the pattern, change size, spacing and angle, or flip the repeats to the other side. **Separate into icons** makes each copy independently editable. Older two-handle membrane and helix drawings remain editable under **Shapes**.
+
+### Turn a structure into a protein icon
+
+Open **Icons → My icons → Import protein**. Try the PDB code [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin, or choose a local PDB or mmCIF file. Select a model and chains, rotate and tilt the structure, and adjust the palette and stroke width. **Save icon** adds it to your personal library and optionally places it on the canvas.
+
+<p align="center"><img src="images/protein.png" width="960" alt="Style protein dialog with a preview of the 76 alpha-carbon positions in ubiquitin, palette, angle, tilt and stroke controls"></p>
+
+### Import an open ChemDraw or PyMOL view
+
+Open **Icons → My icons** in the desktop app. These commands use the [local app connectors](../desktop/README.md#local-app-imports).
+
+- **ChemDraw** lets you choose an open drawing. Use **Entire drawing** for a complete scheme or **Selection** for the selected structure.
+- **PyMOL → Current view** captures the full scene in the current orientation with a transparent background. **Protein icon** reads coordinates for the chosen object or selection and opens the Cα styling controls.
+
+Preview a snapshot, then add it to the figure, save it to **My icons** or choose **Restyle**. Snapshots are PNGs. Import again after changing the source document.
+
+**Manual transfer** is also available under **Import protein**. Select whole residues in the molecular viewer. In Cellfolio, choose **Manual** for PyMOL or **ChimeraX** and copy the generated command. Run it in the viewer's command line. Cellfolio reads the selected coordinates from a temporary local file and opens the styling preview. PyMOL uses the selection named `sele` in state 1. ChimeraX exports the current selection. The viewer's camera and surface rendering do not transfer.
+
+Protein icons are schematic projections of connected Cα positions. The import supports up to 6,500 positions and 256 chains in one icon. Reopen an editable illustration to change its style, chain visibility, colors or orientation. Keep the structure file for exact coordinates and check structural details in the original viewer. Fetching an accession from RCSB needs a network connection.
+
+## Editing
+
+### Resize freely or keep the aspect ratio
+
+Choose **Arrange → Resize → Free** to change width and height independently. **Proportional** keeps the ratio when dragging a corner or typing a dimension. The same setting works on a single object, a group or a selection. Cellfolio remembers your choice. Hold Shift to reverse the corner behavior for one drag, or use a side handle to change only one dimension.
+
+<p align="center"><img src="images/resize.png" width="960" alt="The Arrange panel with Free selected and side and corner handles around a T cell"></p>
+
+### Edit text directly on the figure
+
+Press **T**, then click or drag to draw a text box. Double-click an existing label to edit it in place. Select characters to apply bold, italics, underline, subscript or superscript. In the example below, only the plus sign in CD8⁺ is raised. Font, size, color, alignment and line spacing apply to the whole box.
+
+<p align="center"><img src="images/text.png" width="960" alt="In-place editing of CD8 positive CAR-T cell with the plus sign selected and superscript enabled"></p>
+
+Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Enter** to finish. **Escape** cancels the edit. Drag a side handle to wrap text at a different width without changing the font size. An edit counts as one undo step.
+
+### Find an illustration
+
+Open **Icons** and switch between **Bio icons** (6,204 illustrations) and **ML icons** (342 illustrations). Each collection keeps its search, filters and scroll position while you switch. Pin categories or topics and mark favorites with the heart. Cellfolio remembers the last library you used on this device.
+
+**Bio icons** has 20 subject categories. **Cells** brings 521 entries together across collections. Choose **Simple cells** within that category to see 86 simplified or adjustable illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
+
+### More controls
+
+| To do this | In the editor |
+| --- | --- |
+| Select several objects | Hold Option, Alt, Control, Command or Shift while clicking to toggle individual objects. Drag right from empty space to enclose objects or left to include intersecting ones. Shift adds to a box selection and Option or Alt subtracts. |
+| Align or distribute | Right-click the selection to align edges or centers relative to the selection or canvas. Use **Arrange** for fixed gaps, exact dimensions, coordinates and angles. |
+| Copy, rotate or group | Option-drag or Alt-drag to duplicate. Drag the round rotation handle with Shift for 15° steps. Press Command-G or Ctrl-G to group or ungroup. |
+| Connect a pathway | Select two objects and choose **Connect with arrow**. The endpoints follow the objects. Choose an open tip, double arrow or inhibition bar. |
+| Find artwork | Search **Icons** by name, synonym or PDB ID. Pin the categories you use most. The initial shortcut list is empty. |
+| Crop an icon or image | Choose **Crop**. Use a rectangle, ellipse, rounded frame, hexagon, diamond or custom polygon. Drag the handles or use a square or half-frame preset. **Reset crop** restores the full image. |
+| Change the viewing angle | Enter a rotation in **Arrange**. Use **Slant** for a horizontal shear of up to 55° in either direction, or flip either axis. |
+| Reuse an image | Open **Icons → My icons → Image to icon**. Compare the styles, adjust the palette, then save an icon or place it directly on your canvas. |
+| Compare layouts | **Build** previews two to eight steps as a pathway, comparison, grid or cycle. Change an icon by clicking its thumbnail. |
+| Prepare a figure | Hide or lock objects in **Layers**. Export SVG or PNG, print to PDF or save an editable `.cellfolio` project. Check the [sharing notes](guide.md#storage-and-sharing) before sending an editable or layered file. |

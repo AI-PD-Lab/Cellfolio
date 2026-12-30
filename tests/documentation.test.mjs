@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import { engine as E, root, library, catalog } from '../scripts/common.mjs'
+import { service } from '../server/api.mjs'
+import { diskStore } from '../scripts/store.mjs'
+import { scienceService } from '../scripts/science.mjs'
+import { laboratoryTools } from '../scripts/laboratory.mjs'
+import exchange from '../desktop/exchange.cjs'
+
+const read = (k) => readFileSync(path.join(root, k), 'utf8')
+const main = read('README.md')
+test('User guides and screenshots resolve inside the repository', () => {
+  const docs = [
+    'README.md',
+    'desktop/README.md',
+    ...readdirSync(path.join(root, 'docs'), { recursive: true })
+      .filter((s) => s.endsWith('.md'))
+      .map((s) => path.join('docs', s)),
+  ]
+  const errors = []
+  for (const file of docs) {
+    const text = read(file).replace(/\x60{3}[\s\S]*?\x60{3}/g, '')
+    for (const hit of text.matchAll(/\]\(([^)]+)\)|\b(?:href|src)="([^"]+)"/g)) {
+      const ref = hit[1] || hit[2]
+      if (/^(?:https?:|mailto:)/.test(ref)) continue
+      const [local, heading] = ref.split('#')
+      const link = local ? path.normalize(path.join(path.dirname(file), decodeURI(local))) : file
+      if (link.startsWith('..') || !existsSync(path.join(root, link))) errors.push(file + ' → ' + ref)
+      else if (heading && link.endsWith('.md')) {
+        const possible = read(link)
+          .split('\n')
+          .filter((l) => /^#+ /.test(l))
+          .map((l) =>
+            l
+              .toLowerCase()
+              .replace(/^#+ /, '')
+              .replace(/[^\w -]/g, '')
+              .replaceAll(' ', '-'),
+          )
+        if (!possible.includes(heading)) errors.push(file + ' → ' + ref)
+      }
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('README, artwork sources and documented tool lists describe the checked-in editor', async () => {
+  const pkg = JSON.parse(read('package.json'))
+  assert.ok(main.includes('version-' + pkg.version + '-'))
+  const toolsDoc = read('docs/reference/mcp.md')
+  const sc = exchange.withExchange(
+    { tools: laboratoryTools },
+    {},
+    () => {},
+    () => {},
+  )
+  const api = service(
+    E,
+    diskStore(path.join(root, '.science-build', 'docs-test')),
+    'cellfolio://studio',
+    sc,
+  )
+  const tools = (await api.rpc({ id: 1, method: 'tools/list' })).result.tools
+  for (const { name } of tools)
+    assert.ok(
+      toolsDoc.includes('| ' + String.fromCharCode(96) + name + String.fromCharCode(96) + ' |'),
+      name,
+    )
+  assert.ok(
+    toolsDoc.includes(tools.length + ' tools and ' + E.author.commands().length + ' editor operations'),
+  )
+  assert.ok(main.includes('exposes ' + tools.length + ' tools'))
+  assert.ok(main.includes(library.length.toLocaleString('en-US') + ' included icons'))
+  const groups = Object.groupBy(catalog, (o) =>
+    o.reactome
+      ? 'Reactome'
+      : o.health
+        ? 'Health'
+        : o.pdb
+          ? 'PDB'
+          : o.license === 'Original'
+            ? 'original'
+            : 'Bioicons',
+  )
+  for (const g of Object.values(groups))
+    assert.ok(main.includes(' | ' + g.length.toLocaleString('en-US') + ' |'))
+})
+
+const json = Array.from(read('docs/mcp.md').matchAll(/\x60{3}json\n(.*?)\n\x60{3}/gs), (m) =>
+  JSON.parse(m[1]),
+)
+test('The documented drawing preview and client configuration work without a project store', async () => {
+  const api = service(E, {}, 'http://127.0.0.1:4173')
+  assert.ok(json[0].mcpServers['cellfolio-desktop'].args.includes('--mcp'))
+  const drawing = await api.execute(
+    'edit_figure',
+    json.find((o) => o.commands),
+  )
+  assert.equal(drawing.dryRun, true)
+  assert.equal(drawing.count, 2)
+})
+test('The documented connected analysis uses a real worksheet and remains a dry run', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the local science runtime')
+  t.after(() => sc.close())
+  const api = service(E, {}, 'http://127.0.0.1:4173', sc)
+  const result = await api.execute(
+    'run_workflow',
+    json.find((o) => o.steps),
+  )
+  assert.equal(result.dryRun, true)
+  assert.equal(result.count, 1)
+})

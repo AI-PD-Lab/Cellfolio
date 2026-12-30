@@ -1,11 +1,118 @@
-# Building desktop releases
+[Cellfolio](../README.md) · [Getting started](../docs/guide.md) · [MCP](../docs/mcp.md) · [Components and notices](../docs/credits.md)
 
-Use Node 22.13 or later with npm. From the repository root, run `npm ci`, `npm run check` and `npm run desktop:build`. The app is packaged from a clean staging directory, independent of user projects and website credentials. Electron Packager obtains Electron 45.8.1. You can point ELECTRON_ZIP_DIR at a directory containing verified official Electron ZIP files. Build one target with `node desktop/package.mjs linux-x64` or any of darwin-arm64, darwin-x64 and win32-x64.
+# Building Cellfolio
 
-- **Universal Mac** — run `python3 desktop/universal.py release/Cellfolio.app` on a fresh output path. The Python tool will check both slice headers, align Mach-O offsets and combine V8 snapshots. Apply an appropriate Mac signature after assembly. For local ad hoc development builds use `rcodesign sign release/Cellfolio.app`, then `python3 desktop/verify_macos.py release/Cellfolio.app`. Preserve symbolic links when creating ZIPs. Distribution with Apple notarization requires an Apple Developer ID, a signed build with appropriate Electron entitlements, and Apple notarization. The Python check verifies code pages only.
-- **Windows x64** — from release/, run `python3 ../desktop/windows.py` and `wixl -a x64 -o Cellfolio-Windows-x64.msi Cellfolio.wxs`. This produces a per-user package. Increment the version in windows.py for a new build.
-- **Debian or Ubuntu x64** — from the project root run `python3 desktop/installers.py`. This requires dpkg-deb. For a clean release use a fresh output directory.
-- **Checks** — launch the executable with `--smoke-test` to test the packaged editor in a temporary profile. On a headless Linux machine use `--ozone-platform=headless --disable-gpu --smoke-test`. Use `--mcp` to run a stdio session against the regular desktop project store.
+Start in the repository root with Node.js 22.13 or later and npm. The drawing editor and local project server start with `npm start`. Install the development dependencies for testing, raster rendering and packaging.
+
+```sh
+npm ci
+npm run check
+```
+
+There are two build configurations.
+
+| Edition | Includes | How to run |
+| --- | --- | --- |
+| Illustration | Drawing, typesetting, templates, quick charts, reusable artwork, projects and vector export | `npm start` or package with `CELLFOLIO_WITH_SCIENCE=0` |
+| Science | The editor plus analysis, Image Lab, PDF and slide import, print processing and local science MCP tools | Configure the engine below, then start the server or package for this machine |
+
+The desktop editions also support in-app assistant connections and compatible local application bridges. The local browser editor does not launch desktop applications. The static hosted build has no local science engine.
+
+## Local science engine
+
+Use a fresh virtual environment. The pinned dependencies and frozen worker were exercised with Python 3.14 on an Apple silicon Mac. Package availability can differ on other platforms. Use the architecture you intend to run. The process runs locally over standard input and output.
+
+If your Mac has `Lumen.app` in Applications, its Resources directory is the default core location. Alternatively, supply a [Lumen](https://github.com/Jetzu/Lumen) 0.1.1 source directory containing both `lumen/core/` and `LICENSE.md`. Point `CELLFOLIO_LUMEN` to the directory above the `lumen` package.
+
+```sh
+python3.14 -m venv science/.venv
+science/.venv/bin/python -m pip install -r science/requirements.txt
+# For a Lumen source checkout instead of an installed Mac application
+# export CELLFOLIO_LUMEN="/absolute/path/to/Lumen"
+npm start
+```
+
+On Windows, the default virtual environment executable is `science\.venv\Scripts\python.exe`. Set environment variables using the current shell. Use **Guide → Installed tools** in the editor to verify that the engine, method list and image catalog load. If a custom worker path is set, the path must be absolute.
+
+| Setting | Meaning |
+| --- | --- |
+| `CELLFOLIO_PYTHON` | Override the default Python executable in development. |
+| `CELLFOLIO_SCIENCE` | Use an existing frozen worker executable in development. Takes precedence over Python. |
+| `CELLFOLIO_LUMEN` | Lumen source or application Resources directory used by development and freezing. |
+| `CELLFOLIO_FIJI_HOME` | Optional root of an existing local Fiji installation. |
+| `CELLFOLIO_DIR`, `PORT` | Local Project directory and loopback port. Defaults are `.figures/` and `4173`. |
+| `CELLFOLIO_WITH_SCIENCE` | Desktop packaging. Set to `1` to require a frozen runtime on the matching host or `0` to omit it. |
+
+The packaged desktop process discovers the bundled worker under its own Resources directory. It does not need the development virtual environment. A science build includes Lumen's core under its [noncommercial license and notice](../docs/credits.md#optional-science-components).
+
+## Local Fiji
+
+Install Fiji separately to enable the supported headless ImageJ adapters. The usual Mac location is `/Applications/Fiji`. A custom installation can be selected with `CELLFOLIO_FIJI_HOME`. Choose the root containing the jars and Java runtime. Restart the editor and MCP client after changing the location.
+
+Cellfolio checks which components are present. Missing components leave their commands unavailable. The [runtime adapter](../science/ij_runtime.py) checks for Fiji's Java tools and precompiled Cellfolio adapters. An installation with a JDK can compile missing adapters locally. The desktop build precompiles the available adapters when the necessary components and compiler are present. It does not copy Fiji itself.
+
+## Test and rebuild references
+
+The main test suite includes drawing, project storage, file import and export, editor operations, connected tool schemas, guide links and workflow examples. Tests requiring local dependencies can be skipped when those dependencies are absent. Run the science suite in the configured environment. The full scientific checks can take several minutes.
+
+```sh
+node --test --test-concurrency=1 tests/*.test.mjs
+science/.venv/bin/python -I -B -m unittest discover -s tests -p '*_test.py'
+node scripts/reference.mjs --check
+npm run build
+```
+
+Set `CELLFOLIO_FIJI_ALL=1` for the extended Fiji adapter checks. Some comparison tests use `IJ_JAR` pointing to a local ImageJ 1.x jar. To regenerate the [catalogs](../docs/reference/mcp.md) after changing the registries or version, run `node scripts/reference.mjs` with the science environment configured.
+
+The browser checks use Chrome, `playwright-core` and a working local engine. The harness launches a loopback server and a disposable project directory for each scenario.
+
+```sh
+npm install --no-save --package-lock=false playwright-core
+npm run test:browser
+```
+
+To test the frozen worker, set `CELLFOLIO_SCIENCE` to the path of its executable before the Node tests. Some integration tests need their own running applications. See the opt-in checks below.
+
+## Package a desktop build
+
+The [packager](package.mjs) stages only the editor, runtime and desktop files. Build a single target with `node desktop/package.mjs darwin-arm64`. Other targets are `darwin-x64`, `linux-x64` and `win32-x64`. `npm run desktop:build` requests all four. Matching native dependencies and the science engine are copied only for the host platform and architecture. Build each science target on the corresponding machine. Apple silicon packaging uses the Swift compiler and macOS 26 SDK for the optional Foundation Models helper.
+
+For a science build on Apple silicon, after configuring Python and Lumen, run the following.
+
+```sh
+science/.venv/bin/python -I -B science/freeze.py
+CELLFOLIO_WITH_SCIENCE=1 node desktop/package.mjs darwin-arm64
+```
+
+The frozen directory is `.science-build/dist/CellfolioScience/`. Rebuild it after changing worker code, dependencies or the application version. Build notices live under `Notices/` in that directory. The packager obtains Electron 45.8.1. `ELECTRON_ZIP_DIR` can point to a local directory of verified official Electron archives.
+
+### Local Mac test
+
+Use the following commands on a new local development build. Ad hoc signing is for local testing. It does not confer Apple notarization.
+
+```sh
+APP="release/Cellfolio-darwin-arm64/Cellfolio.app"
+codesign --force --sign - --timestamp=none "$APP/Contents/Resources/CellfolioAssistant"
+codesign --force --deep --sign - --timestamp=none "$APP"
+codesign --verify --deep --strict "$APP"
+CELLFOLIO_WITH_SCIENCE=1 "$APP/Contents/MacOS/Cellfolio" --smoke-test
+node desktop/mcp-smoke.mjs "$APP/Contents/MacOS/Cellfolio"
+```
+
+The two smoke tests use disposable profiles. For the illustration edition, omit the science flag and skip the full science MCP smoke test. Use `--mcp` alone for the ordinary desktop collection. A distributable Mac build needs appropriate signing, entitlements and notarization. Preserve symbolic links when creating ZIPs.
+
+### Other package formats
+
+- **Universal Mac illustration build.** Build both slices without the science runtime. Run `python3 desktop/universal.py release/Cellfolio.app` on a fresh output path. The Python check in `desktop/verify_macos.py` verifies code pages. Verify the final signed app separately.
+- **Windows x64.** From `release/`, run `python3 ../desktop/windows.py` and `wixl -a x64 -o Cellfolio-Windows-x64.msi Cellfolio.wxs` for a per-user installer.
+- **Debian or Ubuntu x64.** From the root, run `python3 desktop/installers.py` with `dpkg-deb` installed. Use a fresh output directory. A headless test can pass `--ozone-platform=headless --disable-gpu --smoke-test` to the packaged executable.
+
+## Hosted editor
+
+`npm run build` writes the client and Worker to `dist/`. A private deployment needs an R2-compatible project store bound as `BUCKET`, bundled client assets and an authenticated gateway. The gateway must strip incoming identity headers and set the trusted user identifier itself. Protect the MCP endpoint as well as the editor. Do not expose the development loopback server as a public service. Keep project storage and credentials out of version control.
+
+## Rebuilding the artwork
+
 
 The icon packs are checked in. Rebuilding them is optional. For the structural illustrations, obtain PDB-format gzip files corresponding to accessions.txt from the RCSB PDB data archive. Use uppercase IDs and the suffix .pdb.gz. Run `python3 desktop/proteins.py <records> <svg-directory>` with NumPy installed. Use `node desktop/collections.mjs <trusted-Bioicons-static-icons-folder> <svg-directory>` to regenerate the extra packs. Check artwork, attribution and stable icon keys before distributing an updated catalog. Source licenses are included in each catalog entry. The cell drawings are generated directly in public/art.js.
 

@@ -1,0 +1,98 @@
+[Cellfolio](../README.md) · [Illustration and layout](illustration.md) · [ML diagrams](ml.md) · [Connected assistants](mcp.md)
+
+# Working in Cellfolio
+
+Start on **Home**. Pick a template to open a new draft, choose **Open file** for a local project or click a figure preview to continue editing. Open **Guide** for a searchable set of tasks. Each step links to the corresponding control. If a button needs a selection, the note under it tells you what to select.
+
+<p align="center"><img src="images/quick-guide.png" width="900" alt="The guide on Home with a searchable topic list and controls for making a first figure"></p>
+
+## Try a complete figure
+
+Open the [paired cells project](../examples/cell-pair.cellfolio). This example contains generated images and illustrative numbers. It has no experimental observations. In the standard editor you can move the panels, restyle the graph and export the last saved result. With the local science engine you can rerun the measurements.
+
+1. **Inspect the source.** Select the image strip in panel c and open **Image Lab**. The project embeds a 26-frame, 8-bit TIFF with two simulated objects. Use the time slider to inspect frame 11. The two circular outlines mark the measurement regions.
+2. **Read the measurements.** Under **Steps**, inspect both **Measure Stack** operations. Each measures one fixed region over time. **Results** includes a row for each of the 52 measurements, with the region label, frame number and mean pixel value.
+3. **Check the graph.** Return to the canvas. Double-click the graph in panel b. Both series read the same worksheet. X is `Frame`, Y is `Mean`, and the label filter selects either Cell A or Cell B. The point symbols and colors distinguish the traces.
+4. **Inspect the image layout.** Select the image strip again. In **Image Lab → Edit grid**, choose the time axis, frames 1 through 26, every fifth frame, six columns. The figure uses a Magma display range of 0–240. The separate color key and frame labels are ordinary figure objects. Update them if you change the range or the selected frames.
+5. **Keep a working copy.** Save a `.cellfolio` file. Use **Proof** before exporting an image or PDF. If you send the editable file to someone else, it includes the original simulated TIFF.
+
+The plotted values come from the pixels in the measurement regions. Display brightness and the color map change the view. A processing step before a measurement can change its input values. The [example check](../tests/cell-pair.test.mjs) changes one region and verifies that only its trace changes.
+
+<p align="center"><img src="images/linked-graph.png" width="920" alt="Two filtered series reading the same table of simulated measurements"></p>
+
+## Find and arrange tools
+
+- **Find** searches drawings, commands, shapes, brushes, data methods and image tools. Press ⌘ K on macOS or Ctrl K elsewhere. Pin frequently used results or bind an available letter to one of them.
+- **Workspace** changes the order and visibility of the tool tabs. Resize the side panes, dock a panel, save a named workspace or import a layout. Hiding a tab leaves its actions available in Find.
+- **Selection** starts with a click. Hold Shift, Option, Alt, Control or Command while clicking to toggle individual objects. Drag right from empty space to enclose artwork. Drag left to include anything the rectangle touches. Shift adds to a dragged selection. Option or Alt subtracts.
+- **Right-click** to align, distribute, order or group a selection. **Arrange** gives precise coordinates, reference points and free or proportional scaling. The layer tree can select an object behind another one.
+- **Guide → Installed tools** reports the current version and capabilities. Export a tool list if you need to compare two installations. The list excludes project content and connection details.
+
+<p align="center"><img src="images/installed-tools.png" width="860" alt="Local science, Lumen and ImageJ versions with searchable tool and command lists"></p>
+
+## Graphs and analysis
+
+**Quick charts** use the compact table formats in the [illustration guide](illustration.md#scientific-graphs). **Combine series** draws multiple series from one or more worksheets. Choose the source, X and Y fields, series style and missing-value handling for each. Filter by group or split into separate series. The read-only indicator means the table has a source such as a measurement or formula.
+
+For statistical work, open **Data & graphs** in the science edition.
+
+1. Paste a rectangle with column names, import a workbook or open a method's example. Verify the header, decimal separator, excluded values, data types and row count.
+2. Use **Help me choose** or browse by question. Choose the design that matches the independent sampling units, pairing or repeated measurements. Check the assigned variables. Method suggestions cannot establish the design from the data alone.
+3. Review the plot, numeric results, diagnostics, input notes and any warnings. Document exclusions and assumptions. For multiple comparisons, report the comparison family and adjustment. Define error bars and intervals in the caption.
+4. Choose the items to place in the figure. Retain the source worksheet for recalculation. Apply a consistent graph style or save a custom one. Use small multiples for comparisons that need separate axes or scales.
+5. Open an existing plot to change its inputs or style. Expanding it to ordinary layers creates artwork that no longer updates from the worksheet. Keep the linked graph when you need future recalculation.
+
+<p align="center"><img src="images/small-multiples.png" width="880" alt="Grouped XY plots with a small-multiples layout and shared axis options"></p>
+
+The [data catalog](reference/data.md) lists the available methods, equation gallery and worksheet functions. For model comparison, use the same observations and response definition across candidates. Check convergence, bounds and residuals. Use an appropriate validation split when observations share a group. A low prediction error on a supplied example is a software demonstration.
+
+<p align="center"><img src="images/heatmap.png" width="880" alt="A well plate heatmap with a masked entry and the color scale shown below the plot"></p>
+
+## Image Lab
+
+The [image catalog](reference/images.md) lists each operation and the implementation it uses. This version exposes 360 Lumen operations, 36 Cellfolio operations and 30 adapters for local Fiji components. The **Layers** editor has its own set of adjustment and filter layers.
+
+| To do this | In Image Lab |
+| --- | --- |
+| Inspect an image | Use **Open** or **Examples**. Check dimensions, axes, channel order, bit depth, units, display range and the active plane. |
+| Measure a selection | Draw a region. Use the region manager for named regions and inspect the active slice or frame before measuring. Read the results table before placing it in the document. |
+| Process a stack | Choose the scope. Check which channels, slices or frames the operation affects. Review the first and last planes and any excluded planes. |
+| Compare channels | Change channel display colors and ranges, then use a panel grid for single channels and the merge. Preserve comparable display settings across conditions. |
+| Track moving objects | Inspect the detection preview, review links across frames and correct trajectories in the track editor. Check gaps and merges against the source. |
+| Review a volume | Switch between orthogonal sections, projections and 3D views. Verify voxel spacing before interpreting geometry or exporting a mesh. |
+| Make a presentation copy | Use reversible layers and masks. Keep raw images and the processing record separately. Clearly distinguish illustrative editing from quantitative results. |
+| Replay a workflow | Review the steps, regions and scale. Batch processing applies a common recipe to compatible sources. Inspect individual failures and results. |
+
+The ImageJ macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. Native ImageJ adapters need the [local Fiji setup](../desktop/README.md#local-fiji).
+
+Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
+
+## Layout and proof
+
+Use **Artboards** for several pages or output sizes. Place other figures as editable groups, apply a master page to repeated elements or use a worksheet to fill page-specific fields. Use linked text frames for captions and **Pin to text** for icons that follow a word. Review wrap contours and the last linked frame for overflow.
+
+In **Proof**, check the intended print width, type and line sizes, image resolution, contrast, crops and linked sources. Preview color-vision conditions. Where supported, load a printer profile to inspect gamut and separations. Ask the printer or publisher for its required profile and file specifications. These previews cannot certify a file for a specific press.
+
+## File exchange and limits
+
+Keep the original file and check the returned figure visually.
+
+| Format | Exchange behavior |
+| --- | --- |
+| `.cellfolio` | Retains the editable project, worksheets, drawing settings, comments and stored sources. Local personal libraries, installed fonts and external applications remain separate. |
+| SVG | Layered drawing exchange. Editable import supports a subset of paths, shapes, text and styling. Complex gradients, filters, masks and text can change or rasterize. |
+| PDF | Export vector pages. The local science import can preview, crop and import selected pages with different balances of editability and appearance. Missing fonts, transparency groups and complex vector content can require an image fallback. The optional complete project attachment is for trusted recipients. |
+| PowerPoint | Import and export PPTX. Basic shapes, text, lines and compatible tables remain editable. Optional native charts include an embedded workbook of plotted values. Complex charts can use a picture. Check substitutions, slide size, effects and chart notes. |
+| Excel and Prism | Read supported data tables from `.xls`, `.xlsx`, `.pzfx`, `.prism` and `.prismt`. Write `.xlsx` and `.pzfx` tables. Check exclusions, replicates and cached formula values. Macros, proprietary analyses, graphs and complete project layouts do not transfer. |
+| PSD and OpenRaster | Exchange independently positioned pixel layers. Masks may be applied to pixels, and unsupported text, adjustments or groups may be rendered. Layers can reveal material obscured by other layers. |
+| Affinity | The [optional transfer script](../desktop/README.md#affinity-exchange) uses the installed Affinity application to open or save native projects. The handoff passes through SVG. Cellfolio has no standalone native Affinity file codec. |
+| ChemDraw, PyMOL and ChimeraX | See [app imports](../desktop/README.md#local-app-imports) for snapshots, structure traces and manual transfers. Keep the native source for molecular editing. |
+| Image and print output | Use ordinary PNG for on-screen viewing. Set print width and resolution for publication raster output. Scientific exports and print copies have different bit depths, metadata and channel behavior. Inspect the exported file. |
+
+## Storage and sharing
+
+- Drafts, local snapshots and personal icons live in the current app or browser profile. Back up important work as project files. Clearing the profile can remove local data.
+- **Save copy** creates an independent snapshot in Projects. Desktop uses **File → Show Projects Folder**. The local web server uses `.figures/` by default. Hosted storage, desktop storage and the browser server each have their own project collection.
+- Desktop and local disk storage accept up to 128 MiB per project. The default hosted limit is 8 MiB. The local science request and response limit is 100 MiB each, including encoded bytes. Some file readers and image operations have smaller limits.
+- A complete project may include hidden layers, raw data, source images, measurement regions and review comments. So can a PDF with the complete project attachment. Ordinary PDF export leaves that attachment off. Layered formats can expose covered material. Editable chart workbooks include plotted values. SVG credits may identify source filenames.
+- Review notes stay with the document. Assigning a note does not notify a collaborator. A saved version shared through [MCP](mcp.md) is accessible to the connected client. Use a separate project directory for material you intend to share with an assistant.

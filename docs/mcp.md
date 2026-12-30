@@ -1,0 +1,151 @@
+[Cellfolio](../README.md) · [Getting started](guide.md) · [All tools and editor commands](reference/mcp.md)
+
+# Working with an assistant
+
+Cellfolio offers two ways to work with an assistant. Decide whether the assistant needs the current selection or a directory of saved projects.
+
+| | In-app Assistant | Project MCP server |
+| --- | --- | --- |
+| Start | Open **Assistant** in the desktop app | Register a local server with an MCP client |
+| Context | A bounded description of the current selection or visible page | The connected Projects collection and its reusable artwork |
+| Editing | Review a proposed change and apply it in the editor | Run tools, preview changes, create revisions and manage library entries |
+| Science | The connected client can look up relevant tools | Analyze worksheets and images if the local science runtime is installed |
+
+## In-app Assistant
+
+Install and sign in to a supported Codex or Claude Code client separately. Open **Assistant** in the desktop app, refresh the provider list and select the client. The in-app connection is set up for the request. You do not need to register the project server.
+
+- **Chat** gives feedback. Select the objects you want the assistant to consider. For example, “Which labels in this panel repeat information already visible in the legend?”
+- **Draft figure** builds a short sequence of labeled stages for review.
+- **Propose edits** is available with a connected provider. Try “Align the selected labels on the left and space them evenly. Keep their wording.” Compare the proposed changes, then discard or apply. Applying creates one undo step. If the selection or page has changed, request an updated proposal.
+
+The connected session exposes a single read-only tool called `current_figure`. It can provide a text summary and tool lookups. Object references in editing proposals are scoped to that request. The app validates proposals against a restricted set of 25 editing operations. The tool cannot save or enumerate projects. A receipt indicates when the client used it.
+
+**Information sent.** The provider can receive your message, recent conversation and figure metadata. Ordinary chat can include the figure name, dimensions and up to 40 visible object labels and positions. Edit proposals can include up to 80 visible layers, selected attributes and diagram labels within the text budget. Cellfolio omits raw worksheet cells, image pixels and molecular coordinates from this tool. Text on the page may itself contain sensitive information. The selected provider's usage and data policies apply.
+
+Local Apple Intelligence and Ollama options depend on the machine and installed models. Connected edit proposals require a supported Codex or Claude Code installation.
+
+## Connect a project collection
+
+Save a copy to **Projects** first. An active draft and an MCP snapshot have separate histories. If you want an isolated test collection, point both the local server and the client process at the same new absolute `CELLFOLIO_DIR`.
+
+### Desktop on macOS
+
+Use the installed executable as a stdio server with the single argument `--mcp`. For the Codex CLI, run the following command.
+
+```sh
+codex mcp add cellfolio-desktop -- /Applications/Cellfolio.app/Contents/MacOS/Cellfolio --mcp
+```
+
+For a client supporting a JSON configuration, add this entry to its MCP server settings. Adapt the executable path to your installation.
+
+```json
+{
+  "mcpServers": {
+    "cellfolio-desktop": {
+      "command": "/Applications/Cellfolio.app/Contents/MacOS/Cellfolio",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+### Browser editor on this computer
+
+Use the [local stdio entry point](../scripts/stdio.mjs) from the repository. The web app and MCP client each start their own process. They share the saved collection on disk. Keep `npm start` running to open the links returned by the browser server.
+
+```sh
+codex mcp add cellfolio-local -- node "$PWD/scripts/stdio.mjs"
+```
+
+Alternatively, configure a local stdio server in Claude or another MCP client with the absolute path to `node` as the executable and the absolute path to `scripts/stdio.mjs` as its argument. If you set `CELLFOLIO_DIR`, `PORT`, `CELLFOLIO_PYTHON`, `CELLFOLIO_LUMEN` or `CELLFOLIO_FIJI_HOME`, pass the same values to the editor and server. Restart the client after configuration.
+
+## Verify the connection
+
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 62 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
+
+| Goal | Start with | Continue with |
+| --- | --- | --- |
+| Learn an operation | `learn_cellfolio` or `workspace_guide` | `editor_guide` with the exact command |
+| Find a saved figure | `list_figures`, `list_project_folders` | `inspect_figure`, `figure_history`, `compare_figures` |
+| Draw and revise | `browse_icons`, `browse_shapes`, `browse_brushes` | `edit_figure` and the inspection tools |
+| Work with data | `analysis_guide`, `science_catalog`, `analysis_example` | `analyze_data` for a result or `analyze_figure` for a project |
+| Process images | `science_catalog`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |
+| Finish a figure | `preflight_figure` | `export_figure`, `print_figure` |
+
+## Preview an edit
+
+Pass these arguments to `edit_figure`. The preview uses a new canvas and the server leaves the project collection untouched. Change `dryRun` to `false` to save the resulting figure. When editing an existing project, include its exact `id`.
+
+```json
+{
+  "name": "Cell diagram",
+  "width": 620,
+  "height": 420,
+  "dryRun": true,
+  "commands": [
+    {
+      "op": "illustration",
+      "as": "cell",
+      "options": {
+        "preset": "bio_lymphocyte",
+        "x": 180, "y": 45, "w": 260, "h": 260,
+        "palette": "lagoon"
+      }
+    },
+    {
+      "op": "text",
+      "as": "caption",
+      "options": {
+        "text": "Lymphocyte",
+        "x": 165, "y": 315, "w": 290,
+        "fs": 24, "align": "middle"
+      }
+    },
+    { "op": "group", "ids": ["@cell", "@caption"] }
+  ]
+}
+```
+
+## Combine operations
+
+Use `workflow_guide` for executable drawing, analysis and image examples that match the installation. `run_workflow` accepts up to 30 named steps with a total of up to 600 editor commands. Reference earlier results as `{"$ref":"step.path"}`. A successful run saves at most one new revision. A failing step cancels that save. Explicitly allowing errors in a batch can yield partial batch results.
+
+For a science installation, test these arguments with `run_workflow`. The simulated worksheet is created in memory, then linked to a graph. The reference `values.sheet` is the worksheet ID returned by the first step.
+
+```json
+{
+  "name": "Illustrative signal",
+  "dryRun": true,
+  "steps": [
+    {
+      "as": "values",
+      "tool": "edit_worksheet",
+      "arguments": {
+        "action": "create",
+        "title": "Simulated data",
+        "table": {
+          "headers": ["Frame", "Signal"],
+          "rows": [[1, 2.3], [2, 4.1], [3, 5.2], [4, 3.9], [5, 2.6]]
+        }
+      }
+    },
+    {
+      "as": "trace",
+      "tool": "analyze_figure",
+      "arguments": {
+        "sheet": { "$ref": "values.sheet" },
+        "method": "xy",
+        "outputs": [{ "kind": "plot" }]
+      }
+    }
+  ],
+  "proof": { "require": "report" }
+}
+```
+
+## Sharing and permissions
+
+Only register a server with a trusted client. The project connection can access saved content across the collection. Some exports return original source data when explicitly requested. Library operations can rename, reorganize, trash or restore entries in place. Artwork operations affect the shared artwork collection. A prompt asking an assistant to preview its work is a useful practice. For isolation, use a separate project directory.
+
+The desktop exchange asks before sharing open Lumen image information or transferring a copy. Other project tools can run directly through the connected client. Keep unpublished data out of an untrusted client or model. Review the [storage and sharing notes](guide.md#storage-and-sharing) before transferring files.
