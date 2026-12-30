@@ -329,7 +329,10 @@ function createEngine(library) {
   }
   function validate(d) {
     const doc = validatePage(d)
-    return typeof Artboards === 'undefined' ? doc : Artboards.validate(d, doc, validatePage)
+    if (typeof Artboards === 'undefined') return doc
+    const checked = Artboards.validate(d, doc, validatePage)
+    if(typeof DataFields!=='undefined') DataFields.refresh(checked,index)
+    return checked
   }
   function validatePage(d) {
     const number = (n, min = -50000, max = 50000) => Number.isFinite(n) && n >= min && n <= max
@@ -701,6 +704,7 @@ function createEngine(library) {
         }
         if (Object.keys(parts).length) a.parts = parts
       }
+      if (o.field != null) a.field = DataFields.validate(o.field,a)
       return a
     })
     if (things.some((o) => o.inset)) Insets.checkPage(things)
@@ -1631,6 +1635,8 @@ function createEngine(library) {
     compose,
     search,
     validate,
+    refreshFields: (d,strict,before) => DataFields.refresh(d,index,strict,before),
+    mergeRecords: (d,items,options,preview) => DataFields.generate(d,items,options,index,preview),
     templates,
     fromTemplate,
     presets,

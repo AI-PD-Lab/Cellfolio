@@ -491,6 +491,7 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1&&one().parametric ? [['editShape','shapes','Edit shape…']] : []),
         ['appearance', 'blend', 'Appearance…'],
         ['liveMask', 'scan', 'Live masks…'],
+        ...(sel.length===1 ? [['dataField','braces',one()?.field?'Edit linked field…':'Link data field…']]:[]),
         ...(current().every(PathStudio.shape) ? [['pathStudio','spline','Curve studio…']] : []),
         ...(canCombine() ? [['shapeBuilder','shapes','Shape builder…']] : []),
         ...(sel.length > 1 && current().some(Appearance.shape) ? [['shapeMask', 'scan', 'Mask with top shape']] : []),

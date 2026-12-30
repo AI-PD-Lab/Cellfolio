@@ -3376,10 +3376,10 @@ async function openDataLab({
     if (action === 'deleteSheet') {
       const t = source()
       if (
-        Artboards.items(doc).some((o) => o.chart?.link?.sheet === t.id) ||
+        Artboards.items(doc).some((o) => o.chart?.link?.sheet === t.id || o.field?.sheet === t.id) ||
         sheets.some((v) => v.source?.sheet === t.id)
       )
-        throw Error('This worksheet is used by a graph or calculation. Remove the dependent results first.')
+        throw Error('This worksheet is used by a field, graph or calculation. Remove the dependent results first.')
       return ui.overlay(
         'Delete worksheet?',
         help('Remove “' + t.name + '” from this workbook. The figure stays unchanged until you save.'),

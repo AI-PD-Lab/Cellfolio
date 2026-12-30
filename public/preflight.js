@@ -447,6 +447,7 @@ const Preflight = (() => {
     for (let i = 0; i < list.length; i++) {
       const o = list[i],
         b = bounds[i]
+      if (o.fieldError) raise(o, 'layout', 'field', 'Check linked data', o.fieldError, 'error')
       if (o.clipDrawing?.links?.length && (o.imageLab || o.chart?.link || o.metric))
         raise(
           o,

@@ -1,0 +1,318 @@
+#dialog:has(.dfEditor) {
+  width: min(1020px, 96vw);
+  max-height: 94vh;
+}
+#dialog .dfEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.42fr) minmax(323px, 1fr);
+  gap: 19px;
+  color: #30304d;
+  min-height: 0;
+}
+.dfMain,
+#dfForm,
+#dfSide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.dfBar,
+.dfBar > div,
+.dfLinks,
+.dfRow,
+.dfFields {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dfBar {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.dfBar b {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#dfPage {
+  font-size: 12px;
+  color: #66617f;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#dfCanvas {
+  background: #f4f4f9;
+  border: 1px solid #e4e6f0;
+  min-height: 268px;
+  border-radius: 11px;
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  flex: 1;
+}
+#dfCanvas > svg {
+  position: absolute;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  filter: drop-shadow(0 1px 3px #36336522);
+  pointer-events: none;
+}
+#dfSide {
+  overflow: auto;
+  max-height: calc(94vh - 163px);
+  padding: 2px 6px 2px 1px;
+  scrollbar-width: thin;
+}
+#dfForm label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 12px;
+  color: #4f4d6c;
+}
+#dfForm label.saveLook {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+#dfForm input,
+#dfForm textarea,
+#dfForm select {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  color: #32324e;
+  border: 1px solid #dfe0ea;
+  font-weight: 400;
+  line-height: 1.35;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+#dfForm textarea {
+  resize: vertical;
+  min-height: 61px;
+  font-family: inherit;
+  font-weight: 500;
+}
+#dfForm input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: #6246c7;
+  margin: 0;
+  padding: 0;
+}
+#dfForm input[type='color'] {
+  width: 100%;
+  height: 34px;
+  padding: 4px;
+}
+#dfForm .sub,
+#dfGrid .sub {
+  margin: 0;
+  line-height: 1.55;
+  font-size: 12px;
+}
+#dfForm .dfRow {
+  gap: 9px;
+}
+#dfForm .dfRow > * {
+  flex: 1;
+  min-width: 0;
+}
+#dfForm .dfRow:has([data-df='row']) label:first-of-type {
+  flex: 0.48;
+}
+#dfForm .dfRow:has([data-df='layer']) label:first-of-type {
+  flex: 1.32;
+}
+#dialog .dfEditor button {
+  min-width: 0;
+  min-height: 28px;
+  height: auto;
+  gap: 6px;
+  font-size: 12px;
+  padding: 6px 8px;
+  line-height: 1.35;
+  border-radius: 7px;
+}
+#dialog .dfEditor button svg {
+  width: 15px;
+  height: 15px;
+}
+#dialog .dfEditor button[hidden] {
+  display: none;
+}
+#dialog .dfEditor button:disabled {
+  opacity: 0.42;
+}
+#dialog .dfEditor button[aria-pressed='true'],
+#dialog .dfEditor .dfFields button {
+  color: #6243cd;
+  background: #f1eeff;
+  border-color: #dbd4f7;
+}
+#dialog .dfEditor .dfFields {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#dialog .dfEditor .dfFields button {
+  font-size: 11px;
+  min-height: 22px;
+  padding: 4px 7px;
+  font-weight: 550;
+}
+#dialog .dfEditor .dfFields button:hover {
+  background: #ddd5fe;
+}
+#dfError {
+  margin: 0;
+  color: #a52a4e;
+  line-height: 1.5;
+  font-size: 12px;
+}
+#dfError:empty {
+  display: none;
+}
+#dfGrid {
+  border: 1px solid #e2e4ef;
+  border-radius: 10px;
+  overflow: auto;
+  max-height: 189px;
+  scrollbar-width: thin;
+}
+#dfGrid .sub {
+  padding: 9px;
+}
+#dfGrid table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+}
+#dfGrid th,
+#dfGrid td {
+  padding: 0;
+  background: #fff;
+  border-bottom: 1px solid #e9ebf4;
+  border-right: 1px solid #ececf4;
+}
+#dfGrid tr:last-child td,
+#dfGrid tr:last-child th {
+  border-bottom: 0;
+}
+#dfGrid tr > :last-child {
+  border-right: 0;
+}
+#dfGrid th {
+  background: #f6f7fb;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+#dfGrid thead th {
+  top: 0;
+  left: auto;
+  z-index: 2;
+}
+#dfGrid tr.chosen th,
+#dfGrid tr.chosen td,
+#dfGrid td.chosen {
+  background: #f0edff;
+}
+#dialog #dfGrid button {
+  border-radius: 0;
+  text-align: left;
+  display: block;
+  width: 100%;
+  height: 28px;
+  max-width: 185px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: none;
+  font-weight: 450;
+  font-size: 12px;
+  color: #444763;
+  font-variant-numeric: tabular-nums;
+}
+#dialog #dfGrid th button {
+  font-weight: 600;
+  color: #575578;
+}
+#dialog #dfGrid button:hover {
+  background: #e2dafb;
+  color: #5033b8;
+}
+#dialog #dfGrid .chosen button {
+  color: #4d37ad;
+}
+#dialog #dfForm .dfLinks {
+  gap: 9px;
+  margin-top: -3px;
+}
+#dialog .dfLinks button {
+  flex: 1;
+}
+@media (max-width: 780px) {
+  #dialog .dfEditor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #dfCanvas {
+    min-height: 193px;
+  }
+  #dfGrid {
+    max-height: 110px;
+  }
+  #dfSide {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+.dfInfo img {
+  display: block;
+  width: 100%;
+  height: 171px;
+  object-fit: contain;
+  margin-bottom: 12px;
+}
+.dfInfo p {
+  word-break: break-word;
+}
+
+#dialog .dfEditor {
+  align-items: stretch;
+}
+#dfForm [data-df='pattern'] {
+  height: 82px;
+}
+#dfForm .dfHint {
+  margin-top: -10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #686880;
+  line-height: 1.45;
+}
+#dfForm .dfHint button {
+  border: none;
+  background: none;
+  min-height: 22px;
+  padding: 3px;
+}
+#dfForm [data-df='title'] {
+  flex: auto;
+}

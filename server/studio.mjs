@@ -1180,8 +1180,8 @@ export function studioService({ engine, science, save, read, list, manage, summa
       } else if (action === 'delete') {
         check(
           !d.sheets.some((s) => s.source?.sheet === sheet.id) &&
-            !B.items(d).some((o) => o.chart?.link?.sheet === sheet.id),
-          'Detach dependent calculations or charts before removing their source.',
+            !B.items(d).some((o) => o.chart?.link?.sheet === sheet.id || o.field?.sheet === sheet.id),
+          'Detach dependent calculations, charts or data fields before removing their source.',
         )
         d.sheets = d.sheets.filter((s) => s !== sheet)
         sheet = null

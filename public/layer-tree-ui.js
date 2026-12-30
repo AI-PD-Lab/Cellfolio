@@ -479,6 +479,9 @@ const LayerPanel = (() => {
             ico('layers') +
             '</small>'
           : '') +
+        (o?.field
+          ? '<small class="lcMark dfMark" title="Edit linked field">' + ico('braces') + '</small>'
+          : '') +
         (o?.pins ? '<small title="Layout constraint">' + ico('pin') + '</small>' : '') +
         (g ? '<small>' + entry.items.length + '</small>' : '') +
         '</button>' +
@@ -487,6 +490,7 @@ const LayerPanel = (() => {
         formBtn('more', 'ellipsis', 'More layer actions')
       const nameBtn = row.querySelector('.layerName')
       nameBtn.onclick = (e) => {
+        if (e.target.closest('.dfMark')) return FieldEditor.open(false, o)
         if (e.target.closest('.lcSource')) return ClipUI.open(maskMap.users.get(o.id), o, true)
         if (e.target.closest('.lcMark')) return ClipUI.open([o], null, true)
         pick(entry, e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)

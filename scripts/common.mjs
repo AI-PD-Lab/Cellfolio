@@ -28,6 +28,7 @@ export const extensions = [
   'public/plot.js',
   'public/artboards.js',
   'public/links.js',
+  'public/data-fields.js',
   'public/worksheets.js',
   'public/batch.js',
   'public/appearance.js',

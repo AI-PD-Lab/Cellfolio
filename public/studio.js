@@ -163,6 +163,9 @@ function finish() {
     if(Artboards.active(linkSnapshot)===Artboards.active(doc)&&doc.w===linkSnapshot.w&&doc.h===linkSnapshot.h)
       Constraints.sync(linkSnapshot,doc)
   }
+  const dataFields = engine.refreshFields(doc, false, DataFields.capture(linkSnapshot))
+  if (dataFields.detached) toast('Direct edits detached the affected data fields.')
+  if (dataFields.icons) loadDoc(doc).then(canvas).catch(()=>toast('A linked icon could not load.'))
   TypeLayout.refresh(doc,linkSnapshot)
   linkSnapshot=null
   if (doc.threads) Review.sync(doc,geo)
@@ -745,6 +748,10 @@ function gallery(scroll = 0) {
     icons()
     batch.forEach(async (o) => {
       const el = l.querySelector('[data-icon="' + o.id + '"]')
+      el.closest('.tile').oncontextmenu = (e) => {
+        e.preventDefault()
+        FieldEditor.iconInfo(o)
+      }
       try {
         el.src = await loadIcon(o.id)
       } catch {

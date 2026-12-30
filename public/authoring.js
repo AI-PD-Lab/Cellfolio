@@ -82,6 +82,14 @@ function createAuthoring(engine, library) {
       PathStudio.settings,
       'Convert shapes, apply boolean operations, build regions or live compounds, expand or vary strokes, offset contours, cut, blend, warp and edit nodes. Ask for the guide examples.',
     ],
+    dataField: [
+      'action field sheet row fixed keyColumn keyValue',
+      'Connect plain text, color, stroke, color scale, opacity or library icon to a worksheet row, or insert page fields. Choose bind, record or detach. Use mergeRecords to repeat a design.',
+    ],
+    mergeRecords: [
+      DataFields.repeatKeys.join(' '),
+      'Create new artboards from worksheet records. For grid, repeat selected layers inside the page. Omit ids or set ids:[] to repeat the whole page. The template is kept.',
+    ],
     clip: [
       'action source index to values clips',
       'Link editable mask layers, including vector outlines, image, luminance and channel masks. Use source with a layer ID or @alias. Inspect the clip guide for settings.',
@@ -285,6 +293,15 @@ function createAuthoring(engine, library) {
       width: 2.5,
     },
     curve: { action: 'contour', amount: 8, join: 'round', live: true },
+    dataField: { action: 'bind', field: { mode: 'text', pattern: 'Figure {{@page}} · {{@artboard}}' } },
+    mergeRecords: {
+      layout: 'grid',
+      rows: 2,
+      columns: 3,
+      margin: 30,
+      order: 'across',
+      name: 'Samples {{@row}}',
+    },
     clip: { action: 'add', source: '@oval', values: { mode: 'shape', stencil: true } },
     appearance: {
       action: 'add',
@@ -394,6 +411,7 @@ function createAuthoring(engine, library) {
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
         ...(command === 'scaleBar' ? ScaleMarks.guide() : {}),
+        ...(['dataField', 'mergeRecords'].includes(command) ? DataFields.guide() : {}),
         ...(command === 'clip' ? LayerClips.guide() : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
@@ -1146,6 +1164,16 @@ function createAuthoring(engine, library) {
       if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
       if (op === 'swatch') return FigureLinks.swatch(d, a, resolve(ids ?? selected))
+      if (op === 'dataField') {
+        const targets = DataFields.bind(resolve(ids ?? selected), a)
+        engine.refreshFields(d, new Set(targets.map((o) => o.id)))
+        return targets
+      }
+      if (op === 'mergeRecords') {
+        const result = engine.mergeRecords(d, resolve(ids ?? []), a)
+        d = result.doc
+        return []
+      }
       if (op === 'artboard') {
         const result = Artboards.edit(
           d,
@@ -1503,20 +1531,23 @@ function createAuthoring(engine, library) {
         only(cmd, 'op options as ids', 'editor command')
         const links =
           cmd.op === 'artboard' ||
+          cmd.op === 'mergeRecords' ||
           cmd.op === 'symbol' ||
           (['swatch'].includes(cmd.op) && ['update', 'delete', 'sample'].includes(cmd.options?.action))
             ? null
             : FigureLinks.capture(d)
-        const applyPins = !['artboard', 'canvas', 'constraints'].includes(cmd.op)
+        const applyPins = !['artboard', 'mergeRecords', 'canvas', 'constraints'].includes(cmd.op)
         const beforePins = applyPins ? Constraints.capture(d) : null
         const beforeText = TypeLayout.capture(d)
         const beforeDetail = d.things.some((o) => o.inset?.ids) ? d.things.slice() : null
+        const beforeFields = DataFields.capture(d)
         const hadMasks = d.things.some((o) => o.clips)
         const result = perform(cmd)
         if (hadMasks && cmd.op !== 'artboard') LayerClips.releaseMissing(d.things)
         if (beforeDetail && cmd.op !== 'artboard') Insets.preserve(d.things, beforeDetail)
         if (links) FigureLinks.sync(links, d)
         if (applyPins) Constraints.sync(beforePins, d)
+        if (beforeFields || cmd.op === 'artboard') engine.refreshFields(d, false, beforeFields)
         TypeLayout.refresh(d, beforeText)
         if (result) selected = result.map((o) => o.id)
         if (cmd.as != null) {
@@ -1564,6 +1595,7 @@ function createAuthoring(engine, library) {
       ...(o.inset ? { inset: Insets.readable(o.inset) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
       ...(o.clips ? { clips: o.clips } : {}),
+      ...(o.field ? { field: o.field, ...(o.fieldError ? { fieldError: o.fieldError } : {}) } : {}),
       ...(o.symbol ? { symbol: o.symbol } : {}),
       ...(o.inks ? { inks: o.inks } : {}),
       ...(o.tag ? { tag: o.tag } : {}),
@@ -1632,6 +1664,7 @@ function createAuthoring(engine, library) {
     Constraints,
     LayerTree,
     LayerClips,
+    DataFields,
     ScaleMarks,
     Insets,
     Preflight,

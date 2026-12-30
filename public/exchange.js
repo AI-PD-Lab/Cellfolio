@@ -29,7 +29,7 @@ function selectionFigure() {
     }
   }
   const sheets = doc.sheets || [],
-    needed = new Set(things.map((o) => o.chart?.link?.sheet).filter(Boolean))
+    needed = new Set(things.flatMap((o) => [o.chart?.link?.sheet, o.field?.sheet]).filter(Boolean))
   for (const key of needed) {
     const upstream = sheets.find((t) => t.id === key)?.source?.sheet
     if (upstream) needed.add(upstream)
