@@ -108,6 +108,7 @@ const TextWrap = (() => {
     !!(
       o !== t &&
       o.wrapRule &&
+      o.textPin?.mode !== 'inline' &&
       !o.hidden &&
       !o.maskLayer &&
       o.opacity !== 0 &&
@@ -281,12 +282,14 @@ const TextWrap = (() => {
       'Use a smaller selection of frames to wrap around each object.',
     )
   }
-  function prepare(doc) {
+  function prepare(doc, skipFloats = false) {
     for (const page of Artboards.records(doc)) {
       const items = page.things
       if (!items.some((o) => o.wrapRule || o[exclusions])) continue
       releaseMissing(items)
-      const sources = items.filter((o) => o.wrapRule && o.opacity !== 0 && !o.hidden && !o.maskLayer)
+      const sources = items.filter(
+        (o) => o.wrapRule && !(skipFloats && o.textPin) && o.opacity !== 0 && !o.hidden && !o.maskLayer,
+      )
       const cache = new Map()
       let pointBudget = 350000
       const geo = createGeometry()

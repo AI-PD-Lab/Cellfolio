@@ -260,6 +260,7 @@ const ToolIndex = (() => {
       ['findText', 'Find and replace text', 'rename labels', 'replaceText'],
       ['typography', 'Format text boxes', 'font size family typography', 'set'],
       ['typeArc', 'Text on a curve', 'arc wrap circular label', 'typeset', 'text'],
+      ['textPin','Pin artwork to text','attach inline icon floating margin paragraph anchor legend caption','textPin'],
       ['textWrap','Text wrap','flow around artwork shaped frame boundary exclusions contour outline','textWrap'],
       ['typeFlow', 'Link text frames', 'flow story columns', 'story', 'texts'],
       ['typePath', 'Text along a path', 'follow outline curve', 'typeset', 'pathText'],

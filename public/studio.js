@@ -218,7 +218,7 @@ function canvas() {
   if(drag?.moved&&['move','resize','turn'].includes(drag.mode)&&linkSnapshot)
     Constraints.sync(linkSnapshot,doc,{preview:new Set(sel)})
   geo.connect(doc.things)
-  if(drag?.moved&&doc.things.some(v=>v.wrapRule)) TypeLayout.refresh(doc)
+  if(drag?.moved&&doc.things.some(v=>v.wrapRule||v.textPin)) TypeLayout.refresh(doc)
   const { clientWidth: w, clientHeight: h } = $('#stage')
   scale =
     Math.max(0.02, Math.min((w - (w < 570 ? 28 : Math.min(124, w * 0.122))) / doc.w, (h - 176) / doc.h)) *
@@ -289,6 +289,7 @@ function paint() {
         : '') +
       (sel.length===1&&o.trace?.drawing?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
+      (o.textPin||(sel.length===2&&current().some(PinUI.frames)&&current().some(PinUI.art))?btn('textPin','pin','Pin','Pin artwork to text','toolCaption'):'')+
       (o.wrapRule||current().some(v=>v.kind==='text')?btn('textWrap','wrap-text','Wrap','Flow text around artwork','toolCaption'):'')+
       (sel.length===2&&current().some(v=>v.kind==='text')&&current().some(PathStudio.shape)?btn('typePath','baseline','Follow curve','','toolCaption'):'')+
       (current().every(v=>v.kind==='text')?btn('textStyles','book-type','Styles','Project text styles','toolCaption'):'')+
@@ -603,6 +604,7 @@ function panelUI() {
         btn('textStyles','book-type','Project text styles')+
         btn('typeFlow','link','Link text frames')+
         btn('textWrap','wrap-text','Text wrap')+
+        btn('textPin','pin','Pin artwork to text')+
         btn('typography', 'baseline', 'Format text boxes') +
         btn('findText', 'search', 'Find and replace') +
         btn('addKey', 'list', 'Add a color key') +
@@ -1060,6 +1062,7 @@ stage.onpointermove = (e) => {
       d.guides=snapped.guides
     }
     current().forEach((o, i) => {
+      if(d.orig[i].textPin) TextPins.move(doc,o,d.orig[i],a,b,sel,d.pinViews??=new Map())
       o.x = d.orig[i].x + a
       o.y = d.orig[i].y + b
     })
@@ -1075,6 +1078,7 @@ stage.onpointermove = (e) => {
     const proportional = d.handle < 4 && (isLine(p) ? e.shiftKey : lockRatio !== e.shiftKey)
     Object.assign(o, geo.resizedBox(p, d.handle, a, b, proportional))
     if (p.plane?.depth && proportional) o.plane = {...p.plane,depth:Math.min(5000,p.plane.depth*o.w/(p.w||1))}
+    if(p.textPin?.heightEm) o.textPin={...p.textPin,heightEm:Math.max(.1,Math.min(50,p.textPin.heightEm*o.h/p.h))}
     if (p.unit) o.unit = proportional ? Math.max(1, Math.min(1000, (p.unit * o.w) / p.w)) : p.unit
     if (p.fs) {
       o.fs = proportional ? (p.fs * o.w) / p.w : p.fs

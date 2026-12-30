@@ -257,6 +257,7 @@ const MasterPages = (() => {
     Insets.remap(copies, ids)
     LayerClips.remap(copies, ids)
     TextWrap.remap(copies, ids)
+    TextPins.remap(copies, ids)
     // Master layers are already live projections of the source artboard.
     for (const o of copies) delete o.sequence
     const { ratio, x, y } = position(src, page, a)

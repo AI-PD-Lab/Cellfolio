@@ -64,6 +64,10 @@ function createAuthoring(engine, library) {
       'action thread message layer x y by text assignee',
       'Add or manage a comment. For add, supply text and optionally a thread ID, by (display name), assignee and a layer or artboard x,y. Refer to a thread ID to reply, resolve, reopen, assign, move, edit or remove. A move without a layer pins at x,y on the active artboard. Edit takes text and an optional message ID. deleteReply requires a reply ID. No notifications are sent.',
     ],
+    textPin: [
+       'action frame at find occurrence after mode align heightEm rise gap top bottom left right horizontal vertical anchorX anchorY dx dy',
+       'Attach independent artwork to text. Set, update or detach a pin in a text frame. Use inline to reserve space in a line or float to follow it in the margin. See inspect_text_pins for placements and overflow.',
+    ],
     textWrap: [
       'action mode side gap top bottom left right points targets shape ignore minWidth from',
       'Flow text around selected artwork or set a shaped text frame. Use inspect_text_wrap for active exclusions and line positions.',
@@ -357,6 +361,7 @@ function createAuthoring(engine, library) {
       values: { font: 'inter', mode: 'wave', bend: 0.6 },
       format: { fs: 32, align: 'middle' },
     },
+    textPin: {action:'set',frame:'caption',find:'mean',mode:'inline',heightEm:1},
     textWrap: {action:'set',mode:'tight',side:'both',gap:12,targets:['caption']},
     story: { action: 'link', frames: ['first', 'second'], merge: true },
     shape: {
@@ -519,6 +524,7 @@ function createAuthoring(engine, library) {
         ...(command === 'textStyle' ? TypeStyles.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
+        ...(command === 'textPin' ? TextPins.guide() : {}),
         ...(command === 'textWrap' ? TextWrap.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
@@ -1463,6 +1469,10 @@ function createAuthoring(engine, library) {
         threadId = Review.edit(d, a, geometry)
         return null
       }
+      if (op === 'textPin') {
+        if (a.frame) a = { ...a, frame: key(a.frame).id }
+        return TextPins.edit(d, resolve(ids ?? selected), a)
+      }
       if (op === 'textWrap') {
         if (a.from) a = { ...a, from: key(a.from).id }
         if (a.targets != null) {
@@ -1796,7 +1806,10 @@ function createAuthoring(engine, library) {
         const bounds = geometry.box(items)
         const x = a.x != null ? n(a.x) - bounds.x : n(a.dx ?? 0),
           y = a.y != null ? n(a.y) - bounds.y : n(a.dy ?? 0)
+        const moving = items.map(o=>o.id)
+        const views = new Map()
         for (const o of items) {
+          if (o.textPin) TextPins.move(d, o, o, x, y, moving, views)
           o.x += x
           o.y += y
         }
@@ -2046,6 +2059,7 @@ function createAuthoring(engine, library) {
           }
         : {}),
       ...TextWrap.describe(o),
+      ...TextPins.describe(o),
       ...(o.typeset?.marks && TypeStyles.refs(o).length ? { typeStyles: TypeStyles.refs(o) } : {}),
       ...(o.inset ? { inset: Insets.readable(o.inset) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
@@ -2133,6 +2147,7 @@ function createAuthoring(engine, library) {
     Parametric,
     TypeLayout,
     TextWrap,
+    TextPins,
     TypeStyles,
     BioBrush,
     BioDesign,

@@ -49,6 +49,7 @@ export const extensions = [
   'public/parametric.js',
   'public/letters.js',
   'public/text-wrap.js',
+  'public/text-pins.js',
   'public/typeset.js',
   'public/type-styles.js',
   'public/biobrush.js',

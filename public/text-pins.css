@@ -1,0 +1,139 @@
+#lab.pin-studio {
+  --left: min(26vw, 295px);
+  --right: min(27vw, 302px);
+}
+#lab.pin-studio .tp-modes,
+#lab.pin-studio .tp-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#lab.pin-studio .tp-presets button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 62px;
+  padding: 8px;
+  color: #494f68;
+  font-size: 12px;
+  line-height: 1.28;
+  white-space: normal;
+}
+#lab.pin-studio .tp-presets svg {
+  color: #6948d0;
+}
+#lab.pin-studio .tp-modes button,
+#lab.pin-studio .tp-presets button {
+  border: 1px solid var(--rule);
+}
+#lab.pin-studio .tp-modes .is-on {
+  color: #603bc9;
+  background: #f2effe;
+  border-color: #9673ee;
+}
+#lab.pin-studio .tp-at {
+  align-items: flex-end;
+  justify-content: space-between;
+  margin: 9px 0;
+}
+#lab.pin-studio .tp-at label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+#lab.pin-studio .tp-at button {
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--rule);
+}
+#tp-text {
+  width: 100%;
+  background: #fff;
+  cursor: text;
+  caret-color: #6542d6;
+}
+#tp-near {
+  padding: 9px 10px 10px;
+  margin-bottom: 15px;
+  line-height: 1.55;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 13px;
+  color: #393558;
+  background: #f3f1fc;
+}
+#tp-near i {
+  display: inline-block;
+  width: 3px;
+  height: 1.1em;
+  background: #6845db;
+  margin: 0 2px;
+  vertical-align: -0.18em;
+  border-radius: 2px;
+}
+#tp-settings .tp-origin {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 11px;
+}
+#tp-settings .tp-label {
+  color: #575c77;
+  font-size: 12px;
+}
+#tp-settings .tp-nine {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  gap: 2px;
+}
+#lab.pin-studio .tp-nine button {
+  padding: 0;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+}
+#lab.pin-studio .tp-nine button:after {
+  content: '';
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  background: #888fa6;
+}
+#lab.pin-studio .tp-nine button.is-on {
+  background: #6542d6;
+}
+#lab.pin-studio .tp-nine button.is-on:after {
+  background: white;
+}
+#lab.pin-studio #tw-stage.tp-active > svg {
+  cursor: text;
+}
+#tw-stage .tp-line {
+  fill: none;
+  stroke: #6542d6;
+  stroke-width: 1.65;
+  stroke-dasharray: 3 2;
+  pointer-events: none;
+}
+#tw-stage .tp-pointer {
+  fill: #6745d6;
+  pointer-events: none;
+}
+#tw-stage .tp-halo {
+  fill: white;
+  pointer-events: none;
+}
+#lab.pin-studio #labBottom [hidden] {
+  display: none;
+}
+@media (max-width: 890px) {
+  #lab.pin-studio {
+    --left: 272px;
+    --right: 274px;
+  }
+}

@@ -379,6 +379,7 @@ function createEngine(library) {
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
       if (o.pins != null) a.pins = Constraints.settings(o.pins)
+      if (o.textPin != null) a.textPin = TextPins.rule(o.textPin)
       if (o.wrapRule != null) a.wrapRule = TextWrap.rule(o.wrapRule)
       if (o.sequence != null) a.sequence = Sequences.validate(o.sequence)
       if(typeof FigureLinks!=='undefined')FigureLinks.validateLayer(o,a)

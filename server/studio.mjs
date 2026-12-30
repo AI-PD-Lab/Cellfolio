@@ -468,6 +468,12 @@ export function studioService({ engine, science, artwork, save, read, list, mana
       ),
     ]:[]),
     make(
+      'inspect_text_pins',
+      'Show artwork attached to words, the visible frame and the page coordinates of the anchor. Pass an object ID to filter by artwork or text frame. Includes any placement warnings. Use editor_guide with command textPin to edit.',
+      { id, board, object: layerId },
+      ['id'],
+    ),
+    make(
       'inspect_text_wrap',
       'Inspect wrapping artwork, frame boundaries, exclusions and story overflow on an artboard. Pass a text object and lines true to include the line fragments available around artwork in frame coordinates. Use editor_guide with command textWrap for editing options.',
       { id, board, object: layerId, lines: bool, offset: index, limit: index },
@@ -2496,6 +2502,10 @@ export function studioService({ engine, science, artwork, save, read, list, mana
       const d = B.choose(engine.validate((await read(a.id)).doc), a.board)
       const points = await engine.graphics().wrapOutline(resolve(d, a.object), a)
       return { mode: 'custom', points }
+    }
+    if (name === 'inspect_text_pins') {
+      const d = B.choose(engine.validate((await read(a.id)).doc), a.board)
+      return editor.TextPins.inspect(d, a)
     }
     if (name === 'inspect_text_wrap') {
       const d = B.choose(engine.validate((await read(a.id)).doc), a.board)

@@ -374,7 +374,7 @@ const TypeLayout = (() => {
       }
       i = next
     }
-    return out
+    return TextPins.insert(o, t, from, out)
   }
   const lineWidth = (items) =>
     items.reduce((x, k, i) => x + k.width + (i ? k.kern : 0) + k.extra, 0) - (items.at(-1)?.extra || 0)
@@ -501,7 +501,14 @@ const TypeLayout = (() => {
       const bulletW = prefix.length ? lineWidth(prefix) : 0
       const fs = p.fs || o.fs,
         leading = p.leading || o.leading || 1.25
-      if (first && p.drop > 1 && !list[i].linebreak && !list[i].space && !prefix.length) {
+      if (
+        first &&
+        p.drop > 1 &&
+        !list[i].inlineId &&
+        !list[i].linebreak &&
+        !list[i].space &&
+        !prefix.length
+      ) {
         const glyph = list[i++]
         const scale = 1 + ((p.drop - 1) * leading) / 0.75
         cap = {
@@ -539,8 +546,8 @@ const TypeLayout = (() => {
       if (newpara) i++
       const end = list[i]?.position ?? o.text.length
       const maxFs = chunk.reduce((n, v) => Math.max(n, v.fs), fs)
-      const top = chunk.reduce((n, v) => Math.max(n, v.fs * 0.8 + v.baseline), fs * 0.8)
-      const bottom = chunk.reduce((n, v) => Math.max(n, v.fs * 0.22 - v.baseline), fs * 0.22)
+      const top = chunk.reduce((n, v) => Math.max(n, v.above ?? v.fs * 0.8 + v.baseline), fs * 0.8)
+      const bottom = chunk.reduce((n, v) => Math.max(n, v.below ?? v.fs * 0.22 - v.baseline), fs * 0.22)
       const pitch = Math.max(top + bottom, maxFs * leading)
       const glyphs = first && prefix.length ? prefix : []
       const row = {
@@ -602,7 +609,7 @@ const TypeLayout = (() => {
     }
     if (row.prefix.length) {
       x -= row.bulletW
-      row.prefix.forEach(emit)
+      row.prefix.forEach((g, j) => emit({ ...g, marker: true }, j))
     }
     row.chunk.forEach(emit)
   }
@@ -785,6 +792,10 @@ const TypeLayout = (() => {
     const t = validate(o.typeset || {}, o.text.length)
     const data = t.mode === 'frame' ? frame(o, t, o.flow?.from || 0) : along(o, t)
     if (o.flow && !o.flow.last && o.flow.to >= data.end) data.overflow = data.overflowX
+    if (data.glyphs.some((g) => g.inlineId)) {
+      data.attachments = data.glyphs.filter((g) => g.inlineId)
+      data.glyphs = data.glyphs.filter((g) => !g.inlineId)
+    }
     data.missing = [...new Set(data.glyphs.filter((g) => g.missing).map((g) => g.c))]
     return data
   }
@@ -1126,12 +1137,15 @@ const TypeLayout = (() => {
 
   const storyFields = (o) => [o.text, o.runs, !!o.bold, !!o.italic, !!o.underline, o.typeset?.marks]
   const fingerprint = (o) => JSON.stringify(storyFields(o))
-  const capture = (d) =>
-    new Map(
+  function capture(d) {
+    const result = new Map(
       Artboards.items(d)
         .filter((o) => o.flow)
         .map((o) => [o.id, fingerprint(o)]),
     )
+    result.pins = TextPins.capture(d)
+    return result
+  }
   function groups(doc) {
     const map = new Map()
     for (const o of Artboards.items(doc)) {
@@ -1143,15 +1157,12 @@ const TypeLayout = (() => {
     return map
   }
   function refresh(doc, previous) {
-    TextWrap.prepare(doc)
     const map = groups(doc)
-    if (!map.size) return
     const old = previous instanceof Map ? previous : previous ? capture(previous) : null
-    for (const [id, l] of map) {
+    for (const l of map.values()) {
       check(l.length <= 128, 'Link up to 128 frames in one story.')
       const source = l.find((o) => old?.has(o.id) && fingerprint(o) !== old.get(o.id)) || l[0]
-      let from = 0
-      for (const [order, o] of l.entries()) {
+      for (const o of l) {
         if (o !== source) {
           o.text = source.text
           for (const k of ['bold', 'italic', 'underline', 'runs']) {
@@ -1162,11 +1173,29 @@ const TypeLayout = (() => {
           else o.typeset.marks = structuredClone(source.typeset.marks)
         }
         check(o.typeset?.mode === 'frame', 'Only text frames may share a story.')
-        const to = from === o.text.length ? from : frame(o, o.typeset, from).end
-        o.flow = { id, order, from, to, last: order === l.length - 1 }
-        from = to
       }
     }
+    const pins = TextPins.prepare(doc, old?.pins, map)
+    function paginate() {
+      for (const [id, l] of map) {
+        let from = 0
+        for (const [order, o] of l.entries()) {
+          const to = from === o.text.length ? from : frame(o, o.typeset, from).end
+          o.flow = { id, order, from, to, last: order === l.length - 1 }
+          from = to
+        }
+      }
+    }
+    // Floating illustrations can themselves be obstacles. Position them all
+    // using the same unwrapped reference lines to avoid feedback loops.
+    if (pins.float.length) {
+      TextWrap.prepare(doc, true)
+      paginate()
+      TextPins.place(pins.float, layout)
+    }
+    TextWrap.prepare(doc)
+    paginate()
+    if (pins.inline.length) TextPins.place(pins.inline, layout)
   }
   function remap(copies) {
     const ids = new Map()
@@ -1277,6 +1306,7 @@ const TypeLayout = (() => {
       ...summary,
       advanced: !!o.typeset,
       ...TextWrap.describe(o),
+      pins: TextPins.inspect(doc, { object: o.id }).items,
       settings,
       runs: o.runs?.filter((v) => v[0] < offset + limit && v[1] > offset),
       styles,

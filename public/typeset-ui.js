@@ -472,7 +472,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
 
   function draft() {
     const o = state.o
-    const wrapping = doc.things.some(v => v.wrapRule)
+    const wrapping = Artboards.items(doc).some(v => v.wrapRule || v.textPin)
     const edit = Artboards.items(doc).map((v) =>
       v === target
         ? clone(o)
@@ -480,16 +480,16 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
           ? clone(v)
           : state.hide && v === material()
             ? { ...v, hidden: true }
-            : wrapping && (v.kind==='text'||v.wrapRule) ? clone(v) : v,
+            : wrapping ? clone(v) : v,
     )
     const temp = Artboards.replaceItems(doc, edit)
     if (!target) temp.things.push(clone(o))
-    if (o.flow || temp.things.some(v => v.wrapRule)) T.refresh(temp, doc)
+    if (o.flow || wrapping) T.refresh(temp, doc)
     return temp
   }
   let stage
   function preview() {
-    const full = state.o.flow || page || doc.things.some(v => v.wrapRule) ? draft() : null
+    const full = state.o.flow || page || Artboards.items(doc).some(v => v.wrapRule || v.textPin) ? draft() : null
     const o = full?.things.find((v) => v.id === state.o.id) || state.o
     const t = o.typeset,
       view = T.layout(o)
@@ -508,7 +508,14 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
         h = o.h,
         v = Math.max(w, h) / Math.max(260, canvas.clientWidth),
         pad = Math.max(22 * v, 2)
-      const glyphs = T.draw(o, 'ty-live')
+      let glyphs = T.draw(o, 'ty-live')
+      if (full?.things.some(v=>TextPins.location(v)?.frame===o.id)) {
+        const [x,y]=TextWrap.fromWorld(o,[0,0])
+        const [a,b]=PlaneStudio.centerOffset(o,[1,0],true)
+        const [c,d]=PlaneStudio.centerOffset(o,[0,1],true)
+        const artwork=Insets.bind(full.things).filter(v=>TextPins.location(v)?.frame===o.id)
+        glyphs+='<g transform="matrix('+[a,b,c,d,x,y].join(' ')+')">'+artwork.map(v=>svgThing(v,false)).join('')+'</g>'
+      }
       const grip = (x, y, k) =>
         '<circle class="ty-handle" data-knob="' + k + '" cx="' + x + '" cy="' + y + '" r="' + v * 7 + '"/>'
       const guide = view.path

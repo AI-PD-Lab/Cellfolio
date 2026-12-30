@@ -31,7 +31,8 @@ const WrapUI = (() => {
   const distance = (x, y, p) => Math.hypot(x - p[0], y - p[1])
   const limit = (v, min, max) => Math.min(max, Math.max(min, v))
   const round = (v) => Math.round(v * 100) / 100
-  const eligible = (o) => !o.locked && !o.hidden && !o.symbol && !o.maskLayer
+  const eligible = (o) =>
+    o.textPin?.mode !== 'inline' && !o.locked && !o.hidden && !o.symbol && !o.maskLayer
   const canFrame = (o) => eligible(o) && o.kind === 'text' && (!o.typeset || W.isFrame(o))
   const edges = ['top', 'right', 'bottom', 'left']
   const traceable = (o) =>
@@ -123,6 +124,8 @@ const WrapUI = (() => {
           .map((o) => o.id),
         changes: Artboards.items(working).flatMap((o) => {
           if (o.kind === 'text') return [{ ...o }]
+          if (o.textPin)
+            return [{ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, textPin: o.textPin, wrapRule: o.wrapRule }]
           const original = originalLayers.get(o.id)
           return original && (o.wrapRule || original.wrapRule || o.x !== original.x || o.y !== original.y)
             ? [{ id: o.id, x: o.x, y: o.y, wrapRule: o.wrapRule }]
@@ -133,7 +136,9 @@ const WrapUI = (() => {
     const snap = () => clone(snapshotDraft())
     function restore(s) {
       working.things = base.things.map((o) =>
-        o.kind === 'text' ? clone(o) : { ...o, ...(o.wrapRule ? { wrapRule: clone(o.wrapRule) } : {}) },
+        o.kind === 'text' || o.textPin
+          ? clone(o)
+          : { ...o, ...(o.wrapRule ? { wrapRule: clone(o.wrapRule) } : {}) },
       )
       const all = new Map(Artboards.items(working).map((o) => [o.id, o]))
       for (const saved of s.changes) {
@@ -496,7 +501,17 @@ const WrapUI = (() => {
           '" fill="' +
           (working.paper || '#ffffff') +
           '"/>' +
+          '<defs><clipPath id="tp-paper-crop"><rect x="' +
+          view[0] +
+          '" y="' +
+          view[1] +
+          '" width="' +
+          view[2] +
+          '" height="' +
+          view[3] +
+          '"/></clipPath></defs><g clip-path="url(#tp-paper-crop)">' +
           svgDoc(working, false, true) +
+          '</g>' +
           hints +
           '</svg>'
         q('#tw-title').textContent = title(f)
@@ -832,6 +847,15 @@ const WrapUI = (() => {
       pointer.moved = true
       if (kind === 'edit') outlinePoints()[currentPoint] = local(point, o)
       else {
+        if (o.textPin)
+          TextPins.move(
+            working,
+            o,
+            pointer.before.changes.find((v) => v.id === o.id),
+            point[0] - p[0],
+            point[1] - p[1],
+            [],
+          )
         o.x = limit(x + point[0] - p[0], -50000, 50000)
         o.y = limit(y + point[1] - p[1], -50000, 50000)
       }
