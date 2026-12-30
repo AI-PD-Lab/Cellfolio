@@ -271,3 +271,177 @@ path.daMove:hover {
     display: none;
   }
 }
+
+#dialog .pcEditor {
+  grid-template-columns: 1.32fr 1fr;
+  align-items: start;
+  gap: 24px;
+}
+.pcLeft,
+.pcRight {
+  min-width: 0;
+}
+.pcLeft #plotPreview {
+  min-height: 180px;
+  padding: 12px;
+}
+#dialog .pcLeft #plotPreview > svg {
+  max-height: 34vh;
+}
+.pcCaption,
+.pcPreview label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #424d66;
+}
+.pcCaption {
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0;
+}
+#pc-result {
+  color: #5d43b8;
+}
+.pcPreview {
+  padding: 1px 15px 11px;
+  background: #f7f7fc;
+  border-radius: 12px;
+  margin-top: 18px;
+}
+.pcPreview #pcReset {
+  min-height: 26px;
+  height: 26px;
+  font-size: 12px;
+  background: none;
+  color: #6144c1;
+}
+#dialog .pcPreview input[type='range'] {
+  accent-color: #6a4ad7;
+  height: 24px;
+  flex: 1;
+  min-width: 56px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.pcPreview label span {
+  width: 46px;
+}
+.pcPreview output {
+  width: 63px;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pcPreview p.sub {
+  line-height: 1.55;
+  margin-bottom: 0;
+}
+.pcPresets {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0;
+}
+#dialog .pcPresets button {
+  min-width: 0;
+  gap: 4px;
+  padding: 7px;
+  flex: 1;
+  font-size: 12px;
+  min-height: 36px;
+  border: 1px solid #e4e6f0;
+  color: #494168;
+}
+.pcPresets svg {
+  width: 15px;
+  height: 15px;
+}
+.pcAlign {
+  display: grid;
+  grid-template-columns: 122px minmax(0, 1fr);
+  align-items: center;
+  gap: 17px;
+}
+.pcMatrix {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+  aspect-ratio: 1;
+  border: 1px solid #e0e0ee;
+  border-radius: 10px;
+  background: #f6f5fb;
+  padding: 6px;
+  position: relative;
+}
+.pcMatrix:before {
+  content: '';
+  position: absolute;
+  inset: 23px;
+  border: 1px dashed #bab7d5;
+  pointer-events: none;
+}
+#dialog .pcMatrix .pcAnchor {
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  background: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.pcAnchor span {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid #a99ecd;
+  background: #fff;
+}
+.pcAnchor:hover span,
+#dialog .pcAnchor[aria-pressed='true'] span {
+  background: #6943df;
+  border-color: #6943df;
+  box-shadow: 0 0 0 4px #e3dcff;
+}
+#dialog .pcRight details {
+  font-size: 13px;
+  border-top: 1px solid #e7e8f0;
+  padding-top: 10px;
+}
+#dialog .pcRight summary {
+  cursor: pointer;
+  color: #4c456f;
+  margin-bottom: 8px;
+}
+#pcRemove {
+  font-size: 12px;
+  color: #9e3941;
+  margin-top: 4px;
+}
+#dialog .pcRight .iconError {
+  margin-bottom: 0;
+}
+#inspector .pcActive {
+  background: #f1eeff;
+  color: #583cb4;
+  border-color: #dad4f0;
+}
+@media (max-width: 760px) {
+  #dialog .pcEditor {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pcLeft,
+  .pcRight {
+    width: 100%;
+  }
+  .pcLeft #plotPreview {
+    min-height: 0;
+  }
+  #dialog .pcLeft #plotPreview > svg {
+    max-height: 18vh;
+  }
+}

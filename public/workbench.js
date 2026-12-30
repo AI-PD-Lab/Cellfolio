@@ -516,6 +516,7 @@ stage.oncontextmenu = (e) => {
         ['cut', 'scissors', 'Cut'],
         ['duplicate', 'copy-plus', 'Duplicate'],
         ['transformSelection', 'scaling', 'Transform selection…'],
+        ['constraints','pin','Layout constraints…'],
         ['repeatCopies', 'repeat', 'Repeat selection…'],
         ['selectionExport', 'download', 'Export selection…'],
         ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),
@@ -615,6 +616,7 @@ function inspector() {
     btn('proportional', 'link', 'Proportional', 'Keep aspect ratio', lockRatio ? 'active' : '') +
     btn('freeSize', 'unlink', 'Free', 'Resize width and height independently', lockRatio ? '' : 'active') +
     '</div><p class="scaleHint">Drag a side to resize one dimension. Shift reverses the corner setting.</p>' +
+    btn('constraints','pin','Layout constraints'+(items.some(o=>o.pins)?' · On':''),'Pin layers to the artboard or another layer','border wide '+(items.some(o=>o.pins)?'pcActive':'')) +
     '<h3>Align to</h3><select id="relative" aria-label="Align to"><option value="selection" ' +
     (count === 1 ? 'disabled' : '') +
     '>Selection</option><option value="page">Canvas</option>' +

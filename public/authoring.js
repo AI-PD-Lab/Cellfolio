@@ -90,7 +90,7 @@ function createAuthoring(engine, library) {
       'Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard.',
     ],
     artboard: [
-      'action board id name width height paper bleed printWidth keepGuides scale center index',
+      'action board id name width height paper bleed printWidth keepGuides scale center index constraints',
       'Actions: new, duplicate, switch, delete, rename, setup, reorder, copySelection or moveSelection. board is an existing board ID, id assigns a new ID. width, height and bleed in px, printWidth in mm, paper in #rrggbb. index starts at zero. scale fits the artwork, center preserves size. New and copied boards become active.',
     ],
     slice: [
@@ -98,12 +98,16 @@ function createAuthoring(engine, library) {
       'Save a named export rectangle on this artboard. Use add, set, delete or clear. For selection bounds, pass selection=true and optionally padding. For manual bounds supply x y w h in pixels.',
     ],
     canvas: [
-      'name width height scale',
+      'name width height scale constraints',
       'Name or resize the page, optionally scaling the artwork. Use 200–5000 px per dimension.',
     ],
     guides: [
       'rows cols margin gutter x y visible clear insets rowGap locked',
       'Set nonprinting panel guides. Use a single margin or insets [top, right, bottom, left]. gutter is shared unless rowGap is provided. x and y list custom positions, up to 64 per axis. All positions are in page pixels. Set locked to fix ruler guides.',
+    ],
+    constraints: [
+      'frame x y width height fit styles minWidth minHeight maxWidth maxHeight together clear',
+      'Anchor a layer or selection to the artboard or another layer and choose how it follows a resize.',
     ],
     dimension: [
       'points closed unit offset fs color precision label',
@@ -366,6 +370,7 @@ function createAuthoring(engine, library) {
         ...(command === 'shape' ? Parametric.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
+        ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
@@ -762,6 +767,7 @@ function createAuthoring(engine, library) {
         if (o.chart?.imageResult && ids.has(o.chart.imageResult.image))
           o.chart.imageResult.image = ids.get(o.chart.imageResult.image)
       }
+      Constraints.remap(copies, ids)
       FigureLinks.remap(copies)
       transform(copies, { dx: dx * i, dy: dy * i, scale: scale ** i, angle: angle * i })
       d.things.push(...copies)
@@ -1116,6 +1122,7 @@ function createAuthoring(engine, library) {
           return null
         }
         if (a.name != null) d.name = title(a.name, 100)
+        const previous = Constraints.capture(d)
         const prior = { x: 0, y: 0, w: d.w, h: d.h }
         if (a.width != null) d.w = n(a.width, 200, 5000, 'width')
         if (a.height != null) d.h = n(a.height, 200, 5000, 'height')
@@ -1124,6 +1131,7 @@ function createAuthoring(engine, library) {
           const z = Math.min(d.w / prior.w, d.h / prior.h)
           geometry.transform(d.things, structuredClone(d.things), prior, z, 0, [d.w / 2, d.h / 2])
         }
+        if (previous && (prior.w !== d.w || prior.h !== d.h)) Constraints.page(previous, d, a)
         return null
       }
       if (op === 'bioBrush' && (!a.action || a.action === 'insert'))
@@ -1202,6 +1210,8 @@ function createAuthoring(engine, library) {
         check(['update', 'convert'].includes(a.action), 'Choose a shape action.')
         return items.map((o) => Parametric.revise(o, a))
       }
+      if (op === 'constraints')
+        return Constraints.assign(d, items, a.frame != null ? { ...a, frame: key(a.frame).id } : a)
       if (op === 'snap') return Drafting.apply(d, items, a, geometry)
       if (op === 'typeset') return TypeLayout.apply(d, items, a, a.from ? key(a.from) : null)
       if (op === 'bioBrush') return BioBrush.apply(d, items, a)
@@ -1418,9 +1428,12 @@ function createAuthoring(engine, library) {
           (['swatch'].includes(cmd.op) && ['update', 'delete', 'sample'].includes(cmd.options?.action))
             ? null
             : FigureLinks.capture(d)
+        const applyPins = !['artboard', 'canvas', 'constraints'].includes(cmd.op)
+        const beforePins = applyPins ? Constraints.capture(d) : null
         const beforeText = TypeLayout.capture(d)
         const result = perform(cmd)
         if (links) FigureLinks.sync(links, d)
+        if (applyPins) Constraints.sync(beforePins, d)
         TypeLayout.refresh(d, beforeText)
         if (result) selected = result.map((o) => o.id)
         if (cmd.as != null) {
@@ -1458,6 +1471,7 @@ function createAuthoring(engine, library) {
       rot: o.rot || 0,
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group } : {}),
+      ...(o.pins ? { pins: o.pins } : {}),
       ...(o.symbol ? { symbol: o.symbol } : {}),
       ...(o.inks ? { inks: o.inks } : {}),
       ...(o.tag ? { tag: o.tag } : {}),
@@ -1516,6 +1530,7 @@ function createAuthoring(engine, library) {
     BioBrush,
     LayerDocuments,
     Drafting,
+    Constraints,
     Routes,
   }
   return studio

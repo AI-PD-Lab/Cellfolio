@@ -261,6 +261,11 @@ function boardManager(start) {
         '<div class="spacer"></div><label class="bdInline"><input type="checkbox" id="bdFit"' +
         (picker.fit ? ' checked' : '') +
         '> Fit artwork</label></div>' +
+        (d.things.some((o) => o.pins)
+          ? '<label class="bdInline"><input type="checkbox" id="bdPins" ' +
+            (picker.honor ? 'checked' : '') +
+            '> Honor layout constraints</label>'
+          : '') +
         numberPair(
           input(
             'printWidth',
@@ -369,11 +374,22 @@ function boardManager(start) {
     icons()
   }
   function dimensions(width, height, other = {}) {
-    return changeBoard('setup', { width, height, ...other, scale: !!picker.fit, center: !!picker.fit })
+    return changeBoard('setup', {
+      width,
+      height,
+      ...other,
+      scale: !!picker.fit,
+      center: !!picker.fit,
+      constraints: !!picker.honor,
+    })
   }
   picker.onchange = (e) => {
     const f = e.target,
       key = f.dataset.field
+    if (f.id === 'bdPins') {
+      picker.honor = f.checked
+      return
+    }
     if (f.id === 'bdFit') {
       picker.fit = f.checked
       return
@@ -571,7 +587,8 @@ function boardManager(start) {
       render()
     }
   }
-  picker.fit = start === 'size'
+  picker.fit = start === 'size' && !d.things.some((o) => o.pins)
+  picker.honor = true
   if (start === 'new') apply('new')
   picker.showModal()
   render()

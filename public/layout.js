@@ -370,6 +370,7 @@ function createEngine(library) {
       requireValue(!ids.has(a.id), 'Duplicate object ID')
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
+      if (o.pins != null) a.pins = Constraints.settings(o.pins)
       if(typeof FigureLinks!=='undefined')FigureLinks.validateLayer(o,a)
       if (Number.isInteger(o.tag) && o.tag > 0 && o.tag <= 7) a.tag = o.tag
       if (typeof o.layerName === 'string' && o.layerName.trim())

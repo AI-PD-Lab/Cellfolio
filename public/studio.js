@@ -152,7 +152,11 @@ function snapshot() {
   future = []
 }
 function finish() {
-  if(linkSnapshot && linkSnapshot===past.at(-1))FigureLinks.sync(linkSnapshot,doc)
+  if(linkSnapshot && linkSnapshot===past.at(-1)){
+    FigureLinks.sync(linkSnapshot,doc)
+    if(Artboards.active(linkSnapshot)===Artboards.active(doc)&&doc.w===linkSnapshot.w&&doc.h===linkSnapshot.h)
+      Constraints.sync(linkSnapshot,doc)
+  }
   TypeLayout.refresh(doc,linkSnapshot)
   linkSnapshot=null
   paint()
@@ -182,6 +186,8 @@ function rename() {
   el.style.width = Math.max(100, doc.name.length * 8.6 + 25) + 'px'
 }
 function canvas() {
+  if(drag?.moved&&['move','resize','turn'].includes(drag.mode)&&linkSnapshot)
+    Constraints.sync(linkSnapshot,doc,{preview:new Set(sel)})
   geo.connect(doc.things)
   const { clientWidth: w, clientHeight: h } = $('#stage')
   scale =

@@ -279,6 +279,7 @@ function figureTools(el) {
     btn('pages', 'scan', 'Canvas size') +
     '<h3>Selection</h3>' +
     btn('transformSelection', 'scaling', 'Transform selection') +
+    btn('constraints','pin','Layout constraints') +
     btn('repeatCopies', 'copy-plus', 'Repeat selection') +
     btn('selectionExport', 'download', 'Export selection') +
     '<h3>Exchange</h3>' +

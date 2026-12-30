@@ -127,6 +127,7 @@ const Artboards = (() => {
       doc.board = board
       doc.artboards = pages
     } else ok(!raw.board, 'The list of artboards is missing.')
+    for (const p of records(doc)) if (p.things.some((o) => o.pins)) Constraints.batches(p)
     if (typeof Routes !== 'undefined') {
       const geo = createGeometry()
       for (const page of records(doc)) if (page.things.some((o) => o.route)) geo.connect(page.things)
@@ -204,6 +205,7 @@ const Artboards = (() => {
       const image = o.chart?.imageResult
       if (image && ids.has(image.image)) image.image = ids.get(image.image)
     }
+    if (out.some((o) => o.pins)) Constraints.remap(out, ids)
     return typeof FigureLinks === 'undefined' ? out : FigureLinks.remap(out)
   }
   function edit(d, settings, selection = [], geometry = createGeometry()) {
@@ -254,9 +256,12 @@ const Artboards = (() => {
       const objects = first.things.filter((o) => chosen.has(o.id))
       ok(objects.length && objects.length === chosen.size, 'Select layers on the active artboard first.')
       const move = action === 'moveSelection'
+      const beforeTarget = Constraints.capture(target)
+      const beforeFirst = move ? Constraints.capture(first) : null
       if (move) {
         ok(!objects.some((o) => o.locked), 'Unlock the selected layers first.')
         first.things = first.things.filter((o) => !chosen.has(o.id))
+        Constraints.sync(beforeFirst, first)
         geometry.connect(first.things)
       }
       const pasted = move ? objects : copy(objects)
@@ -274,6 +279,7 @@ const Artboards = (() => {
         }
       }
       target.things = target.things.concat(pasted)
+      Constraints.sync(beforeTarget, target)
       geometry.connect(target.things)
       selected = pasted.map((o) => o.id)
       current = target.id
@@ -282,6 +288,7 @@ const Artboards = (() => {
       target.name = name(settings.name)
     if (['new', 'duplicate', 'setup'].includes(action)) {
       const old = { x: 0, y: 0, w: target.w, h: target.h }
+      const before = Constraints.capture(target)
       if (settings.width != null) target.w = number(settings.width, 200, 5000)
       if (settings.height != null) target.h = number(settings.height, 200, 5000)
       for (const k of ['paper', 'printWidth', 'bleed'])
@@ -298,6 +305,11 @@ const Artboards = (() => {
           const things = structuredClone(target.things)
           geometry.transform(things, target.things, old, scale, 0, [target.w / 2, target.h / 2])
           target.things = things
+        }
+        if (before) {
+          if (!settings.scale && !settings.center) target.things = structuredClone(target.things)
+          Constraints.page(before, target, settings)
+          geometry.connect(target.things)
         }
         if (target.slices) {
           target.slices = target.slices.map((s) => {
