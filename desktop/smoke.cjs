@@ -8,6 +8,8 @@ module.exports = async function audit(win) {
     const artwork=await fetch('/api/assets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'save',name:'Test asset',doc})})
     const savedArt=await artwork.json()
     if(!savedArt.id || savedArt.count!==doc.things.length)throw Error('Artwork library failed '+(savedArt.error||''))
+    const groups=await requestProject('?library=1')
+    if(!Array.isArray(groups.folders))throw Error('Missing project organizer')
     const counts={}
     if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){
       const db=await LabUI.catalog('catalog')
@@ -16,7 +18,7 @@ module.exports = async function audit(win) {
       counts.image=tools.commands.length
       const table=await LabUI.request('sample',{method:'paired'})
       const stats=await LabUI.request('analyze',{method:'paired',table})
-      if(!stats.tables.length||counts.data<291)throw Error('Data Lab is incomplete')
+      if(!stats.tables.length||counts.data<292)throw Error('Data Lab is incomplete')
       const picture=await LabUI.request('image',{sources:[{sample:'rgb'}],recipe:{steps:[{op:'pixels.channel',params:{formula:'channel(1)-channel(2)'}}]}})
       if(!picture.preview||counts.image<426)throw Error('Image Lab is incomplete')
     }

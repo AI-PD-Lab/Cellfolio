@@ -39,10 +39,11 @@ const worker = [
   drawingSource(),
   'return createGraphics(fetchPack)}',
   'const staticFiles=' + JSON.stringify(staticFiles) + ';',
+  read('server/shelf.mjs').replace(/^export /gm, ''),
   read('server/assets.mjs').replace(/^export /gm, ''),
   read('server/studio.mjs').replace(/^export /gm, ''),
   read('server/api.mjs')
-    .replace(/^import .*(?:studio|assets)\.mjs'.*$/gm, '')
+    .replace(/^import .*(?:studio|assets|shelf)\.mjs'.*$/gm, '')
     .replace(/^export /gm, ''),
   read('server/worker.mjs'),
 ].join('\n')

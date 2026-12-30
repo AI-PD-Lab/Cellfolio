@@ -1,6 +1,6 @@
 // An MCP operation works on a validated private copy. Nothing is written until
 // the last calculation, layer edit and document check have all succeeded.
-export function studioService({ engine, science, artwork, save, read, list, manage, summary, objectSpec }) {
+export function studioService({ engine, science, artwork, shelf, save, read, list, manage, summary, objectSpec }) {
   const editor = engine.author
   if (!editor) return { tools: [] }
   const {
@@ -616,6 +616,16 @@ export function studioService({ engine, science, artwork, save, read, list, mana
       },
       ['id', 'format'],
     ),
+    ...(shelf ? [
+       make('list_project_folders',
+          'List saved project folders, paths, labels and the workspace revision. Counts include subfolders and items in Trash. Device-only drafts are separate.',{}),
+       make('manage_project_folder',
+          'Create, update or remove a project folder. Use parent null for top level. Removing a folder moves contained items and subfolders to its parent without deleting any project. Optionally require the revision returned by list_project_folders.',
+          {action:oneOf('create','update','remove'),id:text('Folder ID. Required for update or remove.'),name:text('Folder name.'),parent:{anyOf:[{type:'string'},{enum:[null]}]},color:text('Six-digit hex color including #.'),revision:index},['action'],'manage'),
+       make('organize_figures',
+          'Move up to 500 saved projects, mark favorites or edit private labels. Specify folder null to unfile. Omit a field to preserve it. tags replaces all labels, addTags and removeTags change only the named labels. No changes to drawing content.',
+          {ids:array(id,500),folder:{anyOf:[{type:'string'},{enum:[null]}]},favorite:bool,tags:array(text('Label'),24),addTags:array(text('Label'),24),removeTags:array(text('Label'),24),revision:index},['ids'],'manage'),
+    ]:[]),
     make(
       'manage_figure',
       'Rename, duplicate, move a saved project to Trash or restore it in the current library. Trash is reversible. Only duplicate creates a separate copy.',
@@ -1450,7 +1460,7 @@ export function studioService({ engine, science, artwork, save, read, list, mana
       science: !!science,
       installed: tools.concat(science?.tools || []).map((t) => t.name),
       storage:
-        'Changes are returned as new revisions. Only manage_figure edits the project library in place. Original image data is not returned by inspection.',
+        'Changes are returned as new revisions. manage_figure, manage_project_folder and organize_figures edit library entries in place. Original image data is not returned by inspection.',
       examples: {
         draw: {
           name: 'Cell panel',
@@ -2545,6 +2555,9 @@ export function studioService({ engine, science, artwork, save, read, list, mana
     if (name === 'print_figure') return printFigure(a)
     if (name === 'preflight_figure') return preflight(a)
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
+    if (name === 'list_project_folders') return shelf.overview()
+    if (name === 'manage_project_folder') return shelf.manage(a)
+    if (name === 'organize_figures') return shelf.organize(a)
     if (name === 'manage_figure') return manage(a.id, a)
     if (name === 'export_figure') return exportFigure(a)
     if (name === 'import_pdf') {

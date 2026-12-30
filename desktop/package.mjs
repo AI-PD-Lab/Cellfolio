@@ -17,6 +17,7 @@ try {
     'scripts/store.mjs',
     'server/api.mjs',
     'server/assets.mjs',
+    'server/shelf.mjs',
     'server/studio.mjs',
     'desktop/main.cjs',
     'desktop/assistant.cjs',

@@ -56,6 +56,7 @@ async function draftRead(key) {
   })
 }
 function closeHome() {
+  HomeLibrary.leave()
   closeFigureMenu()
   homeRun++
   watcher?.disconnect()
@@ -128,15 +129,22 @@ async function showHome() {
     btn('resume', 'arrow-right', 'Back to editor') +
     '</div></div>' +
     '<div class="homeBody"><div class="homeTitle"><h1>My workspace</h1><div class="spacer"></div>' +
+    '<button id="libNew" class="border" hidden>' +
+    ico('folder-plus') +
+    'New folder</button>' +
     btn('open', 'folder-open', 'Open file', '', 'border') +
     btn('new', 'plus', 'New figure', '', 'primary') +
     '</div>' +
     '<div class="homeControls"><div class="homeTabs"><button id="myFigures">Figures</button><button id="myTemplates">Templates</button><button id="myTrash">Trash</button></div><div class="spacer"></div><div class="field">' +
     ico('search') +
-    '<input id="findFigure" aria-label="Search figures" type="search" placeholder="Search by name"></div><select aria-label="Sort figures" id="sortFigures"><option value="recent">Most recent</option><option value="name">Name A–Z</option><option value="oldest">Oldest first</option></select>' +
+    '<input id="findFigure" aria-label="Search figures" type="search" placeholder="Search by name"></div><select aria-label="Sort figures" id="sortFigures"><option value="recent">Most recent</option><option value="opened">Last opened</option><option value="count">Most objects</option><option value="name">Name A–Z</option><option value="oldest">Oldest first</option></select>' +
+    HomeLibrary.controls() +
     btn('refreshHome', 'refresh-cw', '', 'Refresh gallery', 'border') +
     '</div>' +
-    '<div id="galleryNotice" role="status"></div><div id="cards"></div><div id="starterRow"></div></div>'
+    '<div id="galleryNotice" role="status"></div>' +
+    HomeLibrary.init() +
+    '</div>'
+  HomeLibrary.bind()
   const records =
     localStorage.cfVacant === activeDraft && !Artboards.items(doc).length && !doc.artboards
       ? []
@@ -190,21 +198,29 @@ async function showHome() {
     $('#myTrash').textContent =
       'Trash' +
       (records.some((r) => r.trashedAt) ? ' (' + records.filter((r) => r.trashedAt).length + ')' : '')
-    filter.placeholder = trash ? 'Search trash' : 'Search by name'
+    filter.placeholder = trash ? 'Search trash' : templates ? 'Search templates' : 'Search figures or tags'
     $('#myTemplates').classList.toggle('chosen', templates)
     sort.hidden = templates
-    const list = (templates ? starters : records.filter((r) => Boolean(r.trashedAt) === trash)).filter(
-      (r) => r.name.toLowerCase().includes(searchFigures.toLowerCase().trim()),
+    const list = HomeLibrary.filter(
+      templates ? starters : records.filter((r) => Boolean(r.trashedAt) === trash),
+      searchFigures,
+      templates,
+      trash,
     )
     if (!templates)
       list.sort((a, b) =>
-        sortOrder === 'name'
-          ? a.name.localeCompare(b.name)
-          : sortOrder === 'oldest'
-            ? new Date(a.trashedAt || a.created) - new Date(b.trashedAt || b.created)
-            : new Date(b.trashedAt || b.created) - new Date(a.trashedAt || a.created),
+        sortOrder === 'opened'
+          ? HomeLibrary.lastOpened(b) - HomeLibrary.lastOpened(a)
+          : sortOrder === 'count'
+            ? b.count - a.count
+            : sortOrder === 'name'
+              ? a.name.localeCompare(b.name)
+              : sortOrder === 'oldest'
+                ? new Date(a.trashedAt || a.created) - new Date(b.trashedAt || b.created)
+                : new Date(b.trashedAt || b.created) - new Date(a.trashedAt || a.created),
       )
     grid.replaceChildren()
+    HomeLibrary.paint(list, templates, trash)
     if (!list.length)
       grid.innerHTML =
         '<div class="galleryEmpty">' +
@@ -230,19 +246,28 @@ async function showHome() {
         () => getFigure(r),
         async (d) => {
           if (recent) return closeHome()
-          await replaceDoc(clone(d), local ? r.id : undefined, local ? null : r.id)
+          const key = local ? r.id : id()
+          await replaceDoc(clone(d), key, local ? null : r.id)
+          if (!local && activeDraft === key)
+            await HomeLibrary.inherit(r.id, key).catch(() =>
+              toast('The copy opened without its folder or labels.'),
+            )
         },
         recent ? 'Current' : local ? 'Draft' : r.source === 'MCP' ? 'MCP' : 'Saved',
         trash
           ? 'Trashed ' + dateLabel(r.trashedAt)
-          : (r.boardCount > 1 ? r.boardCount + ' artboards · ' : r.count + ' objects · ') +
+          : sortOrder === 'opened'
+            ? HomeLibrary.lastOpened(r)
+              ? 'Opened ' + dateLabel(HomeLibrary.lastOpened(r))
+              : 'Not opened here'
+            : (r.boardCount > 1 ? r.boardCount + ' artboards · ' : r.count + ' objects · ') +
               dateLabel(r.created),
       )
       grid.append(withActions(card, r, records))
     }
     const starter = $('#starterRow')
     starter.replaceChildren()
-    if (!templates && !trash && !searchFigures && list.length < 4) {
+    if (!templates && !trash && !searchFigures && !HomeLibrary.focused() && list.length < 4) {
       starter.innerHTML =
         '<div class="row"><h2>Start from a template</h2><div class="spacer"></div>' +
         btn('allTemplates', 'arrow-right', 'All templates') +
@@ -260,6 +285,7 @@ async function showHome() {
     render()
   }
   function switchTab(tab) {
+    HomeLibrary.reset()
     homeMode = tab
     searchFigures = filter.value = ''
     render()
@@ -291,6 +317,7 @@ async function showHome() {
   } catch {
     notice.textContent += ' Saved projects are unavailable. Refresh to retry.'
   }
+  await HomeLibrary.start(records, render, token)
   render()
 }
 Object.assign(acts, {
@@ -332,23 +359,28 @@ async function getFigure(r) {
     if (r.id !== activeDraft) throw Error('The active figure changed. Refresh and retry.')
     return doc
   }
-  if (isDraft(r)) return await draftRead(r.id)
+  if (isDraft(r)) return engine.validate(await draftRead(r.id))
   return engine.validate(
     (await requestProject('/' + encodeURIComponent(r.id) + (r.trashedAt ? '?trash=1' : ''))).doc,
   )
 }
 async function manageFigure(r, action, name) {
   if (!isDraft(r)) {
-    await requestProject('/' + encodeURIComponent(r.id), {
+    const saved = await requestProject('/' + encodeURIComponent(r.id), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action, name }),
     })
+    if (action === 'duplicate') await HomeLibrary.inherit(r.id, saved.id)
     return
   }
   const figure = await getFigure(r)
   if (!figure) throw Error('Draft unavailable. Refresh and retry.')
-  if (action === 'duplicate') return putDraft(id(), { ...figure, name }, Date.now())
+  if (action === 'duplicate') {
+    const key = id()
+    await putDraft(key, { ...figure, name }, Date.now())
+    return HomeLibrary.inherit(r.id, key)
+  }
   if (action === 'rename') {
     if (r.source === 'Current') {
       change(() => (doc.name = name))
@@ -391,7 +423,8 @@ function nextCopyName(name, records) {
     if (!names.has(proposed.toLowerCase())) return proposed
   }
 }
-let figureMenuButton = null,
+let figureMenuScroll = 0,
+  figureMenuButton = null,
   workingOnFigure = false
 function closeFigureMenu(focus = false) {
   const el = $('#figureMenu')
@@ -406,7 +439,9 @@ document.addEventListener('pointerdown', (e) => {
   if (!e.target.closest('#figureMenu,.moreFigure')) closeFigureMenu()
 })
 window.addEventListener('resize', () => closeFigureMenu())
-home.addEventListener('scroll', () => closeFigureMenu())
+home.addEventListener('scroll', () => {
+  if (figureMenuButton && Math.abs(figureMenuScroll - home.scrollTop) > 1) closeFigureMenu()
+})
 document.addEventListener('focusin', (e) => {
   if (!e.target.closest('#figureMenu,.moreFigure')) closeFigureMenu()
 })
@@ -418,6 +453,7 @@ function openFigureMenu(trigger, r, records, open) {
   menu.id = 'figureMenu'
   menu.setAttribute('role', 'menu')
   menu.setAttribute('aria-label', 'Actions for ' + r.name)
+  figureMenuScroll = home.scrollTop
   figureMenuButton = trigger
   trigger.setAttribute('aria-expanded', 'true')
   const actions = r.trashedAt
@@ -429,6 +465,7 @@ function openFigureMenu(trigger, r, records, open) {
         ['open', 'folder-open', 'Open'],
         ['history', 'history', 'Version history'],
         ['rename', 'pencil', 'Rename'],
+        ['organize', 'folder', 'Organize…'],
         ['duplicate', 'copy', 'Duplicate'],
         ['download', 'download', 'Download project'],
         ['svg', 'image', 'Export SVG'],
@@ -442,6 +479,7 @@ function openFigureMenu(trigger, r, records, open) {
     b.onclick = () => {
       closeFigureMenu(true)
       if (key === 'open') return open()
+      if (key === 'organize') return HomeLibrary.arrange([r])
       if (key === 'rename' || key === 'trash') return confirmFigure(r, key)
       runFigureAction(r, key, key === 'duplicate' ? nextCopyName(r.name, records) : undefined)
     }
@@ -593,5 +631,6 @@ function withActions(card, r, records) {
     restore.onclick = () => runFigureAction(r, 'restore')
     wrap.append(restore)
   }
+  HomeLibrary.decorate(wrap, card, r)
   return wrap
 }

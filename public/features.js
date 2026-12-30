@@ -212,11 +212,13 @@ function saveCopy() {
       (parent
         ? '<label class="version-check"><input id="saveChild" type="checkbox" checked>Link to the previous project version</label>'
         : '') +
+      (HomeLibrary.canInherit(draft) ? '<label class="version-check"><input id="saveLabels" type="checkbox">Copy this draft’s folder and labels to the saved project</label>' : '') +
       '<p class="sub">Save an editable snapshot, including placed images, in Projects. Your connected Cellfolio MCP can access saved figures. Canvas changes stay in this device until you save another copy.</p>',
     'Save copy',
     async () => {
       try {
         const copy = engine.validate({ ...doc, name: $('#copyName').value })
+        const keepLabels = $('#saveLabels')?.checked
         const child = parent && $('#saveChild')?.checked
         const saved = await requestProject(child ? '?parent=' + encodeURIComponent(parent) : '', {
           method: 'POST',
@@ -224,6 +226,10 @@ function saveCopy() {
           body: JSON.stringify(copy),
         })
         HistoryUI.link(saved.id, draft)
+        if(keepLabels) {
+          try{ await HomeLibrary.inherit(draft,saved.id) }
+          catch { toast('Saved the figure. You can organize it from Home.');return }
+        }
         toast(child ? 'Linked version saved in Projects' : 'Copy saved in Projects')
         if (panel === 'projects') panelUI()
       } catch (e) {

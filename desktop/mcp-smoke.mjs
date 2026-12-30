@@ -37,6 +37,11 @@ try {
   const ids = new Set(tools.map((t) => t.name))
   assert.equal(ids.size, tools.length)
   for (const id of [
+    'inspect_text_pins',
+    'inspect_text_wrap',
+    'inspect_pdf',
+    'import_pdf',
+    'organize_figures',
     'edit_figure',
     'run_workflow',
     'science_catalog',
@@ -51,6 +56,15 @@ try {
     assert.ok(ids.has(id), id)
   assert.equal((await call('list_figures')).figures.length, 0)
   const source = await call('create_figure', { name: 'App test', template: 'car-t' })
+  const { created } = await call('manage_project_folder', { action: 'create', name: 'Tests' })
+  await call('organize_figures', {
+    ids: [source.id],
+    folder: created.id,
+    tags: ['Checked'],
+    favorite: true,
+  })
+  const organized = await call('list_figures', { tag: 'checked', favorite: true })
+  assert.equal(organized.figures[0].folderPath[0], 'Tests')
   const copy = await call('save_asset', { id: source.id, name: 'Overview' })
   const placed = await call('place_asset', { assetId: copy.id, fit: true })
   assert.equal(placed.selection.length, source.count)

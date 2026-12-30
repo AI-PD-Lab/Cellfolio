@@ -1527,7 +1527,7 @@ $('#options').onchange = (e) => {
 document.addEventListener('keydown', (e) => {
   if (typeSession||$('dialog[open]')) return
   if (!home.hidden && e.key === 'Escape' && !dialog.open && e.target.tagName !== 'INPUT') {
-    if (closeFigureMenu(true)) return
+    if (closeFigureMenu(true)||HomeLibrary.escape()) return
     closeHome()
     return
   }

@@ -6,11 +6,56 @@ export function diskStore(folder = process.env.CELLFOLIO_DIR || path.join(root, 
     if (!/^[0-9]{13}-[a-f0-9-]{36}$/.test(id)) throw Error('Invalid project id')
     return path.join(folder, id + '.json')
   }
+  const index = path.join(folder, 'workspace.json')
+  async function readShelf() {
+    try {
+      const data = JSON.parse(await readFile(index, 'utf8'))
+      return { data, token: data.revision }
+    } catch (error) {
+      if (error.code === 'ENOENT') return { data: null, token: 0 }
+      throw error
+    }
+  }
+  async function writeShelf(data, token) {
+    await mkdir(folder, { recursive: true })
+    // Atomic replacement under a short cross-process lock. If the editor
+    // stopped during a write, allow the next save to recover a stale lock.
+    const lock = index + '.lock'
+    const temp = index + '.' + crypto.randomUUID() + '.tmp'
+    const attempt = () => writeFile(lock, temp, { flag: 'wx', mode: 0o600 })
+    try {
+      await attempt()
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      const info = await stat(lock).catch(() => null)
+      if (!info || Date.now() - info.mtimeMs < 60000) return false
+      await unlink(lock).catch(() => {})
+      await attempt()
+    }
+    try {
+      if ((await readShelf()).token !== token) return false
+      await writeFile(temp, JSON.stringify(data), { flag: 'wx', mode: 0o600 })
+      if ((await readFile(lock, 'utf8')) !== temp) return false
+      await rename(temp, index)
+      return true
+    } finally {
+      await unlink(temp).catch(() => {})
+      if ((await readFile(lock, 'utf8').catch(() => null)) === temp) await unlink(lock).catch(() => {})
+    }
+  }
   let shelf
   // Libraries may contain full microscopy stacks. Keep just the list fields
   // between requests and check changes from another MCP or desktop process.
   const catalog = new Map()
   return {
+    readShelf,
+    writeShelf,
+    async hasFigure(id) {
+      return stat(target(id)).then(
+        (s) => s.isFile(),
+        () => false,
+      )
+    },
     assets: () => (shelf ??= diskStore(path.join(folder, 'artwork'))),
     maxBytes: 128 * 1024 * 1024,
     async write(record) {

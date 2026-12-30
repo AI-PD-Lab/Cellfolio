@@ -1,0 +1,680 @@
+/* The gallery remains a page, with its own narrow navigation beside the
+   responsive cards. It never changes the editor's fitted canvas. */
+#home .homeTitle {
+  margin: 31px 0 23px;
+}
+#home .homeInner {
+  height: 64px;
+}
+#home .homeControls {
+  gap: 9px;
+}
+#home .homeControls select {
+  font-size: 13px;
+  background-color: white;
+  min-width: 0;
+}
+#home #libSource {
+  max-width: 146px;
+}
+#home #sortFigures {
+  max-width: 145px;
+}
+#home .homeControls .field {
+  max-width: 288px;
+}
+#home .homeControls .field input {
+  min-width: 146px;
+  max-width: 100%;
+}
+#home [hidden] {
+  display: none !important;
+}
+#libStyle {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#libStyle button,
+#libNav button,
+#libTop button,
+#libActions button {
+  background: transparent;
+  color: #59617c;
+  min-width: 0;
+  font-size: 13px;
+  gap: 8px;
+  line-height: 1.35;
+  min-height: 32px;
+  padding: 7px 9px;
+  border-radius: 7px;
+}
+#libStyle button {
+  padding: 7px 8px;
+}
+#libStyle button.selected,
+#libNav button.selected,
+#libNav .lib-folder-row.selected,
+#libTop .lib-label-active {
+  background: #ebe7fc;
+  color: #543bc0;
+  font-weight: 600;
+}
+#libStyle button:hover,
+#libNav button:hover,
+#libActions button:hover,
+#libTop button:hover {
+  background: #edeaf9;
+  color: #543bc0;
+}
+#libStyle button .lucide,
+#libNav button .lucide,
+#libTop button .lucide,
+#libActions button .lucide {
+  height: 17px;
+  width: 17px;
+  flex-shrink: 0;
+}
+#libArea {
+  display: grid;
+  grid-template-columns: clamp(182px, 17vw, 235px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(18px, 2vw, 32px);
+}
+#libArea.no-nav {
+  display: block;
+}
+#libArea.no-nav #libNav {
+  display: none;
+}
+#libNav {
+  position: sticky;
+  top: 0;
+  padding: 19px 14px 24px 0;
+  border-right: 1px solid #e1e3ec;
+  min-height: calc(100dvh - 253px);
+  max-height: 100dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+#libNav .lib-link {
+  width: 100%;
+  margin-bottom: 3px;
+  justify-content: flex-start;
+  padding: 10px;
+  gap: 10px;
+  font-size: 14px;
+  text-align: left;
+  font-weight: 520;
+}
+#libNav .lib-link span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#libNav .lib-link small {
+  margin-left: auto;
+  color: inherit;
+  opacity: 0.85;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#libNav .lib-link.selected {
+  font-weight: 620;
+}
+#libNav .lib-nav-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 19px 0 6px;
+  padding: 13px 0 0 10px;
+  border-top: 1px solid #e1e3ec;
+  color: #353b54;
+  font-size: 13px;
+}
+#libNav .lib-nav-title strong {
+  font-weight: 635;
+}
+#libNav p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6b7284;
+  margin: 0;
+  padding: 4px 11px;
+}
+#libNav .lib-folder-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-left: calc(10px * var(--level));
+  border-radius: 8px;
+}
+#libNav .lib-folder-row .lib-link {
+  margin: 0;
+  flex: 1;
+}
+#libNav .lib-folder-row .lib-link .lucide {
+  color: var(--folder);
+  fill: var(--folder);
+  stroke-width: 1;
+}
+#libNav .lib-folder-row button:last-child {
+  padding: 6px;
+  min-height: 29px;
+  opacity: 0.6;
+}
+#libNav .lib-tags,
+.lib-tag-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 5px 0 8px;
+}
+#libNav .lib-tags button,
+dialog .lib-tag-choices button {
+  min-height: 25px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #e9ecf4;
+  color: #545c78;
+  font-size: 12px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  display: block;
+}
+#libNav .lib-tags button.selected,
+#libNav .lib-tags button:hover,
+dialog .lib-tag-choices button:hover {
+  background: #e8e1fe;
+  color: #5736c7;
+}
+#libNav .lib-link.lib-hover,
+#libNav .lib-folder-row.lib-hover,
+#libTop [data-drop].lib-hover {
+  box-shadow: inset 0 0 0 2px #805ee4;
+  background: #eae5ff;
+}
+#libTop,
+#libActions,
+.lib-crumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#libTop {
+  margin: 16px 0 13px;
+  min-height: 38px;
+  flex-wrap: wrap;
+}
+#libTop .lib-crumb {
+  gap: 2px;
+  max-width: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+  font-size: 15px;
+}
+#libTop .lib-crumb button {
+  font-size: 15px;
+  color: #656c86;
+  font-weight: 530;
+  max-width: 250px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: none;
+  display: block;
+  padding: 5px 7px;
+}
+#libTop .lib-crumb button:first-of-type + button {
+  padding-left: 0;
+}
+#libTop .lib-crumb button:last-child {
+  font-weight: 650;
+  color: #30364e;
+}
+#libTop .lib-crumb .lucide {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: #777e98;
+}
+#libTop .lib-crumb .lib-label-active {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  margin-left: 4px;
+  color: #5843c9;
+}
+#libTop .lib-total {
+  font-size: 12px;
+  color: #717990;
+  font-weight: 450;
+}
+#libTop .lib-crumb .lib-nav-toggle {
+  display: none;
+}
+#libActions {
+  padding: 8px 10px 8px 15px;
+  border-radius: 10px;
+  border: 1px solid #cec4f4;
+  background: #f2effe;
+  color: #543bc0;
+  margin: 6px 0 14px;
+  position: sticky;
+  top: 10px;
+  z-index: 4;
+  flex-wrap: wrap;
+}
+#libActions strong {
+  font-size: 13px;
+  font-weight: 620;
+}
+#libActions button {
+  color: #523bb4;
+}
+#libActions [data-lib='trash'] {
+  color: #b64254;
+}
+#home #libContent #cards {
+  margin-top: 0;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(252px, 100%), 1fr));
+}
+#libContent {
+  min-width: 0;
+}
+#home #libArea.no-nav #libContent #cards {
+  margin-top: 18px;
+}
+#home #libArea .starters {
+  grid-template-columns: repeat(auto-fit, minmax(min(211px, 100%), 1fr));
+  gap: 16px;
+}
+#libContent #starterRow {
+  margin-top: 34px;
+}
+#libContent .thumb {
+  aspect-ratio: 1.69;
+  padding: 14px;
+}
+#libContent .cardLabel {
+  padding-top: 14px;
+  padding-bottom: 15px;
+}
+#libContent .cardLabel .lib-meta {
+  color: #6247b8;
+  font-size: 11.5px;
+  margin-top: 5px;
+}
+#libContent .figureTile .figureCard {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 0;
+}
+#libContent .figureTile .moreFigure {
+  bottom: 15px;
+}
+#libContent .figureTile.lib-labeled .moreFigure {
+  bottom: 25px;
+}
+#libContent .figureTile .lib-check,
+#libContent .figureTile .lib-star {
+  position: absolute;
+  background: white;
+  width: 30px;
+  height: 30px;
+  min-height: 0;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid #dfe0ea;
+  color: #69728a;
+  opacity: 0;
+}
+#libContent .figureTile .lib-check {
+  left: 10px;
+  top: 10px;
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
+  color: transparent;
+  border-color: #c1c5d4;
+}
+#libContent .figureTile .lib-star {
+  top: 9px;
+  right: 9px;
+}
+#libContent .figureTile .lib-star .lucide {
+  width: 16px;
+  height: 16px;
+}
+#libContent .figureTile:is(:hover, :focus-within) :is(.lib-check, .lib-star),
+#libArea.selecting #libContent .figureTile .lib-check,
+#libContent .figureTile .lib-star.lib-starred {
+  opacity: 1;
+}
+#libContent .figureTile:has(.lib-star) .badge {
+  right: auto;
+  left: 11px;
+  top: 10px;
+}
+#libContent .figureTile:is(:hover, :focus-within):has(.lib-star) .badge,
+#libArea.selecting #libContent .figureTile:has(.lib-star) .badge {
+  left: 40px;
+}
+#libContent .figureTile .lib-star:hover,
+#libContent .figureTile .lib-star.lib-starred,
+.lib-starred svg.lucide {
+  color: #b76f06;
+}
+.lib-starred svg.lucide {
+  fill: #ffc242;
+  stroke: #b76f06;
+}
+#libContent .figureTile.lib-checked .lib-check {
+  color: white;
+  background: #6643d7;
+  border-color: #6643d7;
+  opacity: 1;
+}
+#libContent .figureTile.lib-checked .figureCard {
+  border-color: #7353dd;
+  box-shadow: 0 0 0 2px #7353dd;
+}
+#home #libContent #cards.lib-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+#libContent .lib-list .figureTile .figureCard {
+  display: grid;
+  grid-template-columns: 85px minmax(90px, 1fr) 70px;
+  gap: 14px;
+  padding: 8px 91px 8px 10px;
+  align-items: center;
+  min-height: 78px;
+  border-radius: 10px;
+}
+#libContent .lib-list .figureTile .figureCard:has(+ .moreFigure ~ .restoreFigure) {
+  padding-right: 154px;
+}
+#libContent .lib-list .figureTile .cardLabel {
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  column-gap: 12px;
+  align-items: center;
+}
+#libContent .lib-list .figureTile .cardLabel strong {
+  grid-row: 1;
+  font-size: 14px;
+  display: block;
+}
+#libContent .lib-list .figureTile .cardLabel span:not(.lib-meta) {
+  grid-row: 1;
+  grid-column: 2;
+  margin: 0;
+}
+#libContent .lib-list .figureTile .cardLabel .lib-meta {
+  grid-row: 2;
+  grid-column: 1/-1;
+}
+#libContent .lib-list .figureTile .thumb {
+  width: 85px;
+  height: 56px;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+#libContent .lib-list .figureTile .badge {
+  position: static;
+  justify-self: end;
+}
+#libContent .lib-list .figureTile :is(.moreFigure, .lib-star, .restoreFigure) {
+  bottom: auto;
+  top: 50%;
+  transform: translateY(-50%);
+}
+#libContent .lib-list .figureTile .lib-star {
+  right: 50px;
+  border: 0;
+  opacity: 1;
+}
+#libContent .lib-list .figureTile.lib-labeled .moreFigure {
+  bottom: auto;
+}
+#libContent .lib-list .figureTile .lib-check {
+  top: 6px;
+  left: 6px;
+}
+#dialog .lib-note {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #5a6079;
+  margin: 6px 0 16px;
+  overflow-wrap: anywhere;
+}
+#dialog .lib-error {
+  color: #a5364e;
+  font-size: 13px;
+  line-height: 1.42;
+}
+#dialog .lib-tag-choices {
+  padding-left: 0;
+  gap: 5px;
+}
+#dialog .lib-star-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-direction: row;
+}
+#dialog .lib-star-check input {
+  width: 17px;
+  height: 17px;
+}
+#dialog #libColors {
+  border: none;
+  margin: 17px 0;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+#libColors legend {
+  font-size: 13px;
+  font-weight: 550;
+  margin-bottom: 9px;
+}
+#dialog #libColors label {
+  cursor: pointer;
+  position: relative;
+  margin: 0;
+}
+#dialog #libColors input {
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  position: absolute;
+  inset: 0;
+}
+#dialog #libColors span {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid white;
+}
+#dialog #libColors input:checked + span,
+#dialog #libColors input:focus-visible + span {
+  outline: 2px solid #3c336b;
+}
+#dialog .lib-footer {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+#dialog .lib-footer button {
+  font-size: 13px;
+  padding: 8px;
+  border: 1px solid var(--line);
+}
+#dialog .lib-footer button:last-child {
+  color: #b23547;
+}
+@media (min-width: 1350px) {
+  #home #libArea:not(.no-nav) #libContent #cards:not(.lib-list) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1570px) {
+  #home #libArea:not(.no-nav) #libContent #cards:not(.lib-list) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1180px) {
+  #home .homeControls .field {
+    max-width: 230px;
+  }
+  #home #sortFigures,
+  #home #libSource {
+    width: 124px;
+  }
+  #home .homeControls {
+    gap: 6px;
+  }
+  #home .homeTabs button {
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 990px) {
+  #libArea {
+    grid-template-columns: 175px minmax(0, 1fr);
+    gap: 13px;
+  }
+  #home .homeControls .field {
+    max-width: none;
+    flex: 1;
+  }
+  #home .homeControls .field input {
+    min-width: 40px;
+    width: 100%;
+  }
+  #home .homeControls .field {
+    order: 6;
+    flex-basis: 100%;
+  }
+  #libContent .lib-list .figureTile .cardLabel {
+    display: block;
+  }
+  #libContent .lib-list .figureTile .cardLabel span:not(.lib-meta) {
+    margin-top: 4px;
+  }
+  #libContent .lib-list .figureTile .figureCard {
+    grid-template-columns: 80px minmax(80px, 1fr) auto;
+    gap: 9px;
+  }
+}
+@media (max-width: 800px) {
+  #libArea {
+    display: block;
+  }
+  #libNav {
+    display: none;
+    position: static;
+    margin: 10px 0;
+    padding: 5px;
+    max-height: 35dvh;
+    min-height: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: white;
+  }
+  #libArea.show-nav #libNav {
+    display: block;
+  }
+  #libTop .lib-crumb .lib-nav-toggle {
+    display: flex;
+  }
+  #libTop {
+    gap: 4px;
+  }
+  #libTop .lib-crumb {
+    flex-basis: 100%;
+  }
+  #libTop .lib-crumb button:first-of-type + button {
+    padding-left: 6px;
+  }
+  #libContent .figureTile .lib-star {
+    opacity: 1;
+  }
+}
+@media (max-width: 680px) {
+  #home #sortFigures,
+  #home #libSource {
+    flex: 1;
+    padding-right: 25px;
+    max-width: none;
+    width: 90px;
+  }
+  #home .homeTitle {
+    margin: 16px 0;
+  }
+  #home .homeTitle button {
+    padding-inline: 9px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  #home .homeInner .brand {
+    font-size: 16px;
+  }
+  #libContent .lib-list .figureTile .figureCard,
+  #libContent .lib-list .figureTile .figureCard:has(+ .moreFigure ~ .restoreFigure) {
+    padding: 6px 71px 6px 8px;
+    grid-template-columns: 57px minmax(0, 1fr);
+    gap: 8px;
+  }
+  #libContent .lib-list .figureTile .thumb {
+    width: 55px;
+    height: 40px;
+  }
+  #libContent .lib-list .figureTile .badge,
+  #libContent .lib-list .figureTile .restoreFigure {
+    display: none;
+  }
+  #libContent .lib-list .figureTile .lib-star {
+    right: 42px;
+  }
+  #libContent .lib-list .figureTile .moreFigure {
+    right: 6px;
+  }
+  #home #libSource {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  #home .homeTitle button {
+    font-size: 12px;
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  #home .homeTitle {
+    gap: 6px;
+  }
+  #home .homeTitle button .lucide {
+    height: 15px;
+    width: 15px;
+  }
+  #libTop .lib-total {
+    display: none;
+  }
+}

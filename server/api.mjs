@@ -1,3 +1,4 @@
+import { shelfService } from './shelf.mjs'
 import { createAssetService } from './assets.mjs'
 import { studioService } from './studio.mjs'
 // The same service is used by the Site Worker, local HTTP and local MCP.
@@ -255,8 +256,16 @@ const baseTools = [
   ),
   tool(
     'list_figures',
-    'List the signed-in user’s saved project snapshots, newest first. Does not read the open browser canvas.',
-    schema({ cursor: str('Continuation token from previous list', 2048), trash: { type: 'boolean' } }),
+    'List saved project snapshots, newest first. Search names, labels and folder paths. Use list_project_folders for folder IDs. Filter by folder (null for unfiled), favorite or an exact tag. Does not read local drafts.',
+    schema({
+      cursor: str('Continuation token from previous list', 2048),
+      trash: { type: 'boolean' },
+      search: str('Search words', 300),
+      folder: { anyOf: [{ type: 'string' }, { enum: [null] }] },
+      recursive: { type: 'boolean' },
+      favorite: { type: 'boolean' },
+      tag: str('Project label', 36),
+    }),
   ),
   tool(
     'get_figure',
@@ -302,7 +311,8 @@ export function service(engine, store, origin, science = null) {
     url: origin + '/#figure=' + record.id,
   })
   const artwork = createAssetService(engine, store?.assets?.(), limit)
-  const studio = studioService({ engine, science, artwork, save, read, list, manage, summary, objectSpec })
+  const shelf = shelfService(engine.author, store, keyPattern)
+  const studio = studioService({ engine, science, artwork, shelf, save, read, list, manage, summary, objectSpec })
   const tools = baseTools.concat(studio.tools, science?.tools || [])
   async function save(doc, source, parent) {
     doc = engine.validate(doc)
@@ -329,12 +339,16 @@ export function service(engine, store, origin, science = null) {
       return { ...record, doc:engine.validate(record.doc) }
     return record
   }
-  async function list(cursor, trash = false) {
+  async function list(cursor, trash = false, filters = {}) {
+    const S = engine.author?.ProjectShelf
+    const state = shelf ? await shelf.view() : S?.empty()
+    const matches = state ? S.matcher(state,filters) : ()=>true
     // A page can contain only discarded items. Continue until a match or the end.
     let page
     do {
       page = await store.list(cursor)
-      page.figures = page.figures.filter((r) => Boolean(r.trashedAt) === trash)
+      page.figures = page.figures.filter((r) => Boolean(r.trashedAt) === trash && matches(r))
+      if (state) page.figures = S.annotate(state,page.figures)
       cursor = page.cursor
     } while (!page.figures.length && cursor)
     return page
@@ -380,7 +394,7 @@ export function service(engine, store, origin, science = null) {
       return { icons: engine.search(args.query, args.limit) }
     }
     if (name === 'list_templates') return { templates: engine.templates }
-    if (name === 'list_figures') return list(args.cursor, args.trash === true)
+    if (name === 'list_figures') return list(args.cursor, args.trash === true, args)
     if (name === 'get_figure') {
       const r = await read(args.id)
       return {
@@ -513,7 +527,7 @@ export function service(engine, store, origin, science = null) {
       return { ...base, result: { isError: true, content: [{ type: 'text', text: e.message }] } }
     }
   }
-  return { save, read, list, manage, execute, rpc, artwork }
+  return { save, read, list, manage, execute, rpc, artwork, shelf }
 }
 export function bucketStore(bucket, user, shelf = false) {
   const prefix = (shelf ? 'artwork/' : 'figures/') + encodeURIComponent(user) + '/'
@@ -522,6 +536,18 @@ export function bucketStore(bucket, user, shelf = false) {
     await bucket.put(prefix + r.id, JSON.stringify(r), { customMetadata: { summary } })
   }
   return {
+    async readShelf(){
+      const obj=await bucket.get('workspace/'+encodeURIComponent(user)+'/index.json')
+      return obj?{data:await obj.json(),token:obj.etag}:{data:null,token:null}
+    },
+    async writeShelf(data,token){
+      const onlyIf=token?{etagMatches:token}:new Headers({'If-None-Match':'*'})
+      return (await bucket.put('workspace/'+encodeURIComponent(user)+'/index.json',JSON.stringify(data),{onlyIf}))!==null
+    },
+    async hasFigure(id){
+      if(!keyPattern.test(id))return false
+      return !!(await (bucket.head?bucket.head(prefix+id):bucket.get(prefix+id)))
+    },
     assets: () => bucketStore(bucket, user, true),
     write: put,
     update: put,
@@ -582,6 +608,13 @@ export async function handle(request, engine, store, base, science = null) {
       ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
       ensure(Number(request.headers.get('content-length')) <= (store?.maxBytes || maxBytes), 'Artwork file too large')
       return json(await api.artwork.run(await request.json()))
+    }
+    if (p === '/api/figures' && url.searchParams.get('library') === '1') {
+      ensure(api.shelf, 'Workspace organization is unavailable.')
+      if (request.method === 'GET') return json(await api.shelf.view())
+      ensure(post && request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
+      ensure(Number(request.headers.get('content-length')) <= 1024 * 1024, 'Workspace request too large')
+      return json(await api.shelf.apply(await request.json()))
     }
     if (p === '/api/figures' && post) {
       ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
