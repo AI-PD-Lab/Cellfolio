@@ -1159,7 +1159,7 @@ stage.ondrop = (e) => {
   let k = e.dataTransfer.getData('text/cellfolio')
   if (byId[k]) addIcon(k, ...pos(e))
   else if (e.dataTransfer.files.length===1 && ChemicalFiles.fileType(e.dataTransfer.files[0].name)) ChemicalUI.file(e.dataTransfer.files[0])
-  else if (e.dataTransfer.files.length===1 && /\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(e.dataTransfer.files[0].name)) ProteinUI.file(e.dataTransfer.files[0])
+  else if (e.dataTransfer.files.length===1 && (SessionUI.supports(e.dataTransfer.files[0]) || /\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(e.dataTransfer.files[0].name))) ProteinUI.file(e.dataTransfer.files[0])
   else if (WorkbookUI.dataFile(e.dataTransfer.files[0])) openDataLab({file:e.dataTransfer.files[0],view:'data'})
   else if (e.dataTransfer.files.length === 1 && /\.svg$/i.test(e.dataTransfer.files[0].name)) importSVGFile(e.dataTransfer.files[0])
   else if (e.dataTransfer.files.length) upload(e.dataTransfer.files)
@@ -1284,7 +1284,7 @@ $('#open').onchange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
     if (ChemicalFiles.fileType(file.name)) return ChemicalUI.file(file)
-    if (/\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(file.name)) return ProteinUI.file(file)
+    if (SessionUI.supports(file) || /\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(file.name)) return ProteinUI.file(file)
     if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})
     if (/\.pdf$/i.test(file.name)) return await importPdfFile(file)
     if (/\.pptx$/i.test(file.name)) return await importSlideFile(file)

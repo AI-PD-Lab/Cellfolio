@@ -87,7 +87,7 @@ Keep the original file and check the returned figure visually.
 | PSD and OpenRaster | Exchange independently positioned pixel layers. Masks may be applied to pixels, and unsupported text, adjustments or groups may be rendered. Layers can reveal material obscured by other layers. |
 | Affinity | [Open Affinity files or save a layered .af drawing](illustration.md#affinity-projects) locally. Check pages and layer counts before saving. |
 | Chemical drawings | Open [Chemical structure](illustration.md#draw-a-chemical-structure) to sketch atoms and bonds or read SMILES, MOL, SDF, CDX or CDXML files. |
-| Protein drawings | Open [Protein structure](illustration.md#turn-a-structure-into-a-protein-icon) for a local PDB or mmCIF file. The desktop edition also offers optional [open-session transfers](../desktop/README.md#local-app-imports). |
+| Protein drawings | Open [Protein structure](illustration.md#turn-a-structure-into-a-protein-icon) for a local PDB or mmCIF file or [open a saved PyMOL or ChimeraX session](illustration.md#open-a-saved-molecular-session). The desktop edition also offers optional [open-session transfers](../desktop/README.md#local-app-imports). |
 | Image and print output | Use ordinary PNG for on-screen viewing. Set print width and resolution for publication raster output. Scientific exports and print copies have different bit depths, metadata and channel behavior. Inspect the exported file. |
 
 **Optional exchange.** In the desktop app, use **Export** in Image Lab or **Export data** in Data & graphs, then **Share with another app**. This command checks for installed apps and lets you send or retrieve a separate working copy. Opening local files, editing them and exporting from either window work entirely in Cellfolio.

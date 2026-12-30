@@ -109,10 +109,10 @@ const ProteinUI = (() => {
       }
     }
   }
-  function open({ data, name, pdbCode, layer }) {
+  function open({ data, name, pdbCode, layer, session, keepColors = false }) {
     if (layer && ((!layer.trace?.drawing && !P.fromIcon(layer)) || layer.locked))
       throw Error('Choose an unlocked protein with an editable 3D view.')
-    const load = (model) => (data == null ? P.bundled(pdbCode, model) : P.parse(data, model))
+    const load = (model) => session || (data == null ? P.bundled(pdbCode, model) : P.parse(data, model))
     let parsed = layer?.trace?.drawing ? null : load()
     const original = layer?.trace
     function starting() {
@@ -135,6 +135,7 @@ const ProteinUI = (() => {
       view.mode = drawing.chains.length === 1 ? 'secondary' : 'chain'
       view.light = 0.63
     }
+    if (session && !original) view = P.style(P.sessionStyle(session, drawing, keepColors), drawing)
     const originalView = clone(view)
     if (dialog.open) dialog.close()
     const q = (k) => $('#pr-' + k)
@@ -955,13 +956,14 @@ const ProteinUI = (() => {
     }
   }
   async function file(file) {
+    if (SessionUI.supports(file)) return SessionUI.open(file)
     try {
       open({ data: await readFile(file), name: file.name.replace(/(?:\.[^.]+)?\.gz$|\.[^.]+$/i, '') })
     } catch (e) {
       toast(e.message)
     }
   }
-  return { open, file, readFile }
+  return { open, file, readFile, svg }
 })()
 function proteinPreview(data, name, pdbCode) {
   ProteinUI.open({ data, name, pdbCode })

@@ -188,7 +188,7 @@ const GuideBook = (() => {
       ],
       [
         'Illustrate a protein',
-        'Search the included protein drawings by name or PDB code, or open a PDB or mmCIF file. Choose Cartoon or Ribbon, drag to rotate, then use Ranges to highlight part of a chain.',
+        'Search the included drawings by PDB code, open a coordinate file or choose an object from a saved PyMOL or ChimeraX session. Drag to rotate and use Ranges to highlight part of a chain.',
         'proteinIcon',
       ],
       [

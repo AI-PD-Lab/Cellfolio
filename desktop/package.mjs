@@ -2,6 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { packager } from '@electron/packager'
+import { pyFixture } from '../tests/session-fixtures.mjs'
 import os from 'node:os'
 import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -13,6 +14,7 @@ try {
     'public',
     'scripts/common.mjs',
     'scripts/chemical.mjs',
+    'scripts/session.mjs',
     'scripts/affinity/index.mjs',
     'scripts/affinity/encode.mjs',
     'scripts/affinity/drawing.mjs',
@@ -41,6 +43,7 @@ try {
   ]) {
     await fs.cp(path.join(root, entry), path.join(dir, entry), { recursive: true })
   }
+  await fs.writeFile(path.join(dir, 'desktop/smoke.pze'), pyFixture({ gzip: true }))
   await fs.writeFile(
     path.join(dir, 'package.json'),
     JSON.stringify({

@@ -277,7 +277,7 @@ const ToolIndex = (() => {
       ['reuseImage', 'Restyle selected image', 'vectorize recolor shade', 'parts', 'image'],
       ['chemistry', 'Chemical structure', 'molecule elements bonds atoms editor ChemDraw CDX CDXML MOL SDF SMILES sketch chemistry', 'draw_chemical'],
       ['editChemical', 'Edit chemical structure', 'edit molecule atom bond hydrogen selection SMILES', 'inspect_chemical'],
-      ['proteinIcon', 'Protein structure to icon', 'PDB mmCIF import accession PyMOL ChimeraX protein', 'protein_guide'],
+      ['proteinIcon', 'Protein structure to icon', 'PDB mmCIF import accession PyMOL ChimeraX protein session file PSE PZE CXS saved drawing', 'protein_guide'],
       ['editProtein', 'Edit 3D protein view', 'turn color shade chain icon rotate', 'inspect_protein'],
       ['modelGallery', 'Model gallery', 'AI neural net machine learning diagram architecture', 'template'],
       ['network', 'Neural network', 'layers nodes machine learning deep learning MLP', 'network'],

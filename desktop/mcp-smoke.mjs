@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import path from 'node:path'
 import { readFileSync } from 'node:fs'
+import { asFile, cxFixture, pyFixture } from '../tests/session-fixtures.mjs'
 const executable = process.argv[2]
 assert.ok(executable, 'Pass the packaged Cellfolio executable.')
 const proc = spawn(path.resolve(executable), ['--smoke-test', '--mcp'], {
@@ -92,6 +93,13 @@ try {
   })
   assert.equal(protein.count, 1)
   assert.equal(protein.structureSource, 'library')
+  const savedDrawing = await call('inspect_protein', { file: asFile('test.pse', pyFixture()) })
+  assert.equal(savedDrawing.items[1].kind, 'selection')
+  const importedDrawing = await call('import_protein', {
+    file: asFile('test.cxs', cxFixture({ lz4: true })),
+    dryRun: true,
+  })
+  assert.equal(importedDrawing.structureSource, 'session')
   const structure = await call('inspect_chemical', { type: 'smiles', text: 'CC(=O)O' })
   assert.equal(structure.properties.formula, 'C2H4O2')
   assert.equal((await call('list_figures')).figures.length, 0)

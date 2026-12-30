@@ -115,6 +115,10 @@ For a cartoon with one highlighted helix, pass these arguments to `import_protei
 
 For a PDB icon already on the page, use the `protein` editor command with `action` set to `update`. The updated layer retains its ID and placement. If individual path edits would be replaced, review the result with `dryRun` and set `resetParts` only when you intend to reset them.
 
+## Open a saved protein session
+
+Use `inspect_protein` with `file` containing the session filename in `name` and its base64 data in `bytes`. Check the returned `items`, the chosen `item` and the available `states`. Pass the same file to `import_protein` and set `item` to an object's one-based index. Use `model` for the state number, `keepView` for the saved camera angle and `keepColors` to reuse supported chain colors. For an editable preview, use `dryRun` and `preview`. Both file operations run locally. A session input cannot be combined with a PDB accession or an archive lookup. See the [supported formats](session-files.md).
+
 ## Verify the connection
 
 Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 69 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.

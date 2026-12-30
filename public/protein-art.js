@@ -388,6 +388,25 @@ const ProteinArt = (() => {
       count: total,
     }
   }
+  function sessionStyle(parsed, drawing, keepColors = false) {
+    const ink = drawing.chains.some((c) => c.secondary)
+    const v = {
+      style: ink ? 'cartoon' : 'ribbon',
+      mode: drawing.chains.length === 1 ? (ink ? 'secondary' : 'length') : 'chain',
+      light: 0.63,
+    }
+    if (keepColors) {
+      const included = new Set(drawing.chains.map((c) => c.key))
+      const colors = parsed.chains
+        .filter((c) => c.color && included.has(c.key))
+        .map(({ key, color }) => ({ key, color }))
+      if (colors.length) {
+        v.mode = 'chain'
+        v.chains = colors
+      }
+    }
+    return v
+  }
   function compactCode(code) {
     return typeof code === 'string' ? code.toUpperCase().replace(/^PDB_0000(?=[0-9][A-Z0-9]{3}$)/, '') : ''
   }
@@ -946,6 +965,7 @@ const ProteinArt = (() => {
   }
   return {
     parse,
+    sessionStyle,
     inLibrary,
     fromIcon,
     bundled,

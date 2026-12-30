@@ -241,6 +241,18 @@ Open **Icons → My icons → Protein structure** and search the [169 included d
 
 <p align="center"><img src="images/protein.png" width="960" alt="A cartoon of ubiquitin in Cellfolio with a helix highlighted in red and controls for marking a range"></p>
 
+### Open a saved molecular session
+
+Drop a saved PyMOL or ChimeraX session onto your figure, choose **File → Open** or use **Icons → My icons → Protein structure → Open file**. The file opens in Cellfolio even if the viewer is closed or uninstalled.
+
+<p align="center"><img src="images/saved-session.png" width="960" alt="A saved PyMOL drawing in Cellfolio with a two-state protein, a hidden object and a named selection"></p>
+
+1. Choose an object or a saved PyMOL selection. **All visible objects** preserves the relative placement of displayed structures. If a drawing has several states, choose one.
+2. **Use saved camera angle** starts the icon at the orientation of the saved view. Turn it off to use the model axes. **Use saved chain colors** is available for uniform ChimeraX ribbon colors and custom PyMOL colors stored in the file.
+3. Choose **Style drawing**. Edit the angle, chains, ranges and palette as for any other protein. Saving the icon keeps a simplified drawing of the included chains. Closing the session picker discards the original records.
+
+The reader accepts PyMOL `.pse`, `.pze`, `.psw` and `.pzw` sessions and version 3 ChimeraX `.cxs` files. Files can be up to 32 MB, or 96 MB after expansion. Use a PDB or mmCIF file if the session contains unsupported records. Only connected Cα traces and available secondary structure marks are drawn. Camera zoom, viewer-specific materials, ligands, maps, surfaces and movie timelines do not transfer. [Reader details](session-files.md) explain format compatibility.
+
 ### Import an open ChemDraw or PyMOL view
 
 To copy an existing session, expand **Icons → My icons → Import an open session** in the desktop app. These optional commands use the [local app connectors](../desktop/README.md#local-app-imports).

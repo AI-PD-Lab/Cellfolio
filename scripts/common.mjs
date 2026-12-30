@@ -3,6 +3,7 @@ import localAI from '../desktop/assistant/runtime.cjs'
 import { analyzeChemical } from './chemical.mjs'
 import { writeAffinity } from './affinity/write.mjs'
 import { readAffinity } from './affinity/index.mjs'
+import { readSession } from './session.mjs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -153,6 +154,7 @@ export const engine = createEngine(library)
 engine.author = createAuthoring(engine, library)
 engine.localAI = localAI
 engine.readAffinity = readAffinity
+engine.readSession = readSession
 engine.chemistry = async (input, signal) => {
   const codec = engine.author.ChemicalFiles
   const Parser = input?.type === 'cdxml' ? rendererRequire('@xmldom/xmldom').DOMParser : null

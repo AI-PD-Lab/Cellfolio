@@ -1,5 +1,6 @@
 // Run only with --smoke-test. The caller creates a fresh, isolated data directory.
 module.exports = async function audit(win) {
+  const sessionFixture = require('node:fs').readFileSync(require('node:path').join(__dirname, 'smoke.pze')).toString('base64')
   const summary = await win.webContents.executeJavaScript(`(async()=>{
     await loadDoc(doc)
     const resp=await requestProject('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)})
@@ -218,6 +219,13 @@ module.exports = async function audit(win) {
     document.querySelector('[data-ch="apply"]').click()
     await waitDrawing(()=>!dialog.open&&one()?.chemical?.atoms?.length===4)
     if(engine.validate(doc).things.at(-1)?.chemical?.bonds?.length!==3)throw Error('Lost chemical graph')
+    const fixture=new File([Uint8Array.from(atob(${JSON.stringify(sessionFixture)}),ch=>ch.charCodeAt(0))],'Session.pze')
+    SessionUI.open(fixture)
+    await waitDrawing(()=>document.querySelector('#ssPreview svg')||document.querySelector('#ssMessage.ss-error'))
+    if(!document.querySelector('#ssPreview svg')||document.querySelectorAll('[data-ss]').length!==2)throw Error('Saved session worker failed '+document.querySelector('#ssMessage')?.textContent)
+    document.querySelector('#ssStyle').click()
+    await waitDrawing(()=>document.querySelector('#prScene svg'))
+    dialog.close()
     return {counts,layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })().catch(error=>({error:String(error?.message||error),location:String(error?.stack||'').slice(0,600)}))`)
   if(summary?.error)throw Error(summary.error+' '+summary.location)

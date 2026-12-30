@@ -67,6 +67,19 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   if(science&&engine.graphics?.png)available.push('psd','ora')
   if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
+  const sessionFields = engine.readSession
+    ? {
+        file: record(
+          {
+            name: text('Saved PyMOL PSE/PZE or ChimeraX CXS filename.'),
+            bytes: text('Local file as base64, up to 32 MB.'),
+          },
+          ['name', 'bytes'],
+        ),
+        item: simple('integer', 'One-based session item index returned by inspect_protein.'),
+        keepView: simple('boolean', 'Use the saved camera orientation when present. Defaults to true.'),
+      }
+    : {}
   const assetId = text('Library ID from list_assets.')
   const assetFields = {
     name: text('Artwork name.'),
@@ -252,8 +265,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'inspect_protein',
-      'Read a protein illustration’s view and visible chain settings, or preview a supplied PDB or mmCIF text file. Returns counts and chain names, without coordinates.',
+      'Inspect a protein layer, an included drawing or PDB or mmCIF text.' +
+        (engine.readSession ? ' Supply a local PyMOL or ChimeraX file for a list of objects, selections and states.' : '') +
+        ' Returns counts and chain names without coordinates.',
       {
+        ...sessionFields,
         id,
         board,
         object: layerId,
@@ -264,9 +280,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'import_protein',
-      'Place a bundled 3D drawing or retrieve a public entry by accession. Auto uses the included version first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect available chains first with inspectOnly. Save an editable view or a fixed projection as a new revision.',
+      'Place a bundled drawing or retrieve a public entry by accession.' +
+        (engine.readSession ? ' Or open a saved PyMOL or ChimeraX file offline and choose an item and model.' : '') +
+        ' Auto tries the library first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect chains with inspectOnly. Save an editable view or fixed projection as a new revision.',
       {
         ...base,
+        ...sessionFields,
+        ...(engine.readSession ? { keepColors: simple('boolean','Reuse uniform chain colors from the session when available.') } : {}),
         code: text('Public PDB accession or extended ID'),
         source: oneOf('auto','library','archive'),
         title: text('Illustration title'),
@@ -279,7 +299,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         dryRun: bool,
         preview: bool,
       },
-      ['code'],
+      engine.readSession ? [] : ['code'],
       'write',
     ),
     make(
@@ -2656,7 +2676,66 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'import_assets') return artwork.run({ op: 'import', kit: a.kit })
     if (engine.chemistry && ['chemical_guide', 'inspect_chemical', 'draw_chemical', 'export_chemical'].includes(name))
       return chemicalTool(name, a)
-    if (name === 'protein_guide') return editor.ProteinArt.guide()
+    if (name === 'protein_guide') {
+      const guide = editor.ProteinArt.guide()
+      if (engine.readSession)
+        guide.sessions = {
+          file: 'Pass {name, bytes} with base64 data from a PSE, PZE, PSW, PZW or CXS file to inspect_protein or import_protein instead of code. Files stay local. Limit 32 MB.',
+          choice:
+            'Choose item from items[].index and model from its states. keepView uses the saved orientation by default. keepColors uses available uniform chain colors. Both are optional.',
+          limits:
+            'Drawings include Cα paths and available helix and sheet marks. No scripts, other objects, surfaces or session metadata are restored.',
+        }
+      return guide
+    }
+    if ((name === 'inspect_protein' || name === 'import_protein') && a.file != null) {
+      const P = editor.ProteinArt
+      check(
+        engine.readSession && a.code == null && a.text == null && a.source == null,
+        'Choose a saved session, a library drawing or a code.',
+      )
+      if (name === 'inspect_protein')
+        check(!a.id && !a.object && !a.board, 'Choose a session file or a layer.')
+      const { info, data } = await engine.readSession(a.file, {
+        item: a.item,
+        model: a.model,
+        view: a.keepView,
+      })
+      const detail = {
+        ...info,
+        ...P.describe(data),
+        item: data.index,
+        name: data.name,
+        savedView: info.view && a.keepView !== false,
+        coloredChains: data.chains.filter((c) => c.color).map((c) => c.key),
+      }
+      if (name === 'inspect_protein' || a.inspectOnly) return detail
+      const drawing = P.sketch(data, a.include)
+      const options = {
+        ...a.box,
+        action: 'insert',
+        drawing,
+        name: a.title || data.name.slice(0, 96),
+        values: { ...P.sessionStyle(data, drawing, a.keepColors), ...a.values },
+        retain: a.retain,
+      }
+      const { doc, selection, log } = editor.edit(await root(a), [{ op: 'protein', options }])
+      return finish(doc, a, {
+        selection,
+        log,
+        structureSource: 'session',
+        format: info.format,
+        item: data.index,
+        model: data.model,
+        savedView: detail.savedView,
+        notes: info.notes,
+      })
+    }
+    if (name === 'inspect_protein' || name === 'import_protein')
+      check(
+        a.item == null && a.keepView == null && a.keepColors == null,
+        'Choose a session file before setting item, keepView or keepColors.',
+      )
     if (name === 'inspect_protein') {
       if (a.code != null) {
         check(

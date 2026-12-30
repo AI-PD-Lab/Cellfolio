@@ -144,7 +144,7 @@ The 2,569 Reactome icons are already included. To check a new upstream snapshot,
 
 ## Local app imports
 
-The [chemical editor](../docs/illustration.md#draw-a-chemical-structure) reads chemical files directly. The protein editor reads local coordinates. Both are built into Cellfolio. To copy an existing view from a running session, expand **Icons → My icons → Import an open session**. Only this optional transfer uses the corresponding local server.
+The [chemical editor](../docs/illustration.md#draw-a-chemical-structure) reads chemical files directly. The protein editor reads local coordinates and [saved PyMOL and ChimeraX sessions](../docs/session-files.md) directly. Both are built into Cellfolio. To copy an existing view from a running session, expand **Icons → My icons → Import an open session**. Only this optional transfer uses the corresponding local server.
 
 | Import | Requirements | Optional executable override |
 | --- | --- | --- |

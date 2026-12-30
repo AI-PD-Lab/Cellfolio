@@ -297,8 +297,8 @@ acts.proteinIcon = () => {
   modal(
     'Protein structures',
     '<div class="importBox prImport">' +
-      '<div class="prImportFile"><div><strong>Open your structure</strong><p>Drop a PDB or mmCIF file here. It stays on this device.</p></div>' +
-      '<input id="pdbFile" accept=".pdb,.ent,.cif,.mmcif,.cif.gz,.pdb.gz,.mmcif.gz" type="file" hidden><button type="button" id="browsePdb" class="border">' +
+      '<div class="prImportFile"><div><strong>Open your structure</strong><p>Open a PDB, mmCIF, PyMOL or ChimeraX file on this device.</p></div>' +
+      '<input id="pdbFile" accept=".pdb,.ent,.cif,.mmcif,.cif.gz,.pdb.gz,.mmcif.gz,.pse,.pze,.psw,.pzw,.cxs" type="file" hidden><button type="button" id="browsePdb" class="border">' +
       ico('folder-open') +
       ' Open file</button></div>' +
       '<div class="prLibraryTitle"><strong>Included drawings</strong><span id="prCount" role="status"></span></div>' +
@@ -423,6 +423,7 @@ acts.proteinIcon = () => {
   }
   async function importFile(f) {
     if (!f) return
+    if (SessionUI.supports(f)) return SessionUI.open(f)
     try {
       const data = await ProteinUI.readFile(f)
       accept(data, f.name.replace(/(?:\.gz)?$/i, '').replace(/\.[^.]+$/, ''))

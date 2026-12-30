@@ -34,7 +34,7 @@ Generated from the Cellfolio 3.2.0 catalogs by [reference.mjs](../../scripts/ref
 | `import_affinity` | Read a local Affinity drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_affinity for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project. |
 | `import_assets` | Import a Cellfolio artwork kit as new library entries. |
 | `import_figure` | Import an editable Cellfolio project supplied as a JSON object. The project is validated with the editor and saved as a new project. |
-| `import_protein` | Place a bundled 3D drawing or retrieve a public entry by accession. Auto uses the included version first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect available chains first with inspectOnly. Save an editable view or a fixed projection as a new revision. |
+| `import_protein` | Place a bundled drawing or retrieve a public entry by accession. Or open a saved PyMOL or ChimeraX file offline and choose an item and model. Auto tries the library first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect chains with inspectOnly. Save an editable view or fixed projection as a new revision. |
 | `inspect_affinity` | List document pages, dimensions, layers and reader warnings before converting an Affinity document. Works offline. No linked files are opened and no project is saved. |
 | `inspect_artwork` | List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes. |
 | `inspect_asset` | Inspect reusable layers. Set includeProject only to retrieve the full artwork including saved data. |
@@ -49,7 +49,7 @@ Generated from the Cellfolio 3.2.0 catalogs by [reference.mjs](../../scripts/ref
 | `inspect_illustration` | Read an adjustable icon’s structure, color roles, drawing groups, named parts and handle positions. |
 | `inspect_ink` | Read the source spine, page-space width handles and effective nib settings of an editable stroke. Use editor_guide with command ink for edits. |
 | `inspect_paste` | Preview user-supplied delimited text as a worksheet, identify numeric, mixed and text columns, and suggest analysis methods and column assignments. Returns at most ten sample rows. Never reads the system clipboard. Use edit_figure with op paste to add it. |
-| `inspect_protein` | Read a protein illustration’s view and visible chain settings, or preview a supplied PDB or mmCIF text file. Returns counts and chain names, without coordinates. |
+| `inspect_protein` | Inspect a protein layer, an included drawing or PDB or mmCIF text. Supply a local PyMOL or ChimeraX file for a list of objects, selections and states. Returns counts and chain names without coordinates. |
 | `inspect_regions` | Find regions enclosed by open or closed shapes, including Bézier crossings. Report gap closures, boundary layers, holes, area, click points and neighboring regions. Use edit_figure op flood to paint. |
 | `inspect_sequences` | Read linked blends or repeated layers on a page. Optionally filter by a source, guide or generated layer. Use editor_guide with command sequence to see the editing options. |
 | `inspect_table` | Read an editable figure table or a range. Include details for measured positions, fitted text sizes and visible merged cells. |
@@ -180,7 +180,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `paste` | Import delimited text as a new worksheet. Pass mode table for a linked editable table or worksheet for data only. Name the new sheet with name and an unused sheet ID. Use inspect_paste to check parsing, column types and suggested graphs. delimiter is auto, tab, comma, semicolon, pipe or column. decimal is auto, point or comma. header is true, false or auto. |
 | `path` | Draw an SVG path in local pixels. For other coordinate systems pass a six-term matrix mapping to a unit square. |
 | `plane` | Project artwork onto a drawing plane, create a spaced stack, move along the three axes or return to a flat view. See editor_guide with command plane for available systems, faces and depth controls. |
-| `protein` | Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. For other accessions use import_protein. Update an editable drawing or keep only its current fixed projection. The original source file is discarded. |
+| `protein` | Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Update an editable drawing or keep only its current fixed projection. The original source file is discarded. |
 | `releaseChart` | Split a scientific graph or results table into editable Cellfolio shapes, curves and text. detail is auto, separate or compact. By default keepSource hides the live graph with its worksheet intact. Set background false to omit the graph page fill. |
 | `replaceColor` | Replace a six-digit hex color across selected editable paints, parts and graph palettes. |
 | `replaceText` | Replace literal text, preserving unaffected character formatting. |
