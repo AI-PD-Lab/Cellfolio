@@ -23,6 +23,13 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     'doc=engine.validate({name:"Combined graph",w:950,h:620,things:[]});sel=[];fit();paint();inspector();acts.seriesGraph()',
   )
   await wait('!!$("#sg-preview svg")')
+  const noOverlap = async () =>
+    assert.ok(
+      await run(
+        '$("#sg-grid").getBoundingClientRect().right <= $(".sg-right").getBoundingClientRect().left',
+      ),
+    )
+  await noOverlap()
 
   assert.equal(await run('$("#sg-preview").children[0].localName'), 'svg')
   await enter(p.locator('[data-sgc="2:1"]'), 8)
@@ -104,4 +111,18 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     [1, 7],
     [2, 11],
   ])
+  await p.setViewportSize({ width: 886, height: 690 })
+  await run('acts.seriesGraph()')
+  await act('paste')
+  await p
+    .locator('#sg-text')
+    .fill(
+      'Position,Amount,B,C,D,E,F,G,H,I,J,K,L,M,N,O,P,Q,R,S,T,U,V,W,X,Y,Z\n' +
+        Array.from({ length: 53 }, (_, i) => Array.from({ length: 27 }, (_, j) => i + j).join(',')).join(
+          '\n',
+        ),
+    )
+  await act('usePaste')
+  await wait('$("#sg-table thead th:nth-child(8)")')
+  await noOverlap()
 })

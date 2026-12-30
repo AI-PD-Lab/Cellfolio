@@ -745,14 +745,15 @@ function openPathStudio(requested) {
             const active = compIndex === i
             return (
               guide(p.pathData, active ? '#583fd5' : '#8291aa') +
-              '<path data-part="' +
-              i +
-              '" d="' +
-              p.pathData +
-              '" fill="transparent" stroke="transparent" stroke-width="' +
-              8 * z +
-              '"/>' +
-              (active ? dot('part', p.bounds.center.x, p.bounds.center.y) : '')
+              (active
+                ? ''
+                : '<path data-part="' +
+                  i +
+                  '" d="' +
+                  p.pathData +
+                  '" fill="transparent" stroke="transparent" stroke-width="' +
+                  8 * z +
+                  '"/>')
             )
           })
           .join('')
@@ -763,7 +764,7 @@ function openPathStudio(requested) {
           '" d="' +
           current.pathData +
           '" fill="transparent" stroke="transparent" stroke-width="' +
-          6 * z +
+          8 * z +
           '"/>' +
           dot('part', current.bounds.center.x, current.bounds.center.y)
       } else if (mode === 'build') {

@@ -13,10 +13,11 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     await wait('!!$("#ptTools")')
   }
   const drag = async (selector, dx, dy) => {
-    const box = await p
-      .locator('#lab ' + selector)
-      .first()
-      .boundingBox()
+    const handle = p.locator('#lab ' + selector).first()
+    // The preview replaces its SVG on the next animation frame. Wait for a
+    // stable handle before reading its position for the drag.
+    await handle.hover()
+    const box = await handle.boundingBox()
     assert.ok(box, selector)
     await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await p.mouse.down()
@@ -27,6 +28,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await go('part:1')
   await field('part.operator').selectOption('subtract')
   await drag('[data-point=part]', -55, 35)
+  assert.equal(await p.locator('#lab [data-point=part]').count(), 1)
 
   await go('accept')
   await wait('!$("#lab").open')
