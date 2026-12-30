@@ -99,6 +99,7 @@ test('Each icon has one subject and keeps searchable publisher information', () 
   assert.equal(library.find((o) => o.name === 'T cell receptor').category, 'Proteins')
   assert.equal(library.find((o) => o.name === 'flow-cytometer-cell-sorter').category, 'Lab equipment')
   assert.equal(library.find((o) => o.name === 'megakaryocyte').category, 'Cells')
+  assert.equal(library.find((o) => o.id === 'bio_bacterium').category, 'Microbes & parasites')
   assert.equal(new Set(library.map((o) => o.category)).size, 21)
 })
 test('Free and proportional handles anchor the opposite corner, including after rotation', () => {

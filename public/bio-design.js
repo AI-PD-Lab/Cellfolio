@@ -317,7 +317,7 @@ const BioDesign = (() => {
       antibody: 'Proteins',
       particle: 'Nanotechnology',
       organelle: 'Intracellular_components',
-      microbe: 'Bacteria',
+      microbe: 'Microbes & parasites',
     }[family]
     presetMap.set(id, { key: id, title, family, palette, look, values, tags, category: cat })
   }
