@@ -86,7 +86,8 @@ Keep the original file and check the returned figure visually.
 | Excel and Prism | Read supported data tables from `.xls`, `.xlsx`, `.pzfx`, `.prism` and `.prismt`. Write `.xlsx` and `.pzfx` tables. Check exclusions, replicates and cached formula values. Macros, proprietary analyses, graphs and complete project layouts do not transfer. |
 | PSD and OpenRaster | Exchange independently positioned pixel layers. Masks may be applied to pixels, and unsupported text, adjustments or groups may be rendered. Layers can reveal material obscured by other layers. |
 | Affinity | [Open Affinity files or save a layered .af drawing](illustration.md#affinity-projects) locally. Check pages and layer counts before saving. |
-| ChemDraw, PyMOL and ChimeraX | See [app imports](../desktop/README.md#local-app-imports) for snapshots, structure traces and manual transfers. Keep the native source for molecular editing. |
+| Chemical drawings | Open [Chemical structure](illustration.md#draw-a-chemical-structure) to sketch atoms and bonds or read SMILES, MOL, SDF, CDX or CDXML files. |
+| Protein drawings | Open [Protein structure](illustration.md#turn-a-structure-into-a-protein-icon) for a local PDB or mmCIF file. The desktop edition also offers optional [open-session transfers](../desktop/README.md#local-app-imports). |
 | Image and print output | Use ordinary PNG for on-screen viewing. Set print width and resolution for publication raster output. Scientific exports and print copies have different bit depths, metadata and channel behavior. Inspect the exported file. |
 
 ## Storage and sharing

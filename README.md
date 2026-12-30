@@ -145,7 +145,8 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
 | Exchange data | CSV, TSV, Excel and Prism `.pzfx` tables. Inspect the imported values and exclusions. |
 | Exchange artwork | [Open and save Affinity drawings](docs/illustration.md#affinity-projects) directly. Write .af pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
-| Bring in specialty drawings | Import the current view from [ChemDraw or PyMOL](desktop/README.md#local-app-imports), or style a local PDB or mmCIF structure as a protein icon. |
+| Draw molecules | [Sketch atoms and bonds](docs/illustration.md#draw-a-chemical-structure) or open SMILES, MOL, SDF, CDX and CDXML files. Keep chemical layers editable and reuse them as icons. |
+| Illustrate proteins | Style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon) as a protein icon. |
 
 File formats preserve different information. Keep the original projects and review imported effects and labels. Read the [compatibility notes](docs/guide.md#file-exchange-and-limits) before exchanging unpublished work.
 

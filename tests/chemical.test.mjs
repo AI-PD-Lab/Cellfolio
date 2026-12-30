@@ -146,6 +146,7 @@ test('Multi-record structures, page selection, unsupported drawing objects and m
   assert.throws(() => F.prepare({ type: 'sdf', text: sdf, record: 3 }))
   assert.throws(() => F.prepare({ type: 'mol', text: 'invalid' }))
   assert.throws(() => smiles('http://example.test/'))
+  for (const bad of ['CC(', 'CC()', 'C[C', 'C([])', 'C(CCC']) assert.throws(() => smiles(bad))
   await assert.rejects(E.chemistry({ type: 'smiles', text: 'CCO' }, AbortSignal.abort()), /Cancel/)
 })
 test('All looks yield native editable drawing layers, inline vector SVG and no rasterized labels', async () => {
@@ -239,4 +240,27 @@ test('MCP creation, revision, inspection and binary resource export are offline 
   await assert.rejects(api.execute('draw_chemical', { ...args, bytes: 'bad' }))
   await assert.rejects(api.execute('draw_chemical', { type: 'cdx', bytes: 'bad' }))
   await assert.rejects(api.execute('draw_chemical', { type: 'smiles', text: 'C(C)(C)(C)(C)C' }), /valence/)
+})
+
+test('The sketcher joins, fuses and moves rings. Removing bonds always renumbers endpoints safely', () => {
+  const S = vm.runInThisContext('((Chemistry)=>{' + raw('chem-sketch.js') + ';return ChemSketch})')(C)
+  for (const [name, text] of S.presets) assert.ok(smiles(text).valid, name)
+  const g = C.normalize(C.ring(6, true))
+  const joint = S.stamp(g, { atom: 0 }, g.atoms[0], 5).graph
+  assert.equal(joint.atoms.length, 10)
+  assert.equal(joint.bonds.length, 11)
+  const fused = S.stamp(g, { bond: 0 }, g.atoms[0], 6, true).graph
+  const r = analyze({ type: 'graph', chemical: fused })
+  assert.equal(r.properties.formula, 'C10H8')
+  assert.equal(r.counts.bonds, 11)
+  const next = S.move(g, [0], 20, 0)
+  assert.equal(next.atoms[0].x, g.atoms[0].x + 20)
+  assert.equal(next.atoms[1].x, g.atoms[1].x)
+  const z = S.erase(g, [1, 3])
+  assert.equal(z.atoms.length, 4)
+  assert.ok(z.bonds.every((b) => b.from >= 0 && b.from < 4 && b.to >= 0 && b.to < 4))
+  const original = C.normalize(C.ring(6))
+  const b = S.insertBond(original, 0, 1, 'up')
+  assert.equal(S.insertBond(b, 0, 1, 'up', true).bonds[0].from, 1)
+  assert.equal(original.bonds[0].type, 'single')
 })

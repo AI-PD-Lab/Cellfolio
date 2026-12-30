@@ -13,6 +13,7 @@ module.exports = async function audit(win) {
     const info=await GuideUI.inventory()
     if(!info.tools.includes('learn_cellfolio')||info.commands.length<85)throw Error('Missing tool guide')
     if(!info.tools.includes('inspect_affinity')||!info.tools.includes('import_affinity')||typeof affinityDialog!=='function')throw Error('Missing built-in Affinity reader')
+    if(!['chemical_guide','inspect_chemical','draw_chemical','export_chemical'].every(key=>info.tools.includes(key)))throw Error('Missing local chemistry tools')
     const counts={tools:info.tools.length}
     if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){
       const db=await LabUI.catalog('catalog')
@@ -173,6 +174,20 @@ module.exports = async function audit(win) {
     if(!decoded.spreads?.length||!decoded.preview)throw Error(decoded.error||'Unreadable Affinity file')
     const drawing=engine.validate(AffinityDocuments.convert(decoded,'Reopened.af').project)
     if(drawing.things.filter(o=>o.kind==='text').length!==21)throw Error('Affinity text did not round trip')
+    acts.chemistry()
+    document.querySelector('#chSmiles').value='CC(=O)O'
+    document.querySelector('[data-ch="from-smiles"]').click()
+    const waitDrawing=async(fn)=>{
+      for(let i=0;i<100;i++){
+        if(fn())return
+        await new Promise(resolve=>setTimeout(resolve,80))
+      }
+      throw Error('Chemical editor failed '+(document.querySelector('#chError')?.textContent||''))
+    }
+    await waitDrawing(()=>document.querySelector('#chStats strong')?.textContent==='C2H4O2')
+    document.querySelector('[data-ch="apply"]').click()
+    await waitDrawing(()=>!dialog.open&&one()?.chemical?.atoms?.length===4)
+    if(engine.validate(doc).things.at(-1)?.chemical?.bonds?.length!==3)throw Error('Lost chemical graph')
     return {counts,layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })()`)
   console.log('Cellfolio desktop test', JSON.stringify(summary))

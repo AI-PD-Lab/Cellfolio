@@ -129,12 +129,12 @@ The 2,569 Reactome icons are already included. To check a new upstream snapshot,
 
 ## Local app imports
 
-The desktop editor calls two optional local MCP servers over standard input and output. Install the matching server and app on the same machine. The browser editor does not start local programs.
+The [chemical editor](../docs/illustration.md#draw-a-chemical-structure) reads chemical files directly. The protein editor reads local coordinates. Both are built into Cellfolio. To copy an existing view from a running session, expand **Icons → My icons → Import an open session**. Only this optional transfer uses the corresponding local server.
 
 | Import | Requirements | Optional executable override |
 | --- | --- | --- |
-| **Icons → My icons → ChemDraw** | ChemDraw and `chemdraw-mcp` with desktop automation. Allow automation if macOS asks. | `CELLFOLIO_CHEMDRAW_MCP` |
-| **Icons → My icons → PyMOL** | `pymol-mcp` and a PyMOL session with its mol-mcp bridge running | `CELLFOLIO_PYMOL_MCP` |
+| **ChemDraw snapshot** | ChemDraw and `chemdraw-mcp` with desktop automation. Allow automation if macOS asks. | `CELLFOLIO_CHEMDRAW_MCP` |
+| **PyMOL snapshot or selection** | `pymol-mcp` and a PyMOL session with its mol-mcp bridge running | `CELLFOLIO_PYMOL_MCP` |
 
 Set an override to the absolute path of the executable before starting Cellfolio. Otherwise the app searches its PATH, the user's `.local/bin`, Homebrew, `/usr/local/bin` and the local virtual environments under `~/Coding/mol-mcp` and `~/Coding/chemdraw-mcp`. Restart after changing connector paths.
 

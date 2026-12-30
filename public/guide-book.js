@@ -192,13 +192,46 @@ const GuideBook = (() => {
         'proteinIcon',
       ],
       [
-        'Use a running app',
-        'On desktop, open My icons for ChemDraw and PyMOL imports. The matching bridge must be installed and running.',
-        'panel:personal',
+        'Draw a molecule',
+        'Sketch atoms and bonds, paste SMILES or open a MOL, SDF, CDX or CDXML structure. Everything stays on your device.',
+        'chemistry',
       ],
     ],
     'A diagram is a simplified projection. Keep the original structure or session as its source.',
-    ['liveChem', 'livePy', 'upload'],
+    ['chemistry', 'panel:personal', 'upload'],
+  )
+  add(
+    'drawing',
+    'chemical',
+    'Sketch and style a chemical structure',
+    'flask-conical',
+    'Build an editable molecule from a blank canvas, SMILES, a MOL, SDF, CDX or CDXML file.',
+    [
+      [
+        'Start a drawing',
+        'Choose a bond and drag to draw it. Click an atom to extend a chain. Hold Shift to choose any angle. Choose an element to change an atom.',
+        'chemistry',
+      ],
+      [
+        'Add a ring',
+        'Pick a ring. Click an atom to share it, or drag from a bond to fuse rings on that side.',
+      ],
+      [
+        'Edit several atoms',
+        'Choose Select, then drag around the atoms. Change the selection using Shift, Option or Control. Double-click to select a connected fragment.',
+      ],
+      [
+        'Check the result',
+        'Review the formula, mass, charge and any messages. Check stereo bonds after Clean up. The Style tab controls colors, line widths and labels.',
+      ],
+      [
+        'Reuse the molecule',
+        'Choose Save to My icons, then Place in figure. Double-click the drawing to edit it again. The download control saves a structure file or SVG.',
+        'editChemical',
+      ],
+    ],
+    'Only the chosen molecular drawing is imported. Source annotations, reaction arrows and property fields stay in the original file.',
+    ['panel:personal', 'saveArtwork'],
   )
   add(
     'drawing',

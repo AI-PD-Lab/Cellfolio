@@ -275,6 +275,8 @@ const ToolIndex = (() => {
       ['saveArtwork', 'Save artwork to My icons', 'reuse asset group panel kit', 'save_asset'],
       ['createIcon', 'Make an icon from an image', 'convert stylize trace recolor vector'],
       ['reuseImage', 'Restyle selected image', 'vectorize recolor shade', 'parts', 'image'],
+      ['chemistry', 'Chemical structure', 'molecule elements bonds atoms editor ChemDraw CDX CDXML MOL SDF SMILES sketch chemistry', 'draw_chemical'],
+      ['editChemical', 'Edit chemical structure', 'edit molecule atom bond hydrogen selection SMILES', 'inspect_chemical'],
       ['proteinIcon', 'Protein structure to icon', 'PDB mmCIF import accession PyMOL ChimeraX protein', 'protein_guide'],
       ['editProtein', 'Edit 3D protein view', 'turn color shade chain icon rotate', 'inspect_protein'],
       ['liveChem', 'Import from ChemDraw', 'molecule chemical structure live'],

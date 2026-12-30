@@ -212,15 +212,31 @@ Press **B** or open **Brushes**. Choose a line, arc, ring or freehand path and d
 
 Drag a blue point to reshape the path. Click a white dot to add a point or Option-click a blue point to remove it. Switch the pattern, change size, spacing and angle, or flip the repeats to the other side. **Separate into icons** makes each copy independently editable. Older two-handle membrane and helix drawings remain editable under **Shapes**.
 
+### Draw a chemical structure
+
+Choose **Icons → My icons → Chemical structure** or **Images → Chemical structure**. Draw directly on the canvas, paste a SMILES string, start from an example or drop a local MOL, SDF, SMILES, CDX or CDXML file onto your figure. For a collection, choose the record or page to import. All layout, drawing and file conversion run inside Cellfolio.
+
+<p align="center"><img src="images/chemistry.png" width="960" alt="The chemical editor showing an editable caffeine molecule, atom and bond tools, six styles, formula and mass"></p>
+
+1. Choose a bond and drag from an atom. Click the end of a chain to extend it. Holding Shift lets you choose any length and angle. Click a bond with the single-bond tool to cycle through bond orders. A wedge points away from its narrow end.
+2. Click a ring in the toolbar, then click the drawing. Start on an atom to share that atom or on a bond to fuse a ring. Drag to choose the side. Choose an element from the toolbar or the periodic table to replace an atom. Use **+** and **−** to adjust formal charge.
+3. Choose **Select** or press **V**. Click one atom or bond to edit it, drag a box around several atoms, or hold Shift, Option, Command or Control to change the selection. Double-click an atom for the connected fragment. Move the selection, change its color or highlight, number atoms, show isotopes and place hydrogen labels.
+4. Choose **Clean up** for a fresh arrangement. **Expand** adds explicit hydrogen atoms. **Condense** removes simple explicit hydrogens. Review stereo marks and conversion notes after changing the layout. The formula, molar mass and formal charge follow the current drawing.
+5. The **Style** tab sets bond weight, spacing, labels, numbering and colors. Check **Save to My icons** to keep an editable copy. Choose **Place in figure** and double-click the placed layer later to continue editing. Undo inside this panel affects only the open sketch. Cancel by closing the panel.
+
+Use the download control to export a structure as SMILES, MDL MOL V2000 or V3000, SDF, CDX or CDXML. SVG keeps the visual style. The figure project keeps both the style and the graph. Use MOL V3000 for enhanced stereochemistry. A sketch can contain up to 512 atoms and 768 bonds. File input is limited to 3 MB. Only the chosen molecular drawing is imported. Source annotations, reaction arrows and property fields remain in the original file. Expand aliases and query groups to specific atoms before import. Check the original for unusual valence, aromatic and stereochemical cases.
+
+Cellfolio bundles [OpenChemLib JS](https://github.com/cheminfo/openchemlib-js) for chemical notation and geometry. Its [license notices](../public/openchemlib-license.txt) ship with the application. The exchange code uses the published [CDX binary](https://chemapps.stolaf.edu/iupac/cdx/sdk/IntroCDX.htm) and [CDXML](https://chemapps.stolaf.edu/iupac/cdx/sdk/IntroCDXML.htm) specifications.
+
 ### Turn a structure into a protein icon
 
-Open **Icons → My icons → Import protein**. Try the PDB code [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin, or choose a local PDB or mmCIF file. Select a model and chains, rotate and tilt the structure, and adjust the palette and stroke width. **Save icon** adds it to your personal library and optionally places it on the canvas.
+Open **Icons → My icons → Protein structure**. Try the PDB code [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin, or choose a local PDB or mmCIF file. Select a model and chains, rotate and tilt the structure, and adjust the palette and stroke width. **Save icon** adds it to your personal library and optionally places it on the canvas.
 
 <p align="center"><img src="images/protein.png" width="960" alt="Style protein dialog with a preview of the 76 alpha-carbon positions in ubiquitin, palette, angle, tilt and stroke controls"></p>
 
 ### Import an open ChemDraw or PyMOL view
 
-Open **Icons → My icons** in the desktop app. These commands use the [local app connectors](../desktop/README.md#local-app-imports).
+To copy an existing session, expand **Icons → My icons → Import an open session** in the desktop app. These optional commands use the [local app connectors](../desktop/README.md#local-app-imports).
 
 - **ChemDraw** lets you choose an open drawing. Use **Entire drawing** for a complete scheme or **Selection** for the selected structure.
 - **PyMOL → Current view** captures the full scene in the current orientation with a transparent background. **Protein icon** reads coordinates for the chosen object or selection and opens the Cα styling controls.

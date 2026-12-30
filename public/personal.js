@@ -55,12 +55,13 @@ async function personalPanel(el) {
   el.innerHTML =
     '<div id="assetStrip"></div>' +
     btn('createIcon', 'image-plus', 'Image to icon', '', 'border') +
-    btn('proteinIcon', 'waypoints', 'Import protein', '', 'border') +
+    btn('chemistry', 'flask-conical', 'Chemical structure', '', 'border') +
+    btn('proteinIcon', 'waypoints', 'Protein structure', '', 'border') +
     (location.protocol === 'cellfolio:'
-      ? '<div class="sourceButtons">' +
+      ? '<details class="extraSources"><summary>Import an open session</summary><div class="sourceButtons">' +
         btn('liveChem', 'flask-conical', 'ChemDraw', '', 'border') +
         btn('livePy', 'orbit', 'PyMOL', '', 'border') +
-        '</div>'
+        '</div></details>'
       : '') +
     '<div class="field">' +
     ico('search') +
@@ -165,7 +166,7 @@ async function personalPanel(el) {
           '<p class="sub">' +
           (list.length
             ? 'No matching icons.'
-            : 'Create a reusable icon from an image, a PDB code or the selected protein in PyMOL or ChimeraX. Your icons stay on this device.') +
+            : 'Create a reusable icon from an image, chemical drawing, structure file or PDB code. Your icons stay on this device.') +
           '</p>'
       icons()
     }

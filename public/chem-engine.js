@@ -152,6 +152,20 @@ function chemicalAnalysis(C, M, job) {
           !job.text.includes('..'),
         'Enter a single SMILES string, without a name or reaction arrow.',
       )
+      // A dangling open branch can otherwise be accepted as a shorter structure.
+      const stack = []
+      for (const token of job.text) {
+        if (token === '(' || token === '[') stack.push(token)
+        if (token === ')' || token === ']')
+          requireValue(
+            stack.pop() === (token === ')' ? '(' : '['),
+            'Check the parentheses or brackets in the SMILES string.',
+          )
+      }
+      requireValue(
+        !stack.length && !job.text.includes('()') && !job.text.includes('[]'),
+        'Complete the parentheses or brackets in this SMILES string.',
+      )
       try {
         source = M.fromSmiles(job.text, { noCactvs: true })
       } catch {

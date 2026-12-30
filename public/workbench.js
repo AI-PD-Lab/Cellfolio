@@ -476,6 +476,7 @@ stage.oncontextmenu = (e) => {
           ['editIllustration','shapes','Edit illustration structure…'],
           ['releaseIllustration','ungroup','Convert illustration to curves']
         ]:[]),
+        ...(sel.length===1 && one().chemical ? [['editChemical','flask-conical','Edit chemical structure…']] : []),
         ...(sel.length===1 && one().trace?.drawing ? [['editProtein','rotate-3d','Edit 3D protein view…'],['fixProtein','pin','Keep this projection only']] : []),
         ...(partTargets().length ? [['parts', 'layers', 'Edit icon parts…']] : []),
         ...(sel.length === 1 && isLine(one()) && !one().brush

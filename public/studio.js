@@ -287,6 +287,7 @@ function paint() {
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
+      (sel.length===1&&o.chemical?btn('editChemical','flask-conical','Structure','Edit chemical structure','toolCaption'):'')+
       (sel.length===1&&o.trace?.drawing?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
       (o.textPin||(sel.length===2&&current().some(PinUI.frames)&&current().some(PinUI.art))?btn('textPin','pin','Pin','Pin artwork to text','toolCaption'):'')+
@@ -328,7 +329,7 @@ function paint() {
         ? btn('formatSeries','sliders-horizontal','Format','Edit axes, labels, comparisons and graph style','toolCaption')
         : btn('extractSeries','chart-spline','Series','Make a new graph from a worksheet of plotted values','toolCaption') : '')+
       (sel.length===1&&o.kind==='chart'&&o.chart.type==='scientific'?btn('releaseChart','ungroup','Layers','Turn the graph into editable text and vector layers','toolCaption'):'')+
-      (sel.length===1&&o.kind==='image'?btn('inset','zoom-in','','Magnify a region')+btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
+      (sel.length===1&&o.kind==='image'&&!o.chemical?btn('inset','zoom-in','','Magnify a region')+btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
       (sel.length === 1 && ['icon', 'image'].includes(o.kind)
         ? btn('crop', 'crop', 'Crop', 'Crop or mask artwork', 'toolCaption')
         : '') +
@@ -564,6 +565,8 @@ function panelUI() {
         btn('imageLab', 'scan-line', 'Image Lab', 'Edit and measure scientific images', 'primary labPanelButton') +
         btn('upload', 'image-plus', 'Upload images', '', 'border') +
         btn('developCamera', 'aperture', 'Develop camera RAW') +
+        btn('chemistry','flask-conical','Chemical structure') +
+        btn('proteinIcon','waypoints','Protein structure') +
         btn('createIcon', 'wand-sparkles', 'Image to icon') +
         '<p class="sub">Drop images on your figure. TIFF, camera files, stacks and layered images open in Image Lab.</p><div class="grid">' +
         uploads
@@ -926,6 +929,7 @@ stage.onpointerdown = (e) => {
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
         else if (one().sequence) acts.sequences()
+        else if (one().chemical) acts.editChemical()
         else if (one().trace?.drawing) acts.editProtein()
         else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()
@@ -1154,6 +1158,7 @@ stage.ondrop = (e) => {
   e.preventDefault()
   let k = e.dataTransfer.getData('text/cellfolio')
   if (byId[k]) addIcon(k, ...pos(e))
+  else if (e.dataTransfer.files.length===1 && ChemicalFiles.fileType(e.dataTransfer.files[0].name)) ChemicalUI.file(e.dataTransfer.files[0])
   else if (e.dataTransfer.files.length===1 && /\.(pdb|ent|mmcif|cif)$/i.test(e.dataTransfer.files[0].name)) ProteinUI.file(e.dataTransfer.files[0])
   else if (WorkbookUI.dataFile(e.dataTransfer.files[0])) openDataLab({file:e.dataTransfer.files[0],view:'data'})
   else if (e.dataTransfer.files.length === 1 && /\.svg$/i.test(e.dataTransfer.files[0].name)) importSVGFile(e.dataTransfer.files[0])
@@ -1278,6 +1283,8 @@ $('#open').onchange = async (e) => {
   try {
     const file = e.target.files[0]
     if (!file) return
+    if (ChemicalFiles.fileType(file.name)) return ChemicalUI.file(file)
+    if (/\.(pdb|ent|mmcif|cif)$/i.test(file.name)) return ProteinUI.file(file)
     if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})
     if (/\.pdf$/i.test(file.name)) return await importPdfFile(file)
     if (/\.pptx$/i.test(file.name)) return await importSlideFile(file)
@@ -1353,6 +1360,7 @@ const acts = {
       btn('artboards', 'panels-top-left', 'Artboards & slices') +
       btn('links', 'component', 'Symbols & colors') +
       btn('pages', 'scan', 'Canvas size') +
+      btn('chemistry','flask-conical','Chemical structure…') +
       btn('dataLab','chart-spline','Data & graphs') + btn('pasteData','clipboard-paste','Paste data…') + btn('imageLab','scan-line','Image Lab') +
       btn('credits', 'book-open', 'Artwork credits') +
       btn('preflight','scan-eye','Publication proof') +
