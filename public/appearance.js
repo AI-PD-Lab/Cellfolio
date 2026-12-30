@@ -19,7 +19,7 @@ const Appearance = (() => {
     'color',
     'luminosity',
   ]
-  const paints = ['solid', 'linear', 'radial', 'hatch', 'dots', 'grid']
+  const paints = ['solid', ...FieldPaint.ramps, 'mesh', 'diffusion', 'hatch', 'dots', 'grid']
   const effects = {
     shadow: 'Outer shadow',
     innerShadow: 'Inner shadow',
@@ -95,10 +95,10 @@ const Appearance = (() => {
     check(Array.isArray(l) && l.length >= 2 && l.length <= 20, 'Choose 2–20 color stops.')
     return l.map((p, i) => {
       check(
-        Array.isArray(p) && (p.length === 2 || p.length === 3) && (!i || p[0] >= l[i - 1][0]),
+        Array.isArray(p) && p.length >= 2 && p.length <= 4 && (!i || p[0] >= l[i - 1][0]),
         'Put gradient stops in order.',
       )
-      return [n(p[0]), color(p[1]), n(p[2] ?? 1)]
+      return [n(p[0]), color(p[1]), n(p[2] ?? 1), ...(p.length === 4 ? [n(p[3], 0.01, 0.99)] : [])]
     })
   }
   function coords(v) {
@@ -107,7 +107,8 @@ const Appearance = (() => {
   function paint(v) {
     obj(
       v,
-      'kind type color primary start end opacity blend hidden name stops spread radius width side cap join dashes phase angle spacing thickness background',
+      'kind type color primary start end opacity blend hidden name stops spread radius width side cap join dashes phase angle spacing thickness background ' +
+        FieldPaint.names,
     )
     const kind = pick(v.kind, ['fill', 'stroke']),
       type = pick(v.type || 'solid', paints)
@@ -135,7 +136,7 @@ const Appearance = (() => {
         result.phase = n(v.phase ?? 0, -5000, 5000)
       }
     }
-    if (['linear', 'radial'].includes(type)) {
+    if (FieldPaint.ramps.includes(type)) {
       Object.assign(result, coords(v), {
         spread: pick(v.spread ?? 'pad', ['pad', 'repeat', 'reflect']),
         stops: stops(v.stops, [
@@ -143,10 +144,11 @@ const Appearance = (() => {
           [1, '#C9E9FF'],
         ]),
       })
-      if (type === 'radial') {
-        if (!v.start) result.start = [0.5, 0.5]
-        result.radius = n(v.radius ?? 1, 0.01, 10)
-      }
+      if (type !== 'linear' && !v.start) result.start = [0.5, 0.5]
+      if (type === 'radial') result.radius = n(v.radius ?? 1, 0.01, 10)
+      FieldPaint.read(v, result)
+    } else if (type === 'mesh' || type === 'diffusion') {
+      FieldPaint.read(v, result)
     } else if (type !== 'solid') {
       result.spacing = n(v.spacing ?? 12, 2, 500)
       result.thickness = n(v.thickness ?? 2, 0.1, 100)
@@ -243,6 +245,7 @@ const Appearance = (() => {
           if (c) {
             p.color = color(c)
             if (p.stops) p.stops[0][1] = c
+            if (p.nodes) p.nodes[0].color = c
           }
           if (p.kind === 'stroke' && o.weight)
             p.width = Math.max(0.01, Math.min(500, o.weight * strokeFactor(o)))
@@ -299,12 +302,15 @@ const Appearance = (() => {
   const stop = (x, c, a) => '<stop offset="' + x + '" stop-color="' + c + '" stop-opacity="' + a + '"/>'
   function paintSource(p, id, c, ratio) {
     if (p.type === 'solid') return ''
+    if (p.resolution) return FieldPaint.pattern(p, id)
     if (['linear', 'radial'].includes(p.type))
       return grad(
         p.type,
         id,
         p,
-        p.stops.map(([x, ink, a], i) => stop(x, !i && p.primary ? c : ink, a)).join(''),
+        FieldPaint.gradientStops(p)
+          .map(([x, ink, a], i) => stop(x, !i && p.primary ? c : ink, a))
+          .join(''),
       )
     const s = p.spacing / ratio,
       t = p.thickness / ratio,
@@ -847,9 +853,15 @@ const Appearance = (() => {
             if (section === 'paints' && list[idx].primary) {
               const p = paint(list[idx])
               list[idx] = p
-              if (values.color || values.stops) {
-                const ink = values.stops && p.stops ? p.stops[0][1] : p.color
+              if (values.color || values.stops || values.nodes) {
+                const ink =
+                  values.stops && p.stops
+                    ? p.stops[0][1]
+                    : values.nodes && p.nodes
+                      ? p.nodes[0].color
+                      : p.color
                 if (p.stops) p.stops[0][1] = ink
+                if (p.nodes) p.nodes[0].color = ink
                 if (p.kind === 'fill') {
                   o.color = ink
                   if (o.gradient) o.gradient.fill = ink
@@ -884,6 +896,7 @@ const Appearance = (() => {
       masks: starter.masks(),
       paints: starter.paints(),
       paintTypes: paints,
+      colorFields: FieldPaint.guide(),
       blendModes: modes,
       coordinates:
         'Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
@@ -929,6 +942,7 @@ const Appearance = (() => {
     legacy,
     defaults,
     strokeFactor,
+    FieldPaint,
     edit,
     guide,
   }

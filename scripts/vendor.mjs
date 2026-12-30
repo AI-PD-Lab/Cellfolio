@@ -58,12 +58,19 @@ for (const [name, file] of Object.entries(vendor)) {
     compress: { passes: 1 },
     format: { comments: /^!/ },
   })
-  bits.push(
-    name +
-      ':(function(){const module={exports:{}},exports=module.exports;\n' +
-      result.code +
-      '\nreturn module.exports})()',
-  )
+  const bundle =
+    '(function(){const module={exports:{}},exports=module.exports;\n' +
+    result.code +
+    '\nreturn module.exports})()'
+  if (name === 'zip') {
+    writeFileSync(
+      root + 'public/zip-core.js',
+      '/*! fflate (MIT). See press-licenses.txt. Built by scripts/vendor.mjs */\nconst CellfolioZip=' +
+        bundle +
+        '\n',
+    )
+    bits.push('get zip(){return CellfolioZip}')
+  } else bits.push(name + ':' + bundle)
 }
 writeFileSync(
   root + 'public/press-lib.js',

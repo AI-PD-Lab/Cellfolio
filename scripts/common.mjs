@@ -32,6 +32,8 @@ export const extensions = [
   'public/data-fields.js',
   'public/worksheets.js',
   'public/batch.js',
+  'public/zip-core.js',
+  'public/field-paint.js',
   'public/appearance.js',
   'public/routes.js',
   'public/geometry.js',

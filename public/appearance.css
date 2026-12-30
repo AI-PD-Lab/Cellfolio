@@ -203,3 +203,62 @@
     padding: 6px;
   }
 }
+
+#lab.ap .fp-palette {
+  display: grid;
+  grid-template-columns: repeat(var(--fp-cols), minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 0;
+}
+#lab.ap .fp-palette button {
+  min-height: 22px;
+  height: 25px;
+  padding: 0;
+  background: var(--fp-color);
+  border: 1px solid #252b411f;
+  border-radius: 4px;
+  color: white;
+  font-size: 11px;
+  text-shadow:
+    0 1px 3px #1c182f,
+    0 0 2px #1c182f;
+}
+#lab.ap .fp-palette button.fp-current {
+  box-shadow:
+    0 0 0 1px white,
+    0 0 0 3px #6049cb;
+  z-index: 1;
+}
+#lab.ap .fp-label,
+#lab.ap .fp-draw {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+#lab.ap .fp-draw {
+  align-items: end;
+}
+#lab.ap .fp-draw label,
+#lab.ap .fp-label strong {
+  flex: 1;
+  min-width: 0;
+}
+#lab.ap .fp-draw button {
+  border: 1px solid #d5cdfa;
+  color: #553bc2;
+  height: 32px;
+}
+#lab.ap .fp-coords summary {
+  font-weight: 550;
+  font-size: 12px;
+  cursor: pointer;
+  margin: 8px 0;
+}
+#lab.ap .ap-track {
+  cursor: copy;
+}
+#lab.ap .ap-stops button {
+  cursor: ew-resize;
+  touch-action: none;
+}

@@ -337,7 +337,7 @@ const Preflight = (() => {
     color:
       'Contrast against a known flat background uses WCAG relative luminance in sRGB. Complex backgrounds and overlapping text need visual review. Series similarities flag close colors in simulated RGB, including plots that also use other encodings.',
     dimensions:
-      'Point sizes and line widths are based on the output width. Graph sizes refer to nominal labels. Effective ppi uses the cropped pixels of the placed bitmap and includes display magnification. Vector illustrations have no fixed ppi.',
+      'Point sizes and line widths are based on the output width. Graph sizes refer to nominal labels. Effective ppi uses the cropped pixels of the placed bitmap and includes display magnification. Sampled color fields report their tile resolution. Plain vector shapes have no fixed ppi.',
     scope:
       'Findings are suggestions. They do not certify accessibility, scientific validity or compliance with a particular venue. Review image edits and sample data before publication.',
   }
@@ -459,6 +459,34 @@ const Preflight = (() => {
         )
       const line = ['arrow', 'leader', 'line'].includes(o.kind)
       for (const c of [o.color, o.stroke, o.gradient?.fill, o.gradient?.end, o.inset?.stroke]) ink(c)
+      for (const [i, paint] of (o.appearance?.paints || []).entries()) {
+        if (paint.hidden || !paint.opacity) continue
+        for (const c of [paint.color, paint.background, paint.light]) ink(c)
+        for (const [, c] of paint.stops || []) ink(c)
+        for (const n of paint.nodes || paint.sources || []) ink(n.color)
+        if (!paint.resolution) continue
+        const n = paint.resolution,
+          ppi = round((n * pxPerInch) / Math.max(o.w, o.h))
+        images.push({
+          id: o.id,
+          source: o.id,
+          paint: i,
+          pixels: [n, n],
+          horizontal: round((n * pxPerInch) / o.w),
+          vertical: round((n * pxPerInch) / o.h),
+          ppi,
+        })
+        if (ppi < s.minPpi)
+          raise(
+            o,
+            'image',
+            'shadingResolution',
+            'Shading at ' + ppi + ' ppi',
+            'Increase the shading resolution in Appearance, or reduce the print size. The shape outline stays vector in SVG.',
+            'review',
+            { paint: i, ppi },
+          )
+      }
       if (!contains(page, b, -0.1)) {
         if (b.x > d.w || b.y > d.h || b.x + b.w < 0 || b.y + b.h < 0)
           raise(

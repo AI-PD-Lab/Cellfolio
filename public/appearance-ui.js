@@ -127,6 +127,7 @@ function appearanceDialog(initial = '') {
   const limit = (k) => ({ paints: 16, effects: 16, masks: 8 })[k]
   const heading = (v) => v.name || titles2[v.kind]
   const row = (body) => '<div class="lab-row ap-row">' + body + '</div>'
+  const fieldEditor = createPaintEditor({ q, b, btn, row, pick, both, hex, num, range, help, base })
   const selected = items.map((o) => o.id)
   const label = items.length > 1 ? items.length + ' layers' : layerCaption(base)
   q('.ap-target').textContent = label
@@ -190,11 +191,10 @@ function appearanceDialog(initial = '') {
           for (const v of a.paints || [])
             if (v.primary) {
               if (v.kind === 'fill') {
-                if (colorChanged)
-                  next.color = v.type === 'linear' || v.type === 'radial' ? v.stops[0][1] : v.color
+                if (colorChanged) next.color = v.stops?.[0][1] || v.nodes?.[0].color || v.color
                 if (v.type === 'solid') delete next.gradient
               } else {
-                if (strokeChanged) next.stroke = v.stops?.[0][1] || v.color
+                if (strokeChanged) next.stroke = v.stops?.[0][1] || v.nodes?.[0].color || v.color
                 if (widthChanged) {
                   const w = v.width / A.strokeFactor(o)
                   if (w >= 0.1 && w <= 100) next.weight = w
@@ -223,9 +223,25 @@ function appearanceDialog(initial = '') {
     })
   }
   const stateColor = (v) => {
+    if (v.nodes) return 'linear-gradient(90deg,' + v.nodes.map((n) => n.color).join(',') + ')'
+    if (v.sources)
+      return 'linear-gradient(90deg,' + [v.color, ...v.sources.map((n) => n.color)].join(',') + ')'
     if (v.stops?.length)
       return (
-        'linear-gradient(90deg,' + v.stops.map(([p, c]) => c + ' ' + round(p * 100) + '%').join(',') + ')'
+        'linear-gradient(90deg,' +
+        FieldPaint.gradientStops(v)
+          .map(
+            ([p, c, a]) =>
+              c +
+              Math.round(255 * a)
+                .toString(16)
+                .padStart(2, '0') +
+              ' ' +
+              round(p * 100) +
+              '%',
+          )
+          .join(',') +
+        ')'
       )
     return v.color || ''
   }
@@ -321,7 +337,8 @@ function appearanceDialog(initial = '') {
     )
   }
   function colors(v) {
-    const ramp = v.type === 'linear' || v.type === 'radial'
+    if (v.nodes || v.sources) return fieldEditor.panel(v)
+    const ramp = !!v.stops
     if (!ramp) {
       return (
         hex('v.color', 'Color', v.color) +
@@ -372,12 +389,19 @@ function appearanceDialog(initial = '') {
       hex('stop.color', 'Color', c) +
       range('stop.at', 'Position (%)', round(where * 100), 0, 100, 0.1) +
       range('stop.opacity', 'Stop opacity (%)', round(a * 100)) +
-      pick(
-        'v.spread',
-        'Outside stops',
-        v.spread,
-        ['pad', 'repeat', 'reflect'].map((k) => [k, k === 'pad' ? 'Extend' : cap(k)]),
-      ) +
+      (stopIndex < stops.length - 1 && v.interpolation !== 'step'
+        ? range('stop.mid', 'Midpoint to next (%)', round((stops[stopIndex][3] ?? 0.5) * 100), 1, 99, 1)
+        : '') +
+      (['conical', 'spiral'].includes(v.type) ? row(b('closeRamp', 'repeat', 'Match end colors')) : '') +
+      fieldEditor.options(v) +
+      (['conical', 'spiral'].includes(v.type)
+        ? ''
+        : pick(
+            'v.spread',
+            'Outside stops',
+            v.spread,
+            ['pad', 'repeat', 'reflect'].map((k) => [k, k === 'pad' ? 'Extend' : cap(k)]),
+          )) +
       (v.type === 'radial' ? range('v.radius', 'Aspect ratio', v.radius, 0.05, 5, 0.05) : '') +
       coords(v)
     )
@@ -396,7 +420,12 @@ function appearanceDialog(initial = '') {
   }
   function paintPanel(v) {
     return (
-      pick('v.type', 'Paint', v.type, choices(A.paints)) +
+      pick(
+        'v.type',
+        'Paint',
+        v.type,
+        A.paints.map((k) => [k, FieldPaint.titles[k] || cap(k)]),
+      ) +
       (v.kind === 'stroke' ? pen(v) : '') +
       colors(v) +
       pick('v.blend', 'Blend', v.blend, choices(A.modes))
@@ -483,6 +512,7 @@ function appearanceDialog(initial = '') {
 
   const initialData = toData()
   function pickEntry(k, i) {
+    fieldEditor.reset()
     mode = k
     at = i
     stopIndex = 0
@@ -510,7 +540,14 @@ function appearanceDialog(initial = '') {
         message = compared
           ? 'Original artwork. Select Original to return to the edited preview.'
           : 'Drag rows to reorder them within each section.'
-      if (v && !compared && !v.hidden && base.w && base.h && (v.start || mode === 'masks')) {
+      if (
+        v &&
+        !compared &&
+        !v.hidden &&
+        base.w &&
+        base.h &&
+        (v.start || v.nodes || v.sources || mode === 'masks')
+      ) {
         const z = Math.max(w / Math.max(1, svg.clientWidth), h / Math.max(1, svg.clientHeight))
         const guide = (d) =>
           '<path d="' +
@@ -563,13 +600,22 @@ function appearanceDialog(initial = '') {
           ' ' +
           base.h / 2 +
           ')" id="apHandleSpace">'
-        if (v.start) {
+        if (v.nodes || v.sources) {
+          const field = fieldEditor.overlay(v, point, handle, guide, z)
+          handles += field.html
+          message = field.message
+        } else if (v.start) {
           const a = point(v.start),
             b = point(v.end)
           handles +=
             guide('M' + a.join(' ') + 'L' + b.join(' ')) +
             handle(a, 'start', v.stops?.[0][1] || '#5534bf') +
             handle(b, 'end', v.stops?.at(-1)[1] || '#ffffff')
+          if (v.stops)
+            v.stops.forEach(([x, c], index) => {
+              if (x > 0.001 && x < 0.999)
+                handles += handle([a[0] + x * (b[0] - a[0]), a[1] + x * (b[1] - a[1])], 'ramp-' + index, c)
+            })
           message = 'Drag the two handles to position the ' + (mode === 'paints' ? 'gradient.' : 'fade.')
         } else {
           const x = v.x * base.w,
@@ -594,7 +640,9 @@ function appearanceDialog(initial = '') {
       }
       if (items.length > 1 && handles) message += ' Handles are shown on the first layer.'
       q('#apHelp').textContent = message
-      svg.innerHTML = bg + shown.map((o) => svgThing(o, false)).join('') + handles
+      const render = () => shown.map((o) => svgThing(o, false)).join('')
+      svg.style.cursor = v?.sources && fieldEditor.drawing() ? 'crosshair' : ''
+      svg.innerHTML = bg + (drag || activeField ? FieldPaint.draft(render) : render()) + handles
       ui.message(msg())
       valid = true
       ui.wait(false)
@@ -702,7 +750,19 @@ function appearanceDialog(initial = '') {
     if (!v) return
     const [scope, name, axis] = key.split('.')
     let rebuild = false
-    if (key === 'dash') {
+    if (scope === 'field') {
+      rebuild = fieldEditor.edit(v, name, val)
+      if (name === 'tool' || name === 'part') return redraw()
+      if (v.nodes && name === 'color') {
+        v.color = v.nodes[0].color
+        if (v.primary) {
+          if (v.kind === 'fill') colorChanged = true
+          else strokeChanged = true
+        }
+      }
+      if (name === 'color' && q('.fp-current')) q('.fp-current').style.setProperty('--fp-color', val)
+      if (eventName === 'change' && ['x', 'y'].includes(name)) rebuild = true
+    } else if (key === 'dash') {
       if (eventName !== 'change') return
       const parts = val.trim() ? val.trim().split(/[ ,]+/).map(Number) : []
       try {
@@ -721,6 +781,7 @@ function appearanceDialog(initial = '') {
       const l = v.stops
       if (name === 'color') l[stopIndex][1] = val
       if (name === 'opacity') l[stopIndex][2] = val / 100
+      if (name === 'mid') l[stopIndex][3] = val / 100
       if (name === 'at') {
         const min = l[stopIndex - 1]?.[0] ?? 0,
           max = l[stopIndex + 1]?.[0] ?? 1
@@ -733,7 +794,19 @@ function appearanceDialog(initial = '') {
     } else if (scope === 'v') {
       if (axis != null) v[name][Number(axis)] = val / 100
       else if (name === 'type') {
-        list()[at] = A.paint({ ...v, type: val })
+        fieldEditor.reset()
+        const next = { ...v, type: val }
+        if (
+          FieldPaint.ramps.includes(val) &&
+          val !== 'linear' &&
+          v.type === 'linear' &&
+          v.start[0] === 0 &&
+          v.start[1] === 0.5
+        )
+          next.start = [0.5, 0.5]
+        if (val === 'linear' && v.type !== 'linear' && v.start?.[0] === 0.5 && v.start[1] === 0.5)
+          next.start = [0, 0.5]
+        list()[at] = A.paint(next)
         stopIndex = 0
         rebuild = true
       } else {
@@ -745,6 +818,7 @@ function appearanceDialog(initial = '') {
         }
         if (name === 'width' && v.primary) widthChanged = true
         v[name] = val
+        if (name === 'interpolation') rebuild = true
         if (name === 'name') q('#apTitle').textContent = heading(v)
       }
     } else return
@@ -838,6 +912,11 @@ function appearanceDialog(initial = '') {
     const v = entry()
     activeField = ''
     if (key === 'accept') return apply()
+    if (key === 'field' && v) {
+      fieldEditor.action(v, k, i)
+      if (!['pick', 'display', 'draw'].includes(k)) record(mode)
+      return redraw()
+    }
     if (key === 'undo' || key === 'redo') return history(key === 'redo')
     if (key === 'cancelChanges') {
       if (toData() !== initialData) {
@@ -934,28 +1013,40 @@ function appearanceDialog(initial = '') {
     } else if (key === 'plusStop') {
       const l = v.stops
       const j = stopIndex === l.length - 1 ? stopIndex - 1 : stopIndex
-      const [x, a, u] = l[j],
-        [y, c, t] = l[j + 1]
-      const ink =
-        '#' +
-        [1, 3, 5]
-          .map((i) =>
-            Math.round((parseInt(a.slice(i, i + 2), 16) + parseInt(c.slice(i, i + 2), 16)) / 2)
-              .toString(16)
-              .padStart(2, '0'),
-          )
-          .join('')
-      l.splice(j + 1, 0, [(x + y) / 2, ink, (u + t) / 2])
+      const t = (l[j][0] + l[j + 1][0]) / 2
+      l.splice(j + 1, 0, [t, ...FieldPaint.rampAt(l, t, v.interpolation)])
       stopIndex = j + 1
     } else if (key === 'minusStop') {
       v.stops.splice(stopIndex, 1)
       stopIndex = Math.min(stopIndex, v.stops.length - 1)
       syncStops(v)
+    } else if (key === 'closeRamp') {
+      const l = v.stops
+      l[l.length - 1] = [1, l[0][1], l[0][2]]
+      syncStops(v)
     } else if (key === 'reverse') {
-      ;[v.start, v.end] = [v.end, v.start]
+      if (v.stops) {
+        const l = v.stops
+        v.stops = l.map((_, i) => {
+          const j = l.length - i - 1,
+            [t, c, a] = l[j]
+          return [
+            1 - t,
+            c,
+            a,
+            ...(j && l[j - 1].length === 4 ? [Math.max(0.01, Math.min(0.99, 1 - l[j - 1][3]))] : []),
+          ]
+        })
+        stopIndex = l.length - stopIndex - 1
+        syncStops(v)
+      } else [v.start, v.end] = [v.end, v.start]
     } else if (key === 'horizontal' || key === 'vertical') {
       v.start =
-        v.kind === 'radial' || v.type === 'radial' ? [0.5, 0.5] : key === 'horizontal' ? [0, 0.5] : [0.5, 0]
+        v.kind === 'radial' || (v.stops && v.type !== 'linear')
+          ? [0.5, 0.5]
+          : key === 'horizontal'
+            ? [0, 0.5]
+            : [0.5, 0]
       v.end = key === 'horizontal' ? [1, 0.5] : [0.5, 1]
     } else return
     record(mode)
@@ -968,6 +1059,19 @@ function appearanceDialog(initial = '') {
     }
   }
   function displace(key, v, old, dx, dy) {
+    if (v.sources || v.nodes) return fieldEditor.move(v, key, old, dx, dy)
+    if (key.startsWith('ramp-')) {
+      const [x, y] = old.start,
+        ax = (old.end[0] - x) * base.w,
+        ay = (old.end[1] - y) * base.h
+      const t = old.stops[stopIndex][0] + (ax * dx + ay * dy) / Math.max(0.000001, ax * ax + ay * ay)
+      v.stops[stopIndex][0] = Math.max(
+        v.stops[stopIndex - 1]?.[0] ?? 0,
+        Math.min(v.stops[stopIndex + 1]?.[0] ?? 1, t),
+      )
+      syncStops(v)
+      return
+    }
     if (key === 'start' || key === 'end') {
       v[key] = [
         Math.min(10, Math.max(-10, old[key][0] + dx / base.w)),
@@ -986,14 +1090,69 @@ function appearanceDialog(initial = '') {
       v.h = h
     }
   }
+  panel.onpointerdown = (e) => {
+    const v = entry(),
+      track = q('.ap-track'),
+      target = e.target.closest('[data-stop]')
+    if (!track || !v?.stops || e.button !== 0 || drag || (!target && e.target !== track)) return
+    const box = track.getBoundingClientRect()
+    if (!target && v.stops.length >= 20) return
+    e.preventDefault()
+    const state = toData()
+    if (target) stopIndex = +target.dataset.stop
+    else {
+      const t = cap01((e.clientX - box.left) / box.width)
+      const row = [t, ...FieldPaint.rampAt(v.stops, t, v.interpolation)]
+      stopIndex = v.stops.findIndex((v) => v[0] > t)
+      if (stopIndex < 0) stopIndex = v.stops.length
+      v.stops.splice(stopIndex, 0, row)
+      dirty.add(mode)
+      syncStops(v)
+      panelUI()
+      preview()
+    }
+    drag = { key: 'strip', box, state, id: e.pointerId, x: e.clientX, from: v.stops[stopIndex][0] }
+    panel.setPointerCapture(e.pointerId)
+  }
+  panel.onpointermove = (e) => {
+    if (drag?.key !== 'strip' || drag.id !== e.pointerId) return
+    const v = entry(),
+      l = v.stops
+    const t = drag.from + (e.clientX - drag.x) / drag.box.width
+    l[stopIndex][0] = Math.max(l[stopIndex - 1]?.[0] ?? 0, Math.min(l[stopIndex + 1]?.[0] ?? 1, t))
+    syncStops(v)
+    dirty.add(mode)
+    preview()
+  }
+  panel.onpointerup = (e) => {
+    if (drag?.key !== 'strip' || drag.id !== e.pointerId) return
+    const moved = drag.state !== toData()
+    drag = null
+    if (moved) record(mode)
+    redraw()
+  }
+  panel.onpointercancel = () => {
+    if (drag?.key !== 'strip') return
+    const { state } = drag
+    drag = null
+    restore(state)
+  }
   svg.onpointerdown = (e) => {
-    const key = e.target.dataset.handle
-    if (!key || e.button !== 0 || !entry()) return
+    const v = entry()
+    const key = v?.sources && fieldEditor.drawing() ? 'mark' : e.target.dataset.handle
+    if (!key || e.button !== 0 || !v || !q('#apHandleSpace')) return
     e.preventDefault()
     const inv = q('#apHandleSpace').getScreenCTM().inverse()
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(inv)
-    drag = { key, p, inv, old: clone(entry()), state: toData(), id: e.pointerId }
+    const state = toData()
+    if (v.sources || v.nodes) fieldEditor.begin(v, key, p)
+    if (key.startsWith('ramp-')) stopIndex = +key.slice(5)
+    drag = { key, p, inv, old: clone(v), state, id: e.pointerId }
     svg.setPointerCapture(e.pointerId)
+    if (key === 'mark') {
+      dirty.add(mode)
+      preview()
+    }
   }
   svg.onpointermove = (e) => {
     if (!drag || drag.id !== e.pointerId) return
@@ -1004,8 +1163,9 @@ function appearanceDialog(initial = '') {
   }
   svg.onpointerup = (e) => {
     if (drag?.id !== e.pointerId) return
+    const moved = drag.state !== toData()
     drag = null
-    record(mode)
+    if (moved) record(mode)
     redraw()
   }
   svg.onpointercancel = () => {
