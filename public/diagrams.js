@@ -590,8 +590,8 @@ const Diagrams = (() => {
   function release(d, o, index) {
     check(o?.diagram && !o.locked, 'Select an unlocked diagram.')
     check(
-      !o.symbol && !o.clips && !o.appearance && !o.master && !o.blend,
-      'Detach shared content, effects and masks before separating this diagram.',
+      !o.symbol && !o.clips && !o.appearance && !o.master && !o.blend && !o.plane,
+      'Detach shared content, effects and masks and return to flat view before separating this diagram.',
     )
     check(
       !d.things.some(

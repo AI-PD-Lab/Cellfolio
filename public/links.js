@@ -40,6 +40,8 @@ const FigureLinks = (() => {
       'matrix',
       'construction',
       'parametric',
+      'table',
+      'diagram',
       'evenOdd',
       'points',
       'spacing',
@@ -211,6 +213,7 @@ const FigureLinks = (() => {
       b.w = a.w
       b.h = a.h
       b.rot = a.rot || 0
+      copyField(a, b, 'plane')
       b.x = cx - b.w / 2
       b.y = cy - b.h / 2
     } else {
@@ -476,6 +479,15 @@ const FigureLinks = (() => {
     for (const p of Object.values(o.parts || {})) record(p, ['fill', 'stroke', 'end', 'tint'])
     for (const p of o.vector?.layers || []) record(p, ['fill', 'stroke', 'color'])
     for (const s of o.trace?.segments || []) record(s, [0])
+    if (o.table) {
+      record(o.table, ['ink', 'paper', 'heading', 'headingInk', 'stripe', 'line', 'accent'])
+      for (const v of Object.values(o.table.styles)) {
+        record(v, ['fill', 'ink'])
+        for (const k of ['top', 'right', 'bottom', 'left']) record(v[k], ['color'])
+      }
+      for (const rule of o.table.rules) record(rule, ['low', 'mid', 'high', 'color', 'ink'])
+    }
+    record(o.plane, ['side'])
     record(o.chart?.style, ['ink', 'paper', 'background', 'accent', 'gridColor'])
     for (const s of o.chart?.plot?.series || []) record(s, ['color'])
     return entries

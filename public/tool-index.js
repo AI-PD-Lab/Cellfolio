@@ -46,6 +46,12 @@ const ToolIndex = (() => {
         'master',
       ],
       [
+        'figureTable',
+        'Insert a table',
+        'editable figure table cells merge split worksheet icons linked range values rule conditional bars',
+        'table',
+      ],
+      [
         'diagram',
         'Smart diagrams',
         'steps workflow timeline flowchart mind map tree cycle Gantt schedule swimlanes milestones editable',

@@ -644,6 +644,7 @@ const WorkspaceUI = (() => {
       ],
     ]
     const top = [
+      ['figureTable', 'table-2', 'Table', 'Merge, style or link worksheet cells'],
       ['diagram', 'workflow', 'Diagrams', 'Smart flowcharts and timelines'],
       ['panel-templates', 'layout-template', 'Templates', 'Reusable scientific layouts'],
     ]

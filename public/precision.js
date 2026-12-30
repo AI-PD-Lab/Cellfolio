@@ -85,6 +85,7 @@ function layerCaption(o) {
     o.text ||
     o.iconName ||
     o.chart?.title ||
+    o.table?.title ||
     (o.duplex
       ? o.duplex.single
         ? 'Single strand'

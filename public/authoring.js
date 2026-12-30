@@ -48,6 +48,7 @@ function createAuthoring(engine, library) {
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     inset: '',
     diagram: 'diagram',
+    table: 'table',
     chart: 'chart',
     strand: 'key points unit spacing offset smooth follow closed hue duplex parts inkMap ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
@@ -138,6 +139,10 @@ function createAuthoring(engine, library) {
     textStyle: [
       'action id name newId kind base next values pack start end thenNext apply capture keepLocal inherit replace styles',
       'Create and apply linked paragraph or character styles across all artboards. Use install for a preset pack. Create with capture=true or sample a selected layer. Update a style by ID or duplicate with inherit=true. Use apply, clear, reset or detach on text, optionally on a range. Delete retains formatting. Use select to find usages on the active page and inspect_text_styles for the full book.',
+    ],
+    table: [
+      FigureTables.options,
+      'Create and edit a publication table with merged cells, per-cell typography, illustration icons, conditional formatting and optional live links to worksheet ranges. Use table_guide or inspect_table for ranges and presets.',
     ],
     diagram: [
       'action id layerName x y w h rot values preset outline step at from to',
@@ -450,6 +455,7 @@ function createAuthoring(engine, library) {
         ...(['dataField', 'mergeRecords'].includes(command) ? DataFields.guide() : {}),
         ...(command === 'clip' ? LayerClips.guide() : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
+        ...(command === 'table' ? FigureTables.guide() : {}),
         ...(command === 'diagram' ? Diagrams.guide() : {}),
         ...(command === 'textStyle' ? TypeStyles.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
@@ -1334,6 +1340,28 @@ function createAuthoring(engine, library) {
       const items = op === 'select' && (!ids || !ids.length) ? d.things : resolve(ids ?? selected)
       if (op === 'select') return select(d, items, a)
       if (op === 'textStyle') return TypeStyles.edit(d, items, a)
+      if (op === 'table') {
+        const action = a.action || 'insert'
+        if (action === 'insert') {
+          const table = FigureTables.create(d, a, libraryIndex)
+          const [width, height] = FigureTables.dimensions(table)
+          return add([put(d, 'table', a, width, height, { table, rot: n(a.rot ?? 0) })])
+        }
+        check(items.length === 1 && items[0].table && !items[0].locked, 'Select one unlocked table.')
+        const o = items[0]
+        if (action === 'release') return FigureTables.release(d, o, libraryIndex)
+        const [width, height] = FigureTables.dimensions(o.table)
+        o.table = FigureTables.edit(d, o.table, a, libraryIndex)
+        if (a.fit) {
+          const [w, h] = FigureTables.dimensions(o.table)
+          o.w *= w / width
+          o.h *= h / height
+        }
+        for (const k of ['x', 'y', 'rot', 'w', 'h'])
+          if (a[k] != null) o[k] = n(a[k], ['w', 'h'].includes(k) ? 0.01 : -50000)
+        if (a.layerName != null) o.layerName = title(a.layerName)
+        return items
+      }
       if (op === 'diagram') {
         const action = a.action || 'insert'
         if (action === 'insert') {
@@ -1660,6 +1688,7 @@ function createAuthoring(engine, library) {
         o.text?.slice(0, 120) ||
         o.iconName ||
         o.chart?.title ||
+        o.table?.title ||
         o.diagram?.title ||
         (o.diagram && Diagrams.layouts[o.diagram.layout]) ||
         ref?.label ||
@@ -1676,6 +1705,14 @@ function createAuthoring(engine, library) {
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
       ...(InkStudio.shape(o)
         ? { ink: { kind: o.construction.settings.nib.kind, width: InkStudio.current(o).width } }
+        : {}),
+      ...(o.table
+        ? {
+            table: {
+              rows: o.table.rows.length, columns: o.table.widths.length, theme: o.table.theme,
+              merged: o.table.merges.length, link: o.table.link, issue: o.tableError,
+            },
+          }
         : {}),
       ...(o.diagram
         ? {
@@ -1768,6 +1805,9 @@ function createAuthoring(engine, library) {
     LayerClips,
     DataFields,
     MasterPages,
+    FigureTables,
+    tableInfo: (o, range, details) => FigureTables.inspect(o, libraryIndex, range, details),
+    tableSpec: (a) => FigureTables.create({}, a, libraryIndex),
     Diagrams,
     diagramInfo: (o) => Diagrams.inspect(o, libraryIndex),
     diagramSpec: (a) => Diagrams.create(a, libraryIndex),

@@ -332,6 +332,7 @@ function createEngine(library) {
     if (typeof Artboards === 'undefined') return doc
     const checked = Artboards.validate(d, doc, validatePage)
     if(typeof DataFields!=='undefined') DataFields.refresh(checked,index)
+    if(typeof FigureTables!=='undefined') FigureTables.refresh(checked)
     return checked
   }
   function validatePage(d) {
@@ -359,6 +360,7 @@ function createEngine(library) {
             'image',
             'inset',
             'diagram',
+            'table',
             'text',
             'ellipse',
             'rect',
@@ -498,7 +500,8 @@ function createEngine(library) {
           smooth: smooth !== false,
         })
       }
-      if (o.kind === 'diagram') a.diagram = Diagrams.validate(o.diagram,index)
+      if (o.kind === 'table') a.table = FigureTables.validate(o.table,index)
+      else if (o.kind === 'diagram') a.diagram = Diagrams.validate(o.diagram,index)
       else if (o.kind === 'inset') a.inset = Insets.validate(o.inset, validatePage)
       else if (o.kind === 'chart') a.chart = chartData(o.chart)
       else if (o.kind === 'icon' || o.kind === 'strand') {

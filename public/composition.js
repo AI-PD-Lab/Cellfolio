@@ -3,6 +3,7 @@ function graphPanel(el) {
   el.innerHTML =
     btn('dataLab','chart-spline','Data & graphs','Analyze data, edit worksheets and create graphs','primary wide labPanelButton')+
     btn('sheetLab','table-2','Worksheets'+(doc.sheets?.length?' · '+doc.sheets.length:''),'Open saved data and results','border wide')+
+    btn('figureTable', 'table-2', 'Insert table', 'Edit a publication table or link a worksheet range', 'border wide') +
     btn('figureStudio', 'panels-top-left', 'Assemble figure', '', 'border wide') +
     '<p class="sub">Choose a graph and paste your own data. Double-click a graph on the canvas to edit it.</p><div class="modelGallery graphGallery">' +
     Object.entries(chartNames)

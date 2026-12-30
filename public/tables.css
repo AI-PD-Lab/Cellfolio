@@ -1,0 +1,420 @@
+/* Keep ranges on a scrollable surface. The inspector and name box stay put. */
+#dialog:has(.tb-editor) {
+  padding: 20px 24px;
+  width: min(1250px, 96vw);
+  min-width: 0;
+  max-height: 96vh;
+  overflow: auto;
+  color: #30324c;
+}
+#dialog:has(.tb-editor) form > .row:first-child {
+  margin: 0 0 14px;
+}
+#dialog:has(.tb-editor) form > button.primary {
+  float: right;
+  width: auto;
+  min-width: 148px;
+  margin-top: 16px;
+}
+#dialog :is(.tb-editor, .tb-actions) {
+  font:
+    500 13px/1.35 Inter,
+    Arial,
+    sans-serif;
+  --tb-line: #e1e3ed;
+  --tb-accent: #6543d5;
+  --tb-tint: #eeeafd;
+  --tb-ink: #343552;
+}
+#dialog .tb-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(268px, 25vw, 309px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+  height: clamp(390px, calc(93vh - 149px), 763px);
+}
+#dialog :is(.tb-main, .tb-sidebar) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  gap: 10px;
+}
+#dialog .tb-main {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+#dialog :is(.tb-editor, .tb-actions) button {
+  min-height: 32px;
+  border: 1px solid var(--tb-line);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--tb-ink);
+  font-weight: 550;
+  font-size: 12px;
+  line-height: 1.2;
+  padding: 6px 9px;
+  margin: 0;
+  background: white;
+  white-space: nowrap;
+}
+#dialog :is(.tb-editor, .tb-actions) button > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+#dialog :is(.tb-editor, .tb-actions) button:hover:not(:disabled) {
+  background: #f5f3fd;
+  color: var(--tb-accent);
+  border-color: #d6cdf0;
+}
+#dialog .tb-editor :is(button.tb-on, button[data-tb='addRule']) {
+  background: var(--tb-tint);
+  color: var(--tb-accent);
+  border-color: #ddd2fa;
+}
+#dialog .tb-editor button:disabled {
+  opacity: 0.44;
+  cursor: default;
+}
+#dialog .tb-editor :is(label, summary) {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 550;
+  color: #595c74;
+  margin: 0;
+}
+#dialog .tb-editor :is(input:not([type='checkbox'], [type='file']), select, textarea) {
+  color: var(--tb-ink);
+  padding: 6px 8px;
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--tb-line);
+  border-radius: 8px;
+  margin: 0;
+  background-color: white;
+  font:
+    500 13px/1.35 Inter,
+    Arial,
+    sans-serif;
+}
+#dialog .tb-editor select {
+  padding-right: 21px;
+  text-overflow: ellipsis;
+}
+#dialog .tb-editor input[type='color'] {
+  padding: 2px;
+  cursor: pointer;
+}
+#dialog :is(.tb-editor, .tb-actions) .tb-check {
+  display: inline-flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  font-size: 12px;
+  gap: 7px;
+  min-height: 32px;
+  margin: 0;
+  font-weight: 500;
+  white-space: nowrap;
+}
+#dialog :is(.tb-editor, .tb-actions) input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--tb-accent);
+  margin: 0;
+  flex: none;
+}
+#dialog .tb-editor :is(textarea, input, select):focus {
+  outline: 2px solid #d6cffc;
+  border-color: #967ef4;
+}
+#dialog .tb-editor .sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: #696d86;
+  margin: 0;
+  line-height: 1.5;
+}
+#dialog .tb-line,
+#dialog .tb-row,
+#dialog .tb-actions,
+#tb-zoom,
+#tb-foot,
+#tb-tabs,
+.tb-entry {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+#dialog .tb-line {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#dialog .tb-line i {
+  height: 21px;
+  width: 1px;
+  background: var(--tb-line);
+  margin: 0 3px;
+}
+#dialog #tb-start {
+  width: 152px;
+  flex: auto;
+  max-width: 216px;
+}
+#dialog #tb-address {
+  width: 104px;
+  flex: none;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: #533bbe;
+}
+#dialog #tb-value {
+  resize: none;
+  overflow-y: auto;
+  min-height: 34px;
+  white-space: pre;
+}
+#dialog #tb-value:read-only {
+  background: #f7f8fc;
+}
+#tb-scroll {
+  background: #f6f7fb;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 13px;
+  border: 1px solid var(--tb-line);
+  padding: 14px;
+  touch-action: pan-x pan-y;
+  display: flex;
+  outline-offset: -1px;
+}
+#tb-scroll:focus-visible {
+  outline: 1px solid #b5a6f1;
+}
+#tb-canvas {
+  flex: none;
+  position: relative;
+  margin: auto;
+  user-select: none;
+  touch-action: none;
+}
+#tb-canvas > svg {
+  max-width: none;
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+#tb-canvas .tb-guides {
+  text-anchor: middle;
+  fill: #636580;
+  font-weight: 550;
+}
+#tb-canvas .tb-guides text {
+  pointer-events: none;
+}
+#tb-canvas .tb-guides rect {
+  fill: #e9ecf4;
+  stroke: #dbe0ea;
+  cursor: pointer;
+}
+#tb-canvas .tb-guides rect:hover {
+  fill: #ddd7f9;
+}
+#tb-canvas .tb-areas rect {
+  stroke: #aab1ca;
+  stroke-opacity: 0.56;
+  cursor: cell;
+}
+#tb-canvas .tb-areas rect:hover {
+  stroke: #7455d3;
+  stroke-opacity: 1;
+}
+#tb-canvas [data-tb-resize] {
+  fill: transparent;
+  cursor: col-resize;
+}
+#tb-canvas [data-tb-resize^='height'] {
+  cursor: row-resize;
+}
+#tb-canvas [data-tb-resize]:hover {
+  fill: #d7ccff;
+}
+#dialog #tb-inline {
+  position: absolute;
+  z-index: 2;
+  min-height: 0;
+  resize: none;
+  padding: 5px;
+  border: 2px solid var(--tb-accent);
+  border-radius: 2px;
+}
+#tb-foot {
+  justify-content: space-between;
+}
+#tb-status {
+  font-size: 12px;
+  color: #686a86;
+}
+#tb-status.tb-error {
+  color: #b33448;
+}
+#dialog #tb-zoom {
+  gap: 2px;
+}
+#dialog #tb-zoom button {
+  border-color: transparent;
+  padding: 5px;
+}
+#dialog #tb-tabs {
+  background: #f3f4f9;
+  border-radius: 9px;
+  padding: 3px;
+  gap: 1px;
+}
+#dialog #tb-tabs button {
+  flex: 1;
+  padding: 5px 7px;
+  min-height: 29px;
+  background: transparent;
+  border: none;
+}
+#dialog #tb-tabs button.tb-on {
+  color: var(--tb-accent);
+  background: white;
+  box-shadow: 0 1px 5px #2924541a;
+}
+#tb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 3px 5px 14px 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#tb-panel > * {
+  flex-shrink: 0;
+}
+#dialog #tb-panel h3 {
+  font-size: 14px;
+  color: var(--tb-ink);
+  margin: 3px 0;
+  font-weight: 620;
+}
+#dialog #tb-panel details {
+  border-top: 1px solid var(--tb-line);
+  padding-top: 10px;
+}
+#dialog #tb-panel details[open] > * + * {
+  margin-top: 11px;
+}
+#dialog #tb-panel summary {
+  display: list-item;
+  cursor: pointer;
+  color: var(--tb-ink);
+  font-weight: 620;
+  font-size: 13px;
+}
+#dialog #tb-panel summary::marker {
+  color: var(--tb-accent);
+}
+#tb-panel .tb-edges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#dialog #tb-panel .tb-row {
+  align-items: end;
+  gap: 7px;
+}
+#dialog .tb-row label {
+  flex: 1;
+}
+#dialog .tb-row label.tb-check {
+  flex: 0 0 auto;
+  padding: 0 3px;
+}
+#dialog .tb-row button:last-child:has(span),
+#dialog .tb-row button[data-tb^='rule:'] {
+  flex: 1;
+}
+#dialog #tb-icons {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+#dialog #tb-icons button {
+  padding: 5px;
+  min-height: 40px;
+}
+#tb-icons img {
+  height: 31px;
+  max-width: 100%;
+  object-fit: contain;
+}
+#tb-icons p {
+  grid-column: 1/-1;
+}
+#dialog #tb-paste {
+  height: auto;
+  min-height: 80px;
+  resize: vertical;
+  white-space: pre;
+}
+#dialog #tb-file[hidden] {
+  display: none;
+}
+#dialog .tb-actions {
+  float: left;
+  gap: 10px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+#tb-dimensions {
+  color: #6b6d84;
+  font-size: 12px;
+}
+@media (max-width: 1060px) {
+  #dialog:has(.tb-editor) {
+    padding: 15px;
+  }
+  #dialog .tb-editor {
+    gap: 13px;
+  }
+  #dialog #tb-tools button:has(svg) span,
+  #tb-dimensions {
+    display: none;
+  }
+  #dialog #tb-start {
+    max-width: 145px;
+  }
+}
+@media (max-width: 690px) {
+  #dialog .tb-editor {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+  #dialog .tb-main {
+    height: 60vh;
+    min-height: 345px;
+  }
+  #dialog .tb-sidebar {
+    max-height: 405px;
+  }
+  #dialog .tb-actions {
+    float: none;
+  }
+  #dialog:has(.tb-editor) form > button.primary {
+    float: none;
+    width: 100%;
+  }
+}

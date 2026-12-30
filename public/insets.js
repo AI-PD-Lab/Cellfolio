@@ -163,8 +163,10 @@ const Insets = (() => {
   }
   const artwork = (things) =>
     TilePaint.artwork(
-      Diagrams.artwork(
-        LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o])),
+      FigureTables.artwork(
+        Diagrams.artwork(
+          LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o])),
+        ),
       ),
     )
   function frame(rows) {

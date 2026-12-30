@@ -995,6 +995,7 @@ function svgThing(o, edit) {
   if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.crop) b = cropDrawing(b, o)
+  if (o.table) b = FigureTables.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
   if (o.diagram) b = Diagrams.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
   if (o.inset) b = Insets.draw(o, svgThing, cropContour, 'cf-zoom-' + ++shapeSerial)
   if (o.kind === 'strand') b = drawStrand(o, edit)
@@ -1193,7 +1194,7 @@ function credits(figure = doc) {
     [
       ...(figure.importCredit ? [figure.importCredit] : []),
       ...new Set(
-        (figure.things.some((o) => o.inset || o.clips || o.diagram || o.appearance?.paints) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
+        (figure.things.some((o) => o.inset || o.clips || o.diagram || o.table || o.appearance?.paints) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
           .filter((o) => o.key || o.iconName)
           .map((o) =>
             o.key

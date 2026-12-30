@@ -56,6 +56,8 @@ export const extensions = [
   'public/master-pages.js',
   'public/diagram-layout.js',
   'public/diagrams.js',
+  'public/table-layout.js',
+  'public/tables.js',
   'public/constraints.js',
   'public/drafting.js',
   'public/tool-index.js',

@@ -346,6 +346,15 @@ const Worksheets = (() => {
     for (const entry of sheets) children.get(entry.source?.sheet)?.push(entry.id)
     const display = new Map(sheets.map((s) => [s.id, []]))
     for (const layer of Artboards.items(d)) {
+      const table = layer.table
+      if (table?.link)
+        display.get(table.link.sheet)?.push({
+          id: layer.id,
+          kind: 'table',
+          method: 'range',
+          title: layer.layerName || table.title,
+          stale: !!layer.tableError || table.link.revision !== map.get(table.link.sheet)?.revision,
+        })
       const link = layer.chart?.link
       if (link)
         display.get(link.sheet)?.push({
@@ -577,13 +586,23 @@ const Worksheets = (() => {
     }
     for (const t of sheets) if (!only || only.includes(t.id)) await update(t)
     const checked = logs.length ? ScienceData.sheets(sheets) : sheets
-    if (only) return { doc: { ...d, sheets: checked }, logs }
+    if (only) {
+      const updated = {
+        ...Artboards.replaceItems(
+          d,
+          Artboards.items(d).map((o) => (o.table?.link ? { ...o } : o)),
+        ),
+        sheets: checked,
+      }
+      if (typeof FigureTables !== 'undefined') FigureTables.refresh(updated)
+      return { doc: updated, logs }
+    }
     const things = []
     for (const o of Artboards.items(d)) {
       const link = o.chart?.link
       const sheet = link && index.get(link.sheet)
       if (!link || !sheet || skipped.has(o.id) || (!force && sheet.revision === link.revision)) {
-        things.push(o)
+        things.push(o.table?.link ? { ...o } : o)
         continue
       }
       try {
@@ -613,7 +632,9 @@ const Worksheets = (() => {
         throw Error((o.chart.title || 'Linked graph') + ' · ' + error.message)
       }
     }
-    return { doc: { ...Artboards.replaceItems(d, things), sheets: checked }, logs }
+    const updated = { ...Artboards.replaceItems(d, things), sheets: checked }
+    if (typeof FigureTables !== 'undefined') FigureTables.refresh(updated)
+    return { doc: updated, logs }
   }
   return {
     imageLink,

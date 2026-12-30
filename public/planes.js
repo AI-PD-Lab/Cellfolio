@@ -29,7 +29,7 @@ const PlaneStudio = (() => {
     mirrorX: false,
     mirrorY: false,
   }
-  const types = ['icon', 'image', 'rect', 'ellipse', 'path', 'chart', 'diagram', 'text']
+  const types = ['icon', 'image', 'rect', 'ellipse', 'path', 'chart', 'diagram', 'table', 'text']
   const actions = ['project', 'flat', 'stack', 'shift', 'grid', 'stop']
   const optionKeys = 'action values layout gap align dx dy dz applyGrid draw snap visible spacing'
   const contours = new Set(['rect', 'ellipse', 'path'])

@@ -145,6 +145,23 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ['id'],
     ),
     make(
+      'table_guide',
+      'Get the table editing guide, or preview a preset as editable values. Use edit_figure with op table.',
+      { preset: oneOf(...editor.FigureTables.catalog().map((t) => t.id)) },
+    ),
+    make(
+      'inspect_table',
+      'Read an editable figure table or a range. Include details for measured positions, fitted text sizes and visible merged cells.',
+      {
+        id,
+        board,
+        object: layerId,
+        range: text('A1 or A1:C5. Omit for all values and settings.'),
+        details: bool,
+      },
+      ['id', 'object'],
+    ),
+    make(
       'diagram_guide',
       'Browse responsive diagram layouts, presets and commands. Optionally read one preset or parse a text outline without creating a project. Use edit_figure with op diagram to apply.',
       {
@@ -382,7 +399,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
     ),
     make(
       'export_figure',
-      'For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
+      'For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
         board,
@@ -1323,8 +1340,13 @@ export function studioService({ engine, science, save, read, list, manage, summa
       } else if (action === 'delete') {
         check(
           !d.sheets.some((s) => s.source?.sheet === sheet.id) &&
-            !B.items(d).some((o) => o.chart?.link?.sheet === sheet.id || o.field?.sheet === sheet.id),
-          'Detach dependent calculations, charts or data fields before removing their source.',
+            !B.items(d).some(
+              (o) =>
+                o.chart?.link?.sheet === sheet.id ||
+                o.field?.sheet === sheet.id ||
+                o.table?.link?.sheet === sheet.id,
+            ),
+          'Detach dependent calculations, charts, tables or data fields before removing their source.',
         )
         d.sheets = d.sheets.filter((s) => s !== sheet)
         sheet = null
@@ -1826,6 +1848,11 @@ export function studioService({ engine, science, save, read, list, manage, summa
     }
     if (type === 'credits') return file('credits.txt', 'text/plain', graphics.credits(d) + '\n')
     if (type === 'csv') {
+      if (a.object) {
+        const o = resolve(d, a.object)
+        check(o.table, 'Choose a figure table, or omit object and specify a worksheet ID.')
+        return file('csv', 'text/csv', '\uFEFF' + W.delimited(o.table.rows, ',', true))
+      }
       const t = lookup(d, a.sheet)
       return file('csv', 'text/csv', '\uFEFF' + W.delimited([t.headers, ...t.rows], ',', true))
     }
@@ -2031,6 +2058,12 @@ export function studioService({ engine, science, save, read, list, manage, summa
         return style
       }
       return { styles, unused: editor.TypeStyles.unused(doc) }
+    }
+    if (name === 'table_guide')
+      return a.preset ? { spec: editor.tableSpec(a) } : editor.FigureTables.guide()
+    if (name === 'inspect_table') {
+      const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
+      return editor.tableInfo(o, a.range, a.details)
     }
     if (name === 'diagram_guide')
       return a.preset != null || a.outline != null ? { spec: editor.diagramSpec(a) } : editor.Diagrams.guide()

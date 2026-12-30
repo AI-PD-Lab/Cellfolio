@@ -173,6 +173,7 @@ function finish() {
       toast(e.message)
     }
   }
+  FigureTables.refresh(doc)
   const dataFields = engine.refreshFields(doc, false, DataFields.capture(linkSnapshot))
   if (dataFields.detached) toast('Direct edits detached the affected data fields.')
   if (dataFields.icons) loadDoc(doc).then(canvas).catch(()=>toast('A linked icon could not load.'))
@@ -273,6 +274,7 @@ function paint() {
           )
         : '') +
       (sel.length===1 && InkStudio.shape(o)?btn('inkWidth','move-vertical','Ink','Edit brush and stroke width','toolCaption'):'')+
+      (sel.length===1 && o.table?btn('editTable','table-2','Edit table','Edit table and cell styles','toolCaption'):'')+
       (sel.length===1 && o.diagram?btn('editDiagram','workflow','Edit steps','Edit diagram layout and content','toolCaption'):'')+
       (sel.length===1 && o.inset?btn('inset','zoom-in','Detail','Edit magnified view','toolCaption'):'')+
       (partTargets().length
@@ -376,6 +378,7 @@ function selectionName(o) {
           : o.text ||
             {
               chart: o.chart?.title || 'Chart',
+              table: o.table?.title || 'Table',
               diagram: o.diagram?.title || Diagrams.layouts[o.diagram?.layout],
               rect: 'Rectangle',
               image: 'Image',
@@ -897,12 +900,13 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand', 'inset', 'diagram'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
+        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
         if(isLine(one()))acts.route()
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
+        else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()
         else if (one().inset) acts.inset()
         else if(one().ribbon)acts.bioBrush()

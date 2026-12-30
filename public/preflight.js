@@ -696,6 +696,19 @@ const Preflight = (() => {
           { ...(suggestion ? { suggestion } : {}) },
         )
       }
+      if (o.table) {
+        const { things, clipped, smaller, warnings } = FigureTables.layout(o, null)
+        if (o.tableError)
+          raise(o, 'science', 'table-link', 'Table uses saved values', o.tableError, 'error')
+        const sizes = things.filter((t) => t.kind === 'text').map((t) => t.fs)
+        if (sizes.length) ptIssue(o, Math.min(...sizes), 'Table type')
+        for (const t of things) {
+          ink(t.color)
+          ink(t.stroke)
+        }
+        if (clipped.length) raise(o, 'text', 'table-clip', 'Clipped table cells', warnings[0], 'error')
+        if (smaller.length) raise(o, 'layout', 'table-fit', 'Fitted table text', warnings.at(-1), 'review')
+      }
       if (o.diagram) {
         const { things, warnings } = Diagrams.layout(o, null)
         const labels = things.filter((t) => t.kind === 'text')
