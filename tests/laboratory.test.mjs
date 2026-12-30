@@ -155,6 +155,22 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(curves.tables[0].rows[0][0], 'Offset decay')
   assert.equal(curves.plots.length, 4)
   for (const plot of curves.plots) ScienceData.chart({ plot })
+  const summarySpec = await api.execute('science_catalog', { area: 'analysis', id: 'global_fit' })
+  const readings = await api.execute('analyze_data', {
+    method: 'global_fit',
+    table: await api.execute('analysis_example', { method: 'global_fit' }),
+    options: {
+      shared: ['Start', 'Plateau'],
+      curveReadings: summarySpec.controls.curveReadings.guide.example,
+    },
+  })
+  const estimates = readings.tables.find((t) => t.name === 'Derived values')
+  assert.equal(estimates.rows.length, 8)
+  const contrasts = readings.tables.find((t) => t.name === 'Derived comparisons')
+  assert.equal(contrasts.rows.length, 4)
+  assert.ok(contrasts.rows.every((row) => row[8] >= row[7] && row[9] === 'OK'))
+  assert.ok(readings.plots.some((p) => p.title === 'Half-life'))
+  for (const plot of readings.plots) ScienceData.chart({ plot })
   const math = await api.execute('science_catalog', { area: 'analysis', id: 'calculate' })
   assert.ok(math.functions.includes('rolling'))
   assert.ok(math.windows.conditional.includes('meanif'))

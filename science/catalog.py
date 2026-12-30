@@ -38,6 +38,7 @@ import generalized  # noqa: F401
 import validation  # noqa: F401
 import fit  # noqa: F401
 import curve_selection
+import curve_readings
 from regression import EQUATIONS
 from curve_library import MODELS, FUNCTIONS
 
@@ -354,6 +355,7 @@ model_terms.register(CONTROLS, ALIASES, select, number, check, vector)
 association.register(CONTROLS, ALIASES, select, number, check, vector)
 simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 curve_selection.register(CONTROLS, ALIASES, select, number, check)
+curve_readings.register(CONTROLS, ALIASES, METHODS)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.

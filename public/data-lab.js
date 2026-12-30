@@ -2432,6 +2432,7 @@ async function openDataLab({
             : id !== 'mode')
           return f('option.' + k, ctl.label, v, 'select', { choices })
         }
+        if (k === 'curveReadings') return CurveReadingsUI.summary(v)
         if (k === 'curveModels') return EquationGallery.entry(k, v, meta)
         if (ctl.type === 'study') return SimulationUI.title(m, meta, settings)
         const model = RegressionUI.field(m, k, ctl, settings, colIndices, t)
@@ -3253,6 +3254,7 @@ async function openDataLab({
       }
       if (['equation', 'formula', 'plotFormula'].includes(k)) {
         for (const x of CurveUI.fields) delete settings[x]
+        delete settings.curveReadings
         drawInspector()
       }
       if (k === 'curveScore' && ['mae', 'rmse'].includes(v)) {
@@ -3492,11 +3494,21 @@ async function openDataLab({
         schedule(0)
       })
     }
+    if (action === 'curveSummary') {
+      return CurveReadingsUI.open(ui, lookup(), inputOptions(), meta, source(), (values) => {
+        settings.curveReadings = values
+        changed = true
+        drawInspector()
+        schedule(0)
+      })
+    }
     if (action === 'equations') {
       const field = arg
       return EquationGallery.open(ui, field, inputOptions(), meta, (value) => {
-        if (field === 'equation' && value !== settings.equation)
+        if (field === 'equation' && value !== settings.equation) {
           for (const k of CurveUI.fields) delete settings[k]
+          delete settings.curveReadings
+        }
         settings[field] = value
         changed = true
         drawInspector()

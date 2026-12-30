@@ -13,6 +13,7 @@ from core import method, require, missing, finite, ci_header, series
 from regression import REG, EQUATIONS, equation, vector
 from curve_library import expression
 from model_checks import curve_checks
+from curve_readings import readings
 
 
 @dataclass
@@ -566,6 +567,7 @@ def advanced(a):
         formula=a.opt("formula", "c + A*exp(-k*x)") if a.key == "formula_fit" else None,
     ).solve()
     report(a, p)
+    readings(a, p)
 
 
 @method(
@@ -640,13 +642,14 @@ def fit_collection(a, data, share, formula=None):
     if p.shared:
         a.note("Curves share selected parameters and a common residual scale.")
     if p.shared and p.loss == "linear" and a.opt("curveCompare", True):
+        if not any(p.names[j] in p.shared for _, j in p.free):
+            a.note("No free coefficients are shared, so the two models are equivalent.")
+            readings(a, p)
+            return
         try:
             full = Problem(a, data, model, formula=formula)
             start = np.array([p.params[i, j] for i, j in full.free])
             full.solve(start)
-            if full.p == p.p:
-                a.note("No free coefficients are shared, so the two models are equivalent.")
-                return
             criteria(a, [("Shared", p), ("Separate", full)])
             nested(a, p, full)
             a.table(
@@ -682,6 +685,7 @@ def fit_collection(a, data, share, formula=None):
             )
         except ValueError as exc:
             a.note("Separate fit unavailable. " + str(exc))
+    readings(a, p)
 
 
 @method(
@@ -764,6 +768,7 @@ def standard(a):
     from calibration import invert
 
     invert(a, p, xs, values)
+    readings(a, p)
 
 
 @method(

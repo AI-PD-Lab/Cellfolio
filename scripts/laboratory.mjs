@@ -956,7 +956,7 @@ export async function scienceCall(service, name, args) {
         ...(controls.worksheetMath || controls.worksheetWhen
           ? { guide: catalog.sheetGuide, functions: catalog.sheetFunctions, windows: catalog.windows }
           : {}),
-        ...(controls.formula || controls.plotFormula || controls.curveModels
+        ...(controls.formula || controls.plotFormula || controls.curveModels || controls.curveReadings
           ? { functions: catalog.functions, expressionGuide: catalog.expressionGuide }
           : {}),
         ...(controls.curveModels ? { curveGuide: catalog.curveGuide, models: catalog.curveGallery } : {}),
