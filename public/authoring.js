@@ -52,7 +52,7 @@ function createAuthoring(engine, library) {
     equation: 'color equation',
     contents: 'contents',
     chart: 'chart',
-    strand: 'key points unit spacing offset smooth follow closed hue duplex parts partSets inkMap ribbon',
+    strand: 'key points unit spacing offset smooth follow closed hue duplex parts partSets inkMap ribbon tangents placements',
     arrow: 'color weight dashed rx ry from to bend tip route',
     leader: 'color weight dashed rx ry from to bend tip route',
     line: 'color weight dashed rx ry from to bend tip brush spacing controls route',
@@ -221,7 +221,7 @@ function createAuthoring(engine, library) {
     ],
     dna: [
       'x y w h id points unit spacing closed smooth follow offset duplex layerName',
-      'Editable paired strands. duplex.look may be letters, twist, rungs, tiles or beads. ends are the four independent trim counts.',
+      'Editable paired strands. duplex.look may be letters, twist, rungs, tiles or beads. ends are the four independent trim counts. Optional sequence gives the displayed ATCG letters on strand A, one per site. The opposite letters are drawn automatically.',
     ],
     graph: [
       'chart x y w h id layerName',
@@ -345,7 +345,11 @@ function createAuthoring(engine, library) {
       'edits ranges remove reset',
       'Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices.',
     ],
-    dnaStyle: ['values', 'Adjust the duplex settings on selected DNA brushes.'],
+    dnaStyle: ['values', 'Adjust the duplex settings on selected DNA brushes. For custom letters set sequence and sites together. Set sequence to null to use a schematic. Twist supports turns and phase in turns.'],
+    brushEdit: [
+      'action at to index side delta link',
+      'Cut, open or trim a brush at a distance fraction. Add and remove anchors or edit cubic control handles. Use inspect_brush for the current curve.',
+    ],
     brushPath: [
       'points unit spacing closed follow smooth offset key',
       'Reshape selected repeating brushes or change their spacing and motif.',
@@ -377,6 +381,7 @@ function createAuthoring(engine, library) {
     paste: { mode: 'table', sheet: 'visits', name: 'Visits', text: 'Day\tCount\n1\t4\n2\t7', header: true },
     review: { action: 'add', x: 140, y: 180, text: 'Check the label alignment.' },
     illustration: {action:'insert',preset:'bio_antibody',values:{left:31,right:58},look:'shaded'},
+    brushEdit: { action: 'cut', at: 0.5 },
     bioBrush: { action: 'insert', preset: 'fluid', form: 'bend', unit: 55 },
     typeset: {
       action: 'set',
@@ -532,6 +537,7 @@ function createAuthoring(engine, library) {
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
         ...(command === 'illustration' ? { illustration: BioDesign.guide() } : {}),
+        ...(command === 'brushEdit' ? BrushPath.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
@@ -1879,6 +1885,7 @@ function createAuthoring(engine, library) {
         }
         return items.map((o) => BioDesign.update(o, a))
       }
+      if (op === 'brushEdit') return BrushPath.apply(d,items,a,libraryIndex)
       if (op === 'bioBrush') return BioBrush.apply(d, items, a)
       if (op === 'releaseChart') return ChartLayers.apply(d, items, a)
       if (op === 'curve') return PathStudio.edit(d, items, a)
@@ -2058,6 +2065,8 @@ function createAuthoring(engine, library) {
             if (!a.keepBox && nw * h !== nh * w) o.h = (o.w * nh) / nw
           } else if (op === 'brushPath') {
             check(o.kind === 'strand', 'Choose a repeating brush.')
+            if(a.points)delete o.tangents
+            if(a.key!=null||a.spacing!=null)delete o.placements
             if (a.key != null && a.key !== o.key) {
               delete o.parts
               delete o.partSets
@@ -2066,7 +2075,7 @@ function createAuthoring(engine, library) {
             Object.assign(o, structuredClone(a))
           } else if (op === 'dnaStyle') {
             check(o.kind === 'strand' && o.key === 'unit_dna', 'Choose a DNA brush.')
-            only(a.values, 'look sites bases ends first second weight labels colors single', 'duplex')
+            only(a.values, 'look sites bases ends first second weight labels colors single sequence turns phase', 'duplex')
             o.duplex = engine.duplexData({ ...o.duplex, ...a.values })
           } else if (op === 'textRange' || op === 'replaceText') richText(o, a, op === 'replaceText')
           else if (op === 'detach') {
@@ -2301,6 +2310,7 @@ function createAuthoring(engine, library) {
     GuideBook,
     TypeStyles,
     BioBrush,
+    inspectBrush:(o,a)=>BrushPath.inspect(o,a,libraryIndex),
     BioDesign,
     LayerDocuments,
     SlideDocuments,

@@ -1,0 +1,57 @@
+.brushPanel .bp-tools {
+  margin: 8px 0;
+}
+.bp-trim {
+  border: 1px solid #d5caed;
+  border-radius: 11px;
+  padding: 10px;
+  margin-bottom: 10px;
+  background: #faf9ff;
+}
+.bp-trim .bp-radio,
+.bp-trim .bp-footer {
+  display: flex;
+  gap: 4px;
+}
+.bp-trim button {
+  font-size: 11.5px;
+  flex: auto;
+  min-height: 30px;
+  padding: 3px 4px;
+  line-height: 1.2;
+}
+.bp-radio {
+  background: white;
+  border: 1px solid #e1dcf0;
+  padding: 2px;
+  border-radius: 8px;
+}
+.bp-trim p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #60587b;
+  margin: 8px 0;
+}
+.bp-trim .bp-footer .primary {
+  padding: 5px 10px;
+}
+.dna-panel-seq {
+  font-size: 12px;
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 6px;
+}
+.dna-panel-seq textarea {
+  font:
+    12px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+  width: 100%;
+  resize: vertical;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+}

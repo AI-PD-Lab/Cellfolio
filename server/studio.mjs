@@ -590,7 +590,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'inspect_brush',
-      'Read a biological brush composition, layer counts, marker positions in local pixels and centerline length.',
+      'Read any brush stroke, anchor and handle coordinates, centerline length, biological layers, DNA or repeated motif positions in local pixels.',
       { id, board, object: layerId, offset: index, limit: index },
       ['id', 'object'],
     ),
@@ -3100,7 +3100,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     if (name === 'inspect_brush') {
       const d = B.choose((await read(a.id)).doc, a.board)
-      return editor.BioBrush.inspect(resolve(d, a.object), a)
+      return editor.inspectBrush(resolve(d, a.object), a)
     }
     if (name === 'trace_text_wrap') {
       const d = B.choose(engine.validate((await read(a.id)).doc), a.board)

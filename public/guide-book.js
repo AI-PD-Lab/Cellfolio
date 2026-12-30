@@ -252,7 +252,7 @@ const GuideBook = (() => {
       ],
       [
         'Adjust the path',
-        'Select a brush stroke to change its bends, spacing and end points. Move the curve handles on the canvas.',
+        'Select Bézier for control handles. Option-drag a handle to move it independently. Select Cut & trim to split a stroke, open a ring or remove a range. Drag the purple markers, then apply.',
         'editBrush',
       ],
       [

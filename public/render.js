@@ -257,30 +257,8 @@ function cropDrawing(body, o) {
     '</g>'
   )
 }
-// A brush stores only the icon reference and normalized anchors. Arc-length
-// sampling keeps repeats evenly spaced on straight, curved and closed paths.
 function strandGeometry(o) {
-  const {points,n,closed,samples,mids,length,trace}=BioBrush.spine(o)
-  const source = byId[o.key],
-    unit = o.unit || 32,
-    ratio = (source.w || 1) / (source.h || 1)
-  const w = unit * Math.min(1, ratio),
-    h = unit * Math.min(1, 1 / ratio)
-  const count = Math.max(closed ? 3 : 1, Math.min(240, Math.round(length / Math.max(1, w * o.spacing))))
-  let index = 1
-  const stamps = []
-  for (let i = 0; i < count + (closed ? 0 : 1); i++) {
-    const distance = (i / count) * length
-    while (index < samples.length - 1 && samples[index].d < distance) index++
-    const prev = samples[index - 1],
-      next = samples[index],
-      f = (distance - prev.d) / (next.d - prev.d || 1)
-    const angle =
-      (o.follow === false ? 0 : (Math.atan2(next.y - prev.y, next.x - prev.x) * 180) / Math.PI) +
-      (o.offset || 0)
-    stamps.push({ x: prev.x + f * (next.x - prev.x), y: prev.y + f * (next.y - prev.y), angle })
-  }
-  return { points, mids, trace, stamps, w, h, samples, length }
+  return BrushPattern.plan(o, byId[o.key])
 }
 // An instance keeps only edits keyed by the original drawing order. The source
 // stays in the catalog. Only bundled drawings and validated traces pass here.
@@ -487,7 +465,7 @@ function duplexGeometry(o, geometry = strandGeometry(o)) {
   const side = (s, t) => {
     const a = axis(t),
       sign = (s === 0 ? -1 : 1) * (o.flipY ? -1 : 1)
-    const twist = d.look === 'twist' ? Math.cos(t * 2 * Math.PI * Math.max(1, Math.round(n / 10))) : 1
+    const twist = d.look === 'twist' ? Math.cos(2 * Math.PI * ((d.phase || 0) + t * (d.turns ?? Math.max(1, Math.round(n / 10))))) : 1
     const off = sign * half * twist
     return [a.x - Math.sin(a.angle) * off, a.y + Math.cos(a.angle) * off]
   }
@@ -535,7 +513,7 @@ function drawDuplex(o, edit) {
       a = axis(t),
       p = side(0, t),
       q = side(1, t)
-    const letter = 'ATGCCATGTA'[i % 10]
+    const letter = d.sequence?.[i] || 'ATGCCATGTA'[i % 10]
     const present = spans.map(([l, r], s) => s < count && i >= l && i < r)
     const paired = present.every(Boolean)
     const gap = Math.min(step * 0.1, half * 0.1)
@@ -693,7 +671,8 @@ function drawStrand(o, edit) {
         ') rotate(' +
         p.angle +
         ')' +
-        (o.flipY ? ' scale(1 -1)' : '') +
+        (p.scale !== 1 ? ' scale(' + p.scale + ')' : '') +
+        (p.flip ? ' scale(1 -1)' : '') +
         '"/>',
     )
     .join('')

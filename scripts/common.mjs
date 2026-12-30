@@ -64,6 +64,8 @@ export const extensions = [
   'public/typeset.js',
   'public/type-styles.js',
   'public/biobrush.js',
+  'public/brush-path.js',
+  'public/brush-pattern.js',
   'public/bio-design.js',
   'public/bio-motifs.js',
   'public/bio-presets.js',

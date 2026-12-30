@@ -607,11 +607,16 @@ const BioBrush = (() => {
         const [x, y] = [0, 1].map((k) =>
           o.smooth === false
             ? b[k] + (c[k] - b[k]) * t
-            : 0.5 *
-              (2 * b[k] +
-                (c[k] - a[k]) * t +
-                (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * q +
-                (3 * b[k] - a[k] - 3 * c[k] + d[k]) * r),
+            : o.tangents
+              ? b[k] * (1 - t) ** 3 +
+                3 * (1 - t) ** 2 * t * (b[k] + o.tangents[i][1][k] * (k ? o.h : o.w)) +
+                3 * (1 - t) * q * (c[k] + o.tangents[(i + 1) % n][0][k] * (k ? o.h : o.w)) +
+                r * c[k]
+              : 0.5 *
+                (2 * b[k] +
+                  (c[k] - a[k]) * t +
+                  (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * q +
+                  (3 * b[k] - a[k] - 3 * c[k] + d[k]) * r),
         )
         const prev = samples.at(-1)
         length += Math.hypot(x - prev.x, y - prev.y)
@@ -1519,6 +1524,7 @@ const BioBrush = (() => {
   }
   const formatKeys = ['points', 'closed', 'smooth', 'unit', 'spacing', 'offset', 'follow', 'flipY', 'rot']
   function format(o, a) {
+    if (a.points && !a.tangents) delete o.tangents
     for (const k of formatKeys) if (a[k] != null) o[k] = structuredClone(a[k])
     check(
       Array.isArray(o.points) && o.points.length >= (o.closed ? 3 : 2) && o.points.length <= 64,
@@ -1599,12 +1605,16 @@ const BioBrush = (() => {
     o.ribbon = validate(r)
     if (!original) {
       o.key = 'unit_bilayer'
+      delete o.placements
       delete o.parts
       delete o.partSets
       delete o.inkMap
       delete o.hue
     }
-    if (a.form) Object.assign(o, form(a.form))
+    if (a.form) {
+      delete o.tangents
+      Object.assign(o, form(a.form))
+    }
     return format(o, a)
   }
   function apply(d, items, a) {

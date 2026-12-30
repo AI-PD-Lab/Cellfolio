@@ -657,7 +657,11 @@ const BrushGallery = (() => {
           o.flipY = false
         })
       if (key === 'flip') return edit(() => (o.flipY = !o.flipY))
-      if (key === 'reverse') return edit(() => o.points.reverse())
+      if (key === 'reverse')
+        return edit(() => {
+          o.points.reverse()
+          if (o.tangents) o.tangents.reverse().forEach((p) => p.reverse())
+        })
       if (key === 'focus') {
         focus = i
         pending = false
@@ -726,6 +730,7 @@ const BrushGallery = (() => {
               const { w, h, x, y } = M.create(doc, { preset: o.ribbon.preset, form: v }, engine.author.put)
               Object.assign(o, { x, y, w, h })
             }
+            delete o.tangents
             Object.assign(o, M.form(v))
           }
           page = false
@@ -796,6 +801,7 @@ const BrushGallery = (() => {
       if ((e.altKey || e.ctrlKey) && bb === 'pt')
         return edit(() => {
           o.points.splice(i, 1)
+          o.tangents?.splice(i, 1)
           form = 'free'
         })
       if (bb === 'mid' && o.points.length >= 64) return ui.message('Keep up to 64 points.', true)
@@ -806,10 +812,12 @@ const BrushGallery = (() => {
         draw.k = 'pt'
         form = 'free'
         const p = last.g.mids[i]
-        o.points.splice(i + 1, 0, [
-          Math.min(1, Math.max(0, p[0] / o.w)),
-          Math.min(1, Math.max(0, p[1] / o.h)),
-        ])
+        if (o.tangents) Object.assign(o, BrushPath.addAnchor(o, i))
+        else
+          o.points.splice(i + 1, 0, [
+            Math.min(1, Math.max(0, p[0] / o.w)),
+            Math.min(1, Math.max(0, p[1] / o.h)),
+          ])
       }
       stage.setPointerCapture(e.pointerId)
       preview()

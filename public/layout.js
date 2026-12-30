@@ -480,6 +480,10 @@ function createEngine(library) {
         }
       }
       if (o.kind === 'strand') {
+        if(o.placements!=null){
+          requireValue(!o.duplex&&!o.ribbon,'Use fixed repeats only with a pattern brush.')
+          a.placements=BrushPattern.placements(o.placements)
+        }
         if(o.ribbon!=null){
           requireValue(!o.duplex && o.key==='unit_bilayer','Choose one biological brush.')
           a.ribbon=BioBrush.validate(o.ribbon)
@@ -505,6 +509,7 @@ function createEngine(library) {
           follow: follow !== false,
           smooth: smooth !== false,
         })
+        if(o.tangents!=null)a.tangents=BrushPath.validate({...a,tangents:o.tangents})
       }
       if(o.kind==='contents'){
         requireValue(a.w>0 && a.h>0 && !o.heading && !o.hyperlink,'Choose a valid contents frame.')
@@ -963,6 +968,9 @@ function createEngine(library) {
       ...input,
     }
     const { look, sites, ends, first, second, weight, labels, colors, single } = d
+    if(d.sequence!=null)requireValue(typeof d.sequence==='string' && /^[ATCG]+$/.test(d.sequence) && d.sequence.length===sites,'Use one A, T, C or G for each position.')
+    if(d.turns!=null)requireValue(Number.isFinite(d.turns)&&d.turns>0&&d.turns<=40,'Use up to 40 helix turns.')
+    if(d.phase!=null)requireValue(Number.isFinite(d.phase)&&d.phase>=0&&d.phase<=1,'Choose a twist origin from 0 to 1.')
     requireValue(['letters', 'tiles', 'beads', 'twist', 'rungs'].includes(look), 'Unknown DNA style')
     requireValue(Number.isInteger(sites) && sites >= 3 && sites <= 180, 'Choose 3 to 180 positions.')
     requireValue(
@@ -986,6 +994,9 @@ function createEngine(library) {
       look,
       sites,
       bases: [...d.bases],
+      ...(d.sequence!=null?{sequence:d.sequence}:{}),
+      ...(d.phase!=null?{phase:d.phase}:{}),
+      ...(d.turns!=null?{turns:d.turns}:{}),
       ends: [...ends],
       first,
       second,

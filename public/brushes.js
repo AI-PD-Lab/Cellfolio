@@ -101,6 +101,7 @@ function brushPanel() {
         prefs.ribbon.pins.length +
         ' markers</p>'
       : '') +
+    BrushPathUI.prefix(target, button) +
     '<div class="brushModes">' +
     [
       ['line', 'Line', 'minus'],
@@ -112,7 +113,11 @@ function brushPanel() {
       .join('') +
     '</div><p class="sub">' +
     (target
-      ? 'Drag blue points to reshape. Click a white dot to add a point. Option-click a blue point to remove it.'
+      ? BrushPathUI.active(target)
+        ? 'Click the centerline to move the nearest marker. Escape cancels the preview.'
+        : target.tangents && target.smooth
+          ? 'Drag violet handles to adjust bends. Option-drag for a corner. White points add anchors.'
+          : 'Drag blue points to reshape. Click a white dot to add a point. Option-click a blue point to remove it.'
       : 'Drag on the canvas to draw. Select any library icon and choose Brush to repeat it along a path.') +
     '</p>' +
     (prefs.ribbon ? '' : dnaTiles(prefs)) +
@@ -182,6 +187,7 @@ function brushPanel() {
   el.onclick = (e) => {
     const b = e.target.closest('button')
     if (!b) return
+    if (BrushPathUI.command(target, b)) return
     if (b.dataset.bbQuick) return BrushGallery.open(target, null, b.dataset.bbQuick)
     const k = b.dataset.brushAction
     if (b.dataset.duplex)
@@ -190,6 +196,7 @@ function brushPanel() {
         if (!o.duplex) o.unit = 60
         else Object.assign(style, { ...o.duplex, look: style.look, single: style.single })
         if (o.layerName?.startsWith('DNA ·')) delete o.layerName
+        delete o.placements
         o.key = 'unit_dna'
         o.duplex = style
         o.parts = undefined
@@ -215,6 +222,7 @@ function brushPanel() {
     if (b.dataset.pattern) {
       modify((o) => {
         o.duplex = undefined
+        delete o.placements
         o.key = b.dataset.pattern
         o.parts = undefined
         delete o.partSets
@@ -244,12 +252,14 @@ function brushPanel() {
     if (['smooth', 'follow', 'flipY', 'closed'].includes(k)) modify((o) => (o[k] = !o[k]))
   }
   el.oninput = (e) => {
+    if (BrushPathUI.input(e.target)) return
     const k = e.target.dataset.tune
     if (!k) return
     if (target && !e.target.dataset.started) {
       snapshot()
       e.target.dataset.started = '1'
     }
+    if (k === 'spacing') delete prefs.placements
     prefs[k] = +e.target.value
     e.target.previousElementSibling.textContent =
       round(prefs[k]) + { unit: ' px', spacing: '×', offset: '°' }[k]
@@ -350,9 +360,12 @@ function brushHandles(o) {
   return group(
     'translate(' + o.x + ' ' + o.y + ') rotate(' + o.rot + ' ' + o.w / 2 + ' ' + o.h / 2 + ')',
     path(trace, 'none', '#236bc280', 1.25 / scale) +
-      mids.map((p, i) => dot(p, i, true)).join('') +
-      points.map((p, i) => dot(p, i, false)).join('') +
-      dnaPins(o, geometry),
+      (BrushPathUI.active(o)
+        ? BrushPathUI.overlay(o, geometry)
+        : BrushPathUI.controls(o, geometry) +
+          mids.map((p, i) => dot(p, i, true)).join('') +
+          points.map((p, i) => dot(p, i, false)).join('') +
+          dnaPins(o, geometry)),
   )
 }
 function beginStroke(e) {
@@ -366,8 +379,7 @@ function beginStroke(e) {
   e.stopImmediatePropagation()
   const start = pos(e)
   if (anchor && target) {
-    const g = strandGeometry(target),
-      points = g.points.map((p) => worldPoint(target, ...p))
+    if (target.locked) return toast('Unlock this brush first.')
     let i = +e.target.dataset.index
     if (anchor === 'end') {
       strokeGesture = { target, end: i, start }
@@ -375,18 +387,23 @@ function beginStroke(e) {
       return
     }
     if (anchor === 'node' && e.altKey) {
-      if (points.length > (target.closed ? 3 : 2)) {
-        points.splice(i, 1)
-        change(() => Object.assign(target, makeStrand(points, target)))
-      } else toast('Keep at least ' + (target.closed ? 3 : 2) + ' points.')
+      BrushPathUI.commit({ action: 'remove', index: i })
       return
     }
+    let style = clone(target)
     if (anchor === 'mid') {
-      if (points.length >= 64) return toast('This brush has reached 64 points.')
-      points.splice(i + 1, 0, worldPoint(target, ...g.mids[i]))
+      if (target.points.length >= 64) return toast('This brush has reached 64 points.')
+      style = BrushPath.addAnchor(target, i)
       i++
     }
-    strokeGesture = { target, points, i, start, style: clone(target), added: anchor === 'mid' }
+    strokeGesture = {
+      target,
+      i,
+      start,
+      style,
+      side: anchor === 'handle' ? Number(e.target.dataset.side) : null,
+      added: anchor === 'mid',
+    }
   } else {
     strokeGesture = { start, points: [start], style: { ...brushDefaults, closed: brushForm === 'ring' } }
   }
@@ -403,8 +420,19 @@ function updateStroke(e) {
     dy = y - b
   if (s.end != null) return moveDnaEnd(s, x, y)
   if (!s.target && Math.hypot(dx, dy) * scale < 3 && brushForm !== 'pen') return
-  if (s.target) s.points[s.i] = [x, y]
-  else if (brushForm === 'ring') {
+  if (s.target) {
+    try {
+      s.preview =
+        s.side != null
+          ? BrushPath.dragHandle(s.style, s.i, s.side, x, y, !e.altKey)
+          : BrushPath.moveAnchor(s.style, s.i, x, y)
+      canvas()
+    } catch {
+      s.preview = null
+    }
+    return
+  }
+  if (brushForm === 'ring') {
     const r = e.shiftKey ? Math.sign(dy || 1) * Math.abs(dx) : dy
     s.points = Array.from({ length: 8 }, (_, i) => [
       a + dx / 2 + (Math.cos((i * Math.PI) / 4) * dx) / 2,
@@ -454,9 +482,16 @@ function finishStroke(e) {
             [x + 120, y],
           ]
   }
-  const value = makeStrand(s.points, s.style)
-  if (s.target) change(() => Object.assign(s.target, value))
-  else inserted(value)
+  if (s.target) {
+    const value = s.preview || s.style
+    try {
+      if (value.tangents) BrushPath.validate(value)
+      change(() => Object.assign(s.target, value))
+    } catch (error) {
+      canvas()
+      toast(error.message)
+    }
+  } else inserted(makeStrand(s.points, s.style))
 }
 stage.addEventListener('pointerdown', beginStroke, true)
 stage.addEventListener('pointermove', updateStroke, true)

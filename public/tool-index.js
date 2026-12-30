@@ -219,6 +219,13 @@ const ToolIndex = (() => {
       ],
       ['bioPath', 'Brush along curve', 'path spine biology', 'bioBrush', 'path'],
       ['editBrush', 'Edit strand or brush', 'base pairs shorter DNA overhangs', 'brushPath', 'brush'],
+      [
+        'cutBrush',
+        'Cut or trim a brush',
+        'scissors open ring path split range membrane edit bezier handles',
+        'brushEdit',
+        'brush',
+      ],
       ['repeatIcon', 'Use icon as a brush', 'pattern along path', 'brush', 'icon'],
     ],
     style: [

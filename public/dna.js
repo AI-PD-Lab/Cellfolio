@@ -69,7 +69,9 @@ function dnaControls(o) {
     '</div>' +
     '<label class="dnaRow">Positions<input type="number" min="3" max="180" data-dna="sites" value="' +
     d.sites +
-    '"></label>' +
+    (d.sequence
+      ? '" readonly title="Edit the letters below or clear the sequence to change the number of positions."></label>'
+      : '"></label>') +
     (o.closed
       ? '<p class="sub">Open the ring to adjust the four ends.</p>'
       : '<div class="dnaEnds"><span>Trim</span><span>Start</span><span>End</span>' +
@@ -147,12 +149,30 @@ function dnaControls(o) {
           '</label>',
       )
       .join('') +
-    '<p class="sub">Schematic base pattern for illustration.</p></div>'
+    '<label class="dna-panel-seq">Strand A · 5′ to 3′<textarea data-dna="sequence" rows="2" maxlength="360" placeholder="ATGCCATGTA…">' +
+    esc(d.sequence || '') +
+    '</textarea></label><p class="sub">Use 3–180 bases. The other strand updates automatically. Leave blank for a schematic.</p></div>'
   )
 }
 function changeDuplex(input, prefs, modify) {
   const d = clone(prefs.duplex)
   if (!d) return
+  if (input.dataset.dna === 'sequence') {
+    const value = input.value.toUpperCase().replace(/\s/g, '')
+    if (value) {
+      d.sequence = value
+      d.sites = value.length
+    } else delete d.sequence
+    try {
+      const data = engine.duplexData(d)
+      modify((o) => {
+        o.duplex = data
+      })
+    } catch (e) {
+      toast(e.message)
+    }
+    return
+  }
   if (!input.checkValidity() || input.value === '') {
     input.reportValidity()
     return

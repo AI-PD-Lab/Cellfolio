@@ -517,7 +517,7 @@ stage.oncontextmenu = (e) => {
           : []),
         ...(sel.length===1&&PathStudio.shape(one())?[['bioPath','paintbrush','Brush along curve…']]:[]),
         ...(sel.length===1&&one().kind==='strand'&&!one().duplex?[['bioBrush','sliders-horizontal','Brush studio…']]:[]),
-        ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush']] : []),
+        ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush'],['cutBrush','scissors','Cut & trim brush…']] : []),
         ...(sel.length===1 ? one().contents ? [['pageContents','list-ordered','Edit contents…']] :
           one().running ? [['runningText','panel-bottom','Headers & footers…']] :
           [['headings','bookmark',one().heading?'Edit heading or label…':'Mark heading or label…'],
