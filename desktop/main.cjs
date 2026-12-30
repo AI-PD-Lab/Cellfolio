@@ -179,6 +179,7 @@ async function setup() {
       {
         label: 'View',
         submenu: [
+          { label: 'History and Snapshots…', click: act('history') },
           { label: 'Find a Tool…', accelerator: 'CmdOrCtrl+K', click: act('findTool') },
           { label: 'Fit Canvas', accelerator: 'CmdOrCtrl+0', click: act('fit') },
           { label: 'Toggle Grid', click: act('grid') },

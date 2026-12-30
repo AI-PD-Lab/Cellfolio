@@ -202,21 +202,29 @@ async function requestProject(suffix = '', options = {}) {
   return payload
 }
 function saveCopy() {
+  const parent = HistoryUI.parent()
+  const draft = activeDraft
   modal(
     'Save project copy',
     '<label>Project name<input required maxlength="80" id="copyName" value="' +
       esc(doc.name) +
-      '"></label><p class="sub">Save an editable snapshot, including placed images, in Projects. Your connected Cellfolio MCP can access saved figures. Canvas changes stay in this device until you save another copy.</p>',
+      '"></label>' +
+      (parent
+        ? '<label class="version-check"><input id="saveChild" type="checkbox" checked>Link to the previous project version</label>'
+        : '') +
+      '<p class="sub">Save an editable snapshot, including placed images, in Projects. Your connected Cellfolio MCP can access saved figures. Canvas changes stay in this device until you save another copy.</p>',
     'Save copy',
     async () => {
       try {
         const copy = engine.validate({ ...doc, name: $('#copyName').value })
-        await requestProject('', {
+        const child = parent && $('#saveChild')?.checked
+        const saved = await requestProject(child ? '?parent=' + encodeURIComponent(parent) : '', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(copy),
         })
-        toast('Copy saved in Projects')
+        HistoryUI.link(saved.id, draft)
+        toast(child ? 'Linked version saved in Projects' : 'Copy saved in Projects')
         if (panel === 'projects') panelUI()
       } catch (e) {
         toast(e.message || 'Could not save this project')
@@ -286,7 +294,7 @@ async function openRecord(key) {
         miniSvg(d) +
         '</div><p class="sub">Open a working copy on this canvas. Your current canvas will be replaced. Save it first if you need to keep it.</p>',
       'Open copy',
-      () => replaceDoc(d),
+      () => replaceDoc(d, undefined, key),
     )
   } catch {
     toast('Unable to open the saved figure. Check your account and project link.')
@@ -301,11 +309,11 @@ function openHash() {
   }
 }
 function friends(k) {
-  const source = doc.things.find((o)=>o.id===k)
+  const source = doc.things.find((o) => o.id === k)
   const group = source && LayerPanel.groupFor(source)
   return doc.things
-    .filter(o=>LayerPanel.editable(o)&&(o.id===k||group&&LayerPanel.groupFor(o)===group))
-    .map(o=>o.id)
+    .filter((o) => LayerPanel.editable(o) && (o.id === k || (group && LayerPanel.groupFor(o) === group)))
+    .map((o) => o.id)
 }
 function selectItem(k, shift) {
   const next = friends(k)
@@ -321,7 +329,7 @@ function toggleGroup() {
   LayerPanel.group()
 }
 function duplicateItems(arr) {
-  return Artboards.copy(arr,doc.things).map((o) => ({ ...o, x: o.x + 24, y: o.y + 24 }))
+  return Artboards.copy(arr, doc.things).map((o) => ({ ...o, x: o.x + 24, y: o.y + 24 }))
 }
 function layerUI(el) {
   LayerPanel.render(el)

@@ -300,7 +300,7 @@ export function service(engine, store, origin, science = null) {
     ...(record.doc.artboards ? { boardCount: record.doc.artboards.length } : {}),
     url: origin + '/#figure=' + record.id,
   })
-  const studio = studioService({ engine, science, save, read, manage, summary, objectSpec })
+  const studio = studioService({ engine, science, save, read, list, manage, summary, objectSpec })
   const tools = baseTools.concat(studio.tools, science?.tools || [])
   async function save(doc, source, parent) {
     doc = engine.validate(doc)
@@ -578,7 +578,9 @@ export async function handle(request, engine, store, base, science = null) {
         Number(request.headers.get('content-length')) <= (store?.maxBytes || maxBytes),
         'Project too large',
       )
-      return json(await api.save(await request.json(), 'Studio'), 201)
+      const parent = url.searchParams.get('parent') || undefined
+      if (parent) await api.read(parent)
+      return json(await api.save(await request.json(), 'Studio', parent), 201)
     }
     if (p === '/api/figures' && request.method === 'GET')
       return json(

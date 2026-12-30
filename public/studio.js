@@ -147,12 +147,14 @@ let linkSnapshot=null
 function snapshot() {
   past.push(clone(doc))
   linkSnapshot=past.at(-1)
+  HistoryUI.captureBranch(linkSnapshot,future)
   const max=largeDraft(doc)?8:60
   if (past.length > max) past.splice(0,past.length-max)
   future = []
 }
 function finish() {
   if(linkSnapshot && linkSnapshot===past.at(-1)){
+    HistoryUI.recordBranch(linkSnapshot)
     if (Artboards.active(linkSnapshot) === Artboards.active(doc) && Insets.preserve(doc.things, linkSnapshot.things))
       toast('A source was removed. Its inset now holds an independent copy.')
     LayerPanel.attach(linkSnapshot)
@@ -180,6 +182,7 @@ function historyStep(redo) {
   if (!a.length) return
   b.push(doc)
   doc = a.pop()
+  HistoryUI.switchLink(doc)
   sel = []
   fit()
   finish()
@@ -1140,7 +1143,7 @@ async function output(kind, ratio, bg, figure = doc, dpi) {
 async function loadDoc(d) {
   await Promise.all(Insets.artwork(d.things).filter((o) => o.key).map((o) => loadIcon(o.key)))
 }
-async function replaceDoc(d, draftId = id()) {
+async function replaceDoc(d, draftId = id(), previous = null) {
   try {
     await loadDoc(d)
     if (!(await archiveCurrent())) return
@@ -1150,6 +1153,7 @@ async function replaceDoc(d, draftId = id()) {
     doc = d
     resetChat()
     activeDraft = draftId
+    HistoryUI.start(previous)
     try {
       localStorage.cfActive = activeDraft
     } catch {}
@@ -1265,6 +1269,7 @@ const acts = {
       btn('new', 'file-plus', 'New figure') +
       btn('builder', 'sparkles', 'Build a figure') +
       btn('saveCopy', 'folder-plus', 'Save copy to Projects') +
+      btn('history', 'history', 'History & snapshots') +
       btn('print', 'printer', 'Print / Save PDF') +
       btn('open', 'folder-open', 'Open project') +
       btn('affinity', 'layers-3', 'Affinity projects…') +

@@ -1,6 +1,6 @@
 // An MCP operation works on a validated private copy. Nothing is written until
 // the last calculation, layer edit and document check have all succeeded.
-export function studioService({ engine, science, save, read, manage, summary, objectSpec }) {
+export function studioService({ engine, science, save, read, list, manage, summary, objectSpec }) {
   const editor = engine.author
   if (!editor) return { tools: [] }
   const {
@@ -77,6 +77,24 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         offset: index,
         limit: index,
       },
+    ),
+    make(
+      'figure_history',
+      'Read saved ancestor revisions and direct children of an exact project ID. Does not read private device drafts, local snapshots or the undo stack. Pass nextCursor as cursor to continue through the library. Use compare_figures to inspect changes.',
+      { id, depth: index, cursor: text('Library cursor for child revisions.') },
+      ['id'],
+    ),
+    make(
+      'compare_figures',
+      'Compare changes from before to id. If before is omitted use the saved parent of id. Reports stable artboard, layer and worksheet IDs, affected fields and counts, without image bytes or table cells. Use board to restrict to one artboard.',
+      {
+        id,
+        before: text('ID of the prior version.'),
+        board: text('Exact artboard ID.'),
+        offset: index,
+        limit: index,
+      },
+      ['id'],
     ),
     make(
       'editor_guide',
@@ -1377,6 +1395,38 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     }
     throw Error('Unsupported export format.')
   }
+  async function history(a) {
+    const depth = a.depth ?? 6
+    check(depth >= 0 && depth <= 20, 'Choose an ancestry depth of 0–20.')
+    const head = summary(await read(a.id))
+    const result = { version: head, ancestors: [], children: [] }
+    let parent = head.parent
+    const seen = new Set([a.id])
+    while (parent && result.ancestors.length < depth && !seen.has(parent)) {
+      seen.add(parent)
+      let ancestor
+      try {
+        ancestor = summary(await read(parent))
+      } catch {
+        result.missingAncestor = true
+        break
+      }
+      result.ancestors.push(ancestor)
+      parent = ancestor.parent
+    }
+    const page = await list(a.cursor)
+    result.children = page.figures.filter((r) => r.parent === a.id)
+    if (page.cursor) result.nextCursor = page.cursor
+    return result
+  }
+  async function compareVersions(a) {
+    const right = await read(a.id)
+    const key = a.before || right.parent
+    check(key, 'Choose a before ID for a version without a parent.')
+    const left = await read(key)
+    const diff = editor.Versions.compare(left.doc, right.doc, a)
+    return { before: summary(left), after: summary(right), title: editor.Versions.title(diff), ...diff }
+  }
   let searchIndex
   async function workspaceGuide(a) {
     if (!searchIndex) {
@@ -1406,6 +1456,8 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     const t = tools.find((t) => t.name === name)
     check(t, 'Unknown workspace tool.')
     verify(a, t.inputSchema, 'arguments')
+    if (name === 'figure_history') return history(a)
+    if (name === 'compare_figures') return compareVersions(a)
     if (name === 'workspace_guide') return workspaceGuide(a)
     if (name === 'editor_guide') {
       if (a.command || a.kind) {

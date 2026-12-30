@@ -21,6 +21,7 @@ const ToolIndex = (() => {
   // title, extra search terms, MCP editor command or standalone tool, target
   const main = {
     figure: [
+      ['history', 'History & snapshots', 'versions restore compare undo redo branches', 'figure_history'],
       ['saveCopy', 'Save a copy', 'snapshot projects shared revision', 'manage_figure'],
       ['project', 'Download project', 'save file editable Cellfolio source', 'export_figure'],
       ['open', 'Open a project', 'import image svg pdf table prism xlsx layers', 'import_figure'],

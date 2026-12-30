@@ -1565,6 +1565,7 @@ function createAuthoring(engine, library) {
   }
   let indexRows
   const studio = {
+    Versions,
     AssistantEdits,
     ToolIndex,
     toolRows: () =>

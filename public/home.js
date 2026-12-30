@@ -230,7 +230,7 @@ async function showHome() {
         () => getFigure(r),
         async (d) => {
           if (recent) return closeHome()
-          await replaceDoc(clone(d), local ? r.id : undefined)
+          await replaceDoc(clone(d), local ? r.id : undefined, local ? null : r.id)
         },
         recent ? 'Current' : local ? 'Draft' : r.source === 'MCP' ? 'MCP' : 'Saved',
         trash
@@ -369,6 +369,7 @@ async function manageFigure(r, action, name) {
     }
     doc = blank
     activeDraft = id()
+    HistoryUI.start()
     sel = []
     past = []
     future = []
@@ -426,6 +427,7 @@ function openFigureMenu(trigger, r, records, open) {
       ]
     : [
         ['open', 'folder-open', 'Open'],
+        ['history', 'history', 'Version history'],
         ['rename', 'pencil', 'Rename'],
         ['duplicate', 'copy', 'Duplicate'],
         ['download', 'download', 'Download project'],
@@ -516,6 +518,15 @@ async function runFigureAction(r, key, name) {
   const token = homeRun
   home.inert = true
   try {
+    if (key === 'history') {
+      if (r.source === 'Current') closeHome()
+      else {
+        const d = await getFigure(r)
+        await replaceDoc(clone(d), isDraft(r) ? r.id : undefined, isDraft(r) ? null : r.id)
+      }
+      if (home.hidden) HistoryUI.open(isDraft(r) ? 'local' : 'projects')
+      return
+    }
     if (key === 'download' || key === 'svg') {
       const d = await getFigure(r)
       if (key === 'download') download(JSON.stringify(d), 'application/json', 'cellfolio', d.name)
