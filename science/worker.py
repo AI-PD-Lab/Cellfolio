@@ -113,6 +113,10 @@ def calculate(data):
         from ijm import job
 
         return job(params)
+    if op == "color_lut":
+        from color_lut import job
+
+        return job(params)
     if op == "image_palette":
         from display_luts import palette_job
 

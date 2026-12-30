@@ -618,6 +618,47 @@ export const laboratoryTools = [
     },
   ),
   def(
+    'color_lut',
+    'Import, sample, derive or export an RGB color lookup table. Call with no fields for the guide. Choose one of look, layers or infer. Use the returned layer in recipe.layers. Ranges for RGB samples use 0–1 by default.',
+    {
+      look: {
+        anyOf: [
+          optionalText('Built-in look name'),
+          type(
+            'object',
+            'Packed color table or {format, text or bytes, name?, depth?}. The 3dl bit depth is optional.',
+          ),
+        ],
+      },
+      layers: list(layerSchema, 48),
+      infer: list(
+        obj(
+          {
+            name: optionalText('File name'),
+            bytes: optionalText('Base64 PNG, WebP or JPEG. Supply original first, matching grade second.'),
+          },
+          ['bytes'],
+        ),
+        2,
+      ),
+      samples: list({ ...list({ type: 'number' }, 3), minItems: 3 }, 4096),
+      name: optionalText('Table name for derived looks'),
+      size: {
+        type: 'integer',
+        minimum: 2,
+        maximum: 65,
+        description: 'Grid edge. For 3dl choose 5, 9, 17, 33 or 65. For Hald PNG use the square of 2–8.',
+      },
+      smoothing: { type: 'number', minimum: 0, maximum: 4 },
+      interpolation: { enum: ['Tetrahedral', 'Trilinear', 'Nearest'] },
+      export: { enum: ['cube', '3dl', 'hald'] },
+      includeLook: {
+        type: 'boolean',
+        description: 'Include the packed layer. True by default except on export.',
+      },
+    },
+  ),
+  def(
     'image_palette',
     'Create, inspect, import or export a channel color map. Specify one named LUT or a palette. Returns editable stops, the 256 sampled colors and a Fiji .lut file. Put the palette in recipe.display.channels[i].palette using single or composite display.',
     { lut: optionalText('Built-in color map name from science_catalog.'), palette },
@@ -748,6 +789,7 @@ export async function scienceCall(service, name, args) {
         if (!effect) throw Error('Choose a layer effect ID from science_catalog.')
         return {
           effect,
+          ...(args.id === 'color_lut' ? { guide: cat.colorTable } : {}),
           layer: {
             kind: 'adjust',
             effect: args.id,
@@ -988,6 +1030,7 @@ export async function scienceCall(service, name, args) {
     }
     return data
   }
+  if (name === 'color_lut') return service.run('color_lut', args)
   if (name === 'image_palette') return service.run('image_palette', args)
   if (name === 'read_regions') return service.run('read_regions', args)
   if (name === 'process_image') return service.run('image', args)

@@ -11,6 +11,7 @@ import math
 import re
 
 import numpy as np
+import color_lut
 import photo_warp, photo_masks, photo_extra, photo_fill, photo_select, photo_repair
 from photo_fill import fill_layer, gradient
 from core import finite, integer, require
@@ -284,6 +285,17 @@ fx(
 )
 
 
+fx(
+    "color_lut",
+    "Color lookup · LUT",
+    C,
+    dict(key="look", title="Look", type="lookup", default=color_lut.PRESETS[0]),
+    pick("interpolation", "Interpolation", color_lut.INTERPOLATE),
+    pick("space", "Input and output", color_lut.SPACES),
+    pct("strength", "Strength", 100),
+    description="Apply a saved color grade to the display. Import .cube, .3dl or Hald PNG, or estimate a look from matching images.",
+)
+
 photo_extra.install()
 
 
@@ -297,6 +309,7 @@ def catalog():
         mask=photo_masks.guide(),
         repair=photo_repair.guide(),
         fill=photo_fill.guide(),
+        colorTable=dict(**color_lut.GUIDE, swatches=color_lut.swatches()),
         maxLayers=MAX_LAYERS,
         maxPixels=MAX_PIXELS,
         units="px",
@@ -330,6 +343,8 @@ def controls(effect, raw):
             value = choice(v, p["choices"])
         elif p["type"] == "color":
             value = rgb(v)
+        elif p["type"] == "lookup":
+            value = color_lut.unpackage(v)
         elif p["type"] == "curve":
             require(isinstance(v, list) and 2 <= len(v) <= 40, "Choose 2–40 curve points.")
             require(
@@ -659,6 +674,8 @@ def transform(im, params, size):
 def fx_layer(a, e, p):
     from scipy import ndimage as ndi
 
+    if e == "color_lut":
+        return color_lut.apply(a, p)
     if e in photo_extra.FILTERS:
         return photo_extra.apply(a, e, p)
     h, w = a.shape[:2]

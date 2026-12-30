@@ -483,6 +483,31 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     mode: 'linear',
     positions: [0, 0.2, 1],
   }
+  const lookup = await talk('science_catalog', { area: 'layers', id: 'color_lut' })
+  const presets = JSON.parse(lookup.content[0].text).guide.presets
+  assert.ok(presets.includes('Cyanotype'))
+  const grade = await talk('color_lut', {
+    layers: [{ kind: 'adjust', effect: 'invert' }],
+    export: 'cube',
+    size: 9,
+    samples: [[0, 0.25, 1]],
+  })
+  assert.equal(grade.isError, undefined, grade.content[0].text.slice(0, 200))
+  assert.deepEqual(JSON.parse(grade.content[0].text).mapped, [[1, 0.75, 0]])
+  assert.ok(grade.content[1].resource.uri.endsWith('.cube'))
+  const readGrade = await talk('color_lut', {
+    look: { bytes: grade.content[1].resource.blob },
+    samples: [[0.5, 0, 1]],
+  })
+  const entry = JSON.parse(readGrade.content[0].text)
+  assert.deepEqual(entry.mapped, [[0.5, 1, 0]])
+  assert.equal(entry.layer.params.look.edge, 9)
+  const rendered = await talk('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: { layers: [entry.layer] },
+    returnPreview: false,
+  })
+  assert.equal(rendered.isError, undefined, rendered.content[0].text.slice(0, 200))
   const ramp = await talk('image_palette', { palette })
   assert.equal(ramp.isError, undefined, ramp.content[0].text.slice(0, 200))
   assert.equal(JSON.parse(ramp.content[0].text).table[51], '#ff4400')

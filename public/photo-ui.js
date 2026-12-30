@@ -152,6 +152,7 @@ function photoDialog(
     sample = null
   let timer = 0,
     rev = 0,
+    grading = 0,
     processing = false,
     pending = false,
     drag = null,
@@ -233,7 +234,7 @@ function photoDialog(
       '<div id="pxPanel" class="lab-scroll"></div></aside></div>',
     only ? 'Apply selection' : 'Apply layers',
     async (layer) => {
-      if (!valid || processing || pending || drag) return false
+      if (!valid || processing || pending || grading || drag) return false
       if (only) {
         const { maskRegion } = await run(
           { ...recipe, layers: clone(layers) },
@@ -300,7 +301,7 @@ function photoDialog(
   }
   function status() {
     if (!open()) return
-    const busy = processing || pending
+    const busy = processing || pending || grading > 0
     submit.disabled = !valid || busy || !!drag
     q('#pxState').classList.toggle('lab-busy', busy)
     infoText(busy ? 'Rendering…' : !valid ? 'Check the layer settings' : hint())
@@ -787,6 +788,28 @@ function photoDialog(
         check('params.preserveAlpha', 'Preserve transparency', p.preserveAlpha ?? true),
     )
   }
+  const lut = lookupStudio({
+    ui,
+    guide: catalog.colorTable,
+    current: selected,
+    stack: () => layers,
+    busy(on) {
+      grading += on ? 1 : -1
+      status()
+    },
+    update(l, look, inferred) {
+      l.params ||= {}
+      l.params.look = look
+      if (inferred) {
+        l.params.space = 'Display RGB'
+        l.params.interpolation = 'Tetrahedral'
+      }
+      editing = null
+      saveChange()
+      panelUI()
+      refresh()
+    },
+  })
   function adjustmentUI(l) {
     const effect = fx.get(l.effect)
     return group(
@@ -797,6 +820,7 @@ function photoDialog(
           .map((c) => {
             const v = l.params?.[c.key] ?? c.default,
               key = 'params.' + c.key
+            if (c.type === 'lookup') return lut.panel(l)
             if (c.type === 'curve') return curveGraphic()
             if (c.type === 'choice') return choice(key, c.title, v, c.choices)
             if (c.type === 'color') return inputColor(key, c.title, v)
@@ -952,6 +976,7 @@ function photoDialog(
       tools()
       marks()
     }
+    if (l?.effect === 'color_lut' && tab === 'edit') lut.bind(panel, l)
     if (l?.effect === 'curves' && tab === 'edit') curveEditor(l)
     if (tab === 'mask' && masks.current(l)?.kind === 'curve')
       curveEditor({ params: masks.current(l) }, true)

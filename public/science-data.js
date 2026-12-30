@@ -293,6 +293,7 @@ const ScienceData = (() => {
       training: 12 * 1024 ** 2,
       changes: 512000,
       marks: 2500000,
+      cubeData: 5600000,
     })
     valid(
       isObject(recipe) &&
@@ -300,7 +301,8 @@ const ScienceData = (() => {
         (recipe.steps || []).length <= 80 &&
         (recipe.steps || []).every((step) => isObject(step) && key(step.op)) &&
         JSON.stringify(recipe).length <=
-          (recipe.steps?.some((step) =>
+          ((Array.isArray(recipe.layers) && recipe.layers.some((layer) => layer?.effect === 'color_lut')) ||
+          recipe.steps?.some((step) =>
             ['tracking.load_model', 'segment.restore_training'].includes(step.op),
           )
             ? 19 * 1024 ** 2

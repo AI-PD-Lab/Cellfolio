@@ -1,0 +1,145 @@
+#lab .px-grade {
+  margin: 8px 0 12px;
+  font-size: 12px;
+}
+#lab .px-grade details {
+  border-bottom: 1px solid var(--rule);
+  padding: 0 0 4px;
+}
+#lab .px-grade details[open] {
+  padding-bottom: 10px;
+}
+#lab .px-grade summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding: 7px 0;
+}
+#lab .px-grade .gr-choose {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px;
+  align-items: start;
+}
+#lab .px-grade .gr-presets {
+  border: none;
+  display: block;
+  grid-column: 1/-1;
+  grid-row: 1;
+}
+#lab .px-grade .gr-presets summary {
+  border: 1px solid var(--rule);
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  min-width: 0;
+  margin-right: 86px;
+}
+#lab .px-grade .gr-presets summary span,
+#lab .px-grade .gr-file span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lab .px-grade .gr-presets summary svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+#lab .px-grade .gr-presets[open] summary svg {
+  transform: rotate(180deg);
+}
+#lab .px-grade .gr-presets > div {
+  grid-column: 1/-1;
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 6px;
+}
+#lab .px-grade .gr-presets button {
+  display: grid;
+  grid-template-rows: 15px auto;
+  gap: 4px;
+  text-align: left;
+  justify-content: stretch;
+  line-height: 1.2;
+  font-size: 11px;
+  font-weight: 550;
+  min-height: 44px;
+}
+#lab .px-grade .gr-presets button > div {
+  display: flex;
+  border-radius: 3px;
+  overflow: hidden;
+  height: 15px;
+  border: 1px solid #22283112;
+}
+#lab .px-grade .gr-presets i {
+  flex: 1;
+}
+#lab .px-grade button[aria-pressed='true'] {
+  background: #f0edff;
+  color: #4f37b4;
+  box-shadow: inset 0 0 0 1px #8e75dd;
+}
+#lab .px-grade .gr-choose > button {
+  grid-area: 1/2;
+  z-index: 1;
+}
+#lab .px-grade button.border {
+  font-size: 12px;
+  min-height: 29px;
+  padding: 5px 8px;
+}
+#lab .px-grade :is(.gr-row, .gr-file) {
+  display: grid;
+  grid-template-columns: minmax(62px, 30%) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#lab .px-grade .gr-file {
+  position: relative;
+  cursor: pointer;
+}
+#lab .px-grade .gr-file input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+#lab .px-grade .gr-file span {
+  background: #f4f3fc;
+  border-radius: 6px;
+  color: #563fb7;
+  padding: 7px;
+}
+#lab .px-grade .gr-file:focus-within span {
+  outline: 2px solid #785ae0;
+}
+#lab .px-grade [hidden] {
+  display: none;
+}
+#lab .px-grade small,
+#lab .px-grade output:not(:empty),
+#lab .px-grade .gr-fit {
+  display: block;
+  color: #546075;
+  font-size: 11px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+#lab .px-grade .gr-fit {
+  border-left: 3px solid #8466d2;
+  padding-left: 9px;
+}
+#lab .px-grade output.gr-error:not(:empty) {
+  color: #9e2940;
+}

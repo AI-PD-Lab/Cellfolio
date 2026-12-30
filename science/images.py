@@ -935,10 +935,14 @@ def image_job(body):
         isinstance(s, dict) and s.get("op") in ("tracking.load_model", "segment.restore_training")
         for s in steps
     )
-    limit = 19 * 1024**2 if has_model else 4_000_000
+    layers = recipe.get("layers", [])
+    has_lut = isinstance(layers, list) and any(
+        isinstance(layer, dict) and layer.get("effect") == "color_lut" for layer in layers
+    )
+    limit = 19 * 1024**2 if has_model or has_lut else 4_000_000
     require(
         len(json.dumps(recipe, ensure_ascii=False, separators=(",", ":")).encode()) <= limit,
-        "Reduce the total recipe size or the number of embedded models.",
+        "Reduce the total recipe size or the number of embedded models or color tables.",
     )
     if "hideBase" in recipe:
         bool_value(recipe["hideBase"], "Hide source display")

@@ -488,7 +488,7 @@ export function service(engine, store, origin, science = null) {
         data.uri = data.resource.uri
         delete data.resource
       }
-      if (['read_image', 'process_image', 'image_palette'].includes(params.name) && data.file?.bytes) {
+      if (['read_image', 'process_image', 'image_palette', 'color_lut'].includes(params.name) && data.file?.bytes) {
         content.push({
           type: 'resource',
           resource: {

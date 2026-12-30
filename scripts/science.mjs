@@ -19,6 +19,7 @@ const actions = new Set([
   'layer_document',
   'print_proof',
   'image_catalog',
+  'color_lut',
   'image_palette',
   'image_macro',
   'image',
