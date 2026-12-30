@@ -65,7 +65,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   if (engine.graphics?.png) available.push('png')
   if (engine.writeAffinity) available.push('af')
   if(science&&engine.graphics?.png)available.push('psd','ora')
-  if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip')
+  if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip', 'package')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
   const sessionFields = engine.readSession
     ? {
@@ -378,6 +378,23 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ['id'],
     ),
     make(
+      'inspect_resources',
+      'List placed images, brushes and artwork across artboards, grouped by source. Includes source credits, pixel dimensions, print resolution, placement size, repeats and measurement links. No original files are returned. Use edit_figure with op resource to replace or update them.',
+      {
+        id,
+        board: text('Restrict to one artboard. Omit for all pages.'),
+        query: text('Match the source, layer, page, library credit or original name.'),
+        type: oneOf(...Object.keys(editor.FigureResources.kinds)),
+        sort: oneOf(...Object.keys(editor.FigureResources.sorts)),
+        condition: oneOf(...Object.keys(editor.FigureResources.conditions)),
+        minPpi: number,
+        source: index,
+        limit: index,
+        offset: index,
+      },
+      ['id'],
+    ),
+    make(
       'inspect_sequences',
       'Read linked blends or repeated layers on a page. Optionally filter by a source, guide or generated layer. Use editor_guide with command sequence to see the editing options.',
       { id, board, object: layerId },
@@ -682,19 +699,20 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'import_figure',
-      'Import an editable Cellfolio project supplied as a JSON object. The project is validated with the editor and saved as a new project.',
+      'Import one editable Cellfolio project as a JSON object or a base64 .cfpack package. The editor validates the project and saves a new copy. No paths are opened.',
       {
         project: obj,
+        package: text('Base64 of the .cfpack file, instead of project.'),
         name,
         dryRun: bool,
       },
-      ['project'],
+      [],
       'write',
     ),
     make(
       'export_figure',
       (engine.writeAffinity ? 'Use af for a native layered Affinity 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. ' : '') +
-      'For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
+      'For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
         board,
@@ -732,6 +750,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         width: index,
         transparent: bool,
         includeSources: bool,
+        previews: simple('boolean','Package only. Include a preview of every page. Default true.'),
+        artwork: simple('boolean','Package only. Include a standalone SVG for each placed vector illustration. Default true.'),
         selection: array(layerId, 1500),
         group: text('Export all members of a group on this artboard. See inspect_figure with layerTree:true.'),
         padding: number,
@@ -2311,6 +2331,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         'Selection export supports SVG, PNG, PSD, OpenRaster, Affinity and credits.',
       )
     check(!a.editableCharts || type === 'pptx' && !a.flatten,'Use editableCharts with non-flattened PowerPoint output.')
+    check(type==='package'||a.previews==null&&a.artwork==null,'Use previews and artwork with a package only.')
     check(!a.interactive || ['pdf','pptx'].includes(type),'Use interactive for PDF and PowerPoint only.')
     check(!a.embedProject||type==='pdf','Use embedProject for PDF only.')
     check(!(a.includeHidden||a.outlineType) || type === 'af', 'Use includeHidden and outlineType with an editable Affinity export.')
@@ -2386,6 +2407,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         payload=>science.run('layer_document',payload))
       const {file:asset,...details}=result
       return {...file(type,asset.type,asset.bytes,true),...details}
+    }
+    if(type==='package'){
+      check(!a.board&&!a.sheet&&!a.object&&!a.selection&&!a.bleed,'A package contains the entire document. Omit board and layer filters.')
+      const out=await editor.ProjectPackage.collect(original,editor,graphics,a)
+      return {...file('cfpack',out.mimeType,engine.press().base64(out.data),true),...out.report}
     }
     if (type === 'project') {
       if (!a.includeSources) {
@@ -2932,6 +2958,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const list = a.object ? [resolve(doc, a.object)] : doc.things.filter((o) => o.route?.branch)
       return { arrows: list.map(editor.BranchArrows.worldInfo) }
     }
+    if (name === 'inspect_resources') return editor.inspectResources((await read(a.id)).doc, a)
     if (name === 'inspect_sequences') {
       const doc = B.choose((await read(a.id)).doc, a.board)
       if (a.object) resolve(doc, a.object)
@@ -3232,8 +3259,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const {project,notes}=editor.LayerDocuments.project(content,a.name||a.file.name)
       return finish(engine.validate(project),{preview:a.preview,dryRun:a.dryRun},{notes,format:content.format,layers:project.things.length})
     }
-    if (name === 'import_figure')
-      return finish(engine.validate({ ...a.project, ...(a.name ? { name: a.name } : {}) }), a)
+    if (name === 'import_figure'){
+      check((a.project!=null)!==(a.package!=null),'Supply one project or package.')
+      const project=a.package==null?a.project:editor.ProjectPackage.read(a.package)
+      return finish(engine.validate({ ...project, ...(a.name ? { name: a.name } : {}) }), a)
+    }
     if (name === 'edit_figure') {
       const d = await root(a)
       let paletteSource

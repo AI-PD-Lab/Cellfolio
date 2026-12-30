@@ -24,6 +24,7 @@ const PictureFrames = (() => {
     'key',
     'src',
     'iconName',
+    'resource',
     'pdbCode',
     'vector',
     'trace',
@@ -246,16 +247,18 @@ const PictureFrames = (() => {
     }
     delete o.picture
   }
-  function changeSource(doc, o, source, detach = false) {
+  function changeSource(doc, o, source, detach = false, dependents) {
     check(!o.field, 'Detach the data field before replacing its artwork.')
     check(!o.symbol, 'Detach this symbol before replacing its artwork.')
     check(!source || (supported(source) && !empty(source)), 'Choose a picture or library icon.')
-    const links = [
-      ...(doc.sheets || []),
-      ...Artboards.items(doc)
-        .map((v) => v.chart)
-        .filter(Boolean),
-    ].filter((v) => v.imageResult?.image === o.id)
+    const links =
+      dependents ??
+      [
+        ...(doc.sheets || []),
+        ...Artboards.items(doc)
+          .map((v) => v.chart)
+          .filter(Boolean),
+      ].filter((v) => v.imageResult?.image === o.id)
     check(
       !links.length || detach === true,
       'Measurements depend on this image. Detach their results explicitly to replace it.',
@@ -323,6 +326,7 @@ const PictureFrames = (() => {
     field,
     draw,
     apply,
+    changeSource,
     guide,
   }
 })()

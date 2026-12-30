@@ -1106,6 +1106,7 @@ function svgThing(o, edit) {
     size:key=>[byId[key]?.w||1,byId[key]?.h||1],
   })
   if (o.scaleBar) b += ScaleMarks.draw(o)
+  if (o.resource?.description) b='<title>'+esc(o.resource.description)+'</title>'+b
   const hit =
     edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
       ? '<rect class="hit" width="' + w + '" height="' + h + '"/>'
@@ -1207,6 +1208,7 @@ function credits(figure = doc) {
   return (
     [
       ...(figure.importCredit ? [figure.importCredit] : []),
+      ...new Set(figure.things.filter(o=>o.resource).map(o=>FigureResources.attribution(o)).filter(Boolean)),
       ...new Set(
         (figure.things.some((o) => o.inset || o.clips || o.diagram || o.table || o.appearance?.paints) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
           .filter((o) => o.key || o.iconName)

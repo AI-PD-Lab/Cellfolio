@@ -577,6 +577,7 @@ function panelUI() {
       l.innerHTML =
         btn('imageLab', 'scan-line', 'Image Lab', 'Edit and measure scientific images', 'primary labPanelButton') +
         btn('upload', 'image-plus', 'Upload images', '', 'border') +
+        btn('resources', 'folder-open', 'Resource manager', 'Inspect image resolution, change credits or replace copies', 'border') +
         btn('newPictureFrame', 'frame', 'Picture frame', 'Place an empty frame or fit an image inside', 'border') +
         btn('developCamera', 'aperture', 'Develop camera RAW') +
         btn('chemistry','flask-conical','Chemical structure') +
@@ -1293,7 +1294,7 @@ async function openProjectFile(file) {
     if (/\.svg$/i.test(file.name)) return await importSVGFile(file)
     if (/\.(psd|ora)$/i.test(file.name)) return await importLayerFile(file)
     if (/\.af(design|photo|pub)?$/i.test(file.name)) return affinityDialog(doc, file)
-    const d = engine.validate(JSON.parse(await file.text()))
+    const d = engine.validate(ProjectPackage.supported(file) ? await ProjectPackage.fromFile(file) : JSON.parse(await file.text()))
     if (!valid(d)) throw Error()
     // A project opens in its own document. Preserve IDs so references across
     // artboards, image sources and linked worksheets survive a file round-trip.
@@ -1303,9 +1304,9 @@ async function openProjectFile(file) {
   }
 }
 function placeImage(i) {
-  const { src, w, h } = uploads[i],
+  const { src, w, h, name } = uploads[i],
     s = Math.min((doc.w * 0.45) / w, (doc.h * 0.45) / h)
-  inserted(item('image', (doc.w - w * s) / 2, (doc.h - h * s) / 2, w * s, h * s, { src }))
+  inserted(item('image', (doc.w - w * s) / 2, (doc.h - h * s) / 2, w * s, h * s, { src, ...(name ? {resource: {name}, iconName:name.slice(0,100)} : {}) }))
 }
 async function upload(files) {
   const local = [...files]
@@ -1318,12 +1319,27 @@ async function upload(files) {
       const im = new Image()
       im.src = URL.createObjectURL(f)
       try { await im.decode() } finally { URL.revokeObjectURL(im.src) }
-      const s = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)),
-        c = document.createElement('canvas')
-      c.width = im.naturalWidth * s
-      c.height = im.naturalHeight * s
-      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
-      uploads.unshift({ src: c.toDataURL(), w: c.width, h: c.height })
+      const w=im.naturalWidth,h=im.naturalHeight
+      if(!w||!h||w*h>16000000) {
+        await openImageLab({files:[f]})
+        continue
+      }
+      const name=f.name.slice(0,180)
+      let src
+      if (/\.(?:png|jpe?g|webp)$/i.test(f.name)) {
+        const mime=f.name.toLowerCase().split('.').pop().replace('jpg','jpeg')
+        const raw='data:image/'+mime+';base64,'+await LabUI.fileBytes(f)
+        const dims=Preflight.header(raw)
+        if(dims?.[0]===w&&dims[1]===h)src=raw
+      }
+      if(!src){
+        const c = document.createElement('canvas')
+        c.width = w
+        c.height = h
+        c.getContext('2d').drawImage(im, 0, 0)
+        src=c.toDataURL()
+      }
+      uploads.unshift({src,w,h,name})
       placeImage(0)
       try {
         localStorage.cfUploads = JSON.stringify(uploads)
@@ -1362,6 +1378,7 @@ const acts = {
         btn('presentFigure','presentation','Present figure'),
         btn('preflight', 'scan-eye', 'Publication proof'),
         btn('credits', 'book-open', 'Artwork credits'),
+        btn('packageFigure','package','Collect project…'),
       ]) +
       '</div><div>' +
       group('Import & edit', [
@@ -1377,6 +1394,7 @@ const acts = {
         btn('builder', 'sparkles', 'Build a figure'),
         btn('publication', 'book-open', 'Pages & references'),
         btn('artboards', 'panels-top-left', 'Artboards & slices'),
+        btn('resources','folder-open','Resource manager'),
         btn('links', 'component', 'Symbols & colors'),
         btn('pages', 'scan', 'Canvas size'),
         btn('help', 'circle-help', 'Guide and shortcuts'),

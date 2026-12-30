@@ -655,6 +655,18 @@ const WorkspaceUI = (() => {
             'Present figure',
             'Clickable references, slides and full screen',
           ],
+          [
+            'resources',
+            'folder-open',
+            'Resource manager',
+            'Placed resolution, source credits and replacement',
+          ],
+          [
+            'packageFigure',
+            'package',
+            'Collect project',
+            'Gather pictures, originals, worksheets and an editable project',
+          ],
           ['preflight', 'scan-eye', 'Publication proof', 'Check resolution and accessibility'],
           ...(PrintProof.available()
             ? [['printProof', 'printer', 'Color profiles & plates', 'ICC, CMYK, separations and proofs']]

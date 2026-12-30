@@ -57,6 +57,21 @@ Open the [five-page illustrated guide](../examples/linked-report.cellfolio). **F
 
 External links can store a web address, DOI or email address. Present shows a copyable address and never opens it. Interactive exports include these addresses. A saved project and a PDF with the complete project attached always include the original link data.
 
+## Manage resources and collect a project
+
+Open **Images → Resource manager**. Click a row to see a placement or use the checkboxes to select several. The locator beside the resource name shows the layer on its page. **Go to layer** jumps to the actual object. Select **Needs review** to check missing images, low resolution and changes in aspect ratio.
+
+<p align="center"><img src="images/resource-manager.png" width="930" alt="The resource manager lists placed illustrations across the document and shows two copies of a Fab antibody fragment"></p>
+
+- **Print size.** Set the physical width of each artboard. Without one Cellfolio assumes 96 canvas pixels per inch. The resolution check uses the displayed image, frame zoom and crop. Under **Size & fit**, enter the desired pixels per inch. Cellfolio resizes each placement around its center. The image pixels stay unchanged.
+- **Update several placements.** Choose **Select copies** to include all matching artwork on every page, including hidden layers. Library matches use the original icon key, so individual recolorings can be included. Embedded images match by content. **Replace** accepts a local image, a different placement or a built-in icon. **Replace several files** uses matching filenames in your selection. Review the matching count and preview before applying.
+- **Measurements.** A new picture does not inherit measurements. If you choose to detach the old readings, the existing numbers stay in the document as independent data. To retain measurements with a source, edit that image in **Image Lab** and check its linked results.
+- **Attribution.** Expand **Credits & alternative text** to record a name, creator, source, usage terms and a description. These supplement built-in library credits. Keep the credits with any standalone SVG you save.
+- **Collect files.** Choose **File → Collect project**. A `.cfpack` is a ZIP containing the editable document, an inventory, credits, retained image files and worksheets. Optionally add page previews and a separate SVG for each illustration. The SVGs show individual placements without page rotation, projection or page masks. Built-in and synthetic sources are reconstructed from the project. Original images can include acquisition metadata.
+- **Open the package.** Open a `.cfpack` in Cellfolio. This creates a draft from the embedded project. Save a `.cellfolio` copy to edit it. The package stays unchanged. Reference copies outside the project are never loaded as replacements.
+
+**Share carefully.** Packages include every artboard, original data retained with images, hidden layers, comments and external addresses. Use a rendered export when a recipient only needs the finished image.
+
 ## Fit a picture to a frame
 
 1. Choose **Picture frame** from **Images** or **Layout**. To use an existing photo, icon, rectangle or ellipse, select it and choose **Frame**. Double-click a frame to reopen it.
@@ -136,6 +151,7 @@ Keep the original file and check the returned figure visually.
 
 | Format | Exchange behavior |
 | --- | --- |
+| `.cfpack` | A complete working package with the project, worksheets, retained image files, credits and optional previews. Opens as a new draft in Cellfolio. |
 | `.cellfolio` | Retains the editable project, worksheets, drawing settings, comments and stored sources. Local personal libraries, installed fonts and external applications remain separate. |
 | SVG | Layered drawing exchange. Editable import supports a subset of paths, shapes, text and styling. Complex gradients, filters, masks and text can change or rasterize. |
 | PDF | Export vector pages. The local science import can preview, crop and import selected pages with different balances of editability and appearance. Missing fonts, transparency groups and complex vector content can require an image fallback. The optional complete project attachment is for trusted recipients. |

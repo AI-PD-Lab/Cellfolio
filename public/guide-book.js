@@ -374,6 +374,37 @@ const GuideBook = (() => {
   )
   add(
     'publishing',
+    'resources',
+    'Check placed artwork and collect a project',
+    'folder-open',
+    'Review placed images, credit their creators and gather a complete working copy.',
+    [
+      [
+        'Find a placement',
+        'Search by filename, page or creator. Filter by resolution or distortion. Use the locator in the preview to see its place on the artboard.',
+        'resources',
+      ],
+      [
+        'Update copies',
+        'Choose copies or individual placements. Replace from a local file, library icon or another layer. Matching image names can update several at once. Replacing a measured image requires detaching previous results.',
+        'resources',
+      ],
+      [
+        'Check the print size',
+        'Use Size & fit to resize around the center without resampling the image. Proof uses the same resolution calculation.',
+        'preflight',
+      ],
+      [
+        'Collect originals',
+        'Collect project saves a .cfpack containing all artboards, retained originals, worksheets, comments, credits and hidden layers. Open the package directly inside Cellfolio. Share only with trusted recipients.',
+        'packageFigure',
+      ],
+    ],
+    'PDF or PNG is a better choice when the recipient only needs the displayed figure.',
+    ['artboards', 'pictureFrame', 'export'],
+  )
+  add(
+    'publishing',
     'references',
     'Publish a linked report',
     'book-open',

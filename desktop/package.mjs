@@ -99,6 +99,11 @@ try {
           CFBundleTypeRole:'Editor',
           LSHandlerRank:'Owner',
           LSItemContentTypes:['studio.cellfolio.project'],
+        },{
+          CFBundleTypeName:'Cellfolio Package',
+          CFBundleTypeRole:'Viewer',
+          LSHandlerRank:'Owner',
+          LSItemContentTypes:['studio.cellfolio.package'],
         }],
         UTExportedTypeDeclarations: [{
           UTTypeIdentifier:'studio.cellfolio.project',
@@ -108,6 +113,11 @@ try {
             'public.filename-extension':['cellfolio'],
             'public.mime-type':['application/vnd.cellfolio+json']
           }
+        },{
+          UTTypeIdentifier:'studio.cellfolio.package',
+          UTTypeConformsTo:['public.zip-archive'],
+          UTTypeDescription:'Cellfolio Package',
+          UTTypeTagSpecification:{'public.filename-extension':['cfpack']}
         }],
         NSAppleEventsUsageDescription:
           'Import drawings from ChemDraw when you choose a document or selection.',

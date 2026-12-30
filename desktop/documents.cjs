@@ -8,7 +8,7 @@ const { randomUUID } = require('node:crypto')
 const LIMIT = 128 * 1024 * 1024
 const project = (name) => /\.cellfolio$/i.test(name)
 const filters = [
-  { name: 'Cellfolio projects', extensions: ['cellfolio', 'json'] },
+  { name: 'Cellfolio projects', extensions: ['cellfolio', 'json', 'cfpack'] },
   {
     name: 'Design files and slides',
     extensions: ['pdf', 'pptx', 'svg', 'psd', 'ora', 'af', 'afdesign', 'afphoto', 'afpub'],
@@ -136,7 +136,12 @@ function documents({ chooseOpen, chooseSave, remember = () => {}, show, validate
     return key
   }
   function enqueue(file) {
-    if (typeof file !== 'string' || !path.isAbsolute(file) || !project(file) || file.includes('\0'))
+    if (
+      typeof file !== 'string' ||
+      !path.isAbsolute(file) ||
+      (!project(file) && !/\.cfpack$/i.test(file)) ||
+      file.includes('\0')
+    )
       return false
     if (!queue.includes(file) && queue.length < 100) queue.push(file)
     return true

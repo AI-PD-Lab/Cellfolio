@@ -12,6 +12,7 @@ const PanelStudio = (() => {
     `<button type="button" class="${cls}" data-ap="${key}" title="${esc(label)}" aria-label="${esc(label)}">${ico(icon)}${small ? '' : esc(label)}</button>`
   const formats = [
     'cellfolio',
+    'cfpack',
     'json',
     'svg',
     'psd',
@@ -36,6 +37,7 @@ const PanelStudio = (() => {
     const type = file.name.split('.').at(-1).toLowerCase()
     const name = file.name.replace(/\.[^.]*$/, '').slice(0, 80) || 'Imported figure'
     if (file.size > 128 * 1024 * 1024) throw Error('Choose a project under 128 MB.')
+    if (ProjectPackage.supported(file)) return { doc: engine.validate(await ProjectPackage.fromFile(file)) }
     if (['cellfolio', 'json'].includes(type)) return { doc: engine.validate(JSON.parse(await file.text())) }
     if (file.size > 64 * 1024 * 1024) throw Error('Select an image up to 64 MiB.')
     if (type === 'svg') {

@@ -2,13 +2,13 @@
 
 # Connected tools
 
-The full desktop server lists 96 tools and 89 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 97 tools and 90 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (71)
+## Core tools (72)
 
 | Name | Purpose |
 | --- | --- |
@@ -29,13 +29,13 @@ Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/ref
 | `editor_guide` | Discover this installation’s figure commands, object types, styles, export formats and specialist tools. Ask for a command or kind for details. |
 | `export_assets` | Return an editable artwork kit. May contain original data saved with these assets. |
 | `export_chemical` | Export an editable chemical layer as a structure file or a standalone SVG drawing. No other application is needed. |
-| `export_figure` | Use af for a native layered Affinity 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file. |
+| `export_figure` | Use af for a native layered Affinity 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file. |
 | `figure_history` | Read saved ancestor revisions and direct children of an exact project ID. Does not read private device drafts, local snapshots or the undo stack. Pass nextCursor as cursor to continue through the library. Use compare_figures to inspect changes. |
 | `get_figure` | Read the editable objects in one saved project. Uploaded image bytes are omitted. |
 | `illustration_guide` | Find adjustable cells, antibodies, microbes, particles and organelles. Choose a preset to inspect its fields, groups, colors and handles. Use edit_figure with op illustration. |
 | `import_affinity` | Read a local Affinity drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_affinity for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project. |
 | `import_assets` | Import a Cellfolio artwork kit as new library entries. |
-| `import_figure` | Import an editable Cellfolio project supplied as a JSON object. The project is validated with the editor and saved as a new project. |
+| `import_figure` | Import one editable Cellfolio project as a JSON object or a base64 .cfpack package. The editor validates the project and saves a new copy. No paths are opened. |
 | `import_protein` | Place a bundled drawing or retrieve a public entry by accession. Or open a saved PyMOL or ChimeraX file offline and choose an item and model. Auto tries the library first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect chains with inspectOnly. Save an editable view or fixed projection as a new revision. |
 | `inspect_affinity` | List document pages, dimensions, layers and reader warnings before converting an Affinity document. Works offline. No linked files are opened and no project is saved. |
 | `inspect_artwork` | List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes. |
@@ -53,6 +53,7 @@ Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/ref
 | `inspect_paste` | Preview user-supplied delimited text as a worksheet, identify numeric, mixed and text columns, and suggest analysis methods and column assignments. Returns at most ten sample rows. Never reads the system clipboard. Use edit_figure with op paste to add it. |
 | `inspect_protein` | Inspect a protein layer, an included drawing or PDB or mmCIF text. Supply a local PyMOL or ChimeraX file for a list of objects, selections and states. Returns counts and chain names without coordinates. |
 | `inspect_regions` | Find regions enclosed by open or closed shapes, including Bézier crossings. Report gap closures, boundary layers, holes, area, click points and neighboring regions. Use edit_figure op flood to paint. |
+| `inspect_resources` | List placed images, brushes and artwork across artboards, grouped by source. Includes source credits, pixel dimensions, print resolution, placement size, repeats and measurement links. No original files are returned. Use edit_figure with op resource to replace or update them. |
 | `inspect_sequences` | Read linked blends or repeated layers on a page. Optionally filter by a source, guide or generated layer. Use editor_guide with command sequence to see the editing options. |
 | `inspect_table` | Read an editable figure table or a range. Include details for measured positions, fitted text sizes and visible merged cells. |
 | `inspect_text` | Check text layout, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout. |
@@ -190,6 +191,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `replaceColor` | Replace a six-digit hex color across selected editable paints, parts and graph palettes. |
 | `replaceText` | Replace literal text, preserving unaffected character formatting. |
 | `resize` | Resize a selection or each object about an anchor pair, e.g. [0.5,0.5]. Set proportional=false to stretch. |
+| `resource` | Change credit or alternative text, replace, refit or resize embedded images and artwork on one or several pages. Inspect placements first with inspect_resources. |
 | `review` | Add or manage a comment. For add, supply text and optionally a thread ID, by (display name), assignee and a layer or artboard x,y. Refer to a thread ID to reply, resolve, reopen, assign, move, edit or remove. A move without a layer pins at x,y on the active artboard. Edit takes text and an optional message ID. deleteReply requires a reply ID. No notifications are sent. |
 | `route` | Edit a line, leader or arrow. Optionally connect from and/or to object IDs. Pass null to detach an endpoint. waypoints is an array of absolute [x,y] pairs on the artboard. values accepts mode straight, arc, elbow, step, avoid, nodes or smooth. Anchor sides are auto, left, right, top, bottom, center or point. Turn the label with placement along. Add margins with startPad, endPad and clearance. clear=true restores the basic line. |
 | `scaleBar` | Set physical calibration or a linked, crop-aware scale bar on one or more images. |

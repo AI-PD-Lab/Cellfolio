@@ -350,6 +350,29 @@ const Preflight = (() => {
     science: 'Data',
     lines: 'Lines',
   }
+  function imagePlacement(layer, pxPerInch, sx = 1, sy = 1, id = layer.id, dim = header(layer.src)) {
+    if (!dim || layer.trace || layer.vector || layer.chemical || !layer.w || !layer.h) return
+    const w = dim[0] * (layer.crop?.w ?? 1),
+      h = dim[1] * (layer.crop?.h ?? 1)
+    const frame = layer.picture && PictureFrames.placement(layer)
+    const [c, r] = G.rotate(1, 0, (layer.rot || 0) + (frame?.angle || 0))
+    const dx = (frame?.width ?? layer.w) * Math.hypot(sx * c, sy * r),
+      dy = (frame?.height ?? layer.h) * Math.hypot(sx * r, sy * c)
+    const x = (w * pxPerInch) / dx,
+      y = (h * pxPerInch) / dy
+    const row = {
+      id,
+      source: layer.id,
+      pixels: dim,
+      horizontal: round(x),
+      vertical: round(y),
+      ppi: round(Math.min(x, y)),
+    }
+    const m = ScaleMarks.visible(frame ? {...layer, picture: undefined} : layer),
+      aspect = m ? m.width / m.height : w / h
+    const factor = dx / dy / aspect
+    return { row, factor, m, ppi: Math.min(x,y) }
+  }
   function analyze(d, raw = {}) {
     const s = settings(raw),
       format = paper(d, s),
@@ -401,22 +424,7 @@ const Preflight = (() => {
         )
         return
       }
-      const w = dim[0] * (layer.crop?.w ?? 1),
-        h = dim[1] * (layer.crop?.h ?? 1)
-      const frame = layer.picture && PictureFrames.placement(layer)
-      const [c, r] = G.rotate(1, 0, (layer.rot || 0) + (frame?.angle || 0))
-      const dx = (frame?.width ?? layer.w) * Math.hypot(sx * c, sy * r),
-        dy = (frame?.height ?? layer.h) * Math.hypot(sx * r, sy * c)
-      const x = (w * pxPerInch) / dx,
-        y = (h * pxPerInch) / dy
-      const row = {
-        id: o.id,
-        source: layer.id,
-        pixels: dim,
-        horizontal: round(x),
-        vertical: round(y),
-        ppi: round(Math.min(x, y)),
-      }
+      const { row, factor, m } = imagePlacement(layer, pxPerInch, sx, sy, o.id, dim)
       images.push(row)
       if (row.ppi < s.minPpi)
         raise(
@@ -428,9 +436,6 @@ const Preflight = (() => {
           'warning',
           { image: row },
         )
-      const m = ScaleMarks.visible(frame ? {...layer, picture: undefined} : layer),
-        aspect = m ? m.width / m.height : w / h
-      const factor = dx / dy / aspect
       if (s.stretch > 0 && Math.abs(1 - factor) * 100 > s.stretch + 1e-5)
         raise(
           o,
@@ -854,6 +859,7 @@ const Preflight = (() => {
     proofSvg,
     sample,
     header,
+    imagePlacement,
     contrast,
     simulate,
     pair,

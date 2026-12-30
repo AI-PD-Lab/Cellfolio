@@ -74,6 +74,8 @@ const ToolIndex = (() => {
         'steps workflow timeline flowchart mind map tree cycle Gantt schedule swimlanes milestones editable',
         'diagram',
       ],
+      ['resources','Resource manager','placed image resolution dpi ppi usage list embedded linked replace source artwork credits','inspect_resources'],
+      ['packageFigure','Collect project','zip package cfpack collect originals worksheet images archive','export_figure'],
       ['publication','Pages & references','page numbering sections folios report supplement index','publication'],
       ['headings','Mark heading or label','bookmark title table figure note index term caption','publication'],
       ['runningText','Headers & footers','section name page number running heading','publication'],

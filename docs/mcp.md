@@ -127,7 +127,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 71 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 72 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |
@@ -172,6 +172,14 @@ Pass these arguments to `edit_figure`. The preview uses a new canvas and the ser
   ]
 }
 ```
+
+## Check and collect resources
+
+Use `inspect_resources` with the project ID. The results list placements, repeat counts, source numbers, print dimensions in millimeters, effective ppi, credits and links to measurements. The response omits image bytes. Filter with `condition: "low"`, `minPpi: 300`, `type: "lab"` or a filename query. The source number groups matching artwork in that revision. Use stable layer IDs for edits.
+
+Ask `editor_guide` for `command: "resource"`. Under `edit_figure`, use the `resource` command with active-page IDs or `options.placements` across several pages. The actions are `describe`, `fit`, `resolution` and `replace`. Use `allCopies: true` only after reviewing hidden and customized placements. A measured image requires an explicit `detach: true` for replacement. Prior readings become independent data.
+
+For a complete working package, use `export_figure` with `format: "package"` and `includeSources: true`. Omit page filters. Set `previews` or `artwork` to false to skip the corresponding reference copies. The ZIP resource includes the full project, all sheets, original data, comments and hidden artwork. Pass its base64 body to `import_figure` as `package` to open a new copy. No external files are accessed.
 
 ## Work with linked pages
 

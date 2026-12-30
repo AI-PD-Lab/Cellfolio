@@ -553,7 +553,7 @@ async function createSlides(lib, project, pages, a, report, nav) {
         '" name="' +
         xml(title(o)) +
         '" descr="' +
-        xml(title(o)) +
+        xml(o.resource?.description || title(o)) +
         '"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="' +
         fallback +
         '">' +

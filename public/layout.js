@@ -752,6 +752,7 @@ function createEngine(library) {
         a.plane = PlaneStudio.settings(o.plane, true)
         if (a.plane.depth) PlaneStudio.sides(a)
       }
+      if (o.resource != null && FigureResources.kind(a)) a.resource = FigureResources.metadata(o.resource)
       if (o.field != null) a.field = DataFields.validate(o.field,a)
       if (o.heading != null) a.heading=Publication.mark(o.heading)
       if (o.hyperlink != null) a.hyperlink=Publication.link(o.hyperlink)

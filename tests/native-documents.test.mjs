@@ -146,3 +146,20 @@ test('Reject paths, unknown requests, external origins and nested operations. Ca
   assert.equal((await post('save', null, project('../../Paper'))).status, 204)
   assert.deepEqual(await fs.readdir(root), [])
 })
+test('Opening a package returns a draft with no writeback handle, including on an OS file-open event', async (t) => {
+  const { local, root, post, recent } = await setup(t)
+  const { data } = await engine.author.ProjectPackage.collect(
+    engine.template(3),
+    engine.author,
+    engine.graphics(),
+    { includeSources: true, artwork: false, previews: false },
+  )
+  const pathToFile = path.join(root, 'Complete figure.cfpack')
+  await fs.writeFile(pathToFile, data)
+  assert.equal(local.enqueue(pathToFile), true)
+  const response = await post('pending')
+  assert.equal(response.headers.get('x-cellfolio-key'), null)
+  const decoded = engine.author.ProjectPackage.read(new Uint8Array(await response.arrayBuffer()))
+  assert.equal(decoded.name, engine.template(3).name)
+  assert.deepEqual(recent, [])
+})

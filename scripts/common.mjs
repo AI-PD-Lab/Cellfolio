@@ -77,6 +77,8 @@ export const extensions = [
   'public/layer-clips.js',
   'public/insets.js',
   'public/preflight.js',
+  'public/resources.js',
+  'public/project-package.js',
   'public/layer-tree.js',
   'public/master-pages.js',
   'public/diagram-layout.js',

@@ -317,6 +317,10 @@ function createAuthoring(engine, library) {
       'Replace a six-digit hex color across selected editable paints, parts and graph palettes.',
     ],
     blockStyle: ['mode radius weight custom', 'Change ML module appearance and adapt label contrast.'],
+    resource: [
+      'action placements allCopies values source key image fit ppi keepCrop detach',
+      'Change credit or alternative text, replace, refit or resize embedded images and artwork on one or several pages. Inspect placements first with inspect_resources.',
+    ],
     publication: [
       'action id layerName x y w h size color board boards format values prefix suffix clear replace',
       'Set section numbering, running headers and footers, mark bookmarks and figures, add a hyperlink or cross-reference or generate a live table of contents.',
@@ -486,6 +490,7 @@ function createAuthoring(engine, library) {
     iconColors: { action: 'theme', preset: 'lagoon', depth: 100 },
     partSet: { action: 'save', name: 'Highlights', slots: [2, 5] },
     parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
+    resource: { action: 'describe', values: { description: 'Schematic of a single cell' } },
     publication: { action: 'section', values: { name: 'Supplement', format: 'arabic', start: 1, prefix: 'S' } },
     equation: { tex: EquationArt.examples[0].tex, size: 28, display: true },
     pictureFrame: { action: 'set', values: { fit: 'cover', shape: 'round', angle: 12, zoom: 1.15 } },
@@ -538,6 +543,7 @@ function createAuthoring(engine, library) {
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'asset' ? ArtworkKit.guide() : {}),
+        ...(command === 'resource' ? FigureResources.guide() : {}),
         ...(command === 'publication' ? Publication.guide() : {}),
         ...(command === 'equation' ? EquationArt.guide() : {}),
         ...(command === 'pictureFrame' ? PictureFrames.guide() : {}),
@@ -1402,6 +1408,10 @@ function createAuthoring(engine, library) {
       threadId = null
       pastedSheet = null
       if (op === 'asset') return ArtworkKit.place(engine, d, a)
+      if (op === 'resource') {
+        check(!a.placements || !ids?.length, 'Choose active page IDs or cross-page placements.')
+        return FigureResources.edit(engine,d,a,a.placements ? [] : resolve(ids??selected).map(o=>o.id),libraryIndex)
+      }
       if (op === 'publication') return Publication.edit(d,a,resolve(ids??selected),engine,put)
       if (op === 'equation') {
         const action = a.action || 'new'
@@ -2155,6 +2165,7 @@ function createAuthoring(engine, library) {
       } } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
       ...(o.equation ? {equation:EquationArt.describe(o)} : {}),
+      ...(o.resource ? {resource:o.resource}:{}),
       ...(o.heading ? {heading:o.heading} : {}),
       ...(o.hyperlink ? {hyperlink:o.hyperlink,...(o.linkIssue?{linkIssue:o.linkIssue}:{})} : {}),
       ...(o.contents ? {contents:o.contents, entries:o.listRows?.length || 0, total:o.listTotal} : {}),
@@ -2273,6 +2284,11 @@ function createAuthoring(engine, library) {
     PictureFrames,
     EquationArt,
     Publication,
+    FigureResources,
+    ProjectPackage,
+    inspectResources: (d, a) => FigureResources.inspect(d, libraryIndex, a),
+    resourceList: (d, options) => FigureResources.scan(d, libraryIndex, options),
+    changeResource: (d, targets, options) => FigureResources.change(d, targets, options, libraryIndex),
     FigureLinks,
     PathStudio,
     InkStudio,
