@@ -519,7 +519,10 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1&&one().chart?.table?[['tableFromChart','table-2','Make editable table copy…']]:[]),
         ...(sel.length===1&&one().diagram?[['editDiagram','workflow','Edit diagram…'],['releaseDiagram','ungroup','Separate diagram layers']]:[]),
         ...(sel.length === 1 && one().kind === 'chart'
-          ? [['editChart', 'chart-no-axes-combined', 'Edit chart data…']]
+          ? [['editChart', 'chart-no-axes-combined', one().chart?.composition ? 'Edit graph series…' : 'Edit chart data…'],
+             ...(one().chart?.plot ? [one().chart.composition
+               ? ['formatSeries','sliders-horizontal','Format graph…']
+               : ['extractSeries', 'chart-spline', 'Make editable series copy…']] : [])]
           : []),
         ['same', 'scan', 'Select same ' + (one().key ? 'icon' : 'type')],
         ['copy', 'copy', 'Copy'],

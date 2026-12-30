@@ -355,6 +355,17 @@ const Worksheets = (() => {
           title: layer.layerName || table.title,
           stale: !!layer.tableError || table.link.revision !== map.get(table.link.sheet)?.revision,
         })
+      if (layer.chart?.composition)
+        for (const id of SeriesGraph.sources(layer.chart))
+          display
+            .get(id)
+            ?.push({
+              id: layer.id,
+              kind: 'plot',
+              method: 'seriesGraph',
+              title: layer.layerName || layer.chart.title || 'Series graph',
+              stale: !!layer.seriesError,
+            })
       const link = layer.chart?.link
       if (link)
         display.get(link.sheet)?.push({
@@ -590,11 +601,12 @@ const Worksheets = (() => {
       const updated = {
         ...Artboards.replaceItems(
           d,
-          Artboards.items(d).map((o) => (o.table?.link ? { ...o } : o)),
+          Artboards.items(d).map((o) => (o.table?.link || o.chart?.composition ? { ...o } : o)),
         ),
         sheets: checked,
       }
       if (typeof FigureTables !== 'undefined') FigureTables.refresh(updated)
+      if (typeof SeriesGraph !== 'undefined') SeriesGraph.refresh(updated)
       return { doc: updated, logs }
     }
     const things = []
@@ -602,7 +614,7 @@ const Worksheets = (() => {
       const link = o.chart?.link
       const sheet = link && index.get(link.sheet)
       if (!link || !sheet || skipped.has(o.id) || (!force && sheet.revision === link.revision)) {
-        things.push(o.table?.link ? { ...o } : o)
+        things.push(o.table?.link || o.chart?.composition ? { ...o } : o)
         continue
       }
       try {
@@ -634,6 +646,7 @@ const Worksheets = (() => {
     }
     const updated = { ...Artboards.replaceItems(d, things), sheets: checked }
     if (typeof FigureTables !== 'undefined') FigureTables.refresh(updated)
+    if (typeof SeriesGraph !== 'undefined') SeriesGraph.refresh(updated)
     return { doc: updated, logs }
   }
   return {

@@ -879,7 +879,7 @@ const ScientificDrawing = (() => {
     const legendItems = [],
       seen = new Set()
     const layers = [],
-      barSeries = groups.filter((v) => v.shape === 'bar')
+      barSeries = groups.filter((v) => v.shape === 'bar' || (c.composition && v.shape === 'barerror'))
     const paired = groups.some((v) => v.shape === 'link'),
       histogramCount = groups.filter((v) => v.shape === 'hist').length
     const positive = new Map(),
@@ -1524,9 +1524,10 @@ const ScientificDrawing = (() => {
                   : col
           const edge = mix(tint, ink, 0.28)
           let at = u
-          const extent = shape === 'bar' ? barWidth / barSeries.length : barWidth
-          const bb = shape === 'bar' ? barSeries.findIndex((d) => d.rawIndex === a.rawIndex) : 0
-          if (shape === 'bar') at += -barWidth / 2 + extent * (bb + 0.5)
+          const groupedBar = shape === 'bar' || (c.composition && shape === 'barerror')
+          const extent = groupedBar ? barWidth / barSeries.length : barWidth
+          const bb = groupedBar ? barSeries.findIndex((d) => d.rawIndex === a.rawIndex) : 0
+          if (groupedBar) at += -barWidth / 2 + extent * (bb + 0.5)
           if (shape === 'strip' && !paired)
             at += jitter(a.paint, j) * Math.min(60, groupWidth * (s.jitter ?? 0.42))
           if (packed) at += packed.offsets[j] + (rain ? side * (barWidth * 0.15 + packed.r + 1) : 0)
@@ -1605,7 +1606,7 @@ const ScientificDrawing = (() => {
             const width =
               shape === 'hist'
                 ? Math.abs(Xpos(m) - Xpos(l)) * (1 - (s.gap ?? 0.03))
-                : extent * (shape === 'bar' ? 1 - (s.gap ?? 0.06) : 1)
+                : extent * (groupedBar ? 1 - (s.gap ?? 0.06) : 1)
             const drawFill =
               s.fill === 'outline'
                 ? 'none'

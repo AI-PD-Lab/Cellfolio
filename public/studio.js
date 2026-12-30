@@ -305,11 +305,14 @@ function paint() {
         ? btn(
             'editChart',
             'chart-no-axes-combined',
-            'Edit data',
+            o.chart?.composition ? 'Series' : 'Edit data',
             'Edit chart data and style',
             'toolCaption',
           )
         : '') +
+      (sel.length===1&&o.chart?.plot ? o.chart.composition
+        ? btn('formatSeries','sliders-horizontal','Format','Edit axes, labels, comparisons and graph style','toolCaption')
+        : btn('extractSeries','chart-spline','Series','Make a new graph from a worksheet of plotted values','toolCaption') : '')+
       (sel.length===1&&o.kind==='chart'&&o.chart.type==='scientific'?btn('releaseChart','ungroup','Layers','Turn the graph into editable text and vector layers','toolCaption'):'')+
       (sel.length===1&&o.kind==='image'?btn('inset','zoom-in','','Magnify a region')+btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
       (sel.length === 1 && ['icon', 'image'].includes(o.kind)

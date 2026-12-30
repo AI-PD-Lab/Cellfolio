@@ -182,6 +182,11 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ['id', 'object'],
     ),
     make(
+      'series_guide',
+      'Read the recipe, series choices, filters, source columns and examples for a plot linked to multiple worksheets. Use edit_figure with op seriesGraph.',
+      {},
+    ),
+    make(
       'chart_guide',
       'List editable graph and table styling options and presets. Get one field, a named preset, matching fields, or the full style schema.',
       {
@@ -1359,7 +1364,8 @@ export function studioService({ engine, science, save, read, list, manage, summa
               (o) =>
                 o.chart?.link?.sheet === sheet.id ||
                 o.field?.sheet === sheet.id ||
-                o.table?.link?.sheet === sheet.id,
+                o.table?.link?.sheet === sheet.id ||
+                editor.SeriesGraph.uses(o, sheet.id),
             ),
           'Detach dependent calculations, charts, tables or data fields before removing their source.',
         )
@@ -2091,6 +2097,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
       check(o.diagram, 'Choose a responsive diagram layer.')
       return editor.diagramInfo(o)
     }
+    if (name === 'series_guide') return editor.SeriesGraph.guide()
     if (name === 'chart_guide') return S.styleGuide(a)
     if (name === 'inspect_chart') {
       const d = B.choose((await read(a.id)).doc, a.board)
@@ -2126,6 +2133,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
           }
         })(),
         link: c.link || null,
+        ...editor.SeriesGraph.inspect(d, layer),
         ...(source ? { source: meta(source), current: source.revision === c.link.revision } : {}),
         change:
           'Use edit_figure with chartStyle for formatting. See chart_guide for fields and presets. Use analyze_figure with outputs[].target for a new analysis or edit_worksheet for linked data changes.',

@@ -32,9 +32,29 @@ const SlideDocuments = (() => {
       board: active.id,
       artboards: [{ id: active.id, name: active.name }, ...rest],
     }
+    const notes = [...(answer.notes || [])]
+    for (const [i, page] of records.entries())
+      for (const item of page.things) {
+        if (!item.chart?.plot) continue
+        const chart = ScienceData.chart(item.chart)
+        try {
+          const result = SeriesGraph.capture(
+            project,
+            chart,
+            chart.plot.title || page.name + ' · Graph ' + ((project.sheets?.length || 0) + 1),
+          )
+          item.chart = result.chart
+          ;(project.sheets ||= []).push(result.table)
+        } catch (e) {
+          if (notes.length < 60)
+            notes.push(
+              'Slide ' + answer.pages[i].number + ' · Retained the plot as a snapshot. ' + e.message,
+            )
+        }
+      }
     return {
       project,
-      notes: answer.notes || [],
+      notes,
       slides: answer.pages.map(({ number, name, id, counts }) => ({ number, name, id, counts })),
     }
   }

@@ -1452,6 +1452,13 @@ const ScienceData = (() => {
       style: s,
       ...d,
     }
+    if (c.composition != null) {
+      valid(
+        !c.link && !c.imageResult && d.plot,
+        'A series graph needs one editable plot and independent worksheet sources.',
+      )
+      result.composition = SeriesGraph.spec(c.composition)
+    }
     if (c.link) result.link = binding(c.link)
     else if (c.imageResult) result.imageResult = imageResult(c.imageResult)
     return result

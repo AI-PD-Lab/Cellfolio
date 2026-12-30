@@ -2824,6 +2824,7 @@ async function openDataLab({
         (o) =>
           o.chart?.link?.sheet === currentId ||
           o.table?.link?.sheet === currentId ||
+          SeriesGraph.uses(o, currentId) ||
           o.field?.sheet === currentId,
       ).length
       let info = frozen
@@ -3590,7 +3591,11 @@ async function openDataLab({
       const t = source()
       if (
         Artboards.items(doc).some(
-          (o) => o.chart?.link?.sheet === t.id || o.field?.sheet === t.id || o.table?.link?.sheet === t.id,
+          (o) =>
+            o.chart?.link?.sheet === t.id ||
+            o.field?.sheet === t.id ||
+            o.table?.link?.sheet === t.id ||
+            SeriesGraph.uses(o, t.id),
         ) ||
         sheets.some((v) => v.source?.sheet === t.id)
       )
@@ -3737,7 +3742,9 @@ async function openDataLab({
       throw Error(
         chart.imageResult
           ? 'Live Image Lab result · Edit the image to update values.'
-          : 'Saved result · Style only',
+          : chart.composition
+            ? 'Linked series · Edit appearance here. Use Series to change the data.'
+            : 'Saved result · Style only',
       )
     meta = await catalog('catalog')
     if (!valid()) return

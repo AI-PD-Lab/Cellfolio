@@ -753,6 +753,17 @@ const Preflight = (() => {
           scope = c.link?.sheet,
           source = sheets.get(scope),
           style = c.style || {}
+        if (o.seriesError)
+          raise(o, 'science', 'series-missing', 'Graph uses saved points', o.seriesError, 'error')
+        if (s.reviewExamples && c.composition && SeriesGraph.sources(c).some((k) => sheets.get(k)?.example))
+          raise(
+            o,
+            'science',
+            'sampleData',
+            'Example series',
+            'This graph uses an example worksheet.',
+            'review',
+          )
         const [, h] = ScienceData.sizes(c)
         ptIssue(o, ((style.size ?? 14) * o.h) / h, c.table ? 'Table text' : 'Graph labels')
         if (scope && (!source || source.revision !== c.link.revision))

@@ -283,6 +283,7 @@ const plotHelp = {
     'Use one row per subject. Enter ID and two to four measurements in order. Column headers label the stages.',
 }
 function openChart(target, startType = 'line') {
+  if (target?.chart?.composition) return SeriesEditor.open(target)
   if (target?.chart?.type === 'scientific') return openDataLab({ target })
   const c = target?.chart
   modal(

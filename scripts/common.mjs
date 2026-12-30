@@ -31,6 +31,7 @@ export const extensions = [
   'public/links.js',
   'public/data-fields.js',
   'public/worksheets.js',
+  'public/series-graph.js',
   'public/analysis-guide.js',
   'public/batch.js',
   'public/zip-core.js',

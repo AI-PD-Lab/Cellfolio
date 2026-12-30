@@ -291,6 +291,10 @@ function createAuthoring(engine, library) {
       'detail keepSource background grouped',
       'Split a scientific graph or results table into editable Cellfolio shapes, curves and text. detail is auto, separate or compact. By default keepSource hides the live graph with its worksheet intact. Set background false to omit the graph page fill.',
     ],
+    seriesGraph: [
+      'action values style at to name x y w h rot id layerName',
+      'Build one scientific graph from multiple worksheets with optional filters and summaries by X. Use series_guide for column roles, series types and examples. Edit an existing series with update, or add, move and remove series by index. Extract converts the visible coordinates of a basic graph into an editable data sheet.',
+    ],
     chartStyle: [
       'values clear preset replace keepBox from copySeries copyScales',
       'Use chart_guide for the style options and inspect_chart for current values. Editing styles preserves data. Set keepBox to true to preserve the original layer size when changing aspect ratio. For tests use testMode all, significant, control, chosen or off, testPairs like ["0-1"], testFormat p, stars or both, testAlpha and testLimit 1–10.',
@@ -418,6 +422,9 @@ function createAuthoring(engine, library) {
     crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
     style: { values: { color: '#177869', stroke: '#153747', weight: 2 } },
     releaseChart: { detail: 'compact', keepSource: true },
+    seriesGraph: {
+      values: { xMode: 'number', series: [{ sheet: 'data', shape: 'linepoints', x: 'Time', y: 'Score' }] },
+    },
     chartStyle: { values: { palette: 'plum', ratio: 'wide', grid: 'major' } },
     module: { label: 'Encoder', subtitle: 'Four stages', tone: 2, style: { mode: 'solid' } },
     network: { widths: [3, 5, 3] },
@@ -962,7 +969,7 @@ function createAuthoring(engine, library) {
     }
     if (o.kind === 'chart' && 'chart' in values)
       check(
-        !o.chart?.link && !o.chart?.imageResult,
+        !o.chart?.link && !o.chart?.imageResult && !o.chart?.composition,
         'Use chartStyle or detach before replacing a linked graph.',
       )
     for (const k of ['color', 'stroke', 'originalInk']) if (k in values) color(values[k])
@@ -1340,6 +1347,21 @@ function createAuthoring(engine, library) {
       const items = op === 'select' && (!ids || !ids.length) ? d.things : resolve(ids ?? selected)
       if (op === 'select') return select(d, items, a)
       if (op === 'textStyle') return TypeStyles.edit(d, items, a)
+      if (op === 'seriesGraph') {
+        if (!a.action || a.action === 'insert') {
+          const chart = SeriesGraph.action(d, null, a)
+          const [w, h] = ScienceData.sizes(chart)
+          return add([put(d, 'chart', a, w, h, { chart, rot: n(a.rot ?? 0) })])
+        }
+        check(
+          items.length === 1 && items[0].chart?.plot && !items[0].locked,
+          'Choose an unlocked scientific plot.',
+        )
+        const o = items[0]
+        o.chart = SeriesGraph.action(d, o.chart, a)
+        delete o.seriesError
+        return items
+      }
       if (op === 'table') {
         const action = a.action || 'insert'
         if (action === 'insert') {
@@ -1622,6 +1644,8 @@ function createAuthoring(engine, library) {
             if (o.chart) {
               delete o.chart.link
               delete o.chart.imageResult
+              delete o.chart.composition
+              delete o.seriesError
             } else if (o.from || o.to) {
               delete o.from
               delete o.to
@@ -1709,8 +1733,12 @@ function createAuthoring(engine, library) {
       ...(o.table
         ? {
             table: {
-              rows: o.table.rows.length, columns: o.table.widths.length, theme: o.table.theme,
-              merged: o.table.merges.length, link: o.table.link, issue: o.tableError,
+              rows: o.table.rows.length,
+              columns: o.table.widths.length,
+              theme: o.table.theme,
+              merged: o.table.merges.length,
+              link: o.table.link,
+              issue: o.tableError,
             },
           }
         : {}),
@@ -1750,6 +1778,13 @@ function createAuthoring(engine, library) {
             appearance: Object.fromEntries(
               Object.entries(o.appearance).map(([k, l]) => [k, l.map((v) => v.kind)]),
             ),
+          }
+        : {}),
+      ...(o.chart?.composition
+        ? {
+            sources: SeriesGraph.sources(o.chart),
+            method: 'seriesGraph',
+            ...(o.seriesError ? { issue: o.seriesError } : {}),
           }
         : {}),
       ...(o.chart?.link ? { source: o.chart.link.sheet, method: o.chart.link.method } : {}),
@@ -1807,6 +1842,7 @@ function createAuthoring(engine, library) {
     DataFields,
     MasterPages,
     FigureTables,
+    SeriesGraph,
     tableInfo: (o, range, details) => FigureTables.inspect(o, libraryIndex, range, details),
     tableSpec: (a) => FigureTables.create({}, a, libraryIndex),
     Diagrams,

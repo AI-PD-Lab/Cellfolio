@@ -219,7 +219,13 @@ async function importSlideFile(file) {
       }
       if (target === 'add') {
         const pages = [...Artboards.records(doc), ...Artboards.records(project)]
-        const next = engine.validate(Artboards.combine(doc, pages, project.board))
+        const next = engine.validate(
+          Artboards.combine(
+            { ...doc, sheets: [...(doc.sheets || []), ...(project.sheets || [])] },
+            pages,
+            project.board,
+          ),
+        )
         dialog.close()
         snapshot()
         doc = next
@@ -243,9 +249,18 @@ async function importSlideFile(file) {
           doc.h / 2,
         ])
         LayerTree.wrap(things, { id: id(), name: converted.slides[0].name })
-        engine.validate({ ...doc, things: [...doc.things, ...things] })
+        const next = engine.validate({
+          ...doc,
+          sheets: [...(doc.sheets || []), ...(project.sheets || [])],
+          things: [...doc.things, ...things],
+        })
         dialog.close()
-        inserted(...things)
+        snapshot()
+        doc = next
+        sel = things.map((o) => o.id)
+        mode = 'select'
+        toolbar()
+        finish()
       }
     } catch (error) {
       message(error.message, true)

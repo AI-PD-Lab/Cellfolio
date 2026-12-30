@@ -333,6 +333,7 @@ function createEngine(library) {
     const checked = Artboards.validate(d, doc, validatePage)
     if(typeof DataFields!=='undefined') DataFields.refresh(checked,index)
     if(typeof FigureTables!=='undefined') FigureTables.refresh(checked)
+    if(typeof SeriesGraph!=='undefined') SeriesGraph.refresh(checked)
     return checked
   }
   function validatePage(d) {
