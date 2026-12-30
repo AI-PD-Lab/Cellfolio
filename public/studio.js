@@ -157,6 +157,7 @@ function finish() {
     HistoryUI.recordBranch(linkSnapshot)
     if (Artboards.active(linkSnapshot) === Artboards.active(doc) && Insets.preserve(doc.things, linkSnapshot.things))
       toast('A source was removed. Its inset now holds an independent copy.')
+    if (LayerClips.releaseMissing(doc.things)) toast('Mask source removed. Its live links were released.')
     LayerPanel.attach(linkSnapshot)
     FigureLinks.sync(linkSnapshot,doc)
     if(Artboards.active(linkSnapshot)===Artboards.active(doc)&&doc.w===linkSnapshot.w&&doc.h===linkSnapshot.h)

@@ -439,6 +439,7 @@ function createEngine(library) {
       if (number(o.hue, 0, 360)) a.hue = o.hue
       for (const field of ['rx', 'ry', 'bold', 'locked', 'hidden', 'dashed', 'italic', 'flip'])
         if (o[field] === true) a[field] = true
+      if (o.clips != null && (!Array.isArray(o.clips) || o.clips.length)) a.clips = LayerClips.validate(o.clips)
       if (o.folders != null) LayerTree.load(o,a)
       const pointsOK = (points, min, max) =>
         Array.isArray(points) &&
@@ -703,6 +704,7 @@ function createEngine(library) {
       return a
     })
     if (things.some((o) => o.inset)) Insets.checkPage(things)
+    if (things.some((o) => o.clips)) LayerClips.checkPage(things)
     const sheets=d.sheets?.length?ScienceData.sheets(d.sheets):[]
     return {
       name: text(d.name, 100),

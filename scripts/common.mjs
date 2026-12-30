@@ -40,6 +40,7 @@ export const extensions = [
   'public/biobrush.js',
   'public/layer-project.js',
   'public/scale-marks.js',
+  'public/layer-clips.js',
   'public/insets.js',
   'public/preflight.js',
   'public/layer-tree.js',

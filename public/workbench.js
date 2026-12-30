@@ -404,7 +404,7 @@ Object.assign(acts, {
   lower: () => moveLayer(false),
   copy: () => {
     if (sel.length) {
-      clip = clone(current())
+      clip = clone(LayerClips.selection(doc.things,current()))
       Insets.preserve(clip, doc.things)
     }
   },
@@ -490,6 +490,7 @@ stage.oncontextmenu = (e) => {
         ...(current().some(o=>o.kind==='text')?[['typeFlow','link','Link text frames…']]:[]),
         ...(sel.length===1&&one().parametric ? [['editShape','shapes','Edit shape…']] : []),
         ['appearance', 'blend', 'Appearance…'],
+        ['liveMask', 'scan', 'Live masks…'],
         ...(current().every(PathStudio.shape) ? [['pathStudio','spline','Curve studio…']] : []),
         ...(canCombine() ? [['shapeBuilder','shapes','Shape builder…']] : []),
         ...(sel.length > 1 && current().some(Appearance.shape) ? [['shapeMask', 'scan', 'Mask with top shape']] : []),

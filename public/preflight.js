@@ -357,7 +357,7 @@ const Preflight = (() => {
     const margin = (s.marginMM / 25.4) * pxPerInch
     const paperColor = rgb(d.paper) ? d.paper : '#ffffff'
     const page = { x: 0, y: 0, w: d.w, h: d.h }
-    const list = d.things.filter(active),
+    const list = LayerClips.bind(d.things).filter((o) => active(o) && !o.maskLayer),
       bounds = list.map(G.bounds),
       issues = [],
       images = [],
@@ -447,6 +447,15 @@ const Preflight = (() => {
     for (let i = 0; i < list.length; i++) {
       const o = list[i],
         b = bounds[i]
+      if (o.clipDrawing?.links?.length && (o.imageLab || o.chart?.link || o.metric))
+        raise(
+          o,
+          'image',
+          'liveMask',
+          'Masked scientific layer',
+          'Check that the mask preserves all relevant data, labels and the full scale bar. The underlying data are unchanged.',
+          'review',
+        )
       const line = ['arrow', 'leader', 'line'].includes(o.kind)
       for (const c of [o.color, o.stroke, o.gradient?.fill, o.gradient?.end, o.inset?.stroke]) ink(c)
       if (!contains(page, b, -0.1)) {

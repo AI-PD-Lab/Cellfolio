@@ -228,6 +228,23 @@ const LayerPanel = (() => {
       ['pencil', 'Rename…', () => rename(entry)],
       ['scan', 'Isolate', () => isolate(entry)],
       ['folder-input', 'Move to group…', () => moveDialog(entry)],
+      ['scan', 'Live masks…', () => ClipUI.open(entry.items, null, !entry.layer || !!entry.layer.clips)],
+      ...(entry.items.some((o) => o.clips)
+        ? [['unlink', 'Release live masks', () => ClipUI.remove(entry.items)]]
+        : []),
+      ...(entry.layer && sel.some((id) => id !== entry.id)
+        ? [
+            [
+              'scan',
+              'Mask selection with this layer',
+              () =>
+                ClipUI.quick(
+                  current().filter((o) => o !== entry.layer),
+                  entry.layer,
+                ),
+            ],
+          ]
+        : []),
       ...(entry.parent
         ? [['corner-up-left', 'Move out one level', () => move(entry, 'above', entry.parent)]]
         : []),
@@ -300,6 +317,7 @@ const LayerPanel = (() => {
     const previous = scroll
     const list = contents(doc.things),
       tree = T.index(list),
+      maskMap = LayerClips.index(doc.things),
       selected = new Set(sel)
     const filter = layerFilters(el)
     const tools = el.querySelector('.layerTools')
@@ -327,11 +345,13 @@ const LayerPanel = (() => {
         region ? 'Exit isolation' : 'Isolate selection',
         !sel.length && !region,
       ) +
+      tool('mask', 'scan', 'Live masks · Drop onto a layer thumbnail to mask it', !sel.length) +
       tool('collapse', 'chevrons-down-up', 'Collapse all groups', !tree.groups.size) +
       tool('expand', 'chevrons-up-down', 'Expand all groups', !tree.groups.size)
     tools.insertBefore(toolbar, $('#layerCount'))
     toolbar.onclick = (e) => {
       const k = e.target.closest('button')?.dataset.lt
+      if (k === 'mask') ClipUI.open()
       if (k === 'group') group('wrap')
       if (k === 'ungroup') group('ungroup')
       if (k === 'isolate') region ? exit() : isolate()
@@ -357,19 +377,26 @@ const LayerPanel = (() => {
       e.stopPropagation()
       const box = row.getBoundingClientRect(),
         at = (e.clientY - box.top) / box.height
+      const overPicture = e.target.closest('.layerName > svg,.layerName > img')
       const where =
-        row.classList.contains('ltRootDrop') || (entry?.meta && at > 0.23 && at < 0.77)
-          ? 'inside'
-          : !entry
-            ? 'inside'
-            : at < 0.5
-              ? 'above'
-              : 'below'
+        entry?.layer && e.altKey && LayerClips.sourceOK(entry.layer)
+          ? 'clip'
+          : entry && overPicture && LayerClips.sourceOK(source.layer)
+            ? 'mask'
+            : row.classList.contains('ltRootDrop') || (entry?.meta && at > 0.23 && at < 0.77)
+              ? 'inside'
+              : !entry
+                ? 'inside'
+                : at < 0.5
+                  ? 'above'
+                  : 'below'
       clearDrop()
       if (e.type === 'drop') {
         const dragged = source
         source = null
-        move(dragged, where, entry)
+        if (where === 'mask') ClipUI.quick(entry.items, dragged.layer)
+        else if (where === 'clip') ClipUI.quick(dragged.items, entry.layer)
+        else move(dragged, where, entry)
       } else {
         e.dataTransfer.dropEffect = 'move'
         row.dataset.drop = where
@@ -446,6 +473,12 @@ const LayerPanel = (() => {
         '<span class="clip">' +
         esc(name) +
         '</span>' +
+        (o?.clips ? '<small class="lcMark" title="Edit live masks">' + ico('scan') + '</small>' : '') +
+        (o && maskMap.users.has(o.id)
+          ? '<small class="lcMark lcSource" title="Edit layers masked with this source">' +
+            ico('layers') +
+            '</small>'
+          : '') +
         (o?.pins ? '<small title="Layout constraint">' + ico('pin') + '</small>' : '') +
         (g ? '<small>' + entry.items.length + '</small>' : '') +
         '</button>' +
@@ -453,7 +486,11 @@ const LayerPanel = (() => {
         formBtn('locked', locked ? 'lock' : 'lock-open', locked ? 'Unlock' : 'Lock') +
         formBtn('more', 'ellipsis', 'More layer actions')
       const nameBtn = row.querySelector('.layerName')
-      nameBtn.onclick = (e) => pick(entry, e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)
+      nameBtn.onclick = (e) => {
+        if (e.target.closest('.lcSource')) return ClipUI.open(maskMap.users.get(o.id), o, true)
+        if (e.target.closest('.lcMark')) return ClipUI.open([o], null, true)
+        pick(entry, e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)
+      }
       nameBtn.ondblclick = () => rename(entry)
       nameBtn.onkeydown = (e) => {
         if (e.key === 'F2') {

@@ -18,7 +18,7 @@ function selectionFigure() {
   const pad = Math.max(16, ...objects.map((o) => (isLine(o) ? (o.weight || 3) * 6 : o.weight || 0)))
   const w = Math.max(200, Math.ceil(b.w + 2 * pad)),
     h = Math.max(200, Math.ceil(b.h + 2 * pad))
-  const things = clone(objects)
+  const things = clone(LayerClips.selection(doc.things,objects))
   Insets.preserve(things, doc.things)
   for (const o of things) {
     o.x += (w - b.w) / 2 - b.x
@@ -155,7 +155,7 @@ async function layeredSVG(figure, transparent = true) {
   await loadDoc(figure)
   const root = readXML(exportSvg(figure, transparent))
   root.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:xlink', linkNS)
-  const parts = figure.things.filter((o) => !o.hidden)
+  const parts = LayerClips.bind(figure.things).filter((o) => !o.hidden && !o.maskLayer)
   let serial = 0
   // Keep the drawing order if old projects interleave unrelated groups.
   // Noncontiguous runs share a key so they can be reunited on import.

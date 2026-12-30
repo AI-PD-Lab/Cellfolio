@@ -82,6 +82,10 @@ function createAuthoring(engine, library) {
       PathStudio.settings,
       'Convert shapes, apply boolean operations, build regions or live compounds, expand or vary strokes, offset contours, cut, blend, warp and edit nodes. Ask for the guide examples.',
     ],
+    clip: [
+      'action source index to values clips',
+      'Link editable mask layers, including vector outlines, image, luminance and channel masks. Use source with a layer ID or @alias. Inspect the clip guide for settings.',
+    ],
     appearance: [
       'action section index to from values hideSource',
       'Edit, reorder or remove vector paints, non-destructive effects or masks. Use shapeMask with from to clip to the exact outline of a separate curve, rectangle or ellipse.',
@@ -281,6 +285,7 @@ function createAuthoring(engine, library) {
       width: 2.5,
     },
     curve: { action: 'contour', amount: 8, join: 'round', live: true },
+    clip: { action: 'add', source: '@oval', values: { mode: 'shape', stencil: true } },
     appearance: {
       action: 'add',
       section: 'effects',
@@ -389,6 +394,7 @@ function createAuthoring(engine, library) {
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
         ...(command === 'scaleBar' ? ScaleMarks.guide() : {}),
+        ...(command === 'clip' ? LayerClips.guide() : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
@@ -786,6 +792,7 @@ function createAuthoring(engine, library) {
       }
       Constraints.remap(copies, ids)
       Insets.remap(copies, ids)
+      LayerClips.remap(copies, ids)
       FigureLinks.remap(copies)
       transform(copies, { dx: dx * i, dy: dy * i, scale: scale ** i, angle: angle * i })
       d.things.push(...copies)
@@ -1271,6 +1278,12 @@ function createAuthoring(engine, library) {
         if (warning && (a.values?.bar || action === 'link')) throw Error(warning)
         return [o]
       }
+      if (op === 'clip') {
+        if (a.source != null) a = { ...a, source: key(a.source).id }
+        if (a.action === 'set' && Array.isArray(a.clips))
+          a = { ...a, clips: a.clips.map((m) => ({ ...m, source: key(m.source).id })) }
+        return LayerClips.apply(d, items, a)
+      }
       if (op === 'layers') return LayerTree.edit(d, items, a)
       if (op === 'ungroup' && a.id != null) return LayerTree.dissolve(d, items, a)
       if (op === 'panels') {
@@ -1498,7 +1511,9 @@ function createAuthoring(engine, library) {
         const beforePins = applyPins ? Constraints.capture(d) : null
         const beforeText = TypeLayout.capture(d)
         const beforeDetail = d.things.some((o) => o.inset?.ids) ? d.things.slice() : null
+        const hadMasks = d.things.some((o) => o.clips)
         const result = perform(cmd)
+        if (hadMasks && cmd.op !== 'artboard') LayerClips.releaseMissing(d.things)
         if (beforeDetail && cmd.op !== 'artboard') Insets.preserve(d.things, beforeDetail)
         if (links) FigureLinks.sync(links, d)
         if (applyPins) Constraints.sync(beforePins, d)
@@ -1548,6 +1563,7 @@ function createAuthoring(engine, library) {
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
       ...(o.inset ? { inset: Insets.readable(o.inset) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
+      ...(o.clips ? { clips: o.clips } : {}),
       ...(o.symbol ? { symbol: o.symbol } : {}),
       ...(o.inks ? { inks: o.inks } : {}),
       ...(o.tag ? { tag: o.tag } : {}),
@@ -1615,6 +1631,7 @@ function createAuthoring(engine, library) {
     Drafting,
     Constraints,
     LayerTree,
+    LayerClips,
     ScaleMarks,
     Insets,
     Preflight,

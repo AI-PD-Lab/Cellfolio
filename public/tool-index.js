@@ -157,6 +157,7 @@ const ToolIndex = (() => {
         'appearance',
         'any',
       ],
+      ['liveMask', 'Live masks', 'clip layer shape vector opacity luminance channel linked clipping masks', 'clip', 'any'],
       ['effects', 'Layer effects', 'shadow blur glow inner lighting', 'appearance', 'any'],
       ['parts', 'Edit icon parts', 'layer colors shade path size individual', 'parts', 'parts'],
       ['links', 'Symbols and global colors', 'instances linked artwork swatches', 'symbol'],

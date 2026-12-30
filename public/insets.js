@@ -78,6 +78,8 @@ const Insets = (() => {
   const nonprinting = [
     'inset',
     'insetDrawing',
+    'maskLayer',
+    'clipDrawing',
     'imageLab',
     'scaleBar',
     'symbol',
@@ -144,11 +146,12 @@ const Insets = (() => {
     ok(total <= 2500 && size <= 160 * 1024 * 1024, 'Choose fewer or smaller inset sources on this page.')
   }
   function layers(v, things) {
-    if (v.frozen) return v.frozen
+    if (v.frozen) return LayerClips.bind(v.frozen)
     const set = new Set(v.ids)
-    return things.filter((o) => o.kind !== 'inset' && set.has(o.id))
+    return LayerClips.bind(things).filter((o) => o.kind !== 'inset' && set.has(o.id))
   }
   function bind(things) {
+    things = LayerClips.bind(things)
     if (!things.some((o) => o.inset && !o.insetDrawing)) return things
     return things.map((o) =>
       o.inset && !o.insetDrawing
@@ -156,7 +159,8 @@ const Insets = (() => {
         : o,
     )
   }
-  const artwork = (things) => things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o])
+  const artwork = (things) =>
+    LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o]))
   function frame(rows) {
     if (!rows.length) return { x: 0, y: 0, w: 1, h: 1 }
     const b = G.box(rows)
@@ -175,10 +179,17 @@ const Insets = (() => {
     if (!v || v.frozen) return
     const sources = layers(v, things),
       b = frame(sources)
+    const frozen = LayerClips.selection(
+      things,
+      sources.filter((l) => !l.hidden && l.opacity !== 0 && !l.maskLayer),
+    )
+      .filter((l) => !l.hidden && l.opacity !== 0)
+      .map(snapshot)
+    LayerClips.releaseMissing(frozen)
     o.inset = {
       ...settings(v),
       origin: [b.x, b.y, b.w, b.h],
-      frozen: structuredClone(sources.filter((l) => !l.hidden && l.opacity !== 0).map(snapshot)),
+      frozen: structuredClone(frozen),
     }
     delete o.insetDrawing
   }
@@ -235,7 +246,7 @@ const Insets = (() => {
     const v = o.inset,
       p = o.insetDrawing
     const all = p?.layers || layers(v, things),
-      items = all.filter((l) => !l.hidden && l.opacity !== 0)
+      items = all.filter((l) => !l.hidden && !l.maskLayer && l.opacity !== 0)
     const [x, y, w, h] = v.origin || []
     const b = v.frozen ? { x, y, w: Math.max(0.01, w), h: Math.max(0.01, h) } : frame(all)
     const f = focus(v, b, o.w, o.h),

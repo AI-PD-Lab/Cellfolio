@@ -89,7 +89,7 @@ function createPress(lib, renderer, readFont) {
     return list
   }
   function visible(p) {
-    return Insets.bind(p.things).filter((o) => !o.hidden && o.opacity !== 0)
+    return Insets.bind(p.things).filter((o) => !o.hidden && !o.maskLayer && o.opacity !== 0)
   }
   function attributes(s) {
     const attrs = Object.create(null)
@@ -179,6 +179,7 @@ function createPress(lib, renderer, readFont) {
   }
   const special = (o) =>
     o.insetDrawing?.layers.some((s) => !s.hidden && special(s)) ||
+    o.clipDrawing?.links.length ||
     o.appearance?.masks?.length ||
     o.appearance?.effects?.length ||
     o.appearance?.paints?.some(

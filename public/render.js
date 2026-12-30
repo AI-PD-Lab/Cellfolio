@@ -968,7 +968,7 @@ function chartDrawing(c) {
 }
 
 function svgThing(o, edit) {
-  if (o.hidden) return ''
+  if (o.hidden || o.maskLayer) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   let b = ''
   if (o.kind === 'icon' || o.kind === 'image') {
@@ -1090,7 +1090,7 @@ function svgThing(o, edit) {
     edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
       ? '<rect class="hit" width="' + w + '" height="' + h + '"/>'
       : ''
-  return (
+  const rendered = (
     '<g transform="translate(' +
     o.x +
     ' ' +
@@ -1111,9 +1111,10 @@ function svgThing(o, edit) {
     hit +
     '</g>'
   )
+  return o.clipDrawing ? LayerClips.draw(o, rendered, svgThing, 'cf-clip-' + ++shapeSerial) : rendered
 }
 function svgDoc(d, edit = false, transparent = false) {
-  if (d.things.some((o) => o.inset)) d = { ...d, things: Insets.bind(d.things) }
+  if (d.things.some((o) => o.inset || o.clips)) d = { ...d, things: Insets.bind(d.things) }
   const gesture = edit && typeof strokeGesture !== 'undefined' ? strokeGesture : null
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
@@ -1185,7 +1186,7 @@ function credits(figure = doc) {
     [
       ...(figure.importCredit ? [figure.importCredit] : []),
       ...new Set(
-        (figure.things.some((o) => o.inset) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
+        (figure.things.some((o) => o.inset || o.clips) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
           .filter((o) => o.key || o.iconName)
           .map((o) =>
             o.key

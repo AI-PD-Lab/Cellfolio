@@ -207,6 +207,7 @@ const Artboards = (() => {
     }
     if (out.some((o) => o.pins)) Constraints.remap(out, ids)
     if (out.some((o) => o.inset)) Insets.remap(out, ids)
+    if (out.some((o) => o.clips)) LayerClips.remap(out, ids)
     return typeof FigureLinks === 'undefined' ? out : FigureLinks.remap(out)
   }
   function edit(d, settings, selection = [], geometry = createGeometry()) {
@@ -264,11 +265,13 @@ const Artboards = (() => {
         ok(!objects.some((o) => o.locked), 'Unlock the selected layers first.')
         first.things = first.things.filter((o) => !chosen.has(o.id))
         Insets.preserve(first.things, previousLayers)
+        LayerClips.releaseMissing(first.things)
         Constraints.sync(beforeFirst, first)
         geometry.connect(first.things)
       }
       const sources = move ? objects : objects.map((o) => ({ ...o }))
       Insets.preserve(sources, previousLayers)
+      LayerClips.releaseMissing(sources)
       const pasted = move ? sources : copy(sources)
       if (move && typeof FigureLinks !== 'undefined') {
         const remain = new Set(first.things.map((o) => o.symbol?.instance).filter(Boolean))
