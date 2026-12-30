@@ -61,7 +61,7 @@ const FigureLinks = (() => {
       'route',
     ],
     effects: ['blur', 'shadow', 'blend', 'opacity', 'appearance'],
-    crop: ['crop', 'flip', 'flipY', 'skew'],
+    crop: ['crop', 'picture', 'flip', 'flipY', 'skew'],
     size: ['w', 'h', 'rot', 'plane'],
   }
   const channels = Object.keys(sections)

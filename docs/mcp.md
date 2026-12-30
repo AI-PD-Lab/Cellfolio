@@ -123,6 +123,8 @@ Use `inspect_protein` with `file` containing the session filename in `name` and 
 
 Use `copy_layers` for direct transfer from a saved `source` to a new project or a destination `id`. Set `sourceBoard` and `ids` to choose a subset. For a publication layout, call `assemble_panels` with a `panels` array of sources. Each panel can specify `name`, `label`, `spanX`, `spanY`, `scale` and `align`. Set `includeData: true` to copy full worksheets and source images. Add `shareData: true` to reuse worksheets across panels from the same project and reconnect uniquely placed measured images. Start with `dryRun: true` for a check without adding a revision. For later layout changes, supply the saved `id` and either omit `panels` or send each existing panel group ID once, in the new order. Inspect `panelLayout` with `inspect_figure`.
 
+Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new"` accepts a `source` layer ID or library `key`, or creates an empty frame. Use `action: "set"` on an existing selection to change `values` such as `shape`, `fit`, `zoom`, `panX`, `panY` and `angle`. Use `replace`, `empty`, `release` or `reset` for later edits. Read `pictureFrame` in `inspect_figure` for the calculated placement. Replacing a measured image requires explicit `detach: true` and leaves the existing results independent.
+
 Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 71 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |

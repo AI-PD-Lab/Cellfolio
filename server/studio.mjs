@@ -2154,11 +2154,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       if (!attrs.metric || attrs.metric.unit !== metric?.unit) delete base.scaleBar
       const source = result.sources[0].shape
       if (source.x / source.y !== w / h || target.imageLab?.recipe?.presentation) {
-        const ratio = Math.min(base.w / w, base.h / h)
-        base.x += (base.w - w * ratio) / 2
-        base.y += (base.h - h * ratio) / 2
-        base.w = w * ratio
-        base.h = h * ratio
+        if (!target.picture) {
+          const ratio = Math.min(base.w / w, base.h / h)
+          base.x += (base.w - w * ratio) / 2
+          base.y += (base.h - h * ratio) / 2
+          base.w = w * ratio
+          base.h = h * ratio
+        }
         delete base.crop
       }
       object = { ...base, ...attrs, ...a.box }

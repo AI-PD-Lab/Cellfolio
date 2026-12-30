@@ -30,6 +30,7 @@ function cropResult(full, c) {
   }
 }
 acts.crop = () => {
+  if (one()?.picture) return PictureFrameUI.open(one())
   const o = one(),
     full = uncropped(o)
   const reset = () => ({ shape: 'rect', x: 0, y: 0, w: 1, h: 1 })

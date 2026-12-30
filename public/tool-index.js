@@ -336,6 +336,8 @@ const ToolIndex = (() => {
         'process_image',
       ],
       ['imageLab', 'Open Image Lab', 'Fiji ImageJ Lumen view pixels tools microscope', 'process_image'],
+      ['newPictureFrame', 'New picture frame', 'placeholder image reserve photo fit empty', 'pictureFrame'],
+      ['pictureFrame', 'Fit or replace picture', 'frame crop shape rotate cover stretch placeholder', 'pictureFrame'],
       ['editImageLab', 'Edit selected image', 'Image Lab source layers', 'edit_image', 'image'],
       ['lab:newImage', 'New pixel image', 'blank raster canvas', 'process_image'],
       [

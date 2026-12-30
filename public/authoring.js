@@ -315,6 +315,10 @@ function createAuthoring(engine, library) {
       'Replace a six-digit hex color across selected editable paints, parts and graph palettes.',
     ],
     blockStyle: ['mode radius weight custom', 'Change ML module appearance and adapt label contrast.'],
+    pictureFrame: [
+      'action id layerName x y w h values source key detach',
+      'Create an empty picture frame or crop, fit, rotate or replace the picture within a frame. Use editor_guide for the anchor, border and size options.',
+    ],
     crop: [
       'shape x y w h points clear',
       'Crop icons and images to rect, oval, round, hex, diamond or polygon using normalized coordinates.',
@@ -472,6 +476,7 @@ function createAuthoring(engine, library) {
     iconColors: { action: 'theme', preset: 'lagoon', depth: 100 },
     partSet: { action: 'save', name: 'Highlights', slots: [2, 5] },
     parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
+    pictureFrame: { action: 'set', values: { fit: 'cover', shape: 'round', angle: 12, zoom: 1.15 } },
     crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
     style: { values: { color: '#177869', stroke: '#153747', weight: 2 } },
     releaseChart: { detail: 'compact', keepSource: true },
@@ -521,6 +526,7 @@ function createAuthoring(engine, library) {
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'asset' ? ArtworkKit.guide() : {}),
+        ...(command === 'pictureFrame' ? PictureFrames.guide() : {}),
         ...(command === 'chemical' ? Chemistry.guide() : {}),
         ...(command === 'protein' ? ProteinArt.guide() : {}),
         ...(command === 'branch' ? BranchArrows.guide() : {}),
@@ -1381,6 +1387,20 @@ function createAuthoring(engine, library) {
       threadId = null
       pastedSheet = null
       if (op === 'asset') return ArtworkKit.place(engine, d, a)
+      if (op === 'pictureFrame') {
+        const creating = a.action === 'new'
+        const items = creating ? [put(d, 'rect', a, 340, 230, {noFill:true})] : resolve(ids ?? selected)
+        check(items.length > 0, 'Choose a photo, icon or frame first.')
+        only(a.values || {}, PictureFrames.fields, 'picture frame')
+        check(!(a.key && a.source), 'Choose one picture source.')
+        check(!a.key || libraryIndex.has(a.key), 'Choose a library icon.')
+        const source = a.key ? {kind:'icon', key:a.key} : a.source ? key(a.source) : null
+        check(!source || creating || a.action === 'replace', 'Use replace to change the frame content.')
+        check(!source || !items.includes(source), 'Choose a different source layer.')
+        const options = {...a, source, action:creating && source ? 'replace' : a.action}
+        for (const o of items) PictureFrames.apply(d,o,options,libraryIndex)
+        return creating ? add(items) : items
+      }
       if (op === 'paste') {
         const {
           text,
@@ -2088,6 +2108,8 @@ function createAuthoring(engine, library) {
         run: o.sequence.run, step: o.sequence.slot, stage: o.sequence.stage, mode: o.sequence.plan.mode,
       } } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
+      ...(o.picture ? {pictureFrame:{...o.picture, empty:PictureFrames.empty(o),
+        ...(!PictureFrames.empty(o) ? {placement:PictureFrames.placement(o,o.picture,libraryIndex)} : {})}} : {}),
       ...(InkStudio.shape(o)
         ? { ink: { kind: o.construction.settings.nib.kind, width: InkStudio.current(o).width } }
         : {}),
@@ -2197,6 +2219,7 @@ function createAuthoring(engine, library) {
     Artboards,
     ArtworkKit,
     FigurePanels,
+    PictureFrames,
     FigureLinks,
     PathStudio,
     InkStudio,

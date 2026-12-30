@@ -82,6 +82,8 @@ const ScaleUI = (() => {
   function describe(o) {
     const p = ScaleMarks.plan(o),
       m = ScaleMarks.visible(o)
+    if (!m && o.metric && o.picture)
+      return p?.warning || 'Calibration saved. Fill the frame to measure the visible field.'
     if (!m) return 'Enter the physical size of the full image.'
     if (p?.warning) throw Error(p.warning)
     return (

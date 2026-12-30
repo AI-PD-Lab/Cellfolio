@@ -1,0 +1,258 @@
+#pfStudio {
+  padding: 0;
+  width: min(1140px, 96vw);
+  height: min(875px, 94dvh);
+  max-height: 96dvh;
+  max-width: 98vw;
+  overflow: hidden;
+  font-size: 13px;
+}
+#pfStudio[open] {
+  display: flex;
+  flex-direction: column;
+}
+#pfStudio [hidden] {
+  display: none !important;
+}
+#pfStudio :where(.pf-header, .pf-footer, .pf-line, .pf-check, .pf-options, .pf-modes) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#pfStudio .pf-header,
+#pfStudio .pf-footer {
+  padding: 12px 18px;
+  min-height: 60px;
+  flex-shrink: 0;
+  gap: 12px;
+}
+#pfStudio .pf-header {
+  border-bottom: 1px solid var(--line);
+}
+#pfStudio .pf-header > svg {
+  color: var(--purple);
+  width: 22px;
+}
+#pfStudio .pf-footer {
+  border-top: 1px solid var(--line);
+}
+#pfTitle {
+  font-size: 17px;
+  margin: 0;
+  white-space: nowrap;
+  letter-spacing: -0.03em;
+}
+#pfStudio .pf-muted,
+#pfName,
+#pfStatus,
+#pfHint {
+  font-size: 12px;
+  color: var(--dim);
+}
+#pfStudio .pf-body {
+  display: grid;
+  grid-template-columns: clamp(282px, 29vw, 316px) 1fr;
+  flex: 1;
+  min-height: 0;
+}
+#pfSide {
+  padding: 15px 18px 22px;
+  display: grid;
+  gap: 10px;
+  overflow: auto;
+  align-content: start;
+  scrollbar-width: thin;
+}
+#pfStudio .pf-title {
+  font-size: 13px;
+  font-weight: 650;
+}
+#pfSide .pf-title:not(:first-child) {
+  padding-top: 13px;
+  margin-top: 3px;
+  border-top: 1px solid var(--line);
+}
+#pfStudio label {
+  margin: 0;
+  font-size: 12px;
+  color: #44455c;
+  font-weight: 500;
+  min-width: 0;
+}
+#pfStudio .pf-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+#pfStudio .pf-line {
+  flex-wrap: nowrap;
+}
+#pfStudio :is(input, select, button) {
+  min-width: 0;
+  font-size: 12px;
+  margin: 0;
+}
+#pfStudio :is(select, input:not([type='checkbox'])) {
+  width: 100%;
+  height: 32px;
+}
+#pfStudio .pf-pair input,
+#pfStudio label > .pf-line,
+#pfFixed input {
+  margin-top: 4px;
+}
+#pfStudio .pf-line input[type='number'] {
+  flex: 0 0 70px;
+}
+#pfStudio input[type='color'] {
+  flex: 0 0 38px;
+  padding: 3px;
+  cursor: pointer;
+}
+#pfStudio input[type='range'] {
+  padding: 0;
+  flex: 1;
+}
+#pfStudio .pf-check input {
+  width: 15px;
+  height: 15px;
+}
+#pfStudio button {
+  height: 34px;
+  width: auto;
+  gap: 7px;
+  white-space: nowrap;
+}
+#pfStudio .pf-line button:not([title^='Turn']):first-child {
+  flex: 1;
+}
+#pfStudio button[aria-pressed='true'] {
+  color: var(--purple);
+  background: #f1eeff;
+  box-shadow: inset 0 0 0 1px #907bec;
+  border-color: transparent;
+}
+#pfStudio .pf-options button,
+#pfStudio .pf-modes button {
+  flex: 1;
+}
+#pfStudio .pf-modes {
+  background: #f1f2f7;
+  border-radius: 10px;
+  padding: 3px;
+  gap: 3px;
+}
+#pfStudio .pf-modes button {
+  padding: 3px;
+  height: 30px;
+}
+#pfStudio .pf-modes button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 1px 5px #cdd1e0;
+}
+#pfStudio .pf-anchor {
+  display: grid;
+  grid-template-columns: repeat(3, 19px);
+  background: #f3f4f9;
+  border-radius: 9px;
+  padding: 3px;
+}
+#pfStudio .pf-anchor button {
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border-radius: 5px;
+}
+#pfStudio .pf-anchor i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: #a5abbe;
+  border-radius: 50%;
+}
+#pfStudio .pf-anchor button[aria-pressed='true'] i {
+  background: var(--purple);
+}
+#pfScene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: #f5f6fb;
+}
+#pfStatus,
+#pfHint {
+  text-align: center;
+  padding: 14px;
+}
+#pfCanvas {
+  flex: 1;
+  padding: 0 20px;
+  min-height: 0;
+  background: radial-gradient(#d7dbe8 0.85px, transparent 0.85px) center/18px 18px;
+}
+#pfDrawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#pfDrawing:active {
+  cursor: grabbing;
+}
+#pfBrowser {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 10px;
+  padding: 20px;
+  background: #f8f9fd;
+}
+#pfGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  align-content: start;
+  gap: 10px;
+  overflow: auto;
+}
+#pfGrid button {
+  flex-direction: column;
+  background: white;
+  height: 114px;
+  padding: 10px;
+  border: 1px solid var(--line);
+}
+#pfGrid button:hover {
+  border-color: var(--purple);
+}
+#pfGrid img {
+  width: 100%;
+  height: 68px;
+  object-fit: contain;
+}
+#pfGrid span {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#pfStudio .pf-notice {
+  flex: 1;
+  text-align: right;
+  font-size: 12px;
+  color: #8e501b;
+}
+#pfStudio .pf-notice label {
+  justify-content: flex-end;
+}
+#pfStudio .pf-footer button.primary {
+  font-size: 13px;
+  padding: 0 20px;
+  height: 36px;
+}

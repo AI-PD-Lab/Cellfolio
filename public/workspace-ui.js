@@ -573,6 +573,7 @@ const WorkspaceUI = (() => {
         [
           ['panels', 'panels-top-left', 'Figure panels', 'Grid, panel labels and spacing'],
           ['placeFigure', 'file-plus-2', 'Place figure', 'Combine projects and panels'],
+          ['newPictureFrame', 'frame', 'Picture frame', 'Create an image placeholder or frame'],
           ['addKey', 'list', 'Add a color key', 'Legend and labels'],
           ['typography', 'baseline', 'Format text boxes', 'Size and style of labels'],
           ['colorStudio', 'palette', 'Color studio', 'Recolor artwork, match palettes and test contrast'],

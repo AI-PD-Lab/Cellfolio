@@ -506,7 +506,8 @@ stage.oncontextmenu = (e) => {
         ...(sel.length === 2 && !current().some(isLine)
           ? [['connect', 'move-up-right', 'Connect with arrow']]
           : []),
-        ...(sel.length === 1 && ['image', 'icon'].includes(one().kind) ? [['crop', 'crop', 'Crop…']] : []),
+        ...(sel.length === 1 && PictureFrames.supported(one()) ? [['pictureFrame', 'frame', 'Picture frame…']] : []),
+        ...(sel.length === 1 && !one().picture && ['image', 'icon'].includes(one().kind) ? [['crop', 'crop', 'Crop…']] : []),
         ...(sel.length === 1 && one().kind === 'icon'
           ? [['repeatIcon', 'paintbrush', 'Use as brush']]
           : []),

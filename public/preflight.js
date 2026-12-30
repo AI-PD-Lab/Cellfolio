@@ -403,9 +403,10 @@ const Preflight = (() => {
       }
       const w = dim[0] * (layer.crop?.w ?? 1),
         h = dim[1] * (layer.crop?.h ?? 1)
-      const [c, r] = G.rotate(1, 0, layer.rot || 0)
-      const dx = layer.w * Math.hypot(sx * c, sy * r),
-        dy = layer.h * Math.hypot(sx * r, sy * c)
+      const frame = layer.picture && PictureFrames.placement(layer)
+      const [c, r] = G.rotate(1, 0, (layer.rot || 0) + (frame?.angle || 0))
+      const dx = (frame?.width ?? layer.w) * Math.hypot(sx * c, sy * r),
+        dy = (frame?.height ?? layer.h) * Math.hypot(sx * r, sy * c)
       const x = (w * pxPerInch) / dx,
         y = (h * pxPerInch) / dy
       const row = {
@@ -427,7 +428,7 @@ const Preflight = (() => {
           'warning',
           { image: row },
         )
-      const m = ScaleMarks.visible(layer),
+      const m = ScaleMarks.visible(frame ? {...layer, picture: undefined} : layer),
         aspect = m ? m.width / m.height : w / h
       const factor = dx / dy / aspect
       if (s.stretch > 0 && Math.abs(1 - factor) * 100 > s.stretch + 1e-5)
@@ -448,6 +449,8 @@ const Preflight = (() => {
       const o = list[i],
         b = bounds[i]
       if (TextPins.issues(o)) raise(o, 'text', 'pin', 'Unplaced artwork', TextPins.issues(o), 'error')
+      if (o.picture && PictureFrames.empty(o))
+        raise(o,'layout','emptyFrame','Empty picture frame','Place a picture or remove the frame before publishing. The placeholder will not print.','warning')
       if (o.fieldError) raise(o, 'layout', 'field', 'Check linked data', o.fieldError, 'error')
       if (o.clipDrawing?.links?.length && (o.imageLab || o.chart?.link || o.metric))
         raise(

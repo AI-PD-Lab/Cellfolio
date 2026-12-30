@@ -733,6 +733,10 @@ function createEngine(library) {
         }
         if (Object.keys(parts).length) a.parts = parts
       }
+      if (o.picture != null) {
+        requireValue(PictureFrames.supported(a), 'Use a photo, image, icon or empty shape for a picture frame.')
+        a.picture = PictureFrames.validate(o.picture)
+      }
       if (o.plane != null) {
         requireValue(PlaneStudio.valid(a), 'Choose artwork for a projected plane.')
         a.plane = PlaneStudio.settings(o.plane, true)

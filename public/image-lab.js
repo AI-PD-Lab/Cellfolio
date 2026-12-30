@@ -2623,11 +2623,13 @@ async function openImageLab({
         for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
         const shape = (result.sources[0] || active(result)).shape
         if (w / h !== shape.x / shape.y || target?.imageLab?.recipe?.presentation) {
-          const fit = Math.min(object.w / w, object.h / h)
-          object.x += (object.w - w * fit) / 2
-          object.y += (object.h - h * fit) / 2
-          object.w = w * fit
-          object.h = h * fit
+          if (!target.picture) {
+            const fit = Math.min(object.w / w, object.h / h)
+            object.x += (object.w - w * fit) / 2
+            object.y += (object.h - h * fit) / 2
+            object.w = w * fit
+            object.h = h * fit
+          }
           delete object.crop
         }
         Object.assign(object, attrs)

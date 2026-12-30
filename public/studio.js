@@ -335,7 +335,9 @@ function paint() {
         : btn('extractSeries','chart-spline','Series','Make a new graph from a worksheet of plotted values','toolCaption') : '')+
       (sel.length===1&&o.kind==='chart'&&o.chart.type==='scientific'?btn('releaseChart','ungroup','Layers','Turn the graph into editable text and vector layers','toolCaption'):'')+
       (sel.length===1&&o.kind==='image'&&!o.chemical?btn('inset','zoom-in','','Magnify a region')+btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
-      (sel.length === 1 && ['icon', 'image'].includes(o.kind)
+      (sel.length === 1 && PictureFrames.supported(o)
+        ? btn('pictureFrame', 'frame', o.picture ? 'Frame' : '', 'Picture frame · fit or replace artwork', 'toolCaption') : '') +
+      (sel.length === 1 && !o.picture && ['icon', 'image'].includes(o.kind)
         ? btn('crop', 'crop', 'Crop', 'Crop or mask artwork', 'toolCaption')
         : '') +
       (sel.length === 1 && o.kind === 'icon'
@@ -569,6 +571,7 @@ function panelUI() {
       l.innerHTML =
         btn('imageLab', 'scan-line', 'Image Lab', 'Edit and measure scientific images', 'primary labPanelButton') +
         btn('upload', 'image-plus', 'Upload images', '', 'border') +
+        btn('newPictureFrame', 'frame', 'Picture frame', 'Place an empty frame or fit an image inside', 'border') +
         btn('developCamera', 'aperture', 'Develop camera RAW') +
         btn('chemistry','flask-conical','Chemical structure') +
         btn('proteinIcon','waypoints','Protein structure') +
@@ -927,10 +930,11 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
+        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table'].includes(clicked?.kind) || clicked?.picture || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
-        if(isLine(one()))acts.route()
+        if (one().picture) acts.pictureFrame()
+        else if(isLine(one()))acts.route()
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
         else if (one().sequence) acts.sequences()
@@ -1162,6 +1166,7 @@ stage.ondragover = (e) => e.preventDefault()
 stage.ondrop = (e) => {
   e.preventDefault()
   let k = e.dataTransfer.getData('text/cellfolio')
+  if (PictureFrameUI.drop(e,k)) return
   if (byId[k]) addIcon(k, ...pos(e))
   else if (e.dataTransfer.files.length===1 && ChemicalFiles.fileType(e.dataTransfer.files[0].name)) ChemicalUI.file(e.dataTransfer.files[0])
   else if (e.dataTransfer.files.length===1 && (SessionUI.supports(e.dataTransfer.files[0]) || /\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(e.dataTransfer.files[0].name))) ProteinUI.file(e.dataTransfer.files[0])

@@ -349,6 +349,11 @@ const GuideBook = (() => {
         'figureStudio',
       ],
       [
+        'Fit pictures',
+        'Add a picture frame or open Frame on an existing image. Fill or fit the picture, then pan, zoom and rotate it. Drop an icon or local image onto a frame to change the artwork. Double-click to revise it.',
+        'newPictureFrame',
+      ],
+      [
         'Rearrange the figure',
         'Open Assemble figure again on a completed layout to move or relabel its groups. Export slices produce individual panel files. Keep the panel groups intact to update them.',
         'figureStudio',

@@ -95,6 +95,12 @@ function createGeometry(groupOf = (o) => o.group) {
       o.y = center[1] + y * ratio - o.h / 2
       o.rot = (p.rot + angle) % 360
       if (p.plane?.depth) o.plane = { ...p.plane, depth: Math.min(5000, p.plane.depth * ratio) }
+      if (p.picture) {
+        o.picture = { ...p.picture,
+          width: Math.min(50000, Math.max(.001, p.picture.width * ratio)),
+          weight: Math.min(200, Math.max(.01, p.picture.weight * ratio)),
+        }
+      }
       if (p.fs) o.fs = p.fs * ratio
       if (p.textPin && o.textPin) {
         o.textPin = { ...o.textPin }

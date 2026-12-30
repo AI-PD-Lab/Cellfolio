@@ -1096,6 +1096,7 @@ function svgThing(o, edit) {
         (edit ? path(trace, 'none', 'transparent', Math.max(14, o.brush ? sw * 10 : sw)) : ''),
     )
   }
+  if (o.picture) b = PictureFrames.draw(o,b,edit,cropContour,'picframe-'+ ++shapeSerial)
   if (o.dashed && !o.route) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
   if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
   if(o.appearance) b=Appearance.draw(o,b,'cf-fx-'+ ++shapeSerial,{

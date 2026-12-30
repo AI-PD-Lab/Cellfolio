@@ -104,21 +104,27 @@ const ScaleMarks = (() => {
     return +([5, 2, 1].find((v) => v * power <= total * 0.2400001) * power).toPrecision(8)
   }
   const human = (x) => String(+x.toPrecision(8))
-  function visible(o) {
+  function visible(o, extraAngle = 0) {
     const m = o.metric
     if (!m) return null
     const fx = o.crop?.w ?? 1,
       fy = o.crop?.h ?? 1
-    return {
+    const base = {
       ...m,
       width: m.width * fx,
       height: m.height * fy,
       ...(m.columns ? { columns: m.columns * fx, rows: m.rows * fy } : {}),
     }
+    return o.picture ? PictureFrames.field(o, base, extraAngle) : base
   }
-  function plan(o, v = o.scaleBar, shape = o.crop?.shape) {
+  function plan(o, v = o.scaleBar, shape = o.picture?.shape ?? o.crop?.shape) {
     if (!v) return null
     const m = visible(o)
+    if (!m && o.metric && o.picture)
+      return {
+        warning:
+          'Fill the picture frame with the calibrated image and remove any inner shape mask to show a scale bar.',
+      }
     if (!m) return { warning: 'Calibrate the image before showing its scale.' }
     if (o.plane) return { warning: 'Return the image to a flat view to use a calibrated scale.' }
     if (o.skew) return { warning: 'Remove the image skew to show a calibrated scale.' }
@@ -172,7 +178,7 @@ const ScaleMarks = (() => {
       dir,
     }
   }
-  function draw(o, v = o.scaleBar, shape = o.crop?.shape) {
+  function draw(o, v = o.scaleBar, shape = o.picture?.shape ?? o.crop?.shape) {
     const p = plan(o, v, shape)
     if (!p || p.warning) return ''
     const { text, x, y, fs, span, labelY, vertical, weight, outer, dir } = p
@@ -248,7 +254,9 @@ const ScaleMarks = (() => {
         unit = f.unit
       const ratio = o.metric
         ? o.metric.height / o.metric.width
-        : (o.h * (o.crop?.w || 1)) / (o.w * (o.crop?.h || 1))
+        : o.picture
+          ? 1 / PictureFrames.aspect({ ...o, crop: undefined })
+          : (o.h * (o.crop?.w || 1)) / (o.w * (o.crop?.h || 1))
       o.metric = metric({
         width,
         height: f.height ?? width * ratio,

@@ -238,11 +238,11 @@ const Insets = (() => {
     const img = rows.filter((l) => l.kind === 'image' && !l.hidden && l.opacity !== 0)
     if (img.length !== 1) return
     const o = img[0],
-      m = ScaleMarks.visible(o)
+      m = ScaleMarks.visible(o, o.rot || 0)
     if (!m || o.skew || o.plane || !o.w || !o.h) return
     const x = m.width / o.w,
       y = m.height / o.h
-    const [c, s] = G.rotate(1, 0, o.rot || 0)
+    const [c, s] = G.rotate(1, 0, o.picture ? 0 : o.rot || 0)
     return {
       width: f.w * Math.hypot(x * c, y * s),
       height: f.h * Math.hypot(y * c, x * s),

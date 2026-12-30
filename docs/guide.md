@@ -42,6 +42,15 @@ Try the [editable panel example](../examples/paired-panels.cellfolio) in **Layou
 4. **Include source data** copies original images and complete linked worksheets into the project. **Share worksheets across panels** keeps selections from the same source project linked. When exactly one copy of the measured image is present, its results can refresh graphs in other panels. Different source projects keep separate worksheets even if their names match.
 5. **Create export slices** makes one named export area per panel. Create the figure and double-click a panel to work on its layers. Reopen **Assemble figure** to update the arrangement. Keep the top-level panel groups intact for layout edits. Use **Figure presets** in a new layout for the original graph and strand starters.
 
+## Fit a picture to a frame
+
+1. Choose **Picture frame** from **Images** or **Layout**. To use an existing photo, icon, rectangle or ellipse, select it and choose **Frame**. Double-click a frame to reopen it.
+2. Choose a picture from disk, search for an icon, or copy artwork from any open figure. You can also drop an image or drag an icon onto an existing frame. The replacement keeps the frame position, size, rotation and border.
+3. **Fill** covers the frame. **Fit** shows the entire picture inside the rectangular bounds. Curved edges still clip the corners. **Stretch** can distort the picture. **Fixed** sets an independent picture width in page pixels. Use the nine alignment points, drag to pan, scroll to zoom and double-click to center. The angle turns the picture inside its frame.
+4. **Empty** keeps the frame. **Remove frame** keeps the positioned picture and removes the clipping boundary. The diagonal guides on an empty frame are editing aids. Publication checks flag any remaining empty frames.
+
+Framing does not change the source samples or measurements. A calibrated bar follows the displayed pixels and hides if the picture no longer fills the frame. If a replacement would break a link to measurements, Cellfolio asks before keeping those results as independent data. To update the readings from the original source, edit the existing image in Image Lab instead.
+
 ## Find and arrange tools
 
 - **Find** searches drawings, commands, shapes, brushes, data methods and image tools. Press ⌘ K on macOS or Ctrl K elsewhere. Pin frequently used results or bind an available letter to one of them.

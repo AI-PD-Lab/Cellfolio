@@ -664,6 +664,6 @@ const PanelStudio = (() => {
     refresh()
     if (!editing) discover()
   }
-  return { open }
+  return { open, fromFile }
 })()
 acts.figureStudio = () => PanelStudio.open()

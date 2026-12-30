@@ -187,6 +187,7 @@ async function object(page, o, ctx) {
       o.kind !== 'image' ||
       o.key ||
       o.crop ||
+      o.picture ||
       o.appearance ||
       o.vector ||
       o.trace ||

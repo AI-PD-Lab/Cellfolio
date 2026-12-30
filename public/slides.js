@@ -453,6 +453,7 @@ async function createSlides(lib, project, pages, a, report) {
         o.brush ||
         o.bend ||
         o.controls ||
+        o.picture ||
         o.crop ||
         o.textPath ||
         o.typeset ||
