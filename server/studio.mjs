@@ -501,7 +501,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ),
       make(
         'analyze_figure',
-        'Run an analysis or graph on an existing sheet, new table or synthetic example. For settingsOnly methods omit all three. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods.',
+        'Run an analysis or graph on an existing sheet, new table or synthetic example. For settingsOnly methods omit all three. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods and facet options for grouped graph panels.',
         {
           ...base,
           method: text('Analysis ID'),
@@ -1438,6 +1438,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
       analysis: {
         method: a.method,
         title: result.title,
+        ...(result.panels ? { panels: result.panels } : {}),
         notes: result.notes,
         software: result.software,
         tables: result.tables.map((t) => ({ name: t.name, rows: t.rows.length, headers: t.headers })),

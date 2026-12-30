@@ -3,6 +3,7 @@
 import numpy as np
 from core import METHODS, Analysis, require, clean, finite
 import plots  # noqa: F401
+import facets
 import charts
 import displays
 import multiview
@@ -666,7 +667,11 @@ def sample(name):
 
 def analysis_catalog():
     return dict(
-        methods=list(METHODS.values()),
+        methods=[
+            {**entry, **({"facets": facets.guide(key)} if key in facets.METHODS else {})}
+            for key, entry in METHODS.items()
+        ],
+        panelExample=facets.sample(),
         controls=CONTROLS,
         sheetFunctions=preparation.FUNCS,
         sheetGuide=preparation.GUIDE,
@@ -702,6 +707,8 @@ def analysis_catalog():
 
 
 def analyze(body):
+    if isinstance(body, dict) and isinstance(body.get("options"), dict) and "facet" in body["options"]:
+        return facets.analyze(body, analyze)
     analysis = Analysis(body)
     allowed = set(analysis.meta["controls"]) | {"columns"}
     unexpected = set(analysis.options) - allowed

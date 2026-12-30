@@ -448,9 +448,18 @@ const ScienceData = (() => {
           ),
         'Check the heatmap labels.',
       )
+    if (value.facets != null) {
+      valid(!out.risk && !out.tests, 'Keep panel-specific tests in the corresponding panel.')
+      out.facets = FacetPlots.validate(value.facets, series, valid, whole, strings, plot)
+    }
     return out
   }
   const styleChoices = {
+    facetScales: ['fixed', 'freeX', 'freeY', 'free', 'grid'],
+    facetLegend: ['shared', 'each'],
+    facetHeader: ['plain', 'rule', 'band'],
+    facetIndex: ['none', 'letters', 'numbers'],
+    facetLabels: ['values', 'fields', 'none'],
     palette: Object.keys(paints),
     font: fonts,
     ratio: families,
@@ -512,6 +521,8 @@ const ScienceData = (() => {
     'suffix',
   ]
   const styleColors = [
+    'facetFill',
+    'facetInk',
     'testColor',
     'valueColor',
     'rightColor',
@@ -525,6 +536,9 @@ const ScienceData = (() => {
     'middle',
   ]
   const styleBools = [
+    'facetCount',
+    'facetTranspose',
+    'facetOuter',
     'areaKey',
     'forestValues',
     'forestWeights',
@@ -585,6 +599,10 @@ const ScienceData = (() => {
     'hideZ',
   ]
   const styleRanges = {
+    facetZoom: [65, 180],
+    facetColumns: [1, 12, 1],
+    facetGap: [0, 120],
+    facetSize: [7, 52],
     valueSize: [6, 44],
     valueGap: [0, 80],
     breakSpace: [8, 80],
@@ -805,6 +823,17 @@ const ScienceData = (() => {
     ]),
   ]
   const sharedFields = [
+    'facetLegend',
+    'facetHeader',
+    'facetIndex',
+    'facetLabels',
+    'facetFill',
+    'facetInk',
+    'facetCount',
+    'facetOuter',
+    'facetZoom',
+    'facetGap',
+    'facetSize',
     ...new Set([
       ...visualKeys,
       'bold',
@@ -856,6 +885,7 @@ const ScienceData = (() => {
     ]),
   ]
   const scaleFields = [
+    'facetScales',
     'breakSpace',
     'breakLayout',
     'breakSymbol',
@@ -1025,6 +1055,8 @@ const ScienceData = (() => {
           label: labelField(100),
           arrow: { type: 'boolean' },
           series: rangeField(0, 383, true),
+          panel: labelField(1600),
+          localSeries: rangeField(0, 383, true),
           point: rangeField(0, 49999, true),
           paint: rangeField(0, 1000, true),
           shape: choiceField(Object.keys(shapes)),
@@ -1190,7 +1222,7 @@ const ScienceData = (() => {
         ? { schema: objectField(Object.fromEntries(match.map((k) => [k, schema.properties[k]]))) }
         : {}),
       usage:
-        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Annotations use x and y values. Set series and point indices to follow that plotted point on recalculation, with content value, pair, name, summary, detail or text. Position labels in local pixels with dx and dy. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Choose settings appropriate to the chart type.',
+        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Annotations use x and y values. Set series and point indices to follow that plotted point on recalculation, with content value, pair, name, summary, detail or text. Position labels in local pixels with dx and dy. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Use options.facet.by in analyze_figure for grouped panels on supported methods. facetColumns controls wrapping, facetScales shares the numeric axes globally, freely, or within grid columns for X and grid rows for Y. Panel comparisons use the correction in options.facet.adjust. Choose settings appropriate to the chart type.',
       examples,
     }
   }
@@ -1264,6 +1296,10 @@ const ScienceData = (() => {
         valid(
           (p.series == null) === (p.point == null),
           'Pair series with a point index when following data.',
+        )
+        valid(
+          p.localSeries == null || (p.panel && p.series != null),
+          'Use localSeries only for a point linked to a named panel.',
         )
         valid(isObject(p) && numeric(p.x) && numeric(p.y), 'Check annotation coordinates.')
         return {
@@ -1484,6 +1520,7 @@ const ScienceData = (() => {
       portrait: [475, 600],
       strip: [800, 300],
     }[s.ratio] || [640, 400]
+    if (c.plot?.facets) return FacetPlots.dimensions(c, box)
     if (c.plot?.series?.[0]?.shape === 'forestRows') {
       const size = s.size ?? 14
       return [

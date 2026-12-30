@@ -40,6 +40,8 @@ const ChartLayers = (() => {
         !prev.sheet &&
         prev.kind !== 'text' &&
         !prev.r &&
+        prev.panelX === v.panelX &&
+        prev.panelY === v.panelY &&
         prev.clip === v.clip &&
         prev.stroke === v.stroke &&
         prev.sw === v.sw &&
@@ -110,7 +112,7 @@ const ChartLayers = (() => {
           -v.size * 0.345,
           v.rotate || 0,
         )
-        position(o, v.x + dx, v.y + dy, rotation)
+        position(o, v.x + dx + (v.panelX || 0), v.y + dy + (v.panelY || 0), rotation)
         o.layerName = String(v.full).slice(0, 100)
       } else {
         let { x, y, w, h } = v
@@ -163,7 +165,7 @@ const ChartLayers = (() => {
         }
         o.w = w * sx
         o.h = h * sy
-        position(o, x + w / 2, y + h / 2)
+        position(o, x + w / 2 + (v.panelX || 0), y + h / 2 + (v.panelY || 0))
         const fill = v.fill && v.fill !== 'none'
         const stroke = v.stroke && v.stroke !== 'none' && v.sw > 0
         if (!fill && !stroke) continue

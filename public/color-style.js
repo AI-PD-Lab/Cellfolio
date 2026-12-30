@@ -121,6 +121,8 @@ const ColorStyle = (() => {
       const c = o.chart,
         s = c.style
       record(s, [
+        'facetFill',
+        'facetInk',
         'testColor',
         'valueColor',
         'rightColor',

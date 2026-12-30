@@ -787,6 +787,9 @@ function plotAppearance(c) {
     num('band', 'Ribbon color strength', 0.18, 0, 1, 0.01) +
     check('zeroLine', 'Reference line at zero')
   const liveTests = () => {
+    const p = c.plot?.facets
+      ? c.plot.facets.cells.find((v) => v.plot.tests?.length)?.plot || c.plot
+      : c.plot
     if (!p.tests?.length && s.testMode !== 'letters') return ''
     const mode = s.testMode || 'off',
       fmt = s.testFormat || 'p'
@@ -798,19 +801,22 @@ function plotAppearance(c) {
     ])
     return section(
       'Linked comparisons',
-      select(
-        'testMode',
-        'Show',
-        [
-          ['off', 'None'],
-          ['letters', 'Compact letters'],
-          ['all', 'All comparisons'],
-          ['control', 'Against first group'],
-          ['significant', 'Below a threshold'],
-          ['chosen', 'Choose comparisons'],
-        ],
-        'off',
-      ) +
+      (c.plot?.facets
+        ? help('Each panel uses its own tests. The settings below show the first panel with comparisons.')
+        : '') +
+        select(
+          'testMode',
+          'Show',
+          [
+            ['off', 'None'],
+            ['letters', 'Compact letters'],
+            ['all', 'All comparisons'],
+            ['control', 'Against first group'],
+            ['significant', 'Below a threshold'],
+            ['chosen', 'Choose comparisons'],
+          ],
+          'off',
+        ) +
         (letters
           ? letters.message
             ? help(letters.message)
@@ -964,6 +970,7 @@ function plotAppearance(c) {
       reset
     )
   return (
+    FacetUI.appearance(c, { select, check, num, picker }) +
     section(
       'Graph',
       theme +
@@ -1402,6 +1409,7 @@ async function openDataLab({
   target = null,
   view = 'split',
   method,
+  panels = false,
   table: initial,
   file: initialFile,
   origin = '',
@@ -1527,7 +1535,13 @@ async function openDataLab({
     actionDisabled('redo', !redo.length)
   }
   function remember(t = source(), step = false) {
-    if (t) undo.push({ sheet: clone(t), columns: colIndices.slice(), step })
+    if (t)
+      undo.push({
+        sheet: clone(t),
+        columns: colIndices.slice(),
+        facet: settings.facet ? clone(settings.facet) : null,
+        step,
+      })
     redo.length = 0
     const limit = t && t.headers.length * t.rows.length > 150000 ? 5 : 40
     if (undo.length > limit) undo.splice(0, undo.length - limit)
@@ -1549,15 +1563,24 @@ async function openDataLab({
     scratch.delete(t.id)
     changed = true
     if (headers) {
+      if (settings.facet?.by)
+        settings.facet.by = settings.facet.by.map((k) => {
+          const mapped = clean.headers.indexOf(t.headers[k])
+          if (mapped >= 0) return mapped
+          if (t.headers.length === clean.headers.length && !t.headers.includes(clean.headers[k])) return k
+          return -1
+        })
       const ids = colIndices
         .map((j) => t.headers[j])
         .map((v, i) => (clean.headers.includes(v) ? clean.headers.indexOf(v) : colIndices[i]))
         .filter((n, i, arr) => n < clean.headers.length && arr.indexOf(n) === i)
-      colIndices = Worksheets.selectColumns(
-        clean.headers,
-        lookup(),
-        colIndices.length === t.headers.length && lookup().max >= clean.headers.length ? null : ids,
-      )
+      colIndices = settings.facet?.series
+        ? ids
+        : Worksheets.selectColumns(
+            clean.headers,
+            lookup(),
+            colIndices.length === t.headers.length && lookup().max >= clean.headers.length ? null : ids,
+          ).filter((i) => !settings.facet?.by?.includes(i))
       drawInspector()
     }
     if (draw) {
@@ -1571,10 +1594,21 @@ async function openDataLab({
     const entry = from.pop(),
       old = sheets.find((t) => t.id === entry.sheet.id)
     if (!old) return
-    to.push({ sheet: clone(old), columns: colIndices.slice(), step: entry.step })
+    to.push({
+      sheet: clone(old),
+      columns: colIndices.slice(),
+      facet: settings.facet ? clone(settings.facet) : null,
+      step: entry.step,
+    })
     if (!entry.step) currentId = old.id
     sheets[sheets.indexOf(old)] = { ...entry.sheet, revision: old.revision + 1 }
-    if (!entry.step) colIndices = entry.columns
+    if (!entry.step) {
+      colIndices = entry.columns
+      if (lookup().facets) {
+        if (entry.facet) settings.facet = entry.facet
+        else delete settings.facet
+      }
+    }
     changed = true
     historyButtons()
     drawSheetBar()
@@ -1616,9 +1650,15 @@ async function openDataLab({
     currentId = t.id
     if (edit && !example) changed = true
     if (!lookup()) return
-    const preferred =
-      !add && t.id === link?.sheet && !workflow ? Worksheets.linkedOptions(t, link).columns : null
-    colIndices = Worksheets.selectColumns(t.headers, lookup(), preferred, t.rows)
+    const linked = !add && t.id === link?.sheet && !workflow ? Worksheets.linkedOptions(t, link) : null
+    if (linked) settings.facet = FacetUI.normalize(t, linked.facet)
+    else if (!workflow) delete settings.facet
+    const preferred = linked?.columns
+    colIndices =
+      settings.facet?.series && preferred
+        ? preferred.map((i) => (typeof i === 'string' ? t.headers.indexOf(i) : i))
+        : Worksheets.selectColumns(t.headers, lookup(), preferred, t.rows)
+    if (settings.facet?.by) colIndices = colIndices.filter((i) => !settings.facet.by.includes(i))
     if (!preferred) {
       colIndices = VariableUI.fit(lookup(), settings, colIndices)
       singleColumnDefaults()
@@ -1665,6 +1705,7 @@ async function openDataLab({
       out.contrastFactor = 'first'
     if (out.estimateMethod === 'ml' && m.controls.includes('dfMethod')) out.dfMethod = 'wald'
     if (out.fitSD) out.curveWeights = 'equal'
+    if (m.facets && settings.facet) out.facet = clone(settings.facet)
     out.columns = colIndices.slice()
     return out
   }
@@ -2056,7 +2097,13 @@ async function openDataLab({
     currentId = parent.id
     key = upstream.method
     settings = { ...controlsFor(), ...clone(upstream.options || {}) }
-    colIndices = Worksheets.selectColumns(parent.headers, lookup(), settings.columns, parent.rows)
+    if (settings.facet) settings.facet = FacetUI.normalize(parent, settings.facet)
+    colIndices =
+      settings.facet?.series && settings.columns
+        ? settings.columns.map((v) => (typeof v === 'string' ? parent.headers.indexOf(v) : v))
+        : Worksheets.selectColumns(parent.headers, lookup(), settings.columns, parent.rows).filter(
+            (i) => !settings.facet?.by?.includes(i),
+          )
     style = {}
     kind = 'table'
     tableIndex = ordinal = upstream.index
@@ -2573,7 +2620,7 @@ async function openDataLab({
         return f('option.' + k, ctl.label, v, 'select', { choices }) + extra
       })
       .join('')
-    const roleFields = VariableUI.fields(m, settings, colIndices, t)
+    const roleFields = settings.facet?.series ? '' : VariableUI.fields(m, settings, colIndices, t)
     const variables = roleFields ? section('Variables', roleFields, true, 'roles') : ''
     const columns = section(
       'Input columns · ' + colIndices.length,
@@ -2588,13 +2635,14 @@ async function openDataLab({
       '</h3>' +
       help(m.help) +
       '</div>' +
+      FacetUI.setup(m, settings, colIndices, t, result) +
       (key === 'function' || m.settingsOnly ? '' : variables + columns) +
       (fields ? section('Settings', fields, true, 'controls') : '') +
       '<div class="lab-pad"><div class="lab-row">' +
       b('run', 'play', 'Run again', '', 'border') +
       b('defaults', 'rotate-ccw', 'Reset') +
       '</div>' +
-      (m.studyAllowed && !workflow
+      (m.studyAllowed && !workflow && !settings.facet
         ? b('studyFrom', 'dices', 'Repeat as a simulation', '', 'border sim-from')
         : '') +
       '</div>' +
@@ -2690,15 +2738,22 @@ async function openDataLab({
     pin(target) {
       const labels = (style.annotations ??= [])
       const { x, y, series, point, shape, paint, note, tint } = target
-      const existing = labels.findIndex((v) => v.series === series && v.point === point)
+      const existing = labels.findIndex(
+        (v) =>
+          v.point === point &&
+          (v.panel
+            ? v.panel === target.panel && v.localSeries === target.localSeries
+            : v.series === series),
+      )
       if (existing >= 0) return focusLabel(existing)
       if (labels.length >= 80) return ui.check(new Error('Use up to 80 data labels.'))
-      const dy = target.cy - lastAudit.axes.frame[1] < 42 ? 34 : -34
+      const dy = target.cy - (target.frameTop ?? lastAudit.axes.frame[1]) < 42 ? 34 : -34
       labels.push({
         x,
         y,
         series,
         point,
+        ...(target.panel ? { panel: target.panel, localSeries: target.localSeries } : {}),
         paint,
         shape,
         content: note ? 'detail' : target.mapped ? 'mapped' : target.area ? 'area' : 'value',
@@ -2775,6 +2830,7 @@ async function openDataLab({
         if (t.rows.length > (style.rowCount || 10) || t.headers.length > (style.colCount || 6))
           info = 'Table preview shows a subset. Choose rows and columns in Style.'
       }
+      if (value.plot?.facets) info += ' · ' + value.plot.facets.cells.length + ' panels'
       if (rotate) info += ' · Drag to rotate'
       if (audit.axes?.hiddenCallouts?.length)
         info += ' · ' + audit.axes.hiddenCallouts.length + ' labels outside the view'
@@ -3109,6 +3165,14 @@ async function openDataLab({
       return
     }
     if (event !== 'change') return
+    if (bind.startsWith('facet.')) {
+      colIndices = FacetUI.update(bind.slice(6), v, source(), settings, colIndices, lookup())
+      ordinal = 0
+      tableIndex = tablePage = 0
+      changed = true
+      drawInspector()
+      return schedule(0)
+    }
     if (bind.startsWith('slot.')) return setRole(Number(bind.slice(5)), v)
     if (bind === 'insertFunc' && v) {
       el.value = ''
@@ -3209,7 +3273,11 @@ async function openDataLab({
       schedule()
     } else if (bind.startsWith('col.')) {
       const i = +bind.slice(4)
-      const limit = VariableUI.limit(lookup(), settings)
+      if (v && settings.facet?.by?.includes(i)) {
+        el.checked = false
+        throw Error('This column already labels the panels.')
+      }
+      const limit = settings.facet?.series ? 37 : VariableUI.limit(lookup(), settings)
       if (v && colIndices.length >= limit) {
         if (limit === 1) colIndices = []
         else {
@@ -3378,6 +3446,32 @@ async function openDataLab({
     if (action === 'method') return choose(arg)
     if (action === 'undo') return undoEdit(redo, undo)
     if (action === 'redo') return undoEdit(undo, redo)
+    if (action === 'facetExample') {
+      ++loadId
+      const t = Worksheets.asSheet(meta.panelExample, 'Growth by site', id(), {
+        example: true,
+        origin: 'Synthetic panel example',
+      })
+      settings = controlsFor()
+      kind = 'plot'
+      ordinal = 0
+      style = {
+        facetHeader: 'rule',
+        facetIndex: 'letters',
+        facetOuter: true,
+        title: 'Growth by site',
+        y: 'Growth (mm)',
+      }
+      useSheet(t, { example: true })
+      settings.facet = { by: [0, 1] }
+      colIndices = [2, 3, 4]
+      drawInspector()
+      const box = q('[data-fold="facet"]')
+      if (box) box.open = true
+      drawSheetBar()
+      schedule(0)
+      return
+    }
     if (action === 'example') return example(true)
     if (action === 'file') {
       q('#dlFile').click()
@@ -3468,7 +3562,9 @@ async function openDataLab({
         action === 'resetColumns'
           ? Worksheets.selectColumns(source().headers, lookup(), null, source().rows)
           : []
-      colIndices = VariableUI.fit(lookup(), settings, colIndices)
+      colIndices = VariableUI.fit(lookup(), settings, colIndices).filter(
+        (v) => !settings.facet?.by?.includes(v),
+      )
       drawInspector()
       schedule()
       return
@@ -3537,7 +3633,7 @@ async function openDataLab({
         v.label = item.text.slice(0, 100)
       }
       if (lastAudit.axes?.rightSeries?.includes(v.paint)) v.axis = 'right'
-      for (const key of ['series', 'point', 'paint', 'shape']) delete v[key]
+      for (const key of ['series', 'localSeries', 'point', 'paint', 'shape']) delete v[key]
       v.content = 'text'
       changed = true
       preview(true)
@@ -3584,7 +3680,9 @@ async function openDataLab({
     methods()
     q('#dlMethods .is-on')?.scrollIntoView({ block: 'nearest' })
     drawViews()
-    if (initial) useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), { origin }))
+    if (panels) await ui.action('facetExample')
+    else if (initial)
+      useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), { origin }))
     else if (source()) useSheet(source(), { add: false, edit: false })
     else await example()
     if (valid() && view === 'graph') drawViews()

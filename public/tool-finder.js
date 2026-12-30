@@ -94,7 +94,7 @@ const ToolFinder = (() => {
           (v) =>
             PrintProof.available() ||
             (!['image', 'effect'].includes(v.section) &&
-              !['printProof', 'dataLab', 'sheetLab'].includes(v.id)),
+              !['printProof', 'dataLab', 'sheetLab', 'facetLab'].includes(v.id)),
         )
       map = new Map(list.map((row) => [row.id, row]))
     }

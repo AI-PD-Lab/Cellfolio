@@ -246,6 +246,7 @@ const ToolIndex = (() => {
       ['moduleBlock', 'Model block', 'encoder transformer module deep learning', 'module'],
     ],
     graph: [
+      ['facetLab','Small multiples','graph grid of graphs panel labels facet grouped plot trellis','analyze_figure'],
       ['dataLab', 'Data and graphs', 'statistics chart plot Prism analysis graph', 'analyze_figure'],
       [
         'sheetLab',

@@ -584,6 +584,7 @@ const LabUI = (() => {
   return api
 })()
 acts.dataLab = () => openDataLab()
+acts.facetLab = () => openDataLab({ method: 'xy', view: 'graph', panels: true })
 acts.sheetLab = () => openDataLab({ view: 'data' })
 acts.imageLab = () => openImageLab()
 acts.editImageLab = () => openImageLab({ target: one() })

@@ -432,9 +432,11 @@ const Worksheets = (() => {
     for (const t of path) {
       const prior = items.get(t.source.sheet)
       const { method, options, index } = t.source
-      const mapping = options.columns || prior.headers.map((_, i) => i)
+      const mapping =
+        options.columns ||
+        prior.headers.map((_, i) => i).filter((i) => !facetColumns(prior.headers, options).includes(i))
       check(Array.isArray(mapping) && mapping.length, 'Choose valid columns in ' + t.name + '.')
-      const columns = mapping.map((i) => {
+      const mapInput = (i) => {
         const position = typeof i === 'string' ? prior.headers.indexOf(i) : i
         const title = prior.headers[position]
         const target = byPosition ? position : source.headers.indexOf(title)
@@ -448,8 +450,10 @@ const Worksheets = (() => {
             '.',
         )
         return target
-      })
+      }
+      const columns = mapping.map(mapInput)
       const config = { ...options, columns }
+      if (options.facet?.by) config.facet = { ...options.facet, by: options.facet.by.map(mapInput) }
       try {
         const result = await calculate({ method, options: config, table: contents(source) })
         const key = makeId()
@@ -475,6 +479,11 @@ const Worksheets = (() => {
     }
     return { doc: { ...d, sheets: ScienceData.sheets([...d.sheets, ...next]) }, created }
   }
+  function facetColumns(headers, options) {
+    const keys = options.facet?.by
+    if (!Array.isArray(keys)) return []
+    return keys.map((k) => (typeof k === 'string' ? headers.indexOf(k) : k))
+  }
   function linkedOptions(sheet, link) {
     const previous = link.inputHeaders,
       options = link.options || {}
@@ -484,10 +493,20 @@ const Worksheets = (() => {
       (previous.length === sheet.headers.length && previous.every((h, i) => h === sheet.headers[i]))
     )
       return options
-    const columns = options.columns || previous.map((_, i) => i)
+    const columns =
+      options.columns ||
+      previous.map((_, i) => i).filter((i) => !facetColumns(previous, options).includes(i))
     check(Array.isArray(columns), 'Choose input columns for ' + sheet.name + '.')
-    const mapped = columns.map((i) => {
-      if (typeof i === 'string') return i
+    const match = (i) => {
+      // Explicit column names are strict. Only positional bindings may follow
+      // an in-place rename. A named measurement must never change silently.
+      if (typeof i === 'string') {
+        check(
+          sheet.headers.includes(i),
+          'The input “' + i + '” is missing in ' + sheet.name + '. Restore it or edit the calculation.',
+        )
+        return i
+      }
       const old = previous[i]
       const to = sheet.headers.indexOf(old)
       if (to >= 0) return to
@@ -502,8 +521,13 @@ const Worksheets = (() => {
           sheet.name +
           '. Restore it or edit the calculation.',
       )
-    })
-    return { ...options, columns: mapped }
+    }
+    const mapped = columns.map(match)
+    return {
+      ...options,
+      columns: mapped,
+      ...(options.facet?.by ? { facet: { ...options.facet, by: options.facet.by.map(match) } } : {}),
+    }
   }
   async function refresh(d, calculate, { force = false, skip = [], rebuild = [], only = null } = {}) {
     const sheets = ScienceData.sheets(d.sheets || [])
@@ -573,7 +597,17 @@ const Worksheets = (() => {
           o.chart.style,
         )
         ScientificDrawing.render(chart)
-        things.push({ ...o, chart })
+        let size = {}
+        if (chart.plot?.facets && o.chart.plot?.facets) {
+          const [oldW, oldH] = ScienceData.sizes(o.chart),
+            [newW, newH] = ScienceData.sizes(chart)
+          if (oldW * newH !== oldH * newW) {
+            const h = (o.h * (oldW * newH)) / (newW * oldH)
+            const constrain = Math.min(1, Math.max(o.h, o.w * 2) / h)
+            size = { w: o.w * constrain, h: h * constrain }
+          }
+        }
+        things.push({ ...o, chart, ...size })
         logs.push({ type: 'chart', id: o.id })
       } catch (error) {
         throw Error((o.chart.title || 'Linked graph') + ' · ' + error.message)

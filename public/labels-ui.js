@@ -7,7 +7,9 @@ const LabelUI = (() => {
     const mark = (v, i) => {
       const bind = (k, name, type, val, opt) => field('label.' + i + '.' + k, name, v[k] ?? val, type, opt)
       const linked = v.series != null
-      const data = p.series[v.series]
+      const part =
+        v.panel && p.facets ? FacetPlots.parts(c).find((x) => JSON.stringify(x.labels) === v.panel) : null
+      const data = v.panel ? part?.plot.series[v.localSeries] : p.series[v.series]
       return (
         '<div class="dl-annotation" data-callout="' +
         i +
@@ -22,7 +24,8 @@ const LabelUI = (() => {
         '</div>' +
         (linked
           ? help(
-              (data?.name || 'Missing series') +
+              (part ? part.labels.join(' · ') + ' · ' : '') +
+                (data?.name || 'Missing series') +
                 ' · point ' +
                 (v.point + 1) +
                 '. Follows its position in the series.',

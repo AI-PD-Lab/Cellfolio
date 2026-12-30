@@ -463,7 +463,7 @@ export const laboratoryTools = [
       table: worksheet,
       options: type(
         'object',
-        'Use columns to select an ordered list of column names or zero-based indices. Use settings for this method only.',
+        'Use columns to select an ordered list of column names or zero-based indices. For methods with facets, use facet.by with one grouping column for wrapped panels or two for a grid. Use settings for this method only.',
       ),
       includePlots: { type: 'boolean', description: 'Include numeric plot specifications, default true.' },
     },
@@ -811,6 +811,15 @@ export async function scienceCall(service, name, args) {
       return {
         command,
         controls,
+        ...(command.id === 'xy'
+          ? {
+              panelExample: {
+                method: 'xy',
+                table: catalog.panelExample,
+                options: { columns: [2, 3, 4], facet: { by: [0, 1] } },
+              },
+            }
+          : {}),
         formatting:
           'Use chart_guide to discover style names and limits. Use analyze_figure to attach results to a project, inspect_chart to review them and chartStyle in edit_figure to change their appearance.',
         ...(controls.worksheetMath || controls.worksheetWhen
@@ -847,6 +856,7 @@ export async function scienceCall(service, name, args) {
         name: m.name || m.title,
         category: m.category || m.section,
         ...(m.source ? { source: m.source } : {}),
+        ...(m.facets ? { panels: true } : {}),
         ...(m.unavailable ? { unavailable: m.unavailable } : {}),
         ...(m.requires_roi ? { selection: m.requires_roi } : {}),
       })),

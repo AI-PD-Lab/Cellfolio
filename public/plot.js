@@ -189,9 +189,9 @@ const ScientificDrawing = (() => {
     }
     return n ? label.slice(0, n).trimEnd() + '…' : '…'
   }
-  function context(c, trace) {
+  function context(c, trace, panelSize) {
     const s = c.style || {},
-      [W, H] = ScienceData.sizes(c)
+      [W, H] = panelSize || ScienceData.sizes(c)
     const dark = s.theme === 'dark',
       classic = s.theme === 'classic',
       mono = s.theme === 'mono'
@@ -965,6 +965,18 @@ const ScientificDrawing = (() => {
         xmax = center + dy / 4.7
       }
     }
+    if (g.measure)
+      return g.measure({
+        x: [xmin, xmax],
+        y: [ymin, ymax],
+        right: minMax(Y2),
+        legend: legendItems,
+        largest,
+      })
+    if (g.shared?.x) [xmin, xmax] = g.shared.x
+    if (g.shared?.y) [ymin, ymax] = g.shared.y
+    if (g.shared?.right) Y2.push(...g.shared.right)
+    if (g.maxSymbol) largest = g.maxSymbol
     const stackLog = (s.yScale === 'log' || s.yScale === 'log2') && positive.size + negative.size
     if (stackLog) throw Error('Stacked bars use a linear value scale.')
     if (cats.length && s.xScale && s.xScale !== 'linear') throw Error('Category axes use equal spacing.')
@@ -1153,6 +1165,12 @@ const ScientificDrawing = (() => {
       R = padR - (horizontal ? topSpace : 0),
       T = chartLeg.top + 8 + (horizontal ? 0 : topSpace),
       B = chartLeg.bottom - risk.height - tickSpace - (!offH && hTitle ? fs * 1.65 : 0)
+    if (g.measureFrame) {
+      const signature = (axis, tick, title) =>
+        JSON.stringify([axis.min, axis.max, title, axis.ticks.map((t) => [t, tick(t)])])
+      return g.measureFrame(L, T, R, B, signature(hAxis, tickH, hTitle), signature(vAxis, tickV, vTitle))
+    }
+    if (g.commonFrame) [L, T, R, B] = g.commonFrame
     if ((s.equal ?? p.equal) && !cats.length) {
       if ((s.xScale || 'linear') !== 'linear' || (s.yScale || 'linear') !== 'linear')
         throw Error('Use two linear axes for equal distances.')
@@ -1741,7 +1759,7 @@ const ScientificDrawing = (() => {
       for (const [i, t] of hAxis.ticks.entries()) {
         const x = Hpos(t)
         if (s.frame !== 'none') line(x, B, x, B + 4.4, horizontal ? dual.left || undefined : undefined)
-        if (keepH ? !keepH.has(t) : i % every) continue
+        if (g.omitH || (keepH ? !keepH.has(t) : i % every)) continue
         const max = angle
           ? Math.min((tickSpace - 5) / rotH, (x - 3) / Math.max(0.02, Math.cos((angle * Math.PI) / 180)))
           : spacing * every - 3
@@ -1757,7 +1775,7 @@ const ScientificDrawing = (() => {
           angle,
         )
       }
-      if (hTitle)
+      if (hTitle && !g.omitH)
         label(
           (L + R) / 2,
           chartLeg.bottom - risk.height - 2,
@@ -1775,7 +1793,7 @@ const ScientificDrawing = (() => {
       for (const [i, t] of vAxis.ticks.entries()) {
         const y = Vpos(t)
         if (s.frame !== 'none') line(L - 4.4, y, L, y, horizontal ? undefined : dual.left || undefined)
-        if (keepV ? keepV.has(t) : i % every === 0)
+        if (!g.omitV && (keepV ? keepV.has(t) : i % every === 0))
           label(
             L - 10,
             y + fs * 0.35,
@@ -1787,7 +1805,7 @@ const ScientificDrawing = (() => {
             L - (vTitle ? fs * 1.6 : 0) - 13,
           )
       }
-      if (vTitle)
+      if (vTitle && !g.omitV)
         label(
           fs + 3,
           (T + B) / 2,
@@ -1889,6 +1907,7 @@ const ScientificDrawing = (() => {
     const g = context(c, typeof trace === 'function' ? trace : null)
     g.audit = audit
     if (c.table) table(c, g)
+    else if (c.plot.facets) FacetPlots.draw(c, g, trace, { context, cartesian, legend, fmt })
     else if (typeof SpecialPlots !== 'undefined' && SpecialPlots.kind(c.plot.series[0].shape))
       SpecialPlots.draw(c, g, { legend, axis, format, mix, estimate, shade, pathLine, clamp, fmt, xml })
     else if (c.plot.series[0].shape === 'heat') heatmap(c, g)

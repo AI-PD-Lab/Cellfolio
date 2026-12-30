@@ -23,6 +23,7 @@ export const extensions = [
   'public/spatial-plots.js',
   'public/axes.js',
   'public/graph-labels.js',
+  'public/facet-plots.js',
   'public/forest-plots.js',
   'public/science-data.js',
   'public/plot.js',
