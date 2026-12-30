@@ -663,6 +663,12 @@ def analysis_catalog():
         controls=CONTROLS,
         sheetFunctions=preparation.FUNCS,
         sheetGuide=preparation.GUIDE,
+        windows={
+            "functions": sorted(preparation.worksheet_windows.SUMMARY),
+            "conditional": sorted(preparation.worksheet_windows.CONDITIONAL),
+            "examples": preparation.worksheet_windows.EXAMPLES,
+            "guide": preparation.worksheet_windows.HELP,
+        },
         equations=EQUATIONS,
         functions=list(FUNCTIONS),
         expressionGuide="Write a numeric expression in x with +, −, *, /, ^, pi, e, parentheses and listed functions. Up to 10 parameter names, in order of first use. E.g. c+A*exp(-k*x).",

@@ -1890,6 +1890,7 @@ async function openDataLab({
   function mathExample(name, a) {
     const second = colIndices.length > 1 ? 'B' : '1'
     const pair = ['min', 'max', 'hypot', 'atan2', 'rowmean', 'rowmin', 'rowmax', 'rowsum']
+    if(name.endsWith('if'))return name+'('+a+', '+second+' > 0)'
     const args = pair.includes(name)
       ? [a, second]
       : {
@@ -2419,13 +2420,14 @@ async function openDataLab({
               [
                 ['', 'Insert a function…'],
                 ...meta.sheetFunctions
-                  .filter((x) => x !== 'col')
+                  .filter((x) => x !== 'col' && x!=='window')
                   .map((name) => [name, mathExample(name, 'A')]),
               ],
               '',
             ) +
             '</select>' +
             help('Click a heading to insert it. Select part of a formula to wrap it in a function.') +
+            (k==='worksheetMath'?WindowFormulas.builder(colIndices.map(i=>t.headers[i]),'dlMath'):'')+
             section(
               'Formula reference',
               help(meta.sheetGuide) +

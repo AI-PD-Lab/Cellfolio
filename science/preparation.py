@@ -7,6 +7,7 @@ import numpy as np
 from core import method, require, missing, finite, MAX_COLS, MAX_CELLS, MAX_ROWS
 from summary import DATA
 from sheet_formula import Formula, calculated, truth, FUNCS, GUIDE
+import worksheet_windows
 
 
 def register(c, a, select, number, check, vector):
@@ -121,7 +122,7 @@ def register(c, a, select, number, check, vector):
         ),
     )
     a.update(
-        calculate="formula math expression spreadsheet derive transform custom columns math calculate add multiply subtract divide round conditional arithmetic",
+        calculate="formula math expression spreadsheet derive transform custom columns math calculate add multiply subtract divide round conditional arithmetic group summary window moving averages aggregate grouped cumulative standardize rank countif sumif meanif",
         select_rows="filter rows select transform extract where subset search condition query specific keep remove",
         concentration="transform concentrations log dose to molar units serial dilution nM µM mg/l pM mg per liter X",
         normalize="normalize normalization scale transform min max reference positive negative control percentage",

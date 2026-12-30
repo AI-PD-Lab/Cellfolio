@@ -814,7 +814,7 @@ export async function scienceCall(service, name, args) {
         formatting:
           'Use chart_guide to discover style names and limits. Use analyze_figure to attach results to a project, inspect_chart to review them and chartStyle in edit_figure to change their appearance.',
         ...(controls.worksheetMath || controls.worksheetWhen
-          ? { guide: catalog.sheetGuide, functions: catalog.sheetFunctions }
+          ? { guide: catalog.sheetGuide, functions: catalog.sheetFunctions, windows: catalog.windows }
           : {}),
         ...(controls.formula || controls.plotFormula
           ? { functions: catalog.functions, expressionGuide: catalog.expressionGuide }

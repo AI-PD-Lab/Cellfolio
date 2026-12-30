@@ -76,6 +76,24 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(power.plots.length, 2)
   const math = await api.execute('science_catalog', { area: 'analysis', id: 'calculate' })
   assert.ok(math.functions.includes('rolling'))
+  assert.ok(math.windows.conditional.includes('meanif'))
+  const windowed = await api.execute('analyze_data', {
+    method: 'calculate',
+    table: {
+      headers: ['Subject', 'Visit', 'Score'],
+      rows: [
+        ['A', 1, 8],
+        ['B', 0, 7],
+        ['A', 0, 5],
+      ],
+    },
+    options: { worksheetMath: math.windows.examples.slice(2, 4).join('\n'), includeInput: false },
+  })
+  assert.deepEqual(windowed.tables[0].rows, [
+    [3, 13],
+    [0, 7],
+    [0, 5],
+  ])
   assert.match(math.guide, /col\(/)
   const calculated = await api.execute('analyze_data', {
     method: 'calculate',

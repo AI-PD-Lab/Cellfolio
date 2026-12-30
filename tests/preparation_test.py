@@ -109,7 +109,7 @@ class Preparation(unittest.TestCase):
             "A > 0 if B else 1",
             "row and True\nrow and True\nX = 1\nX = 2",
             "1e999",
-            "min(A)",
+            "min(A,A,A)",
             "round(A,0.5)",
             "'A'" * 300,
         ):

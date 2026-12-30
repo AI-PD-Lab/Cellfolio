@@ -5,6 +5,7 @@ file access, imports, attribute lookup, user-defined functions or dynamic indexi
 import ast
 import re
 import numpy as np
+import worksheet_windows as windows
 from core import finite, missing, require, integer, MAX_CELLS, MAX_COLS
 
 UNARY = {
@@ -57,6 +58,9 @@ FUNCS = sorted(
     set(UNARY)
     | set(TWO)
     | set(COLLECT)
+    | windows.CONDITIONAL
+    | windows.SUMMARY
+    | {"window"}
     | {
         "where",
         "clip",
@@ -97,6 +101,9 @@ COMPARE = {
     ast.GtE: np.greater_equal,
 }
 GUIDE = 'A, B and C refer to columns in input order. Use col("Heading") to look up a column by name. row starts at 1. Operators include + - * / ** %, comparisons, and, or, not. Column summaries ignore blanks. Use isblank(A) to find missing cells. Numerical expressions are evaluated within each row. Comparisons with missing values are false. For example, where(A > 0, log10(A), blank), diff(A), rolling(A, 3), rowmean(A, B), contains(A, "case") and A == "Test".'
+
+
+GUIDE += " " + windows.HELP
 
 
 def column(index):
@@ -197,7 +204,7 @@ class Formula:
             isinstance(s, str) and 1 <= len(s.strip()) <= 600, "Enter an expression of up to 600 characters."
         )
         try:
-            root = ast.parse(s.strip(), mode="eval")
+            root, self.starts, self.ends = windows.parse(s.strip())
         except (SyntaxError, ValueError, MemoryError, RecursionError):
             raise ValueError(
                 'Check the expression. Use ** for powers, == for equality, and column letters or col("Heading").'
@@ -226,6 +233,7 @@ class Formula:
         parts = []
         start = 0
         for offset, end, kind, heading in sorted(refs):
+            offset, end = self.starts[offset], self.ends[end]
             if offset > start:
                 parts.append(raw[start:offset].decode("utf-8"))
             parts.append(dict(kind=kind, heading=heading))
@@ -301,6 +309,25 @@ class Formula:
                 "Choose a column by its exact heading.",
             )
             return self.series(self.names.index(x.args[0].value))
+        if (
+            name == "window"
+            or name in windows.CONDITIONAL
+            or name
+            in (
+                "stderr",
+                "stdev",
+                "standardize",
+                "center",
+                "counta",
+                "variance",
+                "rangeof",
+                "firstvalue",
+                "lastvalue",
+                "count",
+            )
+            or (name in ("min", "max") and n == 1)
+        ):
+            return windows.compute(self, x)
         args = [self.visit(v) for v in x.args]
         if name == "isblank" and n == 1:
             return blanks(args[0])
@@ -397,6 +424,10 @@ def calculated(a):
     out = []
     for j, line in enumerate(lines):
         match = re.fullmatch(r"([^=<>!]+?)\s*=(?!=)\s*(.+)", line)
+        if match and (
+            match[1].count("(") != match[1].count(")") or re.search(r"\)\s*(where|over)\s+.+", match[1], re.I)
+        ):
+            match = None
         name, expr = (match[1].strip(), match[2]) if match else (f"Result {j + 1}", line)
         try:
             values = f.read(expr)

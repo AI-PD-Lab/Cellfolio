@@ -216,6 +216,7 @@ const WorkflowUI = (() => {
       'Smoothed = rolling(A, 3)',
       'Log = log10(A)',
       'Adjusted = zscore(A)',
+      ...(raw >= 3 ? meta.windows?.examples || [] : []),
     ]
     const presets = defaults.filter((t) => raw > 1 || !/\bB\b/.test(t))
     let work = 0,
@@ -251,13 +252,14 @@ const WorkflowUI = (() => {
       help(
         'Use letters in worksheet order or insert a heading. An expression can refer to an earlier calculated column.',
       ) +
+      WindowFormulas.builder(headers, 'fcText') +
       section(
         'Functions and conditions',
         help(meta.sheetGuide) + help(meta.sheetFunctions.join(', ')),
         false,
         'inlineGuide',
       ) +
-      '</div><div id="fcNotice" hidden></div></div><div class="fc-preview"><h4>Preview</h4><div id="fcOutput" aria-live="polite"></div></div></div>'
+      '</div><div id="fcNotice" hidden></div></div><div class="fc-preview"><div class="lab-row"><h4>Preview</h4><label class="lab-check"><input id="fcInputs" type="checkbox" checked>Show inputs</label></div><div id="fcOutput" aria-live="polite"></div></div></div>'
     ui.overlay(
       'Worksheet formulas',
       body,
@@ -317,23 +319,31 @@ const WorkflowUI = (() => {
           freeze: mode() === 'freeze',
         })
         if (stamp !== work || !ui.root.contains(panel)) return
-        const first = edit ? raw : 0
+        const first = edit && !ui.query('#fcInputs').checked ? raw : 0
         const show = next.headers.slice(first)
-        const sample = { headers: show, rows: next.rows.slice(0, 12).map((row) => row.slice(first)) }
+        const sample = {
+          headers: ['#', ...show.map((name, i) => (edit && i + first >= raw ? 'ƒ  ' + name : name))],
+          rows: next.rows.slice(0, 12).map((row, i) => [i + 1, ...row.slice(first)]),
+        }
+        const count = next.headers.length - (edit ? raw : 0)
         output.innerHTML =
           (show.length ? '<div class="wf-table">' + resultTable(sample, 0, 12) + '</div>' : '') +
           help(
             next.rows.length +
               ' rows · ' +
-              show.length +
+              count +
               ' ' +
               (edit ? 'calculated ' : '') +
               'column' +
-              (show.length === 1 ? '' : 's'),
+              (count === 1 ? '' : 's'),
           ) +
           (edit && sample.rows.some((row) => row.some((v) => v == null))
             ? help('Blank cells can include undefined operations and missing inputs.')
             : '')
+        if (edit)
+          for (const tr of output.querySelectorAll('tr')) {
+            for (const cell of [...tr.children].slice(-count)) cell.classList.add('fc-result')
+          }
         submit.disabled = false
         return next
       } catch (error) {
@@ -364,6 +374,7 @@ const WorkflowUI = (() => {
       schedule(0)
     }
     if (entry.formulas) panel.querySelector('[data-bind=inlineMode]').onchange = update
+    ui.query('#fcInputs').onchange = () => schedule(0)
     input.oninput = () => schedule()
     input.focus()
     input.setSelectionRange(input.value.length, input.value.length)

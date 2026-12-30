@@ -3796,3 +3796,95 @@
     padding: 0;
   }
 }
+
+#lab .fc-window {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+  padding: 6px 0;
+}
+#lab .fc-window .lab-field {
+  margin: 0;
+}
+#lab .fc-window .lab-pair {
+  min-width: 0;
+}
+#lab .fc-window [hidden] {
+  display: none;
+}
+#lab .fc-window .fc-code-preview {
+  display: block;
+  min-width: 0;
+  border-radius: 8px;
+  border: 1px solid #e2def4;
+  background: #f6f5fc;
+  color: #534196;
+  font:
+    12px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+  white-space: pre-wrap;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+#lab .fc-window .fc-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#lab .fc-window .fc-actions button {
+  flex: 1;
+  justify-content: center;
+  min-height: 33px;
+  padding: 7px;
+  font-size: 12px;
+}
+#lab .fc-window .fc-actions [data-window-place='add'] {
+  background: var(--purple);
+  color: white;
+}
+#lab #cfCalc .fc-preview {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: 328px;
+}
+#lab .lab-pop:has(#cfCalc) #cfCalc {
+  overflow: visible;
+}
+
+#lab .lab-pop:has(#cfCalc) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#lab .lab-pop:has(#cfCalc) .lab-pop-body {
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+#lab .fc-preview > .lab-row {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+#lab #fcOutput .fc-result {
+  color: #513a9d;
+  background: #f6f3ff;
+}
+#lab #fcOutput th.fc-result {
+  background: #e8e2ff;
+}
+#lab #fcOutput > .wf-table {
+  overflow: auto;
+}
+#lab #fcOutput table {
+  width: max-content;
+  min-width: 100%;
+}
+#lab #fcOutput table td,
+#lab #fcOutput table th {
+  min-width: 0;
+  white-space: nowrap;
+  padding: 7px 8px;
+}
