@@ -56,6 +56,7 @@ EXAMPLES = {
     "rgb": "RGB color chart",
     "camera": "Camera RAW · Bayer chart",
     "hdr": "HDR · 12 stops of light",
+    "spectra": "Spectral mixture · five bands",
 }
 
 
@@ -75,6 +76,10 @@ def example(key):
     from lumen.core.image import LumenImage, Calibration
 
     require(key in EXAMPLES, "Select an image example.")
+    if key == "spectra":
+        from unmix import synthetic
+
+        return synthetic()
     if key == "hdr":
         return dynamic_range.target()
     rng = np.random.default_rng(954)

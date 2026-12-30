@@ -254,7 +254,7 @@ const ScienceData = (() => {
       }
       if (src.sample === 'camera')
         return { sample: 'camera', ...(src.develop ? { develop: plain(src.develop, 40) } : {}) }
-      if (['stack', 'spots', 'rgb', 'timelapse', 'volume'].includes(src.sample))
+      if (['stack', 'spots', 'rgb', 'timelapse', 'volume', 'spectra'].includes(src.sample))
         return { sample: src.sample }
       if (src.canvas) {
         valid(

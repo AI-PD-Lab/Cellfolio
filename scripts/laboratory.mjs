@@ -113,7 +113,7 @@ const sourceImage = obj({
       'For the hdr example only. Simulate a 16-bit sRGB exposure at this EV offset. Omit for the original linear 32-bit target.',
   },
   sample: {
-    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera', 'hdr'],
+    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera', 'hdr', 'spectra'],
     description: 'Use a synthetic example instead of uploaded bytes.',
   },
   part: {

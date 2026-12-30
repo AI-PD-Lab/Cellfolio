@@ -54,6 +54,7 @@ SAFE_FIELDS = {
 }
 LOCAL = (
     "pixel_ops",
+    "unmix",
     "light_stack",
     "light_ops",
     "image_marks",
@@ -82,6 +83,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import unmix  # noqa: F401
         import light_stack  # noqa: F401
         import light_ops  # noqa: F401
         import image_marks  # noqa: F401
@@ -169,6 +171,10 @@ def image_catalog():
             import light_stack
 
             commands[-1]["stackGuide"] = light_stack.GUIDE
+        if d["id"].startswith("spectra."):
+            import unmix
+
+            commands[-1]["spectralGuide"] = unmix.GUIDE
         if d["id"] == "measure.mark":
             import image_marks
 

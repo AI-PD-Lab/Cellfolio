@@ -344,6 +344,10 @@ selection.scale
 selection.select_bounding_box
 selection.specify
 selection.wand
+spectra.discover
+spectra.mix
+spectra.profile
+spectra.unmix
 stacks.add_slice
 stacks.combine
 stacks.concatenate

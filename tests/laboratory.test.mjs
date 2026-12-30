@@ -176,6 +176,15 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
   assert.equal(fiji.command.source, 'Fiji')
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
+  const bands = await api.execute('science_catalog', { area: 'images', id: 'spectra.unmix' })
+  assert.match(bands.command.spectralGuide.format, /component|source/i)
+  const separated = await api.execute('process_image', {
+    ...bands.command.spectralGuide.example,
+    returnPreview: false,
+  })
+  assert.equal(separated.images[separated.image].shape.c, 4)
+  assert.equal(separated.tables.find((t) => t.name === 'Source signatures').rows.length, 3)
+  assert.ok(separated.tables.find((t) => t.name === 'Separation checks').rows[0][5] < 0.01)
   const fill = await api.execute('science_catalog', { area: 'layers', id: 'fill' })
   assert.ok(fill.gradient.includes('spiral'))
   for (const ext of ['psd', 'ora']) {

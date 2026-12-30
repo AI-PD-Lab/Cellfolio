@@ -670,9 +670,10 @@ async function openImageLab({
     'light.merge',
     'light.stack',
     'light.tonemap',
+    'spectra.unmix',
   ]
   const groups = {
-    view: ['adjust', 'color', 'type', 'light'],
+    view: ['adjust', 'color', 'type', 'light', 'spectra'],
     filter: ['filters', 'process', 'noise', 'math', 'pixels'],
     measure: ['analyze', 'measure', 'morpho', 'mesh', 'volume'],
     regions: ['measure', 'selection', 'overlay', 'edit', 'regions'],
@@ -682,6 +683,7 @@ async function openImageLab({
     fiji: ['fiji'],
   }
   const iconsByType = {
+    spectra: 'chart-spline',
     light: 'sun-medium',
     filters: 'sliders-horizontal',
     measure: 'ruler',
@@ -1566,6 +1568,15 @@ async function openImageLab({
       hint +
       scope +
       LightMix.controls(op.id) +
+      (op.spectralGuide
+        ? b(
+            'spectralEditor',
+            'chart-spline',
+            'Spectral channels',
+            'Edit references, inspect curves and compare the fitted images',
+            'spe-open',
+          )
+        : '') +
       ImageAlignment.controls(op.id) +
       ImageLearning.widget(trial, baseResult.classifiers) +
       (op.seeded
@@ -1754,6 +1765,7 @@ async function openImageLab({
       'analyze.plot_profile',
       'stacks.z_profile',
       'regions.trace',
+      'spectra.profile',
       'analyze.histogram',
       'analyze.stack_histogram',
       'tracking.motion',
@@ -1818,6 +1830,8 @@ async function openImageLab({
         : { op: key, scope: 'stack', params: defaultArgs(op) }
     trial.params ||= {}
     if (key === 'light.tonemap' && at < 0 && recipe.tone) Object.assign(trial.params, recipe.tone)
+    if (at < 0 && key === 'spectra.unmix' && sources[0]?.sample === 'spectra' && stored()?.shape.c === 5)
+      trial.params.matrix = op.spectralGuide.presets[0].matrix
     if (at < 0 && LightMix.applies(key)) {
       const mode =
         images().length > 1
@@ -1874,6 +1888,7 @@ async function openImageLab({
       !key.startsWith('fiji.') &&
       !key.startsWith('registration.') &&
       !LightMix.applies(key) &&
+      !SpectralUI.applies(key) &&
       !key.startsWith('segment') &&
       !key.startsWith('tracking.') &&
       !key.startsWith('measure.') &&
@@ -3232,6 +3247,7 @@ async function openImageLab({
     if (
       [
         'lightEditor',
+        'spectralEditor',
         'markPairs',
         'arrangeTiles',
         'mappingText',
@@ -3394,6 +3410,31 @@ async function openImageLab({
           includeRegions: false,
         })
         return data.thumbnails
+      }
+      if (action === 'spectralEditor') {
+        const input = editing >= 0 ? inputOnly(step) : recipe
+        const { steps, layers, hideBase, presentation, overlays, cutout, tone, ...settings } = input
+        return SpectralUI.open(ui, {
+          step,
+          meta: inputOptions(),
+          image: stored(),
+          example: sources[0]?.sample === 'spectra' && stored()?.shape.c === 5,
+          areas: baseResult.regions || [],
+          run: (op, params, channel) =>
+            runtimeImage(
+              {
+                steps: [...steps, { ...settings, op, params }],
+                overlays: false,
+                ...(channel !== '' ? { position: { c: +channel }, display: { mode: 'grayscale' } } : {}),
+              },
+              { maxSide: 1000, includeRegions: false, thresholdPreview: false },
+            ),
+          save: async (op, params) => {
+            if (!update(params, op)) return false
+            await apply()
+            return !trial
+          },
+        })
       }
       if (action === 'lightEditor') {
         const input = editing >= 0 ? inputOnly(step) : recipe
