@@ -1,0 +1,22 @@
+[package]
+name = "cellfolio-affinity"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+craft-affinity = { path = "upstream/crates/affinity" }
+serde_json = "1"
+base64 = "0.22"
+png = "0.18"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = "symbols"
+codegen-units = 1
+panic = "abort"

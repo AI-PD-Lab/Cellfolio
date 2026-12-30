@@ -12,6 +12,10 @@ try {
   for (const entry of [
     'public',
     'scripts/common.mjs',
+    'scripts/affinity/index.mjs',
+    'scripts/affinity/worker.mjs',
+    'scripts/affinity/reader.wasm',
+    'scripts/affinity/NOTICES.txt',
     'scripts/science.mjs',
     'scripts/laboratory.mjs',
     'scripts/store.mjs',
