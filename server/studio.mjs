@@ -120,6 +120,12 @@ export function studioService({ engine, science, save, read, list, manage, summa
       },
     ),
     make(
+      'inspect_text_styles',
+      'Inspect project paragraph and character styles, inherited properties and every linked layer. Use editor_guide with command textStyle for options.',
+      { id, style: text('Optional style ID.') },
+      ['id'],
+    ),
+    make(
       'diagram_guide',
       'Browse responsive diagram layouts, presets and commands. Optionally read one preset or parse a text outline without creating a project. Use edit_figure with op diagram to apply.',
       {
@@ -1808,6 +1814,16 @@ export function studioService({ engine, science, save, read, list, manage, summa
       const guide = summaryTools()
       if (a.examples) guide.commands = editor.commands().map((k) => editor.description(k))
       return guide
+    }
+    if (name === 'inspect_text_styles') {
+      const doc = (await read(a.id)).doc
+      const styles = editor.TypeStyles.inspect(doc)
+      if (a.style) {
+        const style = styles.find((v) => v.id === a.style)
+        check(style, 'Unknown project text style.')
+        return style
+      }
+      return { styles, unused: editor.TypeStyles.unused(doc) }
     }
     if (name === 'diagram_guide')
       return a.preset != null || a.outline != null ? { spec: editor.diagramSpec(a) } : editor.Diagrams.guide()

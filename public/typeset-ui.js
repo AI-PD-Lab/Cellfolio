@@ -208,7 +208,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
   }
   function rangeControls() {
     const o = state.o,
-      u = T.info(o),
+      u = TypeStyles.visual(o),
       { start, end } = span(),
       n = end - start
     const style = u.styles[start] || {}
@@ -260,7 +260,18 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
   function styleControls() {
     const opts = [['', 'Choose a style'], ...styles.concat(presetStyles).map(([v], i) => [i, v])]
     q('#tyStyles').innerHTML =
-      '<h4>Text styles</h4><div class="lab-row"><select id="tyPreset" data-bind="style" aria-label="Paragraph style">' +
+      (doc.typeStyles?.length
+        ? '<h4>Project styles</h4><div class="lab-row"><select data-bind="book" aria-label="Apply a project style">' +
+          list(
+            [
+              ['', 'Apply to text…'],
+              ...doc.typeStyles.map((s) => [s.id, (s.kind === 'paragraph' ? '¶ ' : 'A ') + s.name]),
+            ],
+            '',
+          ) +
+          '</select></div>'
+        : '') +
+      '<h4>Local presets</h4><div class="lab-row"><select id="tyPreset" data-bind="style" aria-label="Paragraph style">' +
       list(opts, '') +
       '</select>' +
       b('saveStyle', 'bookmark-plus', '', 'Save paragraph style') +
@@ -579,7 +590,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
   }
   function mark(k) {
     if (!state.o.text) return
-    const u = T.info(state.o),
+    const u = TypeStyles.visual(state.o),
       { start, end } = span(),
       n = { bold: 1, italic: 2, underline: 4, super: 8, sub: 16 }[k]
     const on = n
@@ -764,6 +775,13 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
       preview()
       return
     }
+    if (prefix === 'book') {
+      const id = el.value
+      el.value = ''
+      if (id && state.o.text)
+        edit((o) => TypeStyles.range(o, TypeStyles.definitions(doc.typeStyles), { ...span(), id }))
+      return
+    }
     if (prefix === 'style') {
       if (value === '') return
       const [, format, values] = styles.concat(presetStyles)[Number(value)]
@@ -806,8 +824,16 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
       mark(e.shiftKey ? 'super' : 'sub')
     }
   }
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
+    if (!state.o.typeset?.marks?.some((m) => m.style.paragraph?.values.tabs?.length)) return
+    event.preventDefault()
+    if (input.value.length - (input.selectionEnd - input.selectionStart) >= 4000) return
+    input.setRangeText('\t', input.selectionStart, input.selectionEnd, 'end')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
   input.addEventListener('input', () => {
-    edit((o) => T.changeText(o, input.value), 'text', false)
+    edit((o) => T.changeText(o, input.value, doc.typeStyles), 'text', false)
     if (!drawing) rangeControls()
   })
   let rangeUpdated = ''

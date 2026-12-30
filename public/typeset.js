@@ -107,14 +107,16 @@ const TypeLayout = (() => {
     return p.map((v) => num(v, -12, 12))
   }
   function markValues(v, partial = false) {
-    fields(v, markKeys)
+    fields(v, partial ? markKeys : [...markKeys, 'paragraph', 'character', 'overrides'])
     const result = {}
     for (const [k, value] of Object.entries(v)) {
       if (partial && value === null) {
         result[k] = null
         continue
       }
-      if (Object.hasOwn(choices, k)) result[k] = one(value, choices[k])
+      if (k === 'paragraph' || k === 'character') result[k] = TypeStyles.binding(value, k)
+      else if (k === 'overrides') result[k] = int(value, 0, 7)
+      else if (Object.hasOwn(choices, k)) result[k] = one(value, choices[k])
       else if (k === 'strike') result[k] = flag(value)
       else if (k === 'color' || k === 'highlight') result[k] = ink(value)
       else result[k] = num(value, ...markRanges[k])
@@ -226,7 +228,10 @@ const TypeLayout = (() => {
         ['italic', 2],
         ['underline', 4],
       ])
-        if (k in a) g = flag(a[k]) ? g | v : g & ~v
+        if (k in a) {
+          g = flag(a[k]) ? g | v : g & ~v
+          if (s.character || s.paragraph) s.overrides = (s.overrides || 0) | v
+        }
       if (a.script != null) {
         one(a.script, ['normal', 'super', 'sub'])
         g = (g & 7) | (a.script === 'super' ? 8 : a.script === 'sub' ? 16 : 0)
@@ -235,7 +240,7 @@ const TypeLayout = (() => {
     }
     assign(o, u)
   }
-  function splice(o, start, end, value) {
+  function splice(o, start, end, value, book) {
     const { flags, styles } = info(o),
       s = start === end ? Math.max(0, start - 1) : start
     const text = o.text.slice(0, start) + value + o.text.slice(end)
@@ -243,13 +248,14 @@ const TypeLayout = (() => {
     flags.splice(start, end - start, ...Array(value.length).fill(flags[s] ?? base(o)))
     styles.splice(start, end - start, ...Array(value.length).fill(styles[s] || null))
     o.text = text
+    if (book?.length && start === end) TypeStyles.afterInput(o, styles, start, value, book)
     assign(o, { flags, styles })
     if (o.flow) {
       o.flow.from = 0
       o.flow.to = text.length
     }
   }
-  function changeText(o, text) {
+  function changeText(o, text, book) {
     check(typeof text === 'string' && text.length <= 4000, 'Use up to 4,000 characters.')
     if (o.text === text) return
     let a = 0,
@@ -260,7 +266,7 @@ const TypeLayout = (() => {
       b--
       c--
     }
-    splice(o, a, b, text.slice(a, c))
+    splice(o, a, b, text.slice(a, c), book)
   }
   function replace(o, a) {
     const key = a.find,
@@ -308,17 +314,20 @@ const TypeLayout = (() => {
         i = next
         continue
       }
-      const g = flags[i] || 0,
-        m = styles[i] || {},
-        size = m.scale || 1
+      const m0 = styles[i]
+      const { g, m, em } =
+        m0?.paragraph || m0?.character
+          ? TypeStyles.effective(o, m0, flags[i] || 0)
+          : { g: flags[i] || 0, m: m0 || {}, em: o.fs }
+      const size = m.scale || 1
       const mode = m.case || t.case
       const small = mode === 'smallCaps' && lowerGuard(raw)
       const normal =
         mode === 'uppercase' || small ? raw.toUpperCase() : mode === 'lowercase' ? raw.toLowerCase() : raw
       const script = g & 24 ? 0.7 : 1
-      const fs = o.fs * size * script * (small ? 0.74 : 1)
+      const fs = em * size * script * (small ? 0.74 : 1)
       const baseline =
-        fs * ((m.baseline ?? 0) + t.baseline) + o.fs * size * (g & 8 ? 0.4 : g & 16 ? -0.23 : 0)
+        fs * ((m.baseline ?? 0) + t.baseline) + em * size * (g & 8 ? 0.4 : g & 16 ? -0.23 : 0)
       const tab = raw === '\t'
       const l = Array.from(tab || raw === '\n' ? ' ' : normal)
       for (const [j, c] of l.entries()) {
@@ -341,6 +350,7 @@ const TypeLayout = (() => {
         const u = {
           c,
           position: i,
+          ...(tab && t.mode === 'frame' ? { tab: true } : {}),
           next: j === l.length - 1 ? next : i,
           space,
           fs,
@@ -402,8 +412,61 @@ const TypeLayout = (() => {
     if (t.list === 'roman') return roman(n).toLowerCase() + '. '
     return n + '. '
   }
+  function tabStop(list, i, offset, stops) {
+    const g = list[i]
+    if (!stops?.length) return
+    let field = 0,
+      decimal
+    for (let j = i + 1; j < list.length && !list[j].linebreak && !list[j].tab; j++) {
+      const v = list[j]
+      if (v.c === '.' || v.c === ',') {
+        decimal ??= {}
+        decimal[v.c] ??= field
+      }
+      field += v.width + (j > i + 1 ? v.kern : 0) + v.extra
+    }
+    const before = offset + g.fs * 0.1
+    let position = null,
+      leader
+    for (const t of stops) {
+      const x =
+        t.at -
+        (t.align === 'right'
+          ? field
+          : t.align === 'center'
+            ? field / 2
+            : t.align === 'decimal'
+              ? (decimal?.[t.separator] ?? field)
+              : 0)
+      if (x >= before) {
+        position = x
+        leader = t.leader
+        break
+      }
+    }
+    g.kern = 0
+    g.extra = 0
+    g.width = position == null ? g.fs * 1.25 : position - offset
+    g.leader = leader && leader !== 'none' ? leader : undefined
+  }
   function lines(o, t, from = 0) {
     const list = tokens(o, t, from)
+    const spans = t.marks?.some((m) => m.style.paragraph) ? info(o).styles : null
+    let p = t,
+      seq = 0,
+      prevList = null
+    if (from && spans) {
+      let j = 0
+      while (j < from) {
+        const end = o.text.indexOf('\n', j)
+        if (end === -1 || end >= from) break
+        const ref = spans[j]?.paragraph
+        const id = ref?.id || ref?.values?.list || t.list
+        seq = id === prevList ? seq + 1 : 0
+        prevList = id
+        j = end + 1
+      }
+    }
     const width = Math.max(1, (o.w - t.padding * 2 - t.gutter * (t.columns - 1)) / t.columns)
     const rows = []
     let i = 0,
@@ -414,28 +477,39 @@ const TypeLayout = (() => {
       prefix = []
     while (i < list.length) {
       if (lastPara !== para) {
-        const marker = bullet(t, para)
-        prefix = marker ? tokens({ ...o, text: marker, runs: null, typeset: null }, t) : []
+        const ref = spans?.[list[i].position]?.paragraph
+        p = ref ? TypeStyles.paragraph(o, t, ref) : t
+        if (spans) {
+          const id = p.ref || p.list
+          seq = id === prevList ? seq + 1 : 0
+          prevList = id
+        }
+        const marker = bullet(p, spans ? seq : para)
+        const base = ref ? { ...o, ...ref.values, fs: p.fs } : o
+        prefix = marker ? tokens({ ...base, text: marker, runs: null, typeset: null }, p) : []
         lastPara = para
       }
       const bulletW = prefix.length ? lineWidth(prefix) : 0
-      if (first && t.drop > 1 && !list[i].linebreak && !list[i].space && !prefix.length) {
+      const fs = p.fs || o.fs,
+        leading = p.leading || o.leading || 1.25
+      if (first && p.drop > 1 && !list[i].linebreak && !list[i].space && !prefix.length) {
         const glyph = list[i++]
-        const scale = 1 + ((t.drop - 1) * (o.leading || 1.25)) / 0.75
+        const scale = 1 + ((p.drop - 1) * leading) / 0.75
         cap = {
           first: rows.length,
-          end: rows.length + t.drop,
+          end: rows.length + p.drop,
           token: { ...glyph, width: glyph.width * scale, fs: glyph.fs * scale, scale: glyph.scale * scale },
         }
       }
       if (cap && rows.length >= cap.end) cap = null
-      const dx = (first ? t.indent : 0) + (cap ? cap.token.width + 0.09 * o.fs : 0) + bulletW
-      const available = Math.max(1, width - dx)
+      const dx = (p.left || 0) + (first ? p.indent : 0) + (cap ? cap.token.width + 0.09 * fs : 0) + bulletW
+      const available = Math.max(1, width - dx - (p.right || 0))
       const start = i
       let lastSpace = -1,
         total = 0
       while (i < list.length && !list[i].linebreak) {
         const g = list[i]
+        if (g.tab && p.tabs) tabStop(list, i, dx + total, p.tabs)
         const advance = g.width + (i > start ? g.kern : 0)
         if (
           i > start &&
@@ -455,10 +529,10 @@ const TypeLayout = (() => {
       const newpara = !!list[i]?.linebreak
       if (newpara) i++
       const end = list[i]?.position ?? o.text.length
-      const maxFs = chunk.reduce((n, v) => Math.max(n, v.fs), o.fs)
-      const top = chunk.reduce((n, v) => Math.max(n, v.fs * 0.8 + v.baseline), o.fs * 0.8)
-      const bottom = chunk.reduce((n, v) => Math.max(n, v.fs * 0.22 - v.baseline), o.fs * 0.22)
-      const pitch = Math.max(top + bottom, maxFs * (o.leading || 1.25))
+      const maxFs = chunk.reduce((n, v) => Math.max(n, v.fs), fs)
+      const top = chunk.reduce((n, v) => Math.max(n, v.fs * 0.8 + v.baseline), fs * 0.8)
+      const bottom = chunk.reduce((n, v) => Math.max(n, v.fs * 0.22 - v.baseline), fs * 0.22)
+      const pitch = Math.max(top + bottom, maxFs * leading)
       const glyphs = first && prefix.length ? prefix : []
       rows.push({
         chunk,
@@ -471,6 +545,16 @@ const TypeLayout = (() => {
         pitch,
         top,
         bottom,
+        align: p.align || o.align,
+        justify: p.justify && !chunk.some((g) => g.tab),
+        after: p.paraGap,
+        before: p.before || 0,
+        keep: p.keep,
+        together: p.together,
+        widows: p.widows || 1,
+        orphans: p.orphans || 1,
+        drop: (p.drop - 1) * fs * leading,
+        left: p.left || 0,
         prefix: glyphs,
         bulletW,
         initial: cap?.first === rows.length ? cap.token : null,
@@ -487,44 +571,72 @@ const TypeLayout = (() => {
     const { rows, width } = lines(o, t, from)
     const height = Math.max(0, o.h - t.padding * 2)
     const columns = Array.from({ length: t.columns }, () => ({ rows: [], height: 0 }))
-    let index = 0,
-      end = from,
+    let end = from,
       visible = 0,
       overflow = false
     const draw = []
     let overflowX = false
-    for (const row of rows) {
-      let col = columns[index]
-      let gap = col.rows.at(-1)?.newpara ? t.paraGap : 0
-      if (col.rows.length && row.pitch + col.height + gap > height + 0.0001 && index + 1 < t.columns) {
-        col = columns[++index]
-        gap = 0
-      }
-      const fits = col.height + row.pitch + gap <= height + 0.0001
-      if (!fits) {
-        overflow = true
-        if (t.clip || o.flow) break
-      }
-      if (fits && !overflow) {
-        end = row.end
-        visible++
-      }
-      if (row.width > row.available + 0.0001) overflowX = true
-      col.height += gap + row.pitch
-      col.rows.push(row)
+    // Find the last permissible break in each column. If a paragraph alone
+    // is larger than a column, keep making progress through the story.
+    const gapFor = (prior, next) => (prior?.newpara ? prior.after + (next.before || 0) : 0)
+    function allowed(j, start) {
+      const prev = rows[j - 1]
+      if (!prev || j === rows.length) return true
+      if (prev.newpara) return !prev.keep
+      if (prev.together) return false
+      let low = j - 1,
+        high = j
+      while (low > start && !rows[low - 1].newpara && j - low < prev.orphans) low--
+      while (high < rows.length && !rows[high - 1].newpara && high - j < prev.widows) high++
+      return j - low >= prev.orphans && high - j >= prev.widows
     }
+    let next = 0
+    for (let index = 0; index < columns.length && next < rows.length; index++) {
+      const col = columns[index],
+        last = index === columns.length - 1
+      const start = next
+      let valid = 0
+      while (next < rows.length) {
+        const row = rows[next]
+        const gap = gapFor(col.rows.at(-1), row)
+        const fits = col.height + row.pitch + gap <= height + 0.0001
+        if (!fits && ((!last && col.rows.length) || t.clip || o.flow)) break
+        row.gap = gap
+        row.fits = fits
+        col.height += row.pitch + gap
+        col.rows.push(row)
+        next++
+        if (allowed(next, start)) valid = next
+      }
+      if (next < rows.length && valid > start && valid < next && (!last || (o.flow && !o.flow.last))) {
+        while (next > valid) {
+          const removed = col.rows.pop()
+          col.height -= removed.pitch + removed.gap
+          next--
+        }
+      }
+      for (const row of col.rows) {
+        if (!row.fits) overflow = true
+        if (!overflow) {
+          end = row.end
+          visible++
+        }
+        if (row.width > row.available + 0.0001) overflowX = true
+      }
+    }
+    if (next < rows.length) overflow = true
     for (const [i, col] of columns.entries()) {
       const dx = t.padding + i * (width + t.gutter)
       const extra = height - col.height
       let y = t.padding + (t.vertical === 'bottom' ? extra : t.vertical === 'middle' ? extra / 2 : 0)
       for (const row of col.rows) {
-        const left = o.align === 'start' || t.justify,
+        y += row.gap
+        const left = row.align === 'start' || row.justify,
           remaining = row.available - row.width
-        let x = dx + row.dx + (left ? 0 : o.align === 'end' ? remaining : remaining / 2)
+        let x = dx + row.dx + (left ? 0 : row.align === 'end' ? remaining : remaining / 2)
         const baseY = y + (row.pitch - row.top - row.bottom) / 2 + row.top
-        const spaces = t.justify && !row.last ? row.chunk.filter((v) => v.space).length : 0
-        if (row.initial)
-          draw.push({ ...row.initial, x: dx, y: baseY + (t.drop - 1) * o.fs * (o.leading || 1.25) })
+        const spaces = row.justify && !row.last ? row.chunk.filter((v) => v.space).length : 0
+        if (row.initial) draw.push({ ...row.initial, x: dx + row.left, y: baseY + row.drop })
         const emit = (g, j) => {
           if (j) x += g.kern
           draw.push({ ...g, x, y: baseY - g.baseline })
@@ -535,7 +647,7 @@ const TypeLayout = (() => {
           row.prefix.forEach(emit)
         }
         row.chunk.forEach(emit)
-        y += row.pitch + (row.newpara ? t.paraGap : 0)
+        y += row.pitch
       }
     }
     return {
@@ -701,6 +813,32 @@ const TypeLayout = (() => {
         '" fill="' +
         color +
         '"/>'
+      if (g.leader && g.width > g.fs * 0.4) {
+        const dotted = g.leader === 'dots'
+        const dash =
+          g.leader === 'line'
+            ? ''
+            : ' stroke-dasharray="' +
+              (dotted ? f(0.04 * g.fs) + ' ' + f(0.22 * g.fs) : f(0.32 * g.fs) + ' ' + f(0.17 * g.fs)) +
+              '"'
+        front.push(
+          '<path transform="' +
+            transform +
+            '" d="M' +
+            f(0.16 * g.fs) +
+            ' -' +
+            f(0.06 * g.fs) +
+            'H' +
+            f(g.width - 0.16 * g.fs) +
+            '" stroke="' +
+            g.color +
+            '" stroke-width="' +
+            f(g.fs * (dotted ? 0.085 : 0.05)) +
+            '" stroke-linecap="round"' +
+            dash +
+            '/>',
+        )
+      }
       if (g.highlight) back.push(stripe(-0.83, 1.08, g.highlight))
       if (g.strike) front.push(stripe(-0.33, 0.06, g.color))
       if (g.underline) front.push(stripe(0.1, 0.055, g.color))
@@ -835,7 +973,8 @@ const TypeLayout = (() => {
         layerName: (o.layerName || o.text).slice(0, 80) + ' · ' + (i + 1),
         group,
       }
-      if(o.group)LayerTree.put(glyph,[...LayerTree.path(o),...(chunks.length>1?[{id:group}]:[])])
+      if (o.group)
+        LayerTree.put(glyph, [...LayerTree.path(o), ...(chunks.length > 1 ? [{ id: group }] : [])])
       if (t.outline) {
         glyph.stroke = t.outline
         glyph.weight = t.outlineWidth
@@ -851,6 +990,7 @@ const TypeLayout = (() => {
       font: o.typeset?.font || 'sans',
       mode: o.typeset?.mode || 'frame',
       rows: d.rows,
+      minSize: d.glyphs.reduce((small, g) => Math.min(small, g.fs), d.glyphs.length ? Infinity : o.fs),
       visible: d.visible,
       overflow: d.overflow,
       start: o.flow?.from || 0,
@@ -860,14 +1000,14 @@ const TypeLayout = (() => {
       missing: d.missing,
     }
   }
-  function settings(o, a = {}) {
+  function settings(o, a = {}, book) {
     check(o.kind === 'text', 'Choose a text layer.')
     const main = a.format || {}
     fields(main, baseKeys.split(' '))
     const { text, fs, color, leading, tracking, w, h, rot, align, x, y } = main
     if (text != null) {
       check(typeof text === 'string' && text.trim() && text.length <= 4000, 'Use 1–4,000 characters.')
-      changeText(o, text)
+      changeText(o, text, book)
     }
     if (fs != null) o.fs = num(fs, 0.1, 5000)
     if (color != null) o.color = ink(color)
@@ -945,7 +1085,7 @@ const TypeLayout = (() => {
         check(guide, 'Choose a curve or line as the text baseline.')
         const points = offsetPoints(o, guide, a)
         settings(o, { ...a, values: { ...a.values, mode: 'path', points } })
-      } else settings(o, a)
+      } else settings(o, a, doc.typeStyles)
     }
     if (a.hideSource) {
       check(guide && !guide.locked, 'Unlock the source path before hiding it.')
@@ -1181,6 +1321,7 @@ const TypeLayout = (() => {
     validate,
     flowData,
     info,
+    assign,
     range,
     changeText,
     replace,

@@ -488,8 +488,10 @@ const Preflight = (() => {
           'review',
         )
       if (o.kind === 'text' && o.text.trim()) {
+        let typeSize = o.fs
         if (o.typeset) {
           const m = TypeLayout.measure(o)
+          typeSize = m.minSize
           if (m.overflow)
             raise(
               o,
@@ -511,7 +513,7 @@ const Preflight = (() => {
               'warning',
             )
         }
-        ptIssue(o, o.fs * Math.min(1, ...(o.typeset?.marks || []).map((v) => v.style?.scale || 1)))
+        ptIssue(o, typeSize)
         if (s.overlap)
           for (let j = i - 1; j >= 0; j--) {
             const prev = list[j]

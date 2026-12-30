@@ -138,6 +138,7 @@ const Artboards = (() => {
     const all = items(doc)
     const ids = new Set(all.map((o) => o.id))
     ok(ids.size === all.length, 'Each layer needs a unique ID across all artboards.')
+    if (typeof TypeStyles !== 'undefined') TypeStyles.load(raw, doc)
     if (raw.masters) MasterPages.load(raw, doc)
     if (typeof FigureLinks !== 'undefined') FigureLinks.validate(raw, doc, all)
     if (typeof TypeLayout !== 'undefined') TypeLayout.refresh(doc)
@@ -156,6 +157,7 @@ const Artboards = (() => {
       ...(d.importCredit ? { importCredit: d.importCredit } : {}),
       ...(d.sheets ? { sheets: d.sheets } : {}),
       ...(d.swatches ? { swatches: d.swatches } : {}),
+      ...(d.typeStyles ? { typeStyles: d.typeStyles } : {}),
     }
   }
   function choose(d, board) {

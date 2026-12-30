@@ -1,0 +1,355 @@
+#dialog:has(.tsBook) {
+  width: min(1190px, 96vw);
+  max-height: 96vh;
+  overflow: auto;
+  padding: 20px 24px;
+}
+#dialog:has(.tsBook) form > button.primary {
+  margin-top: 14px;
+  width: auto;
+  min-width: 190px;
+  float: right;
+}
+#dialog:has(.tsBook) form > .row:first-child {
+  margin-bottom: 13px;
+}
+#dialog .tsBook {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1.25fr) minmax(325px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  height: clamp(433px, calc(93vh - 149px), 684px);
+  font-size: 13px;
+  color: #30324a;
+}
+.tsBook section,
+.tsCollection,
+.tsOptions {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 12px;
+}
+.tsBook section {
+  min-height: 0;
+}
+#dialog .tsBook button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  min-height: 30px;
+  padding: 7px 8px;
+  line-height: 1.2;
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+#dialog .tsBook button svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+#dialog .tsBook label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  color: #5a5c78;
+  font-size: 11.5px;
+  font-weight: 560;
+  min-width: 0;
+  flex: 1;
+}
+#dialog .tsBook input:not([type='checkbox']),
+#dialog .tsBook select,
+#dialog .tsBook textarea {
+  font:
+    500 13px/1.35 Inter,
+    Arial,
+    sans-serif;
+  color: #232741;
+  border: 1px solid #dcdfe9;
+  padding: 7px 8px;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  border-radius: 8px;
+  text-overflow: ellipsis;
+}
+#dialog .tsBook select {
+  padding-right: 26px;
+}
+#dialog .tsBook input[type='color'] {
+  height: 33px;
+  padding: 3px;
+  cursor: pointer;
+}
+#dialog .tsBook input[type='checkbox'] {
+  accent-color: var(--purple);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+#dialog .tsBook label.tsCheck {
+  flex-direction: row;
+  align-items: center;
+  white-space: normal;
+  min-height: 25px;
+}
+#dialog .tsBook textarea {
+  height: auto;
+  resize: vertical;
+  min-height: 52px;
+  max-height: 25vh;
+  line-height: 1.5;
+}
+#dialog .tsBook textarea::selection {
+  background: #d9ceff;
+  color: #382099;
+}
+#dialog .tsBook :is(input, textarea, select):focus {
+  outline: 2px solid #b5a7f5;
+  outline-offset: 0;
+}
+.tsRow,
+.tsGroup,
+.tsMeta,
+.tsRangeHead,
+.tsValue,
+.tsTabRow {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+#tsSide > .tsRow:first-child,
+#tsTitle > .tsRow,
+.tsValue {
+  align-items: flex-end;
+}
+.tsMenu {
+  border-right: 1px solid #e2e4ef;
+  padding-right: 14px;
+}
+#tsGroups,
+#tsSide,
+.tsPage {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 2px 6px 6px 2px;
+}
+#tsGroups {
+  flex: 1;
+  position: relative;
+}
+.tsGroup {
+  margin: 4px 0 7px;
+  font-size: 13px;
+}
+.tsGroup:not(:first-child) {
+  margin-top: 21px;
+}
+#dialog button.tsEntry {
+  justify-content: flex-start;
+  gap: 8px;
+  color: #474b65;
+  width: 100%;
+  min-height: 37px;
+}
+.tsEntry span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  flex: 1;
+}
+.tsEntry small {
+  color: #777a93;
+  font-size: 11px;
+}
+.tsEntry i {
+  font: 600 16px Georgia;
+  min-width: 20px;
+  color: #77728d;
+}
+#dialog button.tsEntry.active {
+  background: #ede9ff;
+  color: #5b3ec3;
+}
+#dialog button.tsEntry.active i {
+  color: #6e51d9;
+}
+.tsCollection {
+  border-top: 1px solid #e2e4ef;
+  padding: 13px 3px 4px;
+  gap: 8px;
+}
+#dialog .tsPage {
+  padding: 3px 17px;
+}
+#tsPreview {
+  flex: 1;
+  min-height: 123px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tsMeta,
+.tsRangeHead,
+#tsAlert,
+.tsHelp,
+.tsWarning {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #676980;
+}
+.tsMeta strong {
+  color: #353750;
+}
+.tsStage {
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid #dfe0ea;
+  overflow: hidden;
+  flex: 1;
+  display: grid;
+  align-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+.tsStage svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tsRangeHead {
+  margin-bottom: 6px;
+}
+#tsFoot {
+  display: grid;
+  gap: 9px;
+}
+#dialog button.tsUse {
+  background: var(--purple);
+  color: white;
+  flex: 1;
+  min-height: 34px;
+}
+#tsAlert {
+  color: #aa3548;
+}
+#tsAlert:empty {
+  display: none;
+}
+#tsAlert.tsNotice {
+  color: #156a60;
+}
+.tsWarning {
+  color: #99551b;
+}
+#dialog .tsSide {
+  border-left: 1px solid #e2e4ef;
+  padding-left: 17px;
+}
+#tsSide details {
+  border-top: 1px solid #e3e3ed;
+  padding-top: 12px;
+}
+#tsSide summary {
+  font-weight: 620;
+  cursor: pointer;
+}
+#tsSide summary::marker {
+  font-size: 10px;
+  color: #7a7889;
+}
+.tsOptions {
+  margin-top: 11px;
+  gap: 9px;
+}
+.tsValue {
+  gap: 2px;
+  flex: 1;
+}
+#dialog .tsValue .tsReset {
+  padding: 3px;
+  min-width: 19px;
+  border: none;
+  position: relative;
+}
+#dialog .tsValue .tsReset svg {
+  width: 13px;
+  height: 13px;
+}
+#dialog .tsValue .tsReset:disabled {
+  opacity: 0.16;
+}
+.tsValue.explicit .tsReset::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  background: var(--purple);
+  border-radius: 50%;
+  width: 5px;
+  height: 5px;
+}
+.tsTabRow {
+  display: grid;
+  grid-template-columns: 1fr 1.32fr 1.16fr auto;
+}
+.tsTabRow label {
+  grid-column: span 2;
+}
+@media (max-width: 980px) {
+  #dialog .tsBook {
+    grid-template-columns: 188px minmax(0, 1fr) 302px;
+  }
+  #dialog .tsSide {
+    padding-left: 9px;
+  }
+  #dialog .tsPage {
+    padding: 2px 9px;
+  }
+  #dialog .tsBook button {
+    padding: 5px;
+  }
+  .tsMenu {
+    padding-right: 6px;
+  }
+  .tsRow {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 800px) {
+  #dialog .tsBook {
+    grid-template-columns: 190px minmax(0, 1fr);
+    height: auto;
+  }
+  #dialog .tsMenu,
+  #dialog .tsPage {
+    max-height: 520px;
+  }
+  #dialog .tsSide {
+    border: none;
+    grid-column: 1/-1;
+  }
+}
+
+#dialog .tsMeta button {
+  font-size: 11px;
+  padding: 4px 7px;
+  min-height: 26px;
+}
+#dialog .tsMeta button.active {
+  border-color: #b7a3f6;
+  color: #6240cb;
+  background: #f4f1ff;
+}
+.tsMeta > span {
+  text-align: right;
+  font-size: 11px;
+}

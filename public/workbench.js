@@ -487,6 +487,7 @@ stage.oncontextmenu = (e) => {
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…']]:[]),
         ...(current().some(PathStudio.shape)?[['typePath','baseline','Place text on curve…']]:[]),
+        ...(current().some(o=>o.kind==='text')?[['textStyles','book-type','Project text styles…']]:[]),
         ...(current().some(o=>o.kind==='text')?[['typeFlow','link','Link text frames…']]:[]),
         ...(sel.length===1&&one().parametric ? [['editShape','shapes','Edit shape…']] : []),
         ['appearance', 'blend', 'Appearance…'],

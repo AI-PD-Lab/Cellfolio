@@ -38,6 +38,7 @@ export const extensions = [
   'public/parametric.js',
   'public/letters.js',
   'public/typeset.js',
+  'public/type-styles.js',
   'public/biobrush.js',
   'public/layer-project.js',
   'public/scale-marks.js',

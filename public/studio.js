@@ -276,6 +276,7 @@ function paint() {
         : '') +
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
       (sel.length===2&&current().some(v=>v.kind==='text')&&current().some(PathStudio.shape)?btn('typePath','baseline','Follow curve','','toolCaption'):'')+
+      (current().every(v=>v.kind==='text')?btn('textStyles','book-type','Styles','Project text styles','toolCaption'):'')+
       (sel.length>1&&current().every(v=>v.kind==='text')?btn('typeFlow','link','Link frames','','toolCaption'):'')+
       (sel.length===1&&o.parametric?btn('editShape','shapes','Shape','Change shape parameters','toolCaption'):'')+
       (sel.length === 1 && isCurveShape(o)
@@ -567,6 +568,7 @@ function panelUI() {
         btn('typeStudio','type','Text studio','Paragraphs, columns, styles and text on curves','primary labPanelButton')+
         btn('typeArc','orbit','Curved label')+
         btn('typePath','spline','Text on selection')+
+        btn('textStyles','book-type','Project text styles')+
         btn('typeFlow','link','Link text frames')+
         btn('typography', 'baseline', 'Format text boxes') +
         btn('findText', 'search', 'Find and replace') +

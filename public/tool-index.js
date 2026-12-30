@@ -207,6 +207,12 @@ const ToolIndex = (() => {
         'typeset',
         'text',
       ],
+      [
+        'textStyles',
+        'Project text styles',
+        'paragraph character named based on formatting linked typography tabs align decimal leading widows orphans inheritance',
+        'textStyle',
+      ],
       ['findText', 'Find and replace text', 'rename labels', 'replaceText'],
       ['typography', 'Format text boxes', 'font size family typography', 'set'],
       ['typeArc', 'Text on a curve', 'arc wrap circular label', 'typeset', 'text'],

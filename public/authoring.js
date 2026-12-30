@@ -127,6 +127,10 @@ function createAuthoring(engine, library) {
       'rows cols margin gutter x y visible clear insets rowGap locked',
       'Set nonprinting panel guides. Use a single margin or insets [top, right, bottom, left]. gutter is shared unless rowGap is provided. x and y list custom positions, up to 64 per axis. All positions are in page pixels. Set locked to fix ruler guides.',
     ],
+    textStyle: [
+      'action id name newId kind base next values pack start end thenNext apply capture keepLocal inherit replace styles',
+      'Create and apply linked paragraph or character styles across all artboards. Use install for a preset pack. Create with capture=true or sample a selected layer. Update a style by ID or duplicate with inherit=true. Use apply, clear, reset or detach on text, optionally on a range. Delete retains formatting. Use select to find usages on the active page and inspect_text_styles for the full book.',
+    ],
     diagram: [
       'action id layerName x y w h rot values preset outline step at from to',
       'Insert a responsive diagram from a preset, outline or values. Use update for settings, replace for a new design, step with step ID and values, add with values, remove or move with step ID. at is a zero-based position. Use link with from, to and values, unlink or automatic. Release replaces the diagram with editable, grouped layers. Use diagram_guide for examples and inspect_diagram to read back the steps.',
@@ -431,6 +435,7 @@ function createAuthoring(engine, library) {
         ...(command === 'clip' ? LayerClips.guide() : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'diagram' ? Diagrams.guide() : {}),
+        ...(command === 'textStyle' ? TypeStyles.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
@@ -907,14 +912,14 @@ function createAuthoring(engine, library) {
     for (const k of erase) delete destination[k]
     Object.assign(destination, structuredClone(fields || {}))
   }
-  function applyFields(o, a, appearance = false) {
+  function applyFields(o, a, appearance = false, book) {
     const allowed = (common + ' ' + kinds[o.kind])
       .split(' ')
       .filter((k) => !appearance || styleFields.split(' ').includes(k))
     const values = a.values ?? {}
     if (o.kind === 'text') {
       if ('text' in values && values.text !== o.text) {
-        if (o.typeset) TypeLayout.changeText(o, values.text)
+        if (o.typeset) TypeLayout.changeText(o, values.text, book)
         else delete o.runs
         delete o.wraps
       }
@@ -1297,6 +1302,7 @@ function createAuthoring(engine, library) {
       }
       const items = op === 'select' && (!ids || !ids.length) ? d.things : resolve(ids ?? selected)
       if (op === 'select') return select(d, items, a)
+      if (op === 'textStyle') return TypeStyles.edit(d, items, a)
       if (op === 'diagram') {
         const action = a.action || 'insert'
         if (action === 'insert') {
@@ -1509,7 +1515,7 @@ function createAuthoring(engine, library) {
         }
       } else
         for (const o of items) {
-          if (op === 'set' || op === 'style') applyFields(o, a, op === 'style')
+          if (op === 'set' || op === 'style') applyFields(o, a, op === 'style', d.typeStyles)
           else if (op === 'replaceColor') recolor(o, a)
           else if (op === 'parts') changeParts(o, a)
           else if (op === 'crop') {
@@ -1645,6 +1651,7 @@ function createAuthoring(engine, library) {
             },
           }
         : {}),
+      ...(o.typeset?.marks && TypeStyles.refs(o).length ? { typeStyles: TypeStyles.refs(o) } : {}),
       ...(o.inset ? { inset: Insets.readable(o.inset) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
       ...(o.clips ? { clips: o.clips } : {}),
@@ -1711,6 +1718,7 @@ function createAuthoring(engine, library) {
     PathStudio,
     Parametric,
     TypeLayout,
+    TypeStyles,
     BioBrush,
     LayerDocuments,
     Drafting,
