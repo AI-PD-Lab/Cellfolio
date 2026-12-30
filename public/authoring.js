@@ -1695,6 +1695,7 @@ function createAuthoring(engine, library) {
     Versions,
     AssistantEdits,
     ToolIndex,
+    WorkspaceLayout,
     toolRows: () =>
       (indexRows ||= [...ToolIndex.base(studio), ...ToolIndex.shapes(), ...ToolIndex.icons(library)]),
     edit,

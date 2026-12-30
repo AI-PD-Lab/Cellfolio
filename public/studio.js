@@ -232,6 +232,7 @@ function canvas() {
   $('#stage').style.cursor = mode === 'hand' ? 'grab' : mode === 'select' ? 'default' : 'crosshair'
   $('#stage').className = mode
   ReviewPanel.draw()
+  WorkspaceUI.track()
   if(panel==='review')ReviewPanel.checkTarget()
 }
 function fit() {
@@ -242,6 +243,7 @@ function fit() {
 function paint() {
   if (panel === 'brushes') brushPanel()
   if (panel === 'arrange') inspector()
+  WorkspaceUI.refresh()
   canvas()
   rename()
   $('[data-a=undo]').disabled = !past.length
@@ -257,7 +259,7 @@ function paint() {
         'sliders-horizontal',
         'Arrange',
         'Position, size and alignment',
-        panel === 'arrange' ? 'active' : '',
+        $('#inspector') ? 'active' : '',
       ) +
       sep +
       (sel.length > 1 || !isLine(o)
@@ -353,6 +355,7 @@ function paint() {
       btn('delete', 'trash-2', 'Delete', 'Delete', 'toolCaption')
   DrawingAids.measureBar()
   icons()
+  WorkspaceUI.overflow($('#options'))
 }
 function selectionName(o) {
   if(sel.length===1&&o.ribbon)return o.layerName||BrushGallery.name(o)
@@ -448,6 +451,7 @@ function toolbar() {
     sep +
     btn('builder', 'sparkles', '<span>Build</span>', 'Build a figure', 'buildBtn')
   icons()
+  WorkspaceUI.overflow($('#bar'))
 }
 function tool(t) {
   routeHover=null
@@ -457,18 +461,20 @@ function tool(t) {
   toolbar()
 }
 function panelUI() {
+  WorkspaceUI.route()
   if (mode === 'strand' && panel !== 'brushes') {
     mode = 'select'
     toolbar()
   }
   $('aside').hidden = !panel
   const primary = panel === 'personal' ? 'icons' : panel === 'templates' ? 'tools' : panel
-  $('#nav').innerHTML = tabs
+  $('#nav').innerHTML = WorkspaceUI.visibleTabs()
     .map(([key, i, n]) => btn('panel-' + key, i, n, n, primary === key ? 'active' : ''))
     .join('')
   let p = $('#panel')
   if (!panel) {
     p.innerHTML = ''
+    WorkspaceUI.setup()
     icons()
     canvas()
     return
@@ -497,7 +503,9 @@ function panelUI() {
         ? btn('panel-tools', 'arrow-left', 'Templates', 'Back to Layout')
         : '<h2>' + (panel==='review'?'Review':tabs.find((a) => a[0] === panel)[2]) + '</h2>'
   p.innerHTML =
-    '<div class="row">' + title + btn('collapse', 'panel-left-close', '', 'Collapse sidebar') + '</div>'
+    '<div class="row">' + title +
+    ((panel === 'arrange' || panel === 'layers') && WorkspaceUI.wide() ? btn('pinPanel', 'panel-right-open', '', 'Dock this panel on the right') : '') +
+    btn('collapse', 'panel-left-close', '', 'Collapse sidebar') + '</div>'
   for (const b of p.querySelectorAll('[data-library]'))
     b.onclick = () => {
       if (b.dataset.library === 'personal') return openPanel('personal')
@@ -595,6 +603,7 @@ function panelUI() {
           )
           .join('')
   }
+  WorkspaceUI.setup()
   icons()
   canvas()
 }
@@ -1553,7 +1562,7 @@ document.addEventListener('keyup', (e) => {
   if (e.key === ' ') spaceDown = false
 })
 window.onblur = () => (spaceDown = false)
-window.onresize = canvas
+window.onresize = () => WorkspaceUI.onResize()
 function startStudio() {
   panelUI()
   toolbar()

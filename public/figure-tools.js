@@ -261,38 +261,7 @@ function renameLayer(o) {
   $('#layerTitle').select()
 }
 function figureTools(el) {
-  el.innerHTML =
-    btn('figureStudio', 'panels-top-left', 'Assemble figure', '', 'border wide') +
-    btn('diagram', 'workflow', 'Smart diagrams') +
-    btn('panel-templates', 'layout-template', 'Templates') +
-    btn('placeFigure', 'file-plus-2', 'Place figure') +
-    btn('typography', 'baseline', 'Format text boxes') +
-    btn('addKey', 'list', 'Add a color key') +
-    '<h3>Compose</h3>' +
-    btn('panels', 'panels-top-left', 'Figure panels') +
-    btn('gridSettings', 'grid-3x3', 'Rulers & grids') +
-    btn('pageGuides', 'columns-3', 'Layout guides') +
-    btn('measure', 'ruler', 'Measure distance & area', 'Measure (M)') +
-    (doc.guides ? btn('guideVisibility', 'eye', doc.guides.visible ? 'Hide guides' : 'Show guides') : '') +
-    btn('scaleBar', 'ruler', 'Scale bar') +
-    btn('inset', 'zoom-in', 'Magnified view') +
-    btn('preflight','scan-eye','Publication proof') +
-    btn('links','component','Symbols & colors') +
-    btn('artboards','panels-top-left','Artboards & slices') +
-    btn('masters','panels-top-left','Master layouts') +
-    btn('dataField','braces','Data fields') +
-    btn('mergeRecords','layout-grid','Data merge') +
-    btn('pages', 'scan', 'Canvas size') +
-    '<h3>Selection</h3>' +
-    btn('transformSelection', 'scaling', 'Transform selection') +
-    btn('constraints','pin','Layout constraints') +
-    btn('repeatCopies', 'copy-plus', 'Repeat selection') +
-    btn('selectionExport', 'download', 'Export selection') +
-    '<h3>Exchange</h3>' +
-    btn('printSize', 'printer', 'Publication PNG') +
-    btn('affinity', 'layers-3', 'Affinity projects') +
-    btn('openVector', 'file-input', 'Open SVG, PSD or ORA') +
-    '<p class="sub">Select artwork to repeat it, export it separately or fit it into a grid.</p>'
+  WorkspaceUI.layout(el)
 }
 acts.transformSelection = () => {
   const src = current().filter((o) => !o.locked)

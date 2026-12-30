@@ -1,10 +1,10 @@
-#panel .ltTools {
+:is(#panel, #wsDock) .ltTools {
   display: flex;
   align-items: center;
   gap: 4px;
   padding-top: 2px;
 }
-#panel .ltTools button {
+:is(#panel, #wsDock) .ltTools button {
   min-width: 0;
   width: auto;
   flex: 1;
@@ -15,11 +15,11 @@
   border: 1px solid #e3e3ed;
   border-radius: 6px;
 }
-#panel .ltTools button svg {
+:is(#panel, #wsDock) .ltTools button svg {
   width: 16px;
   height: 16px;
 }
-#panel .layerTools:has(.ltTools) {
+:is(#panel, #wsDock) .layerTools:has(.ltTools) {
   padding-bottom: 8px;
   margin-bottom: 6px;
   gap: 5px;
@@ -29,7 +29,7 @@
   isolation: isolate;
   padding-bottom: 24px;
 }
-#panel .ltTree .ltRow {
+:is(#panel, #wsDock) .ltTree .ltRow {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -45,10 +45,10 @@
 .ltRow[draggable='true'] {
   cursor: grab;
 }
-#panel .ltTree .ltRow:hover:not(.selected) {
+:is(#panel, #wsDock) .ltTree .ltRow:hover:not(.selected) {
   background: #f6f7fa;
 }
-#panel .ltTree .ltRow button {
+:is(#panel, #wsDock) .ltTree .ltRow button {
   background: transparent;
   min-height: 0;
   font-size: 12px;
@@ -58,68 +58,68 @@
   color: inherit;
   height: 30px;
 }
-#panel .ltTree .ltRow button:hover:not(:disabled) {
+:is(#panel, #wsDock) .ltTree .ltRow button:hover:not(:disabled) {
   background: #e8e8f384;
 }
-#panel .ltTree .ltRow button[data-branch] {
+:is(#panel, #wsDock) .ltTree .ltRow button[data-branch] {
   flex: 0 0 24px;
   color: #6b7289;
 }
-#panel .ltTree .ltRow:not(.ltFolder) .layerName {
+:is(#panel, #wsDock) .ltTree .ltRow:not(.ltFolder) .layerName {
   padding-left: 10px;
 }
-#panel .ltTree .ltRow button.layerName {
+:is(#panel, #wsDock) .ltTree .ltRow button.layerName {
   cursor: inherit;
 }
-#panel .ltTree .ltRow .layerName > .clip {
+:is(#panel, #wsDock) .ltTree .ltRow .layerName > .clip {
   text-overflow: ellipsis;
   overflow: hidden;
   flex: 1;
   text-align: left;
 }
-#panel .ltTree .ltRow .layerName small {
+:is(#panel, #wsDock) .ltTree .ltRow .layerName small {
   color: #78738f;
   font-size: 10px;
 }
-#panel .ltRow svg {
+:is(#panel, #wsDock) .ltRow svg {
   width: 15px;
   height: 15px;
   flex-shrink: 0;
 }
-#panel .ltRow img {
+:is(#panel, #wsDock) .ltRow img {
   width: 21px;
   height: 21px;
   flex-shrink: 0;
 }
-#panel .ltRow small svg {
+:is(#panel, #wsDock) .ltRow small svg {
   width: 12px;
   height: 12px;
 }
-#panel .ltRow.ltPartial {
+:is(#panel, #wsDock) .ltRow.ltPartial {
   background: #f7f5ff;
   color: #5e4d96;
 }
-#panel .ltRow.ltFolder .layerName {
+:is(#panel, #wsDock) .ltRow.ltFolder .layerName {
   font-weight: 620;
 }
-#panel .ltRow.ltFolder .layerName > svg {
+:is(#panel, #wsDock) .ltRow.ltFolder .layerName > svg {
   color: #6951c3;
   fill: #eeeeff;
 }
-#panel .ltRow[aria-expanded='false'] [data-branch='fold'] svg {
+:is(#panel, #wsDock) .ltRow[aria-expanded='false'] [data-branch='fold'] svg {
   transform: rotate(-90deg);
 }
-#panel .ltTree .ltRow [data-branch='fold'] {
+:is(#panel, #wsDock) .ltTree .ltRow [data-branch='fold'] {
   flex-basis: 20px;
 }
-#panel .ltTree .ltRow [data-branch='more'] {
+:is(#panel, #wsDock) .ltTree .ltRow [data-branch='more'] {
   opacity: 0.64;
 }
-#panel .ltTree .ltRow [data-branch='more']:hover,
-#panel .ltTree .ltRow:focus-within [data-branch='more'] {
+:is(#panel, #wsDock) .ltTree .ltRow [data-branch='more']:hover,
+:is(#panel, #wsDock) .ltTree .ltRow:focus-within [data-branch='more'] {
   opacity: 1;
 }
-#panel .ltRow[data-drop='inside'],
+:is(#panel, #wsDock) .ltRow[data-drop='inside'],
 .ltRootDrop[data-drop] {
   outline: 1.75px solid #7453de;
   background: #f0edff;
@@ -206,7 +206,7 @@
   border: 1px solid #c8cbd7;
 }
 @media (max-height: 680px) {
-  #panel .layerTools:has(.ltTools) {
+  :is(#panel, #wsDock) .layerTools:has(.ltTools) {
     position: relative;
   }
 }

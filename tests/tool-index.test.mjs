@@ -84,3 +84,38 @@ test('The local tool guide returns real method, operation and effect IDs without
     assert.ok(r)
   }
 })
+
+test('Workspace layouts are portable, bounded and never set preferences implicitly', async () => {
+  const W = editor.WorkspaceLayout
+  const api = create()
+  const entry = await api.execute('workspace_guide', { id: 'workspace' })
+  assert.equal(entry.mcp.name, 'workspace_layout')
+  const v = await api.execute('workspace_layout', {
+    base: 'illustrate',
+    name: 'Test',
+    settings: { hidden: ['icons'], order: ['tools', 'text'], split: true, division: 42, right: 328 },
+  })
+  assert.equal(v.file.settings.start, 'tools')
+  assert.equal(v.file.settings.order.length, 11)
+  assert.equal(v.file.settings.dock, 'arrange')
+  assert.equal(v.file.settings.right, 328)
+  assert.deepEqual(W.read(JSON.parse(JSON.stringify(v.file))), v.file)
+  assert.equal(W.preset().dock, 'closed')
+  assert.equal(W.preset('illustrate').order[0], 'icons')
+  for (const { id } of v.presets) assert.deepEqual(W.preset(id), W.guide({ base: id }).file.settings)
+  for (const opts of [
+    { order: ['icons', 'icons'] },
+    { hidden: W.tabs },
+    { dock: 'nothing' },
+    { left: -1 },
+    { secret: 1 },
+    { division: 12 },
+    { compact: 'yes' },
+  ]) {
+    assert.throws(() => W.options(opts))
+    await assert.rejects(api.execute('workspace_layout', { settings: opts }))
+  }
+  assert.throws(() => W.read({ format: 'cellfolio.workspace', version: 2, name: 'X' }))
+  assert.throws(() => W.preset('__proto__'))
+  assert.throws(() => W.file(' ', {}))
+})

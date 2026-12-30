@@ -201,33 +201,33 @@
   margin: 0;
   line-height: 1.53;
 }
-#panel .ltRow[data-drop='mask'],
-#panel .ltRow[data-drop='clip'] {
+:is(#panel, #wsDock) .ltRow[data-drop='mask'],
+:is(#panel, #wsDock) .ltRow[data-drop='clip'] {
   box-shadow: inset 0 0 0 2px #6547cd;
   background: #eeeaff;
 }
-#panel .ltRow[data-drop='mask'] .clip,
-#panel .ltRow[data-drop='clip'] .clip {
+:is(#panel, #wsDock) .ltRow[data-drop='mask'] .clip,
+:is(#panel, #wsDock) .ltRow[data-drop='clip'] .clip {
   font-size: 0;
 }
-#panel .ltRow[data-drop='mask'] .clip:before {
+:is(#panel, #wsDock) .ltRow[data-drop='mask'] .clip:before {
   content: 'Mask this layer';
   font-size: 11px;
   color: #5434bb;
 }
-#panel .ltRow[data-drop='clip'] .clip:before {
+:is(#panel, #wsDock) .ltRow[data-drop='clip'] .clip:before {
   content: 'Clip inside';
   font-size: 11px;
   color: #5434bb;
 }
-#panel .ltTree .ltRow .layerName small.lcMark {
+:is(#panel, #wsDock) .ltTree .ltRow .layerName small.lcMark {
   color: #6644c8;
   cursor: pointer;
   background: #eeeaff;
   padding: 3px;
   border-radius: 4px;
 }
-#panel .ltTree .ltRow .layerName small.lcMark.lcSource {
+:is(#panel, #wsDock) .ltTree .ltRow .layerName small.lcMark.lcSource {
   color: #14696b;
   background: #def6f2;
 }

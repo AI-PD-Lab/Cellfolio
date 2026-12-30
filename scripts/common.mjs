@@ -52,6 +52,7 @@ export const extensions = [
   'public/constraints.js',
   'public/drafting.js',
   'public/tool-index.js',
+  'public/workspace.js',
   'public/review.js',
   'public/versions.js',
   'public/assistant-edits.js',

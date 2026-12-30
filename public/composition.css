@@ -133,7 +133,7 @@
   white-space: nowrap;
   letter-spacing: -0.12px;
 }
-#panel .layerTools {
+:is(#panel, #wsDock) .layerTools {
   position: sticky;
   top: 0;
   background: white;
@@ -144,8 +144,8 @@
   display: grid;
   gap: 7px;
 }
-#panel .layerTools input,
-#panel .layerTools select {
+:is(#panel, #wsDock) .layerTools input,
+:is(#panel, #wsDock) .layerTools select {
   border: 1px solid #dde1ef;
   border-radius: 7px;
   padding: 6px 8px;
@@ -155,7 +155,7 @@
   background: #fff;
   font-size: 12px;
 }
-#panel .layerTools .plotRow button {
+:is(#panel, #wsDock) .layerTools .plotRow button {
   font-size: 12px;
   color: #5237bb;
   min-height: 28px;
@@ -165,18 +165,18 @@
   background: #f3f1fc;
   border-radius: 6px;
 }
-#panel .layerTools .plotRow button:last-child {
+:is(#panel, #wsDock) .layerTools .plotRow button:last-child {
   flex: 1;
 }
 .layerTools small {
   color: #65708a;
   font-size: 11px;
 }
-#panel .layerTools .tagChoices {
+:is(#panel, #wsDock) .layerTools .tagChoices {
   display: flex;
   justify-content: space-between;
 }
-#panel .layerTools .tagChoices button {
+:is(#panel, #wsDock) .layerTools .tagChoices button {
   width: 26px;
   height: 26px;
   min-height: 0;
@@ -184,7 +184,7 @@
   border-radius: 50%;
   justify-content: center;
 }
-#panel .layerTools .tagChoices button[aria-pressed='true'] {
+:is(#panel, #wsDock) .layerTools .tagChoices button[aria-pressed='true'] {
   box-shadow: 0 0 0 1px #7655df;
 }
 .tagChoices span {
