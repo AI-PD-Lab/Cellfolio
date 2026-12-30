@@ -41,6 +41,7 @@ const Appearance = (() => {
     rect: 'Rectangle',
     ellipse: 'Ellipse',
     path: 'Curve',
+    image: 'Image mask',
   }
   const parts = ['paints', 'effects', 'masks']
   const shape = (o) => ['rect', 'ellipse', 'path'].includes(o?.kind)
@@ -193,7 +194,10 @@ const Appearance = (() => {
     return result
   }
   function mask(v) {
-    obj(v, 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle')
+    obj(
+      v,
+      'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha',
+    )
     const kind = pick(v.kind, Object.keys(masks))
     const result = {
       kind,
@@ -220,6 +224,18 @@ const Appearance = (() => {
         result.d = v.d
         result.matrix = arr(v.matrix ?? [1, 0, 0, 1, 0, 0], 6, -1e9, 1e9)
         result.evenOdd = bool(v.evenOdd ?? false)
+      }
+      if (kind === 'image') {
+        check(
+          typeof v.src === 'string' &&
+            v.src.length > 24 &&
+            v.src.length < 24 * 1024 ** 2 &&
+            /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(v.src),
+          'Choose an embedded PNG, JPEG or WebP for the mask.',
+        )
+        result.src = v.src
+        result.matrix = arr(v.matrix ?? [1, 0, 0, 1, 0, 0], 6, -1e9, 1e9)
+        result.alpha = bool(v.alpha ?? false)
       }
       if (kind === 'rect') result.radius = n(v.radius ?? 0, 0, 0.5)
     }
@@ -503,22 +519,52 @@ const Appearance = (() => {
         h = m.h * o.h,
         x = m.x * o.w,
         y = m.y * o.h
+      let image = ''
+      if (m.kind === 'image') {
+        // Keep the source immutable. Map luminance or alpha to a white-on-black
+        // mask in the compositing color space. Inversion also flips the backdrop.
+        const token = id + '-pixels'
+        if (m.invert || m.alpha) {
+          const value = m.invert ? '0' : '1'
+          const row = m.alpha ? '0 0 0 0 ' + value : '-0.2126 -0.7152 -0.0722 0 1'
+          def +=
+            '<filter id="' +
+            token +
+            '" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="' +
+            [row, row, row, '0 0 0 1 0'].join(' ') +
+            '"/></filter>'
+        }
+        image =
+          '<image width="1" height="1" preserveAspectRatio="none" transform="scale(' +
+          w +
+          ' ' +
+          h +
+          ') matrix(' +
+          m.matrix.join(' ') +
+          ')" ' +
+          (m.invert || m.alpha ? 'filter="url(#' + token + ')" ' : '') +
+          'href="' +
+          m.src +
+          '"/>'
+      }
       const g =
-        m.kind === 'ellipse'
-          ? 'ellipse cx="' + w / 2 + '" cy="' + h / 2 + '" rx="' + w / 2 + '" ry="' + h / 2 + '"'
-          : m.kind === 'rect'
-            ? 'rect width="' + w + '" height="' + h + '" rx="' + m.radius * Math.min(w, h) + '"'
-            : 'path transform="scale(' +
-              w +
-              ' ' +
-              h +
-              ') matrix(' +
-              m.matrix.join(' ') +
-              ')" d="' +
-              m.d +
-              '" fill-rule="' +
-              (m.evenOdd ? 'evenodd' : 'nonzero') +
-              '"'
+        m.kind === 'image'
+          ? ''
+          : m.kind === 'ellipse'
+            ? 'ellipse cx="' + w / 2 + '" cy="' + h / 2 + '" rx="' + w / 2 + '" ry="' + h / 2 + '"'
+            : m.kind === 'rect'
+              ? 'rect width="' + w + '" height="' + h + '" rx="' + m.radius * Math.min(w, h) + '"'
+              : 'path transform="scale(' +
+                w +
+                ' ' +
+                h +
+                ') matrix(' +
+                m.matrix.join(' ') +
+                ')" d="' +
+                m.d +
+                '" fill-rule="' +
+                (m.evenOdd ? 'evenodd' : 'nonzero') +
+                '"'
       inner =
         '<g transform="translate(' +
         x +
@@ -530,11 +576,9 @@ const Appearance = (() => {
         w / 2 +
         ' ' +
         h / 2 +
-        ')"><' +
-        g +
-        ' fill="' +
-        b +
-        '"/></g>'
+        ')">' +
+        (image || '<' + g + ' fill="' + b + '"/>') +
+        '</g>'
     }
     if (m.feather) {
       def +=
@@ -910,7 +954,7 @@ const Appearance = (() => {
       tiles: TilePaint.guide(),
       blendModes: modes,
       coordinates:
-        'Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
+        'Use kind image with src (embedded data URI for PNG, JPEG or WebP) for luminance masks, alpha true for the transparency channel. Its optional matrix maps the unit image to the mask. Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
       gradient: {
         kind: 'fill',
         type: 'linear',

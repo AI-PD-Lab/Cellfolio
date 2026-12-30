@@ -17,6 +17,7 @@ function appearanceDialog(initial = '') {
     ellipse: 'circle',
     rect: 'square',
     path: 'spline',
+    image: 'image',
     shadow: 'layers',
     glow: 'sun',
     outline: 'scan',
@@ -474,8 +475,39 @@ function appearanceDialog(initial = '') {
           : range('v.amount', titles2[v.kind], v.amount, 0, 4, 0.02)
     return html
   }
+  function chooseMask(replace) {
+    const field = document.createElement('input')
+    field.type = 'file'
+    field.accept = 'image/png,image/jpeg,image/webp'
+    field.onchange = () =>
+      ui.event(async () => {
+        const file = field.files?.[0]
+        if (!file) return
+        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 12000000)
+          throw Error('Choose a PNG, JPEG or WebP under 12 MB.')
+        const src = 'data:' + file.type + ';base64,' + (await LabUI.fileBytes(file))
+        const img = new Image()
+        img.src = src
+        await img.decode()
+        if (img.naturalWidth * img.naturalHeight > 16000000)
+          throw Error('Choose a mask up to 16 megapixels.')
+        if (replace) {
+          replace.src = src
+          record('masks')
+          redraw(true)
+        } else add('masks', 'image', A.mask({ kind: 'image', src }))
+      })
+    field.click()
+  }
   function maskPanel(v) {
     return (
+      (v.kind === 'image'
+        ? b('replaceMask', 'image', 'Replace image') +
+          check('v.alpha', 'Use transparency only', v.alpha) +
+          help(
+            v.alpha ? 'Opaque areas show the layer.' : 'White areas show the layer. Black areas hide it.',
+          )
+        : '') +
       check('v.invert', 'Invert', v.invert) +
       range('v.feather', 'Feather (px)', v.feather, 0, 150, 0.25) +
       (v.start
@@ -693,6 +725,10 @@ function appearanceDialog(initial = '') {
     preview()
   }
   function add(k, kind, v) {
+    if (k === 'masks' && kind === 'image' && !v) {
+      redraw()
+      return chooseMask()
+    }
     if (stacks[k].length >= limit(k)) throw Error('Use up to ' + limit(k) + ' ' + k + ' per object.')
     const a = v ? clone(v) : A.defaults(k, kind)
     if (v) delete a.primary
@@ -1019,6 +1055,7 @@ function appearanceDialog(initial = '') {
     }
     if (key === 'add') return add(k, i)
     if (!v) return
+    if (key === 'replaceMask') return chooseMask(v)
     if (key === 'duplicate') return add(mode, v.kind, v)
     if (key === 'raise' || key === 'lower') return moveEntry(mode, at, at + (key === 'raise' ? 1 : -1))
     if (key === 'remove') {
@@ -1027,9 +1064,11 @@ function appearanceDialog(initial = '') {
       stopIndex = 0
     } else if (key === 'reset') {
       list()[at] =
-        v.kind === 'path'
-          ? A.mask({ kind: 'path', d: v.d, matrix: v.matrix, evenOdd: v.evenOdd })
-          : A.defaults(mode, v.kind)
+        v.kind === 'image'
+          ? A.mask({ kind: 'image', src: v.src, matrix: v.matrix })
+          : v.kind === 'path'
+            ? A.mask({ kind: 'path', d: v.d, matrix: v.matrix, evenOdd: v.evenOdd })
+            : A.defaults(mode, v.kind)
       if (v.primary) {
         list()[at].primary = true
         if (v.kind === 'stroke') strokeChanged = widthChanged = true

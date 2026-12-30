@@ -175,3 +175,36 @@ test('Invalid colors, duplicate primary links, malformed masks, bogus filters an
   assert.throws(() => change(base, act('add', { section: 'paints', values: { kind: 'fill' } }, ['t'])))
   assert.equal(ink(base), undefined)
 })
+
+test('Image masks keep the original pixels, support luminance, alpha and inversion, and reject links', async () => {
+  const layer = { ...base, things: [base.things[0]] }
+  const src =
+    'data:image/png;base64,' +
+    new Resvg(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><rect width="100" height="100" fill="white"/><rect x="100" width="100" height="100" fill="black"/></svg>',
+    )
+      .render()
+      .asPng()
+      .toString('base64')
+  const mask = { kind: 'image', src }
+  const setMask = (options) => change(layer, set({ masks: [{ ...mask, ...options }] }))
+  const get = async (options) => {
+    const after = setMask(options)
+    assert.deepEqual(E.validate(after), after)
+    assert.equal(ink(after).masks[0].src, src)
+    const rgba = await colors(after)
+    return [115, 240, 350].map((x) => rgba(x, 146)[3])
+  }
+  assert.deepEqual(await get({}), [255, 0, 0])
+  assert.deepEqual(await get({ invert: true }), [0, 255, 255])
+  assert.deepEqual(await get({ alpha: true }), [255, 255, 0])
+  assert.deepEqual(await get({ alpha: true, invert: true }), [0, 0, 255])
+  assert.deepEqual(await get({ matrix: [-1, 0, 0, 1, 1, 0] }), [0, 0, 255])
+  for (const src of [
+    'https://example.com/image.jpg',
+    'file:///file',
+    'data:image/svg+xml;base64,YQ==',
+    'data:image/png;base64,YQ=="',
+  ])
+    assert.throws(() => setMask({ src }))
+})
