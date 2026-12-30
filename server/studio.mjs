@@ -153,6 +153,12 @@ export function studioService({ engine, science, save, read, list, manage, summa
       },
     ),
     make(
+      'inspect_ink',
+      'Read the source spine, page-space width handles and effective nib settings of an editable stroke. Use editor_guide with command ink for edits.',
+      { id, board, object: layerId },
+      ['id', 'object'],
+    ),
+    make(
       'inspect_diagram',
       'Read an editable diagram, its connections, warnings and computed positions.',
       { id, board, object: layerId },
@@ -2018,6 +2024,10 @@ export function studioService({ engine, science, save, read, list, manage, summa
     }
     if (name === 'diagram_guide')
       return a.preset != null || a.outline != null ? { spec: editor.diagramSpec(a) } : editor.Diagrams.guide()
+    if (name === 'inspect_ink') {
+      const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
+      return editor.InkStudio.inspect(o)
+    }
     if (name === 'inspect_diagram') {
       const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
       check(o.diagram, 'Choose a responsive diagram layer.')

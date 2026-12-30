@@ -43,6 +43,7 @@ function curveCommands() {
   return (
     '<h3>Vector tools</h3>' +
     btn('pen', 'pen-tool', 'Pen tool') +
+    btn('ink', 'pencil', 'Pencil and ink') +
     btn('nodes', 'spline', 'Edit nodes') +
     btn('pathStudio', 'spline', 'Curve studio') +
     btn('knife', 'scissors', 'Knife') +
@@ -66,7 +67,8 @@ acts.pen = () => nodeEditor(null)
 function nodeEditor(o, part) {
   const s = curveScope(),
     B = artButton
-  let shape = o ? pageCurve(o) : new s.Path()
+  const liveInk = !part && InkStudio.shape(o)
+  let shape = liveInk ? InkStudio.spine(o) : o ? pageCurve(o) : new s.Path()
   let active = shape.children?.[0] || shape,
     selected = active.firstSegment,
     gesture,
@@ -113,8 +115,11 @@ function nodeEditor(o, part) {
         join: 'round',
         layerName: 'Pen curve',
       })
-  $('#nodeLook').hidden = !!part
-  if (base.construction || base.parametric)
+  $('#nodeLook').hidden = !!part || liveInk
+  if (liveInk)
+    el.querySelector('p.sub').textContent =
+      'Drag nodes and handles to reshape the centerline. The ink and width profile stay editable.'
+  else if (base.construction || base.parametric)
     el.querySelector('p.sub').textContent =
       'Applying node edits converts this construction to a plain path. To keep the parameters, double-click the original shape.'
   $('#nodeFilled').checked = !base.noFill
@@ -168,7 +173,7 @@ function nodeEditor(o, part) {
       ($('#nodeFilled').checked || $('#nodeBorder').checked) &&
       $('#nodeWeight').checkValidity()
     const data = shape.pathData || ''
-    const { color, stroke, noFill } = appearance()
+    const { color, stroke, noFill } = liveInk ? { noFill: true } : appearance()
     let html =
       '<path opacity="' +
       (part ? 0.48 : 1) +
@@ -185,6 +190,14 @@ function nodeEditor(o, part) {
       '" fill="none" stroke="#7554df" stroke-width="' +
       k +
       '" pointer-events="none"/>'
+    if (liveInk && valid) {
+      try {
+        const d = InkStudio.nibOutline(shape, InkStudio.current(o)).pathData
+        html =
+          '<path fill-rule="evenodd" pointer-events="none" fill="' + esc(o.color) +
+          '" opacity="' + (o.opacity ?? 1) + '" d="' + esc(d) + '"/>' + html
+      } catch {}
+    }
     const dot = (p, r, fill, attr) =>
       '<circle cx="' +
       p.x +
@@ -374,6 +387,11 @@ function nodeEditor(o, part) {
   }
   $('#curveDone').onclick = () => {
     try {
+      if (liveInk) {
+        replaceShapes([o], InkStudio.rebuild(o, shape, InkStudio.current(o)))
+        dialog.close()
+        return
+      }
       const result = pathObject(shape, base)
       Object.assign(result, appearance())
       if (result.gradient) result.gradient = { ...result.gradient, fill: result.color }

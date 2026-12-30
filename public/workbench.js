@@ -95,6 +95,7 @@ function handles() {
   )
 }
 function selectionHandles() {
+  if (typeof InkUI !== 'undefined' && InkUI.visible()) return InkUI.overlay()
   if (strokeGesture?.preview) return brushHandles(strokeGesture.preview)
   if (panel === 'brushes' && activeBrush()) return brushHandles(one())
   const list = current()

@@ -31,6 +31,7 @@ const activeBrush = () => (sel.length === 1 && one()?.kind === 'strand' ? one() 
 function brushPanel() {
   const el = $('#list')
   if (!el || panel !== 'brushes') return
+  if (InkUI.visible()) return InkUI.panelBody(el)
   const target = activeBrush(),
     prefs = target || brushDefaults
   const old = el.scrollTop
@@ -67,6 +68,7 @@ function brushPanel() {
     '</button>'
   el.className = 'scroll brushPanel'
   el.innerHTML =
+    InkUI.tabs(false) +
     btn(
       'bioBrush',
       'paintbrush',

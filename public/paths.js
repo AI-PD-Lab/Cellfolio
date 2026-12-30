@@ -44,7 +44,7 @@ const PathStudio = (() => {
     caps = ['round', 'butt', 'square']
   const modes = ['bend', 'arc', 'bulge', 'wave', 'twist', 'flag', 'mesh', 'perspective']
   const settings =
-    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner width profile join cap side miter amount mesh warp nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase'
+    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner width profile join cap side miter amount mesh warp nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase nib'
   const check = (condition, message = 'Check the curve settings.') => {
     if (!condition) throw Error(message)
   }
@@ -845,6 +845,7 @@ const PathStudio = (() => {
     }
     if (type === 'profile') {
       c.profile = profile(a)
+      if (a.nib) c.nib = InkStudio.read(a.nib)
       c.reverse = !!a.reverse
       c.smooth = a.smooth !== false
     }
@@ -919,7 +920,7 @@ const PathStudio = (() => {
       )
     }
     if (a.action === 'corners') return corners(p, a)
-    if (a.action === 'profile') return variable(p, a)
+    if (a.action === 'profile') return a.nib ? InkStudio.nibOutline(p, a) : variable(p, a)
     if (a.action === 'warp') return warp(p, a)
     if (a.action === 'expand') return offset(p, a, a.width, true)
     return offset(p, a, a.amount)
@@ -1163,7 +1164,7 @@ const PathStudio = (() => {
       for (const [i, v] of result.entries()) {
         v.id = keep || i ? id() : os[0].id
         if (keep || i || os.length > 1) delete v.symbol
-        if (keep) LayerTree.put(v,[])
+        if (keep) LayerTree.put(v, [])
       }
       const addAt = k + (keep && a.action !== 'blend' ? 1 : 0)
       doc.things.splice(addAt, 0, ...result)
@@ -1240,6 +1241,7 @@ const PathStudio = (() => {
     from,
     data,
     paths,
+    polygons,
     shape,
     create,
     edit,

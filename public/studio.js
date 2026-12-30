@@ -271,6 +271,7 @@ function paint() {
             'toolCaption ' + (lockRatio ? 'active' : ''),
           )
         : '') +
+      (sel.length===1 && InkStudio.shape(o)?btn('inkWidth','move-vertical','Ink','Edit brush and stroke width','toolCaption'):'')+
       (sel.length===1 && o.diagram?btn('editDiagram','workflow','Edit steps','Edit diagram layout and content','toolCaption'):'')+
       (sel.length===1 && o.inset?btn('inset','zoom-in','Detail','Edit magnified view','toolCaption'):'')+
       (partTargets().length
@@ -462,9 +463,11 @@ function tool(t) {
 }
 function panelUI() {
   WorkspaceUI.route()
-  if (mode === 'strand' && panel !== 'brushes') {
+  if ((mode === 'strand' || mode === 'ink') && panel !== 'brushes') {
+    const ink = mode === 'ink'
     mode = 'select'
     toolbar()
+    if (ink) canvas()
   }
   $('aside').hidden = !panel
   const primary = panel === 'personal' ? 'icons' : panel === 'templates' ? 'tools' : panel
@@ -903,6 +906,7 @@ stage.onpointerdown = (e) => {
         else if(one().ribbon)acts.bioBrush()
         else if (one().duplex) acts.editBrush()
         else if (one().parametric) acts.editShape()
+        else if (InkStudio.shape(one())) InkUI.open('width')
         else if (one().construction) acts.pathStudio()
         else if (one().kind === 'path') acts.nodes()
         else acts.parts()
@@ -1413,7 +1417,8 @@ document.addEventListener('click', (e) => {
   switch (a.split('-')[0]) {
     case 'panel':
       if (k === 'brushes' && panel !== k) {
-        if (activeBrush()) openPanel(k)
+        if (sel.length === 1 && InkStudio.shape(one())) InkUI.open('width')
+        else if (activeBrush()) openPanel(k)
         else startBrush()
         break
       }

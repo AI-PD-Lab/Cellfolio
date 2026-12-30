@@ -36,6 +36,7 @@ export const extensions = [
   'public/routes.js',
   'public/geometry.js',
   'public/paths.js',
+  'public/ink.js',
   'public/parametric.js',
   'public/letters.js',
   'public/typeset.js',

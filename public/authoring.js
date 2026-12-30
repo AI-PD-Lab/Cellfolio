@@ -79,6 +79,10 @@ function createAuthoring(engine, library) {
       'action type values reset x y w h rot id layerName color stroke noFill width',
       'Add, change or convert a parametric path. Use browse_shapes for the named parameters.',
     ],
+    ink: [
+      InkStudio.options,
+      'Draw a pressure-sensitive vector stroke, style selected curves or revise an editable stroke. Get presets and point syntax in editor_guide with command ink.',
+    ],
     curve: [
       PathStudio.settings,
       'Convert shapes, apply boolean operations, build regions or live compounds, expand or vary strokes, offset contours, cut, blend, warp and edit nodes. Ask for the guide examples.',
@@ -309,6 +313,7 @@ function createAuthoring(engine, library) {
       stroke: '#23756F',
       width: 2.5,
     },
+    ink: InkStudio.guide().example,
     curve: { action: 'contour', amount: 8, join: 'round', live: true },
     master: {
       action: 'create',
@@ -429,6 +434,7 @@ function createAuthoring(engine, library) {
         options: names.split(' ').filter(Boolean),
         ...(command === 'appearance' ? Appearance.guide() : {}),
         ...(command === 'palette' ? ColorStyle.guide() : {}),
+        ...(command === 'ink' ? InkStudio.guide() : {}),
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
@@ -1185,6 +1191,10 @@ function createAuthoring(engine, library) {
       safeOptions(a)
       masterId = null
       threadId = null
+      if (op === 'ink') {
+        if (a.action === 'draw' || (!a.action && a.points)) return add([InkStudio.draw(a)])
+        return InkStudio.edit(d, resolve(ids ?? selected), a)
+      }
       if (op === 'review') {
         if (a.layer) a = { ...a, layer: key(a.layer).id }
         threadId = Review.edit(d, a, geometry)
@@ -1654,6 +1664,9 @@ function createAuthoring(engine, library) {
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group, folders: LayerTree.path(o) } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
+      ...(InkStudio.shape(o)
+        ? { ink: { kind: o.construction.settings.nib.kind, width: InkStudio.current(o).width } }
+        : {}),
       ...(o.diagram
         ? {
             diagram: {
@@ -1732,6 +1745,7 @@ function createAuthoring(engine, library) {
     Artboards,
     FigureLinks,
     PathStudio,
+    InkStudio,
     Parametric,
     TypeLayout,
     TypeStyles,

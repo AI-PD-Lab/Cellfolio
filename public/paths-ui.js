@@ -216,7 +216,7 @@ function openPathStudio(requested) {
     )
     const { x, y, w, h } = sourceBox
     const weight = (base.weight || 6) * Appearance.strokeFactor(base)
-    const v = revise ? clone(current) : { action: k }
+    const v = revise ? (InkStudio.shape(base) ? InkStudio.current(base) : clone(current)) : { action: k }
     regionList = null
     if (k === 'build') regionList = P.regions(sourceShapes)
     anchors = []
