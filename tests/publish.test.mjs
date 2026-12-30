@@ -145,3 +145,81 @@ test('MCP returns bounded exports of whole artboards or named slices, with safe 
   )
   await assert.rejects(execute('export_figure', { id, format: 'pdf', ratio: 120 }), /ratio/)
 })
+
+test('PowerPoint exposes table values, measured cells, merged runs, fill and borders as native objects', async () => {
+  const doc = E.author.edit({ name: 'Models <x> & tests', w: 900, h: 530, things: [] }, [
+    { op: 'table', options: { id: 't', preset: 'groups', x: 72, y: 60, w: 750 } },
+    { op: 'table', ids: ['t'], options: { action: 'merge', range: 'B3:C4' } },
+    {
+      op: 'table',
+      ids: ['t'],
+      options: {
+        action: 'format',
+        range: 'B3:C4',
+        style: { fill: '#ededff', bold: true, align: 'middle', fs: 24, prefix: 'Model #' },
+      },
+    },
+    { op: 'table', ids: ['t'], options: { action: 'cell', range: 'E4', value: 'β < A & B' } },
+    {
+      op: 'table',
+      ids: ['t'],
+      options: {
+        action: 'border',
+        range: 'C5',
+        edges: 'all',
+        style: { width: 1.75, color: '#47766f', dash: 'dash' },
+      },
+    },
+  ]).doc
+  const { data, report } = await press.publish(doc, { format: 'pptx' })
+  assert.equal(report.editable, 1)
+  const files = unzipSync(data)
+  const xml = utf(files['ppt/slides/slide1.xml'])
+  const tree = new DOMParser().parseFromString(xml, 'application/xml')
+  const cells = tree.getElementsByTagName('a:tc')
+  const rows = Array.from(tree.getElementsByTagName('a:tr'))
+  const cols = Array.from(tree.getElementsByTagName('a:gridCol'))
+  const size = tree.getElementsByTagName('p:xfrm')[0].getElementsByTagName('a:ext')[0]
+  assert.equal(
+    tree.getElementsByTagName('a:graphicData')[0].getAttribute('uri'),
+    'http://schemas.openxmlformats.org/drawingml/2006/table',
+  )
+  assert.equal(cells.length, 25)
+  assert.equal(
+    rows.reduce((v, r) => v + Number(r.getAttribute('h')), 0),
+    Number(size.getAttribute('cy')),
+  )
+  assert.equal(
+    cols.reduce((v, c) => v + Number(c.getAttribute('w')), 0),
+    Number(size.getAttribute('cx')),
+  )
+  assert.equal(cells[11].textContent, 'Model #30')
+  assert.equal(cells[11].getAttribute('gridSpan'), '2')
+  assert.equal(cells[11].getAttribute('rowSpan'), '2')
+  assert.equal(cells[12].getAttribute('rowSpan'), '2')
+  assert.equal(cells[16].getAttribute('gridSpan'), '2')
+  assert.equal(cells[17].getAttribute('vMerge'), '1')
+  assert.equal(cells[17].getAttribute('hMerge'), '1')
+  assert.equal(cells[17].textContent, '')
+  assert.equal(cells[19].textContent, 'β < A & B')
+  assert.match(xml, /EDEDFF/)
+  assert.match(xml, /47766F/)
+  assert.match(xml, /<a:prstDash val="dash"/)
+  assert.doesNotMatch(xml, /<p:pic>/)
+})
+test('Unsupported PowerPoint table effects use a vector illustration with a PNG fallback', async () => {
+  const doc = E.author.edit({ name: 'Visual tables', w: 900, h: 530, things: [] }, [
+    { op: 'table', options: { preset: 'bars' } },
+    { op: 'table', options: { preset: 'groups', rot: 12 } },
+    { op: 'table', options: { preset: 'results', id: 'icon' } },
+    { op: 'table', ids: ['icon'], options: { action: 'format', range: 'A1', style: { icon: 'tc' } } },
+  ]).doc
+  const { data, report } = await press.publish(doc, { format: 'pptx' })
+  assert.equal(report.editable, 0)
+  const files = unzipSync(data),
+    xml = utf(files['ppt/slides/slide1.xml'])
+  assert.equal(xml.match(/<p:pic>/g).length, 3)
+  assert.equal(xml.match(/<asvg:svgBlip/g).length, 3)
+  assert.ok(files['ppt/media/illustration6.svg'])
+  assert.ok(files['ppt/media/illustration5.png'])
+})

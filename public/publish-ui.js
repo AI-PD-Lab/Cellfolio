@@ -127,7 +127,7 @@ function exportBox(figure = doc, format = 'png') {
     psd: 'Visible objects become named pixel layers. Keep a Cellfolio copy for editable text and charts. Layers can reveal covered content.',
     ora: 'Visible objects become named pixel layers for Krita or GIMP. Keep a Cellfolio copy to edit vectors and charts.',
     layered: 'Use this file to edit individual icon shapes in another vector editor.',
-    pptx: 'Text, basic shapes and straight lines stay editable. Icons and graphs are separate pictures. Slide dimensions follow the first artboard.',
+    pptx: 'Text, basic shapes, straight lines and simple tables stay editable. Graphs, icons and complex tables use pictures. Slide size follows the first artboard.',
     pdf: 'Keeps text searchable and embeds the DejaVu Sans font. Filtered objects render as images. Blended pages keep their exact appearance.',
     json: 'Includes all artboards, worksheets, recipes and any original images retained in Image Lab.',
     credits: 'Artwork sources, authors and license information for the selected area.',

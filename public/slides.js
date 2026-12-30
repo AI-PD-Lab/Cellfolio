@@ -53,7 +53,10 @@ async function createSlides(lib, project, pages, a, report) {
   const emptyLine = '<a:ln>' + nofill + '</a:ln>'
   const angle = (v) => Math.round(((((v || 0) % 360) + 360) % 360) * 60000)
   const title = (o) =>
-    (o.layerName || o.iconName || o.text || o.chart?.title || o.key || o.kind).slice(0, 125)
+    (o.layerName || o.iconName || o.text || o.table?.title || o.chart?.title || o.key || o.kind).slice(
+      0,
+      125,
+    )
   const themeColors = {
     dk1: '#22283d',
     lt1: '#ffffff',
@@ -177,7 +180,7 @@ async function createSlides(lib, project, pages, a, report) {
     ['extended-properties', 'docProps/app.xml'],
   ])
 
-  function paragraphs(o, pt) {
+  function paragraphs(o, pt, tableCell = false) {
     const flags = (o.bold ? 1 : 0) | (o.italic ? 2 : 0) | (o.underline ? 4 : 0)
     const runs = o.runs?.length ? o.runs : [[0, o.text.length, flags]]
     const wrap = new Set(o.wraps || [])
@@ -234,11 +237,13 @@ async function createSlides(lib, project, pages, a, report) {
       lineSpace +
       '"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:spcAft><a:spcPts val="0"/></a:spcAft><a:buNone/></a:pPr>'
     return (
-      '<p:txBody><a:bodyPr wrap="none" lIns="0" rIns="0" tIns="0" bIns="0" anchor="ctr" vertOverflow="overflow" horzOverflow="overflow"><a:noAutofit/></a:bodyPr><a:lstStyle/>' +
+      (tableCell
+        ? '<a:txBody><a:bodyPr wrap="square"/><a:lstStyle/>'
+        : '<p:txBody><a:bodyPr wrap="none" lIns="0" rIns="0" tIns="0" bIns="0" anchor="ctr" vertOverflow="overflow" horzOverflow="overflow"><a:noAutofit/></a:bodyPr><a:lstStyle/>') +
       lines
         .map((row) => '<a:p>' + props + row.join('') + '<a:endParaRPr sz="' + sz + '"/></a:p>')
         .join('') +
-      '</p:txBody>'
+      (tableCell ? '</a:txBody>' : '</p:txBody>')
     )
   }
   let serial = 0
@@ -269,7 +274,141 @@ async function createSlides(lib, project, pages, a, report) {
       '" cy="' +
       Math.max(1, to(o.h)) +
       '"/></a:xfrm>'
+
+    const graphicFrame = (o, id, uri, content) => {
+      const box =
+        '<p:xfrm><a:off x="' +
+        Math.round(x + scale * o.x) +
+        '" y="' +
+        Math.round(y + scale * o.y) +
+        '"/><a:ext cx="' +
+        Math.max(1, to(o.w)) +
+        '" cy="' +
+        Math.max(1, to(o.h)) +
+        '"/></p:xfrm>'
+      return (
+        '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="' +
+        id +
+        '" name="' +
+        xml(title(o)) +
+        '"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>' +
+        box +
+        '<a:graphic><a:graphicData uri="' +
+        uri +
+        '">' +
+        content +
+        '</a:graphicData></a:graphic></p:graphicFrame>'
+      )
+    }
+    function slideTable(o, id) {
+      if (o.rot || o.clips || o.plane || o.skew || o.appearance || special(o)) return ''
+      const t = o.table
+      // DrawingML cannot place pictures alongside text within a cell, or
+      // reproduce a data bar behind its value. Use the existing vector path.
+      if (t.rules.some((r) => r.mode === 'bar') || Object.values(t.styles).some((s) => s.icon)) return ''
+      const scene = FigureTables.layout(o, null)
+      if (scene.clipped.length) return ''
+      const { xs, ys, segments, regions, data: cells, cover } = scene
+      const lookup = Object.fromEntries(regions.map((v) => [v.key, v]))
+      const [W, H] = FigureTables.dimensions(t)
+      const unit = Math.min(o.w / W, o.h / H)
+      const borders = new Map()
+      for (const rule of segments) {
+        const w = Math.min(20116800, Math.max(1, to(rule.width * unit)))
+        const pen =
+          ' w="' +
+          w +
+          '" cap="' +
+          (rule.dash === 'dot' ? 'rnd' : 'flat') +
+          '">' +
+          solid(rule.color, o.opacity) +
+          '<a:prstDash val="' +
+          rule.dash +
+          '"/>'
+        for (let i = rule.start; i < rule.end; i++)
+          borders.set((rule.vertical ? 'v' : 'h') + rule.axis + ':' + i, pen)
+      }
+      const border = (side, axis, i) => {
+        const k = 'a:ln' + side
+        const value = borders.get(('LR'.includes(side) ? 'v' : 'h') + axis + ':' + i)
+        return '<' + k + (value || ' w="0">' + nofill) + '</' + k + '>'
+      }
+      const cell = (r, c) => {
+        const key = FigureTables.address(r, c),
+          name = cover[key] || key
+        const {
+            area: [a, b, d, e],
+            style: s,
+            text,
+          } = cells[name],
+          region = lookup[name]
+        const span =
+          (c === b && e > b ? ' gridSpan="' + (e - b + 1) + '"' : '') +
+          (r === a && d > a ? ' rowSpan="' + (d - a + 1) + '"' : '') +
+          (c > b ? ' hMerge="1"' : '') +
+          (r > a ? ' vMerge="1"' : '')
+        const pad = to(Math.min(unit * s.pad, region.w * 0.44, region.h * 0.33))
+        const vertical = { top: 't', middle: 'ctr', bottom: 'b' }[s.vertical]
+        const marks =
+          '<a:tcPr marL="' +
+          pad +
+          '" marR="' +
+          pad +
+          '" marT="' +
+          pad +
+          '" marB="' +
+          pad +
+          '" anchor="' +
+          vertical +
+          '">' +
+          border('L', c, r) +
+          border('R', c + 1, r) +
+          border('T', r, c) +
+          border('B', r + 1, c) +
+          (s.fill === 'none' ? nofill : solid(s.fill, o.opacity)) +
+          '</a:tcPr>'
+        const body = paragraphs(
+          {
+            text: name === key ? text : '',
+            color: s.ink,
+            fs: region.fs || unit * s.fs,
+            bold: s.bold,
+            italic: s.italic,
+            underline: s.underline,
+            align: s.align,
+            leading: 1.15,
+            family: TypeLayout.fonts[s.font],
+            opacity: o.opacity,
+          },
+          scale / 12700,
+          true,
+        )
+        return '<a:tc' + span + '>' + body + marks + '</a:tc>'
+      }
+      const delta = (stops, i) => Math.max(1, to(stops[i + 1]) - to(stops[i]))
+      const props =
+        '<a:tblPr firstRow="' +
+        Number(t.head > 0) +
+        '" firstCol="' +
+        Number(t.stub > 0) +
+        '" lastRow="' +
+        Number(t.foot > 0) +
+        '" bandRow="' +
+        Number(t.band) +
+        '"/>'
+      const cols = t.widths.map((_, i) => '<a:gridCol w="' + delta(xs, i) + '"/>').join('')
+      const rows = t.rows
+        .map((v, r) => '<a:tr h="' + delta(ys, r) + '">' + v.map((_, c) => cell(r, c)).join('') + '</a:tr>')
+        .join('')
+      return graphicFrame(
+        o,
+        id,
+        'http://schemas.openxmlformats.org/drawingml/2006/table',
+        '<a:tbl>' + props + '<a:tblGrid>' + cols + '</a:tblGrid>' + rows + '</a:tbl>',
+      )
+    }
     const native = (o, id) => {
+      if (o.table) return slideTable(o, id)
       const isLine = ['line', 'arrow', 'leader'].includes(o.kind)
       if (
         special(o) ||
