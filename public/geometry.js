@@ -1,5 +1,5 @@
 // Pure document-space geometry, shared by pointer tools and the inspector.
-function createGeometry() {
+function createGeometry(groupOf = (o) => o.group) {
   const rad = (a) => (a * Math.PI) / 180
   function rotate(x, y, angle) {
     const c = Math.cos(rad(angle)),
@@ -42,7 +42,8 @@ function createGeometry() {
   function units(items) {
     const groups = new Map()
     for (const o of items) {
-      const k = o.group ? 'g:' + o.group : 'o:' + o.id
+      const group = groupOf(o)
+      const k = group ? 'g:' + group : 'o:' + o.id
       if (!groups.has(k)) groups.set(k, [])
       groups.get(k).push(o)
     }

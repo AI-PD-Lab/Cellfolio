@@ -1,4 +1,4 @@
-const geo = createGeometry()
+const geo = createGeometry(o=>LayerPanel.groupFor(o))
 let smart = true,
   relative = 'selection',
   lockRatio = true,
@@ -425,7 +425,7 @@ Object.assign(acts, {
       current().forEach((o) => (o.locked = true))
       sel = []
     }),
-  all: () => setSelection(doc.things.filter((o) => !o.locked && !o.hidden).map((o) => o.id)),
+  all: () => setSelection(doc.things.filter(LayerPanel.editable).map((o) => o.id)),
   flipY: () => change(() => current().forEach((o) => (o.flipY = !o.flipY))),
   unlink: () =>
     change(() => {
@@ -517,6 +517,7 @@ stage.oncontextmenu = (e) => {
         ['duplicate', 'copy-plus', 'Duplicate'],
         ['transformSelection', 'scaling', 'Transform selection…'],
         ['constraints','pin','Layout constraints…'],
+        ['isolateLayers','scan','Isolate selection'],
         ['repeatCopies', 'repeat', 'Repeat selection…'],
         ['selectionExport', 'download', 'Export selection…'],
         ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),
@@ -528,7 +529,7 @@ stage.oncontextmenu = (e) => {
               [
                 'group',
                 'group',
-                one().group && current().every((o) => o.group === one().group) ? 'Ungroup' : 'Group',
+                LayerPanel.exact() ? 'Ungroup' : 'Group',
               ],
             ]
           : []),

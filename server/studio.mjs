@@ -164,6 +164,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         board,
         ids: array(layerId, 1500),
         drafting: bool,
+        layerTree: bool,
         constraints: bool,
         measure: simple(
           'object',
@@ -237,6 +238,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         transparent: bool,
         includeSources: bool,
         selection: array(layerId, 1500),
+        group: text('Export all members of a group on this artboard. See inspect_figure with layerTree:true.'),
         padding: number,
       },
       ['id', 'format'],
@@ -530,7 +532,8 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     const doc = B.choose(r.doc, a.board),
       offset = a.offset ?? 0
     const info = { ...summary(r), ...view(doc) }
-    if(a.constraints)info.constraints=editor.Constraints.describe(doc)
+    if (a.layerTree) info.layerTree = editor.LayerTree.describe(doc.things)
+    if (a.constraints) info.constraints = editor.Constraints.describe(doc)
     if (a.drafting) info.drawingAids = editor.Drafting.info(doc)
     if (a.measure) info.measurement = editor.Drafting.measure(doc, a.measure, geometry)
     if (a.sheet) {
@@ -1050,6 +1053,12 @@ export function studioService({ engine, science, save, read, manage, summary, ob
   async function exportFigure(a) {
     const original = engine.validate((await read(a.id)).doc),
       type = a.format
+    if (a.group != null) {
+      check(!a.selection, 'Choose either a group or a layer selection.')
+      const members = editor.LayerTree.members(B.choose(original, a.board).things, a.group)
+      check(members.length, 'Choose an existing group on this artboard.')
+      a = { ...a, selection: members.map((o) => o.id) }
+    }
     if (a.selection)
       check(
         ['png', 'svg', 'credits','psd','ora'].includes(type),

@@ -320,8 +320,9 @@ const FigureLinks = (() => {
       const label = name(a.name || 'Symbol ' + (summary(d).symbols.length + 1))
       for (const o of selected) {
         o.symbol = { id: symbol, instance, part: uid(), name: label, local: scopes(a.local, ['size']) }
-        if (selected.length > 1 && a.group !== false) o.group = instance
       }
+      if (selected.length > 1 && a.group !== false)
+        LayerTree.make(d, selected, { id: instance, name: label })
       return selected
     }
     check(members.length, 'Choose an existing symbol.')

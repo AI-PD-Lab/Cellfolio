@@ -506,7 +506,7 @@ acts.expandDiagram = async () => {
     if (one() !== source) return
     const layers = project.things
     if (layers.some((o) => o.kind === 'image')) throw Error('Remove effects before expanding this object.')
-    for (const o of layers) delete o.group
+    for (const o of layers) LayerTree.put(o,LayerTree.path(source))
     const index = doc.things.indexOf(source)
     const hidden = {
       ...source,

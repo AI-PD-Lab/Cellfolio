@@ -147,13 +147,24 @@ function layerFilters(el) {
       const o = objects.get(row.dataset.layerId)
       const match =
         (!kind.value || kind.value === o.kind) &&
-        (!tag.value || Number(tag.value) === (o.tag || 0)) &&
-        (layerCaption(o) + ' ' + (o.symbol?.name || ''))
+        (!tag.value ||
+          Number(tag.value) === (o.tag || 0) ||
+          LayerTree.path(o).some((g) => g.tag === Number(tag.value))) &&
+        (
+          layerCaption(o) +
+          ' ' +
+          (o.symbol?.name || '') +
+          ' ' +
+          LayerTree.path(o)
+            .map((g) => g.name || '')
+            .join(' ')
+        )
           .toLowerCase()
           .includes(input.value.toLowerCase().trim())
       row.hidden = !match
       if (match) shown.push(o)
     }
+    LayerPanel.filterBranches(el, input.value.trim() || kind.value || tag.value)
     $('#layerCount').textContent =
       shown.length + ' of ' + doc.things.length + ' layers · ' + picks.length + ' selected'
     $('#pickLayers').disabled = !shown.some((o) => !o.hidden && !o.locked)
@@ -163,8 +174,7 @@ function layerFilters(el) {
     input.value = kind.value = tag.value = ''
     filter()
   }
-  $('#pickLayers').onclick = () =>
-    setSelection([...new Set(shown.flatMap((o) => (o.hidden || o.locked ? [] : friends(o.id))))])
+  $('#pickLayers').onclick = () => setSelection(shown.filter(LayerPanel.editable).map((o) => o.id))
   for (const b of el.querySelectorAll('[data-tag]'))
     b.onclick = () => {
       const value = +b.dataset.tag

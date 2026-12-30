@@ -438,6 +438,7 @@ function createEngine(library) {
       if (number(o.hue, 0, 360)) a.hue = o.hue
       for (const field of ['rx', 'ry', 'bold', 'locked', 'hidden', 'dashed', 'italic', 'flip'])
         if (o[field] === true) a[field] = true
+      if (o.folders != null) LayerTree.load(o,a)
       const pointsOK = (points, min, max) =>
         Array.isArray(points) &&
         points.length >= min &&

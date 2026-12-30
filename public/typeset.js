@@ -835,6 +835,7 @@ const TypeLayout = (() => {
         layerName: (o.layerName || o.text).slice(0, 80) + ' · ' + (i + 1),
         group,
       }
+      if(o.group)LayerTree.put(glyph,[...LayerTree.path(o),...(chunks.length>1?[{id:group}]:[])])
       if (t.outline) {
         glyph.stroke = t.outline
         glyph.weight = t.outlineWidth

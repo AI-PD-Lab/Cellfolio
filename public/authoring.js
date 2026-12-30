@@ -195,8 +195,12 @@ function createAuthoring(engine, library) {
       'rows cols gap margin size labels border color fit',
       'Create labeled panels. Fit selected objects or groups in order.',
     ],
-    group: ['id name', 'Group the selected objects.'],
-    ungroup: [],
+    group: ['id name tag', 'Nest the selected layers and groups inside a new group.'],
+    ungroup: ['id all', 'Dissolve one level or all levels of the selected groups.'],
+    layers: [
+      'action id name tag hidden locked target targetGroup where leaves all',
+      'Manage named and nested groups, visibility, locks, tags, and stacking order.',
+    ],
     order: ['to key', 'Move layers to front, back, forward, backward, above or below a key.'],
     lock: ['value', 'Lock or unlock selected layers.'],
     hide: ['value', 'Hide or reveal selected layers.'],
@@ -247,7 +251,6 @@ function createAuthoring(engine, library) {
     detach: ['kind', 'Unlink chart data or connected arrows and keep a snapshot.'],
   }
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
-  help.ungroup = ['', 'Release the groups containing the selected objects.']
   const examples = {
     bioBrush: { action: 'insert', preset: 'fluid', form: 'bend', unit: 55 },
     typeset: {
@@ -370,6 +373,7 @@ function createAuthoring(engine, library) {
         ...(command === 'shape' ? Parametric.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
+        ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
@@ -495,7 +499,7 @@ function createAuthoring(engine, library) {
       ])
       if (a.group) {
         const group = uuid()
-        for (const o of items) o.group = group
+        LayerTree.wrap(items, { id: group })
       }
       return items
     }
@@ -754,16 +758,12 @@ function createAuthoring(engine, library) {
       scale = n(a.scale ?? 1, 0.001, 5000)
     const made = []
     for (let i = 1; i <= count; i++) {
-      const ids = new Map(items.map((o) => [o.id, uuid()])),
-        groups = new Map()
+      const ids = new Map(items.map((o) => [o.id, uuid()]))
       const copies = structuredClone(items)
+      LayerTree.remap(copies, d.things)
       for (const o of copies) {
         o.id = ids.get(o.id)
         for (const key of ['from', 'to']) if (ids.has(o[key])) o[key] = ids.get(o[key])
-        if (o.group) {
-          if (!groups.has(o.group)) groups.set(o.group, uuid())
-          o.group = groups.get(o.group)
-        }
         if (o.chart?.imageResult && ids.has(o.chart.imageResult.image))
           o.chart.imageResult.image = ids.get(o.chart.imageResult.image)
       }
@@ -907,7 +907,11 @@ function createAuthoring(engine, library) {
       if (k in values) check(typeof values[k] === 'boolean', k + ' must be true or false.')
     if ('group' in values) check(validId(values.group), 'Choose a valid group ID.')
     if ('tag' in values) whole(values.tag, 0, 7, 'layer tag')
+    if ('group' in values || a.clear?.includes('group'))
+      LayerTree.put(o, values.group ? [{ id: values.group }] : [])
     editFields(o, values, a.clear, allowed, 'layer')
+    for (const k of ['locked', 'hidden'])
+      if (k in values || a.clear?.includes(k)) LayerTree.flag(o, k, values[k] ?? false)
   }
   function recolor(o, a) {
     const from = color(a.from).toLowerCase(),
@@ -1026,12 +1030,19 @@ function createAuthoring(engine, library) {
       pick = pick.filter((o) => ids.includes(o.id))
     }
     const result = pick.filter((o) => {
-      if (['kind', 'group', 'tag', 'layerName', 'key'].some((k) => a[k] != null && a[k] !== o[k]))
-        return false
+      if (a.group != null && !LayerTree.path(o).some((g) => g.id === a.group)) return false
+      if (['kind', 'tag', 'layerName', 'key'].some((k) => a[k] != null && a[k] !== o[k])) return false
       for (const k of ['locked', 'hidden']) if (a[k] != null && !!o[k] !== a[k]) return false
       if (a.color != null && color(a.color).toLowerCase() !== o.color?.toLowerCase()) return false
       if (a.match) {
-        const phrase = [o.layerName, o.text, o.iconName, libraryIndex.get(o.key)?.name, o.chart?.title]
+        const phrase = [
+          ...LayerTree.path(o).map((g) => g.name),
+          o.layerName,
+          o.text,
+          o.iconName,
+          libraryIndex.get(o.key)?.name,
+          o.chart?.title,
+        ]
           .join(' ')
           .toLowerCase()
         if (!phrase.includes(title(a.match).toLowerCase())) return false
@@ -1199,6 +1210,8 @@ function createAuthoring(engine, library) {
       }
       const items = op === 'select' && (!ids || !ids.length) ? d.things : resolve(ids ?? selected)
       if (op === 'select') return select(d, items, a)
+      if (op === 'layers') return LayerTree.edit(d, items, a)
+      if (op === 'ungroup' && a.id != null) return LayerTree.dissolve(d, items, a)
       if (op === 'panels') {
         if (a.fit) check(!items.some((o) => o.locked), 'Unlock the selected objects first.')
         return panels(d, items, a)
@@ -1264,7 +1277,7 @@ function createAuthoring(engine, library) {
       }
       if (op === 'lock' || op === 'hide') {
         if (a.value != null) check(typeof a.value === 'boolean', 'Choose true or false.')
-        for (const o of items) o[op === 'lock' ? 'locked' : 'hidden'] = a.value ?? true
+        for (const o of items) LayerTree.flag(o, op === 'lock' ? 'locked' : 'hidden', a.value ?? true)
       } else if (op === 'move') {
         const bounds = geometry.box(items)
         const x = a.x != null ? n(a.x) - bounds.x : n(a.dx ?? 0),
@@ -1320,21 +1333,9 @@ function createAuthoring(engine, library) {
           })
         } else geometry.arrange(items, axis, a.gap == null ? 'space' : 'gap', page, n(a.gap ?? 0))
       } else if (op === 'arrangeGrid') grid(items, a)
-      else if (op === 'group') {
-        check(items.length >= 2, 'Select two or more layers.')
-        const id = a.id ?? uuid()
-        check(validId(id), 'Choose a valid group ID.')
-        for (const o of items) {
-          o.group = id
-          if (a.name) o.layerName = title(a.name)
-        }
-      } else if (op === 'ungroup') {
-        const groups = new Set(items.map((o) => o.group).filter(Boolean))
-        const affected = d.things.filter((o) => groups.has(o.group))
-        check(!affected.some((o) => o.locked), 'Unlock the group first.')
-        for (const o of affected) delete o.group
-        return affected
-      } else if (op === 'order') reorder(d, items, a.to, a.key ? key(a.key) : null)
+      else if (op === 'group') return LayerTree.make(d, items, a)
+      else if (op === 'ungroup') return LayerTree.dissolve(d, items, a)
+      else if (op === 'order') reorder(d, items, a.to, a.key ? key(a.key) : null)
       else if (op === 'duplicate') {
         const copies = duplicate(d, items, a)
         return a.keepSelection ? items.concat(copies) : copies
@@ -1470,7 +1471,7 @@ function createAuthoring(engine, library) {
       h: o.h,
       rot: o.rot || 0,
       opacity: o.opacity ?? 1,
-      ...(o.group ? { group: o.group } : {}),
+      ...(o.group ? { group: o.group, folders: LayerTree.path(o) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
       ...(o.symbol ? { symbol: o.symbol } : {}),
       ...(o.inks ? { inks: o.inks } : {}),
@@ -1531,6 +1532,7 @@ function createAuthoring(engine, library) {
     LayerDocuments,
     Drafting,
     Constraints,
+    LayerTree,
     Routes,
   }
   return studio

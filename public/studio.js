@@ -153,6 +153,7 @@ function snapshot() {
 }
 function finish() {
   if(linkSnapshot && linkSnapshot===past.at(-1)){
+    LayerPanel.attach(linkSnapshot)
     FigureLinks.sync(linkSnapshot,doc)
     if(Artboards.active(linkSnapshot)===Artboards.active(doc)&&doc.w===linkSnapshot.w&&doc.h===linkSnapshot.h)
       Constraints.sync(linkSnapshot,doc)
@@ -186,6 +187,7 @@ function rename() {
   el.style.width = Math.max(100, doc.name.length * 8.6 + 25) + 'px'
 }
 function canvas() {
+  LayerPanel.refresh()
   if(drag?.moved&&['move','resize','turn'].includes(drag.mode)&&linkSnapshot)
     Constraints.sync(linkSnapshot,doc,{preview:new Set(sel)})
   geo.connect(doc.things)
@@ -202,7 +204,8 @@ function canvas() {
     height: H + 'px',
   })
   DrawingAids.frame()
-  $('#paper').innerHTML = svgDoc(doc, true)
+  const displayed=LayerPanel.contents(doc.things)
+  $('#paper').innerHTML = svgDoc(displayed===doc.things?doc:{...doc,things:displayed}, true)
   if (typeSession) positionEditor()
   $('#percent').textContent = Math.round(100 * scale) + '%'
   $('#stage').style.cursor = mode === 'hand' ? 'grab' : mode === 'select' ? 'default' : 'crosshair'
@@ -837,6 +840,10 @@ stage.onpointerdown = (e) => {
       d.mode = 'move'
       d.copy = e.altKey
       const clicked = doc.things.find((o) => o.id === k)
+      if(!d.toggle&&lastClick?.id===k&&Date.now()-lastClick.time<370&&clicked?.group&&LayerPanel.enter(clicked)){
+        lastClick=null
+        return
+      }
       if (
         lastClick?.id === k &&
         Date.now() - lastClick.time < 370 &&
@@ -874,7 +881,7 @@ stage.onpointerdown = (e) => {
   if (d.orig.length) d.box = geo.box(d.orig)
   if (['move','resize','rect','ellipse','line','arrow','leader','text'].includes(d.mode)) {
     const transforming=d.mode==='move'||d.mode==='resize'
-    d.targets=Drafting.targets(doc,geo,transforming?(d.dragIds||sel):[])
+    d.targets=Drafting.targets({...doc,things:LayerPanel.contents(doc.things)},geo,transforming?(d.dragIds||sel):[])
     if(!transforming&&!e.ctrlKey&&!e.metaKey){
       const start=Drafting.magnet(doc,[x,y],d.targets,scale,smart)
       d.x=start[0]
@@ -909,7 +916,7 @@ stage.onpointermove = (e) => {
   if (d.mode === 'marquee') {
     d.moved = true
     d.end = [x, y]
-    sel = geo.marquee(doc.things, [d.x, d.y], d.end, d.add || d.subtract ? d.prior : [], d.subtract)
+    sel = geo.marquee(LayerPanel.contents(doc.things), [d.x, d.y], d.end, d.add || d.subtract ? d.prior : [], d.subtract)
     canvas()
     return
   }
@@ -1453,10 +1460,10 @@ document.addEventListener('keydown', (e) => {
     let fn = {
       r: acts.rulers,
       x: acts.cut,
-      g: toggleGroup,
+      g: e.shiftKey?acts.ungroup:toggleGroup,
       '[': e.shiftKey ? acts.back : acts.lower,
       ']': e.shiftKey ? acts.front : acts.raise,
-      a: () => setSelection(doc.things.filter((o) => !o.locked && !o.hidden).map((o) => o.id)),
+      a: acts.all,
       c: e.altKey ? acts.copyStyle : acts.copy,
       v: e.altKey ? acts.pasteStyle : acts.paste,
       s: acts.project,
@@ -1481,6 +1488,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (k === 'escape') {
     popup.hidden = true
+    if(mode==='select'&&LayerPanel.exit())return
     tool('select')
   }
   if (k === 'delete' || k === 'backspace') acts.delete()

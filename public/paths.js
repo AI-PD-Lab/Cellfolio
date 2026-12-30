@@ -1163,7 +1163,7 @@ const PathStudio = (() => {
       for (const [i, v] of result.entries()) {
         v.id = keep || i ? id() : os[0].id
         if (keep || i || os.length > 1) delete v.symbol
-        if (keep) delete v.group
+        if (keep) LayerTree.put(v,[])
       }
       const addAt = k + (keep && a.action !== 'blend' ? 1 : 0)
       doc.things.splice(addAt, 0, ...result)

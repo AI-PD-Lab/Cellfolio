@@ -126,7 +126,7 @@ const LayerDocuments = (() => {
       } else {
         complex = complex || batch.some((o) => o.blend)
         layers.push({
-          name: title(o) + ' · ' + batch.length + ' objects',
+          name: (o.folders?.[0]?.name || title(o)) + ' · ' + batch.length + ' objects',
           objects: batch,
           transparent: true,
         })

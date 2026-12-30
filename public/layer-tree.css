@@ -1,0 +1,212 @@
+#panel .ltTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-top: 2px;
+}
+#panel .ltTools button {
+  min-width: 0;
+  width: auto;
+  flex: 1;
+  justify-content: center;
+  padding: 5px;
+  min-height: 28px;
+  color: #666684;
+  border: 1px solid #e3e3ed;
+  border-radius: 6px;
+}
+#panel .ltTools button svg {
+  width: 16px;
+  height: 16px;
+}
+#panel .layerTools:has(.ltTools) {
+  padding-bottom: 8px;
+  margin-bottom: 6px;
+  gap: 5px;
+}
+.ltTree {
+  user-select: none;
+  isolation: isolate;
+  padding-bottom: 24px;
+}
+#panel .ltTree .ltRow {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0;
+  position: relative;
+  min-width: 0;
+  height: 36px;
+  border-radius: 7px;
+  padding-left: calc(10px * var(--level, 0));
+  box-shadow: inset 3px 0 var(--ltTag, transparent);
+  margin: 2px 0;
+}
+.ltRow[draggable='true'] {
+  cursor: grab;
+}
+#panel .ltTree .ltRow:hover:not(.selected) {
+  background: #f6f7fa;
+}
+#panel .ltTree .ltRow button {
+  background: transparent;
+  min-height: 0;
+  font-size: 12px;
+  padding: 4px;
+  gap: 5px;
+  min-width: 0;
+  color: inherit;
+  height: 30px;
+}
+#panel .ltTree .ltRow button:hover:not(:disabled) {
+  background: #e8e8f384;
+}
+#panel .ltTree .ltRow button[data-branch] {
+  flex: 0 0 24px;
+  color: #6b7289;
+}
+#panel .ltTree .ltRow:not(.ltFolder) .layerName {
+  padding-left: 10px;
+}
+#panel .ltTree .ltRow button.layerName {
+  cursor: inherit;
+}
+#panel .ltTree .ltRow .layerName > .clip {
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: 1;
+  text-align: left;
+}
+#panel .ltTree .ltRow .layerName small {
+  color: #78738f;
+  font-size: 10px;
+}
+#panel .ltRow svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+#panel .ltRow img {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+}
+#panel .ltRow small svg {
+  width: 12px;
+  height: 12px;
+}
+#panel .ltRow.ltPartial {
+  background: #f7f5ff;
+  color: #5e4d96;
+}
+#panel .ltRow.ltFolder .layerName {
+  font-weight: 620;
+}
+#panel .ltRow.ltFolder .layerName > svg {
+  color: #6951c3;
+  fill: #eeeeff;
+}
+#panel .ltRow[aria-expanded='false'] [data-branch='fold'] svg {
+  transform: rotate(-90deg);
+}
+#panel .ltTree .ltRow [data-branch='fold'] {
+  flex-basis: 20px;
+}
+#panel .ltTree .ltRow [data-branch='more'] {
+  opacity: 0.64;
+}
+#panel .ltTree .ltRow [data-branch='more']:hover,
+#panel .ltTree .ltRow:focus-within [data-branch='more'] {
+  opacity: 1;
+}
+#panel .ltRow[data-drop='inside'],
+.ltRootDrop[data-drop] {
+  outline: 1.75px solid #7453de;
+  background: #f0edff;
+}
+.ltRow[data-drop='above']:before,
+.ltRow[data-drop='below']:after {
+  position: absolute;
+  content: '';
+  height: 2px;
+  left: 4px;
+  right: 4px;
+  bottom: -1px;
+  background: #704bdd;
+  border-radius: 3px;
+}
+.ltRow[data-drop='above']:before {
+  bottom: auto;
+  top: -1px;
+}
+.ltRootDrop {
+  display: none;
+  font-size: 12px;
+  text-align: center;
+  padding: 9px;
+  color: #605697;
+  border: 1px dashed #bbb4d9;
+  border-radius: 6px;
+  margin: 6px 3px;
+}
+.ltMoving .ltRootDrop {
+  display: block;
+}
+#layerTrail {
+  position: absolute;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 3px 5px;
+  gap: 5px;
+  max-width: 90%;
+  font-size: 12px;
+  color: #554696;
+}
+#layerTrail .clip {
+  max-width: 210px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#layerTrail button {
+  color: #5640ac;
+  font-size: 12px;
+  min-height: 30px;
+  gap: 5px;
+}
+#layerTrail svg {
+  width: 16px;
+  height: 16px;
+}
+#popup .ltTags {
+  display: flex;
+  justify-content: space-between;
+  margin: 5px 2px 0;
+  gap: 3px;
+  border-top: 1px solid #e7e9f2;
+  padding: 5px 0;
+}
+#popup .ltTags button {
+  flex: 1;
+  min-width: 22px;
+  min-height: 24px;
+  justify-content: center;
+  padding: 0;
+}
+#popup .ltTags span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  font-size: 11px;
+  line-height: 11px;
+  border: 1px solid #c8cbd7;
+}
+@media (max-height: 680px) {
+  #panel .layerTools:has(.ltTools) {
+    position: relative;
+  }
+}

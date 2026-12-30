@@ -156,12 +156,32 @@ async function layeredSVG(figure, transparent = true) {
   root.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns:xlink', linkNS)
   const parts = figure.things.filter((o) => !o.hidden)
   let serial = 0
+  // Keep the drawing order if old projects interleave unrelated groups.
+  // Noncontiguous runs share a key so they can be reunited on import.
+  const stack = []
+  let folder = 0
+  root.setAttribute('data-cf-tree', '1')
   for (const [i, g] of [...root.children].filter((n) => n.localName === 'g').entries()) {
     const o = parts[i],
       title = layerTitle(o).slice(0, 80)
     g.id = 'CF-' + (i + 1) + '-' + title.replace(/[^\w.-]+/g, '-')
     g.setAttribute('data-name', title)
-    if (o.group) g.setAttribute('data-group', o.group)
+    const nodes = LayerTree.path(o)
+    let common = 0
+    while (common < nodes.length && stack[common]?.key === nodes[common].id) common++
+    stack.length = common
+    for (const n of nodes.slice(common)) {
+      const wrap = root.ownerDocument.createElementNS(svgNS, 'g')
+      const title = n.name || 'Group'
+      wrap.id = 'CF-Group-' + ++folder + '-' + title.replace(/[^\w.-]+/g, '-')
+      wrap.setAttribute('data-name', title)
+      wrap.setAttribute('data-cf-folder', n.id)
+      if (n.tag) wrap.setAttribute('data-cf-tag', String(n.tag))
+      if (stack.length) stack.at(-1).wrap.append(wrap)
+      else root.insertBefore(wrap, g)
+      stack.push({ key: n.id, wrap })
+    }
+    if (stack.length) stack.at(-1).wrap.append(g)
   }
   // Affinity can edit real curves when icons are expanded from the library's
   // SVG images. Namespace each clone's paint servers, masks and local references.
@@ -229,7 +249,7 @@ function cleanSVG(raw) {
     ),
   )
   const attrs = new Set(
-    'x y x1 y1 x2 y2 dx dy width height viewBox preserveAspectRatio r rx ry cx cy fx fy points d transform gradientTransform gradientUnits offset clipPathUnits id data-name data-group'.split(
+    'x y x1 y1 x2 y2 dx dy width height viewBox preserveAspectRatio r rx ry cx cy fx fy points d transform gradientTransform gradientUnits offset clipPathUnits id data-name data-group data-cf-tree data-cf-folder data-cf-tag'.split(
       ' ',
     ),
   )
@@ -344,7 +364,7 @@ async function importLayeredSVG(raw, name) {
     'clipPath',
   ])
   const added = (o, g, title) => {
-    if (g) o.group = g
+    if (g.length) LayerTree.put(o, g)
     if (title) o.layerName = title.slice(0, 100)
     things.push(o)
     if (things.length > 1500) throw Error('This SVG exceeds 1,500 layers. Export one panel at a time.')
@@ -392,7 +412,7 @@ async function importLayeredSVG(raw, name) {
       added(item('image', x, y, width, height, { src: canvas.toDataURL() }), g, title)
       notes.add('Complex effects, symbols or masks were rendered as image layers.')
     }
-    async function walk(el, alpha = 1, g = '', title = '') {
+    async function walk(el, alpha = 1, g = [], title = '') {
       const tag = el.localName
       if (ignored.has(tag)) return
       const cs = getComputedStyle(el)
@@ -400,10 +420,27 @@ async function importLayeredSVG(raw, name) {
       alpha *= Number(cs.opacity)
       if (!alpha) return
       title = el.getAttribute('data-name') || el.id || title
-      const key = el.getAttribute('data-group')
-      if (key) {
-        if (!groups.has(key)) groups.set(key, id())
-        g = groups.get(key)
+      const key = el.getAttribute('data-cf-folder'),
+        legacy = el.getAttribute('data-group')
+      const marked = el.getAttribute('data-name') || el.id
+      const external =
+        !root.hasAttribute('data-cf-tree') &&
+        tag === 'g' &&
+        el !== root &&
+        (marked || (el.children.length > 1 && el.children.length < 150))
+      if ((key || legacy || external) && g.length < 24) {
+        const parent = g.at(-1)?.id || 'root'
+        const ref = parent + '/' + (key || legacy || id())
+        if (!groups.has(ref)) {
+          const tag = Number(el.getAttribute('data-cf-tag'))
+          const name = marked?.trim().slice(0, 100)
+          groups.set(ref, {
+            id: id(),
+            ...(name && !legacy ? { name } : {}),
+            ...(Number.isInteger(tag) && tag > 0 && tag <= 7 ? { tag } : {}),
+          })
+        }
+        g = [...g, groups.get(ref)]
       }
       if (
         el.hasAttribute('clip-path') ||
@@ -414,15 +451,6 @@ async function importLayeredSVG(raw, name) {
       )
         return fallback(el, title, g)
       if (tag === 'g' || tag === 'svg') {
-        if (
-          !g &&
-          el.children.length > 1 &&
-          el.children.length < 150 &&
-          el !== root &&
-          el.parentElement === root &&
-          root.children.length > 1
-        )
-          g = id()
         for (const child of el.children) await walk(child, alpha, g, title)
         return
       }
@@ -589,7 +617,7 @@ function previewArtwork({ project, notes }) {
           doc.w / 2,
           doc.h / 2,
         ])
-        for (const o of things) o.group = group
+        LayerTree.wrap(things, { id: group, name: project.name || 'Placed figure' })
         inserted(...things)
         if (project.importCredit) {
           doc.importCredit = [doc.importCredit, project.importCredit]

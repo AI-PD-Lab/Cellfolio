@@ -39,6 +39,7 @@ export const extensions = [
   'public/typeset.js',
   'public/biobrush.js',
   'public/layer-project.js',
+  'public/layer-tree.js',
   'public/constraints.js',
   'public/drafting.js',
   'public/authoring.js',

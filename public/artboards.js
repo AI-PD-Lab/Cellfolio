@@ -127,7 +127,10 @@ const Artboards = (() => {
       doc.board = board
       doc.artboards = pages
     } else ok(!raw.board, 'The list of artboards is missing.')
-    for (const p of records(doc)) if (p.things.some((o) => o.pins)) Constraints.batches(p)
+    for (const p of records(doc)) {
+      if (p.things.some((o) => o.folders)) LayerTree.index(p.things)
+      if (p.things.some((o) => o.pins)) Constraints.batches(p)
+    }
     if (typeof Routes !== 'undefined') {
       const geo = createGeometry()
       for (const page of records(doc)) if (page.things.some((o) => o.route)) geo.connect(page.things)
@@ -177,16 +180,12 @@ const Artboards = (() => {
     for (let i = 2; names.has(label.toLowerCase()); i++) label = v.slice(0, 93) + ' ' + i
     return label
   }
-  function copy(objects) {
+  function copy(objects, siblings) {
     const out = structuredClone(objects)
     const ids = new Map(out.map((o) => [o.id, id()]))
-    const groups = new Map()
+    LayerTree.remap(out, siblings)
     for (const o of out) {
       o.id = ids.get(o.id)
-      if (o.group) {
-        if (!groups.has(o.group)) groups.set(o.group, id())
-        o.group = groups.get(o.group)
-      }
       if (o.route) {
         for (const k of ['from', 'to'])
           if (o[k]) {

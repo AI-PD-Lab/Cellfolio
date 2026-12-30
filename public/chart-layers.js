@@ -234,6 +234,9 @@ const ChartLayers = (() => {
           ' layers. Try compact layers, fewer points or a new artboard.',
       )
       const layers = convert(source, marks, grouped ? id() : source.group)
+      if (source.group)
+        for (const o of layers)
+          LayerTree.put(o, [...LayerTree.path(source), ...(grouped ? [{ id: o.group }] : [])])
       check(layers.length, 'The graph has no visible parts.')
       const i = d.things.indexOf(source)
       if (keepSource) {

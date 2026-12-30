@@ -1487,6 +1487,7 @@ const BioBrush = (() => {
         join: 'round',
         cap: 'round',
       }
+      if (o.group) LayerTree.put(shape, [...LayerTree.path(o), { id: shape.group }])
       if (p.fill === 'none') shape.noFill = true
       if (p.stroke !== 'none') {
         shape.stroke = p.stroke

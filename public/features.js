@@ -301,10 +301,11 @@ function openHash() {
   }
 }
 function friends(k) {
-  const source = doc.things.find((o) => o.id === k)
+  const source = doc.things.find((o)=>o.id===k)
+  const group = source && LayerPanel.groupFor(source)
   return doc.things
-    .filter((o) => !o.locked && !o.hidden && (o.id === k || (source?.group && o.group === source.group)))
-    .map((o) => o.id)
+    .filter(o=>LayerPanel.editable(o)&&(o.id===k||group&&LayerPanel.groupFor(o)===group))
+    .map(o=>o.id)
 }
 function selectItem(k, shift) {
   const next = friends(k)
@@ -317,75 +318,17 @@ function selectItem(k, shift) {
   )
 }
 function toggleGroup() {
-  if (sel.length < 2) return
-  const group = one().group
-  const same = group && current().every((o) => o.group === group)
-  const key = id()
-  change(() =>
-    current().forEach((o) => {
-      if (same) delete o.group
-      else o.group = key
-    }),
-  )
+  LayerPanel.group()
 }
 function duplicateItems(arr) {
-  return Artboards.copy(arr).map((o) => ({ ...o, x: o.x + 24, y: o.y + 24 }))
+  return Artboards.copy(arr,doc.things).map((o) => ({ ...o, x: o.x + 24, y: o.y + 24 }))
 }
 function layerUI(el) {
-  const filter = layerFilters(el)
-  const fragment = document.createDocumentFragment()
-  for (const o of doc.things.slice().reverse()) {
-    const row = document.createElement('div')
-    row.dataset.layerId = o.id
-    if (o.symbol) {
-      row.style.boxShadow = 'inset 3px 0 ' + (o.symbol.paused ? '#edb573' : '#7652de')
-      row.title = o.symbol.name + (o.symbol.paused ? ' · sync paused' : ' · linked symbol')
-    }
-    if (o.tag) row.style.borderLeft = '5px solid ' + tagColors[o.tag]
-    row.className = 'row layer' + (sel.includes(o.id) ? ' selected' : '')
-    row.innerHTML =
-      '<button class="layerName" ' +
-      (o.locked || o.hidden ? 'disabled' : '') +
-      '>' +
-      (o.key || o.src
-        ? '<img alt="" src="' + esc(partURI(o)) + '">'
-        : ico(o.kind === 'text' ? 'type' : 'shapes')) +
-      '<span class="clip">' +
-      esc(layerCaption(o)) +
-      '</span></button><button title="' +
-      (o.hidden ? 'Show' : 'Hide') +
-      '">' +
-      ico(o.hidden ? 'eye-off' : 'eye') +
-      '</button><button title="' +
-      (o.locked ? 'Unlock' : 'Lock') +
-      '">' +
-      ico(o.locked ? 'lock' : 'lock-open') +
-      '</button>'
-    const [pick, show, lock] = row.querySelectorAll('button')
-    pick.oncontextmenu = (e) => {
-      e.preventDefault()
-      if (e.ctrlKey) selectItem(o.id, true)
-    }
-    pick.ondblclick = () => renameLayer(o)
-    pick.onclick = (e) => selectItem(o.id, e.shiftKey || e.ctrlKey || e.altKey || e.metaKey)
-    function flip(field) {
-      const y = el.scrollTop
-      change(() => {
-        o[field] = !o[field]
-        sel = []
-      })
-      $('#list').scrollTop = y
-    }
-    show.onclick = () => flip('hidden')
-    lock.onclick = () => flip('locked')
-    fragment.append(row)
-  }
-  el.append(fragment)
-  filter()
+  LayerPanel.render(el)
 }
 function advancedOptions(o) {
   if (sel.length > 1) {
-    const same = o.group && current().every((x) => x.group === o.group)
+    const same = LayerPanel.exact()
     return btn('group', same ? 'ungroup' : 'group', '', same ? 'Ungroup' : 'Group') + sep
   }
   if (o.kind === 'strand') return ''
