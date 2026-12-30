@@ -139,8 +139,18 @@ module.exports = async function audit(win) {
     if(duplex.duplex.ends.join(',')!=='0,3,2,0'||!exportSvg(assembly).includes('Base pairs'))throw Error('DNA composition failed')
     openPanel('graphs')
     if(document.querySelectorAll('.graphGallery svg').length!==10)throw Error('Chart gallery failed')
+    const waitDrawing=async(fn)=>{
+      for(let i=0;i<100;i++){
+        if(fn())return
+        await new Promise(resolve=>setTimeout(resolve,80))
+      }
+      throw Error('Drawing editor failed '+(document.querySelector('#chError, #eqError, #pfError')?.textContent||''))
+    }
     acts.figureStudio()
-    if(!document.querySelector('#plotPreview svg'))throw Error('Figure composition failed')
+    await waitDrawing(()=>document.querySelector('#apPaper svg'))
+    if(!document.querySelector('#apStudio[open] [data-ap=presets]'))throw Error('Missing panel assembly')
+    document.querySelector('[data-ap=presets]').click()
+    await waitDrawing(()=>dialog.open&&document.querySelector('#plotPreview svg'))
     dialog.close()
     const brush=makeStrand([[50,50],[150,125],[250,50]],brushDefaults)
     const drawing=engine.validate({...doc,things:[brush]})
@@ -208,13 +218,6 @@ module.exports = async function audit(win) {
     acts.chemistry()
     document.querySelector('#chSmiles').value='CC(=O)O'
     document.querySelector('[data-ch="from-smiles"]').click()
-    const waitDrawing=async(fn)=>{
-      for(let i=0;i<100;i++){
-        if(fn())return
-        await new Promise(resolve=>setTimeout(resolve,80))
-      }
-      throw Error('Drawing editor failed '+(document.querySelector('#chError, #eqError, #pfError')?.textContent||''))
-    }
     await waitDrawing(()=>document.querySelector('#chStats strong')?.textContent==='C2H4O2')
     document.querySelector('[data-ch="apply"]').click()
     await waitDrawing(()=>!dialog.open&&one()?.chemical?.atoms?.length===4)

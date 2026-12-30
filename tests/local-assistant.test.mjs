@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import vm from 'node:vm'
+import { readFileSync } from 'node:fs'
+import { gunzipSync } from 'node:zlib'
+import { pyFixture } from './session-fixtures.mjs'
 import assistant from '../desktop/assistant.cjs'
 import connected from '../desktop/connected.cjs'
 import local from '../desktop/assistant/runtime.cjs'
 import audit from '../desktop/smoke.cjs'
 
 test('the packaged inspection script parses before any desktop checks run', async () => {
+  const fixture = readFileSync(new URL('../desktop/smoke.pze', import.meta.url))
+  assert.deepEqual(gunzipSync(fixture), pyFixture())
   let checked = false
   await audit({
     webContents: {

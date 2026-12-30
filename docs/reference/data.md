@@ -4,7 +4,7 @@
 
 Browse 292 data methods. Each row gives the ID used by `analysis_example` and `analyze_data`. Use `analysis_guide` when choosing a method. The input notes describe example layouts. Check the assumptions for your design before interpreting a result.
 
-Generated from the Cellfolio 3.2.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 

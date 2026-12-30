@@ -19,6 +19,7 @@ The **Bio icons** and **ML icons** tabs classify the same library by use. Their 
 ## Editor components
 
 - Vector geometry uses [Paper.js](../public/paper-license.txt) and [Clipper](../public/clipper-license.txt).
+- Equations use [MathJax, New Computer Modern glyphs and mhchemParser](../public/equation-notices.txt). The [worker build](../scripts/vendor-equations.mjs) bundles the selected modules for offline use.
 - Tracing uses [ImageTracerJS](../public/imagetracer.js).
 - Type and interface assets include [Inter](../public/inter-license.txt), [DejaVu](../public/DejaVu-licence.txt) and [Lucide](../public/lucide-license.txt).
 - The bundled [export and compression notices](../public/press-licenses.txt) cover components used in the offline editor. [vendor.mjs](../scripts/vendor.mjs) records the build inputs.
