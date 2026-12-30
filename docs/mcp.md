@@ -58,7 +58,7 @@ Use the [local stdio entry point](../scripts/stdio.mjs) from the repository. The
 codex mcp add cellfolio-local -- node "$PWD/scripts/stdio.mjs"
 ```
 
-Alternatively, configure a local stdio server in Claude or another MCP client with the absolute path to `node` as the executable and the absolute path to `scripts/stdio.mjs` as its argument. If you set `CELLFOLIO_DIR`, `PORT`, `CELLFOLIO_PYTHON`, `CELLFOLIO_LUMEN` or `CELLFOLIO_FIJI_HOME`, pass the same values to the editor and server. Restart the client after configuration.
+Alternatively, configure a local stdio server in Claude or another MCP client with the absolute path to `node` as the executable and the absolute path to `scripts/stdio.mjs` as its argument. If you set `CELLFOLIO_DIR`, `PORT`, `CELLFOLIO_PYTHON` or `CELLFOLIO_FIJI_HOME`, pass the same values to the editor and server. Restart the client after configuration.
 
 ## Verify the connection
 

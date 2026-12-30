@@ -26,7 +26,7 @@ The **Bio icons** and **ML icons** tabs classify the same library by use. Their 
 
 ## Optional science components
 
-The local science engine uses [Lumen](https://github.com/Jetzu/Lumen) 0.1.1. Its processing core is supplied by the builder or taken from an installed Lumen application. The packaged science edition includes the core and its notices. The Lumen user interface, assistant and personal plugins are separate.
+The local science engine uses [Lumen](https://github.com/Jetzu/Lumen) 0.1.1. A [pinned subset of the processing library](../science/lumen/UPSTREAM.md) is part of the Cellfolio source. The packaged science edition includes the core and its notices. The Lumen user interface, assistant and personal plugins are separate.
 
 > Required Notice: Copyright (c) 2026 Jetzu (https://github.com/Jetzu/Lumen)
 

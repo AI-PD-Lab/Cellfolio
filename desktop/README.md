@@ -22,13 +22,11 @@ The desktop editions also support in-app assistant connections and compatible lo
 
 Use a fresh virtual environment. The pinned dependencies and frozen worker were exercised with Python 3.14 on an Apple silicon Mac. Package availability can differ on other platforms. Use the architecture you intend to run. The process runs locally over standard input and output.
 
-If your Mac has `Lumen.app` in Applications, its Resources directory is the default core location. Alternatively, supply a [Lumen](https://github.com/Jetzu/Lumen) 0.1.1 source directory containing both `lumen/core/` and `LICENSE.md`. Point `CELLFOLIO_LUMEN` to the directory above the `lumen` package.
+The image processing library is included in [science/lumen/](../science/lumen/UPSTREAM.md). No separate Lumen installation or checkout is needed.
 
 ```sh
 python3.14 -m venv science/.venv
 science/.venv/bin/python -m pip install -r science/requirements.txt
-# For a Lumen source checkout instead of an installed Mac application
-# export CELLFOLIO_LUMEN="/absolute/path/to/Lumen"
 npm start
 ```
 
@@ -38,7 +36,6 @@ On Windows, the default virtual environment executable is `science\.venv\Scripts
 | --- | --- |
 | `CELLFOLIO_PYTHON` | Override the default Python executable in development. |
 | `CELLFOLIO_SCIENCE` | Use an existing frozen worker executable in development. Takes precedence over Python. |
-| `CELLFOLIO_LUMEN` | Lumen source or application Resources directory used by development and freezing. |
 | `CELLFOLIO_FIJI_HOME` | Optional root of an existing local Fiji installation. |
 | `CELLFOLIO_DIR`, `PORT` | Local Project directory and loopback port. Defaults are `.figures/` and `4173`. |
 | `CELLFOLIO_WITH_SCIENCE` | Desktop packaging. Set to `1` to require a frozen runtime on the matching host or `0` to omit it. |
@@ -77,7 +74,7 @@ To test the frozen worker, set `CELLFOLIO_SCIENCE` to the path of its executable
 
 The [packager](package.mjs) stages only the editor, runtime and desktop files. Build a single target with `node desktop/package.mjs darwin-arm64`. Other targets are `darwin-x64`, `linux-x64` and `win32-x64`. `npm run desktop:build` requests all four. Matching native dependencies and the science engine are copied only for the host platform and architecture. Build each science target on the corresponding machine. Apple silicon packaging uses the Swift compiler and macOS 26 SDK for the optional Foundation Models helper.
 
-For a science build on Apple silicon, after configuring Python and Lumen, run the following.
+For a science build on Apple silicon, after configuring Python, run the following.
 
 ```sh
 science/.venv/bin/python -I -B science/freeze.py

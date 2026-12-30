@@ -13,7 +13,6 @@ import json
 import os
 from pathlib import Path
 import re
-import sys
 import tempfile
 
 import numpy as np
@@ -76,10 +75,6 @@ def runtime():
     WORK = tempfile.TemporaryDirectory(prefix="cellfolio-lumen-")
     os.environ["LUMEN_HOME"] = WORK.name
     os.environ.pop("LUMEN_PLUGINS", None)
-    if not getattr(sys, "frozen", False):
-        location = Path(os.environ.get("CELLFOLIO_LUMEN", "/Applications/Lumen.app/Contents/Resources"))
-        if location.is_absolute() and (location / "lumen/core").is_dir():
-            sys.path.append(str(location))
     try:
         import lumen
         import lumen.core.ops  # noqa: F401
@@ -99,9 +94,9 @@ def runtime():
         from lumen.core.luts import LUT_NAMES
     except ImportError:
         raise ValueError(
-            "Image Lab requires the Lumen engine. Install the science edition or set CELLFOLIO_LUMEN to the parent of the lumen package."
+            "The built-in image library is incomplete. Check your Cellfolio installation."
         ) from None
-    require(not lumen.core.ops.PLUGIN_OPS, "Additional plugins cannot run in Image Lab.")
+    require(Path(lumen.__file__).resolve().parent == DIRECTORY / "lumen", "Use the built-in image library.")
     # Pillow's built-in bitmap alphabet misses µ, Greek letters and superscripts.
     # Route Lumen's scale and time labels to the bundled scientific font. This
     # affects only this private worker, never a user's running Lumen application.

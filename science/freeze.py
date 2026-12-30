@@ -12,14 +12,14 @@ import re
 
 HERE = Path(__file__).resolve().parent
 WORK = HERE.parent / ".science-build"
-LUMEN = Path(os.environ.get("CELLFOLIO_LUMEN", "/Applications/Lumen.app/Contents/Resources")).resolve()
+LUMEN = HERE / "lumen"
 STAGED = WORK / "sources"
 
 
 def notices(out):
     dst = out / "Notices"
     dst.mkdir(parents=True, exist_ok=True)
-    for name in ("LICENSE.md", "LEGAL.md"):
+    for name in ("LICENSE.md", "LEGAL.md", "UPSTREAM.md"):
         if (LUMEN / name).is_file():
             shutil.copyfile(LUMEN / name, dst / ("Lumen-" + name))
     names = []
@@ -68,10 +68,8 @@ def notices(out):
 def freeze():
     import PyInstaller.__main__
 
-    if not (LUMEN / "lumen/core/ops/__init__.py").is_file() or not (LUMEN / "LICENSE.md").is_file():
-        raise SystemExit(
-            "Set CELLFOLIO_LUMEN to the directory containing the lumen package and its LICENSE.md."
-        )
+    if not (LUMEN / "core/ops/__init__.py").is_file() or not (LUMEN / "LICENSE.md").is_file():
+        raise SystemExit("The embedded image library and its notices are required.")
     if STAGED.exists():
         shutil.rmtree(STAGED)
     STAGED.mkdir(parents=True)
@@ -79,17 +77,7 @@ def freeze():
     release.write_text(
         json.loads((HERE.parent / "package.json").read_text(encoding="utf-8"))["version"], encoding="ascii"
     )
-    app = STAGED / "lumen"
-    app.mkdir(parents=True)
-    shutil.copyfile(LUMEN / "lumen/__init__.py", app / "__init__.py")
-    # Core only. Do not copy any assistant, server, UI or user plugin directory.
-    shutil.copytree(
-        LUMEN / "lumen/core",
-        app / "core",
-        ignore=shutil.ignore_patterns("agent", "__pycache__", "*.pyc", ".DS_Store"),
-    )
-    sys.path.insert(0, str(STAGED))
-    os.environ["PYTHONPATH"] = str(STAGED)
+    os.environ["PYTHONPATH"] = str(HERE)
     os.environ["MPLBACKEND"] = "Agg"
     os.environ["MPLCONFIGDIR"] = str(WORK / "matplotlib")
     os.environ["LUMEN_HOME"] = str(WORK / "empty-lumen-home")
