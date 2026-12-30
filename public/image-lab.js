@@ -3255,12 +3255,17 @@ async function openImageLab({ target = null, files = null } = {}) {
         run: runtimeImage,
         selectionOnly: true,
         apply: async (region, mode, layer) => {
-          const place = ['hide', 'keep'].includes(mode)
+          const place = ['hide', 'keep', 'repair'].includes(mode)
           const ok = await adjust(
             (s) => {
               if (place) {
                 layer.name = mode === 'keep' ? 'Cutout' : 'Erase selection'
                 layer.retain = mode === 'keep'
+                if (mode === 'repair') {
+                  layer.kind = 'repair'
+                  layer.name = 'Inpainting'
+                  layer.params = { method: 'Texture' }
+                }
                 layer.mask.use = 'source'
                 for (const m of layer.masks || []) m.use = 'source'
                 ;(s.layers ||= []).push(layer)

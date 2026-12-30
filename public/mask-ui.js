@@ -193,7 +193,12 @@ function pixelMaskEditor({
               ? 'Keep under mask'
               : 'Erase under mask'
             : 'Layer mask',
-        list(l) +
+        (l.kind === 'repair'
+          ? help(
+              'Reveal paints over the damage. Hide protects original pixels. Switch to Edit to choose a patch method.',
+            )
+          : '') +
+          list(l) +
           (!only && l.kind === 'opacity' ? check('retain', 'Keep selected area', l.retain) : '') +
           both(check('mask.invert', 'Invert', m.invert), only ? '' : check('showMask', 'Show mask', show)) +
           selection.preview(show) +

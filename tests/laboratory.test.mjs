@@ -128,6 +128,15 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     recipe: { steps: [], layers: [fill.example] },
   })
   assert.equal(patterned.isError, undefined)
+  const repair = await api.execute('science_catalog', { area: 'layers', id: 'repair' })
+  const restored = await api.execute('process_image', {
+    sources: [{ sample: 'rgb' }],
+    recipe: { layers: [repair.example] },
+    export: 'psd',
+    returnPreview: false,
+  })
+  assert.ok(restored.notes.includes(repair.disclosure))
+  assert.equal(restored.exportLayers.length, 2)
   const brush = await api.execute('science_catalog', { area: 'layers', id: 'selection' })
   assert.ok(brush.methods.includes('Watershed'))
   const drawn = await talk('process_image', {

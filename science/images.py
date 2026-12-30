@@ -922,6 +922,13 @@ def image_job(body):
         output["notes"].append(
             "Display warps change spatial relationships. Measurements and scale bars still use the original coordinates."
         )
+    if any(
+        isinstance(v, dict) and v.get("kind") == "repair" and v.get("visible", True)
+        for v in recipe.get("layers", [])
+    ):
+        import photo_repair
+
+        output["notes"].append(photo_repair.guide()["disclosure"])
     for i, source in enumerate(sources):
         img, meta = decode(source, output["notes"])
         session.add_image(img, activate=i == 0)

@@ -49,6 +49,7 @@ function pixelSelectionEditor({
               ['saved', 'Saved region'],
               ['keep', 'Cutout layer'],
               ['hide', 'Erase layer'],
+              ['repair', 'Inpaint display'],
             ]),
             num('prompt.level', 'Threshold', level, 1, 255, 1),
           )

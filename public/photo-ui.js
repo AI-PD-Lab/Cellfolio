@@ -108,9 +108,13 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
         ? fx.get(l.effect)?.name
         : l?.kind === 'image'
           ? result.images[l.source || 0]?.name
-          : { paint: 'Retouch', fill: 'Color fill', opacity: 'Erase area', transform: 'Transform' }[
-              l?.kind
-            ]) ||
+          : {
+              paint: 'Retouch',
+              fill: 'Color fill',
+              opacity: l?.retain ? 'Cutout' : 'Erase area',
+              repair: 'Inpainting',
+              transform: 'Transform',
+            }[l?.kind]) ||
     'Layer'
   const symbols = {
     adjust: 'sliders-horizontal',
@@ -120,6 +124,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
     fill: 'paint-bucket',
     transform: 'scale',
     opacity: 'eraser',
+    repair: 'bandage',
   }
   const brush = {
     mode: 'paint',
@@ -207,6 +212,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
       ico('plus') +
       '</summary><div>' +
       cmds('add-fill', 'paint-bucket', 'Color or gradient') +
+      cmds('add-repair', 'bandage', 'Inpaint or patch') +
       cmds('add-transform', 'scale', 'Transform') +
       warp.addMenu() +
       cmds('add-opacity', 'eraser', 'Remove background') +
@@ -273,6 +279,8 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
     q('#pxState').textContent = message
   }
   function hint() {
+    if (tool === 'patch')
+      return 'Drag from the repair area to its sample point. Offset values are in pixels.'
     if (tool === 'prompts')
       return masks.current(selected())?.kind === 'lasso'
         ? 'Click to add points. Shift-click to insert. Drag points to adjust.'
@@ -497,6 +505,10 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
       l.params = {}
     }
     if (kind === 'fill') Object.assign(l, { color: '#7657DF', opacity: 1, gradient: 'solid' })
+    if (kind === 'repair') {
+      l.params = { method: 'Texture' }
+      l.mask = area(result.region) ? { kind: 'region', region: clone(result.region) } : { kind: 'empty' }
+    }
     if (kind === 'paint') l.strokes = []
     if (kind === 'image') {
       l.source = result.images.findIndex((v, i) => i !== result.image)
@@ -518,6 +530,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
     layers.splice(++at, 0, l)
     saveChange()
     select(at, ['opacity', 'selection'].includes(kind) ? 'mask' : 'edit')
+    if (kind === 'repair' && l.mask.kind === 'empty') chooseTool('reveal')
     refresh(0)
   }
   function move(src, dest) {
@@ -733,6 +746,44 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
     brushFields,
     curveGraphic,
   })
+  function repairPanel(l) {
+    const p = l.params || {},
+      method = p.method || 'Texture',
+      patch = ['Clone patch', 'Heal patch'].includes(method)
+    return group(
+      'Inpainting',
+      help('Display edits only. Keep original data and disclose any retouching.') +
+        choice('params.method', 'Method', method, controls(catalog.repair.methods)) +
+        row(
+          cmds('reveal', 'brush', 'Paint area', 'Paint the repair mask', 'border') +
+            cmds('mask', 'scan', 'Mask', 'Adjust the repair area', 'border'),
+        ) +
+        (method === 'Texture'
+          ? slider('params.search', 'Search radius (px)', p.search ?? 160, 8, 1024) +
+            slider('params.variant', 'Alternative patch', p.variant ?? 0, 0, 12) +
+            help('If no clear patch fits, the repair uses Smooth.')
+          : '') +
+        (patch
+          ? cmds(
+              'patchTool',
+              'move',
+              'Set sample on image',
+              'Drag from the target onto the source patch',
+              'border px-axes-btn ' + (tool === 'patch' ? 'is-on' : ''),
+            ) +
+            both(
+              num('params.dx', 'Offset X (px)', p.dx ?? 40, -w, w, 1),
+              num('params.dy', 'Offset Y (px)', p.dy ?? 0, -h, h, 1),
+            )
+          : '') +
+        (['Texture', 'Heal patch'].includes(method)
+          ? slider('params.match', 'Match color (%)', p.match ?? 100)
+          : '') +
+        slider('params.guard', 'Exclude border (px)', p.guard ?? 1, 0, 32) +
+        slider('params.threshold', 'Mask threshold', p.threshold ?? 64, 1, 255) +
+        check('params.preserveAlpha', 'Preserve transparency', p.preserveAlpha ?? true),
+    )
+  }
   function adjustmentUI(l) {
     const effect = fx.get(l.effect)
     return group(
@@ -851,6 +902,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
         ) +
         ['levels', 'curves', 'hsl', 'sharp'].map((e) => cmds('fx:' + e, 'plus', fx.get(e).name)).join('') +
         cmds('add-opacity', 'eraser', 'Remove background') +
+        cmds('add-repair', 'bandage', 'Inpaint or patch') +
         warp.addMenu() +
         '</div>'
     } else if (tab === 'mask') panel.innerHTML = masks.panel(l, showMask)
@@ -869,18 +921,25 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
         ) +
         (l.kind === 'warp'
           ? ''
-          : l.kind === 'adjust'
-            ? adjustmentUI(l)
-            : l.kind === 'paint'
-              ? brushFields(false)
-              : l.kind === 'fill'
-                ? fills.fillPanel(l)
-                : l.kind === 'opacity'
-                  ? help('Use Mask to choose the areas to erase.') +
-                    cmds('mask', 'scan', 'Edit mask', 'Edit the erased area', 'border')
-                  : transformPanel(l))
+          : l.kind === 'repair'
+            ? repairPanel(l)
+            : l.kind === 'adjust'
+              ? adjustmentUI(l)
+              : l.kind === 'paint'
+                ? brushFields(false)
+                : l.kind === 'fill'
+                  ? fills.fillPanel(l)
+                  : l.kind === 'opacity'
+                    ? help('Use Mask to choose the areas to erase.') +
+                      cmds('mask', 'scan', 'Edit mask', 'Edit the erased area', 'border')
+                    : transformPanel(l))
     if (l?.kind === 'fill' && tab === 'edit') fills.bind(l)
     if (tool === 'prompts' && !selection.supported(masks.current(l))) {
+      tool = 'hand'
+      tools()
+      marks()
+    }
+    if (tool === 'patch' && !value('params.dx')) {
       tool = 'hand'
       tools()
       marks()
@@ -1063,6 +1122,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
       'mask.combine',
       'retain',
       'mask.method',
+      'params.method',
       'behind',
       'source',
       'part',
@@ -1173,6 +1233,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
     editing = null
     const [cmd, arg] = b.dataset.px.split(':')
     const l = selected()
+    if (cmd === 'patchTool') return chooseTool(tool === 'patch' ? 'hand' : 'patch')
     if (cmd === 'pickTool') {
       selection.tool(arg)
       chooseTool('prompts')
@@ -1278,6 +1339,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
     if (!l) return
     if (cmd.startsWith('mask') || cmd === 'clearMask') {
       const changed = masks.act(l, cmd, arg)
+      if (!l.mask && l.kind === 'repair') l.mask = { kind: 'empty' }
       if (selection.supported(masks.current(l))) {
         tool = 'prompts'
         tools()
@@ -1342,6 +1404,39 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
     const scale = 1 / ratio
     const l = selected()
     let html = ''
+    if (l && tool === 'patch' && (drag?.patch || pos)) {
+      const [x, y] = drag?.patch || pos,
+        u = x + Number(l.params?.dx ?? 40),
+        v = y + Number(l.params?.dy ?? 0)
+      html =
+        '<g fill="none" stroke="#fff" stroke-width="' +
+        2 * scale +
+        '"><path d="M' +
+        x +
+        ' ' +
+        y +
+        'L' +
+        u +
+        ' ' +
+        v +
+        '" stroke-dasharray="' +
+        scale * 5 +
+        ' ' +
+        scale * 4 +
+        '"/><circle cx="' +
+        x +
+        '" cy="' +
+        y +
+        '" r="' +
+        scale * 7 +
+        '" fill="#694ed7"/><circle cx="' +
+        u +
+        '" cy="' +
+        v +
+        '" r="' +
+        scale * 7 +
+        '" fill="#12af94"/></g>'
+    }
     if (l && tool === 'prompts') html = selection.marks(masks.current(l), scale, pos, drag)
     if (l && tool === 'axes') html = fills.handles(axesFor(l), scale)
     if (l && tool === 'warp') html = warp.marks(l, scale, pos)
@@ -1503,7 +1598,10 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
       drag = { pan: true, x: e.clientX, y: e.clientY, left: screen.scrollLeft, top: screen.scrollTop }
     } else if (tool === 'picker') return pipette(p)
     else if (!l) return
-    else if (tool === 'prompts') {
+    else if (tool === 'patch') {
+      if (!e.target.closest('#pxFrame')) return
+      drag = { patch: p, saved: clone(l) }
+    } else if (tool === 'prompts') {
       if (!e.target.closest('#pxFrame')) return
       try {
         drag = selection.start(masks.current(l), e, p)
@@ -1600,6 +1698,14 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
       warp.drag(selected(), e, drag, p)
       if (!timer) refresh(30)
     }
+    if (drag?.patch) {
+      const params = (selected().params ||= {})
+      for (const [j, key] of ['dx', 'dy'].entries()) {
+        params[key] = Math.round(p[j] - drag.patch[j])
+        value('params.' + key).value = params[key]
+      }
+      if (!timer) refresh(80)
+    }
     if (drag?.prompts) selection.drag(masks.current(selected()), drag, p)
     if (drag?.axis) {
       fills.dragAxis(selected(), drag, p, e.shiftKey)
@@ -1637,7 +1743,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply, selectionOnly: o
       panelUI()
       stackUI()
     }
-    if ((d.warp || d.axis) && l) {
+    if ((d.warp || d.axis || d.patch) && l) {
       if (e.type === 'pointercancel') layers[at] = d.saved
       else saveChange()
       refresh(0)

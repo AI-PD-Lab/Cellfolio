@@ -276,7 +276,7 @@ const orbit = {
 }
 const layerSchema = obj(
   {
-    kind: { enum: ['adjust', 'paint', 'image', 'fill', 'opacity', 'transform', 'warp'] },
+    kind: { enum: ['adjust', 'paint', 'image', 'fill', 'opacity', 'transform', 'warp', 'repair'] },
     name: { type: 'string', maxLength: 100 },
     visible: { type: 'boolean' },
     clip: { type: 'boolean', description: 'Protect existing transparency.' },
@@ -662,6 +662,7 @@ export async function scienceCall(service, name, args) {
       const cat = (await service.run('image_catalog')).layers
       if (args.id === 'mask') return cat.mask
       if (args.id === 'selection') return cat.mask.selection
+      if (args.id === 'repair') return cat.repair
       if (args.id === 'fill') return cat.fill
       if (args.id === 'warp') return cat.warp
       if (args.id) {
@@ -679,6 +680,12 @@ export async function scienceCall(service, name, args) {
       const { effects: adjustments, ...settings } = cat
       const effects = [
         ...adjustments,
+        {
+          id: 'repair',
+          name: 'Inpainting, retouching and seamless patches',
+          section: 'Retouch',
+          keywords: settings.repair.methods,
+        },
         {
           id: 'selection',
           name: 'Selection brush, graph cut and magnetic lasso',

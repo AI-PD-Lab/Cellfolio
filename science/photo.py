@@ -11,7 +11,7 @@ import math
 import re
 
 import numpy as np
-import photo_warp, photo_masks, photo_extra, photo_fill, photo_select
+import photo_warp, photo_masks, photo_extra, photo_fill, photo_select, photo_repair
 from photo_fill import fill_layer, gradient
 from core import finite, integer, require
 from PIL import Image, ImageDraw, ImageFilter
@@ -57,7 +57,7 @@ PAINT = [
     "smudge",
     "restore",
 ]
-KINDS = ["adjust", "image", "fill", "paint", "opacity", "transform", "warp"]
+KINDS = ["adjust", "image", "fill", "paint", "opacity", "transform", "warp", "repair"]
 BUDGET = 170_000_000
 MAX_PIXELS = 17_000_000
 MAX_LAYERS = 48
@@ -295,6 +295,7 @@ def catalog():
         kinds=KINDS,
         warp=photo_warp.catalog(),
         mask=photo_masks.guide(),
+        repair=photo_repair.guide(),
         fill=photo_fill.guide(),
         maxLayers=MAX_LAYERS,
         maxPixels=MAX_PIXELS,
@@ -1078,6 +1079,8 @@ def render(
             mask = photo_masks.composite(a, original, layer, img, session, roi, budget)
             if show_mask == i:
                 return photo_select.preview(a, mask, {} if mask_preview is None else mask_preview)
+            if kind == "repair" and np.isscalar(mask) and layer.get("mask") is not None:
+                continue
             previous = a
             raw = None
             disabled_mask = None
@@ -1148,6 +1151,8 @@ def render(
                     result = photo_warp.apply(a, layer, budget, preview=show_freeze == i)
                     if show_freeze == i:
                         return as_image(result)
+                elif kind == "repair":
+                    result = photo_repair.repair(a, mask, layer.get("params", {}))
                 elif kind == "transform":
                     result = array(transform(as_image(a), layer.get("transform", {}), (w, h)))
                 else:
