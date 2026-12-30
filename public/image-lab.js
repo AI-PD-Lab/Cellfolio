@@ -194,12 +194,13 @@ async function openImageLab({ target = null, files = null } = {}) {
       next.steps[editing] = clone(trial)
       return next
     }
-    const { steps, overlays, cutout, presentation, layers, ...before } = recipe
+    const { steps, overlays, cutout, presentation, layers, hideBase, ...before } = recipe
     const next = { steps: [...steps, { ...before, ...clone(trial) }] }
     if (trial.rois && trial.roi === null) delete next.steps.at(-1).regionIndex
     if (overlays != null) next.overlays = overlays
     if (presentation) next.presentation = presentation
     if (layers) next.layers = layers
+    if (hideBase) next.hideBase = true
     if (cutout && trial.op !== 'image.crop') next.cutout = cutout
     return next
   }
@@ -1903,8 +1904,11 @@ async function openImageLab({ target = null, files = null } = {}) {
       const offset = originals.length
       plan = clone(recipe)
       const reindex = (i) => (typeof i === 'number' && i >= offset ? i + incoming.length : i)
-      for (const layer of plan.layers || [])
+      for (const layer of plan.layers || []) {
         if (layer.kind === 'image') layer.source = reindex(layer.source)
+        for (const m of [layer.mask, ...(layer.masks || [])])
+          if (m?.kind === 'image') m.image = reindex(m.image)
+      }
       if ('image' in plan) plan.image = reindex(plan.image)
       for (const step of plan.steps) {
         if ('image' in step) step.image = reindex(step.image)
@@ -1960,6 +1964,36 @@ async function openImageLab({ target = null, files = null } = {}) {
       if (raw.length !== list.length)
         throw Error('Open the raw arrays by themselves, then add other sources.')
       return ImageSources.raw(ui, raw, (list) => replaceSources(list, { steps: [] }, append))
+    }
+    if (list.length === 1 && /\.(?:ora|psd)$/i.test(list[0].name)) {
+      const data = await request('layer_document', { file: list[0] }, ui.events.signal)
+      if (!ui.alive()) return
+      const choices = [
+        ...(!append && data.recipe ? [['layers', 'Edit all layers']] : []),
+        ['merged', 'Merged image'],
+        ...data.layers.map((l, i) => [String(i), i + 1 + ' · ' + l.name]),
+      ]
+      return ui.overlay(
+        'Open ' + data.format.toUpperCase(),
+        help(data.width + ' × ' + data.height + ' px · ' + data.layers.length + ' layers') +
+          f('importLayer', 'Open as', choices[0][0], 'select', { choices }) +
+          help(
+            'Editing all layers keeps the stored composite as the measurement source. Choose one layer to measure its own pixels. Values are 8-bit RGB.',
+          ) +
+          (data.notes || []).map((t) => help(t)).join('') +
+          (!append && (changed || trial)
+            ? help(
+                'This will replace the open image recipe. The figure stays unchanged until you place the image.',
+              )
+            : ''),
+        'Open',
+        async (layer) => {
+          const mode = layer.querySelector('select').value
+          const next = ['layers', 'merged'].includes(mode) ? list : [{ ...list[0], part: Number(mode) }]
+          await open(next, mode === 'layers' ? data.recipe : { steps: [] }, append)
+        },
+        'folder-open',
+      )
     }
     if (!append && (changed || trial) && (recipe.steps.length || recipe.layers?.length))
       return ui.overlay(
@@ -2499,7 +2533,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       name: name(),
       initial,
       apply: async (plan, append) => {
-        const { steps, layers, overlays, cutout, presentation, ...state } = recipe
+        const { steps, layers, hideBase, overlays, cutout, presentation, ...state } = recipe
         const next = { ...clone(plan) }
         if (append) {
           const first = next.steps[0] || next
@@ -2514,7 +2548,7 @@ async function openImageLab({ target = null, files = null } = {}) {
           next.steps = [...steps, ...next.steps]
         }
         // Display-only edits travel independently of processing steps.
-        for (const [k, v] of Object.entries({ layers, overlays, presentation, cutout }))
+        for (const [k, v] of Object.entries({ layers, hideBase, overlays, presentation, cutout }))
           if (v != null) next[k] = v
         const checked = ScienceData.imageLab({ recipe: next, sources })
         const ok = await process(checked.recipe, { reveal: 'image' })
@@ -2647,6 +2681,9 @@ async function openImageLab({ target = null, files = null } = {}) {
       f('exportFormat', 'File type', result.regionCount ? 'rois' : 'roi', 'select', { choices }) +
         help(
           'An ROI file saves the current selection. ZIP and JSON export all saved regions, including masks with holes and separate pieces.',
+        ) +
+        help(
+          'PSD and OpenRaster save visible layers from the current plane. PSD supports pixel masks. OpenRaster applies them to transparency. Effects become pixels. Layers can reveal covered content. For a flattened copy choose PNG.',
         ),
       'Export',
       (layer) => saveFile(layer.querySelector('select').value),
@@ -2678,7 +2715,15 @@ async function openImageLab({ target = null, files = null } = {}) {
               ? ' regions'
               : ''),
       )
-    message('Export prepared.')
+    message(
+      ['psd', 'ora'].includes(format)
+        ? data.exportLayers.length +
+            ' layers exported.' +
+            (data.notes.some((v) => v.includes('Earlier stages'))
+              ? ' Earlier stages are hidden for transparency.'
+              : '')
+        : 'Export prepared.',
+    )
   }
   function downloads() {
     if (trial) throw Error('Apply or cancel the current tool before exporting.')
@@ -2701,6 +2746,8 @@ async function openImageLab({ target = null, files = null } = {}) {
                 ['ply', '3D surface · PLY'],
               ]
             : []),
+          ['psd', 'PSD · editable layers for Affinity or Photoshop'],
+          ['ora', 'OpenRaster · editable layers'],
           ['tiff', 'OME-TIFF · complete image'],
           ['imagej', 'Fiji / ImageJ TIFF · stack and regions'],
           ['lut', 'Color map · ImageJ LUT for current channel'],
@@ -2717,6 +2764,9 @@ async function openImageLab({ target = null, files = null } = {}) {
       }) +
         help(
           'PNG includes your display settings and artwork overlays. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
+        ) +
+        help(
+          'PSD and OpenRaster save visible layers from the current plane. PSD supports pixel masks. OpenRaster applies them to transparency. Effects become pixels. Layers can reveal covered content. For a flattened copy choose PNG.',
         ),
       'Export',
       (layer) => saveFile(layer.querySelector('select').value),
@@ -3060,7 +3110,7 @@ async function openImageLab({ target = null, files = null } = {}) {
               { maxSide: 1400, includeRegions: false, thresholdPreview: false },
             ),
           read: (marks) => {
-            const { steps, layers, overlays, presentation, cutout, ...current } = base
+            const { steps, layers, hideBase, overlays, presentation, cutout, ...current } = base
             return runtimeImage(
               { steps: [...steps, { ...current, op: 'measure.mark', params: { marks, overlay: false } }] },
               { includeRegions: false, includeMarks: true, returnPreview: false },
@@ -3083,7 +3133,8 @@ async function openImageLab({ target = null, files = null } = {}) {
           regions,
           shown: base.regions || [],
           run: (data, view) => {
-            const { steps, layers, presentation, overlays, cutout, regionIndex, ...settings } = input
+            const { steps, layers, hideBase, presentation, overlays, cutout, regionIndex, ...settings } =
+              input
             const current = { ...settings, position: data.position, rois: data.rois }
             const next = { steps: [...steps], overlays: true }
             if (view === 'image') Object.assign(next, current)
@@ -3199,10 +3250,12 @@ async function openImageLab({ target = null, files = null } = {}) {
         recipe,
         result: baseResult,
         run: runtimeImage,
-        apply: async (layers) => {
+        apply: async (layers, hideBase) => {
           const ok = await adjust((s) => {
             if (layers.length) s.layers = layers
             else delete s.layers
+            if (hideBase) s.hideBase = true
+            else delete s.hideBase
           }, 'display')
           if (!ok) throw Error(lastMessage || 'Could not apply the layer edits.')
           return ok

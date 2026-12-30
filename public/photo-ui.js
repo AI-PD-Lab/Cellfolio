@@ -122,7 +122,8 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     strength: 0.5,
     hardness: 0.8,
   }
-  let layers = clone(recipe.layers || []),
+  let hideBase = !!recipe.hideBase,
+    layers = clone(recipe.layers || []),
     at = layers.length - 1,
     tab = 'edit',
     tool = 'hand',
@@ -217,7 +218,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     'Apply layers',
     async (layer) => {
       if (!valid || processing || pending || drag) return false
-      return await apply(clone(layers))
+      return await apply(clone(layers), hideBase)
     },
     'check',
   )
@@ -308,7 +309,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     status()
     try {
       const answer = await run(
-        { ...recipe, layers: clone(picking ? layers.slice(0, at) : layers) },
+        { ...recipe, hideBase, layers: clone(picking ? layers.slice(0, at) : layers) },
         {
           maxSide: 2200,
           thresholdPreview: false,
@@ -324,7 +325,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       if (!open() || current !== rev) return
       preview = answer.preview
       q('#pxImage').src = preview
-      if (!layers.length) {
+      if (!layers.length && !hideBase && !picking) {
         before = preview
         q('#pxBefore').src = before
       }
@@ -353,7 +354,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       render()
     }, delay)
   }
-  const save = () => JSON.stringify([layers, at])
+  const save = () => JSON.stringify([layers, at, hideBase])
   let last = save(),
     editing = null
   function saveChange(skip) {
@@ -372,7 +373,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       to = redo ? history : future
     if (drag || !from.length) return
     to.push(save())
-    ;[layers, at] = JSON.parse(from.pop())
+    ;[layers, at, hideBase] = JSON.parse(from.pop())
     last = save()
     editing = null
     select(at)
@@ -538,7 +539,12 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
         .reverse()
         .join('') +
       '<div class="px-base">' +
-      ico('lock-keyhole') +
+      cmds(
+        'baseVisible',
+        hideBase ? 'eye-off' : 'eye',
+        '',
+        hideBase ? 'Show source behind layers' : 'Hide source behind layers',
+      ) +
       '<span>Source · ' +
       esc(info.name) +
       '</span></div>'
@@ -554,8 +560,9 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     command('down').disabled = at < 1
     icons()
   }
-  function fitImage(source, type) {
-    const s = result.images[source]?.shape || info.shape
+  function fitImage(source, type, part) {
+    const item = result.sources?.[source]?.parts?.[part]
+    const s = item ? { x: item.width, y: item.height } : result.images[source]?.shape || info.shape
     const z =
       type === 'cover' ? Math.max(w / s.x, h / s.y) : type === 'contain' ? Math.min(w / s.x, h / s.y) : 1
     const width = type === 'stretch' ? w : round(s.x * z),
@@ -692,7 +699,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
   let linked = true
   function transformOf(l) {
     const t = l.transform || {}
-    const base = fitImage(l.kind === 'image' ? l.source : result.image, t.fit || 'actual')
+    const base = fitImage(l.kind === 'image' ? l.source : result.image, t.fit || 'actual', l.part)
     return {
       ...base,
       ...t,
@@ -702,7 +709,9 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
   }
   function transformPanel(l) {
     const t = transformOf(l)
-    const source = result.images[l.source || 0]
+    const source = result.images[l.source || 0],
+      file = result.sources?.[l.source || 0],
+      part = file?.parts?.[l.part]
     return (
       (l.kind === 'image'
         ? group(
@@ -713,11 +722,19 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
               l.source || 0,
               result.images.map((image, i) => [i, i + 1 + ' · ' + image.name]),
             ) +
-              (result.images.length < 2
-                ? help(
-                    'This layer uses the same image as an inset. Add another source in Image Lab to combine two files.',
-                  )
-                : '') +
+              (file?.parts
+                ? choice('part', 'File layer', l.part ?? 'base', [
+                    ['base', file.part != null ? 'Source layer' : 'Merged image'],
+                    ...file.parts.map((p, i) => [i, i + 1 + ' · ' + p.name]),
+                  ]) +
+                  (part?.hasMask
+                    ? check('usePartMask', 'Apply saved pixel mask', l.usePartMask ?? part.usePartMask)
+                    : '')
+                : result.images.length < 2
+                  ? help(
+                      'This layer uses the same image as an inset. Add another source in Image Lab to combine two files.',
+                    )
+                  : '') +
               ['t', 'z']
                 .filter((k) => source?.shape[k] > 1)
                 .map((k) =>
@@ -973,15 +990,38 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       return
     }
     if (key === 'stop.preset') return fills.choose(l, 'grPreset', v)
-    const rebuild = ['mask.kind', 'mask.combine', 'behind', 'source', 'gradient', 'pattern'].includes(key)
+    const rebuild = [
+      'mask.kind',
+      'mask.combine',
+      'behind',
+      'source',
+      'part',
+      'gradient',
+      'pattern',
+    ].includes(key)
     if (key === 'mask.kind') {
       masks.source(l, v)
     } else if (scope === 'stop') {
       fills.update(l, name, v, final)
     } else if (key === 'source') {
       l.source = +v
+      delete l.part
+      delete l.usePartMask
       delete l.position
       l.transform = fitImage(l.source, 'contain')
+    } else if (key === 'part') {
+      if (v === 'base') {
+        delete l.part
+        delete l.usePartMask
+        l.transform = fitImage(l.source, 'contain')
+      } else {
+        l.part = +v
+        const part = result.sources[l.source || 0].parts[l.part]
+        l.usePartMask = part.usePartMask
+        l.name = part.name
+        const { x, y, width, height } = part
+        l.transform = { x, y, width, height }
+      }
     } else if (scope === 'transform') {
       const prev = transformOf(l)
       l.transform = { ...prev, [name]: v }
@@ -1000,7 +1040,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     editing = final ? null : key
     if (rebuild) panelUI()
     if (key === 'mode') fills.repaint(l)
-    if (['name', 'opacity', 'source'].includes(key) || scope === 'mask') stackUI()
+    if (['name', 'opacity', 'source', 'part'].includes(key) || scope === 'mask') stackUI()
     marks()
     if (key !== 'name') refresh(final ? 20 : 95)
   }
@@ -1068,6 +1108,13 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     }
     if (cmd === 'fx') return add('adjust', arg)
     if (cmd.startsWith('add-')) return add(cmd.slice(4))
+    if (cmd === 'baseVisible') {
+      hideBase = !hideBase
+      saveChange()
+      stackUI()
+      refresh()
+      return
+    }
     if (cmd === 'eye') {
       layers[+arg].visible = layers[+arg].visible === false
       saveChange()
@@ -1085,7 +1132,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
         fx,
         request: () =>
           run(
-            { ...recipe, layers: clone(layers.slice(0, at + 1)) },
+            { ...recipe, hideBase, layers: clone(layers.slice(0, at + 1)) },
             {
               returnPreview: false,
               thresholdPreview: false,
@@ -1098,7 +1145,10 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     if (cmd === 'compare') {
       if (!before) {
         try {
-          const res = await run({ ...recipe, layers: [] }, { maxSide: 2200, thresholdPreview: false })
+          const res = await run(
+            { ...recipe, hideBase: false, layers: [] },
+            { maxSide: 2200, thresholdPreview: false },
+          )
           if (!open()) return
           before = res.preview
           q('#pxBefore').src = before
@@ -1169,7 +1219,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
         [255, 255],
       ]
     } else if (['actual', 'contain', 'cover', 'stretch'].includes(cmd))
-      l.transform = fitImage(l.kind === 'image' ? l.source : result.image, cmd)
+      l.transform = fitImage(l.kind === 'image' ? l.source : result.image, cmd, l.part)
     else return
     saveChange()
     if (['last', 'linear'].includes(cmd)) {
@@ -1567,7 +1617,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
   })
   preview = result.preview
   q('#pxImage').src = preview
-  if (!layers.length && !result.thresholdPreview) {
+  if (!layers.length && !hideBase && !result.thresholdPreview) {
     before = preview
     q('#pxBefore').src = before
   }

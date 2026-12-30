@@ -645,6 +645,12 @@ def transform(im, params, size):
         "Linear": Image.Resampling.BILINEAR,
         "Nearest": Image.Resampling.NEAREST,
     }[mode]
+    # A pure integer translation must preserve unassociated RGB, including the
+    # low alpha pixels of imported documents. Resampling would quantize them.
+    if dx == dy == 1 and not angle and not skew and int(x) == x and int(y) == y:
+        copy = Image.new("RGBA", size)
+        copy.paste(im.convert("RGBA"), (int(x), int(y)))
+        return copy
     # Pillow resamples in premultiplied RGBA for non-nearest filters.
     return im.convert("RGBA").transform(size, Image.Transform.AFFINE, matrix, resample=interp)
 
@@ -965,7 +971,9 @@ def paint(base, strokes, original, mode, budget, keep=False):
     return result
 
 
-def render(original, img, session, layers, roi=None, show_mask=None, show_freeze=None):
+def render(
+    original, img, session, layers, roi=None, show_mask=None, show_freeze=None, hide_base=False, capture=None
+):
     """Render a plane without mutating its image, LUTs, selections or measurements."""
     from images import draw, select_image
 
@@ -986,8 +994,10 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
         )
     if show_mask is not None:
         show_mask = integer(show_mask, "Mask layer", 0, len(layers) - 1)
+    if capture:
+        capture.start(original, img.name if img is not None else "Source", hide_base)
     original = array(original.convert("RGBA"))
-    a = original
+    a = np.zeros_like(original) if hide_base else original
     budget = [BUDGET]
     for i, layer in enumerate(layers):
         try:
@@ -1005,6 +1015,8 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
                     "params",
                     "effect",
                     "source",
+                    "part",
+                    "usePartMask",
                     "transform",
                     "strokes",
                     "gradient",
@@ -1049,6 +1061,10 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
                 if np.isscalar(mask):
                     return Image.new("L", (w, h), 255)
                 return as_image(mask[..., 0])
+            previous = a
+            raw = None
+            disabled_mask = None
+            export_mask = mask
             strength = mask * opacity
             if kind in ("image", "fill"):
                 if kind == "image":
@@ -1061,12 +1077,37 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
                         for k, limit in zip("tzc", [target.nt, target.nz, target.nc]):
                             if k in position:
                                 setattr(d, k, integer(position[k], k, 0, limit - 1))
-                        image = draw(target, session, {"overlays": False}, [])
+                        if "part" in layer:
+                            from layer_files import get_part
+
+                            part = get_part(target, layer["part"])
+                            image = part.image
+                            use = layer.get("usePartMask", part.use_mask)
+                            require(isinstance(use, bool), "Select whether to apply the imported mask.")
+                            if part.mask is not None:
+                                mapped = transform(part.mask, layer.get("transform", {}), (w, h)).getchannel(
+                                    "R"
+                                )
+                                if use:
+                                    mask = mask * array(mapped)[..., None]
+                                    strength = mask * opacity
+                                    export_mask = mask
+                                else:
+                                    disabled_mask = mapped
+                        else:
+                            image = draw(target, session, {"overlays": False}, [])
                         source = array(transform(image, layer.get("transform", {}), (w, h)))
                     finally:
                         d.t, d.z, d.c = old
                 else:
                     source = fill_layer((h, w), layer)
+                if (
+                    capture
+                    and capture.supports(mode)
+                    and not keep
+                    and (not layer.get("behind") or mode == "normal")
+                ):
+                    raw = source
                 if layer.get("behind"):
                     source[..., 3:] *= strength
                     a = over(source, a, mode, 1)
@@ -1076,7 +1117,15 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
                 a = a.copy()
                 a[..., 3:] *= 1 - strength
             elif kind == "paint":
-                a = mix(a, paint(a, layer.get("strokes", []), original, mode, budget, keep), strength)
+                strokes = layer.get("strokes", [])
+                a = mix(a, paint(a, strokes, original, mode, budget, keep), strength)
+                if (
+                    capture
+                    and mode == "normal"
+                    and not keep
+                    and all(s.get("mode", "paint") == "paint" for s in strokes)
+                ):
+                    raw = paint(np.zeros_like(original), strokes, original, mode, [BUDGET])
             else:
                 if kind == "warp":
                     result = photo_warp.apply(a, layer, budget, preview=show_freeze == i)
@@ -1095,6 +1144,23 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
                     if keep:
                         result[..., 3] = a[..., 3]
                     a = mix(a, result, strength)
+                    if capture and mode == "normal" and np.all(result[..., 3] >= 1):
+                        raw = result
+            if capture:
+                title = (
+                    layer.get("name")
+                    or (EFFECTS.get(layer.get("effect"), {}).get("name") if kind == "adjust" else None)
+                    or kind.title()
+                )
+                if raw is not None:
+                    capture.layer(
+                        title, raw, export_mask, opacity, mode, layer.get("behind", False), disabled_mask
+                    )
+                else:
+                    capture.baked(title, u8(previous), u8(a))
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError) as err:
             raise ValueError(f"Image layer {i + 1} · {str(err)[:180]}") from None
-    return as_image(a)
+    output = as_image(a)
+    if capture:
+        capture.previous = output
+    return output

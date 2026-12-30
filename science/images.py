@@ -595,6 +595,8 @@ def draw(img, session, settings, notes):
         )
     if (
         settings.get("layers")
+        or settings.get("hideBase")
+        or settings.get("_capture")
         or settings.get("_show_mask") is not None
         or settings.get("_show_freeze") is not None
     ):
@@ -608,6 +610,8 @@ def draw(img, session, settings, notes):
             settings.get("_roi"),
             settings.get("_show_mask"),
             settings.get("_show_freeze"),
+            settings.get("hideBase", False),
+            settings.get("_capture"),
         )
         if settings.get("_show_mask") is not None or settings.get("_show_freeze") is not None:
             return result
@@ -850,7 +854,7 @@ def image_job(body):
     sources = body.get("sources")
     require(isinstance(sources, list) and 1 <= len(sources) <= 12, "Choose one to twelve source images.")
     for source in sources:
-        fields(source, {"sample", "name", "bytes", "series", "level", "canvas", "raw", "matrix"})
+        fields(source, {"sample", "name", "bytes", "series", "level", "canvas", "raw", "matrix", "part"})
     require(
         sum(len(i.get("bytes", "")) for i in sources) <= MAX_BATCH_BYTES * 4 // 3 + 2000,
         "The combined input exceeds 64 MiB.",
@@ -870,6 +874,7 @@ def image_job(body):
             "cutout",
             "presentation",
             "layers",
+            "hideBase",
             "overlays",
         },
     )
@@ -884,6 +889,8 @@ def image_job(body):
         len(json.dumps(recipe, ensure_ascii=False, separators=(",", ":")).encode()) <= limit,
         "Reduce the total recipe size or the number of embedded models.",
     )
+    if "hideBase" in recipe:
+        bool_value(recipe["hideBase"], "Hide source display")
     if "layers" in recipe:
         require(
             isinstance(recipe["layers"], list) and len(recipe["layers"]) <= 48, "Use up to 48 image layers."
@@ -928,6 +935,15 @@ def image_job(body):
         require(
             sum(im.data.size for im in session.images.values()) <= MAX_SAMPLES,
             "Choose fewer or smaller images.",
+        )
+        require(
+            sum(
+                p.image.width * p.image.height
+                for im in session.images.values()
+                for p in getattr(im, "_cf_parts", [])
+            )
+            <= 100_000_000,
+            "Choose fewer or smaller layered images.",
         )
         output["sources"].append({**brief(img), **meta})
     active_roi = None
@@ -1004,6 +1020,8 @@ def image_job(body):
         [
             "preview",
             "png",
+            "psd",
+            "ora",
             "tiff",
             "imagej",
             "lut",
@@ -1057,6 +1075,15 @@ def image_job(body):
         sequence.render(
             img, session, {**recipe, "_roi": active_roi}, options, "sheet" if panels else kind, output, limit
         )
+    elif kind in ("ora", "psd"):
+        from layer_files import Capture
+
+        capture = Capture(kind, output["notes"])
+        image = draw(img, session, {**recipe, "_roi": active_roi, "_capture": capture}, output["notes"])
+        output["file"] = capture.finish(image)
+        output["exportLayers"] = [p.info() for p in capture.parts]
+        if body.get("returnPreview", True):
+            output["preview"] = png(image, integer(body.get("maxSide", 1400), "preview resolution", 64, 8192))
     elif body.get("returnPreview", True) or kind == "png":
         limit = integer(body.get("maxSide", 1400), "preview resolution", 64, 8192) if kind != "png" else None
         mask = body.get("showMask") if kind == "preview" else None

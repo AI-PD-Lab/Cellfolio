@@ -242,8 +242,8 @@
 }
 #lab .px-base {
   color: #676f84;
-  padding-left: 8px;
-  gap: 11px;
+  padding-left: 2px;
+  gap: 4px;
   font-size: 12px;
 }
 #lab .px-item svg.lucide,

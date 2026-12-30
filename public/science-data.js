@@ -267,12 +267,13 @@ const ScienceData = (() => {
         .split(/[\\/]/)
         .at(-1)
       valid(
-        whole(src.series ?? 0, 0, 5000) && whole(src.level ?? 0, 0, 100),
+        whole(src.series ?? 0, 0, 5000) && whole(src.level ?? 0, 0, 100) && whole(src.part ?? 0, 0, 95),
         'Check image series and resolution.',
       )
       return {
         name,
         bytes: src.bytes,
+        ...(src.part != null ? { part: src.part } : {}),
         ...(src.raw ? { raw: plain(src.raw, 32) } : {}),
         ...(src.matrix ? { matrix: true } : {}),
         series: src.series ?? 0,

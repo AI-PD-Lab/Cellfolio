@@ -21,6 +21,8 @@ MAX_SAMPLES = 80_000_000
 MAX_EDGE = 16384
 MAX_IMAGES = 128
 FORMATS = [
+    "psd",
+    "ora",
     "png",
     "jpg",
     "jpeg",
@@ -397,7 +399,12 @@ def decode(item, notes):
     require(ext in FORMATS, "Select a supported format such as PNG, JPEG or TIFF.")
     index = integer(item.get("series", 0), "series", 0, 5000)
     level = integer(item.get("level", 0), "resolution", 0, 100)
-    if ext in ("tif", "tiff", "lsm", "stk"):
+    require("part" not in item or ext in ("ora", "psd"), "Choose a PSD or ORA source for layer selection.")
+    if ext in ("ora", "psd"):
+        import layer_files
+
+        img, info = layer_files.decode(raw, name, ext, notes, item.get("part"))
+    elif ext in ("tif", "tiff", "lsm", "stk"):
         img, info = open_tiff(raw, name, index, level, notes)
     elif ext in ("png", "jpg", "jpeg", "bmp", "webp", "gif"):
         img, info = open_standard(raw, name, notes)

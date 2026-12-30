@@ -365,6 +365,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           recipe: image.recipe,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
+          hideBase:image.recipe.properties.hideBase,
           box,
           copy: bool,
           keepSource: bool,
@@ -391,6 +392,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           recipe: image.recipe,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
+          hideBase:image.recipe.properties.hideBase,
           probe: image.probe,
           thumbnails: image.thumbnails,
           includeTracks: image.includeTracks,
@@ -860,8 +862,9 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     const recipe = structuredClone(a.recipe ?? (!a.sources ? previous?.recipe : undefined) ?? { steps: [] })
     recipe.steps ||= []
     if (a.layers) recipe.layers = a.layers
+    if(a.hideBase!==undefined)recipe.hideBase=a.hideBase
     if (a.append?.length) {
-      const { steps, overlays, cutout, presentation, layers, ...before } = recipe
+      const { steps, overlays, cutout, presentation, layers, hideBase, ...before } = recipe
       const [first, ...rest] = a.append
       for (const k of Object.keys(before)) delete recipe[k]
       recipe.steps = steps.concat([{ ...before, ...first }], rest)

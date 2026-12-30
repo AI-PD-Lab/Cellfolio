@@ -83,6 +83,11 @@ const sourceImage = obj({
     enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume'],
     description: 'Use a synthetic example instead of uploaded bytes.',
   },
+  part: {
+    ...index,
+    description:
+      'Select an individual PSD or OpenRaster layer as the source for measurements instead of the merged pixels. Bottom layer is zero.',
+  },
   series: index,
   level: index,
 })
@@ -302,6 +307,8 @@ const layerSchema = obj(
       600,
     ),
     source: { ...index, description: 'Index of another image for kind image.' },
+    part: { ...index, description: 'Layer index inside a PSD or ORA source, bottom is zero.' },
+    usePartMask: type('boolean', 'Apply the embedded PSD pixel mask if present.'),
     transform: type('object', 'Image geometry in pixels, rotation in degrees.'),
     position: state.position,
     gradient: {
@@ -347,6 +354,10 @@ const layers = {
 }
 export const recipe = obj({
   layers,
+  hideBase: type(
+    'boolean',
+    'Hide the source display under the layer stack. Measurements still use source pixels.',
+  ),
   presentation: {
     anyOf: [sequence, { ...volume, required: ['view'] }],
     description:
@@ -504,6 +515,15 @@ export const laboratoryTools = [
     ['jobs'],
   ),
   def(
+    'inspect_layered_file',
+    'Inspect PSD or OpenRaster bytes. Returns layer names, bounds, opacity, mask and blend settings. For supported files, use the returned recipe with process_image or edit_image and the original file as the sole source to edit individual layers.',
+    {
+      name: optionalText('Original filename ending in .psd or .ora'),
+      bytes: optionalText('Base64 file content up to 64 MiB'),
+    },
+    ['name', 'bytes'],
+  ),
+  def(
     'image_macro',
     'Translate ImageJ recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). Translation only. No scripts or files run. Pass the resulting recipe to process_image, batch_images or edit_image.',
     {
@@ -582,6 +602,8 @@ export const laboratoryTools = [
         enum: [
           'preview',
           'png',
+          'psd',
+          'ora',
           'tiff',
           'imagej',
           'lut',
@@ -612,7 +634,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'counter_xml exports Fiji Cell Counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'psd and ora export the current display plane, including visible layers and masks. Layer files can reveal covered content. Backdrop-dependent edits are rasterized. counter_xml exports Fiji Cell Counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],
@@ -828,6 +850,7 @@ export async function scienceCall(service, name, args) {
     }
     return result
   }
+  if (name === 'inspect_layered_file') return service.run('layer_document', { file: args })
   if (name === 'image_macro') {
     const { offset = 0, limit = 24, ...body } = args
     const data = await service.run('image_macro', body)

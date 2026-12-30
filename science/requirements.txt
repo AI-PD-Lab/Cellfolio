@@ -1,6 +1,7 @@
 annotated-types==0.9.0
 astropy==8.0.3
 astropy-iers-data==0.2026.12.28.0.32.20
+attrs==26.1.0
 beautifulsoup4==4.15.0
 certifi==2026.11.20
 charset-normalizer==3.5.3
@@ -42,6 +43,7 @@ patsy==1.0.3
 pillow==13.0.0
 platformdirs==4.16.0
 pooch==1.9.0
+psd-tools==1.29.0
 pydantic==2.14.4
 pydantic-core==2.50.5
 pydantic-extra-types==2.11.1

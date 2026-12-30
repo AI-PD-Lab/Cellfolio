@@ -101,6 +101,10 @@ def calculate(data):
     op = data.get("action")
     if op == "ping":
         return dict(version=VERSION)
+    if op == "layer_document":
+        from layer_files import exchange
+
+        return exchange(params)
     if op == "image_macro":
         from ijm import job
 

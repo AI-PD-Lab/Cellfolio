@@ -16,6 +16,7 @@ const actions = new Set([
   'import',
   'workbook',
   'read_regions',
+  'layer_document',
   'image_catalog',
   'image_palette',
   'image_macro',

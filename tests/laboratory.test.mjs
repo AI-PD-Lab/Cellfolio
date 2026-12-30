@@ -48,6 +48,7 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     'analysis_example',
     'analyze_data',
     'read_worksheet',
+    'inspect_layered_file',
     'image_macro',
     'process_image',
   ])
@@ -99,10 +100,29 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
   assert.equal(fiji.command.source, 'Fiji')
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
-  const mask = await api.execute('science_catalog', { area: 'layers', id: 'mask' })
-  assert.ok(mask.kind.includes('frequency'))
   const fill = await api.execute('science_catalog', { area: 'layers', id: 'fill' })
   assert.ok(fill.gradient.includes('spiral'))
+  for (const ext of ['psd', 'ora']) {
+    const output = await talk('process_image', {
+      sources: [{ sample: 'rgb' }],
+      recipe: { steps: [], layers: [fill.example] },
+      export: ext,
+      returnPreview: false,
+    })
+    assert.equal(output.isError, undefined)
+    const source = { name: 'illustration.' + ext, bytes: output.content[1].resource.blob }
+    const details = await api.execute('inspect_layered_file', source)
+    assert.equal(details.layers.length, 2)
+    assert.equal(details.recipe.hideBase, true)
+    const imported = await api.execute('process_image', {
+      sources: [source],
+      recipe: details.recipe,
+      returnPreview: false,
+    })
+    assert.equal(imported.displayLayers, 2)
+  }
+  const mask = await api.execute('science_catalog', { area: 'layers', id: 'mask' })
+  assert.ok(mask.kind.includes('frequency'))
   const patterned = await talk('process_image', {
     sources: [{ sample: 'rgb' }],
     recipe: { steps: [], layers: [fill.example] },
