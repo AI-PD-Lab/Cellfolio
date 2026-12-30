@@ -3,6 +3,7 @@ import localAI from '../desktop/assistant/runtime.cjs'
 import { analyzeChemical } from './chemical.mjs'
 import { writeAffinity } from './affinity/write.mjs'
 import { readAffinity } from './affinity/index.mjs'
+import { typesetEquations } from './equation.mjs'
 import { readSession } from './session.mjs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
@@ -69,6 +70,7 @@ export const extensions = [
   'public/slide-project.js',
   'public/pdf-project.js',
   'public/affinity-project.js',
+  'public/equations.js',
   'public/picture-frames.js',
   'public/scale-marks.js',
   'public/layer-clips.js',
@@ -157,6 +159,7 @@ engine.author = createAuthoring(engine, library)
 engine.localAI = localAI
 engine.readAffinity = readAffinity
 engine.readSession = readSession
+engine.typesetEquations = typesetEquations
 engine.chemistry = async (input, signal) => {
   const codec = engine.author.ChemicalFiles
   const Parser = input?.type === 'cdxml' ? rendererRequire('@xmldom/xmldom').DOMParser : null

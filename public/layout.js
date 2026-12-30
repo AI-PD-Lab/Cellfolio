@@ -362,6 +362,7 @@ function createEngine(library) {
             'inset',
             'diagram',
             'table',
+            'equation',
             'text',
             'ellipse',
             'rect',
@@ -592,6 +593,10 @@ function createEngine(library) {
         if (typeof o.iconName === 'string') a.iconName = o.iconName.slice(0, 100)
       } else {
         a.color = color(o.color) ? o.color : '#27324c'
+        if(o.kind==='equation'){
+          requireValue(a.w>0 && a.h>0, 'Use positive dimensions for an equation.')
+          a.equation = EquationArt.validate(o.equation)
+        }
         if (o.kind === 'text') {
           text(o.text, 4000)
           requireValue(o.text.length <= 4000, 'Use up to 4,000 characters per text box.')

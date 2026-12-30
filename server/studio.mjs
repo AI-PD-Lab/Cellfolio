@@ -3252,7 +3252,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         await g.ensureArtwork([...B.items(d), ...pending])
         paletteSource = g.paletteSource
       }
-      const { doc, selection, named, log } = editor.edit(d, a.commands, [], paletteSource)
+      const formulas = await editor.EquationArt.prepare(a.commands,engine.typesetEquations)
+      const { doc, selection, named, log } = editor.edit(d, a.commands, [], paletteSource, formulas)
       return finish(doc, a, { selection, named, log })
     }
     if (name === 'batch_figure') return batchFigure(a)

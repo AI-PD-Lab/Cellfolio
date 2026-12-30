@@ -66,6 +66,19 @@ try {
   assert.ok(
     (await call('learn_cellfolio', { topic: 'fit' })).steps.some((s) => s.open?.tool === 'data:curve_set'),
   )
+  const equation = await call('edit_figure', {
+    name: 'Embedded equation',
+    commands: [
+      { op: 'equation', options: { tex: '\\sum_{k=1}^{n} x_k', id: 'sum' } },
+      {
+        op: 'pictureFrame',
+        options: { action: 'new', key: 'tc', values: { shape: 'round', angle: 20 }, id: 'cell' },
+      },
+    ],
+  })
+  const checkFigure = await call('inspect_figure', { id: equation.id })
+  assert.equal(checkFigure.objects[0].equation.tex, '\\sum_{k=1}^{n} x_k')
+  assert.equal(checkFigure.objects[1].pictureFrame.shape, 'round')
   const afFile = {
     name: '08-gradients.af',
     bytes: readFileSync(new URL('../tests/fixtures/affinity/08-gradients.af', import.meta.url)).toString(
@@ -116,7 +129,9 @@ try {
   const organized = await call('list_figures', { tag: 'checked', favorite: true })
   assert.equal(organized.figures[0].folderPath[0], 'Tests')
   const panels = await call('assemble_panels', {
-    panels: [{ source: source.id }, { source: source.id }], slices: true, dryRun: true,
+    panels: [{ source: source.id }, { source: source.id }],
+    slices: true,
+    dryRun: true,
   })
   assert.equal(panels.panelLayout.panels.length, 2)
   assert.equal(panels.panels[1].letter, 'b')

@@ -117,6 +117,12 @@ Switch to **ML icons** for 342 components and 16 starter figures. Build a model 
 
 [ML guide and paper references](docs/ml.md) · [All 16 examples](examples/ml)
 
+### Add an editable equation
+
+Choose **Text → Equation** and pick one of 24 examples. Insert a fraction, matrix or Greek letter, then edit the TeX in place. The [attention example](examples/attention-equation.cellfolio) pairs an editable formula with solid blocks. Double-click the equation to change the expression, size, color or accessible label.
+
+<p align="center"><img src="docs/images/equation-editor.png" width="930" alt="The equation editor shows the attention formula, its TeX source, a gallery of examples and buttons for fractions, integrals and matrices"></p>
+
 ### Organize, review and publish
 
 Switch between open figures in [tabs](docs/guide.md#work-across-several-figures). Copy a graph between figures with its source worksheets and keep a separate undo history in each one. Home shows project previews, folders, tags, favorites, drafts and saved copies. Use the menu on each figure to rename, duplicate or move it to Trash. Select multiple figures for batch actions. Inside a figure, use artboards, masters, linked text frames, tables, symbols and data fields. Pin review notes to a layer and compare earlier versions before restoring a change.
@@ -165,7 +171,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. Connections to Codex or Claude Code are optional. [Try these examples](docs/mcp.md#in-app-assistant).
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 96 tools. One of them, `edit_figure`, supports 87 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The full desktop science build exposes 96 tools. One of them, `edit_figure`, supports 88 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 
@@ -182,6 +188,8 @@ The 6,546 included icons come from five collections. Cellfolio contains no BioRe
 | Cellfolio | 561 | Original [drawings](public/art.js), [ML components](public/ml-art.js) and [adjustable schematics](public/bio-design.js). |
 
 **File → Artwork credits** lists the sources used in the figure. Keep the credits with exported artwork, identify modifications, check each license and cite source structures. SVG descriptions can include source names. See [component notices](docs/credits.md) for software, fonts, Lumen and the optional science build.
+
+The equation editor bundles [MathJax](https://github.com/mathjax/MathJax-src), local glyphs and [mhchemParser](https://github.com/mhchem/mhchemParser). See [third-party notices](public/equation-notices.txt).
 
 Cellfolio is an independent project. The named applications, libraries and databases belong to their respective owners.
 

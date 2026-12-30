@@ -49,6 +49,7 @@ function createAuthoring(engine, library) {
     inset: '',
     diagram: 'diagram',
     table: 'table',
+    equation: 'color equation',
     chart: 'chart',
     strand: 'key points unit spacing offset smooth follow closed hue duplex parts partSets inkMap ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
@@ -315,6 +316,10 @@ function createAuthoring(engine, library) {
       'Replace a six-digit hex color across selected editable paints, parts and graph palettes.',
     ],
     blockStyle: ['mode radius weight custom', 'Change ML module appearance and adapt label contrast.'],
+    equation: [
+      'action id layerName x y w h rot tex display alt size color',
+      'Typeset a new mathematical or chemical equation with editable TeX, replace its expression, or convert the drawing to vector curves. New expressions need the local MCP server.',
+    ],
     pictureFrame: [
       'action id layerName x y w h values source key detach',
       'Create an empty picture frame or crop, fit, rotate or replace the picture within a frame. Use editor_guide for the anchor, border and size options.',
@@ -476,6 +481,7 @@ function createAuthoring(engine, library) {
     iconColors: { action: 'theme', preset: 'lagoon', depth: 100 },
     partSet: { action: 'save', name: 'Highlights', slots: [2, 5] },
     parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
+    equation: { tex: EquationArt.examples[0].tex, size: 28, display: true },
     pictureFrame: { action: 'set', values: { fit: 'cover', shape: 'round', angle: 12, zoom: 1.15 } },
     crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
     style: { values: { color: '#177869', stroke: '#153747', weight: 2 } },
@@ -526,6 +532,7 @@ function createAuthoring(engine, library) {
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'asset' ? ArtworkKit.guide() : {}),
+        ...(command === 'equation' ? EquationArt.guide() : {}),
         ...(command === 'pictureFrame' ? PictureFrames.guide() : {}),
         ...(command === 'chemical' ? Chemistry.guide() : {}),
         ...(command === 'protein' ? ProteinArt.guide() : {}),
@@ -1337,7 +1344,7 @@ function createAuthoring(engine, library) {
     o.route = Routes.validate({ ...o.route, ...a.route, branch: f })
     return action === 'insert' ? add([o]) : [o]
   }
-  function edit(source, commands, selection = [], paletteSource = engine.paletteSource) {
+  function edit(source, commands, selection = [], paletteSource = engine.paletteSource, equations) {
     check(
       Array.isArray(commands) && commands.length && commands.length <= 500,
       'Use 1–500 editor commands.',
@@ -1387,6 +1394,35 @@ function createAuthoring(engine, library) {
       threadId = null
       pastedSheet = null
       if (op === 'asset') return ArtworkKit.place(engine, d, a)
+      if (op === 'equation') {
+        const action = a.action || 'new'
+        check(['new','replace','curves'].includes(action),'Choose an equation action.')
+        const items = action === 'new' ? [] : resolve(ids ?? selected)
+        if (action !== 'new') check(items.length && items.every(o => o.equation && !o.locked), 'Choose unlocked equations.')
+        if (action === 'curves') {
+          for(const o of items) EquationArt.curves(o)
+          return items
+        }
+        const data = equations?.get(a)
+        check(data,'Enter TeX with the local equation editor.')
+        const v = EquationArt.validate(data)
+        check(JSON.stringify(EquationArt.job(a)) === JSON.stringify(EquationArt.job(v)), 'Check the equation preview again.')
+        const before = items[0]
+        const size = a.size ?? (before ? EquationArt.size(before) : 28)
+        const [width,height] = EquationArt.dimensions(v,size)
+        const ink = color(a.color ?? before?.color ?? '#27324c')
+        const rot = n(a.rot ?? before?.rot ?? 0)
+        if(action === 'new') return add([put(d,'equation',a,width,height,{equation:v, color:ink, rot},false)])
+        check(items.length === 1,'Select one equation to revise.')
+        const box=frame(d,a,width,height,false)
+        Object.assign(before,{
+          w:box.w,h:box.h,x:a.x ?? before.x+(before.w-box.w)/2,
+          y:a.y ?? before.y+(before.h-box.h)/2,
+          equation:v,color:ink,rot,
+        })
+        if(a.layerName!=null)before.layerName=title(a.layerName)
+        return items
+      }
       if (op === 'pictureFrame') {
         const creating = a.action === 'new'
         const items = creating ? [put(d, 'rect', a, 340, 230, {noFill:true})] : resolve(ids ?? selected)
@@ -2091,6 +2127,7 @@ function createAuthoring(engine, library) {
         o.iconName ||
         o.chart?.title ||
         o.table?.title ||
+        o.equation?.alt || o.equation?.tex?.slice(0,120) ||
         o.diagram?.title ||
         (o.diagram && Diagrams.layouts[o.diagram.layout]) ||
         ref?.label ||
@@ -2108,6 +2145,7 @@ function createAuthoring(engine, library) {
         run: o.sequence.run, step: o.sequence.slot, stage: o.sequence.stage, mode: o.sequence.plan.mode,
       } } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
+      ...(o.equation ? {equation:EquationArt.describe(o)} : {}),
       ...(o.picture ? {pictureFrame:{...o.picture, empty:PictureFrames.empty(o),
         ...(!PictureFrames.empty(o) ? {placement:PictureFrames.placement(o,o.picture,libraryIndex)} : {})}} : {}),
       ...(InkStudio.shape(o)
@@ -2220,6 +2258,7 @@ function createAuthoring(engine, library) {
     ArtworkKit,
     FigurePanels,
     PictureFrames,
+    EquationArt,
     FigureLinks,
     PathStudio,
     InkStudio,

@@ -267,6 +267,7 @@ const ToolIndex = (() => {
       ],
       ['findText', 'Find and replace text', 'rename labels', 'replaceText'],
       ['typography', 'Format text boxes', 'font size family typography', 'set'],
+      ['addEquation','Insert equation','math TeX LaTeX display inline formulas fractions aligned matrices Greek mhchem','equation'],
       ['typeArc', 'Text on a curve', 'arc wrap circular label', 'typeset', 'text'],
       ['textPin','Pin artwork to text','attach inline icon floating margin paragraph anchor legend caption','textPin'],
       ['textWrap','Text wrap','flow around artwork shaped frame boundary exclusions contour outline','textWrap'],

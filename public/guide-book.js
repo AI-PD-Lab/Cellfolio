@@ -385,6 +385,11 @@ const GuideBook = (() => {
         'typeStudio',
       ],
       [
+        'Typeset a formula',
+        'Use Equation to typeset mathematical TeX, aligned equations, matrices and chemical notation. Pick an example or select part of the expression and apply a symbol or style. Use Pin to attach the result to a text frame.',
+        'addEquation',
+      ],
+      [
         'Keep typography consistent',
         'Save paragraph and character styles. A change to a style updates the linked text.',
         'textStyles',

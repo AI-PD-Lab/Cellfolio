@@ -123,6 +123,8 @@ The two smoke tests use disposable profiles. By default the desktop check blocks
 ## Rebuilding the artwork
 
 
+The self-contained equation worker is checked in as `public/equation-lib.js`. Rebuild it with `node scripts/vendor-equations.mjs` after installing the pinned development packages. The worker uses local MathJax modules, New Computer Modern SVG glyphs, the mhchem font extension and mhchemParser. A document carries its own contours, so loading a figure never invokes the parser.
+
 The icon packs are checked in. Rebuilding them is optional. For the structural illustrations, obtain PDB-format gzip files corresponding to accessions.txt from the RCSB PDB data archive. Use uppercase IDs and the suffix .pdb.gz. Run `python3 desktop/proteins.py <records> <svg-directory>` with NumPy installed. Use `node desktop/collections.mjs <trusted-Bioicons-static-icons-folder> <svg-directory>` to regenerate the extra packs. Check artwork, attribution and stable icon keys before distributing an updated catalog. Source licenses are included in each catalog entry. The cell drawings are generated directly in public/art.js.
 
 

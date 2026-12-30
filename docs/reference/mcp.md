@@ -2,7 +2,7 @@
 
 # Connected tools
 
-The full desktop server lists 96 tools and 87 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 96 tools and 88 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.2.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -155,6 +155,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `dnaStyle` | Adjust the duplex settings on selected DNA brushes. |
 | `drafting` | Set artboard rulers, grids, snapping and baselines. See defaults and ranges for accepted options. |
 | `duplicate` | Duplicate in a series. Internal groups and connector targets are remapped per copy. |
+| `equation` | Typeset a new mathematical or chemical equation with editable TeX, replace its expression, or convert the drawing to vector curves. New expressions need the local MCP server. |
 | `flip` | Mirror horizontally (x) or vertically (y), as a selection or individually. |
 | `flood` | Paint regions enclosed by open and closed curves. Inspect boundary intersections with inspect_regions. Create independent fills without altering the source layers. |
 | `graph` | Place a native chart or saved scientific result. For new calculations use analyze_figure. |

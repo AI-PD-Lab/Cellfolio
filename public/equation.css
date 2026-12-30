@@ -1,0 +1,299 @@
+#eqStudio {
+  padding: 0;
+  width: min(1100px, 96vw);
+  max-width: 98vw;
+  height: min(800px, 93dvh);
+  max-height: 96dvh;
+  overflow: hidden;
+  font-size: 13px;
+}
+#eqStudio[open] {
+  display: flex;
+  flex-direction: column;
+}
+#eqStudio :where(.eq-head, .eq-foot, .eq-line, .eq-switch) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#eqStudio .eq-head,
+#eqStudio .eq-foot {
+  flex-shrink: 0;
+  min-height: 60px;
+  padding: 12px 20px;
+  gap: 12px;
+}
+#eqStudio .eq-head {
+  border-bottom: 1px solid var(--line);
+}
+#eqStudio .eq-head > svg {
+  color: var(--purple);
+  width: 22px;
+}
+#eqStudio .eq-foot {
+  border-top: 1px solid var(--line);
+}
+#eqStudio :is(h2, h3, h4, label, p, button, input, textarea) {
+  margin: 0;
+  min-width: 0;
+}
+#eqStudio :is(input, label, button, .eq-note, .eq-fine, #eqError) {
+  font-size: 12px;
+}
+#eqTitle {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+}
+#eqStudio .eq-note,
+#eqStudio .eq-fine {
+  color: var(--dim);
+  line-height: 1.55;
+}
+#eqStudio .eq-body {
+  display: grid;
+  grid-template-columns: clamp(204px, 24vw, 260px) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+}
+#eqStudio .eq-presets {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-right: 1px solid var(--line);
+  background: #f7f8fc;
+}
+#eqStudio .eq-choose {
+  padding: 17px 15px 8px;
+  display: grid;
+  gap: 10px;
+}
+#eqStudio h3 {
+  font-size: 14px;
+  letter-spacing: -0.02em;
+}
+#eqStudio h4 {
+  font-size: 12px;
+  margin: 6px 0 0 2px;
+  color: var(--dim);
+}
+#eqGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 9px;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0 12px 18px;
+  font-size: 12px;
+}
+#eqStudio button {
+  height: 33px;
+  width: auto;
+  gap: 6px;
+}
+#eqStudio #eqGrid button {
+  padding: 10px 12px;
+  height: 85px;
+  min-height: 85px;
+  max-height: 85px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+}
+#eqGrid button:hover {
+  border-color: var(--purple);
+}
+#eqGrid button span {
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+#eqGrid button div {
+  min-width: 0;
+  overflow: hidden;
+  height: 38px;
+  display: grid;
+  align-items: center;
+}
+#eqGrid svg {
+  width: 100%;
+  height: 38px;
+  max-width: 100%;
+}
+#eqStudio .eq-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 22px 16px;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#eqStudio .eq-main > * {
+  flex-shrink: 0;
+}
+#eqStudio input {
+  height: 32px;
+}
+#eqStudio #eqSize {
+  width: 80px;
+  text-align: right;
+}
+#eqStudio #eqInk {
+  width: 42px;
+  padding: 3px;
+  cursor: pointer;
+}
+#eqStudio .eq-switch {
+  background: #f1f2f7;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 10px;
+}
+#eqStudio :is(.eq-switch, .eq-cats) button {
+  padding: 5px 13px;
+  height: 30px;
+}
+#eqStudio button[aria-pressed='true'] {
+  color: var(--purple);
+  background: #f0ecff;
+}
+#eqStudio .eq-switch button[aria-pressed='true'] {
+  background: white;
+  box-shadow: 0 1px 5px #cdd1e0;
+}
+#eqPreview {
+  min-height: 136px;
+  flex: 1;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  overflow: hidden;
+  padding: 18px 26px;
+}
+#eqPreview svg {
+  width: 100%;
+  height: 100%;
+  max-height: 148px;
+  display: block;
+}
+#eqStudio .eq-fine {
+  margin: -3px 0 0;
+  min-height: 24px;
+}
+#eqStudio .eq-fine button {
+  height: 26px;
+  font-size: 12px;
+  border: 0;
+  color: var(--purple);
+}
+#eqStudio .eq-cats {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  gap: 2px;
+}
+#eqSymbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#eqSymbols button {
+  height: 34px;
+  min-width: 36px;
+  font:
+    18px Georgia,
+    serif;
+  padding: 0 8px;
+  background: #f5f6fb;
+  border: 1px solid #e8ebf3;
+  border-radius: 8px;
+  color: #2d3452;
+}
+#eqSymbols button:hover {
+  border-color: #b19bea;
+  color: var(--purple);
+  background: #f0edff;
+}
+#eqStudio .eq-source,
+#eqStudio .eq-alt {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+}
+#eqInput {
+  height: 110px;
+  padding: 12px;
+  font:
+    13px/1.6 ui-monospace,
+    Menlo,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: vertical;
+  min-height: 72px;
+  max-height: 250px;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: inherit;
+}
+#eqInput:focus {
+  border-color: var(--purple);
+  outline: 2px solid #e1dcfd;
+}
+#eqStudio .eq-foot .primary {
+  padding: 0 18px;
+  height: 36px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#eqError {
+  color: #ac3751;
+  line-height: 1.45;
+  text-align: right;
+  overflow-wrap: anywhere;
+  max-height: 68px;
+  overflow: auto;
+}
+@media (max-width: 845px) {
+  #eqStudio .eq-main {
+    padding: 14px 12px;
+  }
+  #eqStudio :is(.eq-switch, .eq-cats) button {
+    padding: 4px 8px;
+  }
+  #eqStudio .eq-head span {
+    display: none;
+  }
+}
+@media (max-height: 760px) {
+  #eqStudio .eq-main {
+    gap: 7px;
+  }
+  #eqPreview {
+    min-height: 100px;
+    padding: 12px;
+  }
+  #eqInput {
+    height: 75px;
+  }
+  #eqStudio .eq-note {
+    display: none;
+  }
+}

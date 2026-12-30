@@ -14,6 +14,7 @@ try {
     'public',
     'scripts/common.mjs',
     'scripts/chemical.mjs',
+    'scripts/equation.mjs',
     'scripts/session.mjs',
     'scripts/affinity/index.mjs',
     'scripts/affinity/encode.mjs',

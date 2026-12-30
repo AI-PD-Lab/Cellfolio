@@ -546,6 +546,11 @@ const Preflight = (() => {
         )
       if (o.route?.label || o.route?.branch?.arms.some((v) => v.label))
         ptIssue(o, o.route.labelSize ?? 16, 'Connector labels')
+      if (o.equation) {
+        ptIssue(o,EquationArt.size(o),'Equation')
+        if (!EquationArt.describe(o).proportional)
+          raise(o,'text','equationStretch','Stretched equation','Open the equation to restore its original proportions.','review')
+      }
       if (o.kind === 'text' && o.text.trim()) {
         let typeSize = o.fs
         if (o.typeset) {

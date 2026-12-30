@@ -61,6 +61,17 @@ Framing does not change the source samples or measurements. A calibrated bar fol
 
 <p align="center"><img src="images/installed-tools.png" width="860" alt="Built-in analysis and imaging tools with searchable command lists"></p>
 
+## Typeset equations
+
+Choose **Text → Equation**. The gallery includes 24 expressions from statistics, machine learning, mathematics and life sciences. The [attention example](../examples/attention-equation.cellfolio) shows how the formula and model components fit together.
+
+- Choose **Display** for standalone notation or **Inline** for compact limits. Enter TeX without delimiters, paste a formula, or select a gallery entry to replace the expression. Select part of the source before clicking a symbol to wrap the selection. Use the Style tab for bold, roman, calligraphic and blackboard lettering.
+- Use the Structure tab for fractions, aligned steps, matrices and cases. For chemical notation type `\ce{H2O <=> H+ + OH-}`. The bundled renderer handles mathematical expressions. It excludes document commands, custom macros and external files. Unknown commands and unsupported glyphs show a message.
+- Choose type size and color, and enter an accessible label. The preview fits its pane. Check the dimensions and print size below it. Use **Fit to page** to scale the expression to the drawing. To attach it to words, select the equation and text frame together and choose **Pin**.
+- Double-click to revise the original formula. **Convert to curves** replaces the expression with editable path outlines. Undo restores the formula. Keep a project copy if you need to change the TeX later.
+
+The project stores both the source text and numerical outlines. Opening or exporting a figure renders the stored geometry without running the source.
+
 ## Graphs and analysis
 
 **Quick charts** use the compact table formats in the [illustration guide](illustration.md#scientific-graphs). **Combine series** draws multiple series from one or more worksheets. Choose the source, X and Y fields, series style and missing-value handling for each. Filter by group or split into separate series. The read-only indicator means the table has a source such as a measurement or formula.

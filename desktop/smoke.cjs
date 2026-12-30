@@ -12,7 +12,7 @@ module.exports = async function audit(win) {
     const groups=await requestProject('?library=1')
     if(!Array.isArray(groups.folders))throw Error('Missing project organizer')
     const info=await GuideUI.inventory()
-    if(!info.tools.includes('learn_cellfolio')||info.commands.length<85)throw Error('Missing tool guide')
+    if(!info.tools.includes('learn_cellfolio')||info.commands.length<88)throw Error('Missing tool guide')
     if(!info.tools.includes('inspect_affinity')||!info.tools.includes('import_affinity')||typeof affinityDialog!=='function')throw Error('Missing built-in Affinity reader')
     if(!['chemical_guide','inspect_chemical','draw_chemical','export_chemical'].every(key=>info.tools.includes(key)))throw Error('Missing local chemistry tools')
     const counts={tools:info.tools.length}
@@ -213,7 +213,7 @@ module.exports = async function audit(win) {
         if(fn())return
         await new Promise(resolve=>setTimeout(resolve,80))
       }
-      throw Error('Chemical editor failed '+(document.querySelector('#chError')?.textContent||''))
+      throw Error('Drawing editor failed '+(document.querySelector('#chError, #eqError, #pfError')?.textContent||''))
     }
     await waitDrawing(()=>document.querySelector('#chStats strong')?.textContent==='C2H4O2')
     document.querySelector('[data-ch="apply"]').click()
@@ -227,6 +227,20 @@ module.exports = async function audit(win) {
     await waitDrawing(()=>document.querySelector('#prScene svg'))
     dialog.close()
     await waitDrawing(()=>!dialog.open)
+    acts.addEquation()
+    await waitDrawing(()=>document.querySelector('#eqPreview path')&&!document.querySelector('[data-eq=apply]').disabled)
+    document.querySelector('[data-eq=apply]').click()
+    await waitDrawing(()=>one()?.equation&&!document.querySelector('#eqStudio'))
+    if(!one().equation.d.startsWith('M')||!engine.validate(doc).things.at(-1)?.equation)throw Error('Missing equation')
+    counts.formula=one().equation.tex.slice(0,22)
+    acts.newPictureFrame()
+    document.querySelector('[data-pf=icons]').click()
+    document.querySelector('#pfGrid button').click()
+    await waitDrawing(()=>!document.querySelector('[data-pf=clear]').disabled)
+    document.querySelector('[data-pf=shape-oval]').click()
+    document.querySelector('[data-pf=apply]').click()
+    await waitDrawing(()=>one()?.picture?.shape==='oval'&&!document.querySelector('#pfStudio'))
+    counts.frame=one().key
     if(!NativeFiles.enabled||!await NativeFiles.save(true))throw Error('Could not create native document '+$('#toast')?.textContent)
     change(()=>doc.name='Saved directly')
     if(!NativeFiles.link()?.dirty||!await NativeFiles.save()||NativeFiles.link()?.dirty)throw Error('Direct save failed')

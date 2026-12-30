@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait, temp }) => {
+  await run('acts.new()')
+  const a = (k) => click('[data-eq="' + k + '"]'),
+    field = (k) => p.locator('#eq' + k)
+  const ready = () => wait('!!$("#eqPreview svg")&&!$("[data-eq=apply]").disabled')
+  const done = () => wait('!$("#eqStudio")')
+  await run('acts.addEquation()')
+  await ready()
+  await wait('document.querySelectorAll("#eqGrid svg").length>=24')
+  assert.ok(
+    await run(
+      '$("#eqStudio .eq-presets").getBoundingClientRect().right <= $("#eqStudio .eq-main").getBoundingClientRect().left',
+    ),
+  )
+  assert.ok(await run('$("#eqGrid button").clientHeight > 70'))
+
+  await field('Query').fill('regression')
+  await click('#eqGrid button')
+  await ready()
+  await a('cat-Greek')
+
+  await field('Input').fill('a+b')
+  await field('Input').selectText()
+  await a('cat-Structure')
+  await a('sym-0')
+  await ready()
+  assert.equal(await field('Input').inputValue(), '\\frac{a+b}{b}')
+  await a('inline')
+  await ready()
+  await field('Alt').fill('Ratio')
+  await field('Size').fill('40')
+  await a('apply')
+  await done()
+  assert.equal(await run('one().equation.alt'), 'Ratio')
+  assert.equal(await run('one().equation.display'), false)
+  const eq = await run('one().id')
+  await run('acts.editEquation()')
+  await ready()
+  await field('Input').fill('\\invalidcommand{a}')
+  await wait('$("#eqError").textContent.includes("Undefined")')
+  assert.equal(await run('$("[data-eq=apply]").disabled'), true)
+  await field('Input').fill('\\begin{bmatrix}3&4\\\\ 1&2\\end{bmatrix}')
+  await a('display')
+  await ready()
+
+  await p.setViewportSize({ width: 974, height: 652 })
+
+  assert.equal(await run('$("#eqStudio").scrollWidth>$("#eqStudio").clientWidth'), false)
+  await a('apply')
+  await done()
+  assert.equal(await run('one().id'), eq)
+  assert.ok(await run('one().equation.tex.includes("bmatrix")'))
+  await run('acts.editEquation()')
+  await field('Input').fill('\\sqrt{x}+\\ce{H2O}')
+  await ready()
+  await a('curves')
+  await done()
+  assert.equal(await run('one().kind'), 'path')
+  assert.ok(await run('one().d.length>500'))
+  await run('acts.undo()')
+  await wait('doc.things.length===1&&doc.things[0].kind==="equation"')
+  assert.ok(await run('doc.things[0].equation.tex.includes("bmatrix")'))
+  await run('sel=[doc.things[0].id];paint();acts.editEquation()')
+  await ready()
+  await field('Input').fill('a=5')
+  await ready()
+  await p.keyboard.press('Control+Enter')
+  await done()
+  assert.equal(await run('one().equation.tex'), 'a=5')
+})

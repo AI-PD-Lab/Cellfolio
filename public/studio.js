@@ -285,6 +285,7 @@ function paint() {
           )
         : '') +
       (sel.length===1 && InkStudio.shape(o)?btn('inkWidth','move-vertical','Ink','Edit brush and stroke width','toolCaption'):'')+
+      (sel.length===1 && o.equation?btn('editEquation','sigma','Equation','Edit the expression, math style and size','toolCaption'):'')+
       (sel.length===1 && o.table?btn('editTable','table-2','Edit table','Edit table and cell styles','toolCaption'):'')+
       (sel.length===1 && o.diagram?btn('editDiagram','workflow','Edit steps','Edit diagram layout and content','toolCaption'):'')+
       (sel.length===1 && o.inset?btn('inset','zoom-in','Detail','Edit magnified view','toolCaption'):'')+
@@ -403,6 +404,7 @@ function selectionName(o) {
           : o.text ||
             {
               chart: o.chart?.title || 'Chart',
+              equation: o.equation?.alt || 'Equation',
               table: o.table?.title || 'Table',
               diagram: o.diagram?.title || Diagrams.layouts[o.diagram?.layout],
               rect: 'Rectangle',
@@ -610,6 +612,7 @@ function panelUI() {
           'border wide',
         ) +
         btn('typeStudio','type','Text studio','Paragraphs, columns, styles and text on curves','primary labPanelButton')+
+        btn('addEquation','sigma','Equation','Mathematics, statistics and chemical notation')+
         btn('typeArc','orbit','Curved label')+
         btn('typePath','spline','Text on selection')+
         btn('textStyles','book-type','Project text styles')+
@@ -930,7 +933,7 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table'].includes(clicked?.kind) || clicked?.picture || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
+        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table', 'equation'].includes(clicked?.kind) || clicked?.picture || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
         if (one().picture) acts.pictureFrame()
@@ -940,6 +943,7 @@ stage.onpointerdown = (e) => {
         else if (one().sequence) acts.sequences()
         else if (one().chemical) acts.editChemical()
         else if (one().trace?.drawing||ProteinArt.fromIcon(one())) acts.editProtein()
+        else if (one().equation) acts.editEquation()
         else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()
         else if (one().inset) acts.inset()
