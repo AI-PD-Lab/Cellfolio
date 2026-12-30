@@ -10,6 +10,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     cmd = (k) => click('[data-dfc="' + k + '"]'),
     ok = () => click('#dialog button.primary'),
     ready = () => wait('$("#dfCanvas svg")&&!$("#dialog button.primary").disabled')
+  await click('.wsLayout details:has([data-a=dataField]) summary')
   await click('[data-a="dataField"]:visible')
   await ready()
   await cmd('paste')

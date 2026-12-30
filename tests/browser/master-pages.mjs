@@ -9,6 +9,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     cmd = (k) => click('[data-master-cmd="' + k + '"]'),
     show = (k) => click('[data-mp-board="' + k + '"]'),
     apply = () => click('#dialog button.primary')
+  await click('.wsLayout details:has([data-a=masters]) summary')
   await click('[data-a=masters]:visible')
   await field('name').fill('Study header')
   await cmd('create')
