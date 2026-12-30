@@ -2,17 +2,18 @@
 
 # Connected tools
 
-The full desktop server lists 93 tools and 86 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
+The full desktop server lists 94 tools and 86 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (68)
+## Core tools (69)
 
 | Name | Purpose |
 | --- | --- |
 | `asset_guide` | Learn what saved artwork contains and how to exchange a kit or reuse a selection. |
+| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, guide, editable draft or change proposal. Optional ids limit context to visible layers. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
 | `browse_brushes` | Find editable biological brush presets. Provide a preset name to retrieve its complete track and marker recipe. |
 | `browse_icons` | Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution. |
 | `browse_shapes` | List adjustable geometry, arrow, laboratory and flowchart shapes and their value ranges. Use shape in edit_figure to insert or update one. |

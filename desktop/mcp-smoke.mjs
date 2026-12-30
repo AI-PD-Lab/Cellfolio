@@ -39,6 +39,7 @@ try {
   assert.equal(ids.size, tools.length)
   for (const id of [
     'learn_cellfolio',
+    'assist_figure',
     'inspect_text_pins',
     'inspect_text_wrap',
     'inspect_pdf',
@@ -72,6 +73,10 @@ try {
   assert.equal(drawing.pages.length, 1)
   const afPreview = await call('import_affinity', { file: afFile, dryRun: true })
   assert.equal(afPreview.pages[0].counts.path, 7)
+  const proposed = await call('assist_figure', { question: 'Draft Image → Encoder → Classifier',useModel:false })
+  assert.equal(proposed.saved,false)
+  assert.equal(proposed.commands[0].op,'diagram')
+  assert.equal((await call('list_figures')).figures.length, 0)
   const source = await call('create_figure', { name: 'App test', template: 'car-t' })
   const { created } = await call('manage_project_folder', { action: 'create', name: 'Tests' })
   await call('organize_figures', {

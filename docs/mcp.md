@@ -77,6 +77,25 @@ codex mcp add cellfolio-local -- node "$PWD/scripts/stdio.mjs"
 
 Alternatively, configure a local stdio server in Claude or another MCP client with the absolute path to `node` as the executable and the absolute path to `scripts/stdio.mjs` as its argument. If you set `CELLFOLIO_DIR`, `PORT` or `CELLFOLIO_PYTHON`, pass the same values to the editor and server. Restart the client after configuration.
 
+## Preview changes on a saved figure
+
+The read-only `assist_figure` tool uses the same local editing, guidance and draft tools as the in-app Assistant. Pass a saved project ID, an optional board and the visible layer IDs you want it to consider. For a new diagram you can omit the project.
+
+```json
+{
+  "id": "PROJECT_ID",
+  "ids": ["caption-a", "caption-b", "caption-c"],
+  "question": "Align the labels along their top edge and use 24 px gaps",
+  "mode": "edit",
+  "useModel": false,
+  "preview": true
+}
+```
+
+- Replace the example IDs with values from `inspect_figure`. Choose `chat`, `edit` or `draft`. Set `useModel` to false for deterministic commands and guide lookup only.
+- Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
+- Pass approved commands to `edit_figure` with the same project and board IDs. Set `dryRun` to true to check the edit before making a revision.
+
 ## Verify the connection
 
 Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 62 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.

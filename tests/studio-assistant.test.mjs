@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { service } from '../server/api.mjs'
 import { engine as E } from '../scripts/common.mjs'
 const A = E.author
 const text = (id, word, x, y, fs = 20, color = '#334455', extra = {}) => ({
@@ -186,7 +187,7 @@ test('guide answers and draft labels are local, exact and suitable for review', 
     ['Where are protein structures?', 'PDB', 'proteinIcon'],
     ['How can I select multiple objects?', 'Drag right', 'panel:arrange'],
     ['How can I align labels?', 'distribute', 'panel:arrange'],
-    ['How do I import a ChemDraw file?', 'drawing', 'chemistry'],
+    ['How do I import a ChemDraw file?', 'CDXML', 'chemistry'],
     ['How do I edit a photo?', 'layers', 'imageLab'],
   ]) {
     const answer = ask(question)
@@ -220,4 +221,114 @@ test('guide answers and draft labels are local, exact and suitable for review', 
     JSON.parse(shorter.context).layers.map((l) => l.ref),
     ['L1', 'L2', 'L3'],
   )
+})
+
+function connected(localAI) {
+  const records = new Map()
+  const api = service(
+    { ...E, localAI },
+    {
+      write: async (r) => records.set(r.id, structuredClone(r)),
+      read: async (k) => structuredClone(records.get(k)),
+    },
+    'http://127.0.0.1:4173',
+  )
+  return { api, records }
+}
+test('assist_figure returns real layer IDs, previewable commands and no saved revision', async () => {
+  const { api, records } = connected()
+  const { id } = await api.execute('import_figure', { project: page })
+  const before = JSON.stringify(records.get(id))
+  const args = { id, ids: three, question: 'Align left', mode: 'edit', preview: true }
+  const changes = await api.execute('assist_figure', args)
+  assert.equal(changes.saved, false)
+  assert.equal(changes.modelAvailable, false)
+  assert.deepEqual(changes.commands[0].ids, three)
+  assert.ok(changes.changes.length >= 2)
+  assert.match(changes.preview, /^data:image\/png;base64,iVBOR/)
+  const dry = await api.execute('edit_figure', {
+    id,
+    commands: changes.commands,
+    board: changes.board,
+    dryRun: true,
+  })
+  assert.equal(dry.dryRun, true)
+  assert.equal(records.size, 1)
+  assert.equal(JSON.stringify(records.get(id)), before)
+  for (const input of [
+    { ids: ['private'] },
+    { ids: ['missing'] },
+    { ids: ['first', 'first'] },
+    { question: '' },
+    { mode: 'apply' },
+    { provider: 'codex' },
+    { question: 'a'.repeat(1601) },
+  ])
+    await assert.rejects(api.execute('assist_figure', { ...args, ...input }))
+  const { id: child } = await api.execute('edit_figure', { id, commands: changes.commands })
+  assert.notEqual(child, id)
+  assert.deepEqual(
+    records
+      .get(child)
+      .doc.things.slice(0, 3)
+      .map((o) => o.x),
+    [-3, -3, -3],
+  )
+  assert.equal(JSON.stringify(records.get(id)), before)
+})
+test('assist_figure supplies draft, tool and metadata through the normal MCP protocol', async () => {
+  const { api, records } = connected(E.localAI)
+  const { result } = await api.rpc({ method: 'tools/list', id: 1 })
+  const tool = result.tools.find((o) => o.name === 'assist_figure')
+  assert.ok(tool.annotations.readOnlyHint && !tool.annotations.openWorldHint)
+  const draft = await api.execute('assist_figure', {
+    question: 'Draft Image → Encoder → Classifier',
+    useModel: false,
+  })
+  assert.deepEqual(
+    draft.draft.stages.map((s) => s.icon),
+    ['ml_image', 'ml_encoder', 'ml_softmax'],
+  )
+  assert.ok(draft.commands[0].op === 'diagram')
+  const check = await api.execute('edit_figure', { commands: draft.commands, dryRun: true })
+  assert.equal(check.count, 1)
+  const topic = await api.execute('assist_figure', { question: 'How can I import a ChemDraw file?' })
+  assert.equal(topic.topic, 'chemical')
+  assert.ok(topic.tools.some((t) => t.mcp.name === 'draw_chemical'))
+  assert.match(topic.text, /CDXML/)
+  const response = await api.rpc({
+    method: 'tools/call',
+    id: 2,
+    params: { name: 'assist_figure', arguments: { question: 'Add a red rectangle', preview: true } },
+  })
+  assert.ok(response.result.content.some((m) => m.type === 'image' && m.data.startsWith('iVBOR')))
+  assert.equal(records.size, 0)
+})
+test('the MCP model has no hidden labels, paths, sheets, image pixels or unreviewed changes', async () => {
+  let prompt,
+    calls = 0
+  const { api, records } = connected({
+    available: () => true,
+    respond: async (req) => {
+      calls++
+      prompt = req
+      if (req.edit) return { commands: [{ op: 'delete', ids: ['L1'] }] }
+      return { text: 'Short caption' }
+    },
+  })
+  const { id } = await api.execute('import_figure', { project: page })
+  const request = { id, ids: ['first'], question: 'Suggest one short title' }
+  const disabled = await api.execute('assist_figure', { ...request, useModel: false })
+  assert.equal(disabled.source, 'tools')
+  assert.equal(calls, 0)
+  const out = await api.execute('assist_figure', request)
+  assert.equal(calls, 1)
+  assert.equal(out.source, 'on-device model')
+  assert.match(prompt.context, /Sample/)
+  assert.doesNotMatch(prompt.context, /private word|Fixed|Results|first|bytes|src|sheets|file:/)
+  await assert.rejects(
+    api.execute('assist_figure', { id, question: 'Shorten the labels', ids: three, mode: 'edit' }),
+    /supported/,
+  )
+  assert.equal(records.size, 1)
 })

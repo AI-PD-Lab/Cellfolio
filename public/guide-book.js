@@ -213,6 +213,11 @@ const GuideBook = (() => {
         'chemistry',
       ],
       [
+        'Import a chemical drawing',
+        'Choose Open file in Chemical structure, then select a CDX, CDXML, SMILES, MOL or SDF file. You can also drop the file on the drawing canvas.',
+        'chemistry',
+      ],
+      [
         'Add a ring',
         'Pick a ring. Click an atom to share it, or drag from a bond to fuse rings on that side.',
       ],

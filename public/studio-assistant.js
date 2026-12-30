@@ -282,8 +282,11 @@ const StudioAssistant = (() => {
     }
     const hits = relevant ? E.author.ToolIndex.search(targets, { query: relevant, limit: 5 }).items : []
     const exact = hits.find((row) => basic(row.title) === relevant)
-    const specific = hits.find((row) => /^(?:image|data|effect):/.test(row.id)&&
-       (!topic || keywords.every(w=>basic(row.title).includes(w))))
+    const specific = hits.find(
+      (row) =>
+        /^(?:image|data|effect):/.test(row.id) &&
+        (!topic || keywords.every((w) => basic(row.title).includes(w))),
+    )
     if (exact || specific) {
       const chosen = exact || specific
       offer(chosen.id)
@@ -314,6 +317,8 @@ const StudioAssistant = (() => {
               : topicId === 'exchange' && /\b(?:affinity|afdesign)\b/.test(q)
                 ? 2
                 : -1
+      if (topicId === 'chemical' && /\b(?:chemdraw|import|file|open|cdx|cdxml|smiles|mol|sdf)\b/.test(q))
+        steps[1].score += 200
       if (steps[preferred]) steps[preferred].score += 200
       const step = steps.sort((a, b) => b.score - a.score)[0]
       if (step) {
@@ -324,8 +329,8 @@ const StudioAssistant = (() => {
       if (!actions.length) for (const step of steps) offer(step.tool)
     }
     for (const item of hits) {
-      const match = basic(item.title+' '+(item.group||''))
-      if (!topic || keywords.every(w => match.includes(w))) offer(item.id)
+      const match = basic(item.title + ' ' + (item.group || ''))
+      if (!topic || keywords.every((w) => match.includes(w))) offer(item.id)
     }
     if (!answers.length && actions.length)
       answers.push('I found these tools in the editor. Choose one to see its settings.')
@@ -1014,5 +1019,40 @@ const StudioAssistant = (() => {
       )
     )
   }
-  return { suggest, canOpen, fallback }
+  function draftIcon(E, step, stages) {
+    const term = clean(step.icon || step.label).slice(0, 90)
+    const topic = stages.map((s) => s.label).join(' ')
+    const ml =
+      /\b(?:neural|classifier|encoder|decoder|classification|dataset|model|embedding|transformer|attention|cnn|convolution|ml|mlp|machine learning|training|inference)\b/i.test(
+        topic,
+      )
+    if (ml) {
+      const preferred = {
+        input: 'image',
+        'input image': 'image',
+        image: 'image',
+        images: 'image',
+        dataset: 'database',
+        data: 'database',
+        'training set': 'database',
+        model: 'mlp',
+        network: 'mlp',
+        'neural network': 'mlp',
+        'feature extraction': 'maps',
+        features: 'maps',
+        classification: 'probability',
+        classifier: 'softmax',
+        output: 'probability',
+        prediction: 'probability',
+        predictions: 'probability',
+        inference: 'probability',
+      }[basic(step.label)]
+      if (typeof preferred === 'string') {
+        const candidate = E.search('ml_' + preferred, 1)[0]
+        if (candidate?.id === 'ml_' + preferred) return candidate
+      }
+    }
+    return E.search(term, 1)[0] || E.search(clean(step.label), 1)[0]
+  }
+  return { suggest, canOpen, fallback, draftIcon }
 })()

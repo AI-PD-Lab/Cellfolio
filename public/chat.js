@@ -44,10 +44,7 @@ function makePlan(result, prompt) {
     const label = String(s.label || s.icon || 'Stage ' + (i + 1))
       .slice(0, 48)
       .trim()
-    const term = String(s.icon || label)
-      .trim()
-      .slice(0, 90)
-    const pick = engine.search(term, 1)[0] || engine.search(label, 1)[0]
+    const pick = StudioAssistant.draftIcon(engine, { ...s, label }, result.stages)
     if (!pick) unmatched.push(label)
     return { label, icon: pick?.id || null }
   })
@@ -69,7 +66,12 @@ function makePlan(result, prompt) {
 let chatTask,
   providerCheck = 0,
   findingConnections = false
-const builtInChatTools = () => ({ id: 'built-in', name: 'Cellfolio · Figure tools', local: true, model: false })
+const builtInChatTools = () => ({
+  id: 'built-in',
+  name: 'Cellfolio · Figure tools',
+  local: true,
+  model: false,
+})
 
 async function chatResult(provider, prompt, mode, state, previous, signal) {
   const local = provider.id === 'built-in'

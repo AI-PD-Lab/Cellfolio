@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import localAI from '../desktop/assistant/runtime.cjs'
 import { analyzeChemical } from './chemical.mjs'
 import { writeAffinity } from './affinity/write.mjs'
 import { readAffinity } from './affinity/index.mjs'
@@ -148,6 +149,7 @@ export const library = catalog.map(({ id, name, category, mlTopic, tags, author,
 }))
 export const engine = createEngine(library)
 engine.author = createAuthoring(engine, library)
+engine.localAI = localAI
 engine.readAffinity = readAffinity
 engine.chemistry = async (input, signal) => {
   const codec = engine.author.ChemicalFiles

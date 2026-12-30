@@ -86,6 +86,22 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       },
     ),
     make(
+      'assist_figure',
+      'Ask the built-in Cellfolio assistant for a layout check, guide, editable draft or change proposal. Optional ids limit context to visible layers. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      {
+        ...base,
+        ids: array(layerId, 80),
+        question: text('A short task or question, for example “Align and space the selected layers”.'),
+        mode: oneOf('chat', 'edit', 'draft'),
+        preview: simple('boolean', 'Include the proposed page as a PNG when changes are available.'),
+        useModel: simple(
+          'boolean',
+          'Allow the built-in language model for writing and drafts. Set false for deterministic tools only.',
+        ),
+      },
+      ['question'],
+    ),
+    make(
       'workspace_guide',
       'Find tools by topic, including icons, brushes, shapes, graphs, statistics, image commands and adjustments where installed. Each result names the next MCP tool and any command or catalog ID. Use editor_guide for edit_figure command settings. Omit query to browse.',
       {
@@ -2481,6 +2497,99 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     return book ? bookGuide(searchIndex) : editor.ToolIndex.guide(searchIndex, a)
   }
+  // A proposal is a read operation. Commands use real IDs only after passing
+  // the same restricted edit review as the in-app assistant. No write path or
+  // external provider is reachable here.
+  async function assistFigure(a) {
+    check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    check(!a.board || a.id, 'Provide a saved project for a specific board.')
+    const doc = await root(a)
+    const ids = a.ids || []
+    const visible = new Set(doc.things.filter((o) => !o.hidden).map((o) => o.id))
+    check(
+      ids.every((k) => visible.has(k)) && new Set(ids).size === ids.length,
+      'Choose distinct, visible layers on this page.',
+    )
+    const findIcon = (key) => engine.search(key, 6).find((o) => o.id === key)
+    const { context, refs } = editor.AssistantEdits.context(doc, ids, doc.things, findIcon)
+    const request = { question: a.question, mode: a.mode || 'chat', context }
+    const env = { refs, doc }
+    const modelAvailable = !!engine.localAI?.available()
+    const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
+    let r = editor.StudioAssistant.suggest(engine, request, env)
+    if (
+      science &&
+      (r.actions?.length || r.topic) &&
+      /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(a.question)
+    ) {
+      if (!searchIndex) await workspaceGuide({ limit: 1 })
+      if (searchIndex) {
+        env.rows = [
+          ...editor.toolRows(),
+          ...searchIndex.filter((row) => /^(?:data|image|effect):/.test(row.id)),
+        ]
+        r = editor.StudioAssistant.suggest(engine, request, env)
+      }
+    }
+    if (r.generate) {
+      const mode = r.generate
+      if (modelAvailable && a.useModel !== false) {
+        r = await engine.localAI.respond({
+          question: a.question,
+          context: r.context || context,
+          edit: mode === 'edit',
+          draft: mode === 'draft',
+        })
+        result.source = 'on-device model'
+      } else r = editor.StudioAssistant.fallback(engine, { ...request, mode }, env)
+    }
+    const label = (s, n) =>
+      String(s || '')
+        .trim()
+        .slice(0, n)
+    if (r.text) result.text = label(r.text, 3500)
+    if (r.topic) result.topic = r.topic
+    if (r.actions?.length) {
+      const available = new Set([...baseTools, ...tools, ...(science?.tools || [])].map((t) => t.name))
+      const catalog = env.rows || editor.toolRows()
+      result.tools = r.actions
+        .filter(editor.StudioAssistant.canOpen)
+        .map((id) => catalog.find((row) => row.id === id))
+        .filter(Boolean)
+        .map(({ id, title, mcp }) => ({ id, title, ...(mcp && available.has(mcp.name) ? { mcp } : {}) }))
+    }
+    let commands = r.commands
+    if (r.stages) {
+      check(
+        Array.isArray(r.stages) && r.stages.length >= 2 && r.stages.length <= 8,
+        'Describe two to eight stages.',
+      )
+      const stages = r.stages.map((s) => {
+        const title = label(s.label, 48)
+        const icon = editor.StudioAssistant.draftIcon(engine, s, r.stages)?.id
+        return { title, ...(icon ? { icon } : {}) }
+      })
+      const title = label(r.title, 76) || 'New diagram'
+      result.draft = { title, stages }
+      commands = [
+        { op: 'diagram', options: { layerName: title, values: { style: 'solid', steps: stages } } },
+      ]
+    }
+    if (commands?.length) {
+      const review = editor.AssistantEdits.plan(engine, doc, commands, refs, findIcon)
+      result.commands = editor.AssistantEdits.validate(editor, commands, refs)
+      result.changes = review.changes
+      result.next =
+        'Inspect the changed layers and commands. To test them against this page, pass commands to edit_figure with dryRun true and the same source and board.'
+      if (a.preview) {
+        check(engine.graphics?.png, 'Use a desktop edition for PNG previews.')
+        const width = Math.max(1, Math.min(Math.round(doc.w), 1080, Math.floor((1500 * doc.w) / doc.h)))
+        result.preview =
+          'data:image/png;base64,' + (await engine.graphics().png(review.doc, { width })).bytes
+      }
+    }
+    return result
+  }
   async function execute(name, a) {
     const t = tools.find((t) => t.name === name)
     check(t, 'Unknown workspace tool.')
@@ -2490,6 +2599,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'review_threads') return editor.Review.list((await read(a.id)).doc, a)
     if (name === 'figure_history') return history(a)
     if (name === 'compare_figures') return compareVersions(a)
+    if (name === 'assist_figure') return assistFigure(a)
     if (name === 'learn_cellfolio') return workspaceGuide(a, true)
     if (name === 'workspace_guide') return workspaceGuide(a)
     if (name === 'workspace_layout') return editor.WorkspaceLayout.guide(a)
