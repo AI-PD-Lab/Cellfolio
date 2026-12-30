@@ -314,6 +314,7 @@ const FigureLinks = (() => {
       check(selected.length, 'Select the layers to link first.')
       unlocked(selected)
       check(!selected.some((o) => o.symbol || o.flow), 'Detach existing links first.')
+      check(!selected.some((o) => o.inset?.ids), 'Detach an inset before including it in a symbol.')
       const symbol = id(a.id ?? uid()),
         instance = uid()
       check(!all.some((o) => o.symbol?.id === symbol), 'A symbol with this ID already exists.')

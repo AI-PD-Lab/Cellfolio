@@ -403,7 +403,10 @@ Object.assign(acts, {
   raise: () => moveLayer(true),
   lower: () => moveLayer(false),
   copy: () => {
-    if (sel.length) clip = clone(current())
+    if (sel.length) {
+      clip = clone(current())
+      Insets.preserve(clip, doc.things)
+    }
   },
   cut: () => {
     acts.copy()
@@ -517,6 +520,7 @@ stage.oncontextmenu = (e) => {
         ['duplicate', 'copy-plus', 'Duplicate'],
         ['transformSelection', 'scaling', 'Transform selection…'],
         ...(sel.length===1&&one().kind==='image'?[['scaleBar','ruler','Calibrate & add scale bar…']]:[]),
+        ...InsetUI.actions(),
         ['constraints','pin','Layout constraints…'],
         ['isolateLayers','scan','Isolate selection'],
         ['repeatCopies', 'repeat', 'Repeat selection…'],

@@ -4,7 +4,7 @@ function createGraphics(loadPack, rasterize = null) {
   const pending = new Map(),
     index = new Map([...own, ...bio].map((entry) => [entry.id, entry]))
   async function ensureArtwork(things) {
-    const keys = new Set(things.map((o) => o.key).filter(Boolean))
+    const keys = new Set(Insets.artwork(things).map((o) => o.key).filter(Boolean))
     await Promise.all(
       [...keys].map(async (k) => {
         if (Object.hasOwn(art, k)) return

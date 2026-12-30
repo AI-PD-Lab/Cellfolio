@@ -153,6 +153,8 @@ function snapshot() {
 }
 function finish() {
   if(linkSnapshot && linkSnapshot===past.at(-1)){
+    if (Artboards.active(linkSnapshot) === Artboards.active(doc) && Insets.preserve(doc.things, linkSnapshot.things))
+      toast('A source was removed. Its inset now holds an independent copy.')
     LayerPanel.attach(linkSnapshot)
     FigureLinks.sync(linkSnapshot,doc)
     if(Artboards.active(linkSnapshot)===Artboards.active(doc)&&doc.w===linkSnapshot.w&&doc.h===linkSnapshot.h)
@@ -204,7 +206,7 @@ function canvas() {
     height: H + 'px',
   })
   DrawingAids.frame()
-  const displayed=LayerPanel.contents(doc.things)
+  const displayed=LayerPanel.contents(Insets.bind(doc.things))
   $('#paper').innerHTML = svgDoc(displayed===doc.things?doc:{...doc,things:displayed}, true)
   if (typeSession) positionEditor()
   $('#percent').textContent = Math.round(100 * scale) + '%'
@@ -246,6 +248,7 @@ function paint() {
             'toolCaption ' + (lockRatio ? 'active' : ''),
           )
         : '') +
+      (sel.length===1 && o.inset?btn('inset','zoom-in','Detail','Edit magnified view','toolCaption'):'')+
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
@@ -279,7 +282,7 @@ function paint() {
           )
         : '') +
       (sel.length===1&&o.kind==='chart'&&o.chart.type==='scientific'?btn('releaseChart','ungroup','Layers','Turn the graph into editable text and vector layers','toolCaption'):'')+
-      (sel.length===1&&o.kind==='image'?btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
+      (sel.length===1&&o.kind==='image'?btn('inset','zoom-in','','Magnify a region')+btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
       (sel.length === 1 && ['icon', 'image'].includes(o.kind)
         ? btn('crop', 'crop', 'Crop', 'Crop or mask artwork', 'toolCaption')
         : '') +
@@ -849,12 +852,13 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
+        (['text', 'path', 'chart', 'strand', 'inset'].includes(clicked?.kind) || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
         if(isLine(one()))acts.route()
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
+        else if (one().inset) acts.inset()
         else if(one().ribbon)acts.bioBrush()
         else if (one().duplex) acts.editBrush()
         else if (one().parametric) acts.editShape()
@@ -1133,7 +1137,7 @@ async function output(kind, ratio, bg, figure = doc, dpi) {
   }
 }
 async function loadDoc(d) {
-  await Promise.all(d.things.filter((o) => o.key).map((o) => loadIcon(o.key)))
+  await Promise.all(Insets.artwork(d.things).filter((o) => o.key).map((o) => loadIcon(o.key)))
 }
 async function replaceDoc(d, draftId = id()) {
   try {

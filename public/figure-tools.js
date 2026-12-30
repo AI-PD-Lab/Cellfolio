@@ -274,6 +274,7 @@ function figureTools(el) {
     btn('measure', 'ruler', 'Measure distance & area', 'Measure (M)') +
     (doc.guides ? btn('guideVisibility', 'eye', doc.guides.visible ? 'Hide guides' : 'Show guides') : '') +
     btn('scaleBar', 'ruler', 'Scale bar') +
+    btn('inset', 'zoom-in', 'Magnified view') +
     btn('links','component','Symbols & colors') +
     btn('artboards','panels-top-left','Artboards & slices') +
     btn('pages', 'scan', 'Canvas size') +

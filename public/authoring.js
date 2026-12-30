@@ -46,6 +46,7 @@ function createAuthoring(engine, library) {
     text: 'text color fs family align leading tracking glyphWidth slant bold italic underline runs wraps originalInk typeset',
     icon: 'key hue parts crop skew',
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
+    inset: '',
     chart: 'chart',
     strand: 'key points unit spacing offset smooth follow closed hue duplex parts ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
@@ -104,6 +105,10 @@ function createAuthoring(engine, library) {
     guides: [
       'rows cols margin gutter x y visible clear insets rowGap locked',
       'Set nonprinting panel guides. Use a single margin or insets [top, right, bottom, left]. gutter is shared unless rowGap is provided. x and y list custom positions, up to 64 per axis. All positions are in page pixels. Set locked to fix ruler guides.',
+    ],
+    inset: [
+      'action id layerName x y w h rot values sources',
+      'Magnify part of the selected layers. Edit the frame, connectors and scale bar. Detach or relink the source.',
     ],
     scaleBar: [
       'field values display clear forget',
@@ -379,6 +384,7 @@ function createAuthoring(engine, library) {
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
         ...(command === 'scaleBar' ? ScaleMarks.guide() : {}),
+        ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
@@ -483,6 +489,7 @@ function createAuthoring(engine, library) {
       )
       for (const x of a.objects) {
         check(object(x) && own(kinds, x.kind), 'Unknown object kind.')
+        check(x.kind !== 'inset', 'Use the inset command to create a detail view.')
         only(x, 'id kind ' + common + ' ' + kinds[x.kind], x.kind)
         if (x.id !== undefined) check(validId(x.id), 'Choose a valid object id.')
       }
@@ -773,6 +780,7 @@ function createAuthoring(engine, library) {
           o.chart.imageResult.image = ids.get(o.chart.imageResult.image)
       }
       Constraints.remap(copies, ids)
+      Insets.remap(copies, ids)
       FigureLinks.remap(copies)
       transform(copies, { dx: dx * i, dy: dy * i, scale: scale ** i, angle: angle * i })
       d.things.push(...copies)
@@ -1219,6 +1227,38 @@ function createAuthoring(engine, library) {
       }
       const items = op === 'select' && (!ids || !ids.length) ? d.things : resolve(ids ?? selected)
       if (op === 'select') return select(d, items, a)
+      if (op === 'inset') {
+        const action = a.action || 'create'
+        only(a.values || {}, Insets.fields, 'inset')
+        if (a.values?.bar != null) only(a.values.bar, Object.keys(ScaleMarks.defaults), 'inset scale bar')
+        let o
+        if (action === 'create') {
+          o = Insets.create(d, items, a, a.id ?? uuid())
+          add([o])
+        } else {
+          check(items.length === 1 && items[0].inset, 'Select one inset.')
+          o = items[0]
+          if (action === 'source') {
+            check(o.inset.ids, 'This detail has been detached.')
+            return resolve(o.inset.ids)
+          }
+          check(!o.locked, 'Unlock the inset before editing it.')
+          check(['update', 'link', 'detach', 'fit'].includes(action), 'Choose an inset action.')
+          if (action === 'detach') Insets.detach(o, d.things)
+          const ids = action === 'link' ? resolve(a.sources).map((q) => q.id) : undefined
+          Insets.update(o, d.things, a.values, ids)
+          for (const k of ['x', 'y', 'w', 'h', 'rot']) if (a[k] != null) o[k] = n(a[k])
+          if (a.layerName) o.layerName = title(a.layerName)
+          if (action === 'fit') {
+            const b = Insets.plan(o, d.things).b
+            o.h = (o.w * b.h * o.inset.region[3]) / (b.w * o.inset.region[2])
+          }
+        }
+        Insets.checkPage(d.things)
+        const warning = Insets.plan(o, d.things).warning
+        if (warning && (a.values?.bar || action === 'link')) throw Error(warning)
+        return [o]
+      }
       if (op === 'layers') return LayerTree.edit(d, items, a)
       if (op === 'ungroup' && a.id != null) return LayerTree.dissolve(d, items, a)
       if (op === 'panels') {
@@ -1445,7 +1485,9 @@ function createAuthoring(engine, library) {
         const applyPins = !['artboard', 'canvas', 'constraints'].includes(cmd.op)
         const beforePins = applyPins ? Constraints.capture(d) : null
         const beforeText = TypeLayout.capture(d)
+        const beforeDetail = d.things.some((o) => o.inset?.ids) ? d.things.slice() : null
         const result = perform(cmd)
+        if (beforeDetail && cmd.op !== 'artboard') Insets.preserve(d.things, beforeDetail)
         if (links) FigureLinks.sync(links, d)
         if (applyPins) Constraints.sync(beforePins, d)
         TypeLayout.refresh(d, beforeText)
@@ -1486,6 +1528,7 @@ function createAuthoring(engine, library) {
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group, folders: LayerTree.path(o) } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
+      ...(o.inset ? { inset: Insets.readable(o.inset) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
       ...(o.symbol ? { symbol: o.symbol } : {}),
       ...(o.inks ? { inks: o.inks } : {}),
@@ -1548,6 +1591,7 @@ function createAuthoring(engine, library) {
     Constraints,
     LayerTree,
     ScaleMarks,
+    Insets,
     Routes,
   }
   return studio

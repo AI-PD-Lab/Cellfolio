@@ -1,0 +1,136 @@
+#dialog:has(.izBody) {
+  width: min(96vw, 1060px);
+}
+.izBody {
+  grid-template-columns: minmax(0, 1.58fr) minmax(330px, 1fr);
+  align-items: start;
+}
+.izViews,
+.izQuick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.izViews {
+  padding: 4px;
+  background: #eff1f8;
+  border-radius: 10px;
+  width: fit-content;
+  margin: 0 auto;
+}
+.izQuick button,
+.izViews button {
+  font-size: 12px;
+  min-height: 30px;
+  font-weight: 550;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 7px;
+  display: inline-flex;
+}
+.izQuick button {
+  color: #4b546b;
+  border: 1px solid #dfe1ef;
+}
+.izViews button.active {
+  background: white;
+  box-shadow: 0 1px 5px #36386426;
+  color: #613acc;
+}
+.izPaper {
+  background-color: #f6f7fb;
+  background-image: radial-gradient(#d2d6e6 0.85px, transparent 0.85px);
+  background-size: 16px 16px;
+  border: 1px solid #e0e2ee;
+  margin: 14px 0;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.izVisual .izPaper #iz-preview {
+  width: 100%;
+  height: clamp(207px, 41vh, 473px);
+  display: block;
+  touch-action: none;
+  user-select: none;
+}
+#iz-result {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5440ab;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.izVisual .sub {
+  min-height: 36px;
+  text-align: center;
+  padding: 0 2%;
+  line-height: 1.55;
+}
+.izVisual .iconError {
+  padding-top: 8px;
+  text-align: center;
+}
+.izTools {
+  max-height: 68vh;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0 9px 5px 4px;
+  scroll-padding-bottom: 6px;
+}
+.izTools details {
+  border-top: 1px solid #e3e5ee;
+  padding: 3px 0;
+}
+.izControls {
+  margin-bottom: 9px;
+}
+.izTools summary {
+  cursor: pointer;
+  padding: 11px 1px;
+  color: #262942;
+  font-size: 13px;
+  font-weight: 620;
+}
+.izTools summary:hover {
+  color: #6642d6;
+}
+#dialog .izTools .sub {
+  line-height: 1.5;
+  margin: 6px 0 10px;
+}
+#dialog .izTools label.saveLook {
+  margin: 8px 0;
+  font-size: 12px;
+}
+#dialog .izTools label.saveLook span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.izTools #iz-choices {
+  border: 1px solid #e3e6ee;
+  border-radius: 9px;
+  overflow: auto;
+  padding: 3px 10px;
+  max-height: 185px;
+  scrollbar-width: thin;
+}
+#iz-count {
+  color: #737789;
+  font-weight: 500;
+}
+@media (max-width: 820px) {
+  .izBody {
+    grid-template-columns: 1fr;
+  }
+  .izTools {
+    overflow: visible;
+    max-height: none;
+  }
+  .izVisual .izPaper #iz-preview {
+    height: 34vh;
+  }
+}

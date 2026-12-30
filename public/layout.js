@@ -354,6 +354,7 @@ function createEngine(library) {
             'strand',
             'icon',
             'image',
+            'inset',
             'text',
             'ellipse',
             'rect',
@@ -492,7 +493,8 @@ function createEngine(library) {
           smooth: smooth !== false,
         })
       }
-      if (o.kind === 'chart') a.chart = chartData(o.chart)
+      if (o.kind === 'inset') a.inset = Insets.validate(o.inset, validatePage)
+      else if (o.kind === 'chart') a.chart = chartData(o.chart)
       else if (o.kind === 'icon' || o.kind === 'strand') {
         requireValue(index.has(o.key), 'Missing library icon')
         a.key = o.key
@@ -700,6 +702,7 @@ function createEngine(library) {
       }
       return a
     })
+    if (things.some((o) => o.inset)) Insets.checkPage(things)
     const sheets=d.sheets?.length?ScienceData.sheets(d.sheets):[]
     return {
       name: text(d.name, 100),

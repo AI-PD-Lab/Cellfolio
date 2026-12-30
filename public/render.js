@@ -994,6 +994,7 @@ function svgThing(o, edit) {
   if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.crop) b = cropDrawing(b, o)
+  if (o.inset) b = Insets.draw(o, svgThing, cropContour, 'cf-zoom-' + ++shapeSerial)
   if (o.kind === 'strand') b = drawStrand(o, edit)
   if (o.skew)
     b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
@@ -1112,6 +1113,7 @@ function svgThing(o, edit) {
   )
 }
 function svgDoc(d, edit = false, transparent = false) {
+  if (d.things.some((o) => o.inset)) d = { ...d, things: Insets.bind(d.things) }
   const gesture = edit && typeof strokeGesture !== 'undefined' ? strokeGesture : null
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
@@ -1183,7 +1185,7 @@ function credits(figure = doc) {
     [
       ...(figure.importCredit ? [figure.importCredit] : []),
       ...new Set(
-        figure.things
+        (figure.things.some((o) => o.inset) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
           .filter((o) => o.key || o.iconName)
           .map((o) =>
             o.key

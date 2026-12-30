@@ -89,7 +89,7 @@ function createPress(lib, renderer, readFont) {
     return list
   }
   function visible(p) {
-    return p.things.filter((o) => !o.hidden && o.opacity !== 0)
+    return Insets.bind(p.things).filter((o) => !o.hidden && o.opacity !== 0)
   }
   function attributes(s) {
     const attrs = Object.create(null)
@@ -178,6 +178,7 @@ function createPress(lib, renderer, readFont) {
       .replace(/font-weight="([6789]00)"/g, 'font-weight="bold"')
   }
   const special = (o) =>
+    o.insetDrawing?.layers.some((s) => !s.hidden && special(s)) ||
     o.appearance?.masks?.length ||
     o.appearance?.effects?.length ||
     o.appearance?.paints?.some(
@@ -191,7 +192,7 @@ function createPress(lib, renderer, readFont) {
     o.src?.startsWith('data:image/webp') ||
     Object.values(o.parts || {}).some((p) => p.tint || p.shade || p.saturation != null)
   function extent(p, o) {
-    if (o.kind === 'strand' || o.bend || o.controls) return { x: 0, y: 0, w: p.w, h: p.h }
+    if (o.inset || o.kind === 'strand' || o.bend || o.controls) return { x: 0, y: 0, w: p.w, h: p.h }
     const bounds = G.bounds(o)
     const pad = Math.ceil(
       Math.max(4, (o.weight || 0) * 6, (o.unit || 0) * 2, (o.fs || 0) * 0.5) +

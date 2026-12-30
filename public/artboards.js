@@ -205,6 +205,7 @@ const Artboards = (() => {
       if (image && ids.has(image.image)) image.image = ids.get(image.image)
     }
     if (out.some((o) => o.pins)) Constraints.remap(out, ids)
+    if (out.some((o) => o.inset)) Insets.remap(out, ids)
     return typeof FigureLinks === 'undefined' ? out : FigureLinks.remap(out)
   }
   function edit(d, settings, selection = [], geometry = createGeometry()) {
@@ -257,13 +258,17 @@ const Artboards = (() => {
       const move = action === 'moveSelection'
       const beforeTarget = Constraints.capture(target)
       const beforeFirst = move ? Constraints.capture(first) : null
+      const previousLayers = first.things
       if (move) {
         ok(!objects.some((o) => o.locked), 'Unlock the selected layers first.')
         first.things = first.things.filter((o) => !chosen.has(o.id))
+        Insets.preserve(first.things, previousLayers)
         Constraints.sync(beforeFirst, first)
         geometry.connect(first.things)
       }
-      const pasted = move ? objects : copy(objects)
+      const sources = move ? objects : objects.map((o) => ({...o}))
+      Insets.preserve(sources, previousLayers)
+      const pasted = move ? sources : copy(sources)
       if (move && typeof FigureLinks !== 'undefined') {
         const remain = new Set(first.things.map((o) => o.symbol?.instance).filter(Boolean))
         FigureLinks.remap(pasted.filter((o) => remain.has(o.symbol?.instance)))
@@ -385,12 +390,13 @@ const Artboards = (() => {
       w = cut?.w ?? d.w + 2 * pad,
       h = cut?.h ?? d.h + 2 * pad
     const geometry = createGeometry()
-    const things = d.things
+    const things = Insets.bind(d.things)
       .filter((o) => {
         const b = geometry.bounds(o),
           pad = Math.max(12, (o.unit || 0) * 2, (o.weight || 0) * 6)
         return (
           o.kind === 'strand' ||
+          o.inset ||
           o.bend ||
           o.controls ||
           (b.x + b.w + pad >= x && b.y + b.h + pad >= y && b.x - pad <= x + w && b.y - pad <= y + h)

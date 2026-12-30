@@ -19,6 +19,7 @@ function selectionFigure() {
   const w = Math.max(200, Math.ceil(b.w + 2 * pad)),
     h = Math.max(200, Math.ceil(b.h + 2 * pad))
   const things = clone(objects)
+  Insets.preserve(things, doc.things)
   for (const o of things) {
     o.x += (w - b.w) / 2 - b.x
     o.y += (h - b.h) / 2 - b.y

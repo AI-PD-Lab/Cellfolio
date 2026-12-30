@@ -507,15 +507,17 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       guides: doc.guides,
       drafting: doc.drafting,
       outside: outside(doc),
+      insets: doc.things.filter((o) => o.inset).map((o) => editor.Insets.report(o, doc.things)),
       scales: doc.things
         .filter((o) => o.metric)
         .map((o) => ({ id: o.id, field: editor.ScaleMarks.visible(o), bar: editor.ScaleMarks.plan(o) })),
     }
   }
   function safeLayer(o, recipes) {
-    const { src, trace, vector, imageLab, ...rest } = o
+    const { src, trace, vector, imageLab, inset, ...rest } = o
     return {
       ...rest,
+      ...(inset ? { inset: editor.Insets.readable(inset) } : {}),
       ...(trace ? { traceSegments: trace.segments.length } : {}),
       ...(vector ? { vectorLayers: vector.layers.length } : {}),
       ...(imageLab
@@ -1045,7 +1047,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       'Select one or more objects and use nonnegative padding.',
     )
     const list = new Set(ids)
-    const things = doc.things.filter((o) => list.has(o.id))
+    const things = editor.Insets.bind(doc.things).filter((o) => list.has(o.id))
     check(list.size === things.length, 'Unknown object in export selection.')
     const b = geometry.box(things)
     return {
