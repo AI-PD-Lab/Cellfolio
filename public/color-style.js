@@ -9,8 +9,8 @@ const ColorStyle = (() => {
   const within = (o, hidden = false) => !o.locked && (hidden || !o.hidden)
   function validate(v) {
     ok(
-      v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 512,
-      'Use at most 512 literal color replacements per icon.',
+      v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 4096,
+      'Use at most 4,096 literal color replacements per icon.',
     )
     const result = {}
     for (const [from, to] of Object.entries(v)) {
@@ -30,6 +30,11 @@ const ColorStyle = (() => {
     yellow: '#ffff00',
     cyan: '#00ffff',
     magenta: '#ff00ff',
+    aqua: '#00ffff',
+    silver: '#c0c0c0',
+    maroon: '#800000',
+    navy: '#000080',
+    olive: '#808000',
   }
   function sourcePaints(svg, map = {}, visit) {
     return svg.replace(

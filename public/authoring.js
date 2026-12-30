@@ -290,6 +290,10 @@ function createAuthoring(engine, library) {
       'Set fill color, gradient, outline, typography, blur, shadow, opacity or blend.',
     ],
     copyStyle: ['from fields', 'Copy shared appearance fields from one layer.'],
+    iconColors: [
+      'action preset colors anchor to depth strength includeNeutrals offset',
+      'Change original icon colors by shade family, individual paint or palette. Use inspect_artwork to discover family anchors.',
+    ],
     palette: [
       'action scope mappings colors target icons includeHidden duplicates',
       'Save, cycle or remap a palette on selected layers, one board or the project. Inspect existing paint values with inspect_colors. Use palette_file for harmonies and swatch exchange.',
@@ -447,6 +451,7 @@ function createAuthoring(engine, library) {
     group: { id: 'input' },
     hide: { value: false },
     lock: { value: false },
+    iconColors: { action: 'theme', preset: 'lagoon', depth: 100 },
     parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
     crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
     style: { values: { color: '#177869', stroke: '#153747', weight: 2 } },
@@ -478,6 +483,7 @@ function createAuthoring(engine, library) {
         description,
         options: names.split(' ').filter(Boolean),
         ...(command === 'appearance' ? Appearance.guide() : {}),
+        ...(command === 'iconColors' ? IconTones.guide() : {}),
         ...(command === 'palette' ? ColorStyle.guide() : {}),
         ...(command === 'plane' ? PlaneStudio.guide() : {}),
         ...(command === 'ink' ? InkStudio.guide() : {}),
@@ -1446,6 +1452,12 @@ function createAuthoring(engine, library) {
       }
       if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
+      if (op === 'iconColors')
+        return IconTones.edit(
+          resolve(ids ?? selected),
+          a,
+          paletteSource || (typeof partSource === 'function' ? (key) => partSource({ key }) : null),
+        )
       if (op === 'palette')
         return ColorStyle.edit(
           d,
@@ -2052,6 +2064,7 @@ function createAuthoring(engine, library) {
     ToolIndex,
     WorkspaceLayout,
     ColorStyle,
+    IconTones,
     ColorBook,
     toolRows: () =>
       (indexRows ||= [...ToolIndex.base(studio), ...ToolIndex.shapes(), ...ToolIndex.icons(library)]),

@@ -131,13 +131,21 @@ function createGraphics(loadPack, rasterize = null) {
         ...(Object.keys(override).length ? { edits: override } : {}),
       })
     }
+    const info = item.key && IconTones.structure(item.key, total)
+    if (info) {
+      for (const s of slots) s.label = s.edits?.name || info.names[s.slot]
+      for (const g of info.groups) groups.push({ name: g.label, slots: g.members })
+    }
     const entry = index.get(item.key)
     return {
       id: item.id,
       key: item.key,
       name: item.iconName || entry?.name,
       total,
-      groups: groups.sort((a, b) => a.first - b.first),
+      ...(item.key
+        ? { baseColors: IconTones.inspect(partSource({ ...item, inkMap: undefined }), item) }
+        : {}),
+      groups: groups.sort((a, b) => (a.first ?? a.slots[0]) - (b.first ?? b.slots[0])),
       slots,
       ...(total > offset + limit ? { nextOffset: offset + limit } : {}),
       ...(entry ? { credit: credit(entry) } : {}),

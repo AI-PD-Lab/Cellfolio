@@ -44,17 +44,20 @@ const partPalette = [
   '#876ac6',
   '#ffffff',
 ]
-function sameParts(o,other){
-  if(!o.key||o.key!==other.key)return false
-  if(!o.illustration&&!other.illustration)return true
-  const slots=v=>BioDesign.paint(v.key,v.illustration).parts.map(p=>p.key).join('|')
-  return slots(o)===slots(other)
+function sameParts(o, other) {
+  if (!o.key || o.key !== other.key) return false
+  if (!o.illustration && !other.illustration) return true
+  const slots = (v) =>
+    BioDesign.paint(v.key, v.illustration)
+      .parts.map((p) => p.key)
+      .join('|')
+  return slots(o) === slots(other)
 }
 function partTargets() {
   const a = current()
   return a.length &&
     hasParts(a[0]) &&
-    a.every((o) => !o.locked && !o.ribbon && (o === a[0] || sameParts(o,a[0])))
+    a.every((o) => !o.locked && !o.ribbon && (o === a[0] || sameParts(o, a[0])))
     ? a
     : []
 }
@@ -65,10 +68,12 @@ acts.parts = async () => {
   try {
     if (object.key) await loadIcon(object.key)
     if (!doc.things.includes(object)) return
-    const parsed = readXML(partMarkup(partSource(object), null, true))
+    const raw = partSource({ ...object, inkMap: undefined })
+    const colors = object.key ? IconTones.model(raw, object.key) : null
+    const parsed = readXML(partMarkup(colors?.families.length ? raw : partSource(object), null, true))
     const title = object.layerName || object.iconName || (object.key ? nameOf(byId[object.key]) : 'My icon')
     const matches = object.key
-      ? doc.things.filter((o) => !o.locked && !o.ribbon && sameParts(o,object))
+      ? doc.things.filter((o) => !o.locked && !o.ribbon && sameParts(o, object))
       : targets
     if (!parsed.querySelector('[data-slot]')) return toast('This artwork has no separate shapes.')
     const B = artButton
@@ -154,7 +159,7 @@ acts.parts = async () => {
       h: original.height || parseFloat(svg.getAttribute('height')),
     }
     if (!box.w || !box.h) throw Error('Missing icon dimensions')
-    svg.style.cssText = 'display:block;width:100%;height:100%;cursor:default;touch-action:none'
+    svg.style.cssText += ';display:block;width:100%;height:100%;cursor:default;touch-action:none'
     svg.setAttribute('preserveAspectRatio', 'xMidYMid meet')
     root.append(svg)
     const overlay = document.createElementNS(svgNS, 'g'),
@@ -197,6 +202,7 @@ acts.parts = async () => {
         fill,
         stroke,
         ink: hex(color),
+        border: hex(stroke).toUpperCase(),
         weight: parseFloat(cs.strokeWidth),
         color,
         style: n.getAttribute('style') || '',
@@ -204,7 +210,9 @@ acts.parts = async () => {
       }
     })
     const ids = parts.map((p) => p.i)
-    let edits = clone(object.parts || {}),
+    let inkMap = clone(object.inkMap || {}),
+      tones,
+      edits = clone(object.parts || {}),
       selected = [],
       past = [],
       future = [],
@@ -233,6 +241,17 @@ acts.parts = async () => {
           seen.add(i)
         }
       groups.push(row)
+    }
+    const structure = object.key && IconTones.structure(object.key, ids.length)
+    if (structure) {
+      for (const row of structure.groups) {
+        groups.push(row)
+        for (const i of row.members) {
+          parts[i].label = structure.names[i]
+          parts[i].group = row
+          seen.add(i)
+        }
+      }
     }
     const loose = ids.filter((i) => !seen.has(i))
     if (loose.length > 18) {
@@ -373,7 +392,7 @@ acts.parts = async () => {
     function handles() {
       const b = (selBox = bounds(chosen()))
       overlay.replaceChildren()
-      if (!b) return
+      if (!b || tones?.enabled) return
       const k = 1 / svg.getScreenCTM().a,
         cx = b.x + b.w / 2
       overlay.innerHTML =
@@ -431,7 +450,8 @@ acts.parts = async () => {
         : !chosen().length
           ? 'Unlock this selection to edit it.'
           : 'Drag to move or resize. Double-click for an individual shape.'
-      $('#peSeparate').hidden = object.kind === 'strand' || targets.length > 1 || ids.length < 2
+      $('#peSeparate').hidden =
+        tones?.enabled || object.kind === 'strand' || targets.length > 1 || ids.length < 2
       const marked = new Set(selected)
       $('#peSeparate').disabled =
         !selBox || !ids.some((i) => !marked.has(i) && !patch(i).hidden) || doc.things.length >= 1500
@@ -462,7 +482,7 @@ acts.parts = async () => {
         $('#peEnd').value = p.end || '#f1f5ff'
         $('#peEnd').hidden = !p.ramp
         $('#peTint').value = p.tint || '#286bb4'
-        $('#peStroke').value = insetColor(p.stroke || hex(a.stroke))
+        $('#peStroke').value = insetColor(p.stroke || a.border)
         $('#peWeight').value = p.weight ?? ((p.stroke || a.stroke) === 'none' ? 0 : a.weight)
         $('#peDash').value = (p.stroke || a.stroke) === 'none' ? 'none' : p.dash || 'solid'
         for (const [key, value] of Object.entries({
@@ -476,18 +496,23 @@ acts.parts = async () => {
           input.previousElementSibling.value = value + '%'
         }
       }
-      renderList(reveal)
+      if (tones?.enabled) tones.refresh()
+      else renderList(reveal)
     }
     function remember() {
-      past.push(clone(edits))
+      past.push(clone({ edits, inkMap, tones: tones?.snapshot() }))
       if (past.length > 32) past.shift()
       future = []
     }
     function undo(redo = false) {
       const from = redo ? future : past
       if (!from.length) return
-      ;(redo ? past : future).push(edits)
-      edits = from.pop()
+      ;(redo ? past : future).push({ edits, inkMap, tones: tones?.snapshot() })
+      const state = from.pop()
+      ;({ edits, inkMap } = state)
+      live = false
+      tones?.restore(state.tones)
+      tones?.base(inkMap)
       draw()
       update()
     }
@@ -580,6 +605,11 @@ acts.parts = async () => {
         const i = +n.dataset.slot,
           detail = last?.i === i && performance.now() - last.time < 420
         last = { i, time: performance.now() }
+        if (tones?.enabled) {
+          e.preventDefault()
+          tones.pick(i, detail)
+          return
+        }
         if (detail || multi(e) || !selected.includes(i)) {
           if (detail) expanded = true
           select(detail ? [i] : parts[i].group?.members || [i], multi(e), true)
@@ -587,7 +617,7 @@ acts.parts = async () => {
         if (multi(e) || !editable(i)) return
       }
       const pan = e.button === 1 || (!n && grip == null)
-      if (!selBox && !pan) return
+      if ((!selBox || tones?.enabled) && !pan) return
       gesture = { p, pan, grip, selBox, active: pose(chosen()), start: [e.clientX, e.clientY], center }
       svg.setPointerCapture(e.pointerId)
       e.preventDefault()
@@ -634,6 +664,7 @@ acts.parts = async () => {
       move(g.active, t)
     }
     svg.onpointerup = svg.onpointercancel = () => {
+      if (!gesture) return
       gesture = null
       update()
     }
@@ -665,7 +696,10 @@ acts.parts = async () => {
       same: () => {
         const i = selected[0]
         if (i != null) {
-          const tone = (j) => patch(j).fill || parts[j].color
+          const tone = (j) =>
+            (
+              patch(j).fill || (parts[j].color.startsWith('url(') ? parts[j].color : parts[j].ink)
+            ).toUpperCase()
           select(ids.filter((j) => tone(j) === tone(i)))
         }
       },
@@ -785,14 +819,14 @@ acts.parts = async () => {
         '" height="' +
         box.h +
         '" href="' +
-        esc(partURI({ ...object, parts: v })) +
+        esc(partURI({ ...object, inkMap, parts: v })) +
         '"/></svg>'
       const base = item('path', 0, 0, 1, 1, {
         d: n.getAttribute('d'),
         matrix: matrixArray(transform),
         color: a.ink,
         noFill: a.fill === 'none',
-        stroke: a.stroke === 'none' ? undefined : hex(a.stroke),
+        stroke: a.stroke === 'none' ? undefined : a.border,
         weight: a.weight || 1,
       })
       const restore = () => {
@@ -820,6 +854,9 @@ acts.parts = async () => {
     $('#peReset').onclick = () => {
       remember()
       edits = {}
+      inkMap = {}
+      tones?.reset()
+      tones?.base(inkMap)
       draw()
       update()
     }
@@ -829,6 +866,7 @@ acts.parts = async () => {
       const key = e.key.toLowerCase(),
         step = (e.shiftKey ? 10 : 1) / svg.getScreenCTM().a
       if ((e.metaKey || e.ctrlKey) && key === 'z') undo(e.shiftKey)
+      else if (tones?.enabled || e.target.matches('input[type=range]')) return
       else if ((e.metaKey || e.ctrlKey) && key === 'a') select(ids)
       else if (['delete', 'backspace'].includes(key)) modify(chosen(), (p) => (p.hidden = true))
       else if (key.startsWith('arrow'))
@@ -842,7 +880,21 @@ acts.parts = async () => {
       else return
       e.preventDefault()
     }
-    const checked = () => engine.validate({ ...doc, things: [{ ...object, parts: edits }] }).things[0].parts
+    const checked = () =>
+      engine.validate({ ...doc, things: [{ ...object, inkMap, parts: edits }] }).things[0].parts
+    const initialColors = clone(object.inkMap || {})
+    function applyColors(o) {
+      if (!object.key) return
+      const before = initialColors
+      const next = { ...o.inkMap }
+      for (const c of new Set([...Object.keys(before), ...Object.keys(inkMap)])) {
+        if (inkMap[c] === before[c]) continue
+        if (inkMap[c]) next[c] = inkMap[c]
+        else delete next[c]
+      }
+      if (Object.keys(next).length) o.inkMap = next
+      else delete o.inkMap
+    }
     $('#peSeparate').onclick = () => {
       const marked = new Set(chosen().filter((i) => !patch(i).hidden))
       if (!selBox || !marked.size || doc.things.length >= 1500) return
@@ -880,6 +932,8 @@ acts.parts = async () => {
           )
       }
       change(() => {
+        applyColors(split)
+        applyColors(object)
         object.parts = rest
         doc.things.splice(doc.things.indexOf(object) + 1, 0, split)
         sel = [split.id]
@@ -892,6 +946,7 @@ acts.parts = async () => {
       const result = checked()
       change(() => {
         for (const o of batch) {
+          if (o === object || !IconTones.locked(o.parts)) applyColors(o)
           if (o === object) {
             o.parts = result
             continue
@@ -923,7 +978,7 @@ acts.parts = async () => {
     const objectBefore = clone(object.parts || {})
     $('#peSave').onclick = async () => {
       try {
-        const instance = { ...object, parts: checked() }
+        const instance = { ...object, inkMap, parts: checked() }
         const entry = {
           id: id(),
           name: title + ' copy',
@@ -934,7 +989,7 @@ acts.parts = async () => {
           editable: {
             key: object.key,
             illustration: object.illustration,
-            inkMap: object.inkMap,
+            inkMap: Object.keys(inkMap).length ? inkMap : undefined,
             trace: object.trace,
             vector: object.vector,
             pdbCode: object.pdbCode,
@@ -949,6 +1004,32 @@ acts.parts = async () => {
         toast('Could not save this icon. Check available storage.')
       }
     }
+    tones = IconTonesUI.create({
+      el,
+      svg,
+      parts,
+      model: colors,
+      edits: () => edits,
+      map: () => inkMap,
+      update,
+      preview: (map) => {
+        tones.base(map)
+        draw()
+      },
+      set(next, stream) {
+        if (!stream || !live) remember()
+        live = stream
+        inkMap = next
+        tones.base(inkMap)
+        draw()
+        btn('undo').disabled = !past.length
+        btn('redo').disabled = !future.length
+      },
+      end() {
+        live = false
+      },
+    })
+    if (Object.keys(inkMap).length) tones?.base(inkMap)
     draw()
     fitPart()
     select(groups.find((g) => g.label === 'Nucleus')?.members || groups[0]?.members || [ids.at(-1)])

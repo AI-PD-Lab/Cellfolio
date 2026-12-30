@@ -1,0 +1,233 @@
+.partEditor .ictTabs,
+.partEditor .ictPair,
+.partEditor .ictFoot,
+.partEditor .ictPick,
+.partEditor .ictOne,
+.partEditor .ictCheck {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.partEditor .ictTabs,
+.partEditor .ictPair {
+  padding: 3px;
+  background: #f3f4fa;
+  border-radius: 9px;
+}
+.partEditor :is(.ictTabs, .ictPair) button {
+  background: transparent;
+  flex: 1;
+  color: #5f6481;
+  font-weight: 550;
+}
+#dialog .partEditor .ictTabs button[aria-pressed='true'],
+#dialog .partEditor .ictPair button[aria-pressed='true'] {
+  color: var(--purple);
+  background: white;
+  box-shadow: 0 1px 5px #1f244e1f;
+}
+.ictActive .peLeft > :not(.ictTabs, .ictPanel),
+#dialog .ictActive .peRight,
+#dialog .partEditor :is(.ictPanel, .ictRight)[hidden],
+#dialog #ictGroup[hidden] {
+  display: none;
+}
+.ictPanel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  padding-top: 5px;
+}
+.ictGroups {
+  flex: 1;
+  overflow: auto;
+  padding-right: 3px;
+}
+#dialog .ictGroups button {
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  align-items: stretch;
+  text-align: left;
+  height: auto;
+  font-weight: 550;
+  padding: 10px;
+  margin-bottom: 7px;
+}
+#dialog .partEditor :is(.ictGroups, #ictKits) button[aria-pressed='true'] {
+  border-color: #795af0;
+  background: #f5f2ff;
+  color: #5237c7;
+  box-shadow: inset 0 0 0 0.5px #795af0;
+}
+.ictStrip {
+  height: 20px;
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  position: relative;
+  width: 100%;
+}
+.ictStrip:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #171d3a18;
+}
+.ictStrip i {
+  flex: 1;
+  height: 100%;
+}
+.ictFoot {
+  justify-content: space-between;
+}
+#dialog .ictRight {
+  overflow: auto;
+  padding-right: 5px;
+  min-height: 0;
+}
+#dialog .ictSmall {
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+}
+.ictSmall span {
+  display: none;
+}
+#dialog .ictPick input[type='color'] {
+  max-width: 51px;
+  height: 34px;
+}
+#dialog .ictPick input[type='text'],
+#dialog #ictHex {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.015em;
+}
+#dialog .ictPick button[aria-pressed='true'] {
+  color: var(--purple);
+  background: #f1eeff;
+}
+.ictOne {
+  justify-content: space-between;
+  height: 24px;
+}
+#dialog .ictOne button {
+  height: 24px;
+  font-size: 11px;
+  color: var(--purple);
+  padding: 3px;
+}
+#dialog .ictRight :is(label, .artRange),
+#dialog .ictOne span,
+.ictPanel small,
+#ictNote {
+  color: #616981;
+  font-size: 11.5px;
+}
+#ictSamples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 3px 11px;
+}
+#dialog #ictSamples .ictTone {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid #1319371c;
+}
+#dialog #ictSamples .ictTone:is(:hover, [aria-pressed='true']) {
+  outline: 2px solid #6745df;
+  outline-offset: 1px;
+}
+.ictThemes {
+  border-top: 1px solid var(--line);
+  margin-top: 11px;
+  padding-top: 7px;
+}
+#ictKits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 6px 0 11px;
+}
+#dialog .partEditor .ictKit {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 4px;
+  gap: 3px;
+  height: 44px;
+  font-size: 10.5px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+}
+.ictKit .ictStrip {
+  height: 16px;
+  border-radius: 4px;
+}
+.ictCheck {
+  gap: 7px;
+  margin: 3px 0 10px;
+}
+.ictCheck input {
+  margin: 0;
+  accent-color: var(--purple);
+}
+.ictRight #ictSaveBox summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--purple);
+  font-size: 12px;
+  cursor: pointer;
+}
+#ictSaveBox svg {
+  width: 15px;
+  height: 15px;
+}
+#ictNote {
+  line-height: 1.45;
+  margin: 8px 0;
+}
+#dialog .partEditor.ictActive .peHint {
+  line-height: 1.35;
+}
+@media (min-width: 756px) and (max-width: 980px) {
+  #dialog .partEditor .ictFoot button,
+  #dialog .partEditor .ictTabs button {
+    font-size: 11px;
+  }
+  #dialog #ictCompare span {
+    display: none;
+  }
+  #dialog .partEditor .ictKit {
+    font-size: 10px;
+    padding: 3px;
+  }
+}
+@media (max-width: 755px) {
+  .partEditor.ictActive .peLeft {
+    height: auto;
+    max-height: 300px;
+  }
+  #dialog .ictRight {
+    overflow: visible;
+  }
+  .ictPanel .ictGroups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  #dialog .ictGroups button {
+    margin-bottom: 0;
+  }
+}

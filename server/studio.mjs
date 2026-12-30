@@ -437,7 +437,7 @@ export function studioService({ engine, science, artwork, save, read, list, mana
     ),
     make(
       'inspect_artwork',
-      'List the editable slots of an icon or converted image. Pass key, or id and object. Use parts in edit_figure to change individual shapes.',
+      'List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes or iconColors for library palettes.',
       {
         key: text('Library icon key'),
         id,
@@ -2501,11 +2501,18 @@ export function studioService({ engine, science, artwork, save, read, list, mana
         !engine.paletteSource &&
         Array.isArray(a.commands) &&
         a.commands.some(
-          (c) => c?.op === 'palette' && c.options?.action === 'map' && c.options.icons !== false,
+          (c) =>
+            c?.op === 'iconColors' ||
+            (c?.op === 'palette' && c.options?.action === 'map' && c.options.icons !== false),
         )
       ) {
         const g = engine.graphics()
-        await g.ensureArtwork(B.items(d))
+        const pending = a.commands
+          .filter(
+            (c) => ['icon', 'brush', 'illustration'].includes(c?.op) && typeof c.options?.key === 'string',
+          )
+          .map((c) => ({ key: c.options.key }))
+        await g.ensureArtwork([...B.items(d), ...pending])
         paletteSource = g.paletteSource
       }
       const { doc, selection, named, log } = editor.edit(d, a.commands, [], paletteSource)

@@ -74,6 +74,7 @@ export const extensions = [
   'public/sequences.js',
   'public/flood.js',
   'public/color-style.js',
+  'public/icon-tones.js',
   'public/review.js',
   'public/versions.js',
   'public/assistant-edits.js',
