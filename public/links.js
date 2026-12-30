@@ -218,7 +218,17 @@ const FigureLinks = (() => {
       b.x = cx - b.w / 2
       b.y = cy - b.h / 2
     } else {
+      const ownArms = b.route?.branch?.arms
       for (const k of sections[channel]) copyField(a, b, k)
+      if (channel === 'geometry' && b.route?.branch) {
+        for (const [i, v] of b.route.branch.arms.entries()) {
+          const t = ownArms?.[i]
+          if (t?.target) {
+            v.target = t.target
+            v.at = t.at
+          } else delete v.target
+        }
+      }
       if (channel === 'paint' && a.chart?.type === 'scientific' && b.chart?.type === 'scientific')
         copyField(a.chart, b.chart, 'style')
       const affected =

@@ -1,7 +1,7 @@
 // Route coordinates use a chord-local frame. A waypoint [u, v] lies u chord
 // lengths along the line and v chord lengths to its local right.
 const Routes = (() => {
-  const modes = ['straight', 'arc', 'step', 'elbow', 'avoid', 'nodes', 'smooth']
+  const modes = ['straight', 'arc', 'step', 'elbow', 'avoid', 'nodes', 'smooth', 'bezier']
   const tips = ['none', 'arrow', 'open', 'bar', 'dot', 'ring', 'diamond', 'square', 'fork']
   const anchors = ['auto', 'center', 'left', 'right', 'top', 'bottom', 'point']
   const line = (o) => ['line', 'arrow', 'leader'].includes(o?.kind)
@@ -53,6 +53,7 @@ const Routes = (() => {
     'endPoint',
     'nodes',
     'outline',
+    'branch',
   ]
   function validate(r) {
     check(r && typeof r === 'object' && !Array.isArray(r))
@@ -62,6 +63,7 @@ const Routes = (() => {
       if (v == null) continue
       if (Object.hasOwn(digits, k)) result[k] = range(v, ...digits[k])
       if (Object.hasOwn(enums, k)) result[k] = choice(v, enums[k])
+      if (k === 'branch') result.branch = BranchArrows.validate(v)
       if (k === 'nodes') {
         check(Array.isArray(v) && v.length <= 64, 'Use up to 64 connector nodes.')
         result.nodes = v.map((p) => pair(p, -250, 250))
@@ -280,6 +282,7 @@ const Routes = (() => {
     return best || orthogonal(a, b, r)
   }
   function update(o, index, items, bounds) {
+    if (o.route?.branch) return BranchArrows.update(o, index)
     const r = defaults(o)
     const from = index.get(o.from),
       to = index.get(o.to)
@@ -340,17 +343,26 @@ const Routes = (() => {
     const c = [o.w / 2, o.h / 2]
     return plus(mid(o), rotate(minus(p, c), o.rot || 0))
   }
-  function trace(o) {
+  function trace(o, pair) {
+    if (o.route?.branch) return BranchArrows.trace(o, local(o))
     const r = defaults(o),
-      [a, b] = local(o)
+      [a, b] = pair || local(o)
     const middle =
       r.mode === 'arc'
         ? [point(a, b, [0.5, r.bend])]
-        : ['elbow', 'step'].includes(r.mode)
-          ? orthogonal(a, b, r)
-          : ['nodes', 'smooth', 'avoid'].includes(r.mode)
-            ? r.nodes.map((p) => point(a, b, p))
-            : []
+        : r.mode === 'bezier'
+          ? (r.nodes.length === 2
+              ? r.nodes
+              : [
+                  [0.33, -0.23],
+                  [0.67, 0.23],
+                ]
+            ).map((p) => point(a, b, p))
+          : ['elbow', 'step'].includes(r.mode)
+            ? orthogonal(a, b, r)
+            : ['nodes', 'smooth', 'avoid'].includes(r.mode)
+              ? r.nodes.map((p) => point(a, b, p))
+              : []
     const controls = [a, ...middle, b]
     const samples = [a]
     const lengths = [0]
@@ -390,7 +402,10 @@ const Routes = (() => {
         )
       }
     }
-    if (r.mode === 'arc') {
+    if (r.mode === 'bezier') {
+      curve(middle[0], middle[1], b)
+      middle.forEach((p, index) => handles.push({ type: 'control', index, p }))
+    } else if (r.mode === 'arc') {
       quad(middle[0], b)
       handles.push({
         type: 'arc',
@@ -460,20 +475,23 @@ const Routes = (() => {
     return { r, d, a, b, middle, controls, samples, lengths, handles, at, label }
   }
   function bounds(o) {
-    const { samples, label, r } = trace(o)
-    const pts = samples.map((p) => world(o, p))
-    if (r.label)
-      for (const x of [-0.5, 0.5])
-        for (const y of [-0.5, 0.5])
-          pts.push(world(o, plus(label.p, rotate([x * label.w, y * label.h], label.tilt))))
+    const g = trace(o)
+    const pts = []
+    for (const { samples, label, r } of g.parts || [g]) {
+      for (const p of samples) pts.push(world(o, p))
+      if (r.label)
+        for (const x of [-0.5, 0.5])
+          for (const y of [-0.5, 0.5])
+            pts.push(world(o, plus(label.p, rotate([x * label.w, y * label.h], label.tilt))))
+    }
     const xs = pts.map((p) => p[0]),
       ys = pts.map((p) => p[1])
     const x = Math.min(...xs),
       y = Math.min(...ys)
     return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
   }
-  function project(o, pos) {
-    const { samples, lengths } = trace(o),
+  function project(o, pos, part) {
+    const { samples, lengths } = part || trace(o),
       pt = plus([o.w / 2, o.h / 2], rotate(minus(pos, mid(o)), -(o.rot || 0)))
     let best
     for (let i = 1; i < samples.length; i++) {
@@ -492,8 +510,10 @@ const Routes = (() => {
     }
     return best
   }
-  function draw(o, edit) {
-    const { r, d, a, b, samples, label } = trace(o)
+  function draw(o, edit, source) {
+    const data = source || trace(o)
+    if (data.parts) return data.parts.map((g) => draw(g.object, edit, g)).join('')
+    const { r, d, a, b, samples, label } = data
     const c = o.color || '#39445e',
       w = o.weight || 3,
       t = w * r.tipScale
@@ -550,7 +570,11 @@ const Routes = (() => {
         ') rotate(' +
         label.tilt +
         ')"' +
-        (edit ? ' data-route-label="1" style="cursor:move"' : '') +
+        (edit
+          ? ' data-route-label="' +
+            (data.arm == null ? 'label' : 'armLabel:' + data.arm) +
+            '" style="cursor:move"'
+          : '') +
         '>' +
         (r.labelPaper === 'none'
           ? ''
@@ -576,7 +600,7 @@ const Routes = (() => {
         '" font-family="Arial,sans-serif" fill="' +
         r.labelColor +
         '">' +
-        esc(r.label) +
+        r.label.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') +
         '</text></g>'
     }
     return result
@@ -595,6 +619,7 @@ const Routes = (() => {
     anchors,
     names,
     ends,
+    anchor,
     endpoints,
     along,
     update,

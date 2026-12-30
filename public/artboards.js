@@ -191,6 +191,7 @@ const Artboards = (() => {
     for (const o of out) {
       o.id = ids.get(o.id)
       if (o.route) {
+        if (o.route.branch) BranchArrows.remap(o, ids)
         for (const k of ['from', 'to'])
           if (o[k]) {
             if (ids.has(o[k])) o[k] = ids.get(o[k])

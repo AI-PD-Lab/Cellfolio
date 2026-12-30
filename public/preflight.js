@@ -540,6 +540,8 @@ const Preflight = (() => {
           'Keep important content ' + s.marginMM + ' mm from the edge.',
           'review',
         )
+      if (o.route?.label || o.route?.branch?.arms.some((v) => v.label))
+        ptIssue(o, o.route.labelSize ?? 16, 'Connector labels')
       if (o.kind === 'text' && o.text.trim()) {
         let typeSize = o.fs
         if (o.typeset) {

@@ -106,7 +106,33 @@ function routeHandleOverlay(o) {
         '</title></circle>',
     )
   }
+  if (o.route?.branch) return BranchUI.handles(o, g, knob, result)
+  if (g.r.mode === 'bezier') {
+    const [c, d] = g.middle
+    for (const [p, q] of [
+      [g.a, c],
+      [g.b, d],
+    ]) {
+      result.push(
+        '<path d="M' +
+          Routes.world(o, p).join(' ') +
+          'L' +
+          Routes.world(o, q).join(' ') +
+          '" stroke="#b28540" stroke-width="' +
+          1.2 / scale +
+          '" stroke-dasharray="' +
+          4 / scale +
+          ' ' +
+          3 / scale +
+          '" pointer-events="none"/>',
+      )
+    }
+  }
   for (const handle of g.handles) {
+    if (handle.type === 'control') {
+      knob('control:' + handle.index, handle.p, '#bd7216', 'Drag to adjust the Bézier handle', 4.6, true)
+      continue
+    }
     if (handle.type === 'insert') {
       if (g.r.label && Math.hypot(handle.p[0] - g.label.p[0], handle.p[1] - g.label.p[1]) < g.label.h * 0.8)
         continue
@@ -160,6 +186,7 @@ function moveRoute(d, x, y, event) {
     pt = [x, y]
   if (!o || !orig) return
   const [type, idx] = d.route.split(':')
+  if (orig.route?.branch) return BranchUI.move(o, orig, type, +idx, pt, event)
   const [start, end] = Routes.ends(orig)
   const base = Routes.defaults(orig)
   const r = { ...orig.route }
@@ -183,6 +210,9 @@ function moveRoute(d, x, y, event) {
     const { labelAt, labelOffset } = Routes.project(orig, pt)
     r.labelAt = labelAt
     r.labelOffset = event.shiftKey ? 0 : labelOffset
+  } else if (type === 'control') {
+    r.nodes = Routes.trace(orig).middle.map((p) => Routes.along(start, end, Routes.world(orig, p)))
+    r.nodes[+idx] = Routes.along(start, end, pt)
   } else if (type === 'arc') {
     r.mode = 'arc'
     r.bend = Math.max(-3, Math.min(3, Routes.along(start, end, pt)[1] * 2))
@@ -230,6 +260,7 @@ function routeControls(o) {
     straight: 'Straight',
     nodes: 'Polyline',
     smooth: 'Smooth nodes',
+    bezier: 'Cubic Bézier',
     elbow: 'Right angle',
     avoid: 'Avoid objects',
     auto: 'Automatic',
@@ -359,5 +390,6 @@ function routeControls(o) {
 acts.route = () => {
   const o = one()
   if (!o || !isLine(o) || o.brush || o.locked) return toast('Select an unlocked line or arrow.')
+  if (o.route?.branch) return BranchUI.open()
   routeControls(o)
 }

@@ -238,6 +238,7 @@ const MasterPages = (() => {
       const { imageLab, pins, symbol, ...plain } = o
       const v = structuredClone(plain)
       v.id = ids.get(o.id)
+      if (v.route?.branch) BranchArrows.remap(v, ids)
       for (const k of ['from', 'to']) if (o[k]) v[k] = ids.get(o[k])
       const nodes = T.path(o).map((g) => {
         if (!known.has(g.id)) known.set(g.id, folders.get(g.id) || uid())

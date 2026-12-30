@@ -294,7 +294,8 @@ function paint() {
       (sel.length === 1 && isCurveShape(o)
         ? btn('nodes', 'spline', 'Nodes', 'Edit curve nodes', 'toolCaption')
         : '') +
-      (sel.length===1&&isLine(o)&&!o.brush?btn('route','route','Line','Edit line, endpoints and label','toolCaption'):'')+
+      (sel.length===1&&isLine(o)&&!o.brush?btn('route','route',o.route?.branch?'Branches':'Line','Edit line, endpoints and label','toolCaption'):'')+
+      (sel.length>=3&&sel.length<=33&&!current().some(isLine)?btn('branches','git-fork','Branch','Connect these layers with a branching arrow','toolCaption'):'')+
       (o.sequence || (sel.length>1&&current().every(Sequences.blendable))
         ? btn('sequences','repeat',o.sequence?'Edit series':'Blend','Edit live blends and repetitions','toolCaption') : '')+
       (sel.length > 1 && current().every(PathStudio.shape) ? btn('vectorFill','paint-bucket','Fill','Paint regions between curves','toolCaption') : '')+
@@ -882,7 +883,7 @@ stage.onpointerdown = (e) => {
   }
   const [x, y] = pos(e),
     node = e.target.closest('[data-id]'),
-    handle = e.target.dataset.h || (e.target.closest('[data-route-label]')&&node&&sel.length===1&&sel.includes(node.dataset.id)?'route:label':null)
+    handle = e.target.dataset.h || (e.target.closest('[data-route-label]')&&node&&sel.length===1&&sel.includes(node.dataset.id)?'route:'+e.target.closest('[data-route-label]').dataset.routeLabel:null)
   const d = { x, y, sx: e.clientX, sy: e.clientY, dx, dy, mode }
   if (mode === 'hand' || e.button === 1 || spaceDown) d.mode = 'pan'
   else if (mode === 'select') {
@@ -1017,7 +1018,10 @@ stage.onpointermove = (e) => {
     }
     if (['move', 'resize', 'turn'].includes(d.mode))
       for (const o of current()) {
-        if ((o.from||o.to) && !(sel.includes(o.from) && sel.includes(o.to))) {
+        if(o.route?.branch){
+          if(!sel.includes(o.from))delete o.from
+          BranchArrows.remap(o,new Map(sel.map(k=>[k,k])))
+        }else if ((o.from||o.to) && !(sel.includes(o.from) && sel.includes(o.to))) {
           delete o.from
           delete o.to
         }

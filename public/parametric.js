@@ -161,6 +161,15 @@ const Parametric = (() => {
     'per corner rectangle square frame',
   )
   add(
+    'halfRound',
+    'Half-rounded rectangle',
+    2.4,
+    { radius: ['Top corner radius', 18, 0, 50, 1] },
+    ({ radius: r }) => 'M0 100V' + r + 'Q0 0 ' + r + ' 0H' + (100 - r) + 'Q100 0 100 ' + r + 'V100Z',
+    handleX('radius', 0),
+    'panel header half round label block tab',
+  )
+  add(
     'polygon',
     'Regular polygon',
     1,

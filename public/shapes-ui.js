@@ -107,7 +107,7 @@ const ShapeGallery = (() => {
       '<div class="shapeQuick">' +
       items.map((k) => btn('shape-' + k, null, mini(k), M.info(k).label)).join('') +
       '</div>' +
-      '<p class="sub">Click to add. Double-click the shape on the canvas to adjust it.</p><h3>Basic tools</h3>'
+      '<p class="sub">Click to add. Double-click the shape on the canvas to adjust it.</p><h3>Basic tools</h3>'+btn('branches','git-fork','Branching arrow')
     )
   }
   function open(target = null, initial = 'polygon') {

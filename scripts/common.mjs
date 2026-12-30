@@ -40,6 +40,7 @@ export const extensions = [
   'public/tile-paint.js',
   'public/appearance.js',
   'public/routes.js',
+  'public/branches.js',
   'public/geometry.js',
   'public/paths.js',
   'public/planes.js',

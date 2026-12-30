@@ -1175,6 +1175,8 @@ const PathStudio = (() => {
       const gone = new Set(os.slice(1).map((v) => v.id))
       if (!keep)
         for (const o of doc.things) {
+          if (o.route?.branch)
+            BranchArrows.remap(o, new Map([...gone].map((id) => [id, result[0].id])), true)
           for (const end of ['from', 'to']) if (gone.has(o[end])) o[end] = result[0].id
           if (o.from && o.from === o.to) {
             delete o.from

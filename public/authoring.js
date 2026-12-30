@@ -219,6 +219,10 @@ function createAuthoring(engine, library) {
     ],
     network: ['widths color x y w h group', 'Build 2–8 fully connected layers of 1–12 nodes each.'],
     template: ['template x y w h style', 'Place a complete named template in a box on this page.'],
+    branch: [
+      'action id layerName start end root targets count route arms color weight values index',
+      'Make a branching arrow with any combination of free and linked ends. Insert, convert an ordinary connector, update, reverse, edit one arm, distribute, detach or release. Use inspect_branches to get endpoints in page coordinates.',
+    ],
     route: [
       'from to values waypoints clear',
       'Edit a line, leader or arrow. Optionally connect from and/or to object IDs. Pass null to detach an endpoint. waypoints is an array of absolute [x,y] pairs on the artboard. values accepts mode straight, arc, elbow, step, avoid, nodes or smooth. Anchor sides are auto, left, right, top, bottom, center or point. Turn the label with placement along. Add margins with startPad, endPad and clearance. clear=true restores the basic line.',
@@ -482,6 +486,7 @@ function createAuthoring(engine, library) {
         ...(command === 'flood' ? { flood: VectorFlood.guide() } : {}),
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
+        ...(command === 'branch' ? BranchArrows.guide() : {}),
         ...(command === 'table' ? FigureTables.guide() : {}),
         ...(command === 'diagram' ? Diagrams.guide() : {}),
         ...(command === 'textStyle' ? TypeStyles.guide() : {}),
@@ -876,6 +881,7 @@ function createAuthoring(engine, library) {
       LayerTree.remap(copies, d.things)
       for (const o of copies) {
         o.id = ids.get(o.id)
+        if (o.route?.branch) BranchArrows.remap(o, ids, true)
         for (const key of ['from', 'to']) if (ids.has(o[key])) o[key] = ids.get(o[key])
         if (o.chart?.imageResult && ids.has(o.chart.imageResult.image))
           o.chart.imageResult.image = ids.get(o.chart.imageResult.image)
@@ -1187,6 +1193,105 @@ function createAuthoring(engine, library) {
     }
     inspect(options, 0)
   }
+  function changeBranch(d, items, a, key, add) {
+    const B = BranchArrows,
+      action = a.action || 'insert'
+    const target = (ref) => {
+      if (ref == null) return null
+      const t = key(ref)
+      check(!Routes.line(t), 'Choose a non-line object as a branch endpoint.')
+      return t.id
+    }
+    const pair = (v) => {
+      check(Array.isArray(v) && v.length === 2, 'Use [x, y] coordinates for each arrow endpoint.')
+      return v.map((t) => n(t))
+    }
+    let o,
+      root = a.root,
+      targets = a.targets
+    if (action === 'insert') {
+      const length = Math.min(300, d.w * 0.45, d.h * 0.7)
+      const p = pair(a.start ?? [d.w / 2 - length / 2, d.h / 2]),
+        q = pair(a.end ?? [d.w / 2 + length / 2, d.h / 2])
+      check(Math.hypot(p[0] - q[0], p[1] - q[1]) >= 1, 'Draw a longer connector.')
+      o = engine.line(...p, ...q, 'arrow', '#394661', 3)
+      if (a.id != null) o.id = a.id
+      o.layerName = 'Branching arrow'
+      o.route = { round: 16, branch: B.validate({}) }
+      if (items.length >= 3 && !targets && root === undefined && !a.arms && !a.start && !a.end) {
+        root = items[0].id
+        targets = items.slice(1).map((t) => t.id)
+      }
+    } else {
+      check(
+        items.length === 1 && Routes.line(items[0]) && !items[0].brush && !items[0].locked,
+        'Select one unlocked line or arrow.',
+      )
+      o = items[0]
+      if (action === 'convert') {
+        check(!o.route?.branch, 'This arrow already has branches.')
+        const { nodes, mode, ...rest } = o.route || {}
+        const branch = B.validate({})
+        if (o.to) branch.arms[1].target = o.to
+        delete o.to
+        o.route = { ...rest, branch }
+      } else check(o.route?.branch, 'Choose a branching arrow.')
+      if (action === 'detach') {
+        B.detach(o)
+        return [o]
+      }
+      if (action === 'release') return B.release(d, o, engine)
+      if (action === 'distribute') {
+        for (const v of o.route.branch.arms) if (!v.target) delete v.at
+        return [o]
+      }
+      if (action === 'reverse') {
+        const { start, end } = Routes.defaults(o)
+        Object.assign(o.route, { start: end, end: start })
+        return [o]
+      }
+      check(['convert', 'update', 'arm'].includes(action), 'Choose a branch action.')
+      if (a.start || a.end) {
+        const [p, q] = Routes.ends(o)
+        Routes.endpoints(o, pair(a.start ?? p), pair(a.end ?? q))
+      }
+    }
+    if (a.layerName != null) o.layerName = title(a.layerName)
+    if (a.color != null) o.color = color(a.color)
+    if (a.weight != null) o.weight = n(a.weight, 0.1, 100, 'stroke width')
+    if (a.route != null) only(a.route, B.fields, 'branch route')
+    if (root !== undefined) {
+      if (root === null) delete o.from
+      else o.from = target(root)
+    }
+    let f = o.route.branch
+    const values = a.values || {}
+    if (action === 'arm') {
+      const j = whole(a.index, 0, f.arms.length - 1)
+      check(object(values), 'Supply branch settings in values.')
+      f.arms[j] = { ...f.arms[j], ...values }
+    } else {
+      check(object(values), 'Supply fork settings in values.')
+      f = { ...f, ...values }
+      if (a.count != null) f = B.count(f, a.count)
+      if (a.arms != null) f.arms = a.arms
+      if (targets != null) {
+        check(Array.isArray(targets), 'Choose target IDs or null for a free outlet.')
+        f = B.count(f, targets.length)
+        f.arms = f.arms.map((v, i) => ({ ...v, target: targets[i] }))
+      }
+    }
+    check(Array.isArray(f.arms) && f.arms.length >= 2 && f.arms.length <= 32, 'Use 2 to 32 branches.')
+    f.arms = f.arms.map((v) => {
+      check(object(v), 'Specify each arm as an object.')
+      if (v.target == null) return v
+      const id = target(v.target)
+      check(id !== o.from, 'The trunk and an arm cannot use the same object.')
+      return { ...v, target: id }
+    })
+    o.route = Routes.validate({ ...o.route, ...a.route, branch: f })
+    return action === 'insert' ? add([o]) : [o]
+  }
   function edit(source, commands, selection = [], paletteSource = engine.paletteSource) {
     check(
       Array.isArray(commands) && commands.length && commands.length <= 500,
@@ -1272,6 +1377,11 @@ function createAuthoring(engine, library) {
           libraryIndex,
         )
         return add([put(d, 'table', box, ...FigureTables.dimensions(table), { table })])
+      }
+      if (op === 'branch') {
+        const insert = !a.action || a.action === 'insert'
+        const items = insert ? (ids ?? selected).flatMap((ref) => resolve([ref])) : resolve(ids ?? selected)
+        return changeBranch(d, items, a, key, add)
       }
       if (op === 'plane') return PlaneStudio.edit(d, resolve(ids ?? selected), a)
       if (op === 'ink') {
@@ -1559,6 +1669,7 @@ function createAuthoring(engine, library) {
             }
             continue
           }
+          check(!o.route?.branch || (!a.waypoints && !a.to),'Use branch to move a fork or change its targets.')
           o.route = Routes.validate({ ...o.route, ...a.values })
           for (const k of ['from', 'to'])
             if (Object.hasOwn(a, k)) {
@@ -1722,9 +1833,8 @@ function createAuthoring(engine, library) {
               delete o.chart.imageResult
               delete o.chart.composition
               delete o.seriesError
-            } else if (o.from || o.to) {
-              delete o.from
-              delete o.to
+            } else if (BranchArrows.linked(o)) {
+              BranchArrows.detach(o)
             } else throw Error('Select a linked graph or connector.')
           } else throw Error('Unknown editor command.')
         }
@@ -1941,6 +2051,7 @@ function createAuthoring(engine, library) {
     Insets,
     Preflight,
     Routes,
+    BranchArrows,
   }
   return studio
 }

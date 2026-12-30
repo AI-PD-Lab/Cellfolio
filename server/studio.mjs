@@ -145,6 +145,12 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ['id'],
     ),
     make(
+      'inspect_branches',
+      'Read branching arrows with resolved junctions, endpoint coordinates, individual arrowheads and target IDs. Use editor_guide with command branch for settings and examples.',
+      { id, board, object: layerId },
+      ['id'],
+    ),
+    make(
       'inspect_sequences',
       'Read linked blends or repeated layers on a page. Optionally filter by a source, guide or generated layer. Use editor_guide with command sequence to see the editing options.',
       { id, board, object: layerId },
@@ -2116,6 +2122,11 @@ export function studioService({ engine, science, save, read, list, manage, summa
         return style
       }
       return { styles, unused: editor.TypeStyles.unused(doc) }
+    }
+    if (name === 'inspect_branches') {
+      const doc = B.choose((await read(a.id)).doc, a.board)
+      const list = a.object ? [resolve(doc, a.object)] : doc.things.filter((o) => o.route?.branch)
+      return { arrows: list.map(editor.BranchArrows.worldInfo) }
     }
     if (name === 'inspect_sequences') {
       const doc = B.choose((await read(a.id)).doc, a.board)

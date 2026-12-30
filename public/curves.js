@@ -15,7 +15,8 @@ function replaceShapes(items, result) {
     doc.things = doc.things.filter((o) => !ids.includes(o.id) || o === base)
     doc.things[doc.things.indexOf(base)] = result
     for (const o of doc.things)
-      if (o.from) {
+      if (o.from || o.route?.branch) {
+        if (o.route?.branch) BranchArrows.remap(o, new Map(ids.map((id) => [id, result.id])), true)
         for (const k of ['from', 'to']) if (ids.includes(o[k])) o[k] = result.id
         if (o.from === o.to) {
           delete o.from

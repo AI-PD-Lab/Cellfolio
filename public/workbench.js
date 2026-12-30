@@ -425,8 +425,7 @@ Object.assign(acts, {
   flipY: () => change(() => current().forEach((o) => (o.flipY = !o.flipY))),
   unlink: () =>
     change(() => {
-      delete one().from
-      delete one().to
+      BranchArrows.detach(one())
     }),
   proportional: () => setScaleMode(true),
   freeSize: () => setScaleMode(false),
@@ -479,7 +478,7 @@ stage.oncontextmenu = (e) => {
         ]:[]),
         ...(partTargets().length ? [['parts', 'layers', 'Edit icon parts…']] : []),
         ...(sel.length === 1 && isLine(one()) && !one().brush
-          ? [['route', 'route', 'Line & connector…']]
+          ? one().route?.branch ? [['route','git-fork','Edit branching arrow…'],['releaseBranches','ungroup','Separate branches']] : [['route', 'route', 'Line & connector…'],['branches','git-fork','Add branches…']]
           : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…']]:[]),
@@ -499,6 +498,7 @@ stage.oncontextmenu = (e) => {
         ...(current().some((o) => o.kind === 'rect' && !o.locked)
           ? [['blockStyle', 'square', 'Block style…']]
           : []),
+        ...(sel.length >= 3 && sel.length <= 33 && !current().some(isLine) ? [['branches', 'git-fork', 'Connect with branching arrow…']] : []),
         ...(sel.length === 2 && !current().some(isLine)
           ? [['connect', 'move-up-right', 'Connect with arrow']]
           : []),
@@ -662,6 +662,7 @@ function inspector() {
       btn('gapX', 'arrow-right-from-line', '', 'Set horizontal gap') +
       btn('gapY', 'arrow-down-from-line', '', 'Set vertical gap') +
       '</div>'
+  if (n >= 3 && n<=33 && !items.some(isLine)) html+=btn('branches','git-fork','Connect with branches','','border wide')
   if (n === 2 && !items.some(isLine))
     html += btn('connect', 'move-up-right', 'Connect with arrow', '', 'border wide')
   if (n === 1 && o.kind === 'line')
@@ -675,8 +676,9 @@ function inspector() {
       btn('straighten', 'minus', 'Straighten brush', '', 'border')
   if (n === 1 && isLine(o) && !o.brush)
     html +=
-      btn('route', 'route', 'Line, ends & label', '', 'border wide') +
-      (o.from || o.to ? btn('unlink', 'unlink', 'Detach endpoints') : '')
+      btn('route', 'route',o.route?.branch?'Edit branching arrow':'Line, ends & label', '', 'border wide') +
+      (o.route?.branch?btn('releaseBranches','ungroup','Separate branches'):btn('branches','git-fork','Add branches'))+
+      (BranchArrows.linked(o) ? btn('unlink', 'unlink', 'Detach endpoints') : '')
   if (n === 1 && isLine(o) && (o.brush || !o.route))
     html +=
       (o.brush ? '<h3>Brush</h3>' : '<h3>Connector</h3>') +
@@ -778,10 +780,7 @@ function inspector() {
     }
     const pin = anchorPosition(b)
     change(() => {
-      if ((o.from || o.to) && ['x', 'y', 'w', 'h', 'rot'].includes(k)) {
-        delete o.from
-        delete o.to
-      }
+      if (BranchArrows.linked(o) && ['x', 'y', 'w', 'h', 'rot'].includes(k)) BranchArrows.detach(o)
       if (k === 'x' || k === 'y') {
         const diff = v - pin[k === 'x' ? 0 : 1]
         items.forEach((a) => (a[k] += diff))

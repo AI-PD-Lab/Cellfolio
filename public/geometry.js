@@ -98,6 +98,15 @@ function createGeometry(groupOf = (o) => o.group) {
       if (p.fs) o.fs = p.fs * ratio
       if (p.route) {
         o.route = { ...p.route }
+        if (p.route.branch)
+          o.route.branch = {
+            ...p.route.branch,
+            arms: p.route.branch.arms.map((v) =>
+              v.labelOffset == null
+                ? v
+                : { ...v, labelOffset: Math.max(-2000, Math.min(2000, v.labelOffset * ratio)) },
+            ),
+          }
         for (const [k, min, max] of [
           ['startPad', 0, 1000],
           ['endPad', 0, 1000],

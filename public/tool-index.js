@@ -166,6 +166,7 @@ const ToolIndex = (() => {
       ['mode:rect', 'Draw rectangle', 'box square', 'add'],
       ['mode:ellipse', 'Draw ellipse', 'circle oval', 'add'],
       ['mode:line', 'Draw line', 'connector', 'add'],
+      ['branches', 'Branching arrow', 'fork link arrows converge diverge tree outlets fan', 'branch'],
       ['mode:arrow', 'Draw arrow', 'connector flow', 'add'],
       ['ink', 'Pencil and ink', 'draw vector brush pressure pen calligraphy sketch freehand', 'ink'],
       ['inkWidth', 'Stroke width tool', 'pressure profile handles vector brush', 'ink'],

@@ -1,0 +1,206 @@
+#dialog:has(.br-ui) {
+  width: min(1050px, 96vw);
+  padding: 22px 24px;
+  max-height: 96vh;
+  overflow: auto;
+  color: #323352;
+}
+.br-ui {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(315px, 1fr);
+  gap: 22px;
+  min-width: 0;
+  font:
+    500 13px/1.35 Inter,
+    Arial,
+    sans-serif;
+}
+.br-main {
+  display: grid;
+  grid-template-rows: auto minmax(246px, 1fr) auto auto;
+  gap: 12px;
+  min-width: 0;
+}
+.br-hd,
+.br-ops,
+.br-foot,
+.br-numbers {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.br-hd {
+  justify-content: space-between;
+}
+.br-hd strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.br-main p {
+  font-size: 12px;
+  color: #666c86;
+  line-height: 1.55;
+  margin: 0;
+}
+#br-scene {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+  position: relative;
+}
+#br-scene > svg {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#br-styles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
+#dialog .br-ui .br-tag,
+#br-fit {
+  font-size: 12px;
+  color: #5940bc;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  min-height: 32px;
+  gap: 4px;
+  padding: 5px 8px;
+  white-space: normal;
+}
+#dialog .br-ui .br-tag.on {
+  border-color: #bca9f7;
+  background: #f2effe;
+  color: #5033b8;
+}
+#dialog .br-ui #br-styles button {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
+}
+#br-styles button svg {
+  height: 36px;
+  width: 50px;
+}
+.br-side {
+  min-width: 0;
+}
+#br-nav {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  border-radius: 10px;
+  padding: 4px;
+  background: #f0f1f8;
+}
+#dialog .br-ui #br-nav button {
+  background: none;
+  color: #696d86;
+  border: 0;
+}
+#dialog .br-ui #br-nav button.on {
+  background: white;
+  color: var(--purple);
+  box-shadow: 0 1px 5px #21255010;
+}
+#br-fields {
+  height: clamp(280px, 58vh, 512px);
+  overflow: auto;
+  padding: 16px 3px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#br-fields > * {
+  flex-shrink: 0;
+}
+.br-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+#dialog .br-ui label {
+  display: block;
+  font-size: 12px;
+  color: #555a75;
+}
+#dialog .br-ui :is(input:not([type='checkbox']), select) {
+  font-size: 13px;
+  color: #313650;
+  display: block;
+  margin: 4px 0 0;
+  width: 100%;
+  padding: 7px 9px;
+  height: 34px;
+  background: #fff;
+}
+#dialog .br-ui :is(input, select):disabled {
+  background: #f5f6fa;
+  color: #8588a1;
+}
+#dialog .br-ui input[type='color'] {
+  padding: 4px 5px;
+  cursor: pointer;
+}
+#dialog .br-ui input[type='color']::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+#dialog .br-ui input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#dialog .br-ui label.br-c {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.br-rule {
+  border-top: 1px solid var(--line);
+}
+.br-foot {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  margin-top: 19px;
+  background: white;
+  position: sticky;
+  bottom: -6px;
+}
+#br-error {
+  flex: 1;
+  font-size: 12px;
+  color: #a33754;
+}
+#dialog .br-foot button {
+  width: auto;
+  margin: 0;
+  font-size: 13px;
+  padding: 9px 16px;
+}
+#dialog .br-ui .br-numbers button {
+  width: 32px;
+}
+@media (max-width: 735px) {
+  #dialog:has(.br-ui) {
+    padding: 15px;
+  }
+  .br-ui {
+    grid-template-columns: 1fr;
+  }
+  .br-main {
+    grid-template-rows: auto 190px auto;
+  }
+  .br-main p {
+    display: none;
+  }
+  #br-fields {
+    height: auto;
+  }
+  #br-styles button svg {
+    height: 26px;
+    width: 36px;
+  }
+}
