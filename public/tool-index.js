@@ -21,6 +21,7 @@ const ToolIndex = (() => {
   // title, extra search terms, MCP editor command or standalone tool, target
   const main = {
     figure: [
+      ['review', 'Review comments', 'feedback discussion pin reply assign resolve', 'review'],
       ['history', 'History & snapshots', 'versions restore compare undo redo branches', 'figure_history'],
       ['saveCopy', 'Save a copy', 'snapshot projects shared revision', 'manage_figure'],
       ['project', 'Download project', 'save file editable Cellfolio source', 'export_figure'],

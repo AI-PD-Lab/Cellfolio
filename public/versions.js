@@ -79,6 +79,7 @@ const Versions = (() => {
         'board',
         'artboards',
         'sheets',
+        'threads',
         ...Object.keys(left.find((p) => p.id === Artboards.active(before)) || {}),
         ...Object.keys(right.find((p) => p.id === Artboards.active(after)) || {}),
       ]
@@ -89,6 +90,7 @@ const Versions = (() => {
       )
       if (fields.length) add({ kind: 'figure', title: after.name, change: 'changed', fields })
       group(before.sheets || [], after.sheets || [], 'worksheet', {})
+      group(before.threads || [], after.threads || [], 'comment', {})
     }
     const include = (page) => !board || page.id === board
     group(left.filter(include), right.filter(include), 'artboard', {}, (a, b) => {

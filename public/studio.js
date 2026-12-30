@@ -164,10 +164,11 @@ function finish() {
   }
   TypeLayout.refresh(doc,linkSnapshot)
   linkSnapshot=null
+  if (doc.threads) Review.sync(doc,geo)
   ProofUI.schedule()
   paint()
   save()
-  if (panel === 'layers' || panel === 'tools') panelUI()
+  if (panel === 'layers' || panel === 'tools' || panel === 'review') panelUI()
   updateContext()
 }
 function change(fn) {
@@ -216,6 +217,8 @@ function canvas() {
   $('#percent').textContent = Math.round(100 * scale) + '%'
   $('#stage').style.cursor = mode === 'hand' ? 'grab' : mode === 'select' ? 'default' : 'crosshair'
   $('#stage').className = mode
+  ReviewPanel.draw()
+  if(panel==='review')ReviewPanel.checkTarget()
 }
 function fit() {
   zoom = 1
@@ -475,7 +478,7 @@ function panelUI() {
         '</div>'
       : panel === 'templates'
         ? btn('panel-tools', 'arrow-left', 'Templates', 'Back to Layout')
-        : '<h2>' + tabs.find((a) => a[0] === panel)[2] + '</h2>'
+        : '<h2>' + (panel==='review'?'Review':tabs.find((a) => a[0] === panel)[2]) + '</h2>'
   p.innerHTML =
     '<div class="row">' + title + btn('collapse', 'panel-left-close', '', 'Collapse sidebar') + '</div>'
   for (const b of p.querySelectorAll('[data-library]'))
@@ -494,7 +497,8 @@ function panelUI() {
   if (panel === 'arrange') {
     p.insertAdjacentHTML('beforeend', '<div id="inspector" class="scroll"></div>')
     inspector()
-  } else if (panel === 'assistant') chatPanel(p)
+  } else if (panel === 'review') ReviewPanel.render(p)
+  else if (panel === 'assistant') chatPanel(p)
   else if (panel === 'icons') iconPanel(p)
   else {
     p.insertAdjacentHTML('beforeend', '<div class="scroll menu" style="margin-top:16px" id="list"></div>')
@@ -1270,6 +1274,7 @@ const acts = {
       btn('builder', 'sparkles', 'Build a figure') +
       btn('saveCopy', 'folder-plus', 'Save copy to Projects') +
       btn('history', 'history', 'History & snapshots') +
+      btn('review', 'message-square-text', 'Review comments') +
       btn('print', 'printer', 'Print / Save PDF') +
       btn('open', 'folder-open', 'Open project') +
       btn('affinity', 'layers-3', 'Affinity projects…') +

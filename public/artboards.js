@@ -140,6 +140,7 @@ const Artboards = (() => {
     ok(ids.size === all.length, 'Each layer needs a unique ID across all artboards.')
     if (typeof FigureLinks !== 'undefined') FigureLinks.validate(raw, doc, all)
     if (typeof TypeLayout !== 'undefined') TypeLayout.refresh(doc)
+    if (typeof Review !== 'undefined') Review.validate(raw, doc)
     const sources = new Set(all.filter((o) => o.imageLab).map((o) => o.id))
     for (const entry of [...(doc.sheets || []), ...all.map((o) => o.chart).filter(Boolean)])
       if (entry.imageResult && !sources.has(entry.imageResult.image)) delete entry.imageResult
@@ -266,7 +267,7 @@ const Artboards = (() => {
         Constraints.sync(beforeFirst, first)
         geometry.connect(first.things)
       }
-      const sources = move ? objects : objects.map((o) => ({...o}))
+      const sources = move ? objects : objects.map((o) => ({ ...o }))
       Insets.preserve(sources, previousLayers)
       const pasted = move ? sources : copy(sources)
       if (move && typeof FigureLinks !== 'undefined') {

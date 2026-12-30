@@ -58,6 +58,10 @@ function createAuthoring(engine, library) {
   const styleFields =
     'color stroke weight noFill radius gradient opacity blend blur shadow appearance hue bold italic underline fs family align leading tracking glyphWidth slant dashed tip cap join dashes'
   const help = {
+    review: [
+      'action thread message layer x y by text assignee',
+      'Add or manage a comment. For add, supply text and optionally a thread ID, by (display name), assignee and a layer or artboard x,y. Refer to a thread ID to reply, resolve, reopen, assign, move, edit or remove. A move without a layer pins at x,y on the active artboard. Edit takes text and an optional message ID. deleteReply requires a reply ID. No notifications are sent.',
+    ],
     story: [
       'action frames text merge separator full',
       'Link independent text frames in the supplied frames order, including across artboards by ID. With no frames use the selection in stacking order. Actions link, add, order, unlink. Text is merged by default with a newline separator. Pass text to replace the story or merge false to retain only the first frame text. Unlink splits at frame boundaries, hides empty copies and keeps overflow in the last frame. Pass full true for full copies.',
@@ -261,6 +265,7 @@ function createAuthoring(engine, library) {
   }
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   const examples = {
+    review: { action: 'add', x: 140, y: 180, text: 'Check the label alignment.' },
     bioBrush: { action: 'insert', preset: 'fluid', form: 'bend', unit: 55 },
     typeset: {
       action: 'set',
@@ -1120,10 +1125,17 @@ function createAuthoring(engine, library) {
       }
       return items
     }
+    let threadId
     function perform({ op, ids, options: a = {} }) {
       check(own(help, op), 'Unknown editor command.')
       only(a, help[op][0], 'command')
       safeOptions(a)
+      threadId = null
+      if (op === 'review') {
+        if (a.layer) a = { ...a, layer: key(a.layer).id }
+        threadId = Review.edit(d, a, geometry)
+        return null
+      }
       if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
       if (op === 'swatch') return FigureLinks.swatch(d, a, resolve(ids ?? selected))
@@ -1498,7 +1510,13 @@ function createAuthoring(engine, library) {
         }
         check(d.things.length <= 1500, 'The page can hold 1,500 layers.')
         geometry.connect(d.things)
-        log.push({ op: cmd.op, count: selected.length, ...(cmd.as ? { as: cmd.as } : {}) })
+        if (d.threads) Review.sync(d, geometry)
+        log.push({
+          op: cmd.op,
+          count: selected.length,
+          ...(threadId ? { thread: threadId } : {}),
+          ...(cmd.as ? { as: cmd.as } : {}),
+        })
       } catch (error) {
         throw Error(
           'Command ' + (i + 1) + ' · ' + String(cmd?.op || 'edit').slice(0, 40) + ' · ' + error.message,
@@ -1565,6 +1583,7 @@ function createAuthoring(engine, library) {
   }
   let indexRows
   const studio = {
+    Review,
     Versions,
     AssistantEdits,
     ToolIndex,
