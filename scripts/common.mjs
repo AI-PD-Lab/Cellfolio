@@ -56,6 +56,7 @@ export const extensions = [
   'public/bio-presets.js',
   'public/layer-project.js',
   'public/slide-project.js',
+  'public/pdf-project.js',
   'public/scale-marks.js',
   'public/layer-clips.js',
   'public/insets.js',

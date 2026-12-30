@@ -51,6 +51,8 @@ pydicom==3.0.2
 pyerfa==2.0.1.5
 pyinstaller==6.22.3
 pyinstaller-hooks-contrib==2026.11
+pypdf==7.4.2
+pypdfium2==5.16.1
 pyparsing==3.3.4
 python-dateutil==4.0.0
 pyyaml==6.0.5

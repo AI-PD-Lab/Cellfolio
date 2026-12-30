@@ -18,6 +18,7 @@ const actions = new Set([
   'read_regions',
   'layer_document',
   'slide_document',
+  'pdf_document',
   'print_proof',
   'image_catalog',
   'color_lut',

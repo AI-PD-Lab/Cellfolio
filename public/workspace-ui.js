@@ -641,6 +641,7 @@ const WorkspaceUI = (() => {
             : []),
           ['printSize', 'image', 'Publication PNG', 'Physical dimensions and dpi'],
           ['affinity', 'layers-3', 'Affinity projects', 'Import or export through Affinity'],
+          ['openPdf', 'file-input', 'Import PDF', 'Choose pages, crop or edit paths and labels'],
           ['openSlides', 'presentation', 'Import PowerPoint', 'Convert slides to editable artboards'],
           ['openVector', 'file-input', 'Open SVG, PSD or ORA', 'Import vector or layered graphics'],
         ],

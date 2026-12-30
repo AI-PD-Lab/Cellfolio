@@ -50,6 +50,8 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     'analyze_data',
     'read_worksheet',
     'inspect_layered_file',
+    'inspect_pdf',
+    'import_pdf',
     'inspect_slides',
     'import_slides',
     'image_macro',

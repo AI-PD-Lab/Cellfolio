@@ -638,6 +638,39 @@ export function studioService({ engine, science, artwork, save, read, list, mana
     const settings = precise('analyze_data')
     tools.push(
       make(
+        'import_pdf',
+        'Import PDF pages in order (1-based, default page 1). Default image mode preserves appearance. Choose editable to convert supported paths and labels, labels for text or vectors for paths. Other artwork stays in place as images. Check substitutions and covered artwork before sharing. Optionally trim white margins or crop all chosen pages using fractions of the upright page from top left. For an existing id choose add for new artboards or group to place one page with optional x, y, width. Use dryRun with preview to review before saving.',
+        {
+          file: record({ name: text('PDF filename'), bytes: text('Base64 PDF up to 64 MiB') }, [
+            'name',
+            'bytes',
+          ]),
+          pages: array({ type: 'integer', minimum: 1 }, 64),
+          mode: oneOf('image', 'editable', 'labels', 'vectors'),
+          dpi: {
+            type: 'integer',
+            minimum: 72,
+            maximum: 600,
+            description: 'Resolution of rendered artwork. Default 180.',
+          },
+          crop: record({ x: number, y: number, w: number, h: number }, ['x', 'y', 'w', 'h']),
+          trim: bool,
+          joinText: bool,
+          transparent: bool,
+          id,
+          board,
+          target: oneOf('new', 'add', 'group'),
+          x: number,
+          y: number,
+          width: number,
+          name,
+          preview: bool,
+          dryRun: bool,
+        },
+        ['file'],
+        'write',
+      ),
+      make(
         'import_slides',
         'Convert selected PowerPoint slides to a new editable project with one artboard per slide. Use 1-based slide numbers in order, or omit to import all visible slides. Set includeHidden to include hidden slides and master false to omit master and layout graphics. Review notes for font, picture and chart changes. No linked content is fetched.',
         {
@@ -1378,7 +1411,7 @@ export function studioService({ engine, science, artwork, save, read, list, mana
       check(engine.graphics?.png, 'Use SVG export or run the local PNG edition for previews.')
       const rendered = await engine
         .graphics()
-        .png(d, { width: Math.min(d.w, 1000, Math.floor((1500 * d.w) / d.h)) })
+        .png(d, { width: Math.min(Math.round(d.w), 1000, Math.floor((1500 * d.w) / d.h)) })
       result.preview = 'data:image/png;base64,' + rendered.bytes
     }
     if (a.dryRun) return { ...result, dryRun: true }
@@ -2475,6 +2508,38 @@ export function studioService({ engine, science, artwork, save, read, list, mana
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
     if (name === 'manage_figure') return manage(a.id, a)
     if (name === 'export_figure') return exportFigure(a)
+    if (name === 'import_pdf') {
+      const { file, pages, mode, dpi, crop, trim, transparent, joinText, id, board } = a
+      check(file?.bytes, 'Provide a PDF as base64.')
+      const target = a.target || (id ? 'add' : 'new')
+      check(
+        target === 'new' ? !id && !board : !!id,
+        'For new, omit id and board. For add or group, include the project id.',
+      )
+      check(
+        target === 'group' || (a.x == null && a.y == null && a.width == null),
+        'Placement coordinates apply to group only.',
+      )
+      check(target !== 'group' || !pages || pages.length === 1, 'Choose a single page for placement.')
+      const current = id ? await root({ id, board }) : null
+      const result = await science.run('pdf_document', {
+        file,
+        pages,
+        mode,
+        dpi,
+        crop,
+        trim,
+        transparent,
+        joinText,
+      })
+      const converted = editor.PdfDocuments.convert(result, a.name || file.name)
+      const { doc, selection } = editor.PdfDocuments.place(engine, current, converted.project, {
+        ...a,
+        target,
+      })
+      if (id && a.name) doc.name = a.name
+      return finish(doc, a, { selection, format: 'pdf', pages: converted.pages, notes: converted.notes })
+    }
     if (name === 'import_slides') {
       check(a.file?.bytes, 'Provide a PowerPoint presentation as base64.')
       const { file, slides, master, includeHidden } = a

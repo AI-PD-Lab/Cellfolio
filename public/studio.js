@@ -1272,6 +1272,7 @@ $('#open').onchange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
     if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})
+    if (/\.pdf$/i.test(file.name)) return await importPdfFile(file)
     if (/\.pptx$/i.test(file.name)) return await importSlideFile(file)
     if (/\.svg$/i.test(file.name)) return await importSVGFile(file)
     if (/\.(psd|ora)$/i.test(file.name)) return await importLayerFile(file)
@@ -1294,6 +1295,7 @@ function placeImage(i) {
 }
 async function upload(files) {
   const local = [...files]
+  if (local.length===1 && /\.pdf$/i.test(local[0].name)) return importPdfFile(local[0],true)
   if (local.some(f => !/\.(?:png|jpe?g|webp|bmp|svg)$/i.test(f.name) || (f.size > 10000000 && !/\.svg$/i.test(f.name))))
     return openImageLab({ files: local })
   for (const f of local) {
@@ -1337,6 +1339,7 @@ const acts = {
       btn('review', 'message-square-text', 'Review comments') +
       btn('print', 'printer', 'Print / Save PDF') +
       btn('open', 'folder-open', 'Open project') +
+      btn('openPdf', 'file-input', 'Import PDF…') +
       btn('openSlides', 'presentation', 'Import PowerPoint…') +
       btn('affinity', 'layers-3', 'Affinity projects…') +
       btn('project', 'save', 'Save project file') +

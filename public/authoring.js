@@ -2122,6 +2122,7 @@ function createAuthoring(engine, library) {
     BioDesign,
     LayerDocuments,
     SlideDocuments,
+    PdfDocuments,
     Drafting,
     Constraints,
     LayerTree,

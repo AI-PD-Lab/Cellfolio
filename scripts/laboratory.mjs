@@ -587,6 +587,16 @@ export const laboratoryTools = [
     ['jobs'],
   ),
   def(
+    'inspect_pdf',
+    'Inspect local PDF pages without importing artwork. Returns page numbers, upright size in points, rotation, object and annotation counts. Defaults to the first 24 pages. Use import_pdf to convert chosen pages.',
+    {
+      name: optionalText('Original PDF filename'),
+      bytes: optionalText('Base64 PDF up to 64 MiB'),
+      pages: { type: 'array', items: { type: 'integer', minimum: 1 }, maxItems: 64 },
+    },
+    ['name', 'bytes'],
+  ),
+  def(
     'inspect_slides',
     'Read slide numbers, names and visibility from a local PowerPoint file without opening Office or importing layers. Use import_slides to place specific slides on artboards.',
     {
@@ -1027,6 +1037,10 @@ export async function scienceCall(service, name, args) {
       delete result.archive
     }
     return result
+  }
+  if (name === 'inspect_pdf') {
+    const { name: filename, bytes, pages } = args
+    return service.run('pdf_document', { file: { name: filename, bytes }, inspect: true, pages })
   }
   if (name === 'inspect_slides') return service.run('slide_document', { file: args, inspect: true })
   if (name === 'inspect_layered_file') return service.run('layer_document', { file: args })

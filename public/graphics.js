@@ -31,7 +31,7 @@ function createGraphics(loadPack, rasterize = null) {
   }
   async function png(doc, { width, transparent = false, proof = 'normal', samples } = {}) {
     if (!rasterize) throw Error('PNG rendering needs the local desktop runtime. SVG is available here.')
-    const w = width ?? Math.min(1600, doc.w),
+    const w = width ?? Math.min(1600, Math.round(doc.w)),
       h = Math.round((w * doc.h) / doc.w)
     if (!Number.isInteger(w) || w < 32 || w > 10000 || h < 1 || h > 10000 || w * h > 36000000)
       throw Error('Choose a width of 32–10,000 px with up to 36 million total pixels.')
