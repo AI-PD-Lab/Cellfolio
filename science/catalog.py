@@ -28,6 +28,7 @@ import lifetime
 import agreement
 import model_checks
 import model_terms
+import association
 import roles
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -347,6 +348,7 @@ lifetime.register(CONTROLS, ALIASES, select, number, check, vector)
 agreement.register(CONTROLS, ALIASES, select, number, check, vector)
 model_checks.register(CONTROLS, ALIASES, select, number, check, vector)
 model_terms.register(CONTROLS, ALIASES, select, number, check, vector)
+association.register(CONTROLS, ALIASES, select, number, check, vector)
 simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
@@ -446,6 +448,7 @@ def sample(name):
         or lifetime.sample(name, rng)
         or agreement.sample(name, rng)
         or model_terms.sample(name, rng)
+        or association.sample(name, rng)
     )
     if custom:
         h, rows = custom
