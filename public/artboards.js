@@ -138,6 +138,7 @@ const Artboards = (() => {
     const all = items(doc)
     const ids = new Set(all.map((o) => o.id))
     ok(ids.size === all.length, 'Each layer needs a unique ID across all artboards.')
+    if (raw.masters) MasterPages.load(raw, doc)
     if (typeof FigureLinks !== 'undefined') FigureLinks.validate(raw, doc, all)
     if (typeof TypeLayout !== 'undefined') TypeLayout.refresh(doc)
     if (typeof Review !== 'undefined') Review.validate(raw, doc)
@@ -220,6 +221,7 @@ const Artboards = (() => {
       selected = [],
       index = pos
     const first = pages.find((p) => p.id === current)
+    const original = target
     if (['new', 'duplicate'].includes(action)) {
       const uid = key(settings.id ?? id())
       ok(
@@ -309,7 +311,11 @@ const Artboards = (() => {
         const dx = settings.scale || settings.center ? (target.w - old.w * scale) / 2 : 0
         const dy = settings.scale || settings.center ? (target.h - old.h * scale) / 2 : 0
         if (settings.scale || settings.center) {
-          ok(!target.things.some((o) => o.locked), 'Unlock the layers before scaling artwork.')
+          const inherited = d.masters ? MasterPages.locate(d, board) : new Map()
+          ok(
+            !target.things.some((o) => o.locked && !inherited.has(o.id)),
+            'Unlock the layers before scaling artwork.',
+          )
           const things = structuredClone(target.things)
           geometry.transform(things, target.things, old, scale, 0, [target.w / 2, target.h / 2])
           target.things = things
@@ -341,7 +347,9 @@ const Artboards = (() => {
       pages.splice(index, 1)
       pages.splice(at, 0, target)
     }
-    return { doc: combine(d, pages, current), selection: selected }
+    const result = combine(d, pages, current)
+    if (action === 'duplicate' && d.masters) MasterPages.duplicated(result, original, target)
+    return { doc: result, selection: selected }
   }
   function slice(d, a, objects = [], geometry = createGeometry()) {
     const slices = (d.slices || []).slice()

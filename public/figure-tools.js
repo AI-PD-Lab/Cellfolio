@@ -278,6 +278,7 @@ function figureTools(el) {
     btn('preflight','scan-eye','Publication proof') +
     btn('links','component','Symbols & colors') +
     btn('artboards','panels-top-left','Artboards & slices') +
+    btn('masters','panels-top-left','Master layouts') +
     btn('dataField','braces','Data fields') +
     btn('mergeRecords','layout-grid','Data merge') +
     btn('pages', 'scan', 'Canvas size') +

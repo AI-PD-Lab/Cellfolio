@@ -82,6 +82,10 @@ function createAuthoring(engine, library) {
       PathStudio.settings,
       'Convert shapes, apply boolean operations, build regions or live compounds, expand or vary strokes, offset contours, cut, blend, warp and edit nodes. Ask for the guide examples.',
     ],
+    master: [
+      'action id name boards values whole layers',
+      'Share artwork on other artboards as linked master layouts. Edit the source board normally. Use inspect_figure for masters, placement groups and destinations.',
+    ],
     dataField: [
       'action field sheet row fixed keyColumn keyValue',
       'Connect plain text, color, stroke, color scale, opacity or library icon to a worksheet row, or insert page fields. Choose bind, record or detach. Use mergeRecords to repeat a design.',
@@ -293,6 +297,12 @@ function createAuthoring(engine, library) {
       width: 2.5,
     },
     curve: { action: 'contour', amount: 8, join: 'round', live: true },
+    master: {
+      action: 'create',
+      name: 'Running header',
+      boards: ['results'],
+      values: { fit: 'width', anchor: 'tc', place: 'front' },
+    },
     dataField: { action: 'bind', field: { mode: 'text', pattern: 'Figure {{@page}} · {{@artboard}}' } },
     mergeRecords: {
       layout: 'grid',
@@ -411,6 +421,7 @@ function createAuthoring(engine, library) {
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
         ...(command === 'scaleBar' ? ScaleMarks.guide() : {}),
+        ...(command === 'master' ? MasterPages.guide() : {}),
         ...(['dataField', 'mergeRecords'].includes(command) ? DataFields.guide() : {}),
         ...(command === 'clip' ? LayerClips.guide() : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
@@ -1150,11 +1161,13 @@ function createAuthoring(engine, library) {
       }
       return items
     }
+    let masterId
     let threadId
     function perform({ op, ids, options: a = {} }) {
       check(own(help, op), 'Unknown editor command.')
       only(a, help[op][0], 'command')
       safeOptions(a)
+      masterId = null
       threadId = null
       if (op === 'review') {
         if (a.layer) a = { ...a, layer: key(a.layer).id }
@@ -1164,6 +1177,10 @@ function createAuthoring(engine, library) {
       if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
       if (op === 'swatch') return FigureLinks.swatch(d, a, resolve(ids ?? selected))
+      if (op === 'master') {
+        masterId = MasterPages.act(d, a, resolve(ids ?? selected))
+        return null
+      }
       if (op === 'dataField') {
         const targets = DataFields.bind(resolve(ids ?? selected), a)
         engine.refreshFields(d, new Set(targets.map((o) => o.id)))
@@ -1532,11 +1549,12 @@ function createAuthoring(engine, library) {
         const links =
           cmd.op === 'artboard' ||
           cmd.op === 'mergeRecords' ||
+          cmd.op === 'master' ||
           cmd.op === 'symbol' ||
           (['swatch'].includes(cmd.op) && ['update', 'delete', 'sample'].includes(cmd.options?.action))
             ? null
             : FigureLinks.capture(d)
-        const applyPins = !['artboard', 'mergeRecords', 'canvas', 'constraints'].includes(cmd.op)
+        const applyPins = !['artboard', 'master', 'mergeRecords', 'canvas', 'constraints'].includes(cmd.op)
         const beforePins = applyPins ? Constraints.capture(d) : null
         const beforeText = TypeLayout.capture(d)
         const beforeDetail = d.things.some((o) => o.inset?.ids) ? d.things.slice() : null
@@ -1547,7 +1565,8 @@ function createAuthoring(engine, library) {
         if (beforeDetail && cmd.op !== 'artboard') Insets.preserve(d.things, beforeDetail)
         if (links) FigureLinks.sync(links, d)
         if (applyPins) Constraints.sync(beforePins, d)
-        if (beforeFields || cmd.op === 'artboard') engine.refreshFields(d, false, beforeFields)
+        if (d.masters && cmd.op !== 'master') MasterPages.sync(d)
+        if (beforeFields || d.masters || cmd.op === 'artboard') engine.refreshFields(d, false, beforeFields)
         TypeLayout.refresh(d, beforeText)
         if (result) selected = result.map((o) => o.id)
         if (cmd.as != null) {
@@ -1560,6 +1579,7 @@ function createAuthoring(engine, library) {
         log.push({
           op: cmd.op,
           count: selected.length,
+          ...(masterId ? { master: masterId } : {}),
           ...(threadId ? { thread: threadId } : {}),
           ...(cmd.as ? { as: cmd.as } : {}),
         })
@@ -1665,6 +1685,7 @@ function createAuthoring(engine, library) {
     LayerTree,
     LayerClips,
     DataFields,
+    MasterPages,
     ScaleMarks,
     Insets,
     Preflight,

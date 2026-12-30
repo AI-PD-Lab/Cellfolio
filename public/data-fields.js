@@ -393,7 +393,8 @@ const DataFields = (() => {
       'Choose how to scale and whether to keep data links.',
     )
     const grid = layout === 'grid'
-    const repeated = grid && items.length ? items : page.things
+    const masters = d.masters ? MasterPages.locate(d) : new Map()
+    const repeated = (grid && items.length ? items : page.things).filter((o) => !masters.has(o.id))
     const included = new Set(repeated.map((o) => o.id))
     const fixed = page.things.filter((o) => !included.has(o.id))
     const variable = repeated.filter((o) => o.field?.sheet && !o.field.fixed)
@@ -552,6 +553,16 @@ const DataFields = (() => {
       geo.connect(page.things)
     }
     const next = b.combine(d, [...entries, ...newPages], newPages[preview ?? 0].id)
+    if (next.masters && linked) {
+      for (const p of newPages)
+        if (p.things.length)
+          MasterPages.duplicated(
+            next,
+            { id: source.id, things: fixed },
+            { id: p.id, things: p.things.slice(0, fixed.length) },
+          )
+      MasterPages.sync(next)
+    }
     refresh(next, icons, ids)
     if (!linked) for (const p of newPages) for (const o of p.things) delete o.field
     return {

@@ -173,6 +173,8 @@ const LayerPanel = (() => {
     setSelection([...values])
   }
   function flag(entry, k) {
+    const link = doc.masters && MasterPages.locate(doc).get(entry.id)
+    if (link && (k === 'locked' || link.source)) return MasterUI.open(link.m.id, link.source)
     if (entry.meta) return update(entry.id, { [k]: !entry.meta[k] })
     change(() => {
       T.flag(entry.layer, k, !T.own(entry.layer, k))
@@ -225,6 +227,18 @@ const LayerPanel = (() => {
       hidden = group ? group.hidden : T.own(entry.layer, 'hidden'),
       locked = group ? group.locked : T.own(entry.layer, 'locked')
     const options = [
+      ...(doc.masters && MasterPages.locate(doc).has(entry.id)
+        ? [
+            [
+              'panels-top-left',
+              'Master layout…',
+              () => {
+                const ref = MasterPages.locate(doc).get(entry.id)
+                MasterUI.open(ref.m.id, ref.source)
+              },
+            ],
+          ]
+        : []),
       ['pencil', 'Rename…', () => rename(entry)],
       ['scan', 'Isolate', () => isolate(entry)],
       ['folder-input', 'Move to group…', () => moveDialog(entry)],

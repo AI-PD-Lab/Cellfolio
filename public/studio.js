@@ -163,6 +163,16 @@ function finish() {
     if(Artboards.active(linkSnapshot)===Artboards.active(doc)&&doc.w===linkSnapshot.w&&doc.h===linkSnapshot.h)
       Constraints.sync(linkSnapshot,doc)
   }
+  if (doc.masters) {
+    try { MasterPages.sync(doc) }
+    catch (e) {
+      if (linkSnapshot && past.at(-1) === linkSnapshot) {
+        doc = past.pop()
+        sel = []
+      }
+      toast(e.message)
+    }
+  }
   const dataFields = engine.refreshFields(doc, false, DataFields.capture(linkSnapshot))
   if (dataFields.detached) toast('Direct edits detached the affected data fields.')
   if (dataFields.icons) loadDoc(doc).then(canvas).catch(()=>toast('A linked icon could not load.'))

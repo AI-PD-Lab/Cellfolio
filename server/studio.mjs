@@ -698,6 +698,8 @@ export function studioService({ engine, science, save, read, list, manage, summa
         'step.board',
         'step.selection.0',
         'step.named.name.0',
+        'step.log.0.master',
+        'step.log.0.thread',
         ...(science
           ? [
               'step.sheet',
@@ -725,6 +727,9 @@ export function studioService({ engine, science, save, read, list, manage, summa
       result[key]?.forEach((v, i) => {
         for (const field of ['object', 'sheet']) add(key + '.' + i + '.' + field, v[field])
       })
+    result.log?.forEach((value,i)=>{
+      for (const field of ['master','thread']) add('log.'+i+'.'+field, value[field])
+    })
     for (const [key, ids] of Object.entries(result.named || {}))
       ids.forEach((v, i) => add('named.' + key + '.' + i, v))
     return Object.fromEntries(entries)
@@ -898,6 +903,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
       board: B.active(doc),
       boards: B.list(doc),
       ...editor.FigureLinks.summary(doc),
+      ...(doc.masters ? {masters:editor.MasterPages.summary(doc)} : {}),
       totalLayers: B.items(doc).length,
       review: editor.Review.stats(doc),
       sheets: (doc.sheets || []).map(meta),

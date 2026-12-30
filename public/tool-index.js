@@ -38,6 +38,12 @@ const ToolIndex = (() => {
         'grid labels template records duplicate rows artboards N-up',
         'mergeRecords',
       ],
+      [
+        'masters',
+        'Master layouts',
+        'master pages running header footer shared page number template apply repeat',
+        'master',
+      ],
       ['artboards', 'Artboards and export slices', 'pages boards resize bleeds print layout', 'artboard'],
       ['addBoard', 'New artboard', 'add page', 'artboard'],
       ['placeFigure', 'Place another figure', 'combine projects panels', 'template'],
