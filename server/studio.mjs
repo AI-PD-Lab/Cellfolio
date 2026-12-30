@@ -524,6 +524,303 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ),
     )
   }
+  // A workflow stages only figure-editing operations. The isolated service
+  // has no access to the project library or a general tool dispatcher.
+  const workflowTools = [
+    'edit_figure',
+    ...(science ? ['edit_worksheet', 'analyze_figure', 'edit_image', 'batch_figure'] : []),
+  ]
+  const proof = tools.find((t) => t.name === 'preflight_figure').inputSchema.properties
+  const proofSchema = record({
+    profile: proof.profile,
+    settings: proof.settings,
+    require: oneOf('report', 'noErrors', 'noWarnings'),
+    allBoards: bool,
+  })
+  const blockedKeys = ['id', 'name', 'width', 'height', 'dryRun', 'preview', 'includeResults', 'template']
+  tools.push(
+    make(
+      'workflow_guide',
+      'Get an executable example and reference syntax for combining editor, worksheet, statistics and image steps. Request a tool to see its allowed arguments inside a workflow.',
+      { tool: oneOf(...workflowTools) },
+    ),
+    make(
+      'run_workflow',
+      'Build a single revision across tools. Supply a start project, a template or new canvas. Each step uses {as,tool,arguments} and may reference earlier results with {"$ref":"step.outputs.0.sheet"}. Use workflow_guide for examples. Failed steps save nothing. dryRun checks the result without saving.',
+      {
+        ...base,
+        template: text('Template ID for a new figure'),
+        steps: {
+          ...array(
+            record(
+              {
+                as: text(
+                  'Unique step name of up to 40 letters, digits or underscores, starting with a letter.',
+                ),
+                tool: oneOf(...workflowTools),
+                arguments: simple(
+                  'object',
+                  'Arguments to the named tool. Set project, preview and save options on the workflow only.',
+                ),
+              },
+              ['as', 'tool', 'arguments'],
+            ),
+            30,
+          ),
+          minItems: 1,
+        },
+        proof: proofSchema,
+        preview: bool,
+        dryRun: bool,
+      },
+      ['steps'],
+      'write',
+    ),
+  )
+  function workflowGuide(a) {
+    if (a.tool) {
+      const s = tools.find((t) => t.name === a.tool).inputSchema
+      return {
+        tool: a.tool,
+        arguments: record(
+          Object.fromEntries(Object.entries(s.properties).filter(([k]) => !blockedKeys.includes(k))),
+          s.required,
+        ),
+        references:
+          'Replace an ID value with an object containing only $ref. Use the zero-based path from the previous step, e.g. {"$ref":"insert.named.cell.0"}. The referenced ID is validated after substitution.',
+      }
+    }
+    const drawing = {
+      name: 'Labeled cell',
+      steps: [
+        {
+          as: 'insert',
+          tool: 'edit_figure',
+          arguments: {
+            commands: [{ op: 'icon', as: 'cell', options: { key: 'tc', x: 200, y: 175, w: 210 } }],
+          },
+        },
+        {
+          as: 'label',
+          tool: 'edit_figure',
+          arguments: {
+            commands: [
+              {
+                op: 'text',
+                as: 'title',
+                options: { text: 'T cell', x: 220, y: 417, w: 170, align: 'middle' },
+              },
+              { op: 'group', ids: [{ $ref: 'insert.named.cell.0' }, '@title'] },
+            ],
+          },
+        },
+      ],
+      proof: { require: 'report' },
+    }
+    const analysis = {
+      name: 'Signal measurements',
+      steps: [
+        {
+          as: 'samples',
+          tool: 'edit_worksheet',
+          arguments: {
+            action: 'create',
+            title: 'Example values',
+            table: {
+              headers: ['A', 'B'],
+              rows: [
+                [1, 3],
+                [1.2, 2],
+                [0.8, 4],
+                [1.1, 2.7],
+              ],
+            },
+          },
+        },
+        {
+          as: 'test',
+          tool: 'analyze_figure',
+          arguments: {
+            sheet: { $ref: 'samples.sheet' },
+            method: 'welch',
+            outputs: [
+              { kind: 'plot', box: { x: 50, y: 110, w: 540, h: 440 } },
+              { kind: 'table', index: 0, box: { x: 630, y: 110, w: 530, h: 230 } },
+            ],
+          },
+        },
+        {
+          as: 'caption',
+          tool: 'edit_figure',
+          arguments: {
+            commands: [{ op: 'text', options: { text: 'Example data', x: 50, y: 38, w: 420 } }],
+          },
+        },
+      ],
+      proof: { allBoards: true },
+    }
+    const images = {
+      name: 'Example particle measurements',
+      steps: [
+        {
+          as: 'im',
+          tool: 'edit_image',
+          arguments: {
+            sources: [{ sample: 'spots' }],
+            recipe: {
+              steps: [{ op: 'threshold.compute' }, { op: 'threshold.apply' }, { op: 'analyze.particles' }],
+            },
+            measurements: [0],
+          },
+        },
+        {
+          as: 'results',
+          tool: 'analyze_figure',
+          arguments: {
+            sheet: { $ref: 'im.outputs.0.sheet' },
+            method: 'describe',
+            options: { columns: [1] },
+            outputs: [{ kind: 'table', index: 0 }],
+          },
+        },
+      ],
+    }
+    return {
+      tools: workflowTools,
+      rules: [
+        'Pass project id, name, template, canvas size, preview and dryRun on run_workflow itself. A step may select an artboard with board. Each step starts on the last active board.',
+        'Use 1–30 named steps, at most 600 editor commands total. A failed operation cancels the entire save. A batch that explicitly sets continueOnError may contain skipped items. A successful call creates at most one new revision.',
+        'Pass {"$ref":"step.path"} for a single ID from an earlier step. Plain strings are never interpolated. Array offsets start at zero. See each result’s refs for available keys.',
+        'The optional proof uses preflight_figure settings on all boards by default. noErrors and noWarnings return a blocked report without saving if issues meet the chosen threshold. Use report to allow saving.',
+        'Use inspect_figure, inspect_chart, read_image, export_figure or preflight_figure on the returned project id for full details.',
+      ],
+      paths: [
+        'step.board',
+        'step.selection.0',
+        'step.named.name.0',
+        ...(science
+          ? [
+              'step.sheet',
+              'step.object',
+              'step.outputs.0.sheet',
+              'step.outputs.0.object',
+              'step.newSheets.0',
+              'step.imported.0.sheet',
+            ]
+          : []),
+      ],
+      examples: { drawing, ...(science ? { analysis, images } : {}) },
+    }
+  }
+
+  function references(result) {
+    const entries = []
+    const add = (name, value) => {
+      if (typeof value === 'string' && value) entries.push([name, value])
+    }
+    for (const key of ['board', 'sheet', 'object']) add(key, result[key])
+    for (const key of ['selection', 'newSheets'])
+      result[key]?.forEach((value, i) => add(key + '.' + i, value))
+    for (const key of ['outputs', 'imported'])
+      result[key]?.forEach((v, i) => {
+        for (const field of ['object', 'sheet']) add(key + '.' + i + '.' + field, v[field])
+      })
+    for (const [key, ids] of Object.entries(result.named || {}))
+      ids.forEach((v, i) => add('named.' + key + '.' + i, v))
+    return Object.fromEntries(entries)
+  }
+
+  function workflowArguments(value, bindings, depth = 0) {
+    if (value === null || typeof value !== 'object') return value
+    check(depth < 40, 'Reduce nested arguments to 40 levels.')
+    if (Array.isArray(value)) return value.map((v) => workflowArguments(v, bindings, depth + 1))
+    if (Object.hasOwn(value, '$ref')) {
+      const key = value.$ref
+      check(
+        Object.keys(value).length === 1 && typeof key === 'string' && bindings.has(key),
+        'Choose an existing ID reference from an earlier step: ' +
+          String(typeof key === 'string' ? key : '').slice(0, 120),
+      )
+      return bindings.get(key)
+    }
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k, workflowArguments(v, bindings, depth + 1)]),
+    )
+  }
+
+  async function workflow(a) {
+    const labels = new Set()
+    let count = 0
+    for (const step of a.steps) {
+      check(
+        /^[A-Za-z][A-Za-z0-9_]{0,39}$/.test(step.as) && !labels.has(step.as),
+        'Give each step a unique name of up to 40 letters, digits or underscores, starting with a letter.',
+      )
+      labels.add(step.as)
+      for (const key of blockedKeys)
+        check(
+          !Object.hasOwn(step.arguments, key),
+          'Step ' + step.as + ': omit ' + key + '. Set project options on the workflow.',
+        )
+      if (step.tool === 'edit_figure')
+        count += Array.isArray(step.arguments.commands) ? step.arguments.commands.length : 0
+    }
+    check(count <= 600, 'Use at most 600 editor commands across steps.')
+    const key = 'current'
+    let doc = await root(a),
+      saves = 0
+    const stage = studioService({
+      engine,
+      science,
+      objectSpec,
+      read: async (id) => {
+        check(id === key, 'Use the current figure.')
+        return { doc }
+      },
+      save: async (value) => {
+        doc = value
+        saves++
+        return {}
+      },
+    })
+    const steps = [],
+      bindings = new Map()
+    for (const [i, { tool, as, arguments: input }] of a.steps.entries()) {
+      try {
+        const args = workflowArguments(input, bindings)
+        const result = await stage.execute(tool, { ...args, id: key })
+        check(saves === i + 1, 'This step did not produce an editable result.')
+        const refs = references(result)
+        for (const [path, value] of Object.entries(refs)) bindings.set(as + '.' + path, value)
+        const notes = result.analysis?.notes || result.image?.notes || result.notes
+        steps.push({
+          as,
+          tool,
+          refs,
+          layerCount: result.totalLayers,
+          sheetCount: result.sheets.length,
+          ...(notes?.length ? { notes: notes.slice(0, 20) } : {}),
+          ...(result.completed != null ? { completed: result.completed, failed: result.failed } : {}),
+          ...(result.updated?.length ? { refreshed: result.updated.length } : {}),
+        })
+      } catch (e) {
+        throw Error('Step ' + (i + 1) + ' (' + as + ', ' + tool + '): ' + e.message)
+      }
+    }
+    const extra = { steps }
+    let blocked = false
+    if (a.proof) {
+      const { require: policy = 'report', allBoards = true, ...settings } = a.proof
+      const result = await stage.execute('preflight_figure', { id: key, allBoards, ...settings, limit: 60 })
+      const { total, issues, nextOffset } = result
+      const pages = result.pages.map(({ board, name, counts }) => ({ board, name, counts }))
+      blocked =
+        policy !== 'report' &&
+        pages.some((p) => p.counts.error || (policy === 'noWarnings' && p.counts.warning))
+      extra.proof = { policy, blocked, pages, total, issues, nextOffset }
+    }
+    return finish(doc, blocked ? { ...a, dryRun: true } : a, extra)
+  }
   function verify(v, s, where) {
     if (s.enum) check(s.enum.includes(v), 'Choose a valid ' + where + '.')
     if (s.type === 'object') {
@@ -759,6 +1056,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
   function summaryTools() {
     return {
       editor: editor.description(),
+      workflows: 'Use workflow_guide to combine multiple editing tools in one run_workflow revision.',
       exports: available,
       science: !!science,
       installed: tools.concat(science?.tools || []).map((t) => t.name),
@@ -1471,6 +1769,8 @@ export function studioService({ engine, science, save, read, list, manage, summa
     const t = tools.find((t) => t.name === name)
     check(t, 'Unknown workspace tool.')
     verify(a, t.inputSchema, 'arguments')
+    if (name === 'workflow_guide') return workflowGuide(a)
+    if (name === 'run_workflow') return workflow(a)
     if (name === 'review_threads') return editor.Review.list((await read(a.id)).doc, a)
     if (name === 'figure_history') return history(a)
     if (name === 'compare_figures') return compareVersions(a)
