@@ -108,7 +108,7 @@ CELLFOLIO_WITH_SCIENCE=1 "$APP/Contents/MacOS/Cellfolio" --smoke-test
 node desktop/mcp-smoke.mjs "$APP/Contents/MacOS/Cellfolio"
 ```
 
-The two smoke tests use disposable profiles. For the illustration edition, omit the science flag and skip the full science MCP smoke test. Use `--mcp` alone for the ordinary desktop collection. A distributable Mac build needs appropriate signing, entitlements and notarization. Preserve symbolic links when creating ZIPs.
+The two smoke tests use disposable profiles. By default the desktop check blocks optional connection requests and verifies the local editors. Add `CELLFOLIO_WITH_ASSISTANT=1` to require the embedded language model during this check. For the illustration edition, omit the science flag and skip the full science MCP smoke test. Use `--mcp` alone for the ordinary desktop collection. A distributable Mac build needs appropriate signing, entitlements and notarization. Preserve symbolic links when creating ZIPs.
 
 ### Other package formats
 

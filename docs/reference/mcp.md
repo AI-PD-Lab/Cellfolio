@@ -4,7 +4,7 @@
 
 The full desktop server lists 94 tools and 86 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
 
-Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.2.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 

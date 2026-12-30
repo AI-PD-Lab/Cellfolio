@@ -100,11 +100,24 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 
 `protein_guide` lists the bundled codes. Use `inspect_protein` with `{"code":"1UBQ"}` to see the drawing’s model, position count, chains and annotations. To preview the artwork, use `import_protein` with `{"code":"1UBQ","source":"library","preview":true,"dryRun":true}`. The library option never contacts a server. The default `auto` tries included drawings first and looks up other codes in the public archive. Use `archive` only for an explicit network lookup.
 
+For a cartoon with one highlighted helix, pass these arguments to `import_protein`. The two positions count from 1 on chain A. Use the same `values` block for later appearance edits. The preview leaves the project unchanged.
+
+```json
+{
+  "code": "1UBQ", "source": "library", "dryRun": true, "preview": true,
+  "values": {
+    "style": "cartoon",
+    "mode": "secondary",
+    "bands": [{ "key": "A", "start": 23, "end": 34, "color": "#da2637", "size": 1.35 }]
+  }
+}
+```
+
 For a PDB icon already on the page, use the `protein` editor command with `action` set to `update`. The updated layer retains its ID and placement. If individual path edits would be replaced, review the result with `dryRun` and set `resetParts` only when you intend to reset them.
 
 ## Verify the connection
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 62 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 69 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |

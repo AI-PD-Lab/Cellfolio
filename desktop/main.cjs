@@ -6,6 +6,9 @@ const fs = require('node:fs/promises')
 const base = 'cellfolio://studio'
 app.setName('Cellfolio')
 const smoke = process.argv.includes('--smoke-test')
+const standaloneCheck =
+  smoke && process.env.CELLFOLIO_CONNECTED_TEST !== '1' && process.env.CELLFOLIO_LOCAL_MODEL_TEST !== '1'
+const attemptedConnections = new Set()
 if (smoke)
   app.setPath(
     'userData',
@@ -79,6 +82,16 @@ async function setup() {
       if (url.host !== 'studio' || url.username || url.password)
         return new Response('Forbidden', { status: 403 })
       const name = url.pathname === '/' ? '/index.html' : url.pathname
+      if (standaloneCheck) {
+        const optional = ['/api/exchange', '/api/structure', '/api/live'].includes(name)
+        const assistant = name === '/api/assistant' &&
+          (url.searchParams.get('connections') === '1' ||
+           (request.method === 'POST' && (await request.clone().json()).provider !== 'built-in'))
+        if (optional || assistant) {
+          attemptedConnections.add(name)
+          return new Response('Unavailable in offline test', { status: 503 })
+        }
+      }
       if (name === '/api/exchange') return native.handle(request)
       if (name === '/api/live') return require('./live.cjs').live(request)
       if (name === '/api/structure') {
@@ -130,6 +143,15 @@ async function setup() {
       return new Response('Resource unavailable', { status: 404 })
     }
   })
+  if (standaloneCheck) {
+    session.defaultSession.webRequest.onBeforeRequest(
+      { urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] },
+      (_, done) => {
+        attemptedConnections.add('network')
+        done({ cancel: true })
+      },
+    )
+  }
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, answer) => answer(false))
   session.defaultSession.setPermissionCheckHandler(() => false)
   const act = (name) => () => {
@@ -236,6 +258,9 @@ function openWindow() {
     .then(async () => {
       if (smoke) {
         await require('./smoke.cjs')(win)
+        if (attemptedConnections.size)
+          throw Error('Unexpected connections during offline test: ' + [...attemptedConnections].join(', '))
+        if (standaloneCheck) console.log('Offline check passed without external requests.')
         app.exit(0)
       }
     })

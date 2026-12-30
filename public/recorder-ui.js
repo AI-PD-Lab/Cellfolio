@@ -1,6 +1,6 @@
 // ImageJ recordings are translated to the same reviewed steps as the tool list.
 // Code typed here is never forwarded to an interpreter or to Fiji.
-function imageRecorder(ui, { recipe, name, initial, apply }) {
+function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
   const send = (input) => LabUI.request('image_macro', input, ui.events.signal)
   const current = recipe.steps.length > 0
   const btn = (id, icon, label, cls = '') =>

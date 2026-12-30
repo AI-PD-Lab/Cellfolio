@@ -16,6 +16,8 @@ module.exports = async function audit(win) {
     if(!['chemical_guide','inspect_chemical','draw_chemical','export_chemical'].every(key=>info.tools.includes(key)))throw Error('Missing local chemistry tools')
     const counts={tools:info.tools.length}
     if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){
+      const runtime=await LabUI.request('ping')
+      if(runtime.version!==${JSON.stringify(require('../package.json').version)})throw Error('Mismatched scientific runtime '+runtime.version)
       const db=await LabUI.catalog('catalog')
       const tools=await LabUI.catalog('image_catalog')
       counts.data=db.methods.length
@@ -26,9 +28,14 @@ module.exports = async function audit(win) {
       if(!stats.tables.length||counts.data<292)throw Error('Data Lab is incomplete')
       const picture=await LabUI.request('image',{sources:[{sample:'rgb'}],recipe:{steps:[{op:'pixels.channel',params:{formula:'channel(1)-channel(2)'}}]}})
       if(!picture.preview||counts.image<426)throw Error('Image Lab is incomplete')
+      const spots=await LabUI.request('image',{sources:[{sample:'spots'}],recipe:{steps:['fiji.gaussian','fiji.auto_threshold','fiji.particles'].map(op=>({op}))}})
+      if(!spots.preview||!spots.tables?.some(t=>t.rows?.length))throw Error('Built-in ImageJ workflow is incomplete')
+      counts.measured=spots.tables[0].rows.length
     }
-    const desktopApps=await DesktopExchange.request({action:'info'})
-    if(!desktopApps.apps?.some(item=>item.key==='fiji'))throw Error('Desktop document exchange is unavailable')
+    if(${process.env.CELLFOLIO_CONNECTED_TEST === '1'}){
+      const desktopApps=await DesktopExchange.request({action:'info'})
+      if(!desktopApps.apps?.some(item=>item.key==='fiji'))throw Error('Desktop document exchange is unavailable')
+    }
     const samples=['b357','cell0','p1UBQ','p4HHB','p4ZQK']
     for(const id of samples){
       const image=new Image()
@@ -56,6 +63,7 @@ module.exports = async function audit(win) {
     const {providers:offline}=await (await fetch('/api/assistant')).json()
     if(offline.length!==1||offline[0].id!=='built-in')throw Error('Missing built-in Cellfolio assistant')
     const available=${process.env.CELLFOLIO_CONNECTED_TEST === '1' || process.env.CELLFOLIO_LOCAL_MODEL_TEST === '1'}?(await (await fetch('/api/assistant?connections=1')).json()).providers:offline
+    if(${process.env.CELLFOLIO_WITH_ASSISTANT === '1'}&&!offline[0].model)throw Error('Missing local model')
     let ai='Built-in tools'
     providers=offline;modelId='built-in';panel='assistant';panelUI()
     await sendChat('Add a 24 base pair DNA brush')

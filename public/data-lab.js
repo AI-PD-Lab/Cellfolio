@@ -1410,9 +1410,6 @@ async function openDataLab({
       b('workbook', 'folder-tree', 'Workbook', 'Inspect worksheets and edit calculations') +
       b('file', 'folder-open', 'Import', 'Import CSV, TSV, Excel or Prism') +
       b('paste', 'clipboard-paste', 'Paste', 'Paste a table') +
-      (DesktopExchange.enabled
-        ? b('prism', 'arrow-right-left', 'Prism', 'Open data in Prism or import a copy')
-        : '') +
       b('example', 'flask-conical', 'Example', 'Try this method on an example') +
       '<span class="lab-divider"></span>' +
       b('undo', 'undo-2', '', 'Undo worksheet edit') +
@@ -3715,7 +3712,8 @@ async function openDataLab({
       const t =
         (view === 'results' && result?.tables[tableIndex]) ||
         (value?.table && view === 'graph' && value.table)
-      const send = () => WorkbookUI.save(ui, sheets, source(), result?.tables || [], t, action === 'prism')
+      const send = () =>
+        WorkbookUI.save(ui, sheets, source(), result?.tables || [], t, action === 'prism', !workflow)
       if (action === 'prism') return DesktopExchange.sheet(ui, readData, send)
       send()
       return

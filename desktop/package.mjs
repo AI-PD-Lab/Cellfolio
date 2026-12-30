@@ -53,6 +53,24 @@ try {
   )
   for (const pair of process.argv.slice(2)) {
     const [platform, arch] = pair.split('-')
+    const science = path.join(root, '.science-build/dist/CellfolioScience')
+    const compatible = platform === process.platform && arch === process.arch
+    const withScience = compatible && process.env.CELLFOLIO_WITH_SCIENCE !== '0'
+    const runtime = path.join(science, platform === 'win32' ? 'CellfolioScience.exe' : 'CellfolioScience')
+    const includeScience = withScience && (await fs.stat(runtime).then(
+      (s) => s.isFile(),
+      () => false,
+    ))
+    if (includeScience) {
+      const file = path.join(science, '_internal', 'cellfolio-version.txt')
+      const engineVersion = (await fs.readFile(file, 'utf8').catch(() => '')).trim()
+      if (engineVersion !== version)
+        throw Error(
+          'Build the local science runtime for Cellfolio ' + version +
+          ' before packaging. Found ' + (engineVersion || 'no version') + '.',
+        )
+    } else if (process.env.CELLFOLIO_WITH_SCIENCE === '1')
+      throw Error('Build the local science runtime first on the target platform.')
     const result = await packager({
       dir,
       out,
@@ -134,29 +152,14 @@ try {
           })
       }
     }
-    if (
-      platform === process.platform &&
-      arch === process.arch &&
-      process.env.CELLFOLIO_WITH_SCIENCE !== '0'
-    ) {
-      const source = path.join(root, '.science-build/dist/CellfolioScience')
-      const runtime = path.join(source, platform === 'win32' ? 'CellfolioScience.exe' : 'CellfolioScience')
-      if (
-        await fs.stat(runtime).then(
-          (s) => s.isFile(),
-          () => false,
-        )
-      ) {
-        const res = path.join(
-          result[0],
-          platform === 'darwin' ? 'Cellfolio.app/Contents/Resources' : 'resources',
-        )
-        await fs.cp(source, path.join(res, 'science'), { recursive: true, verbatimSymlinks: true })
-        console.log('Included local science runtime for ' + pair)
-      } else if (process.env.CELLFOLIO_WITH_SCIENCE === '1')
-        throw Error('Build the local science runtime first.')
-      else console.warn('Built the illustration edition without local scientific processing.')
-    }
+    if (includeScience) {
+      const res = path.join(
+        result[0],
+        platform === 'darwin' ? 'Cellfolio.app/Contents/Resources' : 'resources',
+      )
+      await fs.cp(science, path.join(res, 'science'), { recursive: true, verbatimSymlinks: true })
+      console.log('Included local science runtime for ' + pair)
+    } else if (withScience) console.warn('Built the illustration edition without local scientific processing.')
     console.log(result)
   }
 } finally {

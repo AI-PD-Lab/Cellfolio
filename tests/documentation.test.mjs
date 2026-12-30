@@ -72,6 +72,13 @@ test('README, artwork sources and documented tool lists describe the checked-in 
     toolsDoc.includes(tools.length + ' tools and ' + E.author.commands().length + ' editor operations'),
   )
   assert.ok(main.includes('exposes ' + tools.length + ' tools'))
+  const basic = service(E, diskStore(path.join(root, '.science-build', 'docs-test')), 'cellfolio://studio')
+  const core = (await basic.rpc({ id: 2, method: 'tools/list' })).result.tools.length
+  assert.ok(
+    read('docs/mcp.md').includes(
+      'disk server provides ' + core + ' tools, the local science engine adds ' + (tools.length - core - 1),
+    ),
+  )
   assert.ok(main.includes(library.length.toLocaleString('en-US') + ' included icons'))
   const groups = Object.groupBy(catalog, (o) =>
     o.reactome
@@ -100,6 +107,14 @@ test('The documented drawing preview and client configuration work without a pro
   )
   assert.equal(drawing.dryRun, true)
   assert.equal(drawing.count, 2)
+  const protein = await api.execute(
+    'import_protein',
+    json.find((o) => o.code === '1UBQ'),
+  )
+  assert.equal(protein.dryRun, true)
+  assert.equal(protein.count, 1)
+  assert.equal(protein.structureSource, 'library')
+  assert.match(protein.preview, /^data:image\/png/)
 })
 test('The documented connected analysis uses a real worksheet and remains a dry run', async (t) => {
   const sc = scienceService()

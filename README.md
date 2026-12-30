@@ -8,7 +8,7 @@
 
 Cellfolio is a local scientific illustration and analysis workspace. Draw biological mechanisms and model architectures, work with microscopy stacks, fit curves and lay out a paper or a slide deck. Keep the source, measurements and figure together so you can revise a panel without rebuilding it.
 
-![Version](https://img.shields.io/badge/version-3.1.0-6947dc)
+![Version](https://img.shields.io/badge/version-3.2.0-6947dc)
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-292-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-426-b24a79)](docs/reference/images.md)
@@ -23,6 +23,8 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 <p align="center"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/cell-pair.cellfolio"><b>Download this editable figure</b></a> · <a href="docs/guide.md">Follow the measurements from the image to the graph</a></p>
 
 ## Quick start
+
+**The full desktop app works offline.** Cellfolio includes its own graph and image tools, chemical sketcher, protein library, Affinity file reader and writer, and an on-device assistant. Open a file or start with an example. Retrieving a new accession from the public archive and sending a copy to another app are optional.
 
 **Already have Cellfolio?** Choose **Home → Open file** and open the [paired cells example](examples/cell-pair.cellfolio). Double-click a cell to adjust the illustration or double-click the plot to see the series. In the science edition, open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
 
@@ -146,7 +148,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Exchange data | CSV, TSV, Excel and Prism `.pzfx` tables. Inspect the imported values and exclusions. |
 | Exchange artwork | [Open and save Affinity drawings](docs/illustration.md#affinity-projects) directly. Write .af pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
 | Draw molecules | [Sketch atoms and bonds](docs/illustration.md#draw-a-chemical-structure) or open SMILES, MOL, SDF, CDX and CDXML files. Keep chemical layers editable and reuse them as icons. |
-| Illustrate proteins | Rotate any of [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). |
+| Illustrate proteins | Rotate [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). Color helices, select ranges and adjust the ribbon width. |
 
 File formats preserve different information. Keep the original projects and review imported effects and labels. Read the [compatibility notes](docs/guide.md#file-exchange-and-limits) before exchanging unpublished work.
 

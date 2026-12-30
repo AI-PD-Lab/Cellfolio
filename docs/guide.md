@@ -90,6 +90,8 @@ Keep the original file and check the returned figure visually.
 | Protein drawings | Open [Protein structure](illustration.md#turn-a-structure-into-a-protein-icon) for a local PDB or mmCIF file. The desktop edition also offers optional [open-session transfers](../desktop/README.md#local-app-imports). |
 | Image and print output | Use ordinary PNG for on-screen viewing. Set print width and resolution for publication raster output. Scientific exports and print copies have different bit depths, metadata and channel behavior. Inspect the exported file. |
 
+**Optional exchange.** In the desktop app, use **Export** in Image Lab or **Export data** in Data & graphs, then **Share with another app**. This command checks for installed apps and lets you send or retrieve a separate working copy. Opening local files, editing them and exporting from either window work entirely in Cellfolio.
+
 ## Storage and sharing
 
 - Drafts, local snapshots and personal icons live in the current app or browser profile. Back up important work as project files. Clearing the profile can remove local data.

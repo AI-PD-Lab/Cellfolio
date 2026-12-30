@@ -123,7 +123,7 @@ const WorkbookUI = (() => {
     ['low-high', 'Mean, low & high'],
     ['upper-lower-limits', 'Mean, upper & lower'],
   ]
-  function save(ui, sheets, current, results, active, prism = false) {
+  function save(ui, sheets, current, results, active, prism = false, exchange = false) {
     const { query: q } = ui
     const el = (key) => bind(key, ui)
     const ranges = [['current', 'Worksheet · ' + current.name]]
@@ -169,7 +169,8 @@ const WorkbookUI = (() => {
         '</div>' +
         '<div id="wbPlain">' +
         help('Each sheet contains its current values. Column headings are included.') +
-        '</div>',
+        '</div>' +
+        (exchange && !prism ? DesktopExchange.option(true) : ''),
       prism ? 'Open copy' : 'Export',
       async (layer) => {
         const format = el(form).value,

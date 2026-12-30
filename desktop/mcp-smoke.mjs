@@ -73,9 +73,27 @@ try {
   assert.equal(drawing.pages.length, 1)
   const afPreview = await call('import_affinity', { file: afFile, dryRun: true })
   assert.equal(afPreview.pages[0].counts.path, 7)
-  const proposed = await call('assist_figure', { question: 'Draft Image → Encoder → Classifier',useModel:false })
-  assert.equal(proposed.saved,false)
-  assert.equal(proposed.commands[0].op,'diagram')
+  const proposed = await call('assist_figure', {
+    question: 'Draft Image → Encoder → Classifier',
+    useModel: false,
+  })
+  assert.equal(proposed.saved, false)
+  assert.equal(proposed.commands[0].op, 'diagram')
+  assert.equal((await call('list_figures')).figures.length, 0)
+  const protein = await call('import_protein', {
+    code: '1UBQ',
+    source: 'library',
+    dryRun: true,
+    values: {
+      style: 'cartoon',
+      mode: 'secondary',
+      bands: [{ key: 'A', start: 23, end: 34, color: '#da2637', size: 1.35 }],
+    },
+  })
+  assert.equal(protein.count, 1)
+  assert.equal(protein.structureSource, 'library')
+  const structure = await call('inspect_chemical', { type: 'smiles', text: 'CC(=O)O' })
+  assert.equal(structure.properties.formula, 'C2H4O2')
   assert.equal((await call('list_figures')).figures.length, 0)
   const source = await call('create_figure', { name: 'App test', template: 'car-t' })
   const { created } = await call('manage_project_folder', { action: 'create', name: 'Tests' })

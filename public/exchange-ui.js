@@ -15,6 +15,21 @@ const DesktopExchange = (() => {
     if (!res.ok || body.error) throw Error(body.error || 'Unable to connect.')
     return body
   }
+  function option(workbook) {
+    if (!DesktopExchange.enabled) return ''
+    return (
+      '<div class="cx-option">' +
+      LabUI.button(
+        workbook ? 'prism' : 'exchange',
+        'arrow-right-left',
+        'Share with another app…',
+        workbook
+          ? 'Optional · Send a copy to Prism or bring one back'
+          : 'Optional · Exchange a copy with Lumen, Fiji or Affinity Photo',
+      ) +
+      '</div>'
+    )
+  }
   async function sheet(ui, readData, send) {
     return dialog(ui, {
       workbook: true,
@@ -28,9 +43,22 @@ const DesktopExchange = (() => {
   async function dialog(ui, { workbook = false, label = '', receive, send }) {
     const { query: q } = ui
     const action = (obj) => request(obj, ui.events.signal)
-    ui.message('Finding desktop apps…', false, true)
-    const info = await action({ action: 'info' })
-    if (!ui.alive()) return
+    const start = q('#labOverlay .cx-option button')
+    if (!start || start.disabled) return
+    const text = start.innerHTML
+    start.disabled = true
+    start.textContent = 'Finding desktop apps…'
+    let info
+    try {
+      info = await action({ action: 'info' })
+    } catch (e) {
+      if (ui.alive() && start.isConnected) q('#labOverlay .lab-error').textContent = e.message
+      return
+    } finally {
+      start.innerHTML = text
+      start.disabled = false
+    }
+    if (!ui.alive() || !start.isConnected) return
     const key = (v) => q('#labOverlay [data-bind="' + v + '"]')
     const only = (app) => (app === 'prism') === workbook
     const programs = info.apps
@@ -260,5 +288,5 @@ const DesktopExchange = (() => {
     mode(!ok && copying)
     icons()
   }
-  return { enabled, request, images: dialog, sheet }
+  return { enabled, request, images: dialog, sheet, option }
 })()

@@ -3888,3 +3888,14 @@
   white-space: nowrap;
   padding: 7px 8px;
 }
+
+#lab .cx-option {
+  padding-top: 8px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line, #e2e4ed);
+}
+#lab .cx-option button {
+  color: #585e77;
+  padding-inline: 8px;
+  font-size: 12px;
+}

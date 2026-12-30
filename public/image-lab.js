@@ -34,14 +34,6 @@ async function openImageLab({
       b('append', 'image-plus', 'Add source', 'Add another image for merging or comparison') +
       b('examples', 'flask-conical', 'Examples', 'Explore synthetic images') +
       b('batch', 'files', 'Batch', 'Apply this recipe to independent images') +
-      (DesktopExchange.enabled
-        ? b(
-            'exchange',
-            'arrow-right-left',
-            'Connect',
-            'Send a copy to Fiji, Lumen or Affinity Photo, or import a copy',
-          )
-        : '') +
       '<span class="lab-divider"></span>' +
       b('undo', 'undo-2', '', 'Undo edit') +
       b('redo', 'redo-2', '', 'Redo edit'),
@@ -2830,7 +2822,8 @@ async function openImageLab({
         ) +
         help(
           'PSD and OpenRaster save visible layers from the current plane. PSD supports pixel masks. OpenRaster applies them to transparency. Effects become pixels. Layers can reveal covered content. For a flattened copy choose PNG.',
-        ),
+        ) +
+        DesktopExchange.option(false),
       'Export',
       (layer) => saveFile(layer.querySelector('select').value),
       'download',
@@ -2919,7 +2912,8 @@ async function openImageLab({
         ) +
         help(
           'PSD and OpenRaster save visible layers from the current plane. PSD supports pixel masks. OpenRaster applies them to transparency. Effects become pixels. Layers can reveal covered content. For a flattened copy choose PNG.',
-        ),
+        ) +
+        DesktopExchange.option(false),
       'Export',
       (layer) => saveFile(layer.querySelector('select').value),
       'download',
