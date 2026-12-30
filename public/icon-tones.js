@@ -49,8 +49,8 @@ const IconTones = (() => {
   const labels = {
     b357: {
       labels: [
-        'Cytoplasm',
-        'Nucleus',
+        'Cytoplasm fill',
+        'Nuclear fill',
         'Cell highlight',
         'Cell shadow',
         'Nuclear shadow',

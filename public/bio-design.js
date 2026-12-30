@@ -898,6 +898,12 @@ const BioDesign = (() => {
       if (Object.keys(kept).length) o.parts = kept
       else delete o.parts
     }
+    if (o.partSets)
+      PartSets.assign(o,
+        action !== 'reset' && definition(o.key).family === definition(key).family
+          ? PartSets.remap(o.partSets, prev.parts, next.parts)
+          : [],
+      )
     if (action === 'reset' || o.key !== key) delete o.inkMap
     o.key = key
     o.illustration = settings

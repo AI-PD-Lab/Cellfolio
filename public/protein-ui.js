@@ -133,7 +133,7 @@ const ProteinUI = (() => {
       q('note').textContent = q('retain').checked
         ? 'The editable icon includes a simplified 3D drawing of included chains, even if hidden. The original file is discarded.'
         : 'Only the current 2D projection will be saved. You can still recolor individual paths.'
-      if (layer?.parts) q('note').textContent += ' Changing the view resets individual path edits.'
+      if (layer?.parts||layer?.partSets) q('note').textContent += ' Changing the view resets individual path edits.'
       submit.disabled = busy || !current || (!layer && !q('save').checked && !q('insert').checked)
       if (!layer) submit.textContent = q('save').checked ? 'Save icon' : 'Add to figure'
     }
@@ -494,6 +494,7 @@ const ProteinUI = (() => {
             : item('image', x, y, w, h, { ...attrs, id: itemId })
           if (layer) {
             delete placed.parts
+            delete placed.partSets
             delete placed.inkMap
           }
           if (layer?.layerName === layer?.iconName) placed.layerName = iconName

@@ -437,7 +437,7 @@ export function studioService({ engine, science, artwork, save, read, list, mana
     ),
     make(
       'inspect_artwork',
-      'List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes or iconColors for library palettes.',
+      'List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes.',
       {
         key: text('Library icon key'),
         id,
@@ -2503,6 +2503,7 @@ export function studioService({ engine, science, artwork, save, read, list, mana
         a.commands.some(
           (c) =>
             c?.op === 'iconColors' ||
+            c?.op === 'partSet' ||
             (c?.op === 'palette' && c.options?.action === 'map' && c.options.icons !== false),
         )
       ) {

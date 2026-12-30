@@ -1,0 +1,120 @@
+#peSetArea {
+  flex: none;
+}
+#dialog #peSetArea [hidden],
+#dialog .partEditor.ictActive .peSelectors,
+#dialog .peBottom [hidden] {
+  display: none;
+}
+#dialog #peSetShow {
+  width: 100%;
+  height: 28px;
+  color: var(--purple);
+  font-weight: 550;
+}
+#dialog #peSetForm {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #51597a;
+  background: #f6f7fb;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+#dialog #peSetForm label {
+  font-size: 12px;
+  font-weight: 600;
+}
+#dialog #peSetForm :is(input, select) {
+  margin: 0 0 7px;
+  font-size: 12px;
+  font-weight: 400;
+  height: 30px;
+}
+#dialog #peSetForm select {
+  margin-top: 5px;
+}
+#dialog #peSetForm :is(#peSetDrop, #peSetCancel) {
+  width: 25px;
+  height: 26px;
+  margin-left: auto;
+}
+#dialog #peSetForm #peSetCancel {
+  margin: 0;
+}
+#dialog #peSetForm button {
+  background: white;
+}
+#dialog #peSetForm #peSetCommit {
+  color: var(--purple);
+  font-weight: 600;
+}
+#dialog #peSetForm #peSetDrop {
+  color: #a03357;
+}
+#dialog #peSetForm .peRow {
+  gap: 4px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+#peSetNote {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+#dialog .partEditor .peSelectors {
+  gap: 3px;
+  background: white;
+  border-radius: 8px;
+  padding: 2px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+#dialog .partEditor .peSelectors button {
+  width: 28px;
+  height: 26px;
+  border-radius: 6px;
+}
+#dialog .partEditor .peSelectors button[aria-pressed='true'] {
+  background: #f0edff;
+  color: var(--purple);
+}
+#dialog .partEditor .peSelectors [data-pe-tool='group'][aria-pressed='true'] svg {
+  fill: currentColor;
+}
+#dialog .partEditor .peSaved .pePick {
+  gap: 6px;
+  color: #5237bc;
+}
+#dialog .peSaved .pePick svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+#dialog .peSaved .pePick i {
+  display: none;
+}
+@media (min-width: 756px) and (max-width: 1020px) {
+  #dialog .peMiddle .peRow:first-child {
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  #dialog .partEditor .peSelectors {
+    order: 1;
+    justify-content: center;
+    flex: 0 0 100%;
+  }
+  #dialog .partEditor .peSelectors button {
+    width: 32px;
+  }
+  .peBottom {
+    gap: 4px;
+  }
+}
+@media (max-width: 755px) {
+  #dialog .peMiddle .peRow:first-child {
+    flex-wrap: wrap;
+    row-gap: 5px;
+  }
+  .partEditor .peLeft:has(#peSetForm:not([hidden])) {
+    height: 405px;
+  }
+}

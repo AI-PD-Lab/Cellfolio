@@ -604,6 +604,8 @@ const BioDesignUI = (() => {
       const slots = remap(),
         ink = mapping()
       if (slots) editable.parts = slots
+      if (keep && source?.partSets && family() === M.definition(source.key).family)
+        PartSets.assign(editable, PartSets.remap(source.partSets, base.parts, rendered.parts))
       if (ink) editable.inkMap = ink
       const entry = {
         id: id(),

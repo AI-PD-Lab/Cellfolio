@@ -1600,6 +1600,8 @@ const BioBrush = (() => {
     if (!original) {
       o.key = 'unit_bilayer'
       delete o.parts
+      delete o.partSets
+      delete o.inkMap
       delete o.hue
     }
     if (a.form) Object.assign(o, form(a.form))

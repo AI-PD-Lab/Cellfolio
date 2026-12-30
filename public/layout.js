@@ -684,6 +684,9 @@ function createEngine(library) {
           requireValue(index.has(paint.source.key),'Missing tile icon')
         if(Object.keys(look).length)a.appearance=look
       }
+      if (o.partSets != null && (a.key || a.trace || a.vector) && !a.duplex && !a.ribbon) {
+        PartSets.assign(a, PartSets.validate(o.partSets))
+      }
       if (o.parts && (a.key || a.trace || a.vector)) {
         const entries = Object.entries(o.parts)
         requireValue(entries.length <= 12000, 'Too many icon parts')

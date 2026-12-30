@@ -128,7 +128,7 @@ acts.parts = async () => {
         artRange('peOpacity', 'Opacity', 0, 100, 100) +
         '<h4>Fill and border</h4><div class="peRow"><input type="color" id="peFill" aria-label="Fill color"><select id="peMode" aria-label="Fill type"><option value="original">Original fill</option><option value="solid">Solid fill</option><option value="linear">Linear gradient</option><option value="radial">Radial gradient</option><option value="none">No fill</option></select><input id="peEnd" value="#f2f6ff" aria-label="Gradient end" type="color" hidden></div>' +
         '<div class="peRow"><input type="color" id="peStroke" aria-label="Border color"><input id="peWeight" aria-label="Border width" type="number" title="Border width" step="any" min="0" max="500"><select id="peDash" aria-label="Border style"><option value="solid">Solid</option><option value="dash">Dash</option><option value="dots">Dots</option><option value="none">None</option></select></div><label id="peRename">Layer name<input id="peName" maxlength="70"></label></div></section></div>' +
-        '<div class="peBottom"><button type="button" class="border" id="peSeparate" title="Move the selected parts onto a separate canvas layer">Separate to canvas</button><button id="peReset" type="button">Reset icon</button><button type="button" id="peSave">' +
+        '<div class="peBottom"><button type="button" class="border" id="peSeparate" title="Move the selected parts onto a separate canvas layer">Separate to canvas</button><button type="button" class="border" id="peCopy" title="Copy the selection to its own editable layer">Copy to canvas</button><button id="peReset" type="button">Reset icon</button><button type="button" id="peSave">' +
         ico('bookmark-plus') +
         'Save to My icons</button><label ' +
         (matches.length === targets.length ? 'hidden' : '') +
@@ -212,6 +212,8 @@ acts.parts = async () => {
     const ids = parts.map((p) => p.i)
     let inkMap = clone(object.inkMap || {}),
       tones,
+      picker,
+      sets = PartSets.restrict(object.partSets, ids.length),
       edits = clone(object.parts || {}),
       selected = [],
       past = [],
@@ -271,16 +273,20 @@ acts.parts = async () => {
           members.forEach((i) => seen.add(i))
         }
     }
-    const rows = [...groups, ...ids.map((i) => ({ i, members: [i] }))]
+    const baseRows = [...groups, ...ids.map((i) => ({ i, members: [i] }))]
+    let rows = baseRows
     const btn = (k) => el.querySelector('[data-do="' + k + '"]')
     const chosen = () => selected.filter(editable)
     const groupFor = () => {
       const set = new Set(selected)
-      return groups.find((g) => g.members.length === set.size && g.members.every((i) => set.has(i)))
+      return [...(picker?.saved() || []), ...groups].find(
+        (g) => g.members.length === set.size && g.members.every((i) => set.has(i)),
+      )
     }
     let page = 0,
       expanded = false
     function renderList(reveal = false) {
+      rows = [...(picker?.saved() || []), ...baseRows]
       const q = $('#peSearch').value.toLowerCase(),
         selectedSet = new Set(selected)
       let lines = rows.filter((r) =>
@@ -309,6 +315,7 @@ acts.parts = async () => {
               locked = r.members.every((k) => patch(k).locked)
             return (
               '<div class="peLayer' +
+              (r.saved ? ' peSaved' : '') +
               (active ? ' chosen' : '') +
               '" data-row="' +
               rows.indexOf(r) +
@@ -316,7 +323,9 @@ acts.parts = async () => {
               (6 + 10 * (r.depth || 0)) +
               'px"><button type="button" class="pePick" title="' +
               esc(r.label || name(i)) +
-              '"><i style="background:' +
+              '">' +
+              (r.saved ? ico('bookmark') : '') +
+              '<i style="background:' +
               insetColor(c) +
               '"></i><span>' +
               esc(r.label || name(i)) +
@@ -453,6 +462,8 @@ acts.parts = async () => {
       $('#peSeparate').hidden =
         tones?.enabled || object.kind === 'strand' || targets.length > 1 || ids.length < 2
       const marked = new Set(selected)
+      $('#peCopy').hidden = $('#peSeparate').hidden
+      $('#peCopy').disabled = !selBox || doc.things.length >= 1500
       $('#peSeparate').disabled =
         !selBox || !ids.some((i) => !marked.has(i) && !patch(i).hidden) || doc.things.length >= 1500
       if (
@@ -496,20 +507,22 @@ acts.parts = async () => {
           input.previousElementSibling.value = value + '%'
         }
       }
+      picker?.update()
       if (tones?.enabled) tones.refresh()
       else renderList(reveal)
     }
     function remember() {
-      past.push(clone({ edits, inkMap, tones: tones?.snapshot() }))
+      past.push(clone({ edits, inkMap, sets, tones: tones?.snapshot() }))
       if (past.length > 32) past.shift()
       future = []
     }
     function undo(redo = false) {
       const from = redo ? future : past
       if (!from.length) return
-      ;(redo ? past : future).push({ edits, inkMap, tones: tones?.snapshot() })
+      ;(redo ? past : future).push({ edits, inkMap, sets, tones: tones?.snapshot() })
       const state = from.pop()
-      ;({ edits, inkMap } = state)
+      ;({ edits, inkMap, sets } = state)
+      picker?.close()
       live = false
       tones?.restore(state.tones)
       tones?.base(inkMap)
@@ -600,25 +613,43 @@ acts.parts = async () => {
     svg.onpointerdown = (e) => {
       const n = e.target.closest('[data-slot]'),
         grip = e.target.dataset.grip
+      if (e.button !== 0 && e.button !== 1) return
       const p = loc(e)
+      let collapse
       if (grip == null && n && e.button === 0) {
         const i = +n.dataset.slot,
-          detail = last?.i === i && performance.now() - last.time < 420
+          detail = !multi(e) && last?.i === i && performance.now() - last.time < 420
         last = { i, time: performance.now() }
         if (tones?.enabled) {
           e.preventDefault()
           tones.pick(i, detail)
           return
         }
-        if (detail || multi(e) || !selected.includes(i)) {
-          if (detail) expanded = true
-          select(detail ? [i] : parts[i].group?.members || [i], multi(e), true)
+        const individual = detail || picker.single
+        if (picker.single && !multi(e) && selected.length > 1 && selected.includes(i) && editable(i))
+          collapse = i
+        else if (individual || multi(e) || !selected.includes(i)) {
+          if (individual) expanded = true
+          select(
+            individual ? [i] : picker.direct(i)?.members || parts[i].group?.members || [i],
+            multi(e),
+            true,
+          )
         }
         if (multi(e) || !editable(i)) return
       }
       const pan = e.button === 1 || (!n && grip == null)
       if ((!selBox || tones?.enabled) && !pan) return
-      gesture = { p, pan, grip, selBox, active: pose(chosen()), start: [e.clientX, e.clientY], center }
+      gesture = {
+        p,
+        pan,
+        grip,
+        collapse,
+        selBox,
+        active: pose(chosen()),
+        start: [e.clientX, e.clientY],
+        center,
+      }
       svg.setPointerCapture(e.pointerId)
       e.preventDefault()
     }
@@ -663,10 +694,12 @@ acts.parts = async () => {
       } else t = t.translate(p.x - a.x, p.y - a.y)
       move(g.active, t)
     }
-    svg.onpointerup = svg.onpointercancel = () => {
+    svg.onpointerup = svg.onpointercancel = (e) => {
       if (!gesture) return
+      const { changed, collapse } = gesture
       gesture = null
-      update()
+      if (e.type === 'pointerup' && !changed && collapse != null) select([collapse], false, true)
+      else update()
     }
     $('#peSearch').oninput = () => {
       page = 0
@@ -855,6 +888,8 @@ acts.parts = async () => {
       remember()
       edits = {}
       inkMap = {}
+      sets = []
+      picker.close()
       tones?.reset()
       tones?.base(inkMap)
       draw()
@@ -881,7 +916,8 @@ acts.parts = async () => {
       e.preventDefault()
     }
     const checked = () =>
-      engine.validate({ ...doc, things: [{ ...object, inkMap, parts: edits }] }).things[0].parts
+      engine.validate({ ...doc, things: [{ ...object, inkMap, partSets: sets, parts: edits }] }).things[0]
+        .parts
     const initialColors = clone(object.inkMap || {})
     function applyColors(o) {
       if (!object.key) return
@@ -895,22 +931,29 @@ acts.parts = async () => {
       if (Object.keys(next).length) o.inkMap = next
       else delete o.inkMap
     }
-    $('#peSeparate').onclick = () => {
-      const marked = new Set(chosen().filter((i) => !patch(i).hidden))
-      if (!selBox || !marked.size || doc.things.length >= 1500) return
-      const rest = clone(checked() || {}),
-        piece = clone(rest)
-      for (const i of ids) {
-        const target = marked.has(i) ? rest : piece
-        target[i] = { ...target[i], hidden: true }
-      }
-      const split = {
-        ...clone(object),
-        id: id(),
-        group: undefined,
-        parts: piece,
-        layerName: groupFor()?.label || name([...marked][0]),
-      }
+    const setChanges = (o) => {
+      if (o === object) return sets
+      const prior = new Map((object.partSets || []).map((t) => [t.name.toLowerCase(), t]))
+      const next = new Map((o.partSets || []).map((t) => [t.name.toLowerCase(), t]))
+      const after = new Map(sets.map((t) => [t.name.toLowerCase(), t]))
+      for (const [k, v] of prior)
+        if (!after.has(k) && JSON.stringify(next.get(k)) === JSON.stringify(v)) next.delete(k)
+      for (const [k, v] of after) if (JSON.stringify(prior.get(k)) !== JSON.stringify(v)) next.set(k, v)
+      return PartSets.validate([...next.values()], ids.length)
+    }
+    function separate(keep) {
+      const marked = chosen().filter((i) => !patch(i).hidden)
+      if (!selBox || !marked.length || doc.things.length >= 1500) return
+      const instance = { ...object, parts: checked() }
+      PartSets.assign(instance, sets)
+      const { copy: split, rest } = PartSets.extract(
+        instance,
+        marked,
+        ids.length,
+        keep,
+        id(),
+        groupFor()?.label || name(marked[0]).slice(0, 70),
+      )
       // A tight, reversible crop keeps the detached part easy to pick and avoids
       // covering the original with a transparent hit area.
       if (!object.crop && !object.skew) {
@@ -934,18 +977,33 @@ acts.parts = async () => {
       change(() => {
         applyColors(split)
         applyColors(object)
-        object.parts = rest
+        PartSets.assign(object, sets)
+        object.parts = keep ? instance.parts : rest
+        if (keep) {
+          split.x += 18
+          split.y += 18
+        }
         doc.things.splice(doc.things.indexOf(object) + 1, 0, split)
         sel = [split.id]
       })
       dialog.close()
     }
 
+    $('#peCopy').onclick = () => separate(true)
+    $('#peSeparate').onclick = () => separate(false)
     $('#peApply').onclick = () => {
       const batch = $('#peBatch').checked ? matches : targets
       const result = checked()
+      let perObject
+      try {
+        perObject = new Map(batch.map((o) => [o, setChanges(o)]))
+      } catch (e) {
+        $('#peHint').textContent = e.message
+        return
+      }
       change(() => {
         for (const o of batch) {
+          PartSets.assign(o, perObject.get(o))
           if (o === object || !IconTones.locked(o.parts)) applyColors(o)
           if (o === object) {
             o.parts = result
@@ -995,6 +1053,7 @@ acts.parts = async () => {
             pdbCode: object.pdbCode,
             src: object.src,
             parts: instance.parts,
+            partSets: sets.length ? clone(sets) : undefined,
           },
         }
         await personalStore('put', entry)
@@ -1004,6 +1063,35 @@ acts.parts = async () => {
         toast('Could not save this icon. Check available storage.')
       }
     }
+    picker = PartSetsUI.create({
+      el,
+      svg,
+      overlay,
+      parts,
+      list,
+      loc,
+      fit: fitPart,
+      select,
+      bounds,
+      refresh: update,
+      sets: () => sets,
+      selection: () => selected,
+      setSets: (next) => {
+        remember()
+        sets = next
+      },
+      colors: () => tones?.enabled,
+      visible: () => !!selBox,
+      expand: () => {
+        expanded = true
+      },
+      row: (i) => rows[i],
+      center: () => center,
+      setCenter: (v) => {
+        center = v
+      },
+      hidden: (i) => !!patch(i).hidden,
+    })
     tones = IconTonesUI.create({
       el,
       svg,

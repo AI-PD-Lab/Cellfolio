@@ -44,13 +44,13 @@ function createAuthoring(engine, library) {
     ellipse: 'color stroke weight noFill gradient',
     path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
     text: 'text color fs family align leading tracking glyphWidth slant bold italic underline runs wraps originalInk typeset',
-    icon: 'key hue parts inkMap crop skew illustration',
-    image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
+    icon: 'key hue parts partSets inkMap crop skew illustration',
+    image: 'src iconName pdbCode vector trace imageLab hue parts partSets crop skew',
     inset: '',
     diagram: 'diagram',
     table: 'table',
     chart: 'chart',
-    strand: 'key points unit spacing offset smooth follow closed hue duplex parts inkMap ribbon',
+    strand: 'key points unit spacing offset smooth follow closed hue duplex parts partSets inkMap ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
     leader: 'color weight dashed rx ry from to bend tip route',
     line: 'color weight dashed rx ry from to bend tip brush spacing controls route',
@@ -307,6 +307,10 @@ function createAuthoring(engine, library) {
       'shape x y w h points clear',
       'Crop icons and images to rect, oval, round, hex, diamond or polygon using normalized coordinates.',
     ],
+    partSet: [
+      'action name newName slots group values dx dy',
+      'Store and reuse named selections within an icon, edit their parts, or extract them as canvas layers.',
+    ],
     parts: [
       'edits ranges remove reset',
       'Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices.',
@@ -452,6 +456,7 @@ function createAuthoring(engine, library) {
     hide: { value: false },
     lock: { value: false },
     iconColors: { action: 'theme', preset: 'lagoon', depth: 100 },
+    partSet: { action: 'save', name: 'Highlights', slots: [2, 5] },
     parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
     crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
     style: { values: { color: '#177869', stroke: '#153747', weight: 2 } },
@@ -483,6 +488,7 @@ function createAuthoring(engine, library) {
         description,
         options: names.split(' ').filter(Boolean),
         ...(command === 'appearance' ? Appearance.guide() : {}),
+        ...(command === 'partSet' ? PartSets.guide() : {}),
         ...(command === 'iconColors' ? IconTones.guide() : {}),
         ...(command === 'palette' ? ColorStyle.guide() : {}),
         ...(command === 'plane' ? PlaneStudio.guide() : {}),
@@ -1425,12 +1431,13 @@ function createAuthoring(engine, library) {
         }
         check(action === 'update' && object(a.values), 'Use update with view settings or fix.')
         check(
-          !o.parts || a.resetParts === true,
+          (!o.parts && !o.partSets) || a.resetParts === true,
           'Reprojection changes individual paths. Use resetParts to discard per-path edits.',
         )
         o.trace = ProteinArt.project(o.trace.drawing, { ...o.trace.view, ...a.values }, a.retain !== false)
         delete o.src
         delete o.parts
+        delete o.partSets
         delete o.inkMap
         if (a.name) o.iconName = title(a.name)
         return items
@@ -1452,6 +1459,17 @@ function createAuthoring(engine, library) {
       }
       if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
+      if (op === 'partSet') {
+        const layers = resolve(ids ?? selected)
+        check(layers.length && layers.length <= 120, 'Choose 1–120 editable icons.')
+        const source =
+          paletteSource || (typeof partSource === 'function' ? (key) => partSource({ key }) : null)
+        const copies = layers.map((o) => PartSets.edit(o, a, source, changeParts, uuid())).filter(Boolean)
+        if (!copies.length) return layers
+        check(d.things.length + copies.length <= 1500, 'Keep up to 1,500 layers per page.')
+        d.things.push(...copies)
+        return copies
+      }
       if (op === 'iconColors')
         return IconTones.edit(
           resolve(ids ?? selected),
@@ -1884,6 +1902,11 @@ function createAuthoring(engine, library) {
             if (!a.keepBox && nw * h !== nh * w) o.h = (o.w * nh) / nw
           } else if (op === 'brushPath') {
             check(o.kind === 'strand', 'Choose a repeating brush.')
+            if (a.key != null && a.key !== o.key) {
+              delete o.parts
+              delete o.partSets
+              delete o.inkMap
+            }
             Object.assign(o, structuredClone(a))
           } else if (op === 'dnaStyle') {
             check(o.kind === 'strand' && o.key === 'unit_dna', 'Choose a DNA brush.')
@@ -2021,6 +2044,7 @@ function createAuthoring(engine, library) {
       ...(o.key ? { key: o.key } : {}),
       ...(o.color ? { color: o.color } : {}),
       ...(o.kind==='icon'&&BioDesign.has(o.key)?{illustration:BioDesign.definition(o.key).family}:{}),
+      ...(o.partSets ? { partSets:o.partSets.map(s=>({name:s.name,count:s.slots.length})) } : {}),
       ...(o.inkMap ? { iconColorReplacements: Object.keys(o.inkMap).length } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
@@ -2065,6 +2089,7 @@ function createAuthoring(engine, library) {
     WorkspaceLayout,
     ColorStyle,
     IconTones,
+    PartSets,
     ColorBook,
     toolRows: () =>
       (indexRows ||= [...ToolIndex.base(studio), ...ToolIndex.shapes(), ...ToolIndex.icons(library)]),

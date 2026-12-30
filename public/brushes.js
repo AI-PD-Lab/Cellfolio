@@ -193,6 +193,8 @@ function brushPanel() {
         o.key = 'unit_dna'
         o.duplex = style
         o.parts = undefined
+        delete o.partSets
+        delete o.inkMap
         o.hue = 0
       })
     if (k === 'regular')
@@ -200,6 +202,9 @@ function brushPanel() {
         o.duplex = undefined
         o.ribbon = undefined
         o.key = 'unit_bilayer'
+        delete o.parts
+        delete o.partSets
+        delete o.inkMap
         o.unit = 36
       })
     if (k === 'flush' || k === 'stagger')
@@ -212,6 +217,8 @@ function brushPanel() {
         o.duplex = undefined
         o.key = b.dataset.pattern
         o.parts = undefined
+        delete o.partSets
+        delete o.inkMap
         o.hue = 0
       })
       return

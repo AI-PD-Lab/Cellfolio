@@ -142,6 +142,7 @@ function createGraphics(loadPack, rasterize = null) {
       key: item.key,
       name: item.iconName || entry?.name,
       total,
+      ...(item.partSets ? { savedSets: PartSets.restrict(item.partSets, total) } : {}),
       ...(item.key
         ? { baseColors: IconTones.inspect(partSource({ ...item, inkMap: undefined }), item) }
         : {}),

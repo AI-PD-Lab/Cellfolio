@@ -37,6 +37,7 @@ const FigureLinks = (() => {
     geometry: [
       'key',
       'illustration',
+      'partSets',
       'd',
       'matrix',
       'construction',
