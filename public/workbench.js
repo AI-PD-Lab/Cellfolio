@@ -489,6 +489,7 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1&&one().parametric ? [['editShape','shapes','Edit shape…']] : []),
         ['appearance', 'blend', 'Appearance…'],
         ['liveMask', 'scan', 'Live masks…'],
+        ['textWrap','wrap-text','Text wrap…'],
         ...(sel.length===1 ? [['dataField','braces',one()?.field?'Edit linked field…':'Link data field…']]:[]),
         ...(current().every(PathStudio.shape) ? [['pathStudio','spline','Curve studio…']] : []),
         ...(current().every(PathStudio.shape) ? [['vectorFill','paint-bucket','Vector fill…']] : []),

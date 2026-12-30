@@ -96,6 +96,11 @@ function createGeometry(groupOf = (o) => o.group) {
       o.rot = (p.rot + angle) % 360
       if (p.plane?.depth) o.plane = { ...p.plane, depth: Math.min(5000, p.plane.depth * ratio) }
       if (p.fs) o.fs = p.fs * ratio
+      if (p.wrapRule && o.wrapRule) {
+        o.wrapRule = { ...o.wrapRule }
+        for(const k of ['top','right','bottom','left']) o.wrapRule[k] = Math.min(5000, p.wrapRule[k] * ratio)
+      }
+      if (p.textArea?.minWidth) o.textArea = { ...p.textArea, minWidth: Math.min(5000, p.textArea.minWidth * ratio) }
       if (p.route) {
         o.route = { ...p.route }
         if (p.route.branch)

@@ -325,6 +325,8 @@ export function service(engine, store, origin, science = null) {
     ensure(typeof id === 'string' && keyPattern.test(id), 'Invalid figure ID')
     const record = await store.read(id)
     ensure(record && (includeTrash || !record.trashedAt), 'Figure not found in your projects')
+    if (engine.author?.Artboards?.items(record.doc).some(o=>o.wrapRule))
+      return { ...record, doc:engine.validate(record.doc) }
     return record
   }
   async function list(cursor, trash = false) {

@@ -160,6 +160,13 @@ function createGraphics(loadPack, rasterize = null) {
       options.includeHidden,
     )
   }
+  async function wrapOutline(o, options) {
+    const { scene, width } = TextWrap.sampleArtwork(o)
+    const { outline } = rasterize(await svg(scene, true), width, (pixels, w, h) => ({
+      outline: TextWrap.trace(pixels, w, h, options),
+    }))
+    return outline
+  }
   async function sampleColors(doc, count) {
     if (!rasterize) throw Error('Pixel sampling needs the local desktop runtime.')
     const w = Math.min(480, Math.max(1, Math.floor((640 * doc.w) / doc.h)))
@@ -177,6 +184,6 @@ function createGraphics(loadPack, rasterize = null) {
     inspect,
     inspectColors,
     sampleColors,
-    ...(rasterize ? { png } : {}),
+    ...(rasterize ? { png, wrapOutline } : {}),
   }
 }

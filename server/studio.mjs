@@ -459,6 +459,20 @@ export function studioService({ engine, science, artwork, save, read, list, mana
       { id, board, object: layerId, offset: index, limit: index },
       ['id', 'object'],
     ),
+    ...(engine.graphics?.png ? [
+      make(
+        'trace_text_wrap',
+        'Trace the visible silhouette of a layer. Returns editable normalized outline points to use with the textWrap command in custom mode. Opacity threshold 1–255, detail 4–60 bands. The outline follows size and rotation. Trace again after changing the illustration.',
+        {id,board,object: layerId,threshold: index,ignoreWhite: bool,detail: index},
+        ['id','object'],
+      ),
+    ]:[]),
+    make(
+      'inspect_text_wrap',
+      'Inspect wrapping artwork, frame boundaries, exclusions and story overflow on an artboard. Pass a text object and lines true to include the line fragments available around artwork in frame coordinates. Use editor_guide with command textWrap for editing options.',
+      { id, board, object: layerId, lines: bool, offset: index, limit: index },
+      ['id'],
+    ),
     make(
       'inspect_text',
       'Check text layout, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout.',
@@ -2477,6 +2491,15 @@ export function studioService({ engine, science, artwork, save, read, list, mana
     if (name === 'inspect_brush') {
       const d = B.choose((await read(a.id)).doc, a.board)
       return editor.BioBrush.inspect(resolve(d, a.object), a)
+    }
+    if (name === 'trace_text_wrap') {
+      const d = B.choose(engine.validate((await read(a.id)).doc), a.board)
+      const points = await engine.graphics().wrapOutline(resolve(d, a.object), a)
+      return { mode: 'custom', points }
+    }
+    if (name === 'inspect_text_wrap') {
+      const d = B.choose(engine.validate((await read(a.id)).doc), a.board)
+      return editor.TextWrap.inspect(d, a)
     }
     if (name === 'inspect_text') {
       const d = B.choose((await read(a.id)).doc, a.board)

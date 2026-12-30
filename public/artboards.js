@@ -130,6 +130,7 @@ const Artboards = (() => {
     for (const p of records(doc)) {
       if (p.things.some((o) => o.folders)) LayerTree.index(p.things)
       if (p.things.some((o) => o.pins)) Constraints.batches(p)
+      if (p.things.some((o) => o.wrapRule)) TextWrap.capacity(p)
     }
     if (typeof Routes !== 'undefined') {
       const geo = createGeometry()
@@ -212,6 +213,7 @@ const Artboards = (() => {
     if (out.some((o) => o.pins)) Constraints.remap(out, ids)
     if (out.some((o) => o.inset)) Insets.remap(out, ids)
     if (out.some((o) => o.clips)) LayerClips.remap(out, ids)
+    if (out.some((o) => o.wrapRule)) TextWrap.remap(out, ids, !!siblings)
     if (out.some((o) => o.sequence)) Sequences.remap(out, ids)
     return typeof FigureLinks === 'undefined' ? out : FigureLinks.remap(out)
   }

@@ -379,6 +379,7 @@ function createEngine(library) {
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
       if (o.pins != null) a.pins = Constraints.settings(o.pins)
+      if (o.wrapRule != null) a.wrapRule = TextWrap.rule(o.wrapRule)
       if (o.sequence != null) a.sequence = Sequences.validate(o.sequence)
       if(typeof FigureLinks!=='undefined')FigureLinks.validateLayer(o,a)
       if (Number.isInteger(o.tag) && o.tag > 0 && o.tag <= 7) a.tag = o.tag
@@ -599,6 +600,7 @@ function createEngine(library) {
           if (o.underline === true) a.underline = true
           const length = a.text.length
           if(o.typeset!=null) a.typeset=TypeLayout.validate(o.typeset,length)
+          if(o.textArea!=null&&a.typeset) a.textArea=TextWrap.area(o.textArea)
           if(o.flow!=null){
             requireValue(a.typeset?.mode==='frame'&&!o.symbol,'A text story needs independent text frames.')
             a.flow=TypeLayout.flowData(o.flow,length)

@@ -64,6 +64,10 @@ function createAuthoring(engine, library) {
       'action thread message layer x y by text assignee',
       'Add or manage a comment. For add, supply text and optionally a thread ID, by (display name), assignee and a layer or artboard x,y. Refer to a thread ID to reply, resolve, reopen, assign, move, edit or remove. A move without a layer pins at x,y on the active artboard. Edit takes text and an optional message ID. deleteReply requires a reply ID. No notifications are sent.',
     ],
+    textWrap: [
+      'action mode side gap top bottom left right points targets shape ignore minWidth from',
+      'Flow text around selected artwork or set a shaped text frame. Use inspect_text_wrap for active exclusions and line positions.',
+    ],
     story: [
       'action frames text merge separator full',
       'Link independent text frames in the supplied frames order, including across artboards by ID. With no frames use the selection in stacking order. Actions link, add, order, unlink. Text is merged by default with a newline separator. Pass text to replace the story or merge false to retain only the first frame text. Unlink splits at frame boundaries, hides empty copies and keeps overflow in the last frame. Pass full true for full copies.',
@@ -353,6 +357,7 @@ function createAuthoring(engine, library) {
       values: { font: 'inter', mode: 'wave', bend: 0.6 },
       format: { fs: 32, align: 'middle' },
     },
+    textWrap: {action:'set',mode:'tight',side:'both',gap:12,targets:['caption']},
     story: { action: 'link', frames: ['first', 'second'], merge: true },
     shape: {
       type: 'organic',
@@ -514,6 +519,7 @@ function createAuthoring(engine, library) {
         ...(command === 'textStyle' ? TypeStyles.guide() : {}),
         ...(command === 'constraints' ? Constraints.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
+        ...(command === 'textWrap' ? TextWrap.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
               route: {
@@ -1457,6 +1463,14 @@ function createAuthoring(engine, library) {
         threadId = Review.edit(d, a, geometry)
         return null
       }
+      if (op === 'textWrap') {
+        if (a.from) a = { ...a, from: key(a.from).id }
+        if (a.targets != null) {
+          check(Array.isArray(a.targets), 'Use a list of frame IDs.')
+          a = { ...a, targets: a.targets.map((v) => key(v).id) }
+        }
+        return TextWrap.edit(d, resolve(ids ?? selected), a)
+      }
       if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
       if (op === 'partSet') {
@@ -2031,6 +2045,7 @@ function createAuthoring(engine, library) {
             },
           }
         : {}),
+      ...TextWrap.describe(o),
       ...(o.typeset?.marks && TypeStyles.refs(o).length ? { typeStyles: TypeStyles.refs(o) } : {}),
       ...(o.inset ? { inset: Insets.readable(o.inset) } : {}),
       ...(o.pins ? { pins: o.pins } : {}),
@@ -2117,6 +2132,7 @@ function createAuthoring(engine, library) {
     PlaneStudio,
     Parametric,
     TypeLayout,
+    TextWrap,
     TypeStyles,
     BioBrush,
     BioDesign,

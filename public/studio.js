@@ -218,6 +218,7 @@ function canvas() {
   if(drag?.moved&&['move','resize','turn'].includes(drag.mode)&&linkSnapshot)
     Constraints.sync(linkSnapshot,doc,{preview:new Set(sel)})
   geo.connect(doc.things)
+  if(drag?.moved&&doc.things.some(v=>v.wrapRule)) TypeLayout.refresh(doc)
   const { clientWidth: w, clientHeight: h } = $('#stage')
   scale =
     Math.max(0.02, Math.min((w - (w < 570 ? 28 : Math.min(124, w * 0.122))) / doc.w, (h - 176) / doc.h)) *
@@ -288,6 +289,7 @@ function paint() {
         : '') +
       (sel.length===1&&o.trace?.drawing?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
+      (o.wrapRule||current().some(v=>v.kind==='text')?btn('textWrap','wrap-text','Wrap','Flow text around artwork','toolCaption'):'')+
       (sel.length===2&&current().some(v=>v.kind==='text')&&current().some(PathStudio.shape)?btn('typePath','baseline','Follow curve','','toolCaption'):'')+
       (current().every(v=>v.kind==='text')?btn('textStyles','book-type','Styles','Project text styles','toolCaption'):'')+
       (sel.length>1&&current().every(v=>v.kind==='text')?btn('typeFlow','link','Link frames','','toolCaption'):'')+
@@ -600,6 +602,7 @@ function panelUI() {
         btn('typePath','spline','Text on selection')+
         btn('textStyles','book-type','Project text styles')+
         btn('typeFlow','link','Link text frames')+
+        btn('textWrap','wrap-text','Text wrap')+
         btn('typography', 'baseline', 'Format text boxes') +
         btn('findText', 'search', 'Find and replace') +
         btn('addKey', 'list', 'Add a color key') +

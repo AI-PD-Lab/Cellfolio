@@ -472,6 +472,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
 
   function draft() {
     const o = state.o
+    const wrapping = doc.things.some(v => v.wrapRule)
     const edit = Artboards.items(doc).map((v) =>
       v === target
         ? clone(o)
@@ -479,17 +480,17 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
           ? clone(v)
           : state.hide && v === material()
             ? { ...v, hidden: true }
-            : v,
+            : wrapping && (v.kind==='text'||v.wrapRule) ? clone(v) : v,
     )
     const temp = Artboards.replaceItems(doc, edit)
     if (!target) temp.things.push(clone(o))
-    if (o.flow) T.refresh(temp, doc)
+    if (o.flow || temp.things.some(v => v.wrapRule)) T.refresh(temp, doc)
     return temp
   }
   let stage
   function preview() {
-    const full = state.o.flow || page ? draft() : null
-    const o = state.o.flow ? full.things.find((v) => v.id === state.o.id) : state.o
+    const full = state.o.flow || page || doc.things.some(v => v.wrapRule) ? draft() : null
+    const o = full?.things.find((v) => v.id === state.o.id) || state.o
     const t = o.typeset,
       view = T.layout(o)
     const empty = !input.value.trim()

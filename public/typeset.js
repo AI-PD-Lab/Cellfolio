@@ -449,7 +449,7 @@ const TypeLayout = (() => {
     g.width = position == null ? g.fs * 1.25 : position - offset
     g.leader = leader && leader !== 'none' ? leader : undefined
   }
-  function lines(o, t, from = 0) {
+  function composer(o, t, from = 0) {
     const list = tokens(o, t, from)
     const spans = t.marks?.some((m) => m.style.paragraph) ? info(o).styles : null
     let p = t,
@@ -467,15 +467,24 @@ const TypeLayout = (() => {
         j = end + 1
       }
     }
-    const width = Math.max(1, (o.w - t.padding * 2 - t.gutter * (t.columns - 1)) / t.columns)
-    const rows = []
+
+    let rowIndex = 0
     let i = 0,
       para = o.text.slice(0, from).split('\n').length - 1
     let first = from === 0 || o.text[from - 1] === '\n'
     let cap = null,
       lastPara = -1,
       prefix = []
-    while (i < list.length) {
+    // A wrapped line can span several openings, or need a second pass after
+    // measuring a tall style. Checkpoints preserve list and paragraph state.
+    function save() {
+      return { i, p, seq, prevList, para, first, cap, lastPara, prefix, rowIndex }
+    }
+    function restore(s) {
+      ;({ i, p, seq, prevList, para, first, cap, lastPara, prefix, rowIndex } = s)
+    }
+    function next(width) {
+      if (i >= list.length) return null
       if (lastPara !== para) {
         const ref = spans?.[list[i].position]?.paragraph
         p = ref ? TypeStyles.paragraph(o, t, ref) : t
@@ -496,12 +505,12 @@ const TypeLayout = (() => {
         const glyph = list[i++]
         const scale = 1 + ((p.drop - 1) * leading) / 0.75
         cap = {
-          first: rows.length,
-          end: rows.length + p.drop,
+          first: rowIndex,
+          end: rowIndex + p.drop,
           token: { ...glyph, width: glyph.width * scale, fs: glyph.fs * scale, scale: glyph.scale * scale },
         }
       }
-      if (cap && rows.length >= cap.end) cap = null
+      if (cap && rowIndex >= cap.end) cap = null
       const dx = (p.left || 0) + (first ? p.indent : 0) + (cap ? cap.token.width + 0.09 * fs : 0) + bulletW
       const available = Math.max(1, width - dx - (p.right || 0))
       const start = i
@@ -534,8 +543,9 @@ const TypeLayout = (() => {
       const bottom = chunk.reduce((n, v) => Math.max(n, v.fs * 0.22 - v.baseline), fs * 0.22)
       const pitch = Math.max(top + bottom, maxFs * leading)
       const glyphs = first && prefix.length ? prefix : []
-      rows.push({
+      const row = {
         chunk,
+        split: !newpara && i < list.length && lastSpace <= start,
         newpara,
         last: newpara || i === list.length,
         end,
@@ -557,18 +567,51 @@ const TypeLayout = (() => {
         left: p.left || 0,
         prefix: glyphs,
         bulletW,
-        initial: cap?.first === rows.length ? cap.token : null,
-      })
+        initial: cap?.first === rowIndex ? cap.token : null,
+      }
+      rowIndex++
       if (newpara) {
         para++
         first = true
         cap = null
       } else first = false
+      return row
     }
-    return { rows, width }
+    return {
+      next,
+      save,
+      restore,
+      get done() {
+        return i >= list.length
+      },
+      get position() {
+        return list[i]?.position ?? o.text.length
+      },
+    }
+  }
+  function deliver(draw, row, dx, baseY) {
+    const left = row.align === 'start' || row.justify,
+      remaining = row.available - row.width
+    let x = dx + row.dx + (left ? 0 : row.align === 'end' ? remaining : remaining / 2)
+    const spaces = row.justify && !row.last ? row.chunk.filter((v) => v.space).length : 0
+    if (row.initial) draw.push({ ...row.initial, x: dx + row.left, y: baseY + row.drop })
+    const emit = (g, j) => {
+      if (j) x += g.kern
+      draw.push({ ...g, x, y: baseY - g.baseline })
+      x += g.width + g.extra + (spaces && g.space ? Math.max(0, remaining) / spaces : 0)
+    }
+    if (row.prefix.length) {
+      x -= row.bulletW
+      row.prefix.forEach(emit)
+    }
+    row.chunk.forEach(emit)
   }
   function frame(o, t, from = 0) {
-    const { rows, width } = lines(o, t, from)
+    const width = Math.max(1, (o.w - t.padding * 2 - t.gutter * (t.columns - 1)) / t.columns)
+    const stream = composer(o, t, from)
+    if (TextWrap.active(o)) return TextWrap.layout(o, t, from, stream, width, deliver)
+    const rows = []
+    while (!stream.done) rows.push(stream.next(width))
     const height = Math.max(0, o.h - t.padding * 2)
     const columns = Array.from({ length: t.columns }, () => ({ rows: [], height: 0 }))
     let end = from,
@@ -631,22 +674,7 @@ const TypeLayout = (() => {
       let y = t.padding + (t.vertical === 'bottom' ? extra : t.vertical === 'middle' ? extra / 2 : 0)
       for (const row of col.rows) {
         y += row.gap
-        const left = row.align === 'start' || row.justify,
-          remaining = row.available - row.width
-        let x = dx + row.dx + (left ? 0 : row.align === 'end' ? remaining : remaining / 2)
-        const baseY = y + (row.pitch - row.top - row.bottom) / 2 + row.top
-        const spaces = row.justify && !row.last ? row.chunk.filter((v) => v.space).length : 0
-        if (row.initial) draw.push({ ...row.initial, x: dx + row.left, y: baseY + row.drop })
-        const emit = (g, j) => {
-          if (j) x += g.kern
-          draw.push({ ...g, x, y: baseY - g.baseline })
-          x += g.width + g.extra + (spaces && g.space ? Math.max(0, remaining) / spaces : 0)
-        }
-        if (row.prefix.length) {
-          x -= row.bulletW
-          row.prefix.forEach(emit)
-        }
-        row.chunk.forEach(emit)
+        deliver(draw, row, dx, y + (row.pitch - row.top - row.bottom) / 2 + row.top)
         y += row.pitch
       }
     }
@@ -1079,6 +1107,7 @@ const TypeLayout = (() => {
       if (action === 'plain') {
         check(!o.flow, 'Unlink this text story first.')
         delete o.typeset
+        delete o.textArea
         delete o.wraps
         continue
       }
@@ -1114,6 +1143,7 @@ const TypeLayout = (() => {
     return map
   }
   function refresh(doc, previous) {
+    TextWrap.prepare(doc)
     const map = groups(doc)
     if (!map.size) return
     const old = previous instanceof Map ? previous : previous ? capture(previous) : null
@@ -1246,6 +1276,7 @@ const TypeLayout = (() => {
     return {
       ...summary,
       advanced: !!o.typeset,
+      ...TextWrap.describe(o),
       settings,
       runs: o.runs?.filter((v) => v[0] < offset + limit && v[1] > offset),
       styles,

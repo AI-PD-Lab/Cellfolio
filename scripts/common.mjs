@@ -48,6 +48,7 @@ export const extensions = [
   'public/ink.js',
   'public/parametric.js',
   'public/letters.js',
+  'public/text-wrap.js',
   'public/typeset.js',
   'public/type-styles.js',
   'public/biobrush.js',
