@@ -671,10 +671,11 @@ async function openImageLab({
     'light.stack',
     'light.tonemap',
     'spectra.unmix',
+    'restore.detail',
   ]
   const groups = {
     view: ['adjust', 'color', 'type', 'light', 'spectra'],
-    filter: ['filters', 'process', 'noise', 'math', 'pixels'],
+    filter: ['filters', 'process', 'noise', 'math', 'pixels', 'restore'],
     measure: ['analyze', 'measure', 'morpho', 'mesh', 'volume'],
     regions: ['measure', 'selection', 'overlay', 'edit', 'regions'],
     mask: ['threshold', 'binary', 'segment', 'segment3d'],
@@ -683,6 +684,7 @@ async function openImageLab({
     fiji: ['fiji'],
   }
   const iconsByType = {
+    restore: 'focus',
     spectra: 'chart-spline',
     light: 'sun-medium',
     filters: 'sliders-horizontal',
@@ -1568,9 +1570,19 @@ async function openImageLab({
       hint +
       scope +
       LightMix.controls(op.id) +
+      (op.restorationGuide
+        ? b(
+            'restoreEditor',
+            'columns-2',
+            'Compare restoration',
+            'Inspect the model, settings, images and convergence',
+            'spe-open',
+          )
+        : '') +
       (op.spectralGuide
         ? b(
             'spectralEditor',
+            'restoreEditor',
             'chart-spline',
             'Spectral channels',
             'Edit references, inspect curves and compare the fitted images',
@@ -1889,6 +1901,7 @@ async function openImageLab({
       !key.startsWith('registration.') &&
       !LightMix.applies(key) &&
       !SpectralUI.applies(key) &&
+      !key.startsWith('restore.') &&
       !key.startsWith('segment') &&
       !key.startsWith('tracking.') &&
       !key.startsWith('measure.') &&
@@ -3248,6 +3261,7 @@ async function openImageLab({
       [
         'lightEditor',
         'spectralEditor',
+        'restoreEditor',
         'markPairs',
         'arrangeTiles',
         'mappingText',
@@ -3410,6 +3424,28 @@ async function openImageLab({
           includeRegions: false,
         })
         return data.thumbnails
+      }
+      if (action === 'restoreEditor') {
+        const input = editing >= 0 ? inputOnly(step) : recipe
+        const { steps, layers, hideBase, presentation, overlays, cutout, tone, ...settings } = input
+        return RestoreUI.open(ui, {
+          step,
+          meta: inputOptions(),
+          image: stored(),
+          images: images(),
+          read: (op, params) =>
+            runtimeImage(
+              op
+                ? { steps: [...steps, { ...settings, op, params }], overlays: false }
+                : { steps, ...settings, overlays: false },
+              { maxSide: 1400, includeRegions: false, thresholdPreview: false },
+            ),
+          save: async (op, params) => {
+            if (!update(params, op)) return false
+            await apply()
+            return !trial
+          },
+        })
       }
       if (action === 'spectralEditor') {
         const input = editing >= 0 ? inputOnly(step) : recipe

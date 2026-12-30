@@ -285,6 +285,9 @@ registration.spline_warp
 registration.stack_focus
 registration.tile_collection
 registration.tile_grid
+restore.blur
+restore.detail
+restore.psf
 segment.active_contour
 segment.apply_classifier
 segment.assess

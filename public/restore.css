@@ -1,0 +1,241 @@
+#lab .lab-pop:has(#rcEditor) {
+  width: 1030px;
+}
+#rcEditor .rc-body {
+  display: grid;
+  grid-template-columns: minmax(265px, 33%) minmax(0, 1fr);
+  gap: 21px;
+  margin: 15px 0;
+}
+#rcControls,
+#rcEditor .rc-preview {
+  height: clamp(320px, 61vh, 670px);
+  min-height: 0;
+}
+#rcControls {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-right: 10px;
+}
+#rcControls .rc-label,
+#rcControls .rc-pair {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+#rcControls .rc-label {
+  font-size: 12px;
+  color: #434964;
+  font-weight: 550;
+}
+#rcControls .rc-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 9px;
+}
+#rcControls > * + *,
+#rcControls details > * + * {
+  margin-top: 13px;
+}
+#rcControls .rc-method {
+  background: #f4f2ff;
+  border-radius: 8px;
+  padding: 12px;
+}
+#rcControls .rc-method p {
+  color: #544b7a;
+  margin-top: 8px;
+}
+#rcControls summary {
+  font-weight: 550;
+  cursor: pointer;
+}
+#rcControls select,
+#rcControls input:not([type='checkbox']) {
+  width: 100%;
+  font-size: 13px;
+  min-width: 0;
+  font-weight: 450;
+}
+#rcControls p,
+#rcState {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #565e78;
+  margin-bottom: 0;
+}
+#rcState {
+  max-height: 70px;
+  overflow: auto;
+}
+#rcState.is-error {
+  color: #a63636;
+}
+#rcOps,
+#rcViews,
+#rcEditor .rc-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+#rcOps,
+#rcViews {
+  background: #f2f4fa;
+  padding: 3px;
+  border-radius: 8px;
+  width: fit-content;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+#rcOps button,
+#rcViews button {
+  background: transparent;
+  color: #4f556b;
+  border: 0;
+}
+#rcOps button.is-on,
+#rcViews button.is-on {
+  color: #593dce;
+  background: #fff;
+  box-shadow: 0 1px 3px #dce1ec;
+}
+#rcEditor .rc-preview {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
+}
+#rcMetrics {
+  display: flex;
+  gap: 16px;
+  border-radius: 10px;
+  background: #f6f5fd;
+  padding: 11px 15px;
+}
+#rcMetrics:empty,
+#rcViews:empty {
+  display: none;
+}
+#rcMetrics span {
+  display: grid;
+  flex: 1;
+  align-content: space-between;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #646986;
+  font-weight: 520;
+  gap: 5px;
+}
+#rcMetrics b {
+  color: #35324c;
+  font-size: 15px;
+}
+#rcCompare,
+#rcGraph {
+  grid-row: 2;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  border: 1px solid var(--rule);
+}
+#rcCompare {
+  background: #141822;
+  --pos: 50%;
+}
+#rcGraph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#rcCompare img {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+}
+#rcCompare:not(.rc-both) #rcOriginal,
+#rcCompare:not(.rc-both) #rcLeft {
+  display: none;
+}
+#rcCompare #rcOutput {
+  clip-path: inset(0 0 0 var(--pos));
+}
+#rcCompare span {
+  position: absolute;
+  background: #222633;
+  border-radius: 6px;
+  color: #fff;
+  top: 11px;
+  font-size: 12px;
+  font-weight: 540;
+  padding: 5px 8px;
+  pointer-events: none;
+}
+#rcLeft {
+  left: 10px;
+}
+#rcRight {
+  right: 10px;
+}
+#rcEditor.rc-wait #rcCompare,
+#rcEditor.rc-wait #rcGraph {
+  filter: grayscale(1);
+}
+#rcCompare.rc-both i {
+  position: absolute;
+  left: var(--pos);
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 3px #3338;
+  pointer-events: none;
+}
+#rcCompare.rc-both i:after {
+  content: '↔';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 100%;
+  background: #fff;
+  font-style: normal;
+  line-height: 32px;
+  width: 32px;
+  text-align: center;
+  color: #5942cf;
+  font-size: 20px;
+  box-shadow: 0 2px 6px #30304150;
+}
+#rcCompare input[type='range'] {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  inset: 0;
+  opacity: 0;
+  cursor: ew-resize;
+}
+#rcCompare:focus-within {
+  outline: 2px solid #6746dd;
+}
+#rcEditor .rc-foot {
+  gap: 12px;
+  font-size: 12px;
+  color: #596179;
+  border-top: 1px solid var(--rule);
+  padding: 12px 0 0;
+  flex-wrap: wrap;
+}
+@media (max-width: 780px) {
+  #rcEditor .rc-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #rcControls {
+    height: 300px;
+  }
+  #rcEditor .rc-preview {
+    height: 440px;
+  }
+}

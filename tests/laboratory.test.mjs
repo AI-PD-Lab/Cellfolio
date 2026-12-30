@@ -176,6 +176,19 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
   assert.equal(fiji.command.source, 'Fiji')
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
+  const restoration = await api.execute('science_catalog', { area: 'images', id: 'restore.detail' })
+  const motionBlur = restoration.command.restorationGuide.examples[1]
+  const recovered = await api.execute('process_image', {
+    sources: motionBlur.sources,
+    recipe: motionBlur.recipe,
+    returnPreview: false,
+  })
+  assert.equal(recovered.images.length, 3)
+  assert.ok(recovered.tables.some((t) => t.name === 'Restored images'))
+  assert.deepEqual(
+    recovered.images.at(-1).display.channels.map((c) => [c.min, c.max]),
+    recovered.images[0].display.channels.map((c) => [c.min, c.max]),
+  )
   const bands = await api.execute('science_catalog', { area: 'images', id: 'spectra.unmix' })
   assert.match(bands.command.spectralGuide.format, /component|source/i)
   const separated = await api.execute('process_image', {
