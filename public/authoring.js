@@ -79,6 +79,10 @@ function createAuthoring(engine, library) {
       'action type values reset x y w h rot id layerName color stroke noFill width',
       'Add, change or convert a parametric path. Use browse_shapes for the named parameters.',
     ],
+    plane: [
+      PlaneStudio.optionKeys,
+      'Project artwork onto a drawing plane, create a spaced stack, move along the three axes or return to a flat view. See editor_guide with command plane for available systems, faces and depth controls.',
+    ],
     ink: [
       InkStudio.options,
       'Draw a pressure-sensitive vector stroke, style selected curves or revise an editable stroke. Get presets and point syntax in editor_guide with command ink.',
@@ -434,6 +438,7 @@ function createAuthoring(engine, library) {
         options: names.split(' ').filter(Boolean),
         ...(command === 'appearance' ? Appearance.guide() : {}),
         ...(command === 'palette' ? ColorStyle.guide() : {}),
+        ...(command === 'plane' ? PlaneStudio.guide() : {}),
         ...(command === 'ink' ? InkStudio.guide() : {}),
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
@@ -1177,6 +1182,7 @@ function createAuthoring(engine, library) {
       return items[0]
     }
     function add(items) {
+      PlaneStudio.place(d, items)
       const ids = new Set(d.things.map((o) => o.id))
       for (const o of items) {
         check(o && validId(o.id) && !ids.has(o.id), 'Each layer needs a unique valid ID.')
@@ -1193,6 +1199,7 @@ function createAuthoring(engine, library) {
       safeOptions(a)
       masterId = null
       threadId = null
+      if (op === 'plane') return PlaneStudio.edit(d, resolve(ids ?? selected), a)
       if (op === 'ink') {
         if (a.action === 'draw' || (!a.action && a.points)) return add([InkStudio.draw(a)])
         return InkStudio.edit(d, resolve(ids ?? selected), a)
@@ -1665,6 +1672,7 @@ function createAuthoring(engine, library) {
       rot: o.rot || 0,
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group, folders: LayerTree.path(o) } : {}),
+      ...(o.plane ? { plane: PlaneStudio.inspect(o) } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
       ...(InkStudio.shape(o)
         ? { ink: { kind: o.construction.settings.nib.kind, width: InkStudio.current(o).width } }
@@ -1748,6 +1756,7 @@ function createAuthoring(engine, library) {
     FigureLinks,
     PathStudio,
     InkStudio,
+    PlaneStudio,
     Parametric,
     TypeLayout,
     TypeStyles,

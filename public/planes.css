@@ -1,0 +1,225 @@
+#dialog .pl-editor {
+  grid-template-columns: minmax(0, 1.35fr) minmax(304px, 1fr);
+  align-items: start;
+  gap: 22px;
+  margin-bottom: 12px;
+}
+.pl-editor [hidden],
+#plBadge[hidden] {
+  display: none !important;
+}
+.pl-controls {
+  padding: 0 12px 0 1px;
+  max-height: calc(90vh - 163px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pl-view {
+  min-width: 0;
+}
+.pl-head,
+.pl-caption,
+.pl-row,
+.pl-tabs,
+#plBadge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pl-head,
+.pl-caption {
+  justify-content: space-between;
+  font-size: 12px;
+  min-height: 32px;
+}
+.pl-caption {
+  color: #545f77;
+  font-variant-numeric: tabular-nums;
+}
+#pl-preview {
+  background: #f8f9fc;
+  display: grid;
+  place-items: center;
+  border: 1px solid #dfe3ef;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#pl-preview > svg {
+  width: 100%;
+  height: clamp(174px, 36vh, 442px);
+}
+#dialog .pl-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#dialog .pl-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 4px;
+  line-height: 1;
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 72px;
+  margin: 0;
+  padding: 7px 2px;
+  background: #fff;
+  border: 1px solid #dfe3ef;
+  color: #525c72;
+}
+#dialog .pl-tabs button[aria-pressed='true'] {
+  background: #f2effe;
+  color: #5435b8;
+  border-color: #8572e1;
+}
+#dialog .pl-tabs button:hover {
+  border-color: #795cdd;
+}
+.pl-tabs svg {
+  fill: #e2e7f2;
+  stroke: #8793a7;
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+  width: 39px;
+  height: 39px;
+}
+.pl-tabs .top {
+  fill: #f4f6fb;
+}
+.pl-tabs .right {
+  fill: #c8d1e4;
+}
+.pl-tabs [data-pl-face='top'] .top,
+.pl-tabs [data-pl-face='left'] .left,
+.pl-tabs [data-pl-face='right'] .right {
+  fill: #8062d8;
+  stroke: #553aba;
+}
+#dialog .pl-controls label {
+  font-size: 12px;
+  font-weight: 550;
+  margin: 3px 0;
+}
+#dialog .pl-editor .pl-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: max-content;
+  flex: 0 0 auto;
+  font-size: 12px;
+  cursor: pointer;
+}
+#dialog .pl-row {
+  align-items: center;
+  min-height: 32px;
+}
+#dialog .pl-editor .pl-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: #6547cd;
+  margin: 0;
+}
+#dialog .pl-controls input[type='number'],
+#dialog .pl-controls select {
+  height: 31px;
+  font-size: 12px;
+}
+#dialog .pl-controls input[type='color'] {
+  height: 28px;
+  max-width: 90px;
+  padding: 1px;
+}
+#dialog .pl-editor .pl-slider {
+  display: grid;
+  grid-template-columns: 81px 1fr 70px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+#dialog .pl-slider input {
+  margin: 0;
+  min-width: 0;
+}
+#dialog .pl-slider input[type='range'] {
+  accent-color: #6a4bca;
+  cursor: pointer;
+  height: 24px;
+  padding: 0;
+}
+#dialog .pl-editor .pl-row button {
+  font-size: 12px;
+  gap: 4px;
+  flex: 1;
+  padding: 6px 5px;
+}
+#dialog .pl-editor .pl-row button svg {
+  width: 15px;
+  height: 15px;
+}
+.pl-controls details,
+.pl-guide {
+  border-top: 1px solid #dfe3ef;
+  padding: 8px 0;
+  margin-top: 8px;
+}
+.pl-controls summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pl-editor .iconError {
+  margin-bottom: 0;
+}
+#plBadge {
+  z-index: 4;
+  position: absolute;
+  left: 12px;
+  bottom: 67px;
+  padding: 4px;
+  gap: 2px;
+  box-shadow: 0 3px 10px #27334e12;
+  font-size: 12px;
+}
+#space.daOn #plBadge {
+  left: 32px;
+}
+#plBadge button {
+  min-height: 26px;
+  padding: 6px;
+  color: #6144c1;
+  font-size: 12px;
+  gap: 6px;
+}
+#plBadge button:last-child {
+  color: #36445e;
+  border-left: 1px solid #e6e9f1;
+  border-radius: 0 6px 6px 0;
+}
+#plBadge svg {
+  width: 15px;
+  height: 15px;
+}
+@media (max-width: 785px), (max-height: 610px) {
+  #dialog .pl-editor {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .pl-controls {
+    max-height: none;
+    overflow: visible;
+  }
+  #pl-preview > svg {
+    height: 195px;
+  }
+  #dialog .pl-tabs button {
+    min-height: 44px;
+    flex-direction: row;
+  }
+  .pl-tabs svg {
+    width: 32px;
+    height: 32px;
+  }
+}

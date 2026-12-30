@@ -1005,5 +1005,5 @@ const DrawingAids = (() => {
     e.preventDefault()
     dialogUI(action === 'guides' ? 'snap' : action === 'rulers' ? 'guides' : 'grid')
   })
-  return { frame, guideOverlay, gaps, measureBar, showMeasure }
+  return { frame, gridOverlay, guideOverlay, gaps, measureBar, showMeasure }
 })()

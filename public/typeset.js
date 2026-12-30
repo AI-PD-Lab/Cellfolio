@@ -968,6 +968,7 @@ const TypeLayout = (() => {
         w: o.w,
         h: o.h,
         rot: o.rot || 0,
+        ...(o.plane ? { plane: { ...o.plane, depth: 0 } } : {}),
         color: v.color,
         opacity: o.opacity ?? 1,
         layerName: (o.layerName || o.text).slice(0, 80) + ' · ' + (i + 1),

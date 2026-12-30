@@ -93,6 +93,12 @@ const ToolIndex = (() => {
       ['figureStudio', 'Assemble figure', 'panels multi panel science grid flow layout', 'panels'],
       ['panels', 'Add figure panels', 'labels panel letters journal layout grid', 'panels'],
       ['pageGuides', 'Layout guides', 'column row margin gutter', 'guides'],
+      [
+        'plane',
+        'Drawing planes',
+        'axonometric isometric cabinet 3D extrude depth rotate stack planes fit grid project',
+        'plane',
+      ],
       ['gridSettings', 'Rulers and grids', 'isometric column baseline guides origin', 'drafting'],
       ['snapSettings', 'Snapping settings', 'magnet targets smart guides gaps', 'snap'],
       ['measure', 'Measure distance and area', 'ruler dimension angle physical dimensions', 'dimension'],

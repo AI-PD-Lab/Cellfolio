@@ -106,7 +106,7 @@ function selectionHandles() {
     r = 5 / scale
   const outline = (o, extra = '') =>
     group(
-      'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ' ' + o.w / 2 + ' ' + o.h / 2 + ')',
+      'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ' ' + o.w / 2 + ' ' + o.h / 2 + ')' + (o.plane ? PlaneStudio.transform(o) : ''),
       '<rect width="' +
         o.w +
         '" height="' +
@@ -261,7 +261,7 @@ function selectionHandles() {
   return html
 }
 function transformDrag(d, x, y, shift) {
-  const b = d.box,
+  const b = d.mode === 'turn' && d.orig.length === 1 && d.orig[0].plane ? d.orig[0] : d.box,
     cx = b.x + b.w / 2,
     cy = b.y + b.h / 2
   if (d.mode === 'turn') {
@@ -526,6 +526,7 @@ stage.oncontextmenu = (e) => {
         ['transformSelection', 'scaling', 'Transform selection…'],
         ...(sel.length===1&&one().kind==='image'?[['scaleBar','ruler','Calibrate & add scale bar…']]:[]),
         ...InsetUI.actions(),
+        ['plane','box','Drawing planes…'],
         ['constraints','pin','Layout constraints…'],
         ['isolateLayers','scan','Isolate selection'],
         ['repeatCopies', 'repeat', 'Repeat selection…'],
@@ -554,6 +555,7 @@ stage.oncontextmenu = (e) => {
         ['grid', 'grid-3x3', 'Toggle grid'],
         ['guides', 'magnet', 'Toggle smart guides'],
         ['rulers', 'ruler', 'Toggle rulers'],
+        ['plane', 'box', 'Drawing planes…'],
         ['gridSettings', 'settings-2', 'Grid & guide settings…'],
         ['measure', 'scaling', 'Measure distance or area'],
         ['fit', 'maximize', 'Fit canvas'],
@@ -628,6 +630,7 @@ function inspector() {
     btn('proportional', 'link', 'Proportional', 'Keep aspect ratio', lockRatio ? 'active' : '') +
     btn('freeSize', 'unlink', 'Free', 'Resize width and height independently', lockRatio ? '' : 'active') +
     '</div><p class="scaleHint">Drag a side to resize one dimension. Shift reverses the corner setting.</p>' +
+    (items.some(PlaneStudio.valid)?btn('plane','box',items.some(o=>o.plane)?'Edit projection':'Drawing planes','Project onto a plane, add depth or stack','border wide '+(items.some(o=>o.plane)?'pcActive':'')):'') +
     btn('constraints','pin','Layout constraints'+(items.some(o=>o.pins)?' · On':''),'Pin layers to the artboard or another layer','border wide '+(items.some(o=>o.pins)?'pcActive':'')) +
     '<h3>Align to</h3><select id="relative" aria-label="Align to"><option value="selection" ' +
     (count === 1 ? 'disabled' : '') +

@@ -712,6 +712,11 @@ function createEngine(library) {
         }
         if (Object.keys(parts).length) a.parts = parts
       }
+      if (o.plane != null) {
+        requireValue(PlaneStudio.valid(a), 'Choose artwork for a projected plane.')
+        a.plane = PlaneStudio.settings(o.plane, true)
+        if (a.plane.depth) PlaneStudio.sides(a)
+      }
       if (o.field != null) a.field = DataFields.validate(o.field,a)
       return a
     })

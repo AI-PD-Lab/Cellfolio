@@ -237,7 +237,7 @@ const Insets = (() => {
     if (img.length !== 1) return
     const o = img[0],
       m = ScaleMarks.visible(o)
-    if (!m || o.skew || !o.w || !o.h) return
+    if (!m || o.skew || o.plane || !o.w || !o.h) return
     const x = m.width / o.w,
       y = m.height / o.h
     const [c, s] = G.rotate(1, 0, o.rot || 0)

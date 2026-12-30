@@ -18,6 +18,7 @@ function createGeometry(groupOf = (o) => o.group) {
     [o.x + o.w, o.y + o.h],
   ]
   function bounds(o) {
+    if (o.plane) return extent(PlaneStudio.corners(o))
     if (o.route && typeof Routes !== 'undefined') return Routes.bounds(o)
     const { w, h, x, y } = o
     const points = ['line', 'arrow', 'leader'].includes(o.kind)
@@ -93,6 +94,7 @@ function createGeometry(groupOf = (o) => o.group) {
       o.x = center[0] + x * ratio - o.w / 2
       o.y = center[1] + y * ratio - o.h / 2
       o.rot = (p.rot + angle) % 360
+      if (p.plane?.depth) o.plane = { ...p.plane, depth: Math.min(5000, p.plane.depth * ratio) }
       if (p.fs) o.fs = p.fs * ratio
       if (p.route) {
         o.route = { ...p.route }
@@ -113,7 +115,7 @@ function createGeometry(groupOf = (o) => o.group) {
   // Corner handles use both axes. A side handle constrains the drag to its local axis.
   function resizedBox(p, handle, dx, dy, proportional) {
     const [sx, sy] = [[-1, -1], [1, -1], [-1, 1], [1, 1], null, [-1, 0], [1, 0], [0, -1], [0, 1]][handle]
-    const [a, b] = rotate(dx, dy, -(p.rot || 0))
+    const [a, b] = p.plane ? PlaneStudio.centerOffset(p, [dx, dy], true) : rotate(dx, dy, -(p.rot || 0))
     let w = p.w + sx * a,
       h = p.h + sy * b
     const f =
@@ -127,7 +129,8 @@ function createGeometry(groupOf = (o) => o.group) {
     const line = ['arrow', 'leader', 'line'].includes(p.kind)
     w = Math.max(line ? 0 : 1, w)
     h = Math.max(line ? 0 : 1, h)
-    const [x, y] = rotate(((w - p.w) * sx) / 2, ((h - p.h) * sy) / 2, p.rot || 0)
+    const delta = [((w - p.w) * sx) / 2, ((h - p.h) * sy) / 2]
+    const [x, y] = p.plane ? PlaneStudio.centerOffset(p, delta) : rotate(...delta, p.rot || 0)
     return { x: p.x + (p.w - w) / 2 + x, y: p.y + (p.h - h) / 2 + y, w, h }
   }
   function stretch(dest, src, box, next) {

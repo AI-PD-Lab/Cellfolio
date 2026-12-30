@@ -585,6 +585,7 @@ const WorkspaceUI = (() => {
           ['pages', 'scan', 'Canvas size', 'Dimensions and background'],
           ['artboards', 'panels-top-left', 'Artboards & slices', 'Pages, bleed and exports'],
           ['masters', 'copy', 'Master layouts', 'Repeat headers, artwork and page numbers'],
+          ['plane', 'box', 'Drawing planes', 'Isometric views, stacks and depth'],
           ['gridSettings', 'grid-3x3', 'Rulers & grids', 'Baseline, isometric and spacing'],
           ['pageGuides', 'columns-3', 'Layout guides', 'Margins, columns and rows'],
           ...(doc.guides

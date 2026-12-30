@@ -261,7 +261,19 @@ const LayerClips = (() => {
       h = o.h,
       x = o.x + dx,
       y = o.y + dy
-    const t = 'translate(' + x + ' ' + y + ') rotate(' + (o.rot || 0) + ' ' + w / 2 + ' ' + h / 2 + ')'
+    const t =
+      'translate(' +
+      x +
+      ' ' +
+      y +
+      ') rotate(' +
+      (o.rot || 0) +
+      ' ' +
+      w / 2 +
+      ' ' +
+      h / 2 +
+      ')' +
+      (o.plane ? PlaneStudio.transform(o) : '')
     const fill = ' fill="' + color + '"'
     if (o.kind === 'ellipse')
       return (

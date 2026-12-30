@@ -9,6 +9,8 @@ const Drafting = (() => {
     visible: false,
     gridSnap: false,
     grid: 'square',
+    activePlane: null,
+    drawOnPlane: false,
     spacing: 20,
     height: 20,
     divisions: 1,
@@ -34,6 +36,7 @@ const Drafting = (() => {
     start: 0,
   }
   const grids = {
+    plane: 'Drawing plane',
     square: 'Square',
     rect: 'Rectangular',
     iso: 'Isometric',
@@ -70,6 +73,10 @@ const Drafting = (() => {
     const out = { ...defaults }
     for (const [k, v] of Object.entries(value)) {
       if (!Object.hasOwn(defaults, k)) throw Error('Unknown drawing option: ' + k)
+      if (k === 'activePlane') {
+        out[k] = v == null ? null : PlaneStudio.settings(v)
+        continue
+      }
       const r = ranges[k]
       if (r) range(v, r[0], r[1], k, r[2])
       else if (
@@ -84,6 +91,8 @@ const Drafting = (() => {
         throw Error('Check the ' + k + ' setting.')
       out[k] = v
     }
+    if (out.grid === 'plane' && !out.activePlane) out.activePlane = PlaneStudio.settings()
+    if (out.grid !== 'plane') out.drawOnPlane = false
     if (out.baseline > 0 && out.baseline < 1)
       throw Error('Set baseline spacing to at least 1 px, or 0 to hide it.')
     return out
@@ -107,6 +116,10 @@ const Drafting = (() => {
   const diff = (a, b) => [a[0] - b[0], a[1] - b[1]]
   const clean = (x) => Math.round(x * 1e8) / 1e8
   function basis(s) {
+    if (s.grid === 'plane') {
+      const { u, v } = PlaneStudio.axes(s.activePlane || PlaneStudio.defaults)
+      return [rotate(...scaled(u, s.spacing), s.angle), rotate(...scaled(v, s.spacing), s.angle), false]
+    }
     const w = s.spacing,
       h = s.height,
       g = s.grid,
@@ -551,6 +564,18 @@ const Drafting = (() => {
       tol = s.tolerance / scale
     const base = geometry.resizedBox(source, handle, dx, dy, proportional)
     const result = { dx, dy, guides: [] }
+    if (source.plane) {
+      if (s.gridSnap) {
+        const [u, v] = [[0, 0], [1, 0], [0, 1], [1, 1], null, [0, 0.5], [1, 0.5], [0.5, 0], [0.5, 1]][
+          handle
+        ]
+        const p = PlaneStudio.projected({ ...source, ...base }, base.w * u, base.h * v)
+        const q = gridPoint(s, ...p)
+        result.dx += q[0] - p[0]
+        result.dy += q[1] - p[1]
+      }
+      return result
+    }
     if (source.rot % 360 || !source.w || !source.h) return result
     const [sx, sy] = [[-1, -1], [1, -1], [-1, 1], [1, 1], null, [-1, 0], [1, 0], [0, -1], [0, 1]][handle]
     const point = [base.x + (base.w * (sx + 1)) / 2, base.y + (base.h * (sy + 1)) / 2]

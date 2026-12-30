@@ -40,6 +40,7 @@ export const extensions = [
   'public/routes.js',
   'public/geometry.js',
   'public/paths.js',
+  'public/planes.js',
   'public/ink.js',
   'public/parametric.js',
   'public/letters.js',
@@ -165,7 +166,7 @@ engine.graphics = () => {
   if (!graphics) {
     // Static application code only. Document contents are passed as values.
     const create = vm.runInThisContext(
-      '(()=>{' + extensions + ';' + drawingSource() + ';return createGraphics})()',
+      '(()=>{' + headlessPaths + extensions + ';' + drawingSource() + ';return createGraphics})()',
     )
     graphics = create(sourcePack, png)
   }

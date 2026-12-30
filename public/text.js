@@ -121,7 +121,7 @@ function positionEditor() {
   Object.assign(box.style, {
     left: parseFloat(page.style.left) + o.x * scale + 'px',
     top: parseFloat(page.style.top) + o.y * scale + 'px',
-    transform: 'scale(' + scale + ') rotate(' + o.rot + 'deg)',
+    transform: 'scale(' + scale + ') rotate(' + o.rot + 'deg)' + (o.plane ? PlaneStudio.css({...o,h}) : ''),
     transformOrigin: '0 0',
     outlineWidth: 1.75 / scale + 'px',
   })

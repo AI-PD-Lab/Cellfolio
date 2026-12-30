@@ -1095,6 +1095,9 @@ function svgThing(o, edit) {
     edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
       ? '<rect class="hit" width="' + w + '" height="' + h + '"/>'
       : ''
+  const front = o.plane
+    ? PlaneStudio.sides(o) + group(PlaneStudio.transform(o).trim(), b + hit)
+    : b + hit
   const rendered = (
     '<g transform="translate(' +
     o.x +
@@ -1112,8 +1115,7 @@ function svgThing(o, edit) {
     'opacity="' +
     o.opacity +
     '">' +
-    b +
-    hit +
+    front +
     '</g>'
   )
   return o.clipDrawing ? LayerClips.draw(o, rendered, svgThing, 'cf-clip-' + ++shapeSerial) : rendered

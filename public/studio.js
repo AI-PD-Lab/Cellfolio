@@ -225,6 +225,7 @@ function canvas() {
     height: H + 'px',
   })
   DrawingAids.frame()
+  PlaneUI.refresh()
   const displayed=LayerPanel.contents(Insets.bind(doc.things))
   $('#paper').innerHTML = svgDoc(displayed===doc.things?doc:{...doc,things:displayed}, true)
   if (typeSession) positionEditor()
@@ -803,6 +804,7 @@ function inserted(...items) {
   mode = 'select'
   toolbar()
   change(() => {
+    PlaneStudio.place(doc,items)
     doc.things.push(...items)
     sel = items.map((o) => o.id)
   })
@@ -1045,6 +1047,7 @@ stage.onpointermove = (e) => {
       p = d.orig[0]
     const proportional = d.handle < 4 && (isLine(p) ? e.shiftKey : lockRatio !== e.shiftKey)
     Object.assign(o, geo.resizedBox(p, d.handle, a, b, proportional))
+    if (p.plane?.depth && proportional) o.plane = {...p.plane,depth:Math.min(5000,p.plane.depth*o.w/(p.w||1))}
     if (p.unit) o.unit = proportional ? Math.max(1, Math.min(1000, (p.unit * o.w) / p.w)) : p.unit
     if (p.fs) {
       o.fs = proportional ? (p.fs * o.w) / p.w : p.fs
@@ -1063,7 +1066,9 @@ stage.onpointermove = (e) => {
         y = d.y + Math.sign(b || 1) * side
       }
     }
-    const tmp = shape(d.mode, d.x, d.y, x, y)
+    const frame = ['rect','ellipse'].includes(d.mode) ? PlaneStudio.frame(doc,[d.x,d.y],[x,y]) : null
+    const tmp = frame ? shape(d.mode,...frame) : shape(d.mode, d.x, d.y, x, y)
+    PlaneStudio.place(doc,[tmp])
     if (d.tmp) doc.things.pop()
     if(isLine(tmp)&&!tmp.brush)attachDrawnLine(tmp,d,x,y,e)
     d.tmp = tmp

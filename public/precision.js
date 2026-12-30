@@ -8,6 +8,7 @@ acts.guideVisibility = () => {
 let anchorIndex = -1
 function anchorPosition(b, index = anchorIndex) {
   if (index < 0) return [b.x, b.y]
+  if (b.plane) return PlaneStudio.projected(b, (index % 3) * b.w / 2, Math.floor(index / 3) * b.h / 2)
   const dx = (((index % 3) - 1) * b.w) / 2,
     dy = ((Math.floor(index / 3) - 1) * b.h) / 2,
     a = ((b.rot || 0) * Math.PI) / 180

@@ -166,16 +166,17 @@ const Routes = (() => {
     const w = Math.max(0.01, o.w / 2),
       h = Math.max(0.01, o.h / 2),
       rot = o.rot || 0
-    const [dx, dy] = rotate(minus(other, center), -rot)
+    const direction = rotate(minus(other, center), -rot)
+    const [dx, dy] = o.plane ? PlaneStudio.local(o, direction, true) : direction
     let off
     if (side === 'auto' && step)
       side = Math.abs(dx) / w >= Math.abs(dy) / h ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'top' : 'bottom'
     if (side === 'auto') {
       const scale =
         o.kind === 'ellipse' ? Math.hypot(dx / w, dy / h) : Math.max(Math.abs(dx) / w, Math.abs(dy) / h)
-      const length = Math.hypot(dx, dy)
+      const length = Math.hypot(...direction)
       const q = scale ? Math.min(0.49, 1 / scale + padding / Math.max(1, length)) : 0
-      return plus(center, rotate([dx * q, dy * q], rot))
+      return plus(center, rotate(times(direction, q), rot))
     }
     if (side === 'point') {
       off = [(point[0] * 2 - 1) * w, (point[1] * 2 - 1) * h]
@@ -189,7 +190,7 @@ const Routes = (() => {
         top: [0, -h - padding],
         bottom: [0, h + padding],
       }[side]
-    return plus(center, rotate(off, rot))
+    return plus(center, rotate(o.plane ? PlaneStudio.local(o, off) : off, rot))
   }
   function orthogonal(a, b, r, axis = r.axis) {
     const [x, y] = a,
@@ -298,12 +299,19 @@ const Routes = (() => {
       const reach = Math.min(dist(a, b) / 5, Math.max(14, r.round + 6, 5 * (o.weight || 3) * r.tipScale))
       const lead = (anchor, p, side) => {
         if (!anchor || side === 'center') return p
-        const local = rotate(minus(p, mid(anchor)), -(anchor.rot || 0))
+        const local = anchor.plane
+          ? PlaneStudio.centerOffset(anchor, minus(p, mid(anchor)), true)
+          : rotate(minus(p, mid(anchor)), -(anchor.rot || 0))
         const dir =
           Math.abs(local[0]) / (anchor.w || 1) >= Math.abs(local[1]) / (anchor.h || 1)
             ? [Math.sign(local[0]), 0]
             : [0, Math.sign(local[1])]
-        const q = plus(p, rotate(times(dir, reach), anchor.rot || 0))
+        const q = plus(
+          p,
+          anchor.plane
+            ? times(unit(PlaneStudio.centerOffset(anchor, dir)), reach)
+            : rotate(times(dir, reach), anchor.rot || 0),
+        )
         return blocks.some((s) => q[0] > s.x && q[0] < s.x + s.w && q[1] > s.y && q[1] < s.y + s.h) ? p : q
       }
       const left = lead(o.from ? from : null, a, r.startAnchor),

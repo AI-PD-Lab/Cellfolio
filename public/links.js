@@ -58,7 +58,7 @@ const FigureLinks = (() => {
     ],
     effects: ['blur', 'shadow', 'blend', 'opacity', 'appearance'],
     crop: ['crop', 'flip', 'flipY', 'skew'],
-    size: ['w', 'h', 'rot'],
+    size: ['w', 'h', 'rot', 'plane'],
   }
   const channels = Object.keys(sections)
   const uses = (o, channel) => !o.symbol?.paused && !o.symbol?.local?.includes(channel)

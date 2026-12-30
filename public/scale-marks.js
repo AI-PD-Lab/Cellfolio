@@ -120,6 +120,7 @@ const ScaleMarks = (() => {
     if (!v) return null
     const m = visible(o)
     if (!m) return { warning: 'Calibrate the image before showing its scale.' }
+    if (o.plane) return { warning: 'Return the image to a flat view to use a calibrated scale.' }
     if (o.skew) return { warning: 'Remove the image skew to show a calibrated scale.' }
     const vertical = v.axis === 'y',
       total = vertical ? m.height : m.width

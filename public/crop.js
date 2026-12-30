@@ -2,25 +2,25 @@ function uncropped(o) {
   const c = o.crop || { x: 0, y: 0, w: 1, h: 1 },
     w = o.w / c.w,
     h = o.h / c.h
-  const a = (o.rot * Math.PI) / 180,
-    u = (c.x + c.w / 2 - 0.5) * w,
+  const u = (c.x + c.w / 2 - 0.5) * w,
     v = (c.y + c.h / 2 - 0.5) * h
+  const [dx, dy] = PlaneStudio.centerOffset(o, [u, v])
   return {
     ...o,
     crop: undefined,
-    x: o.x + o.w / 2 - w / 2 - u * Math.cos(a) + v * Math.sin(a),
-    y: o.y + o.h / 2 - h / 2 - v * Math.cos(a) - u * Math.sin(a),
+    x: o.x + o.w / 2 - w / 2 - dx,
+    y: o.y + o.h / 2 - h / 2 - dy,
     w,
     h,
   }
 }
 function cropResult(full, c) {
   const { w, h } = full,
-    a = (full.rot * Math.PI) / 180,
     u = (c.x + c.w / 2 - 0.5) * w,
     v = (c.y + c.h / 2 - 0.5) * h
-  const x = full.x + w / 2 + u * Math.cos(a) - v * Math.sin(a) - (w * c.w) / 2
-  const y = full.y + h / 2 + u * Math.sin(a) + v * Math.cos(a) - (h * c.h) / 2
+  const [dx, dy] = PlaneStudio.centerOffset(full, [u, v])
+  const x = full.x + w / 2 + dx - (w * c.w) / 2
+  const y = full.y + h / 2 + dy - (h * c.h) / 2
   return {
     x,
     y,
@@ -68,7 +68,7 @@ acts.crop = () => {
     h = (full.h * 360) / size
   canvas.setAttribute('viewBox', '-20 -20 ' + (w + 40) + ' ' + (h + 40))
   const body = svgThing(
-    { ...full, scaleBar: undefined, x: 0, y: 0, w, h, rot: 0, opacity: 1, skew: 0 },
+    { ...full, scaleBar: undefined, plane: undefined, x: 0, y: 0, w, h, rot: 0, opacity: 1, skew: 0 },
     false,
   )
   const clamp = (v, l = 0, r = 1) => Math.min(r, Math.max(l, v))

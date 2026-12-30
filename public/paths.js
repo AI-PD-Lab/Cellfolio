@@ -153,6 +153,7 @@ const PathStudio = (() => {
           ? new s.Path.Rectangle(r, new s.Size(o.radius ?? 6, o.radius ?? 6))
           : new s.Path.Ellipse(r)
     }
+    if (o.plane) p.transform(new s.Matrix(...PlaneStudio.affine(o, true)))
     if (o.rot) p.rotate(o.rot, new s.Point(o.x + o.w / 2, o.y + o.h / 2))
     if (o.evenOdd) p.fillRule = 'evenodd'
     return boundsCheck(p)
@@ -190,6 +191,7 @@ const PathStudio = (() => {
       evenOdd: shape.fillRule === 'evenodd',
     }
     delete o.construction
+    delete o.plane
     delete o.parametric
     if (base.kind !== 'path') delete o.symbol
     if (Routes.line(base)) {
@@ -898,6 +900,7 @@ const PathStudio = (() => {
     return o.construction.parts.map((v, i) => ({
       ...v,
       layerName: v.name,
+      ...(o.plane ? { plane: { ...o.plane, depth: 0 } } : {}),
       kind: 'path',
       id: o.id + '-' + i,
       x: o.x,
@@ -1233,6 +1236,7 @@ const PathStudio = (() => {
   }
   return {
     scope,
+    asLines,
     adjust,
     settings,
     guide,
