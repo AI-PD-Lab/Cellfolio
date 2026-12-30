@@ -71,6 +71,8 @@ test('Each desktop tutorial points to a real tool and advertises only connected 
   t.after(() => science.close())
   const api = service(E, { assets: () => ({}) }, base, science)
   const installed = new Set(await advertised(api))
+  const guide = await api.execute('editor_guide', {})
+  assert.deepEqual(new Set(guide.installed), installed)
   const rows = new Map(
     [
       ...E.author.toolRows(),

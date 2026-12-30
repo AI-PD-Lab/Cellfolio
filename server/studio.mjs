@@ -1468,7 +1468,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       workflows: 'Use workflow_guide to combine multiple editing tools in one run_workflow revision.',
       exports: available,
       science: !!science,
-      installed: tools.concat(science?.tools || []).map((t) => t.name),
+      installed: baseTools.concat(tools, science?.tools || []).map((t) => t.name),
       storage:
         'Changes are returned as new revisions. manage_figure, manage_project_folder and organize_figures edit library entries in place. Original image data is not returned by inspection.',
       examples: {
