@@ -140,5 +140,30 @@ function createGraphics(loadPack, rasterize = null) {
       ...(entry ? { credit: credit(entry) } : {}),
     }
   }
-  return { ensureArtwork, svg, credits, inspect, ...(rasterize ? { png } : {}) }
+  async function inspectColors(items, options = {}) {
+    if (options.icons !== false) await ensureArtwork(items)
+    return ColorStyle.inspect(
+      items,
+      options.icons === false ? null : (key) => partSource({ key }),
+      options.includeHidden,
+    )
+  }
+  async function sampleColors(doc, count) {
+    if (!rasterize) throw Error('Pixel sampling needs the local desktop runtime.')
+    const w = Math.min(480, Math.max(1, Math.floor((640 * doc.w) / doc.h)))
+    const { colors } = rasterize(await svg(doc, true), w, (rgba) => ({
+      colors: ColorBook.sample(rgba, count),
+    }))
+    return colors
+  }
+  return {
+    paletteSource: (key) => partSource({ key }),
+    ensureArtwork,
+    svg,
+    credits,
+    inspect,
+    inspectColors,
+    sampleColors,
+    ...(rasterize ? { png } : {}),
+  }
 }

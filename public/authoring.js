@@ -44,12 +44,12 @@ function createAuthoring(engine, library) {
     ellipse: 'color stroke weight noFill gradient',
     path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
     text: 'text color fs family align leading tracking glyphWidth slant bold italic underline runs wraps originalInk typeset',
-    icon: 'key hue parts crop skew',
+    icon: 'key hue parts inkMap crop skew',
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     inset: '',
     diagram: 'diagram',
     chart: 'chart',
-    strand: 'key points unit spacing offset smooth follow closed hue duplex parts ribbon',
+    strand: 'key points unit spacing offset smooth follow closed hue duplex parts inkMap ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
     leader: 'color weight dashed rx ry from to bend tip route',
     line: 'color weight dashed rx ry from to bend tip brush spacing controls route',
@@ -252,6 +252,10 @@ function createAuthoring(engine, library) {
       'Set fill color, gradient, outline, typography, blur, shadow, opacity or blend.',
     ],
     copyStyle: ['from fields', 'Copy shared appearance fields from one layer.'],
+    palette: [
+      'action scope mappings colors target icons includeHidden duplicates',
+      'Save, cycle or remap a palette on selected layers, one board or the project. Inspect existing paint values with inspect_colors. Use palette_file for harmonies and swatch exchange.',
+    ],
     replaceColor: [
       'from to',
       'Replace a six-digit hex color across selected editable paints, parts and graph palettes.',
@@ -424,6 +428,7 @@ function createAuthoring(engine, library) {
         description,
         options: names.split(' ').filter(Boolean),
         ...(command === 'appearance' ? Appearance.guide() : {}),
+        ...(command === 'palette' ? ColorStyle.guide() : {}),
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
@@ -1134,7 +1139,7 @@ function createAuthoring(engine, library) {
     }
     inspect(options, 0)
   }
-  function edit(source, commands, selection = []) {
+  function edit(source, commands, selection = [], paletteSource = engine.paletteSource) {
     check(
       Array.isArray(commands) && commands.length && commands.length <= 500,
       'Use 1–500 editor commands.',
@@ -1187,6 +1192,13 @@ function createAuthoring(engine, library) {
       }
       if (op === 'story') return TypeLayout.story(d, a.frames ? [] : resolve(ids ?? selected), a)
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
+      if (op === 'palette')
+        return ColorStyle.edit(
+          d,
+          a,
+          resolve(ids ?? selected),
+          paletteSource || (typeof partSource === 'function' ? (key) => partSource({ key }) : null),
+        )
       if (op === 'swatch') return FigureLinks.swatch(d, a, resolve(ids ?? selected))
       if (op === 'master') {
         masterId = MasterPages.act(d, a, resolve(ids ?? selected))
@@ -1663,6 +1675,7 @@ function createAuthoring(engine, library) {
       ...(o.hidden ? { hidden: true } : {}),
       ...(o.key ? { key: o.key } : {}),
       ...(o.color ? { color: o.color } : {}),
+      ...(o.inkMap ? { iconColorReplacements: Object.keys(o.inkMap).length } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.route ? { route: o.route } : {}),
@@ -1696,6 +1709,8 @@ function createAuthoring(engine, library) {
     AssistantEdits,
     ToolIndex,
     WorkspaceLayout,
+    ColorStyle,
+    ColorBook,
     toolRows: () =>
       (indexRows ||= [...ToolIndex.base(studio), ...ToolIndex.shapes(), ...ToolIndex.icons(library)]),
     edit,

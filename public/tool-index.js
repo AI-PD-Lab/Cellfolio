@@ -192,6 +192,18 @@ const ToolIndex = (() => {
       ['effects', 'Layer effects', 'shadow blur glow inner lighting', 'appearance', 'any'],
       ['parts', 'Edit icon parts', 'layer colors shade path size individual', 'parts', 'parts'],
       ['links', 'Symbols and global colors', 'instances linked artwork swatches', 'symbol'],
+      [
+        'colorStudio',
+        'Color studio',
+        'tint recolor artwork contrast harmonies ASE GPL ACO sRGB palettes',
+        'inspect_colors',
+      ],
+      [
+        'colorPalettes',
+        'Swatch libraries',
+        'palette files save import export harmony chords extract image',
+        'palette_file',
+      ],
       ['swatches', 'Document colors', 'global palette update swatch ink paint', 'swatch'],
       ['copyStyle', 'Copy style', 'format', 'copyStyle', 'any'],
       ['pasteStyle', 'Paste style', 'format', 'copyStyle', 'style'],

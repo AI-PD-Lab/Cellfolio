@@ -134,7 +134,7 @@ function paletteDialog(ui, { meta, channel, original, preview, apply }) {
   function gallery(pick = false) {
     const query = field('search').value.toLowerCase().trim()
     const rows = [
-      ['My maps', saved],
+      ['My maps', saved.map(({ names, ...map }) => map)],
       ['Editable ramps', custom],
       ...meta.lutGroups.map((g) => [g.name, g.luts]),
     ]

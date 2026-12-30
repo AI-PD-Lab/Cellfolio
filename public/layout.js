@@ -504,6 +504,10 @@ function createEngine(library) {
       else if (o.kind === 'icon' || o.kind === 'strand') {
         requireValue(index.has(o.key), 'Missing library icon')
         a.key = o.key
+        if (o.inkMap != null && !a.ribbon && !a.duplex) {
+          const replacements = ColorStyle.validate(o.inkMap)
+          if (Object.keys(replacements).length) a.inkMap = replacements
+        }
       } else if (o.kind === 'image') {
         requireValue(
           typeof o.src === 'string' && /^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src),

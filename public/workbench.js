@@ -530,6 +530,7 @@ stage.oncontextmenu = (e) => {
         ['repeatCopies', 'repeat', 'Repeat selection…'],
         ['selectionExport', 'download', 'Export selection…'],
         ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),
+        ['colorStudio', 'palette', 'Color studio…'],
         ['links', 'component', 'Symbols & colors…'],
         ['copyStyle', 'paintbrush', 'Copy style'],
         ...(styleClip ? [['pasteStyle', 'paint-bucket', 'Paste style']] : []),
@@ -715,6 +716,13 @@ function inspector() {
       ['copyStyle', 'paintbrush', 'Copy style'],
       ['pasteStyle', 'paint-bucket', 'Paste style'],
     ])
+  html += btn(
+    'colorStudio',
+    'palette',
+    'Color studio',
+    'Recolor artwork and build palettes',
+    'border wide linkAccess',
+  )
   html += btn(
     'links',
     'component',

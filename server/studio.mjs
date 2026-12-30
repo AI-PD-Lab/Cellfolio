@@ -203,6 +203,67 @@ export function studioService({ engine, science, save, read, list, manage, summa
       },
     ),
     make(
+      'inspect_colors',
+      'Read source paints from a project or a library icon. Return optional ready-to-use remapping commands for this page of results. On desktop sample takes 1–64 colors from a rendered artboard. No edits are applied.',
+      {
+        id,
+        board,
+        key: text('One library icon key instead of a project.'),
+        ids: array(layerId, 1500),
+        scope: oneOf('selection', 'board', 'project'),
+        icons: bool,
+        includeHidden: bool,
+        offset: index,
+        limit: index,
+        sample: index,
+        transform: record(
+          {
+            method: oneOf('match', 'ramp', 'tint', 'tune', 'gray'),
+            colors: array(text('Palette color'), 256),
+            base: text('Tint color'),
+            hue: number,
+            chroma: number,
+            light: number,
+            strength: number,
+            keepNeutrals: bool,
+          },
+          ['method'],
+        ),
+      },
+    ),
+    make(
+      'palette_file',
+      'Discover, generate, inspect or exchange sRGB palettes. Omit fields for formats, harmonies and methods. Returns swatches for the palette command in edit_figure. ASE, ACO, GPL, JSON, CSS and hex text are supported.',
+      {
+        name: text('Palette title'),
+        colors: array(
+          {
+            anyOf: [
+              text('Hex color'),
+              record({ name: text('Swatch name'), color: text('Hex color') }, ['color']),
+            ],
+          },
+          256,
+        ),
+        generate: record({
+          mode: oneOf(...Object.keys(editor.ColorBook.modes)),
+          base: text('Starting color'),
+          end: text('End color'),
+          count: index,
+          angle: number,
+        }),
+        background: text('Hex color for contrast ratios, defaults to white'),
+        export: oneOf(...Object.keys(editor.ColorBook.formats)),
+        import: record(
+          {
+            format: oneOf(...Object.keys(editor.ColorBook.formats)),
+            bytes: text('Base64 swatch file up to 500 KB.'),
+          },
+          ['format', 'bytes'],
+        ),
+      },
+    ),
+    make(
       'inspect_artwork',
       'List the editable slots of an icon or converted image. Pass key, or id and object. Use parts in edit_figure to change individual shapes.',
       {
@@ -866,6 +927,15 @@ export function studioService({ engine, science, save, read, list, manage, summa
     return finish(doc, blocked ? { ...a, dryRun: true } : a, extra)
   }
   function verify(v, s, where) {
+    if (s.anyOf) {
+      for (const variant of s.anyOf) {
+        try {
+          verify(v, variant, where)
+          return
+        } catch { /* Try the next allowed form. */ }
+      }
+      throw Error('Check the format of ' + where + '.')
+    }
     if (s.enum) check(s.enum.includes(v), 'Choose a valid ' + where + '.')
     if (s.type === 'object') {
       check(v && typeof v === 'object' && !Array.isArray(v), 'Check ' + where + '.')
@@ -1786,6 +1856,79 @@ export function studioService({ engine, science, save, read, list, manage, summa
     return { before: summary(left), after: summary(right), title: editor.Versions.title(diff), ...diff }
   }
   let searchIndex
+  async function inspectColors(a) {
+    const P = editor.ColorStyle,
+      C = editor.ColorBook
+    check(a.key ? !a.id && !a.ids && !a.board : !!a.id, 'Provide one icon key or a saved project ID.')
+    const d = a.key ? null : B.choose((await read(a.id)).doc, a.board)
+    const selection = (a.ids || []).map((id) => resolve(d, id))
+    const scope = a.scope ?? (selection.length ? 'selection' : 'board')
+    const items = a.key ? [{ key: a.key, id: a.key, kind: 'icon' }] : P.scope(d, selection, { scope })
+    const { colors, ...summary } = await engine.graphics().inspectColors(items, a)
+    const offset = a.offset ?? 0,
+      limit = a.limit ?? 100
+    check(
+      Number.isInteger(limit) && limit > 0 && limit <= 256 && Number.isInteger(offset) && offset >= 0,
+      'List 1–256 colors at a nonnegative offset.',
+    )
+    const page = colors.slice(offset, offset + limit)
+    const info = {
+      ...summary,
+      colors: page,
+      offset,
+      ...(colors.length > offset + limit ? { nextOffset: offset + limit } : {}),
+      swatches: d?.swatches || [],
+      note: 'Literal sRGB paints, including original library fills, strokes and gradient stops. Overrides, masking, opacity and filters can change the visible color. Use sample for a rendered palette.',
+    }
+    if (a.sample != null) {
+      check(d && scope === 'board', 'For pixel samples use a saved project and scope board.')
+      info.sampled = await engine.graphics().sampleColors(d, a.sample)
+    }
+    if (a.transform) {
+      const params = { ...a.transform }
+      if (params.colors) params.colors = C.palette(params.colors).map((v) => v.color)
+      const mappings = page
+        .map(({ color: from, keys }) => ({ from, keys, to: C.recolor(from, params) }))
+        .filter((m) => m.from !== m.to)
+      if (mappings.length)
+        info.suggested = {
+          op: 'palette',
+          ...(scope === 'selection' ? { ids: a.ids } : {}),
+          options: {
+            action: 'map',
+            mappings,
+            scope,
+            includeHidden: !!a.includeHidden,
+            icons: a.icons !== false,
+          },
+        }
+    }
+    return info
+  }
+  function paletteFile(a) {
+    const C = editor.ColorBook
+    const input = [a.import, a.colors, a.generate].filter((v) => v != null)
+    check(input.length <= 1, 'Choose a palette file, colors or a harmony.')
+    const menu = {
+      formats: C.formats,
+      harmonies: C.modes,
+      methods: C.methods,
+      guidance:
+        'Use one input. Colors may be hex values or {name,color} entries. Generate uses Oklab and OKLCh in the sRGB gamut. Set export to get a base64 file. Check contrast on the intended background. Use the resulting colors with the palette command.',
+    }
+    if (!input.length) return menu
+    const imported = a.import ? C.importFile(C.decode(a.import.bytes), a.import.format) : null
+    const swatches = C.palette(imported?.colors || a.colors || C.generate(a.generate))
+    const title = a.name || imported?.name || 'Cellfolio'
+    const result = {
+      colors: swatches,
+      warnings: imported?.warnings || [],
+      name: title,
+      details: swatches.map((s) => C.describe(s.color, a.background)),
+    }
+    if (a.export) result.file = { format: a.export, bytes: C.b64(C.exportFile(swatches, a.export, title)) }
+    return result
+  }
   async function workspaceGuide(a) {
     if (!searchIndex) {
       const t = editor.ToolIndex
@@ -1943,6 +2086,8 @@ export function studioService({ engine, science, save, read, list, manage, summa
     }
     if (name === 'browse_icons') return editor.browse(a)
     if (name === 'browse_shapes') return { shapes: editor.Parametric.list(a) }
+    if (name === 'inspect_colors') return inspectColors(a)
+    if (name === 'palette_file') return paletteFile(a)
     if (name === 'inspect_artwork') {
       check(a.key ? !a.id && !a.object : !!a.object && !!a.id, 'Provide key, or a project and layer ID.')
       const o = a.key ? { key: a.key } : resolve(B.choose((await read(a.id)).doc, a.board), a.object)
@@ -2001,7 +2146,19 @@ export function studioService({ engine, science, save, read, list, manage, summa
       return finish(engine.validate({ ...a.project, ...(a.name ? { name: a.name } : {}) }), a)
     if (name === 'edit_figure') {
       const d = await root(a)
-      const { doc, selection, named, log } = editor.edit(d, a.commands)
+      let paletteSource
+      if (
+        !engine.paletteSource &&
+        Array.isArray(a.commands) &&
+        a.commands.some(
+          (c) => c?.op === 'palette' && c.options?.action === 'map' && c.options.icons !== false,
+        )
+      ) {
+        const g = engine.graphics()
+        await g.ensureArtwork(B.items(d))
+        paletteSource = g.paletteSource
+      }
+      const { doc, selection, named, log } = editor.edit(d, a.commands, [], paletteSource)
       return finish(doc, a, { selection, named, log })
     }
     if (name === 'batch_figure') return batchFigure(a)

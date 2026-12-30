@@ -53,6 +53,8 @@ export const extensions = [
   'public/drafting.js',
   'public/tool-index.js',
   'public/workspace.js',
+  'public/color-book.js',
+  'public/color-style.js',
   'public/review.js',
   'public/versions.js',
   'public/assistant-edits.js',
@@ -83,14 +85,16 @@ export const {
     layout +
     ')}})()',
 )
-export const catalog = vm.runInNewContext(
+const { catalog: entries, art: nativeArtwork } = vm.runInNewContext(
   read('public/data.js') +
     ';' +
     read('public/art.js') +
     ';' +
     read('public/ml-art.js') +
-    ';[...own,...bio]',
+    ';({catalog:[...own,...bio],art})',
 )
+export const catalog = entries
+const artworkIndex = new Map(catalog.map((entry) => [entry.id, entry]))
 const chunks = new Map()
 export const library = catalog.map(({ id, name, category, mlTopic, tags, author, license, w, h }) => ({
   id,
@@ -105,6 +109,10 @@ export const library = catalog.map(({ id, name, category, mlTopic, tags, author,
 }))
 export const engine = createEngine(library)
 engine.author = createAuthoring(engine, library)
+engine.paletteSource = (key) => {
+  const uri = nativeArtwork[key]
+  return uri ? decodeURIComponent(uri.slice(uri.indexOf(',') + 1)) : sourceSvg(artworkIndex.get(key))
+}
 export function sourcePack(pack) {
   if (!Number.isInteger(pack) || pack < 0) throw Error('Unknown artwork pack.')
   if (!chunks.has(pack)) {

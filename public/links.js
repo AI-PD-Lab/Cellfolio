@@ -30,7 +30,7 @@ const FigureLinks = (() => {
     return v
   }
   const sections = {
-    paint: ['color', 'noFill', 'gradient', 'parts', 'hue', 'originalInk', 'mlTone'],
+    paint: ['color', 'noFill', 'gradient', 'parts', 'inkMap', 'hue', 'originalInk', 'mlTone'],
     stroke: ['stroke', 'weight', 'tip', 'dashed', 'dashes', 'cap', 'join'],
     wording: ['text', 'wraps', 'runs', 'bold', 'italic', 'underline'],
     type: ['family', 'fs', 'align', 'tracking', 'leading', 'glyphWidth', 'slant', 'typeset'],
@@ -499,6 +499,7 @@ const FigureLinks = (() => {
     summary,
     symbol,
     swatch,
+    paints,
     palette,
     channels,
     uses,

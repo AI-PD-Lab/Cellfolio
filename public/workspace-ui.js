@@ -575,6 +575,7 @@ const WorkspaceUI = (() => {
           ['placeFigure', 'file-plus-2', 'Place figure', 'Combine projects and panels'],
           ['addKey', 'list', 'Add a color key', 'Legend and labels'],
           ['typography', 'baseline', 'Format text boxes', 'Size and style of labels'],
+          ['colorStudio', 'palette', 'Color studio', 'Recolor artwork, match palettes and test contrast'],
           ['links', 'component', 'Symbols & colors', 'Link artwork and swatches'],
         ],
       ],
