@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait, temp }) => {
+  await run('openImageLab({command:"tone"})')
+  await wait('!$("#lab .lab-accept").disabled && $("#ilBitmap").naturalWidth>0')
+  const cmd = (k) => click('#lab [data-cmd="' + k + '"]:visible'),
+    apply = () => click('#labOverlay [type=submit]'),
+    closed = () => wait('$("#labOverlay").hidden')
+
+  const preview = () =>
+    wait(
+      '!!$("#camStudio")&&!$("#labOverlay [type=submit]").disabled && $("#camMeta").textContent.includes("Luminance")',
+    )
+  const camera = (k) => click('[data-camera-action="' + k + '"]')
+  const field = (k) => p.locator('[data-number="' + k + '"]')
+  await preview()
+  const orig = await run('$("#ilBitmap").src')
+  await p.locator('#camPreset').selectOption({ label: 'Backlit' })
+  await preview()
+  await camera('split')
+
+  assert.equal(await field('detail').inputValue(), '35')
+  await field('exposure').fill('0.45')
+  await field('exposure').blur()
+  await preview()
+  await apply()
+  await closed()
+  const after = await run('$("#ilBitmap").src')
+  assert.ok(orig !== after)
+  await cmd('clearTone')
+  await wait('!$("#lab .lab-accept").disabled')
+  assert.ok(orig === (await run('$("#ilBitmap").src')))
+  await cmd('undo')
+  await wait('!$("#lab .lab-accept").disabled')
+  assert.ok(after === (await run('$("#ilBitmap").src')))
+  await p.locator('#ilSearch').fill('image.flip_v')
+  await cmd('op:image.flip_v')
+  await wait('$("#lab [data-cmd=apply]")&&!$("#lab [data-cmd=apply]").disabled')
+  await cmd('apply')
+  await wait('!$("#lab .lab-accept").disabled')
+  await click('#lab .lab-accept')
+  await wait('!$("#lab").open&&one()?.imageLab?.recipe?.tone?.exposure===0.45')
+  assert.equal(await run('one().imageLab.recipe.steps[0].op'), 'image.flip_v')
+  await run('acts.editImageLab()')
+  await wait('!$("#lab .lab-accept").disabled && $(".il-camera")')
+  await cmd('tone')
+  await preview()
+  assert.equal(await field('exposure').inputValue(), '0.45')
+  await click('#labOverlay [data-cmd=dismiss]')
+  await p.locator('#ilSearch').fill('light.tonemap')
+  await cmd('op:light.tonemap')
+  await wait('$("#lab [data-cmd=apply]")&&!$("#lab [data-cmd=apply]").disabled')
+  await cmd('apply')
+  await wait('!$("#lab .lab-accept").disabled')
+  await click('#lab .lab-accept')
+  await wait('!$("#lab").open&&one()?.imageLab?.recipe?.steps?.length===2')
+  assert.equal(await run('one().imageLab.recipe.tone||null'), null)
+  assert.equal(await run('one().imageLab.recipe.steps.at(-1).params.exposure'), 0.45)
+})

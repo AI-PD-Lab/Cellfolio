@@ -180,7 +180,12 @@ ALPHA_OPS = {
 
 
 def alpha_change(key, img, active, params, region, old_shape, notes):
-    alpha = getattr(img, "_cf_alpha", None)
+    if key in ALPHA_OPS and img.nc == active.nc and img.dtype == active.dtype:
+        for attr in ("_cf_scene_color", "_cf_color_data"):
+            if hasattr(img, attr):
+                setattr(active, attr, getattr(img, attr))
+    linear = getattr(img, "_cf_linear_alpha", None)
+    alpha = linear if linear is not None else getattr(img, "_cf_alpha", None)
     if alpha is None:
         return
     if key in ALPHA_OPS:
@@ -201,11 +206,16 @@ def alpha_change(key, img, active, params, region, old_shape, notes):
         session.run_op(key, options, scope="stack", roi=region, record=False)
         plane = session.active.current_plane()
         require(plane.shape == (active.height, active.width), "The transform could not retain transparency.")
-        active._cf_alpha = np.clip(plane, 0, 255).astype("u1")
+        if linear is not None:
+            active._cf_linear_alpha = plane.copy()
+            active._cf_alpha = np.rint(np.clip(np.nan_to_num(plane), 0, 1) * 255).astype("u1")
+        else:
+            active._cf_alpha = np.clip(plane, 0, 255).astype("u1")
     elif img.data.shape[-2:] != old_shape[-2:] or key.startswith(
         ("image.warp", "image.shear", "image.perspective", "image.transform", "registration.")
     ):
         img._cf_alpha = None
+        img._cf_linear_alpha = None
         notes.append(
             "This operation removed the transparency channel. Use a selection or layer mask for a new cutout."
         )

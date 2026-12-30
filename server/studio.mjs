@@ -578,6 +578,10 @@ export function studioService({ engine, science, save, read, list, manage, summa
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
           hideBase:image.recipe.properties.hideBase,
+          tone: {
+            anyOf: [image.recipe.properties.tone, { enum: [false] }],
+            description: 'Replace display tone settings. Use false to return to channel levels.',
+          },
           box,
           copy: bool,
           keepSource: bool,
@@ -607,6 +611,10 @@ export function studioService({ engine, science, save, read, list, manage, summa
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
           hideBase:image.recipe.properties.hideBase,
+          tone: {
+            anyOf: [image.recipe.properties.tone, { enum: [false] }],
+            description: 'Replace display tone settings. Use false to return to channel levels.',
+          },
           probe: image.probe,
           thumbnails: image.thumbnails,
           includeTracks: image.includeTracks,
@@ -1472,10 +1480,14 @@ export function studioService({ engine, science, save, read, list, manage, summa
     }
     recipe.steps ||= []
     if (a.layers) recipe.layers = a.layers
-    if(a.hideBase!==undefined)recipe.hideBase=a.hideBase
+    if (a.hideBase !== undefined) recipe.hideBase = a.hideBase
+    if (a.tone === false) delete recipe.tone
+    else if (a.tone) recipe.tone = a.tone
     if (a.append?.length) {
-      const { steps, overlays, cutout, presentation, layers, hideBase, ...before } = recipe
+      const { steps, overlays, cutout, presentation, layers, hideBase, tone, ...before } = recipe
       const [first, ...rest] = a.append
+      if (!a.tone && a.append.some((step) => step.op === 'light.tonemap' && step.enabled !== false))
+        delete recipe.tone
       for (const k of Object.keys(before)) delete recipe[k]
       recipe.steps = steps.concat([{ ...before, ...first }], rest)
     }

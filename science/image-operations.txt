@@ -148,6 +148,7 @@ image.transform_landmarks
 image.transform_mls
 image.translate
 image.warp_polar
+light.tonemap
 math.abs
 math.add
 math.and

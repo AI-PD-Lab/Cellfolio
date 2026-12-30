@@ -54,6 +54,7 @@ SAFE_FIELDS = {
 }
 LOCAL = (
     "pixel_ops",
+    "light_ops",
     "image_marks",
     "pixel_learning",
     "tracking_ops",
@@ -80,6 +81,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import light_ops  # noqa: F401
         import image_marks  # noqa: F401
         import pixel_learning  # noqa: F401
         import tracking_ops  # noqa: F401
@@ -130,7 +132,7 @@ def image_catalog():
     from pixel_sources import DTYPES, CANVAS
 
     version, ops, luts = runtime()
-    import fiji_ops, ij_runtime
+    import fiji_ops, ij_runtime, light_ops
 
     commands = []
     for op in ops.values():
@@ -176,6 +178,7 @@ def image_catalog():
             version=version,
             layers=photo.catalog(),
             camera=camera_raw.catalog(),
+            tone=light_ops.catalog(),
             fiji=ij_runtime.status(),
             pixelTypes=list(DTYPES),
             canvasTypes=CANVAS,
@@ -563,7 +566,11 @@ def draw(img, session, settings, notes):
     from lumen.core.roi import to_mask, is_area
 
     d = img.display
-    if img.rgb and d.mode == "composite":
+    if "tone" in settings:
+        import light_ops
+
+        rgb = light_ops.render(img, settings["tone"], report=settings.get("_tone_report"))
+    elif img.rgb and d.mode == "composite":
         rgb = np.zeros((img.height, img.width, 3), np.uint8)
         for i, ch in enumerate(d.channels[:3]):
             if ch.visible:
@@ -814,7 +821,11 @@ def run_step(session, step, index, ops, output, active_roi):
     if response.get("message"):
         item["message"] = str(response["message"])[:400]
     output["history"].append(item)
-    if getattr(img, "_cf_alpha", None) is not None:
+    if (
+        getattr(img, "_cf_alpha", None) is not None
+        or hasattr(img, "_cf_scene_color")
+        or getattr(img, "_cf_color_data", False)
+    ):
         from pixel_sources import alpha_change
 
         alpha_change(key, img, session.active, params, roi, old_shape, output["notes"])
@@ -895,6 +906,7 @@ def image_job(body):
             "cutout",
             "presentation",
             "layers",
+            "tone",
             "hideBase",
             "overlays",
         },
@@ -992,6 +1004,15 @@ def image_job(body):
         output["engine"] += " · LibRaw " + ", ".join(sorted(camera_versions))
     active_roi = configure(session, recipe, active_roi)
     img = session.active
+    if "tone" in recipe:
+        import light_ops
+
+        light_ops.settings(recipe["tone"])
+        require(
+            img.nc in (1, 3) and img.dtype.kind in "uf",
+            "Tone mapping needs unsigned or floating-point gray or RGB. Remove tone mapping or select a suitable image.",
+        )
+        output["notes"].append(light_ops.HELP)
     output["images"] = [brief(im) for im in session.images.values()]
     output["image"] = list(session.images).index(img.id)
     output["histogram"] = histogram(img)
@@ -1139,6 +1160,7 @@ def image_job(body):
                 "_show_mask": mask,
                 "_show_freeze": freeze,
                 "_mask_preview": mask_preview,
+                **({"_tone_report": output.setdefault("tone", {})} if "tone" in recipe else {}),
             },
             output["notes"],
         )

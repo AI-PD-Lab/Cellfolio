@@ -386,7 +386,35 @@ const layers = {
   description:
     'Non-destructive display layers in back-to-front order. Rendered in PNG views and sequences. Measurements and raw TIFF data exclude layers.',
 }
+const tone = obj({
+  transfer: { enum: ['Auto', 'sRGB', 'Linear'] },
+  curve: { enum: ['Photographic', 'Filmic', 'Soft shoulder', 'Logarithmic', 'Asinh', 'Linear'] },
+  ...Object.fromEntries(
+    [
+      'exposure',
+      'white',
+      'compression',
+      'local',
+      'detail',
+      'radius',
+      'edge',
+      'shadows',
+      'lights',
+      'contrast',
+      'color',
+      'vibrance',
+      'warmth',
+      'tint',
+      'gamma',
+    ].map((k) => [k, { type: 'number' }]),
+  ),
+})
 export const recipe = obj({
+  tone: {
+    ...tone,
+    description:
+      'Display tone curve before layers for a grayscale or RGB image. See science_catalog area images, tone. Does not alter measurements or TIFF data. To make a new toned image use light.tonemap.',
+  },
   layers,
   hideBase: type(
     'boolean',
@@ -835,6 +863,7 @@ export async function scienceCall(service, name, args) {
           pixelTypes: catalog.pixelTypes,
           canvasTypes: catalog.canvasTypes,
           camera: catalog.camera,
+          tone: catalog.tone,
           examples: catalog.examples,
         }
       const controls = Object.fromEntries(command.controls.map((k) => [k, catalog.controls[k]]))
@@ -886,7 +915,12 @@ export async function scienceCall(service, name, args) {
       total: matches.length,
       available: all.length,
       ...(images
-        ? { fiji: catalog.fiji, camera: catalog.camera, ready: all.filter((m) => !m.unavailable).length }
+        ? {
+            fiji: catalog.fiji,
+            camera: catalog.camera,
+            tone: catalog.tone,
+            ready: all.filter((m) => !m.unavailable).length,
+          }
         : {}),
       next: offset + limit < matches.length ? offset + limit : null,
       commands: matches.slice(offset, offset + limit).map((m) => ({

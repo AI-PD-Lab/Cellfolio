@@ -164,7 +164,13 @@ def frames(img, session, recipe, config, notes, w, h, font_size, margin):
                         ch.visible = i == index
             else:
                 setattr(d, config["axis"], index)
-            image = draw(img, session, recipe, notes)
+            if config["axis"] == "c" and "tone" in recipe:
+                notes.append(
+                    "Channel panels use individual channel settings instead of the combined RGB tone map."
+                )
+                image = draw(img, session, {k: v for k, v in recipe.items() if k != "tone"}, notes)
+            else:
+                image = draw(img, session, recipe, notes)
             if image.size != (w, h):
                 image = image.resize((w, h), Image.Resampling.LANCZOS)
             label = caption(img, config, index)

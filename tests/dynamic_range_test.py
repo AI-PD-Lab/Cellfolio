@@ -46,6 +46,19 @@ class DynamicRange(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "nonnegative"):
                     hdr.encode(src, "hdr", [])
 
+    def test_fractional_coverage_follows_transform(self):
+        image = np.random.default_rng(3).uniform(0.05, 1, (73, 99, 4)).astype("f")
+        encoded = base64.b64encode(ic.exr_encode(image, planar=False)).decode()
+        out = image_job(
+            {
+                "sources": [{"name": "in.exr", "bytes": encoded}],
+                "recipe": {"steps": [{"op": "image.flip_h"}]},
+                "export": "exr",
+            }
+        )
+        restored = ic.exr_decode(base64.b64decode(out["file"]["bytes"]), planar=False)
+        np.testing.assert_allclose(restored, image[:, ::-1], rtol=2e-7)
+
     def test_orientation(self):
         image = np.arange(12 * 24 * 3, dtype="f").reshape(12, 24, 3)
         encoded = ic.rgbe_encode(image)

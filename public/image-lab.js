@@ -203,13 +203,14 @@ async function openImageLab({
       next.steps[editing] = clone(trial)
       return next
     }
-    const { steps, overlays, cutout, presentation, layers, hideBase, ...before } = recipe
+    const { steps, overlays, cutout, presentation, layers, hideBase, tone, ...before } = recipe
     const next = { steps: [...steps, { ...before, ...clone(trial) }] }
     if (trial.rois && trial.roi === null) delete next.steps.at(-1).regionIndex
     if (overlays != null) next.overlays = overlays
     if (presentation) next.presentation = presentation
     if (layers) next.layers = layers
     if (hideBase) next.hideBase = true
+    if (tone && trial.op !== 'light.tonemap') next.tone = tone
     if (cutout && trial.op !== 'image.crop') next.cutout = cutout
     return next
   }
@@ -1242,8 +1243,22 @@ async function openImageLab({
             : '',
         )
         .join('') +
-      (channels ? section('Channels', channels, true, 'channels') : '') +
-      section('Levels and color', report, true, 'levels') +
+      (([1, 3].includes(im.shape.c) && /^(uint|float)/.test(im.dtype)) || recipe.tone
+        ? '<div class="lab-row il-camera">' +
+          b(
+            'tone',
+            'sun-medium',
+            recipe.tone ? 'Tone · ' + (recipe.tone.curve || 'Photographic') : 'Tone mapping',
+            'Map linear, HDR or sRGB data to a display',
+            recipe.tone ? 'is-on' : 'border',
+          ) +
+          (recipe.tone ? b('clearTone', 'x', 'Reset', 'Restore channel display', 'lab-link') : '') +
+          '</div>'
+        : '') +
+      (recipe.tone
+        ? help('Tone mapping replaces channel levels before layers. Reset to restore them.')
+        : (channels ? section('Channels', channels, true, 'channels') : '') +
+          section('Levels and color', report, true, 'levels')) +
       section(
         'Calibration · ' + compact(cal.pixel_width) + ' ' + unitTitle(im) + '/px',
         calibration,
@@ -1797,6 +1812,7 @@ async function openImageLab({
         ? { ...clone(recipe.steps[at]), enabled: true }
         : { op: key, scope: 'stack', params: defaultArgs(op) }
     trial.params ||= {}
+    if (key === 'light.tonemap' && at < 0 && recipe.tone) Object.assign(trial.params, recipe.tone)
     if (at < 0 && ImageAlignment.tileOps.includes(key) && images().length > 1) {
       trial.params.images = images()
         .map((_, i) => i + 1)
@@ -2282,7 +2298,15 @@ async function openImageLab({
     if (where === 'image')
       return adjust(
         (s) => {
-          for (const k of ['display', 'calibration', 'position', 'regionIndex', 'cutout', 'presentation'])
+          for (const k of [
+            'display',
+            'calibration',
+            'position',
+            'regionIndex',
+            'cutout',
+            'presentation',
+            'tone',
+          ])
             delete s[k]
           s.image = +value
           s.roi = null
@@ -2616,7 +2640,7 @@ async function openImageLab({
       name: name(),
       initial,
       apply: async (plan, append) => {
-        const { steps, layers, hideBase, overlays, cutout, presentation, ...state } = recipe
+        const { steps, layers, hideBase, tone, overlays, cutout, presentation, ...state } = recipe
         const next = { ...clone(plan) }
         if (append) {
           const first = next.steps[0] || next
@@ -2631,7 +2655,7 @@ async function openImageLab({
           next.steps = [...steps, ...next.steps]
         }
         // Display-only edits travel independently of processing steps.
-        for (const [k, v] of Object.entries({ layers, hideBase, overlays, presentation, cutout }))
+        for (const [k, v] of Object.entries({ layers, hideBase, tone, overlays, presentation, cutout }))
           if (v != null) next[k] = v
         const checked = ScienceData.imageLab({ recipe: next, sources })
         const ok = await process(checked.recipe, { reveal: 'image' })
@@ -3223,7 +3247,7 @@ async function openImageLab({
               { maxSide: 1400, includeRegions: false, thresholdPreview: false },
             ),
           read: (marks) => {
-            const { steps, layers, hideBase, overlays, presentation, cutout, ...current } = base
+            const { steps, layers, hideBase, tone, overlays, presentation, cutout, ...current } = base
             return runtimeImage(
               { steps: [...steps, { ...current, op: 'measure.mark', params: { marks, overlay: false } }] },
               { includeRegions: false, includeMarks: true, returnPreview: false },
@@ -3246,8 +3270,17 @@ async function openImageLab({
           regions,
           shown: base.regions || [],
           run: (data, view) => {
-            const { steps, layers, hideBase, presentation, overlays, cutout, regionIndex, ...settings } =
-              input
+            const {
+              steps,
+              layers,
+              hideBase,
+              tone,
+              presentation,
+              overlays,
+              cutout,
+              regionIndex,
+              ...settings
+            } = input
             const current = { ...settings, position: data.position, rois: data.rois }
             const next = { steps: [...steps], overlays: true }
             if (view === 'image') Object.assign(next, current)
@@ -3397,6 +3430,23 @@ async function openImageLab({
         },
       })
     }
+    if (action === 'tone' || action === 'clearTone') {
+      if (!baseResult || busy || trial || showOriginal)
+        throw Error('Apply your tool and return to the processed view first.')
+      if (action === 'clearTone') return adjust((s) => delete s.tone, 'display')
+      if (![1, 3].includes(stored().shape.c) || !/^(uint|float)/.test(stored().dtype))
+        throw Error('Choose a grayscale or RGB source. Try the HDR example.')
+      return toneControls(ui, meta, {
+        run: runtimeImage,
+        recipe,
+        result: baseResult,
+        size: sources.reduce((sum, s) => sum + (s.bytes?.length || 0), 0),
+        apply: async (tone) => {
+          if (!(await adjust((s) => (s.tone = tone), 'display')))
+            throw Error(lastMessage || 'Review your tone settings.')
+        },
+      })
+    }
     if (action === 'imageLayers') {
       if (busy || trial) throw Error('Apply or cancel the current tool before editing display layers.')
       const initialEffect = effect
@@ -3543,7 +3593,8 @@ async function openImageLab({
         if (!result) ui.close()
       }
       await openFiles(files)
-    } else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
+    } else if (initialCommand === 'tone') await open([{ sample: 'hdr' }])
+    else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
     changed = false
     if (ready()) {
       historyButtons()

@@ -165,7 +165,7 @@ def encode(img, kind, notes):
         notes.append("Channels 1 to 3 are interpreted as red, green and blue in that order.")
     data = np.ascontiguousarray(data)
     alpha = getattr(img, "_cf_linear_alpha", None)
-    if alpha is None and hasattr(img, "_cf_alpha"):
+    if alpha is None and getattr(img, "_cf_alpha", None) is not None:
         alpha = img._cf_alpha.astype("f") / 255
     if alpha is not None and alpha.shape != data.shape[:2]:
         alpha = None

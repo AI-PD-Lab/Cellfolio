@@ -266,6 +266,12 @@ const ToolIndex = (() => {
     ],
     image: [
       [
+        'lab:tone',
+        'Tone mapping',
+        'HDR exposure local contrast highlights shadows dynamic range filmic light asinh',
+        'process_image',
+      ],
+      [
         'lab:camera',
         'Develop camera RAW',
         'photography white balance light DNG CR2 NEF ARW sensor Bayer ISO exposure LibRaw',
