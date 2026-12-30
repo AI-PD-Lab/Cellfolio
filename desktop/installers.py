@@ -31,6 +31,15 @@ Exec=/opt/cellfolio/Cellfolio %u
 Icon=/opt/cellfolio/cellfolio.png
 Terminal=false
 Categories=Science;Graphics;
-MimeType=x-scheme-handler/cellfolio;
+MimeType=x-scheme-handler/cellfolio;application/vnd.cellfolio+json;
+''')
+write('usr/share/mime/packages/cellfolio.xml','''<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.cellfolio+json">
+    <comment>Cellfolio Project</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.cellfolio"/>
+  </mime-type>
+</mime-info>
 ''')
 subprocess.run(['dpkg-deb','--root-owner-group','-Zgzip','-z5','--build',str(pkg),str(out/'Cellfolio-Linux-amd64.deb')],check=True)

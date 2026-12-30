@@ -35,5 +35,11 @@ name=r'Software\Classes\cellfolio'
 node(reg,'RegistryValue',Root='HKCU',Key=name,Type='string',Value='URL:Cellfolio',KeyPath='yes')
 node(reg,'RegistryValue',Root='HKCU',Key=name,Type='string',Name='URL Protocol',Value='')
 node(reg,'RegistryValue',Root='HKCU',Key=name+r'\shell\open\command',Type='string',Value='"[#Application]" -- "%1"')
+ext=r'Software\Classes\.cellfolio\OpenWithProgids'
+proj=r'Software\Classes\Cellfolio.Project'
+node(reg,'RegistryValue',Root='HKCU',Key=ext,Type='string',Name='Cellfolio.Project',Value='')
+node(reg,'RegistryValue',Root='HKCU',Key=proj,Type='string',Value='Cellfolio Project')
+node(reg,'RegistryValue',Root='HKCU',Key=proj+r'\DefaultIcon',Type='string',Value='"[#Application]",0')
+node(reg,'RegistryValue',Root='HKCU',Key=proj+r'\shell\open\command',Type='string',Value='"[#Application]" -- "%1"')
 node(feature,'ComponentRef',Id='DeepLinks')
 ET.ElementTree(root).write('Cellfolio.wxs',encoding='utf-8',xml_declaration=True)

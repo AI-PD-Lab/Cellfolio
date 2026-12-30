@@ -111,6 +111,7 @@ const status = (s) => {
   $('#save').innerHTML = ico(s === 'Saved' ? 'cloud' : 'cloud-off') + s
   $('#save').title = s === 'Saved' ? 'Saved locally on this device' : s==='Saving…'?'Saving on this device':'Export a project file to save'
   icons()
+  NativeFiles.render()
 }
 let saveIteration=0
 function largeDraft(value){
@@ -118,7 +119,10 @@ function largeDraft(value){
   return n>50000||Artboards.items(value).reduce((a,t)=>a+(t.src?.length||0)+(t.imageLab?.sources||[]).reduce((sum,im)=>sum+(im.bytes?.length||0),0),0)>1200000
 }
 function save() {
-  if (ready) markEdited()
+  if (ready) {
+    markEdited()
+    NativeFiles.mark()
+  }
   const iteration=++saveIteration
   if(!largeDraft(doc)){
     try {
@@ -1248,6 +1252,7 @@ async function replaceDoc(d, draftId = id(), previous = null) {
     panelUI()
     fit()
     finish()
+    return true
   } catch {
     toast('Could not load artwork. Please retry.')
   }
@@ -1280,8 +1285,12 @@ function valid(d) {
   )
 }
 $('#open').onchange = async (e) => {
+  const file = e.target.files[0]
+  e.target.value = ''
+  await openProjectFile(file)
+}
+async function openProjectFile(file) {
   try {
-    const file = e.target.files[0]
     if (!file) return
     if (ChemicalFiles.fileType(file.name)) return ChemicalUI.file(file)
     if (SessionUI.supports(file) || /\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(file.name)) return ProteinUI.file(file)
@@ -1295,11 +1304,9 @@ $('#open').onchange = async (e) => {
     if (!valid(d)) throw Error()
     // A project opens in its own document. Preserve IDs so references across
     // artboards, image sources and linked worksheets survive a file round-trip.
-    await replaceDoc(d)
+    return await replaceDoc(d)
   } catch {
     toast('Choose a valid Cellfolio project file.')
-  } finally {
-    e.target.value = ''
   }
 }
 function placeImage(i) {
@@ -1345,34 +1352,52 @@ function pasteItems(arr) {
 }
 const acts = {
   file: () => {
+    const group = (title, items) => '<section><h3>' + title + '</h3>' + items.join('') + '</section>'
     popup.innerHTML =
-      btn('new', 'file-plus', 'New figure') +
-      btn('builder', 'sparkles', 'Build a figure') +
-      btn('saveCopy', 'folder-plus', 'Save copy to Projects') +
-      btn('history', 'history', 'History & snapshots') +
-      btn('review', 'message-square-text', 'Review comments') +
-      btn('print', 'printer', 'Print / Save PDF') +
-      btn('open', 'folder-open', 'Open project') +
-      btn('openPdf', 'file-input', 'Import PDF…') +
-      btn('openSlides', 'presentation', 'Import PowerPoint…') +
-      btn('affinity', 'layers-3', 'Affinity projects…') +
-      btn('project', 'save', 'Save project file') +
-      btn('artboards', 'panels-top-left', 'Artboards & slices') +
-      btn('links', 'component', 'Symbols & colors') +
-      btn('pages', 'scan', 'Canvas size') +
-      btn('chemistry','flask-conical','Chemical structure…') +
-      btn('dataLab','chart-spline','Data & graphs') + btn('pasteData','clipboard-paste','Paste data…') + btn('imageLab','scan-line','Image Lab') +
-      btn('credits', 'book-open', 'Artwork credits') +
-      btn('preflight','scan-eye','Publication proof') +
-      btn('help', 'circle-help', 'Guide and shortcuts')
-    popup.style.left = $('#file').getBoundingClientRect().left + 'px'
+      '<div class="fileMenu"><div>' +
+      group('Project', [
+        btn('new', 'file-plus', 'New figure'),
+        btn('open', 'folder-open', 'Open file…'),
+        NativeFiles.menu(),
+        btn('saveCopy', 'folder-plus', 'Save copy to Projects'),
+        btn('history', 'history', 'History & snapshots'),
+        btn('review', 'message-square-text', 'Review comments'),
+      ]) +
+      group('Publish', [
+        btn('export', 'download', 'Export…'),
+        btn('print', 'printer', 'Print / Save PDF'),
+        btn('preflight', 'scan-eye', 'Publication proof'),
+        btn('credits', 'book-open', 'Artwork credits'),
+      ]) +
+      '</div><div>' +
+      group('Import & edit', [
+        btn('openPdf', 'file-input', 'Import PDF…'),
+        btn('openSlides', 'presentation', 'Import PowerPoint…'),
+        btn('affinity', 'layers-3', 'Affinity projects…'),
+        btn('chemistry', 'flask-conical', 'Chemical structure…'),
+        btn('dataLab', 'chart-spline', 'Data & graphs'),
+        btn('pasteData', 'clipboard-paste', 'Paste data…'),
+        btn('imageLab', 'scan-line', 'Image Lab'),
+      ]) +
+      group('Figure', [
+        btn('builder', 'sparkles', 'Build a figure'),
+        btn('artboards', 'panels-top-left', 'Artboards & slices'),
+        btn('links', 'component', 'Symbols & colors'),
+        btn('pages', 'scan', 'Canvas size'),
+        btn('help', 'circle-help', 'Guide and shortcuts'),
+      ]) +
+      '</div></div>'
     popup.style.top = '53px'
     popup.hidden = false
+    popup.style.left = Math.max(6, Math.min($('#file').getBoundingClientRect().left, innerWidth - popup.offsetWidth - 8)) + 'px'
+    popup.scrollTop = 0
     icons()
   },
   new: () => replaceDoc(template(3)),
-  open: () => $('#open').click(),
-  project: () => output('json'),
+  open: () => NativeFiles.enabled ? NativeFiles.open() : $('#open').click(),
+  project: () => NativeFiles.enabled ? NativeFiles.save() : output('json'),
+  projectAs: () => NativeFiles.enabled ? NativeFiles.save(true) : output('json'),
+  showFile: () => NativeFiles.show(),
   credits: () =>
     modal(
       'Artwork credits',
@@ -1558,7 +1583,7 @@ document.addEventListener('keydown', (e) => {
       a: acts.all,
       c: e.altKey ? acts.copyStyle : () => acts.copy(e.isTrusted),
       v: e.altKey ? acts.pasteStyle : null,
-      s: e.shiftKey ? acts.saveCopy : acts.project,
+      s: e.shiftKey ? acts.saveCopy : e.altKey ? acts.projectAs : acts.project,
       0: acts.fit,
       o: acts.open,
       e: acts.export,

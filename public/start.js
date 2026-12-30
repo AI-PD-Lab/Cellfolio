@@ -16,5 +16,6 @@ async function openWorkspace() {
   openHash()
 
   if (!location.hash && !openingLink) showHome()
+  NativeFiles.start()
 }
 openWorkspace()

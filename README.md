@@ -141,7 +141,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 
 | Task | Supported workflow |
 | --- | --- |
-| Retain full editability | Save a `.cellfolio` file. Use **Save copy** for a separate version in Projects. |
+| Retain full editability | Open a `.cellfolio` file directly. [Save](docs/guide.md#open-and-save-a-project-file) updates that file. **Save copy** keeps a separate version in Projects. |
 | Publish artwork | Export SVG, PNG, PDF, artboards or named slices. Proof print size and inspect the actual file. |
 | Edit a slide deck | Import selected PowerPoint slides. Export PPTX with native tables and optional editable charts for compatible series. |
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |

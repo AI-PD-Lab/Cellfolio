@@ -20,6 +20,12 @@ The plotted values come from the pixels in the measurement regions. Display brig
 
 <p align="center"><img src="images/linked-graph.png" width="920" alt="Two filtered series reading the same table of simulated measurements"></p>
 
+## Open and save a project file
+
+On desktop, double-click a `.cellfolio` file or choose **File → Open file**. **Save project** (⌘ S or Ctrl S) writes to that file. New figures and imported documents prompt for a location on the first save. **Save project as** (⌥ ⌘ S or Ctrl Alt S) writes a separate file and links subsequent saves to the new copy. **Show in Finder** or **Show in folder** locates the file. The desktop file picker accepts up to 128 MB per file.
+
+**Draft** means the latest edits are in Cellfolio. Click **Save file** to update the file. If another copy changed on disk, keep both versions by saving under a new name. After restarting, reopen the file to edit the original. **Save copy to Projects** makes a separate version available through the local MCP server. The server cannot use the editor’s file handles. In a browser, saving downloads a new project file.
+
 ## Find and arrange tools
 
 - **Find** searches drawings, commands, shapes, brushes, data methods and image tools. Press ⌘ K on macOS or Ctrl K elsewhere. Pin frequently used results or bind an available letter to one of them.

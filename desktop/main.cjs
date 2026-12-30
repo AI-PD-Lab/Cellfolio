@@ -17,7 +17,46 @@ if (smoke)
 const data = path.join(app.getPath('userData'), 'Projects')
 const isMac = process.platform === 'darwin'
 const mcp = process.argv.includes('--mcp')
-let win, pending, science
+let win, pending, science, validateFile
+const files = require('./documents.cjs').documents({
+  validate: (value) => validateFile(value),
+  chooseOpen: async (filters) => {
+    if (smoke) return path.join(app.getPath('userData'), 'Round trip.cellfolio')
+    const result = await dialog.showOpenDialog(win, {
+      title: 'Open in Cellfolio',
+      properties: ['openFile'],
+      filters,
+    })
+    return result.canceled ? null : result.filePaths[0]
+  },
+  chooseSave: async (defaultPath) => {
+    if (smoke) return path.join(app.getPath('userData'), 'Round trip.cellfolio')
+    const result = await dialog.showSaveDialog(win, {
+      title: 'Save Cellfolio Project',
+      defaultPath,
+      filters: [{ name: 'Cellfolio project', extensions: ['cellfolio'] }],
+      properties: isMac
+        ? ['createDirectory']
+        : process.platform === 'linux'
+          ? ['showOverwriteConfirmation']
+          : [],
+    })
+    return result.canceled ? null : result.filePath
+  },
+  remember: (file) => {
+    if (!smoke && (isMac || process.platform === 'win32')) app.addRecentDocument(file)
+  },
+  show: (file) => {
+    if (!smoke) shell.showItemInFolder(file)
+  },
+})
+function wakeFiles() {
+  if (!win || !files.hasPending()) return
+  openWindow()
+  win.webContents
+    .executeJavaScript('if(typeof NativeFiles!=="undefined")NativeFiles.wake()')
+    .catch(() => {})
+}
 app.on('before-quit', () => science?.close())
 const link = (args) => args.find((v) => /^cellfolio:\/\/studio\/#figure=\d{13}-[a-f0-9-]{36}$/.test(v))
 const { exchange: nativeExchange, withExchange } = require('./exchange.cjs')
@@ -73,6 +112,7 @@ async function setup() {
     import('../server/api.mjs'),
   ])
   science = (await import('../scripts/science.mjs')).scienceService()
+  validateFile = value => engine.validate(value)
   const native = desktopTools()
   const store = diskStore(data)
   await fs.mkdir(data, { recursive: true })
@@ -92,6 +132,7 @@ async function setup() {
           return new Response('Unavailable in offline test', { status: 503 })
         }
       }
+      if (name === '/api/documents') return files.handle(request)
       if (name === '/api/exchange') return native.handle(request)
       if (name === '/api/live') return require('./live.cjs').live(request)
       if (name === '/api/structure') {
@@ -169,8 +210,12 @@ async function setup() {
           { label: 'Home', accelerator: 'CmdOrCtrl+Shift+H', click: act('home') },
           { label: 'New Figure', accelerator: 'CmdOrCtrl+N', click: act('new') },
           { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: act('open') },
+          ...(isMac ? [{role:'recentDocuments',submenu:[{role:'clearRecentDocuments'}]}] : []),
           { label: 'Affinity Projects…', click: act('affinity') },
-          { label: 'Save Project File…', accelerator: 'CmdOrCtrl+S', click: act('project') },
+          { type: 'separator' },
+          { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: act('project') },
+          { label: 'Save Project As…', accelerator: 'CmdOrCtrl+Alt+S', click: act('projectAs') },
+          { label: isMac?'Show Project in Finder':'Show Project in Folder',click:act('showFile') },
           { label: 'Save Copy to Projects…', accelerator: 'CmdOrCtrl+Shift+S', click: act('saveCopy') },
           { label: 'Show Projects Folder', click: () => shell.openPath(data) },
           { type: 'separator' },
@@ -244,6 +289,20 @@ function openWindow() {
   })
   win.on('closed', () => {
     win = null
+    files.clear()
+  })
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      title: 'Cellfolio',
+      message: 'Close with changes to a project file?',
+      detail:
+        'Your latest local drafts stay in Cellfolio. Return to the editor to save changes to the original files.',
+      buttons: ['Return to editor', 'Close and keep drafts'],
+      defaultId: 0,
+      cancelId: 0,
+    })
+    if (choice === 1) event.preventDefault()
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url === 'https://bioicons.com/') shell.openExternal(url)
@@ -290,10 +349,19 @@ if (mcp) {
       },
     },
   ])
+  if (!smoke) {
+    files.fromArgs(process.argv.slice(1))
+    app.on('open-file', (event, file) => {
+      event.preventDefault()
+      if (files.enqueue(file)) wakeFiles()
+    })
+  }
   pending = link(process.argv)
   app.on('second-instance', (_e, args) => {
     pending = link(args)
+    files.fromArgs(args.slice(1))
     if (win) openWindow()
+    wakeFiles()
   })
   app.on('open-url', (event, url) => {
     event.preventDefault()

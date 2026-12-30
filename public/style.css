@@ -129,6 +129,15 @@ header {
 #save svg {
   width: 16px;
 }
+#diskFile.needsSave {
+  color: var(--purple);
+  border-color: #c1b6fa;
+  background: #f5f2ff;
+}
+#diskFile {
+  white-space: nowrap;
+  margin-right: 8px;
+}
 #save {
   color: var(--dim);
   gap: 7px;

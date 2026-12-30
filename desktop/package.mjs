@@ -31,6 +31,7 @@ try {
     'server/shelf.mjs',
     'server/studio.mjs',
     'desktop/main.cjs',
+    'desktop/documents.cjs',
     'desktop/assistant.cjs',
     'desktop/assistant/runtime.cjs',
     'desktop/structures.cjs',
@@ -93,6 +94,21 @@ try {
       win32metadata: { CompanyName: 'Cellfolio Studio', ProductName: 'Cellfolio' },
       extendInfo: {
         NSHighResolutionCapable: true,
+        CFBundleDocumentTypes: [{
+          CFBundleTypeName:'Cellfolio Project',
+          CFBundleTypeRole:'Editor',
+          LSHandlerRank:'Owner',
+          LSItemContentTypes:['studio.cellfolio.project'],
+        }],
+        UTExportedTypeDeclarations: [{
+          UTTypeIdentifier:'studio.cellfolio.project',
+          UTTypeConformsTo:['public.json'],
+          UTTypeDescription:'Cellfolio Project',
+          UTTypeTagSpecification:{
+            'public.filename-extension':['cellfolio'],
+            'public.mime-type':['application/vnd.cellfolio+json']
+          }
+        }],
         NSAppleEventsUsageDescription:
           'Import drawings from ChemDraw when you choose a document or selection.',
       },

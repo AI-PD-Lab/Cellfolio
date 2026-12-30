@@ -632,6 +632,11 @@ const GuideBook = (() => {
         'history',
       ],
       [
+        'Work on a project file',
+        'On desktop, open a .cellfolio file or use File → Save project to choose a location. Local drafts update as you edit. Save file writes to disk. Save project as creates a separate file. Reopen the file after restarting to reconnect it.',
+        'project',
+      ],
+      [
         'Save a snapshot',
         'Use Save copy to make a named project accessible through the matching MCP server. The open draft stays local.',
         'saveCopy',

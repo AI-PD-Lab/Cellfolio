@@ -226,6 +226,13 @@ module.exports = async function audit(win) {
     document.querySelector('#ssStyle').click()
     await waitDrawing(()=>document.querySelector('#prScene svg'))
     dialog.close()
+    await waitDrawing(()=>!dialog.open)
+    if(!NativeFiles.enabled||!await NativeFiles.save(true))throw Error('Could not create native document '+$('#toast')?.textContent)
+    change(()=>doc.name='Saved directly')
+    if(!NativeFiles.link()?.dirty||!await NativeFiles.save()||NativeFiles.link()?.dirty)throw Error('Direct save failed')
+    change(()=>doc.name='Draft only')
+    if(!await NativeFiles.open()||doc.name!=='Saved directly'||NativeFiles.link()?.dirty)throw Error('Independent file and draft failed '+$('#toast')?.textContent)
+    counts.projectFile=NativeFiles.link()?.name
     return {counts,layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })().catch(error=>({error:String(error?.message||error),location:String(error?.stack||'').slice(0,600)}))`)
   if(summary?.error)throw Error(summary.error+' '+summary.location)
