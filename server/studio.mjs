@@ -247,7 +247,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       : []),
     make(
       'protein_guide',
-      'View protein drawing styles, color palettes and camera settings. Use edit_figure with op protein for PDB or mmCIF text. Use import_protein to fetch a public accession.',
+      'List included protein codes, drawing styles, palettes and 3D settings. Use edit_figure with op protein for included drawings and PDB or mmCIF text. Use import_protein for a public accession.',
       {},
     ),
     make(
@@ -258,15 +258,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         board,
         object: layerId,
         text: text('PDB or mmCIF file contents, instead of id and object.'),
+        code: text('Inspect a drawing from the included library without network access.'),
         model: index,
       },
     ),
     make(
       'import_protein',
-      'Retrieve a public entry from RCSB PDB by accession for illustration. Sends only the code to files.rcsb.org. Inspect available chains first with inspectOnly. Save an editable view or a fixed projection as a new revision.',
+      'Place a bundled 3D drawing or retrieve a public entry by accession. Auto uses the included version first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect available chains first with inspectOnly. Save an editable view or a fixed projection as a new revision.',
       {
         ...base,
         code: text('Public PDB accession or extended ID'),
+        source: oneOf('auto','library','archive'),
         title: text('Illustration title'),
         include: array(text('Chain label'), 256),
         model: index,
@@ -2656,20 +2658,43 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       return chemicalTool(name, a)
     if (name === 'protein_guide') return editor.ProteinArt.guide()
     if (name === 'inspect_protein') {
+      if (a.code != null) {
+        check(
+          a.text == null && !a.id && !a.object,
+          'Choose a library drawing, a file or a saved illustration.',
+        )
+        return {
+          code: a.code.toUpperCase(),
+          ...editor.ProteinArt.describe(editor.ProteinArt.bundled(a.code, a.model)),
+        }
+      }
       if (a.text != null) {
         check(!a.id && !a.object, 'Choose a coordinate file or a saved illustration.')
         return editor.ProteinArt.preview(a.text, a.model)
       }
       check(a.id && a.object, 'Choose a figure and protein layer or supply text.')
       const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
+      const code = editor.ProteinArt.fromIcon(o)
+      if (code)
+        return {
+          id: o.id,
+          editable: true,
+          pdbCode: code,
+          ...editor.ProteinArt.describe(editor.ProteinArt.bundled(code)),
+        }
       check(o.trace, 'Choose a protein illustration.')
       return { id: o.id, name: o.iconName, pdbCode: o.pdbCode, ...editor.ProteinArt.leaflet(o.trace) }
     }
     if (name === 'import_protein') {
       const P = editor.ProteinArt
       check(P.validCode(a.code), 'Choose a valid PDB code.')
-      const text = await P.download(a.code)
-      if (a.inspectOnly) return { code: a.code.toUpperCase(), ...P.preview(text, a.model) }
+      const bundled = a.source === 'library' || (a.source !== 'archive' && P.inLibrary(a.code))
+      const text = bundled ? undefined : await P.download(a.code)
+      if (a.inspectOnly)
+        return {
+          code: a.code.toUpperCase(),
+          ...(bundled ? P.describe(P.bundled(a.code, a.model)) : P.preview(text, a.model)),
+        }
       const options = {
         ...a.box,
         action: 'insert',
@@ -2682,7 +2707,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         retain: a.retain,
       }
       const { doc, selection, log } = editor.edit(await root(a), [{ op: 'protein', options }])
-      return finish(doc, a, { selection, log })
+      return finish(doc, a, { selection, log, structureSource: bundled ? 'library' : 'archive' })
     }
     if (name === 'inspect_branches') {
       const doc = B.choose((await read(a.id)).doc, a.board)

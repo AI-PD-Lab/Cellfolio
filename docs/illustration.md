@@ -230,7 +230,11 @@ Cellfolio bundles [OpenChemLib JS](https://github.com/cheminfo/openchemlib-js) f
 
 ### Turn a structure into a protein icon
 
-Open **Icons → My icons → Protein structure**. Try the PDB code [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin, or choose a local PDB or mmCIF file. Select a model and chains, rotate and tilt the structure, and adjust the palette and stroke width. **Save icon** adds it to your personal library and optionally places it on the canvas.
+Open **Icons → My icons → Protein structure** and search the [169 included drawings](structure-sources.md) by name or PDB code. Try [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin. You can also double-click a PDB illustration already placed from **Bio icons**. The first model and the corresponding chain drawings are available offline.
+
+- Drop a local PDB or mmCIF file into the structure browser, including gzip-compressed files, to work with your own structures or additional models. Choose **Look up another PDB code** to retrieve an entry from the public archive.
+- Select a model and chains, drag to turn, Shift-drag to roll and scroll to fit the drawing. Adjust the colors and width. **Save icon** adds it to your personal library and optionally places it on the canvas.
+- Keep the 3D view to revise it later. The figure contains simplified Cα paths and annotation marks for the included chains, including hidden ones. Turn this option off to save the current projection only. The limit is 10,000 positions and 256 chains per icon.
 
 <p align="center"><img src="images/protein.png" width="960" alt="Style protein dialog with a preview of the 76 alpha-carbon positions in ubiquitin, palette, angle, tilt and stroke controls"></p>
 
@@ -243,9 +247,7 @@ To copy an existing session, expand **Icons → My icons → Import an open sess
 
 Preview a snapshot, then add it to the figure, save it to **My icons** or choose **Restyle**. Snapshots are PNGs. Import again after changing the source document.
 
-**Manual transfer** is also available under **Import protein**. Select whole residues in the molecular viewer. In Cellfolio, choose **Manual** for PyMOL or **ChimeraX** and copy the generated command. Run it in the viewer's command line. Cellfolio reads the selected coordinates from a temporary local file and opens the styling preview. PyMOL uses the selection named `sele` in state 1. ChimeraX exports the current selection. The viewer's camera and surface rendering do not transfer.
-
-Protein icons are schematic projections of connected Cα positions. The import supports up to 6,500 positions and 256 chains in one icon. Reopen an editable illustration to change its style, chain visibility, colors or orientation. Keep the structure file for exact coordinates and check structural details in the original viewer. Fetching an accession from RCSB needs a network connection.
+**Manual transfer** is also available under **Protein structures → Import an open session**. Select whole residues in the molecular viewer. In Cellfolio, choose **Manual** for PyMOL or **ChimeraX** and copy the generated command. Run it in the viewer's command line. Cellfolio reads the selected coordinates from a temporary local file and opens the styling preview. PyMOL uses the selection named `sele` in state 1. ChimeraX exports the current selection. The viewer's camera and surface rendering do not transfer.
 
 ## Editing
 

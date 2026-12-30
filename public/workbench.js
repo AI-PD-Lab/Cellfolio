@@ -477,7 +477,7 @@ stage.oncontextmenu = (e) => {
           ['releaseIllustration','ungroup','Convert illustration to curves']
         ]:[]),
         ...(sel.length===1 && one().chemical ? [['editChemical','flask-conical','Edit chemical structure…']] : []),
-        ...(sel.length===1 && one().trace?.drawing ? [['editProtein','rotate-3d','Edit 3D protein view…'],['fixProtein','pin','Keep this projection only']] : []),
+        ...(sel.length===1 && (one().trace?.drawing||ProteinArt.fromIcon(one())) ? [['editProtein','rotate-3d','Edit 3D protein view…'],...(one().trace?.drawing?[['fixProtein','pin','Keep this projection only']]:[])] : []),
         ...(partTargets().length ? [['parts', 'layers', 'Edit icon parts…']] : []),
         ...(sel.length === 1 && isLine(one()) && !one().brush
           ? one().route?.branch ? [['route','git-fork','Edit branching arrow…'],['releaseBranches','ungroup','Separate branches']] : [['route', 'route', 'Line & connector…'],['branches','git-fork','Add branches…']]

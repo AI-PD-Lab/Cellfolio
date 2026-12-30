@@ -295,12 +295,21 @@ acts.proteinIcon = () => {
   const desktop = location.protocol === 'cellfolio:'
   const ticket = ++transferNumber
   modal(
-    'Import protein',
-    '<div class="importBox"><label>RCSB PDB code</label><div class="row"><input maxlength="12" placeholder="1UBQ" id="pdbEntry"><button class="primary" type="submit">Load</button></div><p class="sub">Only the entry code is sent to RCSB. Local PDB and mmCIF files stay on this device.</p><input id="pdbFile" accept=".pdb,.ent,.cif,.mmcif" type="file" hidden><button type="button" id="browsePdb" class="border">' +
+    'Protein structures',
+    '<div class="importBox prImport">' +
+      '<div class="prImportFile"><div><strong>Open your structure</strong><p>Drop a PDB or mmCIF file here. It stays on this device.</p></div>' +
+      '<input id="pdbFile" accept=".pdb,.ent,.cif,.mmcif,.cif.gz,.pdb.gz,.mmcif.gz" type="file" hidden><button type="button" id="browsePdb" class="border">' +
       ico('folder-open') +
-      ' Choose PDB or mmCIF file</button>' +
+      ' Open file</button></div>' +
+      '<div class="prLibraryTitle"><strong>Included drawings</strong><span id="prCount" role="status"></span></div>' +
+      '<div class="prSearch">' +
+      ico('search') +
+      '<input type="search" maxlength="96" autocomplete="off" placeholder="Search by name or PDB code" aria-label="Search by name or PDB code" id="prFind"></div>' +
+      '<div id="prLibrary" role="group" aria-label="Included protein structures"></div>' +
+      '<details id="prArchive"><summary>Look up another PDB code</summary><div class="row"><input aria-label="RCSB PDB code" maxlength="12" placeholder="1UBQ" id="pdbEntry"><button class="primary" type="submit">Load</button></div>' +
+      '<label class="prToggle"><input type="checkbox" id="prDownload">Get the latest archive file even if the drawing is included</label><p class="sub">Archive lookup sends only the code to RCSB. The included drawings use the first model and work offline.</p></details>' +
       (desktop
-        ? '<h3>From a running session</h3><div class="row"><button type="button" class="border" data-a="livePy">PyMOL live</button><button type="button" class="border" id="fromPy">Manual</button><button type="button" class="border" id="fromCx">ChimeraX</button></div><div id="handoff"></div>'
+        ? '<details><summary>Import an open session</summary><div class="row"><button type="button" class="border" data-a="livePy">PyMOL live</button><button type="button" class="border" id="fromPy">Manual</button><button type="button" class="border" id="fromCx">ChimeraX</button></div><div id="handoff"></div></details>'
         : '') +
       '<p class="iconError" role="status"></p></div>',
   )
@@ -315,6 +324,81 @@ acts.proteinIcon = () => {
       error.textContent = e.message
     }
   }
+  const included = ProteinArt.index().map((code) => ({
+    code,
+    name: byId['p' + code]?.name || 'PDB ' + code,
+  }))
+  const library = $('#prLibrary'),
+    filter = $('#prFind')
+  let shown = []
+  const lazy = new IntersectionObserver(
+    (events) => {
+      for (const entry of events) {
+        if (!entry.isIntersecting) continue
+        const img = entry.target
+        lazy.unobserve(img)
+        loadIcon(img.dataset.source)
+          .then((src) => (img.src = src))
+          .catch(() => (img.hidden = true))
+      }
+    },
+    { root: library, rootMargin: '90px' },
+  )
+  dialog.addEventListener('close', () => lazy.disconnect(), { once: true })
+  function refresh() {
+    error.textContent = ''
+    lazy.disconnect()
+    const terms = filter.value
+      .trim()
+      .toUpperCase()
+      .replace(/^PDB_0000/, '')
+      .split(/\s+/)
+    shown = included.filter(({ code, name }) =>
+      terms.every((t) => (code + ' ' + name.toUpperCase()).includes(t)),
+    )
+    $('#prCount').textContent =
+      (shown.length === included.length ? shown.length : shown.length + ' of ' + included.length) +
+      ' · offline'
+    library.innerHTML = shown.length
+      ? shown
+          .map(
+            ({ code, name }) =>
+              '<button type="button" data-pr-code="' +
+              code +
+              '" title="' +
+              esc(name + ' · ' + code) +
+              '"><img alt="" data-source="p' +
+              code +
+              '"><strong>' +
+              esc(name) +
+              '</strong><span>' +
+              code +
+              '</span></button>',
+          )
+          .join('')
+      : '<div class="prEmpty"><strong>No matching drawing</strong><p>Open a file or look up a PDB code in the archive.</p><button class="border" type="button" data-pr-open>Look up a code</button></div>'
+    library.scrollTop = 0
+    for (const img of library.querySelectorAll('img')) lazy.observe(img)
+  }
+  filter.oninput = refresh
+  filter.onkeydown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      if (shown.length) accept(null, shown[0].name, shown[0].code)
+      else library.querySelector('[data-pr-open]')?.click()
+    }
+  }
+  library.onclick = (e) => {
+    const code = e.target.closest('button')?.dataset.prCode
+    if (code) return accept(null, byId['p' + code]?.name || code, code)
+    if (e.target.closest('[data-pr-open]')) {
+      $('#prArchive').open = true
+      if (ProteinArt.validCode(filter.value.trim()))
+        $('#pdbEntry').value = filter.value.trim().toUpperCase()
+      $('#pdbEntry').focus()
+    }
+  }
+  refresh()
   form.onsubmit = async (e) => {
     e.preventDefault()
     const code = $('#pdbEntry').value.trim().toUpperCase()
@@ -322,27 +406,40 @@ acts.proteinIcon = () => {
       error.textContent = 'Enter a PDB code such as 1UBQ or an extended ID.'
       return
     }
+    if (!$('#prDownload').checked && ProteinArt.inLibrary(code))
+      return accept(null, byId['p' + code.replace(/^PDB_0000/, '')]?.name || 'PDB ' + code, code)
     error.textContent = 'Retrieving structure…'
     try {
       const result = desktop
-        ? await (await fetch('/api/structure?format=cif&pdb=' + code, { signal: AbortSignal.timeout(24000) })).json()
+        ? await (
+            await fetch('/api/structure?format=cif&pdb=' + code, { signal: AbortSignal.timeout(24000) })
+          ).json()
         : { data: await ProteinArt.download(code) }
       if (result.error) throw Error(result.error)
       accept(result.data, 'PDB ' + code, code)
     } catch (e) {
-      error.textContent = e.message + ' You can also open a local PDB or mmCIF file.'
+      if (active()) error.textContent = e.message + ' You can also open a local PDB or mmCIF file.'
+    }
+  }
+  async function importFile(f) {
+    if (!f) return
+    try {
+      const data = await ProteinUI.readFile(f)
+      accept(data, f.name.replace(/(?:\.gz)?$/i, '').replace(/\.[^.]+$/, ''))
+    } catch (e) {
+      if (active()) error.textContent = e.message
     }
   }
   $('#browsePdb').onclick = () => $('#pdbFile').click()
-  $('#pdbFile').onchange = async (e) => {
-    const f = e.target.files[0]
-    if (!f) return
-    if (f.size > 24 * 1024 * 1024) {
-      error.textContent = 'Choose a file under 24 MB.'
-      return
-    }
-    accept(await f.text(), f.name.replace(/\.[^.]+$/, ''))
-  }
+  $('#pdbFile').onchange = (e) => importFile(e.target.files[0])
+  for (const name of ['dragenter', 'dragover', 'dragleave', 'drop'])
+    form.addEventListener(name, (e) => {
+      e.stopPropagation()
+      e.preventDefault()
+      const zone = form.querySelector('.prImportFile')
+      zone.classList.toggle('prOver', name === 'dragover' || name === 'dragenter')
+      if (name === 'drop') importFile(e.dataTransfer?.files[0])
+    })
   if (!desktop) return
   let key, interval
   function cancel() {

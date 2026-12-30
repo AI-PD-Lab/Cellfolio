@@ -45,6 +45,7 @@ export const extensions = [
   'public/appearance.js',
   'public/routes.js',
   'public/branches.js',
+  'public/structure-drawings.js',
   'public/protein-art.js',
   'public/chemistry.js',
   'public/chem-files.js',

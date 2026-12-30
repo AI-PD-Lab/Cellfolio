@@ -68,10 +68,10 @@ const ProteinUI = (() => {
     return c.toDataURL()
   }
   function open({ data, name, pdbCode, layer }) {
-    if (layer && (!layer.trace?.drawing || layer.locked))
+    if (layer && ((!layer.trace?.drawing && !P.fromIcon(layer)) || layer.locked))
       throw Error('Choose an unlocked protein with an editable 3D view.')
-    const load = (model) => P.parse(data, model)
-    let parsed = layer ? null : load()
+    const load = (model) => (data == null ? P.bundled(pdbCode, model) : P.parse(data, model))
+    let parsed = layer?.trace?.drawing ? null : load()
     const original = layer?.trace
     function starting() {
       if (original) return clone(original.drawing)
@@ -87,7 +87,7 @@ const ProteinUI = (() => {
     }
     let drawing = starting(),
       view = P.style(original?.view || {}, drawing)
-    if (!layer && drawing.chains.length === 1) view.mode = 'length'
+    if (!original && drawing.chains.length === 1) view.mode = 'length'
     const originalView = clone(view)
     if (dialog.open) dialog.close()
     const q = (k) => $('#pr-' + k)
@@ -133,7 +133,8 @@ const ProteinUI = (() => {
       q('note').textContent = q('retain').checked
         ? 'The editable icon includes a simplified 3D drawing of included chains, even if hidden. The original file is discarded.'
         : 'Only the current 2D projection will be saved. You can still recolor individual paths.'
-      if (layer?.parts||layer?.partSets) q('note').textContent += ' Changing the view resets individual path edits.'
+      if (layer?.parts || layer?.partSets)
+        q('note').textContent += ' Changing the view resets individual path edits.'
       submit.disabled = busy || !current || (!layer && !q('save').checked && !q('insert').checked)
       if (!layer) submit.textContent = q('save').checked ? 'Save icon' : 'Add to figure'
     }
@@ -258,7 +259,7 @@ const ProteinUI = (() => {
             kset.size +
             ' of ' +
             parsed.chains.length +
-            ' chains. Choose up to 6,500 positions. Excluded chains are removed when saving.</p>'
+            ' chains. Choose up to 10,000 positions. Excluded chains are removed when saving.</p>'
         html +=
           '<div class="prActions">' +
           button('all', 'Show included') +
@@ -493,6 +494,9 @@ const ProteinUI = (() => {
             ? { ...layer, ...attrs }
             : item('image', x, y, w, h, { ...attrs, id: itemId })
           if (layer) {
+            placed.kind = 'image'
+            delete placed.key
+            delete placed.illustration
             delete placed.parts
             delete placed.partSets
             delete placed.inkMap
@@ -539,25 +543,50 @@ const ProteinUI = (() => {
     if (parsed && parsed.chains.length !== drawing.chains.length)
       q('error').textContent = 'Only some chains fit. Review the Chains tab before placing.'
   }
+  async function readFile(file) {
+    const limit = P.limit
+    if (file.size > limit) throw Error('Choose a file up to 24 MB.')
+    if (!/\.gz$/i.test(file.name)) return file.text()
+    const reader = file.stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+    const decoder = new TextDecoder()
+    let text = '',
+      size = 0
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        size += value.byteLength
+        if (size > limit) throw Error('Choose a file up to 24 MB after decompression.')
+        text += decoder.decode(value, { stream: true })
+      }
+      return text + decoder.decode()
+    } finally {
+      await reader.cancel().catch(() => {})
+    }
+  }
   async function file(file) {
     try {
-      if (file.size > P.limit) throw Error('Choose a file up to 24 MB.')
-      open({ data: await file.text(), name: file.name.replace(/\.[^.]+$/, '') })
+      open({ data: await readFile(file), name: file.name.replace(/(?:\.[^.]+)?\.gz$|\.[^.]+$/i, '') })
     } catch (e) {
       toast(e.message)
     }
   }
-  return { open, file }
+  return { open, file, readFile }
 })()
 function proteinPreview(data, name, pdbCode) {
   ProteinUI.open({ data, name, pdbCode })
 }
 acts.editProtein = () => {
   const layer = one()
-  if (sel.length !== 1 || !layer?.trace?.drawing)
+  const entry = ProteinArt.fromIcon(layer)
+  if (sel.length !== 1 || (!layer?.trace?.drawing && !entry))
     return toast('Select a protein icon with an editable 3D view.')
   try {
-    ProteinUI.open({ layer, name: layer.iconName, pdbCode: layer.pdbCode })
+    ProteinUI.open({
+      layer,
+      name: layer.iconName || byId[layer.key]?.name,
+      pdbCode: layer.pdbCode || entry,
+    })
   } catch (e) {
     toast(e.message)
   }

@@ -96,6 +96,12 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
 - Pass approved commands to `edit_figure` with the same project and board IDs. Set `dryRun` to true to check the edit before making a revision.
 
+## Use an included protein
+
+`protein_guide` lists the bundled codes. Use `inspect_protein` with `{"code":"1UBQ"}` to see the drawing’s model, position count, chains and annotations. To preview the artwork, use `import_protein` with `{"code":"1UBQ","source":"library","preview":true,"dryRun":true}`. The library option never contacts a server. The default `auto` tries included drawings first and looks up other codes in the public archive. Use `archive` only for an explicit network lookup.
+
+For a PDB icon already on the page, use the `protein` editor command with `action` set to `update`. The updated layer retains its ID and placement. If individual path edits would be replaced, review the result with `dryRun` and set `resetParts` only when you intend to reset them.
+
 ## Verify the connection
 
 Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 62 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.

@@ -577,7 +577,7 @@ function createEngine(library) {
             number(width, 0.1, 15) &&
               Array.isArray(segments) &&
               segments.length > 0 &&
-              segments.length <= 6500 &&
+              segments.length <= ProteinArt.maxSites &&
               segments.every(
                 (s) =>
                   Array.isArray(s) &&

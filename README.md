@@ -146,7 +146,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Exchange data | CSV, TSV, Excel and Prism `.pzfx` tables. Inspect the imported values and exclusions. |
 | Exchange artwork | [Open and save Affinity drawings](docs/illustration.md#affinity-projects) directly. Write .af pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
 | Draw molecules | [Sketch atoms and bonds](docs/illustration.md#draw-a-chemical-structure) or open SMILES, MOL, SDF, CDX and CDXML files. Keep chemical layers editable and reuse them as icons. |
-| Illustrate proteins | Style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon) as a protein icon. |
+| Illustrate proteins | Rotate any of [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). |
 
 File formats preserve different information. Keep the original projects and review imported effects and labels. Read the [compatibility notes](docs/guide.md#file-exchange-and-limits) before exchanging unpublished work.
 
@@ -167,7 +167,7 @@ The 6,546 included icons come from five collections. Cellfolio contains no BioRe
 | [Reactome](https://reactome.org/icon-lib) | 2,569 | [Individual drawings](https://github.com/reactome/reactome_illustrations/tree/main/icons) by the credited artists, CSHL, OICR and EBI. [CC BY 4.0](https://reactome.org/license). |
 | [Bioicons](https://bioicons.com/) | 2,520 | [Source SVGs](https://github.com/duerrsimon/bioicons/tree/main/static/icons) under the license of each contribution, including CC0, CC BY 3.0 and CC BY 4.0. |
 | [Health Icons](https://healthicons.org/) | 727 | Recolored [CC0](https://creativecommons.org/publicdomain/zero/1.0/) illustrations. |
-| [Protein Data Bank](https://www.rcsb.org/) | 169 | Vector projections of selected structures from [these PDB entries](desktop/accessions.txt). |
+| [Protein Data Bank](https://www.rcsb.org/) | 169 | Editable 3D illustrations of [these PDB entries](desktop/accessions.txt). [Source records and credits](docs/structure-sources.md). |
 | Cellfolio | 561 | Original [drawings](public/art.js), [ML components](public/ml-art.js) and [adjustable schematics](public/bio-design.js). |
 
 **File → Artwork credits** lists the sources used in the figure. Keep the credits with exported artwork, identify modifications, check each license and cite source structures. SVG descriptions can include source names. See [component notices](docs/credits.md) for software, fonts, Lumen and the optional science build.

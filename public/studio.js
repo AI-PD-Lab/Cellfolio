@@ -288,7 +288,7 @@ function paint() {
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
       (sel.length===1&&o.chemical?btn('editChemical','flask-conical','Structure','Edit chemical structure','toolCaption'):'')+
-      (sel.length===1&&o.trace?.drawing?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
+      (sel.length===1&&(o.trace?.drawing||ProteinArt.fromIcon(o))?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
       (o.textPin||(sel.length===2&&current().some(PinUI.frames)&&current().some(PinUI.art))?btn('textPin','pin','Pin','Pin artwork to text','toolCaption'):'')+
       (o.wrapRule||current().some(v=>v.kind==='text')?btn('textWrap','wrap-text','Wrap','Flow text around artwork','toolCaption'):'')+
@@ -930,7 +930,7 @@ stage.onpointerdown = (e) => {
         else if (one().kind === 'chart') acts.editChart()
         else if (one().sequence) acts.sequences()
         else if (one().chemical) acts.editChemical()
-        else if (one().trace?.drawing) acts.editProtein()
+        else if (one().trace?.drawing||ProteinArt.fromIcon(one())) acts.editProtein()
         else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()
         else if (one().inset) acts.inset()
@@ -1159,7 +1159,7 @@ stage.ondrop = (e) => {
   let k = e.dataTransfer.getData('text/cellfolio')
   if (byId[k]) addIcon(k, ...pos(e))
   else if (e.dataTransfer.files.length===1 && ChemicalFiles.fileType(e.dataTransfer.files[0].name)) ChemicalUI.file(e.dataTransfer.files[0])
-  else if (e.dataTransfer.files.length===1 && /\.(pdb|ent|mmcif|cif)$/i.test(e.dataTransfer.files[0].name)) ProteinUI.file(e.dataTransfer.files[0])
+  else if (e.dataTransfer.files.length===1 && /\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(e.dataTransfer.files[0].name)) ProteinUI.file(e.dataTransfer.files[0])
   else if (WorkbookUI.dataFile(e.dataTransfer.files[0])) openDataLab({file:e.dataTransfer.files[0],view:'data'})
   else if (e.dataTransfer.files.length === 1 && /\.svg$/i.test(e.dataTransfer.files[0].name)) importSVGFile(e.dataTransfer.files[0])
   else if (e.dataTransfer.files.length) upload(e.dataTransfer.files)
@@ -1284,7 +1284,7 @@ $('#open').onchange = async (e) => {
     const file = e.target.files[0]
     if (!file) return
     if (ChemicalFiles.fileType(file.name)) return ChemicalUI.file(file)
-    if (/\.(pdb|ent|mmcif|cif)$/i.test(file.name)) return ProteinUI.file(file)
+    if (/\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(file.name)) return ProteinUI.file(file)
     if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})
     if (/\.pdf$/i.test(file.name)) return await importPdfFile(file)
     if (/\.pptx$/i.test(file.name)) return await importSlideFile(file)

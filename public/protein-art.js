@@ -3,7 +3,7 @@
 // A saved drawing contains short integer polylines in illustration space.
 const ProteinArt = (() => {
   const limit = 24 * 1024 * 1024
-  const maxSites = 6500
+  const maxSites = 10000
   const maxChains = 256
   const styles = {
     trace: 'Line',
@@ -83,10 +83,86 @@ const ProteinArt = (() => {
       start = i + 1
     }
   }
+  // Match author residue numbers and insertion codes only while reading the
+  // file. The drawing keeps one schematic type per point, never source labels.
+  function boundary(key, number, ins = '') {
+    if (!/^[+-]?\d{1,9}$/.test(norm(number))) return null
+    return { key: norm(key) || '_', id: Number(number), ins: norm(ins).slice(0, 8) }
+  }
+  function pdbAnnotation(row) {
+    const helix = row.startsWith('HELIX ')
+    const start = boundary(
+      row[helix ? 19 : 21],
+      row.slice(helix ? 21 : 22, helix ? 25 : 26),
+      row[helix ? 25 : 26],
+    )
+    const end = boundary(row[helix ? 31 : 32], row.slice(33, 37), row[37])
+    return { annotation: { kind: helix ? 'H' : 'E', field: 'author', start, end } }
+  }
+  function cifAnnotation(prefix, read) {
+    const type = read('conf_type_id')
+    const kind =
+      prefix === '_struct_sheet_range.' ? 'E' : /^HELX/i.test(type) ? 'H' : /^STRN/i.test(type) ? 'E' : null
+    if (!kind) return null
+    for (const field of ['auth', 'label']) {
+      const get = (where) =>
+        boundary(
+          read(where + '_' + field + '_asym_id'),
+          read(where + '_' + field + '_seq_id'),
+          field === 'auth' ? read('pdbx_' + where + '_pdb_ins_code') : '',
+        )
+      const start = get('beg'),
+        end = get('end')
+      if (start && end && start.key === end.key)
+        return { annotation: { kind, field: field === 'auth' ? 'author' : 'label', start, end } }
+    }
+    return null
+  }
+  const comparePosition = (a, b) => a.id - b.id || Number(a.ins > b.ins) - Number(a.ins < b.ins)
+  function assignSecondary(chains, annotations) {
+    if (!annotations.length) return
+    const columns = { author: new Map(), label: new Map() }
+    for (const chain of chains) {
+      chain.secondary = new Array(chain.points.length).fill('.')
+      for (const [index, site] of chain.sites.entries()) {
+        for (const [key, map] of Object.entries(columns)) {
+          const position = site[key]
+          if (!position) continue
+          if (!map.has(position.key)) map.set(position.key, [])
+          map.get(position.key).push({ index, chain, position })
+        }
+      }
+    }
+    for (const map of Object.values(columns))
+      for (const rows of map.values()) rows.sort((a, b) => comparePosition(a.position, b.position))
+    let work = 0
+    for (const { start, end, field, kind } of annotations) {
+      if (!start || !end || start.key !== end.key || comparePosition(start, end) > 0) continue
+      const rows = columns[field].get(start.key)
+      if (!rows) continue
+      let i = 0,
+        hi = rows.length
+      while (i < hi) {
+        const m = (i + hi) >>> 1
+        if (comparePosition(rows[m].position, start) < 0) i = m + 1
+        else hi = m
+      }
+      while (i < rows.length && comparePosition(rows[i].position, end) <= 0) {
+        check(++work <= 800000, 'Too many overlapping structure annotations.')
+        const { chain, index } = rows[i++]
+        chain.secondary[index] = kind
+      }
+    }
+    for (const chain of chains) chain.secondary = chain.secondary.join('')
+  }
   function* records(source) {
     let model = 1,
       run = 0
     for (const s of lines(source)) {
+      if (s.startsWith('HELIX ') || s.startsWith('SHEET ')) {
+        yield pdbAnnotation(s)
+        continue
+      }
       if (s.startsWith('MODEL ')) {
         model = Number(s.slice(6).trim()) || model
         run++
@@ -103,6 +179,7 @@ const ProteinArt = (() => {
         run,
         key: s[21].trim() || '_',
         id: s.slice(22, 27),
+        author: boundary(s[21], s.slice(22, 26), s[26]),
         alt: s[16].trim(),
         point: [30, 38, 46].map((i) => number(s.slice(i, i + 8))),
       }
@@ -145,7 +222,41 @@ const ProteinArt = (() => {
     const next = () => {
       t = list.next().value
     }
+    const stop = () => !t || (!t.quoted && /^(?:_|loop_$|stop_$|data_|save_|global_)/i.test(t.value))
+    const category = (s) => s.toLowerCase().match(/^_(?:struct_conf|struct_sheet_range|atom_site)\./)?.[0]
+    function decode(prefix, read) {
+      if (prefix !== '_atom_site.') return cifAnnotation(prefix, read)
+      if (read('group_pdb').toUpperCase() !== 'ATOM' || read('label_atom_id', 'auth_atom_id') !== 'CA')
+        return null
+      const chain = read('auth_asym_id', 'label_asym_id') || '_'
+      const ins = read('pdbx_pdb_ins_code')
+      return {
+        run: runs,
+        model: Number(read('pdbx_pdb_model_num') || 1),
+        key: chain,
+        id: read('auth_seq_id', 'label_seq_id') + ':' + ins,
+        author: boundary(chain, read('auth_seq_id'), ins),
+        label: boundary(read('label_asym_id'), read('label_seq_id')),
+        alt: read('label_alt_id', 'auth_alt_id'),
+        point: ['cartn_x', 'cartn_y', 'cartn_z'].map((k) => number(read(k))),
+      }
+    }
     while (t) {
+      const prefix = !t.quoted && category(t.value)
+      if (prefix) {
+        if (prefix === '_atom_site.') runs++
+        const fields = Object.create(null)
+        while (t && !t.quoted && category(t.value) === prefix) {
+          const k = t.value.toLowerCase().slice(prefix.length)
+          next()
+          if (stop()) break
+          fields[k] = t.value
+          next()
+        }
+        const data = decode(prefix, (...keys) => keys.map((k) => norm(fields[k])).find(Boolean) || '')
+        if (data) yield data
+        continue
+      }
       if (t.quoted || t.value.toLowerCase() !== 'loop_') {
         next()
         continue
@@ -157,41 +268,30 @@ const ProteinArt = (() => {
         names.push(t.value.toLowerCase())
         next()
       }
-      if (!names.some((v) => v.startsWith('_atom_site.'))) continue
-      const index = Object.fromEntries(names.map((v, i) => [v, i]))
-      const required = ['cartn_x', 'cartn_y', 'cartn_z']
-      if (!required.every((k) => Object.hasOwn(index, '_atom_site.' + k))) continue
-      const row = [],
-        value = (...fields) => {
-          for (const k of fields) {
-            const v = norm(row[index['_atom_site.' + k]])
-            if (v) return v
-          }
-          return ''
+      const root = names.map(category).find(Boolean)
+      if (!root) {
+        while (!stop()) next()
+        continue
+      }
+      const fields = Object.fromEntries(names.map((s, i) => [s, i]))
+      const row = []
+      const read = (...keys) => {
+        for (const k of keys) {
+          const value = norm(row[fields[root + k]])
+          if (value) return value
         }
-      runs++
-      while (t) {
-        if (!t.quoted && /^(?:_|loop_$|stop_$|data_|save_|global_)/i.test(t.value)) break
+        return ''
+      }
+      if (root === '_atom_site.') runs++
+      while (!stop()) {
         row.push(t.value)
         next()
         if (row.length < names.length) continue
-        if (
-          value('group_pdb').toUpperCase() === 'ATOM' &&
-          value('label_atom_id', 'auth_atom_id') === 'CA'
-        ) {
-          const chain = value('auth_asym_id', 'label_asym_id') || '_'
-          yield {
-            run: runs,
-            model: Number(value('pdbx_pdb_model_num') || 1),
-            key: chain,
-            id: value('auth_seq_id', 'label_seq_id') + ':' + value('pdbx_pdb_ins_code'),
-            alt: value('label_alt_id', 'auth_alt_id'),
-            point: required.map((k) => number(value(k))),
-          }
-        }
+        const data = decode(root, read)
+        if (data) yield data
         row.length = 0
       }
-      check(!row.length, 'An atom record in this CIF file is incomplete.')
+      check(!row.length, 'A record in this CIF file is incomplete.')
     }
   }
   function parse(source, model) {
@@ -207,7 +307,13 @@ const ProteinArt = (() => {
       seen = new Set()
     const available = mmcif ? cif(source) : records(source)
     let total = 0
+    const annotations = []
     for (const row of available) {
+      if (row.annotation) {
+        check(annotations.length < 24000, 'Too many secondary structure annotations.')
+        annotations.push(row.annotation)
+        continue
+      }
       if (
         !Number.isInteger(row.model) ||
         row.model < 1 ||
@@ -223,12 +329,13 @@ const ProteinArt = (() => {
       const id = JSON.stringify([row.run, row.key, row.id])
       if (seen.has(id)) continue
       seen.add(id)
-      const c = byKey.get(label) || { key: label, points: [], breaks: [] }
+      const c = byKey.get(label) || { key: label, points: [], breaks: [], sites: [] }
       const prev = c.points.at(-1),
         q = row.point
       if (prev && (c.run !== row.run || Math.hypot(...q.map((v, j) => v - prev[j])) > 5))
         c.breaks.push(c.points.length)
       c.points.push(q)
+      c.sites.push({ author: row.author, label: row.label })
       c.run = row.run
       byKey.set(label, c)
       check(
@@ -242,14 +349,65 @@ const ProteinArt = (() => {
         ? 'No trace in this model. Choose another model.'
         : 'No continuous Cα drawing found. Choose a PDB or mmCIF file with connected positions.',
     )
+    assignSecondary([...byKey.values()], annotations)
     return {
       model,
       models: [...models],
       format: mmcif ? 'mmCIF' : 'PDB',
-      chains: [...byKey.values()].map(({ key, points, breaks }) => ({ key, points, breaks })),
+      chains: [...byKey.values()].map(({ key, points, breaks, secondary }) => ({
+        key,
+        points,
+        breaks,
+        ...(secondary && /[HE]/.test(secondary) ? { secondary } : {}),
+      })),
       count: total,
     }
   }
+  function compactCode(code) {
+    return typeof code === 'string' ? code.toUpperCase().replace(/^PDB_0000(?=[0-9][A-Z0-9]{3}$)/, '') : ''
+  }
+  function inLibrary(code) {
+    return typeof StructureDrawings !== 'undefined' && Object.hasOwn(StructureDrawings, compactCode(code))
+  }
+  function fromIcon(layer) {
+    if (
+      layer?.kind === 'icon' &&
+      typeof layer.key === 'string' &&
+      layer.key.startsWith('p') &&
+      inLibrary(layer.key.slice(1))
+    )
+      return layer.key.slice(1)
+    return null
+  }
+  function bundled(code, model) {
+    check(
+      inLibrary(code),
+      'That code is not in the included library. Choose a local structure file or use the PDB lookup.',
+    )
+    const [first, rows] = StructureDrawings[compactCode(code)]
+    check(
+      model == null || model === first,
+      'The included drawing contains one model. Open a local file for additional models.',
+    )
+    let count = 0
+    const chains = rows.map(([key, breaks, secondary, data]) => {
+      const packed = atob(data),
+        points = []
+      const read = (i) => ((packed.charCodeAt(i) | (packed.charCodeAt(i + 1) << 8)) << 16) >> 16
+      for (let j = 0; j < packed.length; j += 6) points.push([read(j), read(j + 2), read(j + 4)])
+      count += points.length
+      return { key, breaks: breaks.slice(), points, ...(secondary ? { secondary } : {}) }
+    })
+    return { format: 'Cellfolio library', model: first, models: [first], count, chains }
+  }
+  const spanInfo = (c) =>
+    c.secondary
+      ? {
+          helix: (c.secondary.match(/H/g) || []).length,
+          sheet: (c.secondary.match(/E/g) || []).length,
+        }
+      : {}
+  const index = () => (typeof StructureDrawings !== 'undefined' ? Object.keys(StructureDrawings) : [])
   function sketch(parsed, selection) {
     let ids = null
     if (selection != null) {
@@ -267,7 +425,7 @@ const ProteinArt = (() => {
     const n = chains.reduce((n, c) => n + c.points.length, 0)
     check(
       n > 1 && n <= maxSites && chains.length <= maxChains,
-      'Choose up to 6,500 positions and 256 chains for one icon.',
+      'Choose up to 10,000 positions and 256 chains for one icon.',
     )
     const points = chains.flatMap((v) => v.points)
     const box = [0, 1, 2].map((j) => {
@@ -282,6 +440,7 @@ const ProteinArt = (() => {
       chains: chains.map((v) => ({
         key: v.key,
         breaks: v.breaks.slice(),
+        ...(v.secondary ? { secondary: v.secondary } : {}),
         xyz: v.points.flatMap((q) => q.map((t, j) => Math.round((t - box[j][0]) * scale))),
       })),
     }
@@ -298,7 +457,17 @@ const ProteinArt = (() => {
       total += n
       check(total <= maxSites && Array.isArray(c.breaks) && c.breaks.length < n)
       const breaks = c.breaks.map((b, i) => integer(b, i ? c.breaks[i - 1] + 1 : 1, n - 1))
-      return { key: c.key, breaks, xyz: c.xyz.map((v) => integer(v, -1023, 1023)) }
+      if (c.secondary != null)
+        check(
+          typeof c.secondary === 'string' && c.secondary.length === n && /^[HE.]+$/.test(c.secondary),
+          'Check the secondary structure marks.',
+        )
+      return {
+        key: c.key,
+        breaks,
+        xyz: c.xyz.map((v) => integer(v, -1023, 1023)),
+        ...(c.secondary ? { secondary: c.secondary } : {}),
+      }
     })
     check(total >= 2)
     return { model: integer(d.model, 1, 100000), chains }
@@ -550,18 +719,26 @@ const ProteinArt = (() => {
       key: c.key,
       positions: c.xyz.length / 3,
       paths: c.breaks.length + 1,
+      ...spanInfo(c),
     }))
     return { editable: true, segments: t.segments.length, model: t.drawing.model, chains, values: t.view }
   }
   function preview(text, model) {
-    const d = parse(text, model)
+    return describe(parse(text, model))
+  }
+  function describe(d) {
     return {
       format: d.format,
       model: d.model,
       models: d.models.slice(0, 100),
       modelCount: d.models.length,
       positions: d.count,
-      chains: d.chains.map((c) => ({ key: c.key, positions: c.points.length, paths: c.breaks.length + 1 })),
+      chains: d.chains.map((c) => ({
+        key: c.key,
+        positions: c.points.length,
+        paths: c.breaks.length + 1,
+        ...spanInfo(c),
+      })),
     }
   }
   function fixed(trace) {
@@ -577,8 +754,9 @@ const ProteinArt = (() => {
       ranges,
       maxSites,
       maxChains,
+      library: index(),
       usage:
-        'Use edit_figure with op protein. Supply text (PDB or mmCIF) or an RCSB code, and optionally model and a list of chain keys in include. It draws schematic Cα paths only. Set retain false for fixed projected paths. The editable version keeps a normalized 3D illustration of the selected chains, including hidden ones. No source file, residue labels or session is retained.',
+        'Use edit_figure with op protein. Supply text (PDB or mmCIF) or pdbCode for an included drawing. Optionally select model and a list of chain keys in include. Use import_protein for online requests. It draws schematic Cα paths only. Set retain false for fixed projected paths. The editable version keeps a normalized 3D illustration of the selected chains, including hidden ones. No source file, residue labels or session is retained.',
       editing:
         'Select one editable illustration. Use action update with values, or action fix to discard the 3D drawing. values.chains replaces chain overrides with a list of {key,color?,size?,hidden?}. Position, rotation, scaling and cropping of the layer remain independent. Reprojection resets per-path paint overrides only when resetParts is true. Use inspect_protein for the chain list and view settings.',
       examples: [
@@ -629,6 +807,11 @@ const ProteinArt = (() => {
   }
   return {
     parse,
+    inLibrary,
+    fromIcon,
+    bundled,
+    index,
+    describe,
     sketch,
     project,
     style,

@@ -237,7 +237,7 @@ function createAuthoring(engine, library) {
     ],
     protein: [
       'action id layerName x y w h name text pdbCode model include values retain resetParts',
-      'Make a protein illustration from PDB or mmCIF text. For an RCSB code use import_protein. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
+      'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. For other accessions use import_protein. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
     ],
     branch: [
       'action id layerName start end root targets count route arms color weight values index',
@@ -1447,7 +1447,10 @@ function createAuthoring(engine, library) {
         const action = a.action || 'insert'
         if (a.retain != null) check(typeof a.retain === 'boolean', 'Choose whether to retain a 3D drawing.')
         if (action === 'insert') {
-          const info = ProteinArt.parse(a.text, a.model)
+          const info =
+            a.text == null && a.pdbCode
+              ? ProteinArt.bundled(a.pdbCode, a.model)
+              : ProteinArt.parse(a.text, a.model)
           const art = ProteinArt.sketch(info, a.include)
           const trace = ProteinArt.project(art, a.values, a.retain !== false)
           if (a.pdbCode != null) check(ProteinArt.validCode(a.pdbCode), 'Check the PDB accession.')
@@ -1462,6 +1465,22 @@ function createAuthoring(engine, library) {
           ])
         }
         const items = resolve(ids ?? selected)
+        const code = items.length === 1 && ProteinArt.fromIcon(items[0])
+        if (code && action === 'update') {
+          const icon = items[0]
+          check(!icon.locked, 'Unlock this protein icon first.')
+          check(
+            (!icon.parts && !icon.partSets) || a.resetParts === true,
+            'Set resetParts to replace individual path edits.',
+          )
+          const art = ProteinArt.sketch(ProteinArt.bundled(code, a.model), a.include)
+          icon.kind = 'image'
+          icon.pdbCode = code
+          icon.iconName = title(a.name || library.find((row) => row.id === icon.key)?.name || 'PDB ' + code)
+          icon.trace = ProteinArt.project(art, a.values, a.retain !== false)
+          for (const k of ['key', 'parts', 'partSets', 'inkMap', 'illustration']) delete icon[k]
+          return items
+        }
         check(
           items.length === 1 && !items[0].locked && items[0].trace?.drawing,
           'Select one unlocked editable protein drawing.',
