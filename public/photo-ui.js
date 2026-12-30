@@ -413,6 +413,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     const l = selected()
     const priorMask = showMask || warp.frozen()
     warp.reset()
+    masks.reset()
     showMask = false
     if (priorMask) {
       showSplit()
@@ -551,26 +552,6 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     return { width, height, x: round((w - width) * 0.5), y: round((h - height) * 0.5) }
   }
 
-  function maskChoices() {
-    return [
-      ['all', 'Reveal all'],
-      ['empty', 'Hide all'],
-      ...(area(result.region) || selected()?.mask?.kind === 'selection'
-        ? [['selection', 'Current selection']]
-        : []),
-      ...(area(result.region) || selected()?.mask?.kind === 'region'
-        ? [['region', 'Fixed selection']]
-        : []),
-      ...(result.regions?.some(area) || selected()?.mask?.kind === 'saved'
-        ? [['saved', 'Saved region']]
-        : []),
-      ['luminance', 'Luminosity range'],
-      ['color', 'Color range'],
-      ['alpha', 'Source alpha'],
-      ['linear', 'Linear gradient'],
-      ['radial', 'Radial gradient'],
-    ]
-  }
   function gradientFields(scope, c, kind) {
     return (
       (kind === 'linear' ? slider(scope + 'angle', 'Angle (°)', c.angle || 0, -360, 360) : '') +
@@ -588,7 +569,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     '</div>'
   function brushFields(mask) {
     const type = brush.mode
-    let strokes = mask ? selected().mask?.strokes : selected().strokes
+    let strokes = mask ? masks.current(selected())?.strokes : selected().strokes
     return group(
       mask ? 'Mask brush' : 'Brush',
       (mask
@@ -636,44 +617,32 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
           : ''),
     )
   }
-  function maskPanel(l) {
-    const m = l.mask || {}
-    const k = m.kind || 'all'
-    const areas = (result.regions || []).map((v, i) => [i, v]).filter(([, v]) => area(v))
+  function curveGraphic() {
     return (
-      group(
-        l.kind === 'opacity' ? 'Erase under mask' : 'Layer mask',
-        choice('mask.kind', 'Mask from', k, maskChoices()) +
-          (k === 'saved'
-            ? choice(
-                'mask.index',
-                'Area',
-                m.index ?? areas[0]?.[0],
-                areas.map(([i, v]) => [i, i + 1 + ' · ' + (v.name || v.type)]),
-              )
-            : '') +
-          (k === 'region'
-            ? help('This mask keeps the selected outline even if you draw a new selection.')
-            : '') +
-          (k === 'luminance'
-            ? slider('mask.low', 'Low', m.low ?? 64, 0, 255) +
-              slider('mask.high', 'High', m.high ?? 255, 0, 255)
-            : '') +
-          (k === 'color'
-            ? inputColor('mask.color', 'Sample', m.color || '#FFFFFF') +
-              slider('mask.tolerance', 'Tolerance (%)', m.tolerance ?? 10)
-            : '') +
-          (['luminance', 'color'].includes(k) ? slider('mask.soft', 'Softness (%)', m.soft ?? 10) : '') +
-          (['linear', 'radial'].includes(k) ? gradientFields('mask.', m, k) : '') +
-          both(check('mask.invert', 'Invert', m.invert), check('showMask', 'Show mask', showMask)) +
-          slider('mask.feather', 'Feather (px)', m.feather ?? 0, 0, 250, 0.5) +
-          slider('mask.expand', 'Grow / shrink (px)', m.expand ?? 0, -120, 120) +
-          (l.mask
-            ? cmds('clearMask', 'trash-2', 'Clear mask', 'Remove the mask and all brush strokes', 'border')
-            : ''),
-      ) + brushFields(true)
+      '<div class="px-curve"><svg viewBox="-8 -8 271 271" tabindex="0" aria-label="Tone curve editor"></svg><div class="lab-row"><span class="px-dim" id="pxPoint"></span><span class="spacer"></span>' +
+      cmds('linear', 'line-chart', 'Linear') +
+      '</div></div>' +
+      help('Click to add a point. Drag to move it. Right-click a point to remove it.')
     )
   }
+  const masks = pixelMaskEditor({
+    catalog: catalog.mask,
+    result,
+    area,
+    group,
+    row,
+    slider,
+    cmds,
+    choice,
+    both,
+    check,
+    controls,
+    inputColor,
+    gradientFields,
+    help,
+    brushFields,
+    curveGraphic,
+  })
   function adjustmentUI(l) {
     const effect = fx.get(l.effect)
     return group(
@@ -682,13 +651,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
         .map((c) => {
           const v = l.params?.[c.key] ?? c.default,
             key = 'params.' + c.key
-          if (c.type === 'curve')
-            return (
-              '<div class="px-curve"><svg viewBox="-8 -8 271 271" tabindex="0" aria-label="Tone curve editor"></svg><div class="lab-row"><span class="px-dim" id="pxPoint"></span><span class="spacer"></span>' +
-              cmds('linear', 'line-chart', 'Linear') +
-              '</div></div>' +
-              help('Click to add a point. Drag to move it. Right-click a point to remove it.')
-            )
+          if (c.type === 'curve') return curveGraphic()
           if (c.type === 'choice') return choice(key, c.title, v, c.choices)
           if (c.type === 'color') return inputColor(key, c.title, v)
           if (c.key === 'seed') return num(key, c.title, v, c.lo, c.hi, 1)
@@ -791,7 +754,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
         cmds('add-opacity', 'eraser', 'Remove background') +
         warp.addMenu() +
         '</div>'
-    } else if (tab === 'mask') panel.innerHTML = maskPanel(l)
+    } else if (tab === 'mask') panel.innerHTML = masks.panel(l, showMask)
     else
       panel.innerHTML =
         (l.kind === 'warp' ? warp.panel(l, tool === 'warp') : '') +
@@ -818,12 +781,21 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
                     cmds('mask', 'scan', 'Edit mask', 'Edit the erased area', 'border')
                   : transformPanel(l))
     if (l?.effect === 'curves' && tab === 'edit') curveEditor(l)
+    if (tab === 'mask' && masks.current(l)?.kind === 'curve')
+      curveEditor({ params: masks.current(l) }, true)
     panel.scrollTop = prior
     icons()
   }
-  function curveEditor(l) {
+  function curveEditor(l, mask = false) {
     const s = q('.px-curve svg')
-    const get = () => l.params?.knots ?? fx.get('curves').controls.find((c) => c.type === 'curve').default
+    const get = () =>
+      l.params?.knots ??
+      (mask
+        ? [
+            [0, 0],
+            [255, 255],
+          ]
+        : fx.get('curves').controls.find((c) => c.type === 'curve').default)
     let id = -1
     function draw() {
       const pts = get()
@@ -968,11 +940,9 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       marks()
       return
     }
-    const rebuild = ['mask.kind', 'behind', 'source', 'gradient'].includes(key)
+    const rebuild = ['mask.kind', 'mask.combine', 'behind', 'source', 'gradient'].includes(key)
     if (key === 'mask.kind') {
-      l.mask = { kind: v, ...(l.mask?.strokes?.length ? { strokes: l.mask.strokes } : {}) }
-      if (v === 'region') l.mask.region = clone(result.region)
-      if (v === 'saved') l.mask.index = result.regions.findIndex(area)
+      masks.source(l, v)
     } else if (key === 'source') {
       l.source = +v
       delete l.position
@@ -987,8 +957,8 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
         if (e) e.value = l.transform[other]
       }
     } else if (name) {
-      if (scope === 'mask' && !l.mask) l.mask = { kind: 'all' }
-      ;(l[scope] ||= {})[name] = key === 'mask.index' ? +v : scope === 'position' ? v - 1 : v
+      if (scope === 'mask') masks.active(l)[name] = ['index', 'image'].includes(name) ? +v : v
+      else (l[scope] ||= {})[name] = scope === 'position' ? v - 1 : v
     } else l[key] = v
     const together = editing === key
     saveChange(together)
@@ -1110,6 +1080,20 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     }
     if (['brush', 'move', 'hand', 'picker', 'hide', 'reveal', 'warp'].includes(cmd)) return chooseTool(cmd)
     if (!l) return
+    if (cmd.startsWith('mask') || cmd === 'clearMask') {
+      const changed = masks.act(l, cmd, arg)
+      if (!l.mask && showMask) {
+        showMask = false
+        showSplit()
+      }
+      panelUI(true)
+      stackUI()
+      if (changed) {
+        saveChange()
+        refresh(0)
+      }
+      return
+    }
     if (cmd === 'duplicate') {
       if (layers.length >= catalog.maxLayers) {
         err.textContent = 'Use up to ' + catalog.maxLayers + ' layers.'
@@ -1122,12 +1106,9 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       layers.splice(at, 1)
       at = Math.min(at, layers.length - 1)
     } else if (cmd === 'last') {
-      ;(tab === 'mask' ? l.mask : l).strokes.pop()
-    } else if (cmd === 'clearMask') {
-      delete l.mask
-      showMask = false
+      ;(tab === 'mask' ? masks.current(l) : l).strokes.pop()
     } else if (cmd === 'linear') {
-      ;(l.params ||= {}).knots = [
+      ;(tab === 'mask' ? masks.active(l) : (l.params ||= {})).knots = [
         [0, 0],
         [255, 255],
       ]
@@ -1135,7 +1116,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       l.transform = fitImage(l.kind === 'image' ? l.source : result.image, cmd)
     else return
     saveChange()
-    if (['last', 'clearMask'].includes(cmd)) {
+    if (['last', 'linear'].includes(cmd)) {
       panelUI()
       stackUI()
       marks()
@@ -1437,7 +1418,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       const stroke = { ...brush, points: d.points }
       let dest = l
       if (tool === 'hide' || tool === 'reveal') {
-        dest = l.mask ||= { kind: tool === 'reveal' ? 'empty' : 'all' }
+        dest = masks.active(l)
         stroke.mode = tool
       } else if (['clone', 'heal'].includes(brush.mode) && sample) stroke.sample = clone(sample)
       if (stroke.mode !== 'smudge' || d.points.length > 1) {

@@ -287,6 +287,13 @@ const layerSchema = obj(
       'object',
       'A saved area, luminance/color range, painted mask or gradient. See science_catalog area layers.',
     ),
+    masks: list(
+      type(
+        'object',
+        'Additional live mask with combine, kind and fields from science_catalog area layers id mask.',
+      ),
+      7,
+    ),
     strokes: list(
       type(
         'object',
@@ -572,6 +579,7 @@ export async function scienceCall(service, name, args) {
   if (name === 'science_catalog') {
     if (args.area === 'layers') {
       const cat = (await service.run('image_catalog')).layers
+      if (args.id === 'mask') return cat.mask
       if (args.id === 'warp') return cat.warp
       if (args.id) {
         const effect = cat.effects.find((v) => v.id === args.id)
@@ -588,6 +596,12 @@ export async function scienceCall(service, name, args) {
       const { effects: adjustments, ...settings } = cat
       const effects = [
         ...adjustments,
+        {
+          id: 'mask',
+          name: 'Live masks and compound masks',
+          section: 'Masks',
+          keywords: settings.mask.kind,
+        },
         {
           id: 'warp',
           name: 'Warp, perspective, mesh, pins & liquify',
@@ -617,22 +631,6 @@ export async function scienceCall(service, name, args) {
         layer: layerSchema,
         usage:
           'Set recipe.layers on a new image. On edit_image or read_image, layers replaces just the display layers. An opacity layer removes coverage under its mask. clip protects existing alpha.',
-        mask: {
-          kind: [
-            'all',
-            'empty',
-            'selection',
-            'region',
-            'saved',
-            'luminance',
-            'color',
-            'alpha',
-            'linear',
-            'radial',
-          ],
-          settings:
-            'region: ROI, index: saved region number from 0, low/high: brightness 0–255, color: #rrggbb, tolerance/soft: 0–100, invert: boolean, expand: ±120 px, feather: 0–250 px. Gradients use cx, cy and span in percent, angle in degrees. Optional strokes use reveal or hide.',
-        },
         stroke: {
           mode: 'paint',
           points: [

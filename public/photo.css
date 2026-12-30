@@ -410,3 +410,36 @@
   max-height: 48vh;
   overflow-y: auto;
 }
+
+#lab .px-masks {
+  display: grid;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  max-height: 160px;
+  overflow: auto;
+}
+#lab .px-masks .current {
+  background: var(--soft);
+  border-radius: 5px;
+}
+#lab .px-masks button {
+  font-size: 12px;
+  padding: 6px;
+  min-width: 0;
+}
+#lab .px-masks .px-mselect {
+  flex: 1;
+  justify-content: flex-start;
+  white-space: nowrap;
+}
+#lab .px-masks .current .px-mselect {
+  color: var(--purple);
+}
+#lab .px-hues {
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #ff3333, #fff32a, #3be940, #2fddea, #3838eb, #ea32e2, #ff3333);
+  margin: 10px 0;
+}

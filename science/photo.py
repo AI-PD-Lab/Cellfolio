@@ -11,7 +11,7 @@ import math
 import re
 
 import numpy as np
-import photo_warp
+import photo_warp, photo_masks
 from core import finite, integer, require
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -290,6 +290,7 @@ def catalog():
         brushes=PAINT,
         kinds=KINDS,
         warp=photo_warp.catalog(),
+        mask=photo_masks.guide(),
         maxLayers=MAX_LAYERS,
         maxPixels=MAX_PIXELS,
         units="px",
@@ -838,12 +839,24 @@ def mask_layer(a, raw, img, session, roi, budget):
             "cy",
             "strokes",
             "expand",
+            "hue",
+            "saturation",
+            "width",
+            "fine",
+            "coarse",
+            "knots",
+            "channel",
+            "image",
+            "density",
+            "use",
+            "visible",
+            "combine",
         ],
     )
     h, w = a.shape[:2]
     kind = choice(
         raw.get("kind", "all"),
-        ["all", "empty", "region", "selection", "saved", "luminance", "color", "alpha", "linear", "radial"],
+        photo_masks.KINDS,
     )
     if kind in ("all", "empty"):
         result = np.full((h, w), 1 if kind == "all" else 0, dtype="f")
@@ -858,6 +871,8 @@ def mask_layer(a, raw, img, session, roi, budget):
             r = roi
         require(is_area(r), "Draw an area before making this selection mask.")
         result = to_mask(r, (h, w)).astype("f")
+    elif kind in photo_masks.DERIVED:
+        result = photo_masks.evaluate(kind, a, raw, session)
     elif kind == "alpha":
         result = a[..., 3].copy()
     elif kind in ("linear", "radial"):
@@ -1004,6 +1019,7 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
                     "blend",
                     "clip",
                     "mask",
+                    "masks",
                     "params",
                     "effect",
                     "source",
@@ -1036,7 +1052,7 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
             )
             if show_mask != i and show_freeze != i and (not layer.get("visible", True) or opacity <= 0):
                 continue
-            mask = mask_layer(a, layer.get("mask"), img, session, roi, budget)
+            mask = photo_masks.composite(a, original, layer, img, session, roi, budget)
             if show_mask == i:
                 if np.isscalar(mask):
                     return Image.new("L", (w, h), 255)

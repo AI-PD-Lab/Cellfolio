@@ -99,6 +99,18 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
   assert.equal(fiji.command.source, 'Fiji')
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
+  const mask = await api.execute('science_catalog', { area: 'layers', id: 'mask' })
+  assert.ok(mask.kind.includes('frequency'))
+  const composite = {
+    sources: [{ sample: 'rgb' }],
+    recipe: { steps: [], layers: [mask.example] },
+    showMask: 0,
+  }
+  const look = await talk('process_image', composite)
+  const local = await request(url, 'image', composite)
+  assert.equal(look.isError, undefined)
+  const data = await local.json()
+  assert.ok(look.content[1].data === data.preview.split(',')[1])
   const macros = await api.execute('image_macro', { query: 'Gaussian Blur', limit: 1 })
   assert.equal(macros.commands[0].op, 'filters.gaussian')
   assert.equal(macros.nextOffset, 1)
