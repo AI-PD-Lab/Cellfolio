@@ -233,10 +233,13 @@ Cellfolio bundles [OpenChemLib JS](https://github.com/cheminfo/openchemlib-js) f
 Open **Icons → My icons → Protein structure** and search the [169 included drawings](structure-sources.md) by name or PDB code. Try [1UBQ](https://www.rcsb.org/structure/1UBQ) for ubiquitin. You can also double-click a PDB illustration already placed from **Bio icons**. The first model and the corresponding chain drawings are available offline.
 
 - Drop a local PDB or mmCIF file into the structure browser, including gzip-compressed files, to work with your own structures or additional models. Choose **Look up another PDB code** to retrieve an entry from the public archive.
-- Select a model and chains, drag to turn, Shift-drag to roll and scroll to fit the drawing. Adjust the colors and width. **Save icon** adds it to your personal library and optionally places it on the canvas.
+- Select a model and chains, drag to turn, Shift-drag to roll and scroll to fit the drawing. Use **Camera** to hide the front or back of a crowded view. The complete illustration redraws when you finish turning a large structure.
+- **Cartoon** uses the helix and sheet annotations in the file. **Ribbon** traces the whole backbone as one continuous strip within each connected section. Change the width, color, shading and twist under **Style**. Unannotated segments appear as loops in the cartoon.
+- To emphasize part of a chain, open **Ranges**. Click its start and end on the drawing, type the positions or select a helix or sheet from the file. Change the width and color or hide that section, then choose **Add range**. For example, highlight positions 23–34 of chain A in ubiquitin. Positions start at 1 on each chain and may differ from residue numbers in the file.
+- Choose **SVG** to save the visible view as a vector file. **Save icon** adds it to your personal library and optionally places it on the canvas.
 - Keep the 3D view to revise it later. The figure contains simplified Cα paths and annotation marks for the included chains, including hidden ones. Turn this option off to save the current projection only. The limit is 10,000 positions and 256 chains per icon.
 
-<p align="center"><img src="images/protein.png" width="960" alt="Style protein dialog with a preview of the 76 alpha-carbon positions in ubiquitin, palette, angle, tilt and stroke controls"></p>
+<p align="center"><img src="images/protein.png" width="960" alt="A cartoon of ubiquitin in Cellfolio with a helix highlighted in red and controls for marking a range"></p>
 
 ### Import an open ChemDraw or PyMOL view
 

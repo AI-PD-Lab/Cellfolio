@@ -67,6 +67,48 @@ const ProteinUI = (() => {
     c.getContext('2d').drawImage(img, 0, 0, 512, 512)
     return c.toDataURL()
   }
+  // During a drag, large assemblies get a fresh projection on a single canvas.
+  // The idle preview and SVG exports use the full, editable vector drawing.
+  function fastProjection(scene, t) {
+    const c = scene.querySelector('canvas') || document.createElement('canvas')
+    if (!c.isConnected) scene.replaceChildren(c)
+    const extent = Math.max(1, Math.min(scene.clientWidth, scene.clientHeight))
+    const n = Math.min(1024, Math.round(extent * (devicePixelRatio || 1)))
+    if (c.width !== n || c.height !== n) c.width = c.height = n
+    c.style.width = extent + 'px'
+    const context = c.getContext('2d')
+    context.setTransform(n / 256, 0, 0, n / 256, 0, 0)
+    context.clearRect(0, 0, 256, 256)
+    context.lineCap = context.lineJoin = 'round'
+    const { rails, style, widths } = t.illustration
+    const beads = style === 'beads'
+    for (let i = 0; i < t.segments.length; i++) {
+      const seg = t.segments[i],
+        w = widths[i]
+      const [color, x, y, a, b, p, q, u, v] = seg
+      const d = rails?.[i]
+      context.strokeStyle = context.fillStyle = color
+      context.lineWidth = d ? Math.max(0.5, w * 0.12) : beads ? w * 0.38 : w
+      context.beginPath()
+      context.moveTo(x, y)
+      context.bezierCurveTo(a, b, p, q, u, v)
+      context.stroke()
+      if (d) {
+        const [X, Y, U, V] = d
+        context.beginPath()
+        context.moveTo(x + X, y + Y)
+        context.bezierCurveTo(a + X, b + Y, p + U, q + V, u + U, v + V)
+        context.lineTo(u - U, v - V)
+        context.bezierCurveTo(p - U, q - V, a - X, b - Y, x - X, y - Y)
+        context.closePath()
+        context.fill()
+      } else if (beads) {
+        context.beginPath()
+        context.arc(x, y, w * 0.84, 0, Math.PI * 2)
+        context.fill()
+      }
+    }
+  }
   function open({ data, name, pdbCode, layer }) {
     if (layer && ((!layer.trace?.drawing && !P.fromIcon(layer)) || layer.locked))
       throw Error('Choose an unlocked protein with an editable 3D view.')
@@ -88,16 +130,23 @@ const ProteinUI = (() => {
     let drawing = starting(),
       view = P.style(original?.view || {}, drawing)
     if (!original && drawing.chains.length === 1) view.mode = 'length'
+    if (!original && drawing.chains.some((c) => c.secondary)) {
+      view.style = 'cartoon'
+      view.mode = drawing.chains.length === 1 ? 'secondary' : 'chain'
+      view.light = 0.63
+    }
     const originalView = clone(view)
     if (dialog.open) dialog.close()
     const q = (k) => $('#pr-' + k)
     modal(
       layer ? 'Edit 3D view' : 'Style protein',
-      '<div class="pr"><div class="prMain"><div class="prTop"><strong id="prSummary"></strong><button type="button" data-pr="reset">' +
+      '<div class="pr"><div class="prMain"><div class="prTop"><strong id="prSummary"></strong><button type="button" class="prSvg" data-pr="svg" title="Save this view as SVG">' +
+        ico('download') +
+        'SVG</button><button type="button" data-pr="reset">' +
         ico('rotate-ccw') +
         'Reset</button></div>' +
         '<div id="prScene" tabindex="0" role="img" aria-label="Protein illustration. Drag or use arrow keys to rotate. Shift with an arrow key rolls the drawing."></div>' +
-        '<div class="prHint"><span>Drag to turn · Shift-drag to roll · Scroll to zoom</span>' +
+        '<div class="prHint"><span id="pr-point">Drag to turn · Shift-drag to roll · Scroll to zoom</span>' +
         button('paper', 'Paper') +
         '</div>' +
         '<div id="pr-looks"></div></div>' +
@@ -129,12 +178,244 @@ const ProteinUI = (() => {
       if (Object.keys(record).length > 1) view.chains.push(record)
     }
     const visible = () => drawing.chains.filter((c) => !over(c.key).hidden)
+    let previewing = false
+    let draftBand = null,
+      bandIndex = -1,
+      firstPoint = null
+    const hits = []
+    const highlighted = (c) =>
+      Array.from((c.secondary || '').matchAll(/H{2,}|E{2,}/g), (m) => ({
+        start: m.index + 1,
+        end: m.index + m[0].length,
+        label:
+          (m[0][0] === 'H' ? 'Helix' : 'Sheet') + ' · ' + (m.index + 1) + '–' + (m.index + m[0].length),
+      }))
+    function startBand(chain) {
+      chain =
+        chain || visible().find((c) => c.xyz.length >= 6) || drawing.chains.find((c) => c.xyz.length >= 6)
+      const part = chain && highlighted(chain)[0]
+      draftBand = chain
+        ? {
+            key: chain.key,
+            start: part?.start || 1,
+            end: part?.end || Math.min(10, chain.xyz.length / 3),
+            color: '#e84d69',
+            size: 1.15,
+          }
+        : null
+      bandIndex = -1
+      firstPoint = null
+    }
+    function details() {
+      if (!draftBand || !drawing.chains.some((c) => c.key === draftBand.key)) startBand()
+      const band = draftBand
+      if (!band) return '<p>Choose an included chain with a connected path.</p>'
+      const chain = drawing.chains.find((c) => c.key === band.key),
+        n = chain.xyz.length / 3
+      const marks = highlighted(chain)
+      const list = (view.bands || [])
+        .map(
+          (b, i) =>
+            '<div class="prBandRow">' +
+            button(
+              'findBand:' + i,
+              b.key + ' · ' + b.start + '–' + b.end + (b.hidden ? ' · hidden' : ''),
+              i === bandIndex,
+              '<i style="background:' + esc(b.color || view.base) + '"></i>',
+            ) +
+            button('removeBand:' + i, 'Remove') +
+            '</div>',
+        )
+        .join('')
+      const segment = marks.findIndex((m) => band.start === m.start && band.end === m.end)
+      const rangeInput = (k, v, min, max, label) =>
+        '<label>' +
+        label +
+        '<input type="number" step="1" min="' +
+        min +
+        '" max="' +
+        max +
+        '" value="' +
+        v +
+        '" data-pr-field="band:' +
+        k +
+        '"></label>'
+      return (
+        '<div class="prBandHead"><strong>' +
+        (bandIndex < 0 ? 'Mark a range' : 'Edit range') +
+        '</strong>' +
+        button('newBand', 'New range') +
+        '</div>' +
+        '<div class="prBandInputs">' +
+        select(
+          'band:key',
+          'Chain',
+          Object.fromEntries(drawing.chains.filter((c) => c.xyz.length >= 6).map((c) => [c.key, c.key])),
+          band.key,
+        ) +
+        rangeInput('start', band.start, 1, n - 1, 'From') +
+        rangeInput('end', band.end, 2, n, 'To') +
+        '</div>' +
+        (marks.length
+          ? select(
+              'band:feature',
+              'From file',
+              Object.fromEntries([['', 'Custom positions'], ...marks.map((m, i) => ['row' + i, m.label])]),
+              segment === -1 ? '' : 'row' + segment,
+            )
+          : '') +
+        '<div class="prEdge">' +
+        range('band:size', 'Width', band.size || 1, 0.2, 3) +
+        color('band:color', 'Color', band.color || view.base) +
+        '</div>' +
+        toggle('hideBand', 'Hide this section', !!band.hidden) +
+        '<div class="prBandButtons">' +
+        button('storeBand', bandIndex < 0 ? 'Add range' : 'Update range', true) +
+        button('cancelBand', 'Clear selection') +
+        '</div>' +
+        '<p>Click a start and end point on the drawing. Positions count from 1 to ' +
+        n +
+        ' within chain ' +
+        esc(chain.key) +
+        '. They can differ from PDB residue numbers.</p>' +
+        (list ? '<div class="prBandList"><strong>Saved ranges</strong>' + list + '</div>' : '')
+      )
+    }
+    function previewBand() {
+      const src = view.bands || []
+      if (!draftBand || !previewing) return view
+      const bands = [...src]
+      if (bandIndex < 0) bands.push(draftBand)
+      else bands[bandIndex] = draftBand
+      return { ...view, bands }
+    }
+    function commitBand() {
+      if (!draftBand) return
+      const bands = [...(view.bands || [])]
+      if (bandIndex < 0) bands.push(clone(draftBand))
+      else bands[bandIndex] = clone(draftBand)
+      const next = P.style({ ...view, bands }, drawing)
+      P.project(drawing, next, false)
+      view = next
+      previewing = false
+      startBand()
+    }
+    function bandAction(cmd, arg) {
+      if (cmd === 'newBand' || cmd === 'cancelBand') {
+        startBand()
+        previewing = false
+      } else if (cmd === 'findBand') {
+        draftBand = clone(view.bands[+arg])
+        bandIndex = +arg
+        firstPoint = null
+        previewing = false
+      } else if (cmd === 'removeBand') {
+        view.bands.splice(+arg, 1)
+        startBand()
+        previewing = false
+      } else if (cmd === 'storeBand') commitBand()
+      else return false
+      redraw()
+      return true
+    }
+    function bandInput(field, el) {
+      const b = draftBand
+      const c = drawing.chains.find((o) => o.key === b.key)
+      const n = c.xyz.length / 3
+      if (field === 'key') {
+        startBand(drawing.chains.find((o) => o.key === el.value))
+        previewing = false
+        return redraw()
+      }
+      if (field === 'feature') {
+        if (!el.value) return
+        const part = highlighted(c)[Number(el.value.slice(3))]
+        b.start = part.start
+        b.end = part.end
+        firstPoint = null
+      }
+      if (field === 'start' || field === 'end') {
+        if (!el.value || !el.checkValidity()) return
+        b[field] = +el.value
+        if (b.start >= b.end) {
+          if (field === 'start') {
+            b.end = Math.min(n, b.start + 1)
+            setting('band:end').value = b.end
+          } else {
+            b.start = Math.max(1, b.end - 1)
+            setting('band:start').value = b.start
+          }
+        }
+        firstPoint = null
+        if (setting('band:feature')) setting('band:feature').value = ''
+      }
+      if (field === 'size') {
+        b.size = +el.value
+        document.getElementById('prOut-band:size').value = valueText(b.size, '%')
+      }
+      if (field === 'color') b.color = el.value
+      if (field === 'hidden') b.hidden = el.checked
+      previewing = true
+      if (field === 'feature') redraw()
+      else schedule()
+    }
+    function closestPosition(e) {
+      if (tab !== 'details' || !hits.length) return null
+      const box = scene.getBoundingClientRect()
+      const extent = Math.min(box.width, box.height)
+      const x = ((e.clientX - box.x - box.width / 2) * 256) / extent + 128,
+        y = ((e.clientY - box.y - box.height / 2) * 256) / extent + 128
+      let nearest = null,
+        best = Math.max(7, 3800 / extent)
+      for (const point of hits) {
+        const dist = Math.hypot(point.x - x, point.y - y)
+        if (dist <= best) {
+          nearest = point
+          best = dist
+        }
+      }
+      return nearest
+    }
+    function mark(point) {
+      const tag = scene.querySelector('.prPicked')
+      if (tag) tag.remove()
+      if (!point) return
+      const pin = document.createElement('span')
+      pin.className = 'prPicked'
+      const factor = Math.min(scene.clientWidth, scene.clientHeight) / 256
+      pin.style.left = scene.clientWidth / 2 + (point.x - 128) * factor + 'px'
+      pin.style.top = scene.clientHeight / 2 + (point.y - 128) * factor + 'px'
+      scene.append(pin)
+    }
+    function pick(e) {
+      const pt = closestPosition(e)
+      if (!pt) return
+      if (!firstPoint || firstPoint.key !== pt.key) {
+        if (!draftBand || pt.key !== draftBand.key) startBand(drawing.chains.find((c) => c.key === pt.key))
+        firstPoint = pt
+        mark(pt)
+        q('point').textContent = 'Chain ' + pt.key + ' · from ' + pt.position + ' · click the end point'
+        return
+      }
+      if (pt.position === firstPoint.position) return
+      Object.assign(draftBand, {
+        start: Math.min(pt.position, firstPoint.position),
+        end: Math.max(pt.position, firstPoint.position),
+        hidden: false,
+      })
+      firstPoint = null
+      previewing = true
+      redraw()
+    }
+
     function info() {
       q('note').textContent = q('retain').checked
         ? 'The editable icon includes a simplified 3D drawing of included chains, even if hidden. The original file is discarded.'
         : 'Only the current 2D projection will be saved. You can still recolor individual paths.'
       if (layer?.parts || layer?.partSets)
         q('note').textContent += ' Changing the view resets individual path edits.'
+      if (previewing)
+        q('note').textContent = 'The active range is included. Choose Clear selection to drop its preview.'
       submit.disabled = busy || !current || (!layer && !q('save').checked && !q('insert').checked)
       if (!layer) submit.textContent = q('save').checked ? 'Save icon' : 'Add to figure'
     }
@@ -156,9 +437,16 @@ const ProteinUI = (() => {
       frame = null
       if (!form.isConnected) return
       try {
-        const t = P.project(drawing, view)
+        hits.length = 0
+        const t = P.project(drawing, previewBand(), true, tab === 'details' ? hits : undefined)
         current = t
-        scene.innerHTML = svg(t)
+        if (gesture?.moved && t.segments.length > 400) fastProjection(scene, t)
+        else scene.innerHTML = svg(t)
+        q('point').textContent =
+          tab === 'details'
+            ? 'Click the start and end of a range · Drag to turn'
+            : 'Drag to turn · Shift-drag to roll · Scroll to zoom'
+        scene.classList.toggle('prSelect', tab === 'details')
         q('error').textContent = ''
       } catch (e) {
         scene.replaceChildren()
@@ -176,7 +464,17 @@ const ProteinUI = (() => {
         .map(([k, label]) => {
           // Use the active drawing for small previews, sampling only visible
           // strokes on particularly long paths.
-          const trace = current || original
+          let trace = current || original
+          if (
+            trace &&
+            ['ribbon', 'cartoon'].includes(k) &&
+            trace.illustration?.style !== k &&
+            trace.segments.length < 1100
+          ) {
+            try {
+              trace = P.project(drawing, { ...previewBand(), style: k }, false)
+            } catch {}
+          }
           let mark = ''
           if (trace) {
             const stride = Math.max(1, Math.floor(trace.segments.length / 500))
@@ -193,7 +491,15 @@ const ProteinUI = (() => {
             const segments = trace.segments.filter((_, i) => i % stride === 0)
             const t = {
               segments,
-              illustration: { ...trace.illustration, style: k, widths: segments.map(() => w) },
+              illustration: {
+                ...trace.illustration,
+                style: k,
+                widths: segments.map(() => w),
+                rails:
+                  trace.illustration?.style === k
+                    ? trace.illustration.rails?.filter((_, i) => i % stride === 0)
+                    : null,
+              },
             }
             mark = svg(t)
           }
@@ -203,7 +509,8 @@ const ProteinUI = (() => {
       q('tabs').innerHTML =
         button('tab:look', 'Style', tab === 'look') +
         button('tab:turn', 'Camera', tab === 'turn') +
-        button('tab:chains', 'Chains', tab === 'chains')
+        button('tab:chains', 'Chains', tab === 'chains') +
+        button('tab:details', 'Ranges', tab === 'details')
       let html = ''
       if (tab === 'look') {
         const swatches = Object.entries(P.palettes)
@@ -220,12 +527,36 @@ const ProteinUI = (() => {
           .join('')
         html =
           select('mode', 'Color', P.modes, view.mode) +
-          (view.mode === 'one'
-            ? color('base', 'Main color', view.base)
-            : '<div class="prPalettes">' + swatches + '</div>') +
+          (view.mode === 'secondary'
+            ? '<div class="prSecondary">' +
+              color('helix', 'Helices', view.helix) +
+              color('sheet', 'Sheets', view.sheet) +
+              color('loop', 'Other', view.loop) +
+              '</div>'
+            : view.mode === 'one'
+              ? color('base', 'Main color', view.base)
+              : '<div class="prPalettes">' + swatches + '</div>') +
+          (view.style === 'cartoon' || view.mode === 'secondary'
+            ? '<p class="prMarks">' +
+              (drawing.chains.some((c) => c.secondary)
+                ? 'Helices and sheets follow the file annotations. Use Ranges to highlight individual sections.'
+                : 'No helix or sheet marks in this file. The cartoon shows coils only.') +
+              '</p>'
+            : '') +
           range('size', 'Width', view.size, 0.2, 3) +
+          (view.style === 'cartoon'
+            ? '<div class="prSecondary">' +
+              range('helixWidth', 'Helix', view.helixWidth, 0.2, 2.4) +
+              range('sheetWidth', 'Sheet', view.sheetWidth, 0.2, 2.4) +
+              range('coilWidth', 'Coil', view.coilWidth, 0.2, 2.4) +
+              '</div>'
+            : '') +
+          (view.style === 'ribbon'
+            ? range('ribbonWidth', 'Ribbon width', view.ribbonWidth, 0.2, 2.4)
+            : '') +
+          (ProteinRibbon.look(view) ? range('twist', 'Ribbon roll', view.twist, -180, 180, 1, '°') : '') +
           (view.style !== 'silhouette' ? range('depth', 'Depth shading', view.depth, 0, 1) : '') +
-          (['cloud', 'tube', 'band', 'beads'].includes(view.style)
+          (['cartoon', 'ribbon', 'cloud', 'tube', 'band', 'beads'].includes(view.style)
             ? range('light', 'Highlight', view.light, 0, 1)
             : '') +
           '<div class="prEdge">' +
@@ -243,7 +574,16 @@ const ProteinUI = (() => {
           range('perspective', 'Perspective', view.perspective, 0, 1) +
           range('fit', 'Fit in frame', view.fit, 0.25, 1) +
           range('smooth', 'Curve smoothing', view.smooth, 0, 1) +
+          '<div class="prBandHead"><strong>Depth window</strong>' +
+          button('fullDepth', 'Show all') +
+          '</div>' +
+          '<div class="prDepth">' +
+          range('far', 'Back', view.far, 0, 0.99) +
+          range('near', 'Front', view.near, 0.01, 1) +
+          '</div>' +
           '<p>Illustration only. Width and shading describe the drawing. They do not measure molecular volume or surface area.</p>'
+      } else if (tab === 'details') {
+        html = details()
       } else {
         const kset = new Set(drawing.chains.map((c) => c.key))
         if (parsed?.models.length > 1)
@@ -324,6 +664,9 @@ const ProteinUI = (() => {
     function setIncluded(keys) {
       drawing = P.sketch(parsed, keys)
       view.chains = (view.chains || []).filter((t) => keys.includes(t.key))
+      if (view.bands) view.bands = view.bands.filter((b) => keys.includes(b.key))
+      previewing = false
+      startBand()
     }
     function changeModel(m) {
       const old = parsed
@@ -331,6 +674,9 @@ const ProteinUI = (() => {
         parsed = load(m)
         drawing = starting()
         view.chains = []
+        delete view.bands
+        previewing = false
+        startBand()
       } catch (e) {
         parsed = old
         throw e
@@ -340,11 +686,13 @@ const ProteinUI = (() => {
       const el = e.target,
         k = el.dataset.prField
       if (!k) {
+        if (el.id === 'pr-hideBand') return bandInput('hidden', el)
         info()
         return
       }
       try {
         const [key, i] = k.split(':')
+        if (key === 'band') return bandInput(i, el)
         if (key === 'model') {
           changeModel(+el.value)
           redraw()
@@ -359,8 +707,11 @@ const ProteinUI = (() => {
         else if (key === 'width') {
           changeOverride(at(i).key, { size: +el.value })
           document.getElementById('prOut-' + k).value = valueText(+el.value, '%')
-        } else if (el.type === 'range') updateNumber(k, +el.value)
-        else view[k] = el.value
+        } else if (el.type === 'range') {
+          if (k === 'near' && +el.value <= view.far) updateNumber('far', Math.max(0, +el.value - 0.01))
+          if (k === 'far' && +el.value >= view.near) updateNumber('near', Math.min(1, +el.value + 0.01))
+          updateNumber(k, +el.value)
+        } else view[k] = el.value
         schedule()
       } catch (err) {
         populate()
@@ -372,14 +723,38 @@ const ProteinUI = (() => {
       if (!v) return
       const [cmd, arg] = v.split(':')
       try {
+        if (cmd === 'svg') {
+          if (frame) render()
+          if (!current) return
+          const label =
+            pdbCode && P.validCode(pdbCode)
+              ? 'Cellfolio schematic of PDB ' + pdbCode + ' · https://www.rcsb.org/structure/' + pdbCode
+              : 'Cellfolio schematic illustration'
+          download(
+            svg(current).replace('</svg>', '<desc>' + label + '</desc></svg>'),
+            'image/svg+xml',
+            'svg',
+            q('name').value || 'Protein',
+          )
+          return
+        }
+        if (bandAction(cmd, arg)) return
+        if (cmd === 'fullDepth') {
+          view.far = 0
+          view.near = 1
+        }
         if (cmd === 'reset') {
+          previewing = false
+          firstPoint = null
+          draftBand = null
           view = clone(originalView)
           if (parsed && parsed.model !== (original?.drawing?.model || firstModel)) parsed = load(firstModel)
           drawing = starting()
         } else if (cmd === 'tab') {
           tab = arg
+          firstPoint = null
           q('fields').scrollTop = 0
-          populate()
+          redraw()
           return
         } else if (cmd === 'style') view.style = arg
         else if (cmd === 'palette') view.palette = arg
@@ -429,8 +804,21 @@ const ProteinUI = (() => {
       scene.classList.add('spin')
     }
     scene.onpointermove = (e) => {
-      if (!gesture) return
+      if (!gesture) {
+        const h = closestPosition(e)
+        if (h && !firstPoint)
+          q('point').textContent =
+            'Chain ' +
+            h.key +
+            ' · position ' +
+            h.position +
+            (h.type === 'H' ? ' · Helix' : h.type === 'E' ? ' · Sheet' : '')
+        return
+      }
       const p = gesture
+      if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 3) return
+      p.moved = true
+      firstPoint = null
       if (p.rolling) updateNumber('roll', wrap(p.roll + (e.clientX - p.x) * 0.6))
       else {
         updateNumber('yaw', wrap(p.yaw + (e.clientX - p.x) * 0.6))
@@ -441,10 +829,12 @@ const ProteinUI = (() => {
     scene.onpointercancel =
       scene.onlostpointercapture =
       scene.onpointerup =
-        () => {
+        (e) => {
           if (!gesture) return
+          const selecting = tab === 'details' && !gesture.moved && e.type === 'pointerup'
           gesture = null
           scene.classList.remove('spin')
+          if (selecting) return pick(e)
           redraw()
         }
     scene.onkeydown = (e) => {

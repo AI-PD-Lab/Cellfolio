@@ -82,6 +82,11 @@ module.exports = async function audit(win) {
     rxImage.src=await loadIcon(example.id)
     await rxImage.decode()
     if(!credit(example).includes('Reactome'))throw Error('Missing source')
+    if(ProteinArt.index().length<169||ProteinArt.index().reduce((n,s)=>n+ProteinArt.bundled(s).chains.reduce((m,c)=>m+c.points.length,0),0)<100000)throw Error('Missing built-in protein drawings')
+    ProteinUI.open({pdbCode:'1UBQ',name:'Ubiquitin'})
+    await new Promise(requestAnimationFrame)
+    if(!document.querySelector('#prScene svg path')||!document.querySelector('#prSummary').textContent.includes('76 positions')||document.querySelector('[data-pr-field=mode]').value!=='secondary')throw Error('Built-in protein artwork failed')
+    dialog.close()
     if(${process.env.CELLFOLIO_CONNECTED_TEST === '1'}){
       const pdb=await (await fetch('/api/structure?pdb=1UBQ')).json()
       if(!pdb.data)throw Error('PDB test failed '+pdb.error)

@@ -1,5 +1,5 @@
 #dialog:has(.pr) {
-  width: min(985px, 96vw);
+  width: min(1098px, 96vw);
   padding: 21px 24px;
   color: #30324c;
   overflow: auto;
@@ -92,7 +92,7 @@
 }
 #pr-looks {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 6px;
   min-width: 0;
 }
@@ -123,7 +123,7 @@
 }
 #pr-tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding: 4px;
   background: #f0f1f8;
   border-radius: 10px;
@@ -459,7 +459,9 @@
   text-align: center;
   padding: 35px 6px;
 }
-#prLibrary .prEmpty button {margin-inline:auto;}
+#prLibrary .prEmpty button {
+  margin-inline: auto;
+}
 #prLibrary .prEmpty p {
   color: var(--dim);
   margin: 7px 0 12px;
@@ -508,4 +510,130 @@
   #prLibrary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.prTop #prSummary {
+  margin-right: auto;
+}
+#dialog .pr .prSvg {
+  border: 1px solid var(--line);
+}
+.prTop {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.prMarks {
+  color: #70718b;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.prSecondary,
+.prDepth,
+.prBandInputs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+}
+.prSecondary label,
+.prDepth label,
+.prBandInputs label {
+  min-width: 0;
+}
+.prSecondary .prRange {
+  gap: 3px;
+}
+.prSecondary input[type='range'],
+.prDepth input[type='range'] {
+  min-width: 0;
+}
+.prDepth {
+  grid-template-columns: 1fr 1fr;
+}
+.prBandHead,
+.prBandButtons,
+.prBandRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.prBandList {
+  display: grid;
+  gap: 6px;
+}
+.prBandList i {
+  height: 13px;
+  width: 13px;
+  flex: none;
+  border-radius: 4px;
+}
+#dialog .pr :is(.prBandHead, .prBandButtons, .prBandRow) button {
+  font-size: 12px;
+  min-height: 29px;
+  font-weight: 600;
+  gap: 6px;
+  color: #6044b4;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+#dialog .pr .prBandButtons button:first-child {
+  background: var(--purple);
+  color: white;
+  flex: 1;
+}
+#dialog .pr .prBandRow button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+}
+#prScene.prSelect:not(.spin) {
+  cursor: crosshair;
+}
+#prScene .prPicked {
+  position: absolute;
+  background: var(--purple);
+  width: 12px;
+  height: 12px;
+  box-shadow: 0 0 0 2px var(--purple);
+  border-radius: 50%;
+  border: 2px solid white;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+#dialog .pr #pr-tabs button {
+  min-width: 0;
+  padding: 5px;
+}
+@media (max-width: 970px) {
+  #pr-looks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #pr-looks button {
+    display: flex;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 5px;
+  }
+  #pr-looks svg {
+    height: 32px;
+    width: 28px;
+    flex: none;
+  }
+  #dialog .pr .prSecondary {
+    gap: 7px;
+  }
+}
+@media (max-width: 510px) {
+  #pr-looks button {
+    display: grid;
+    justify-content: center;
+  }
+}
+#prScene > canvas {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }

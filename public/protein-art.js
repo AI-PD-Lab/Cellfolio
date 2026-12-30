@@ -6,6 +6,8 @@ const ProteinArt = (() => {
   const maxSites = 10000
   const maxChains = 256
   const styles = {
+    cartoon: 'Cartoon',
+    ribbon: 'Ribbon',
     trace: 'Line',
     tube: 'Tube',
     band: 'Variable width',
@@ -13,7 +15,13 @@ const ProteinArt = (() => {
     cloud: 'Cloud',
     silhouette: 'Silhouette',
   }
-  const modes = { chain: 'By chain', length: 'Along path', depth: 'Front to back', one: 'One color' }
+  const modes = {
+    secondary: 'By structure',
+    chain: 'By chain',
+    length: 'Along path',
+    depth: 'Front to back',
+    one: 'One color',
+  }
   const palettes = {
     classic: ['#6753c4', '#128c89', '#e78654', '#477fb9', '#c7557a', '#82973b'],
     coast: ['#285d92', '#38929d', '#e49054', '#725a9d', '#ca5d62', '#67a46d'],
@@ -25,6 +33,16 @@ const ProteinArt = (() => {
   }
   const design = {
     style: 'tube',
+    helix: '#7661cc',
+    sheet: '#e29b38',
+    loop: '#36a29a',
+    helixWidth: 1,
+    sheetWidth: 1,
+    ribbonWidth: 1,
+    coilWidth: 1,
+    twist: 0,
+    far: 0,
+    near: 1,
     mode: 'chain',
     palette: 'classic',
     base: '#5847ba',
@@ -41,6 +59,13 @@ const ProteinArt = (() => {
     smooth: 1,
   }
   const ranges = {
+    helixWidth: [0.2, 2.4],
+    sheetWidth: [0.2, 2.4],
+    ribbonWidth: [0.2, 2.4],
+    coilWidth: [0.2, 2.4],
+    twist: [-180, 180],
+    far: [0, 0.99],
+    near: [0.01, 1],
     yaw: [-360, 360],
     pitch: [-360, 360],
     roll: [-360, 360],
@@ -476,14 +501,38 @@ const ProteinArt = (() => {
     const settings = { ...design },
       keys = d ? new Set(d.chains.map((c) => c.key)) : null
     check(raw && typeof raw === 'object' && !Array.isArray(raw))
-    const validKeys = new Set([...Object.keys(design), 'chains'])
+    const validKeys = new Set([...Object.keys(design), 'chains', 'bands'])
     for (const [k, v] of Object.entries(raw)) {
       check(validKeys.has(k), 'Unknown illustration setting ' + k.slice(0, 40) + '.')
       if (k in choices && Object.hasOwn(choices, k)) {
         check(typeof v === 'string' && Object.hasOwn(choices[k], v), 'Choose an available ' + k + '.')
         settings[k] = v
       } else if (Object.hasOwn(ranges, k)) settings[k] = num(v, ...ranges[k])
-      else if (k === 'chains') {
+      else if (k === 'bands') {
+        check(Array.isArray(v) && v.length <= 128, 'Use up to 128 highlighted ranges.')
+        const axes = new Map(d?.chains.map((c) => [c.key, c.xyz.length / 3]))
+        settings.bands = v.map((item) => {
+          check(
+            item && key(item.key) && (!d || axes.has(item.key)),
+            'Choose an included chain for the range.',
+          )
+          check(
+            Object.keys(item).every((k) => ['key', 'start', 'end', 'color', 'size', 'hidden'].includes(k)),
+            'Check the range settings.',
+          )
+          const max = axes.get(item.key) || maxSites
+          const start = integer(item.start, 1, max - 1),
+            end = integer(item.end, start + 1, max)
+          const b = { key: item.key, start, end }
+          if (item.color != null) b.color = hex(item.color)
+          if (item.size != null) b.size = num(item.size, 0.2, 3)
+          if (item.hidden != null) {
+            check(typeof item.hidden === 'boolean')
+            if (item.hidden) b.hidden = true
+          }
+          return b
+        })
+      } else if (k === 'chains') {
         check(Array.isArray(v) && v.length <= maxChains, 'Use a list of chain settings.')
         const seen = new Set()
         settings.chains = v.map((t) => {
@@ -504,6 +553,7 @@ const ProteinArt = (() => {
         })
       } else settings[k] = hex(v)
     }
+    check(settings.near > settings.far, 'Keep the front clipping plane ahead of the back plane.')
     return settings
   }
 
@@ -538,9 +588,11 @@ const ProteinArt = (() => {
       return [(u * cc - t * sc) * scale, (u * sc + t * cc) * scale, h]
     }
   }
-  function project(drawing, raw = {}, retain = true) {
+  function project(drawing, raw = {}, retain = true, hitList) {
     const d = validateDrawing(drawing),
       v = style(raw, d)
+    const ribbons = ProteinRibbon.look(v),
+      orient = ribbons ? rotation({ ...v, perspective: 0 }) : null
     const rotate = rotation(v),
       palette = palettes[v.palette]
     const overrides = new Map((v.chains || []).map((t) => [t.key, t]))
@@ -556,11 +608,15 @@ const ProteinArt = (() => {
     for (const [index, c] of d.chains.entries()) {
       const opt = overrides.get(c.key) || {}
       if (opt.hidden) continue
-      const points = []
-      for (let i = 0; i < c.xyz.length; i += 3) points.push(rotate(c.xyz[i], c.xyz[i + 1], c.xyz[i + 2]))
+      const frame = ribbons ? ProteinRibbon.trace(c, v, rotate, orient) : null
+      const points = frame?.points || []
+      if (!frame)
+        for (let i = 0; i < c.xyz.length; i += 3) points.push(rotate(c.xyz[i], c.xyz[i + 1], c.xyz[i + 2]))
+      const bands = []
+      for (const b of v.bands || []) if (b.key === c.key) for (let i = b.start; i < b.end; i++) bands[i] = b
       const breaks = new Set(c.breaks)
       for (let j = 1; j < points.length; j++) {
-        if (breaks.has(j)) continue
+        if (breaks.has(j) || bands[j]?.hidden) continue
         const p = points[j - 1],
           q = points[j],
           prev = breaks.has(j - 1) ? p : points[j - 2] || p,
@@ -571,11 +627,20 @@ const ProteinArt = (() => {
         const length = Math.hypot(...q.map((x, i) => x - p[i]))
         if (length < 0.00001) continue
         const k = clip(Math.hypot(q[0] - p[0], q[1] - p[1]) / length, 0, 1)
-        const scale = (opt.size || 1) * (v.style === 'band' ? 0.4 + 0.95 * k * k : 1)
+        const rail = frame?.rail(j)
+        const secondary = c.secondary?.[j - 1] === c.secondary?.[j] ? c.secondary?.[j] : '.'
+        const scale =
+          (opt.size || 1) *
+          (bands[j]?.size || 1) *
+          (v.style === 'band' ? 0.4 + 0.95 * k * k : rail ? rail.width : ribbons ? 0.29 * v.coilWidth : 1)
         ;[p, q, left, right].forEach(grow)
         lines.push({
           index,
           opt,
+          site: j,
+          region: bands[j]?.color,
+          secondary,
+          rail,
           scale,
           points: [p, left, right, q],
           depth,
@@ -586,37 +651,84 @@ const ProteinArt = (() => {
     check(lines.length, 'No connected paths are visible. Choose another chain or model.')
     const xy = Math.max(1, b[0] - a[0], b[1] - a[1])
     const nominal = clip(100 / Math.sqrt(lines.length), 3, 9)
-    const thickness = { trace: 0.55, tube: 1, band: 1.35, beads: 1, cloud: 2.5, silhouette: 2.5 }[v.style]
+    const thickness = {
+      cartoon: 1.55,
+      ribbon: 1.42,
+      trace: 0.55,
+      tube: 1,
+      band: 1.35,
+      beads: 1,
+      cloud: 2.5,
+      silhouette: 2.5,
+    }[v.style]
     const width = round(clip(nominal * v.size * thickness, 0.15, 15))
     const details = lines.map((s) => round(clip(s.scale * width, 0.12, 32)))
     const maximum = Math.max(...details)
-    const extent = maximum * ((v.style === 'beads' ? 0.84 : 0.5) + v.edge * 0.5) + 1.4
+    const extent = maximum * ((v.style === 'beads' ? 0.84 : ribbons ? 0.89 : 0.5) + v.edge * 0.5) + 1.4
     const mag = ((256 - 2 * extent) * v.fit) / xy
     const map = (point) => [0, 1].map((i) => round(128 + (point[i] - (a[i] + b[i]) / 2) * mag))
     const segments = [],
-      widths = []
+      widths = [],
+      rails = []
     for (const g of lines) {
       const f = (g.depth - a[2]) / Math.max(1, b[2] - a[2])
+      g.visible = f >= v.far && f <= v.near
       let color =
+        g.region ||
         g.opt.color ||
-        (v.mode === 'one'
-          ? v.base
-          : v.mode === 'chain'
-            ? palette[g.index % palette.length]
-            : tint(palette, v.mode === 'length' ? g.t : f))
+        (v.mode === 'secondary'
+          ? g.secondary === 'H'
+            ? v.helix
+            : g.secondary === 'E'
+              ? v.sheet
+              : v.loop
+          : v.mode === 'one'
+            ? v.base
+            : v.mode === 'chain'
+              ? palette[g.index % palette.length]
+              : tint(palette, v.mode === 'length' ? g.t : f))
       if (v.style !== 'silhouette' && v.depth > 0) color = shade(color, (f - 0.5) * v.depth * 1.35)
+      if (g.rail && v.light > 0) color = shade(color, g.rail.lighting * v.light * 0.93)
       g.paint = color
       g.width = round(clip(g.scale * width, 0.12, 32))
     }
     lines.sort((u, v) => u.depth - v.depth)
     for (const g of lines) {
-      segments.push([g.paint, ...g.points.flatMap(map)])
+      if (!g.visible) continue
+      if (ribbons) rails.push(ProteinRibbon.offsets(g.rail, g.width))
+      const path = g.points.flatMap(map)
+      if (hitList) {
+        const chain = d.chains[g.index]
+        hitList.push({
+          key: chain.key,
+          position: g.site,
+          x: path[0],
+          y: path[1],
+          type: chain.secondary?.[g.site - 1] || '.',
+        })
+        hitList.push({
+          key: chain.key,
+          position: g.site + 1,
+          x: path[6],
+          y: path[7],
+          type: chain.secondary?.[g.site] || '.',
+        })
+      }
+      segments.push([g.paint, ...path])
       widths.push(g.width)
     }
+    check(segments.length, 'The current depth window hides the whole drawing.')
     return {
       width,
       segments,
-      illustration: { style: v.style, ink: v.ink, light: v.light, edge: v.edge, widths },
+      illustration: {
+        style: v.style,
+        ink: v.ink,
+        light: v.light,
+        edge: v.edge,
+        widths,
+        ...(ribbons ? { rails } : {}),
+      },
       ...(retain ? { drawing: d, view: v } : {}),
     }
   }
@@ -634,6 +746,14 @@ const ProteinArt = (() => {
         edge: num(edge, 0, 1),
         widths: widths.map((v) => num(v, 0.1, 32)),
       },
+    }
+    if (ProteinRibbon.look(t)) {
+      check(Array.isArray(t.rails) && t.rails.length === widths.length, 'Check the ribbon rails.')
+      result.illustration.rails = t.rails.map((row) => {
+        if (row === null) return null
+        check(Array.isArray(row) && [5, 9].includes(row.length), 'Check the projected ribbon offsets.')
+        return row.map((n, i) => (i === 4 ? integer(n, 0, 3) : num(n, -32, 32)))
+      })
     }
     if (trace.drawing) {
       result.drawing = validateDrawing(trace.drawing)
@@ -667,6 +787,12 @@ const ProteinArt = (() => {
       const [color, x, y, ...p] = s
       const d = 'M' + x + ' ' + y + 'C' + p.join(' '),
         w = widths[i]
+      if (ProteinRibbon.look(trace.illustration) && trace.illustration.rails?.[i]) {
+        const strip = ProteinRibbon.strip(s, trace.illustration, trace.illustration.rails[i], w, shade)
+        body += strip.body
+        rim += strip.rim
+        continue
+      }
       if (edge > 0) rim += stroke(ink, (beads ? 0.38 : 1) * w + w * edge, d)
       if (beads) {
         body += stroke(shade(color, -0.35), w * 0.38, d)
@@ -759,7 +885,20 @@ const ProteinArt = (() => {
         'Use edit_figure with op protein. Supply text (PDB or mmCIF) or pdbCode for an included drawing. Optionally select model and a list of chain keys in include. Use import_protein for online requests. It draws schematic Cα paths only. Set retain false for fixed projected paths. The editable version keeps a normalized 3D illustration of the selected chains, including hidden ones. No source file, residue labels or session is retained.',
       editing:
         'Select one editable illustration. Use action update with values, or action fix to discard the 3D drawing. values.chains replaces chain overrides with a list of {key,color?,size?,hidden?}. Position, rotation, scaling and cropping of the layer remain independent. Reprojection resets per-path paint overrides only when resetParts is true. Use inspect_protein for the chain list and view settings.',
+      styling:
+        'Cartoon uses helix and sheet marks from the file and a narrow coil for unmarked positions. Ribbon is a continuous strip. The angles and widths are illustrative. In mode secondary, set helix, sheet and loop colors. far and near set a normalized visible depth interval. Optional bands is a list of {key,start,end,color?,size?,hidden?}. Positions count from 1 within each included chain and are not archive residue numbers. Ranges set the segments from start through end. Later ranges take precedence.',
       examples: [
+        {
+          op: 'protein',
+          options: {
+            pdbCode: '1UBQ',
+            values: {
+              style: 'cartoon',
+              mode: 'secondary',
+              bands: [{ key: 'A', start: 4, end: 9, color: '#CA3972' }],
+            },
+          },
+        },
         {
           op: 'protein',
           options: {

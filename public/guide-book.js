@@ -188,7 +188,7 @@ const GuideBook = (() => {
       ],
       [
         'Illustrate a protein',
-        'Choose a local PDB or mmCIF file or enter a public accession. Set the view, representation, palette and visible chains.',
+        'Search the included protein drawings by name or PDB code, or open a PDB or mmCIF file. Choose Cartoon or Ribbon, drag to rotate, then use Ranges to highlight part of a chain.',
         'proteinIcon',
       ],
       [
