@@ -63,6 +63,19 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
             for i, (g, v, e, l, h) in enumerate(zip(cells, estimates, se, low, high))
         ],
     )
+    scope = a.opt("compareAt", "simple")
+    flat = scope == "cells"
+    if flat:
+        require(len(cells) <= 40, "Use up to 40 cells for all-pairs graphs or choose one comparison factor.")
+        names = [label(g) for g in cells]
+        require(
+            len(set(t[:120] for t in names)) == len(names),
+            "Use shorter, distinct level names to identify each cell.",
+        )
+        levels = [names]
+        factors = [" × ".join(factors)]
+        cells = list(product(*levels))
+    linked = None
     if plot and len(cells) <= 100:
         # Keep the first factor on the X axis and the other factors in the key.
         lines = []
@@ -80,11 +93,12 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
                 )
             )
         a.plot("Estimated means", factors[0], a.names[-1], lines, categories=levels[0], legend=len(levels) > 1)
-    scope = a.opt("compareAt", "simple")
+        if len(levels) == 1 and len(cells) <= 40:
+            linked = a.out["plots"][-1]
     requested = a.opt("contrastSet", "all")
     if requested == "none":
         return
-    key = a.opt("contrastFactor", "first")
+    key = "first" if flat else a.opt("contrastFactor", "first")
     target = {
         "first": 0,
         "second": 1,
@@ -106,7 +120,11 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
         contexts = [()] if scope == "marginal" else list(product(*(levels[k] for k in rest)))
         for context in contexts:
             title = (
-                label([factors[k] + " = " + v for k, v in zip(rest, context)]) if context else "Marginal mean"
+                label([factors[k] + " = " + v for k, v in zip(rest, context)])
+                if context
+                else "All cells"
+                if flat
+                else "Marginal mean"
             )
             weights = []
             for item in levels[j]:
@@ -167,6 +185,16 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
         ps = adjust([details[k][-1] for k in indices], correction)
         for k, p in zip(indices, ps):
             details[k].extend([p, len(indices)])
+    if linked is not None:
+        for r in details:
+            a.pair(
+                levels[0].index(r[3]),
+                levels[0].index(r[2]),
+                r[-2],
+                "Pairwise contrasts · " + correction,
+                correction != "none",
+            )
+        linked["tests"] = a.pairs
     a.table(
         "Pairwise contrasts",
         [

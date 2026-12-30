@@ -469,6 +469,27 @@ test('Linked test brackets update through MCP worksheet revisions', { skip: !ena
   assert.deepEqual(current.style, first.style)
   const svg = await execute('export_figure', { id: update.id, format: 'svg' })
   assert.match(svg.resource.text, /ns  adj\. p = 0\.965/)
+  const object = result.outputs[0].object
+  const apply = await execute('edit_figure', {
+    id: result.id,
+    commands: [
+      {
+        op: 'chartStyle',
+        ids: [object],
+        options: { values: { testMode: 'letters', testAlphabet: 'upper' } },
+      },
+    ],
+  })
+  const labels = async (id) => (await execute('inspect_chart', { id, object })).compactLetters.letters
+  const common = ([a, b]) => a.codes.some((c) => b.codes.includes(c))
+  assert.equal(common(await labels(apply.id)), false)
+  const revised = await execute('edit_worksheet', {
+    id: apply.id,
+    action: 'paste',
+    sheet: result.sheet,
+    values: [[27]],
+  })
+  assert.equal(common(await labels(revised.id)), true)
 })
 
 test(

@@ -787,11 +787,12 @@ function plotAppearance(c) {
     num('band', 'Ribbon color strength', 0.18, 0, 1, 0.01) +
     check('zeroLine', 'Reference line at zero')
   const liveTests = () => {
-    if (!p.tests?.length) return ''
+    if (!p.tests?.length && s.testMode !== 'letters') return ''
     const mode = s.testMode || 'off',
       fmt = s.testFormat || 'p'
     const { shown, chosen } = ScienceData.testsFor(p, s)
-    const choices = p.tests.map((t) => [
+    const letters = mode === 'letters' ? ScienceData.lettersFor(p, s) : null
+    const choices = (p.tests || []).map((t) => [
       t.a + '-' + t.b,
       p.categories[t.a] + ' / ' + p.categories[t.b] + ' · ' + ScienceData.testLabel(t),
     ])
@@ -801,7 +802,8 @@ function plotAppearance(c) {
         'testMode',
         'Show',
         [
-          ['off', 'No linked brackets'],
+          ['off', 'None'],
+          ['letters', 'Compact letters'],
           ['all', 'All comparisons'],
           ['control', 'Against first group'],
           ['significant', 'Below a threshold'],
@@ -809,35 +811,70 @@ function plotAppearance(c) {
         ],
         'off',
       ) +
-        (mode === 'off'
-          ? help('These brackets update when the worksheet changes.')
-          : select(
-              'testFormat',
-              'Display',
-              [
-                ['p', 'p value'],
-                ['stars', 'Significance symbols'],
-                ['both', 'Symbols and p value'],
-              ],
-              'p',
-            ) +
-            (mode === 'significant' ? num('testAlpha', 'Threshold', 0.05, 0.000001, 1) : '') +
-            (mode === 'chosen'
-              ? field('livePairs', 'Choose up to ten', s.testPairs || [], 'chips', { choices })
-              : num('testLimit', 'Maximum brackets', 6, 1, 10, 1)) +
-            help(
-              p.tests[0].test +
-                ' · ' +
-                shown.length +
-                ' of ' +
-                chosen.length +
-                ' selected comparisons shown in test order. Manual brackets take precedence.',
-            ) +
-            (fmt === 'p'
-              ? ''
-              : help(
-                  'Stars mark p ≤ 0.05, 0.01, 0.001 and 0.0001. The test’s adjusted value is used when available.',
-                ))),
+        (letters
+          ? letters.message
+            ? help(letters.message)
+            : num('testAlpha', 'Threshold', 0.05, 0.000001, 1) +
+              both(
+                select(
+                  'testAlphabet',
+                  'Letters',
+                  [
+                    ['lower', 'a, b, c'],
+                    ['upper', 'A, B, C'],
+                  ],
+                  'lower',
+                ),
+                select(
+                  'testOrder',
+                  'Start at',
+                  [
+                    ['forward', 'First group'],
+                    ['reverse', 'Last group'],
+                  ],
+                  'forward',
+                ),
+              ) +
+              both(
+                num('testSize', 'Size', s.size || 14, 6, 32),
+                picker('testColor', 'Color', s.ink || '#20273c'),
+              ) +
+              help(
+                letters.pairs +
+                  ' comparisons · ' +
+                  (letters.adjusted ? 'adjusted p values' : 'reported p values'),
+              ) +
+              help(letters.meaning) +
+              help(letters.letters.map((v) => v.group + ' (' + v.label + ')').join(' · '))
+          : mode === 'off' || !p.tests?.length
+            ? help('Linked comparisons update when the worksheet changes.')
+            : select(
+                'testFormat',
+                'Display',
+                [
+                  ['p', 'p value'],
+                  ['stars', 'Significance symbols'],
+                  ['both', 'Symbols and p value'],
+                ],
+                'p',
+              ) +
+              (mode === 'significant' ? num('testAlpha', 'Threshold', 0.05, 0.000001, 1) : '') +
+              (mode === 'chosen'
+                ? field('livePairs', 'Choose up to ten', s.testPairs || [], 'chips', { choices })
+                : num('testLimit', 'Maximum brackets', 6, 1, 10, 1)) +
+              help(
+                p.tests[0].test +
+                  ' · ' +
+                  shown.length +
+                  ' of ' +
+                  chosen.length +
+                  ' selected comparisons shown in test order. Manual brackets take precedence.',
+              ) +
+              (fmt === 'p'
+                ? ''
+                : help(
+                    'Stars mark p ≤ 0.05, 0.01, 0.001 and 0.0001. The test’s adjusted value is used when available.',
+                  ))),
       true,
       'liveTests',
     )
@@ -2260,8 +2297,8 @@ async function openDataLab({
         (!m.controls.includes('pairSurvival') || settings.pairSurvival) &&
         settings.contrastSet !== 'none' &&
         (!m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc)),
-      family: () => settings.contrastSet !== 'none',
-      contrastFactor: () => settings.contrastSet !== 'none',
+      family: () => settings.contrastSet !== 'none' && settings.compareAt !== 'cells',
+      contrastFactor: () => settings.contrastSet !== 'none' && settings.compareAt !== 'cells',
       compareAt: () => settings.contrastSet !== 'none',
       reference: () =>
         (key !== 'summary_t' || settings.summaryT === 'one') &&

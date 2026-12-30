@@ -473,8 +473,10 @@ const ScienceData = (() => {
     format: ['auto', 'fixed', 'scientific', 'percent'],
     angle: ['auto', 'flat', 'diagonal', 'vertical'],
     riskMode: ['none', 'risk', 'events', 'censored', 'full'],
-    testMode: ['off', 'all', 'control', 'significant', 'chosen'],
+    testMode: ['off', 'all', 'control', 'significant', 'chosen', 'letters'],
     testFormat: ['p', 'stars', 'both'],
+    testAlphabet: ['lower', 'upper'],
+    testOrder: ['forward', 'reverse'],
     theme: ['paper', 'clean', 'classic', 'dark', 'mono'],
     heat: ['diverge', 'sequential', 'viridis', 'fire', 'gray', 'icefire', 'magma', 'cividis'],
     matrixView: ['mixed', 'tiles', 'text', 'dots'],
@@ -510,6 +512,7 @@ const ScienceData = (() => {
     'suffix',
   ]
   const styleColors = [
+    'testColor',
     'valueColor',
     'rightColor',
     'leftColor',
@@ -630,6 +633,7 @@ const ScienceData = (() => {
     riskSize: [7, 24],
     testAlpha: [0.000001, 1],
     testLimit: [1, 10, 1],
+    testSize: [6, 32],
     digits: [0, 12, 1],
     xTicks: [2, 30, 1],
     yTicks: [2, 30, 1],
@@ -1163,6 +1167,13 @@ const ScienceData = (() => {
         },
       },
       {
+        op: 'chartStyle',
+        options: {
+          values: { testMode: 'letters', testAlpha: 0.05, testAlphabet: 'lower', testOrder: 'forward' },
+        },
+        requires: 'One current p value per pair. Shared letters indicate non-rejection, not equivalence.',
+      },
+      {
         method: 'cluster_map',
         example: true,
         options: { cutRows: 3, cutCols: 3 },
@@ -1273,6 +1284,96 @@ const ScienceData = (() => {
     const label =
       (test.adjusted ? 'adj. p' : 'p') + (p < 0.0001 ? ' < 0.0001' : ' = ' + Number(p.toPrecision(3)))
     return mode === 'stars' ? stars : mode === 'both' ? stars + '  ' + label : label
+  }
+  // A bounded edge-clique cover. Edges connect categories whose reported
+  // p exceeds alpha. A group can belong to several sets. We never infer
+  // transitivity from a chain of non-rejections, or fill in a missing test.
+  function lettersFor(plot, s = {}) {
+    const n = plot?.categories?.length || 0
+    const tests = plot?.tests || []
+    const unavailable = {
+      message: 'Compare every pair once to use compact letters. Choose an all-pairs test in Setup.',
+    }
+    if (n < 2 || n > 45 || tests.length !== (n * (n - 1)) / 2) return unavailable
+    const alpha = s.testAlpha ?? 0.05
+    const ties = Array.from({ length: n }, () => new Set())
+    const used = new Set()
+    for (const { a, b, p } of tests) {
+      const key = Math.min(a, b) * n + Math.max(a, b)
+      if (used.has(key) || a === b || !ties[a] || !ties[b] || !numeric(p, 0, 1)) return unavailable
+      used.add(key)
+      if (p > alpha) {
+        ties[a].add(b)
+        ties[b].add(a)
+      }
+    }
+    const shown = new Set()
+    for (const series of plot.series || []) {
+      if (series.shape === 'link' || s.tones?.[series.paint]?.hidden) continue
+      for (const [x] of series.points) if (whole(x, 0, n - 1)) shown.add(x)
+    }
+    const indices = Array.from({ length: n }, (_, i) => i).filter((i) => shown.has(i))
+    if (indices.length < 2) return { message: 'Show at least two groups to use compact letters.' }
+    if (s.testOrder === 'reverse') indices.reverse()
+    const counts = Array.from({ length: n }, () => new Uint16Array(n))
+    const sets = []
+    for (const i of indices) {
+      for (const j of indices) {
+        if (i === j || !ties[i].has(j) || counts[i][j]) continue
+        const members = [i, j]
+        let candidates = indices.filter((k) => ties[i].has(k) && ties[j].has(k))
+        while (candidates.length) {
+          let best,
+            high = -1
+          for (const k of candidates) {
+            const score =
+              members.filter((v) => !counts[k][v]).length * (n + 1) +
+              candidates.filter((v) => ties[k].has(v)).length
+            if (score > high) {
+              high = score
+              best = k
+            }
+          }
+          members.push(best)
+          candidates = candidates.filter((k) => ties[best].has(k))
+        }
+        for (const a of members) for (const b of members) counts[a][b]++
+        sets.push(members)
+      }
+      if (!counts[i][i]) sets.push([i])
+    }
+    // Remove redundant cliques without losing any pair or isolated group.
+    for (let i = sets.length - 1; i >= 0; i--) {
+      const m = sets[i]
+      if (m.every((a) => m.every((b) => counts[a][b] >= 2))) {
+        for (const a of m) for (const b of m) counts[a][b]--
+        sets.splice(i, 1)
+      }
+    }
+    const groups = Array.from({ length: n }, () => [])
+    const start = s.testAlphabet === 'upper' ? 65 : 97
+    sets.forEach((v, j) => {
+      const mark = String.fromCharCode(start + (j % 26)) + (j < 26 ? '' : String(Math.floor(j / 26) + 1))
+      v.forEach((i) => groups[i].push(mark))
+    })
+    return {
+      alpha,
+      adjusted: tests.every((t) => t.adjusted),
+      pairs: tests.length,
+      letters: groups.flatMap((codes, i) =>
+        codes.length
+          ? [
+              {
+                index: i,
+                group: plot.categories[i],
+                codes,
+                label: codes.join(sets.length <= 26 ? '' : '·'),
+              },
+            ]
+          : [],
+      ),
+      meaning: 'Groups sharing a letter have p above the threshold. This does not establish equivalence.',
+    }
   }
   function testsFor(plot, s = {}) {
     const choices = plot?.tests || []
@@ -1540,6 +1641,7 @@ const ScienceData = (() => {
     riskPanel,
     riskCounts,
     testsFor,
+    lettersFor,
     testLabel,
     pairedPanels,
     imageResult,

@@ -1140,7 +1140,15 @@ const ScientificDrawing = (() => {
     const rotH = angle === -90 ? 1 : 0.7071
     const tickSpace = offH ? 0 : angle ? Math.min(H * 0.25, rotH * lengthH) + fs + 8 : fs + 13
     const brackets = ScienceData.testsFor(p, s).brackets
-    const topSpace = brackets.length ? brackets.length * (fs + 10) + 7 : 0
+    const cld = s.testMode === 'letters' ? ScienceData.lettersFor(p, s) : null
+    if (cld?.message) throw Error(cld.message)
+    const letterSize = s.testSize || fs
+    const widest = cld ? Math.max(...cld.letters.map((v) => estimate(v.label, letterSize))) * 1.12 : 0
+    const rotateLetters = !horizontal && widest + 5 > (padR - padL) / Math.max(1, cats.length)
+    const letterSpace = cld
+      ? (horizontal || rotateLetters ? Math.max(letterSize, widest) : letterSize) + 12
+      : 0
+    const topSpace = (brackets.length ? brackets.length * (fs + 10) + 7 : 0) + letterSpace
     let L = padL,
       R = padR - (horizontal ? topSpace : 0),
       T = chartLeg.top + 8 + (horizontal ? 0 : topSpace),
@@ -1205,6 +1213,7 @@ const ScientificDrawing = (() => {
         sections: a.parts?.map((part) => [part.min, part.max]) || [[a.min, a.max]],
       })
       const hidden = (x, y) => (xa.contains && !xa.contains(x)) || (ya.contains && !ya.contains(y))
+      if (cld) g.audit.compactLetters = cld
       g.audit.axes = {
         horizontal,
         secondAxis: dual.mode,
@@ -1829,15 +1838,28 @@ const ScientificDrawing = (() => {
         })
       }
     }
+    if (cld) {
+      const size = Math.min(letterSize, groupWidth * 0.76)
+      if (size < 6) throw Error('Give the groups more space to show compact letters or use a wider graph.')
+      for (const row of cld.letters) {
+        if (xa.contains && !xa.contains(row.index)) continue
+        const at = Xpos(row.index),
+          color = s.testColor || ink
+        if (horizontal) label(R + 6, at + size * 0.35, row.label, size, 'start', color, true)
+        else if (rotateLetters)
+          label(at + size * 0.34, T - 6, row.label, size, 'start', color, true, undefined, -90)
+        else label(at, T - 7, row.label, size, 'middle', color, true)
+      }
+    }
     for (const [k, q] of brackets.entries()) {
       if (xa.contains && (!xa.contains(q.a) || !xa.contains(q.b))) continue
       const x1 = Xpos(q.a),
         x2 = Xpos(q.b),
-        y = T - 8 - k * (fs + 10)
+        y = T - 8 - letterSpace - k * (fs + 10)
       if (horizontal) {
         if (Math.min(x1, x2) < T || Math.max(x1, x2) > B)
           throw Error('Bracket positions must be inside the X axis.')
-        const x = R + 8 + k * (fs + 10)
+        const x = R + 8 + letterSpace + k * (fs + 10)
         path('M' + xy(x - 5, x1) + 'L' + xy(x, x1) + 'L' + xy(x, x2) + 'L' + xy(x - 5, x2), ink, 1.5)
         label(x + fs, (x1 + x2) / 2, q.label, fs, 'middle', ink, true, h, 90)
         continue

@@ -373,3 +373,68 @@ test('Saved numeric column choices move with the measurements across structural 
     /calculated/,
   )
 })
+
+test('Compact letters preserve every pair decision, including overlapping groups', () => {
+  let seed = 437
+  const uniform = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const make = (n, probs) =>
+    S.plot({
+      title: 'Groups',
+      categories: Array.from({ length: n }, (_, i) => 'Group ' + (i + 1)),
+      series: Array.from({ length: n }, (_, i) => ({ shape: 'strip', points: [[i, i + 2]], paint: i })),
+      tests: Array.from({ length: n }, (_, i) =>
+        Array.from({ length: i }, (_, j) => ({ a: j, b: i, p: probs(j, i), adjusted: true, test: 'Holm' })),
+      ).flat(),
+    })
+  const simple = make(3, (i, j) => (i === 0 && j === 2 ? 0.05 : 0.1))
+  const plain = S.lettersFor(simple)
+  assert.deepEqual(
+    plain.letters.map((v) => v.label),
+    ['a', 'ab', 'b'],
+  )
+  const alt = S.lettersFor(simple, { testAlphabet: 'upper', testOrder: 'reverse' })
+  assert.deepEqual(
+    alt.letters.map((v) => v.label),
+    ['B', 'AB', 'A'],
+  )
+  assert.deepEqual(
+    S.lettersFor(simple, { tones: [{}, { hidden: true }, {}] }).letters.map((v) => v.label),
+    ['a', 'b'],
+  )
+  assert.deepEqual(
+    S.lettersFor(simple, { testAlpha: 0.04 }).letters.map((v) => v.label),
+    ['a', 'a', 'a'],
+  )
+  const incomplete = { ...simple, tests: simple.tests.slice(1) }
+  assert.match(S.lettersFor(incomplete).message, /every pair/)
+  assert.match(
+    S.lettersFor({ ...simple, tests: [simple.tests[0], ...simple.tests.slice(0, 2)] }).message,
+    /every pair/,
+  )
+  assert.throws(() => D.svg({ plot: incomplete, style: { testMode: 'letters' } }), /every pair/)
+  for (const n of [2, 3, 7, 9, 16, 30, 40]) {
+    for (const threshold of [0, 0.2, 0.5, 0.8, 1]) {
+      const raw = make(n, () => (uniform() < threshold ? 0.04 : 0.7))
+      const { letters } = S.lettersFor(raw)
+      assert.equal(letters.length, n)
+      assert.ok(letters.every((v) => v.codes.length > 0))
+      assert.deepEqual(S.lettersFor({ ...raw, tests: raw.tests.slice().reverse() }).letters, letters)
+      for (const { a, b, p } of raw.tests) {
+        assert.equal(
+          letters[a].codes.some((c) => letters[b].codes.includes(c)),
+          p > 0.05,
+        )
+      }
+    }
+  }
+  for (const horizontal of [false, true]) {
+    const style = S.style({ testMode: 'letters', horizontal, testColor: '#7D1453', testSize: 17 })
+    const audit = {}
+    D.render({ plot: simple, style }, null, audit)
+    assert.deepEqual(audit.compactLetters, plain)
+    const svg = D.svg({ plot: simple, style })
+    assert.match(svg, />ab<\/text>/)
+    assert.match(svg, /#7D1453/)
+    assert.ok(new Resvg(svg).render().width > 0)
+  }
+})

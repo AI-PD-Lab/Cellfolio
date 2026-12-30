@@ -121,7 +121,9 @@ CONTROLS = {
         "Compare levels of",
         "first=First factor|second=Second factor|third=Third factor|fourth=Fourth factor|fifth=Fifth factor|sixth=Sixth factor|seventh=Seventh factor|all=All factors",
     ),
-    "compareAt": select("Compare", "simple=Within each combination|marginal=Marginal means"),
+    "compareAt": select(
+        "Compare", "simple=Within each combination|marginal=Marginal means|cells=All cell means"
+    ),
     "contrastSet": select(
         "Contrasts",
         "all=All pairs|control=Against first level|adjacent=Consecutive pairs|none=No pairwise tests",
