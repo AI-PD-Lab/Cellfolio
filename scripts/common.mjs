@@ -85,6 +85,7 @@ export const extensions = [
   'public/paste-data.js',
   'public/artwork-kit.js',
   'public/project-shelf.js',
+  'public/guide-book.js',
   'public/authoring.js',
   'public/press.js',
   'public/slide-charts.js',

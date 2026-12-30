@@ -97,7 +97,7 @@ async function setup() {
           return new Response('Forbidden', { status: 403 })
         return require('./assistant.cjs')(request, engine.author, science)
       }
-      if (name === '/api/science' || name === '/api/assets' || name === '/api/figures' || name.startsWith('/api/figures/')) {
+      if (name === '/api/info' || name === '/api/science' || name === '/api/assets' || name === '/api/figures' || name.startsWith('/api/figures/')) {
         const origin = request.headers.get('origin')
         if (origin && origin !== base) return new Response('Forbidden', { status: 403 })
         if (!['GET', 'POST'].includes(request.method))
@@ -141,7 +141,7 @@ async function setup() {
   const act = (name) => () => {
     if (win)
       win.webContents
-        .executeJavaScript('if(!dialog.open)acts[' + JSON.stringify(name) + ']()', true)
+        .executeJavaScript('if(!document.querySelector("dialog[open]"))acts[' + JSON.stringify(name) + ']()', true)
         .catch(() => {})
   }
   Menu.setApplicationMenu(
@@ -196,7 +196,9 @@ async function setup() {
       {
         label: 'Help',
         submenu: [
-          { label: 'Shortcuts', click: act('help') },
+          { label: 'Cellfolio Guide', click: act('help') },
+          { label: 'Shortcuts', click: act('shortcuts') },
+          { label: 'Installed Tools', click: act('installed') },
           { label: 'Artwork Credits', click: act('credits') },
           ...(!isMac ? [{ role: 'about' }] : []),
         ],

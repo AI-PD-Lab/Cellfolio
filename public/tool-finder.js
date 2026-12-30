@@ -534,6 +534,28 @@ const ToolFinder = (() => {
       if (id && items.some((v) => v.id === id)) choose(items.findIndex((v) => v.id === id))
     })
   }
-  return { open }
+  function inspect(id) {
+    staticList()
+    const row = map.get(id)
+    return row ? { ...row, blocked: blocked(row) } : null
+  }
+  async function launch(id) {
+    staticList()
+    if (!map.has(id)) await load()
+    return run(map.get(id))
+  }
+  // The guide only needs public tool names. Do not fetch a person's
+  // artwork and icon drawers until they open Find or have custom bindings.
+  async function guideTools() {
+    staticList()
+    if ([...options.keys.keys()].some((k) => /^(mine|artwork):/.test(k))) return load()
+    if (!PrintProof.available()) return
+    const [data, images] = await Promise.all(
+      ['catalog', 'image_catalog'].map((k) => LabUI.catalog(k).catch(() => null)),
+    )
+    for (const row of T.science(data, images)) map.set(row.id, row)
+  }
+  const assigned = () => [...options.keys].map(([id, k]) => [id, k])
+  return { open, inspect, launch, guideTools, assigned }
 })()
 acts.findTool = ToolFinder.open

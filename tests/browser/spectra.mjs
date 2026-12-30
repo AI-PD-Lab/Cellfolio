@@ -32,6 +32,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await hold()
   await step('side:style')
   await set('style.heat', 'viridis')
+  await click('#lab details:has([data-bind="style.heatStepY"]):not([open]) > summary')
   await fill('style.heatStepY', 4)
   await p.keyboard.press('Tab')
   await hold()

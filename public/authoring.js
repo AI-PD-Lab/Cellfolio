@@ -2149,6 +2149,7 @@ function createAuthoring(engine, library) {
     TextWrap,
     TextPins,
     ProjectShelf,
+    GuideBook,
     TypeStyles,
     BioBrush,
     BioDesign,

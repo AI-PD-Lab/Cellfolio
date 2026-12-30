@@ -126,6 +126,7 @@ async function showHome() {
     '<div class="homeHeader"><div class="homeInner"><div class="brand">' +
     $('.brand').innerHTML +
     '</div><div class="spacer"></div>' +
+    btn('help', 'book-open', 'Guide', 'Cellfolio guide and shortcuts') +
     btn('resume', 'arrow-right', 'Back to editor') +
     '</div></div>' +
     '<div class="homeBody"><div class="homeTitle"><h1>My workspace</h1><div class="spacer"></div>' +

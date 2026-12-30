@@ -10,12 +10,15 @@ module.exports = async function audit(win) {
     if(!savedArt.id || savedArt.count!==doc.things.length)throw Error('Artwork library failed '+(savedArt.error||''))
     const groups=await requestProject('?library=1')
     if(!Array.isArray(groups.folders))throw Error('Missing project organizer')
-    const counts={}
+    const info=await GuideUI.inventory()
+    if(!info.tools.includes('learn_cellfolio')||info.commands.length<85)throw Error('Missing tool guide')
+    const counts={tools:info.tools.length}
     if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){
       const db=await LabUI.catalog('catalog')
       const tools=await LabUI.catalog('image_catalog')
       counts.data=db.methods.length
       counts.image=tools.commands.length
+      if(!info.tools.includes('desktop_exchange')||info.methods?.length!==counts.data||info.images?.length!==counts.image)throw Error('Incorrect app tool list')
       const table=await LabUI.request('sample',{method:'paired'})
       const stats=await LabUI.request('analyze',{method:'paired',table})
       if(!stats.tables.length||counts.data<292)throw Error('Data Lab is incomplete')

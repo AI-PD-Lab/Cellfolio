@@ -37,6 +37,7 @@ try {
   const ids = new Set(tools.map((t) => t.name))
   assert.equal(ids.size, tools.length)
   for (const id of [
+    'learn_cellfolio',
     'inspect_text_pins',
     'inspect_text_wrap',
     'inspect_pdf',
@@ -55,6 +56,9 @@ try {
   ])
     assert.ok(ids.has(id), id)
   assert.equal((await call('list_figures')).figures.length, 0)
+  assert.ok(
+    (await call('learn_cellfolio', { topic: 'fit' })).steps.some((s) => s.open?.tool === 'data:curve_set'),
+  )
   const source = await call('create_figure', { name: 'App test', template: 'car-t' })
   const { created } = await call('manage_project_folder', { action: 'create', name: 'Tests' })
   await call('organize_figures', {

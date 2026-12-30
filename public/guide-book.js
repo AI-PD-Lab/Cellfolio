@@ -1,0 +1,754 @@
+// A guide step points to the same tool as Find. No stored script, executable
+// action string or document contents are involved in looking up a topic.
+const GuideBook = (() => {
+  const groups = {
+    start: 'Getting started',
+    drawing: 'Illustration',
+    publishing: 'Layout and type',
+    graphs: 'Graphs and data',
+    photo: 'Image Lab',
+    work: 'Projects and export',
+  }
+  const shortcuts = [
+    ['Move around', 'Select', 'V'],
+    ['Move around', 'Pan', 'H or Space + drag'],
+    ['Move around', 'Fit artboard', 'Mod+0'],
+    ['Move around', 'Find a tool', 'Mod+K'],
+    ['Move around', 'Next or previous artboard', 'Page Down / Page Up'],
+    ['Move around', 'Show rulers', 'Mod+R'],
+    ['Draw', 'Text', 'T'],
+    ['Draw', 'Arrow or line', 'A / L'],
+    ['Draw', 'Rectangle or ellipse', 'R / O'],
+    ['Draw', 'Pattern brush', 'B'],
+    ['Draw', 'Measure', 'M'],
+    ['Select and edit', 'Toggle a layer', 'Shift, Alt, Ctrl or ⌘ + click'],
+    ['Select and edit', 'Select enclosed objects', 'Drag right'],
+    ['Select and edit', 'Select touched objects', 'Drag left'],
+    ['Select and edit', 'Add to selection', 'Shift + drag'],
+    ['Select and edit', 'Subtract', 'Alt + drag on empty space'],
+    ['Select and edit', 'Duplicate selection', 'Mod+D'],
+    ['Select and edit', 'Duplicate and move', 'Alt + drag artwork'],
+    ['Select and edit', 'Constrain movement or angle', 'Shift'],
+    ['Select and edit', 'Bypass snapping', 'Mod'],
+    ['Select and edit', 'Group', 'Mod+G'],
+    ['Select and edit', 'Ungroup', 'Mod+Shift+G'],
+    ['Select and edit', 'Raise or lower', 'Mod+] / Mod+['],
+    ['Select and edit', 'Copy or paste style', 'Mod+Alt+C / Mod+Alt+V'],
+    ['Select and edit', 'Finish a text edit', 'Mod+Enter'],
+    ['Select and edit', 'Cancel', 'Esc'],
+    ['Project', 'Undo', 'Mod+Z'],
+    ['Project', 'Redo', 'Mod+Shift+Z'],
+    ['Project', 'Save a project file', 'Mod+S'],
+    ['Project', 'Save a copy', 'Mod+Shift+S'],
+    ['Project', 'Open', 'Mod+O'],
+    ['Project', 'Export', 'Mod+E'],
+  ]
+  const topics = []
+  function add(group, id, title, icon, summary, steps, note = '', more = []) {
+    topics.push({
+      group,
+      id,
+      title,
+      icon,
+      summary,
+      steps: steps.map(([name, detail, tool]) => ({ name, detail, ...(tool ? { tool } : {}) })),
+      note,
+      more,
+    })
+  }
+  add(
+    'start',
+    'first',
+    'Make your first figure',
+    'panels-top-left',
+    'Build a figure from editable objects. Keep a working copy before preparing the final image.',
+    [
+      [
+        'Choose a starting point',
+        'Open a template from Home or go to File and start a blank figure. A template opens as a new draft.',
+        'allTemplates',
+      ],
+      [
+        'Add your own artwork',
+        'Switch between Bio icons and ML icons. Click to insert, or drag an icon to a particular spot. Double-click to edit its parts.',
+        'panel:icons',
+      ],
+      [
+        'Add labels',
+        'Choose Text, then drag a box. Double-click to edit. Enter starts another line. Use ⌘ or Ctrl with Enter to finish.',
+        'mode:text',
+      ],
+      [
+        'Check the result',
+        'Set a print width and look for clipped content, small type or low-resolution images before export.',
+        'preflight',
+      ],
+    ],
+    'Drafts autosave on this device. Download the project file to keep an independent editable copy.',
+    ['project', 'export', 'workspace'],
+  )
+  add(
+    'start',
+    'select',
+    'Select, arrange and resize',
+    'mouse-pointer-2',
+    'Select several objects, change their size together and line them up with each other or the page.',
+    [
+      [
+        'Build a selection',
+        'Drag right over empty space to enclose objects. Drag left to include anything touched. Hold Shift to add, or Option or Alt to subtract. Modifier-click individual layers to toggle them.',
+        'mode:select',
+      ],
+      [
+        'Line up your objects',
+        'Right-click for align, distribute and group. Use Arrange for positions, equal gaps and reference points.',
+        'panel:arrange',
+      ],
+      [
+        'Set the proportions',
+        'Drag a side handle to change one dimension. Switch Keep ratio to Free size for independent scales. The circular handle rotates the selection.',
+        'transformSelection',
+      ],
+      [
+        'Keep things together',
+        'Group the selected layers. Use the layer tree to name, reorder, lock, hide or isolate a group.',
+        'panel:layers',
+      ],
+    ],
+    'Use the Layers panel to reach artwork covered by another object.',
+    ['snapSettings', 'pageGuides', 'constraints'],
+  )
+  add(
+    'start',
+    'setup',
+    'Set up your workspace',
+    'panels-top-left',
+    'Keep the tools you use most within reach.',
+    [
+      [
+        'Pick a workspace',
+        'Choose a preset, move or hide tabs, adjust the sidebars and save the layout under your own name.',
+        'workspace',
+      ],
+      [
+        'Find a tool',
+        'Use Find or press ⌘ or Ctrl with K. Search for a task, icon or method. Pin a result for later or set a free shortcut.',
+      ],
+      [
+        'Find a layer',
+        'Select a layer in the layer tree, then adjust the selection in Arrange. Open the right sidebar to keep both available.',
+        'panel:layers',
+      ],
+    ],
+    'Workspace preferences and keyboard shortcuts stay on this device.',
+    ['panel:arrange', 'history'],
+  )
+  add(
+    'drawing',
+    'parts',
+    'Restyle an icon or save a panel',
+    'layers',
+    'Change the color and shape of individual details, then reuse the result.',
+    [
+      [
+        'Choose artwork',
+        'Search by name, category or tag. Use the library selector to switch between biological and machine learning icons.',
+        'panel:icons',
+      ],
+      [
+        'Edit the details',
+        'Double-click the artwork. Select individual parts or drag around several. Save a part set to select it again. Use color families to preserve shading.',
+        'parts',
+      ],
+      [
+        'Keep an editable copy',
+        'Select a panel or group and save it to My icons. Give it a folder and tags. Choose explicitly whether to include linked sources.',
+        'saveArtwork',
+      ],
+      [
+        'Reuse it',
+        'Insert the saved artwork into another figure. The new copy can be edited independently.',
+        'artworkLibrary',
+      ],
+    ],
+    'Check File → Artwork credits for the original sources and license information.',
+    ['illustration', 'colorStudio', 'swatches'],
+  )
+  add(
+    'drawing',
+    'sources',
+    'Bring in images and structures',
+    'image',
+    'Create editable artwork from an image, a structure identifier or a connected desktop session.',
+    [
+      [
+        'Convert an image',
+        'Open the icon converter, crop the artwork, reduce colors and compare styles before saving the new icon.',
+        'createIcon',
+      ],
+      [
+        'Illustrate a protein',
+        'Choose a local PDB or mmCIF file or enter a public accession. Set the view, representation, palette and visible chains.',
+        'proteinIcon',
+      ],
+      [
+        'Use a running app',
+        'On desktop, open My icons for ChemDraw and PyMOL imports. The matching bridge must be installed and running.',
+        'panel:personal',
+      ],
+    ],
+    'A diagram is a simplified projection. Keep the original structure or session as its source.',
+    ['liveChem', 'livePy', 'upload'],
+  )
+  add(
+    'drawing',
+    'brushes',
+    'Draw membranes, DNA and ink',
+    'paintbrush',
+    'Fit repeated motifs to a curve, trim a strand or draw a pressure-sensitive stroke.',
+    [
+      [
+        'Start with a brush',
+        'Preview a biological pattern. Place it as a new stroke, or apply a compatible brush to a selected curve.',
+        'bioBrush',
+      ],
+      [
+        'Adjust the path',
+        'Select a brush stroke to change its bends, spacing and end points. Move the curve handles on the canvas.',
+        'editBrush',
+      ],
+      [
+        'Show base pairs',
+        'In Brushes choose a paired DNA style. Adjust the visible range for each strand independently, then check the overhang in the preview.',
+        'panel:brushes',
+      ],
+      [
+        'Make a freehand mark',
+        'Choose a preset and draw with a mouse or pen. Use width controls to taper or thicken the stroke.',
+        'ink',
+      ],
+    ],
+    'Brushes remain editable until converted to ordinary curves.',
+    ['inkWidth', 'shapeLibrary', 'pathStudio'],
+  )
+  add(
+    'drawing',
+    'models',
+    'Build model diagrams',
+    'network',
+    'Combine model blocks, icons and connectors into an editable workflow.',
+    [
+      [
+        'Choose the structure',
+        'Open a model layout or a diagram. In a diagram, paste a text outline, choose a layout and adjust the order of steps.',
+        'diagram',
+      ],
+      [
+        'Set a block style',
+        'Use an opaque solid block or choose a treatment with separate side shades. Change dimensions and labels as needed.',
+        'moduleBlock',
+      ],
+      [
+        'Link branches',
+        'Select one source and at least two destinations. Set the fork position and individual labels, then move the connected blocks.',
+        'branches',
+      ],
+      [
+        'Repeat a stage',
+        'With compatible artwork selected, preview copies on a line, curve or grid. Detach when the stages need to differ.',
+        'sequences',
+      ],
+    ],
+    'Use ML icons for individual components. Keep the diagram linked if the step order may change.',
+    ['modelGallery', 'network', 'route'],
+  )
+  add(
+    'drawing',
+    'vectors',
+    'Build and paint vector shapes',
+    'pen-tool',
+    'Edit outlines, combine intersecting contours and layer fills without flattening the drawing.',
+    [
+      [
+        'Place the geometry',
+        'Start with an adjustable shape or draw a curve using the Pen. Drag the controls to adjust its proportions.',
+        'shapeLibrary',
+      ],
+      [
+        'Refine the outline',
+        'Select a vector and open Curve studio for nodes, joins, precise cuts and live distortions.',
+        'pathStudio',
+      ],
+      [
+        'Fill enclosed areas',
+        'Select the artwork that defines the edges. Preview the regions, close small gaps and paint the areas you want to keep.',
+        'vectorFill',
+      ],
+      [
+        'Style the result',
+        'Add and reorder fills and strokes in Appearance. Try a gradient, a tile or a live mask.',
+        'appearance',
+      ],
+    ],
+    'A live mask follows its source. Keep a copy before permanently combining or cutting shapes.',
+    ['pen', 'shapeBuilder', 'liveMask', 'plane'],
+  )
+  add(
+    'publishing',
+    'pages',
+    'Assemble a multi-panel figure',
+    'layout-grid',
+    'Lay out labeled panels on a measured page and carry recurring details to additional pages.',
+    [
+      [
+        'Set the page',
+        'Open artboards to choose dimensions and add pages. Set the publication width to check the final size.',
+        'artboards',
+      ],
+      [
+        'Build a panel grid',
+        'Choose the rows, columns, label style and spaces between panels. Place existing artwork or another figure into a panel.',
+        'figureStudio',
+      ],
+      [
+        'Align details',
+        'Use shared margins, guides and snapping. Set constraints for anything that should stay attached to a page edge on resize.',
+        'pageGuides',
+      ],
+      [
+        'Reuse a page layout',
+        'Make a master from a page or a selection. Apply it to other artboards and detach a copy for independent changes.',
+        'masters',
+      ],
+    ],
+    'Export individual artboards, a multipage PDF or a slide deck.',
+    ['printSize', 'placeFigure', 'constraints', 'export'],
+  )
+  add(
+    'publishing',
+    'type',
+    'Style captions and wrap text',
+    'type',
+    'Flow a caption through columns, shape its edges and attach symbols to words.',
+    [
+      [
+        'Lay out the caption',
+        'Use Text studio for columns, tabs, indents, spacing and character styling. Select several frames in reading order to link a story.',
+        'typeStudio',
+      ],
+      [
+        'Keep typography consistent',
+        'Save paragraph and character styles. A change to a style updates the linked text.',
+        'textStyles',
+      ],
+      [
+        'Flow around artwork',
+        'Select a text box and artwork, then choose Wrap. Choose the outline and adjust the four gaps. Trace a visible edge for a custom contour.',
+        'textWrap',
+      ],
+      [
+        'Pin a marker',
+        'Select the caption and a symbol. Choose Pin and click a word in the preview. Set an inline size in em, or float the layer beside its line.',
+        'textPin',
+      ],
+    ],
+    'Pins follow linked frames on the same artboard. Check Proof for missing anchors or overflowing text.',
+    ['typeFlow', 'typePath', 'preflight'],
+  )
+  add(
+    'publishing',
+    'records',
+    'Create a series from a worksheet',
+    'table-2',
+    'Link labels, icons and colors to records, then repeat the same layout for other rows.',
+    [
+      [
+        'Prepare the source',
+        'Paste a table with a header row. Check the separator, numeric columns and decimal convention. Keep the worksheet.',
+        'pasteData',
+      ],
+      [
+        'Link a layer',
+        'Select a text or artwork layer. Choose its source field and the row to preview.',
+        'dataField',
+      ],
+      [
+        'Generate copies',
+        'Check a small set of rows first. Choose a new artboard per record or a grid of copies on each page.',
+        'mergeRecords',
+      ],
+    ],
+    'Inspect long names and missing values before exporting the whole set.',
+    ['figureTable', 'preflight'],
+  )
+  add(
+    'graphs',
+    'first-plot',
+    'Make a graph from a table',
+    'chart-column',
+    'Start with a pasted range or a workbook. Check the column assignments, add a graph and revise the source.',
+    [
+      [
+        'Bring in values',
+        'Paste spreadsheet cells. Verify the header, units and any empty entries. To read workbook sheets, open Data and graphs.',
+        'pasteData',
+      ],
+      [
+        'Choose a graph',
+        'Choose how rows map to points, groups or replicates. Inspect the preview and exclusions before adding the plot.',
+        'dataLab',
+      ],
+      [
+        'Edit a linked graph',
+        'Select the graph to reopen it. Edit its worksheet or change axes and series. Check which outputs share the worksheet.',
+        'editChart',
+      ],
+      [
+        'Include the values',
+        'Place an editable table on the figure and keep its worksheet link to update it later.',
+        'figureTable',
+      ],
+    ],
+    'Converting a graph to objects creates individually editable marks. Keep the linked graph if you plan to revise the data.',
+    ['sheetLab', 'seriesGraph', 'facetLab'],
+  )
+  add(
+    'graphs',
+    'fit',
+    'Fit and compare curves',
+    'chart-spline',
+    'Compare candidate models on the same observations and inspect how well they predict withheld points.',
+    [
+      [
+        'Check the observations',
+        'Identify the independent variable, response, replicate structure and units. Review any exclusions.',
+        'sheetLab',
+      ],
+      [
+        'Set up the comparison',
+        'Choose candidate equations from the gallery. Review initial values, parameter bounds and the weighting rule for each fit.',
+        'data:curve_set',
+      ],
+      [
+        'Read the fits',
+        'Review convergence, residuals, fit statistics and validation results. Compare derived values only where the fitted range supports the calculation.',
+        'data:nonlinear',
+      ],
+    ],
+    'Check that each model uses the same response scale and observation set before comparing fit criteria.',
+    ['data:global_fit', 'data:formula_fit', 'data:interpolate'],
+  )
+  add(
+    'graphs',
+    'compare',
+    'Compare groups and report uncertainty',
+    'chart-no-axes-combined',
+    'Choose an analysis using the study design. Keep the plotted observations, estimates and uncertainty together.',
+    [
+      [
+        'Identify the design',
+        'In Data and graphs, open Help me choose. Start with the question and specify how observations are paired or grouped.',
+        'dataLab',
+      ],
+      [
+        'Check assumptions',
+        'Review the method, number of independent units, pairing and missing values. Inspect distributions and residuals.',
+        'data:describe',
+      ],
+      [
+        'Show the observations',
+        'Plot the values or paired changes. Label the interval or error bars and state any multiplicity adjustment.',
+        'data:paired_change',
+      ],
+    ],
+    'The guide narrows the available methods. It cannot infer the experimental unit or confirm that a design is valid.',
+    ['data:welch', 'data:paired', 'data:anova', 'data:mixed'],
+  )
+  add(
+    'graphs',
+    'combine',
+    'Combine series and small multiples',
+    'panels-top-left',
+    'Compare several data sources in one coordinate system or align multiple panels.',
+    [
+      [
+        'Combine series',
+        'Choose a source worksheet for each series, then set the X, Y and optional error columns. Edit the source or the plotted values.',
+        'seriesGraph',
+      ],
+      [
+        'Separate groups',
+        'Use panels to split a plot by one or more grouping fields. Review the order, labels and shared scales.',
+        'facetLab',
+      ],
+      [
+        'Check the finished chart',
+        'Check units and label legibility at publication width. Make sure a second axis is clearly identified.',
+        'preflight',
+      ],
+    ],
+    'Native editable PowerPoint charts export plotted values to a workbook. Use vector output to preserve specialized plot marks.',
+    ['data:xy', 'data:heatmap', 'data:raincloud', 'data:forest'],
+  )
+  add(
+    'photo',
+    'measure',
+    'Measure regions and plot results',
+    'scan',
+    'Measure pixel values or calibrated regions and bring the results into a figure.',
+    [
+      [
+        'Inspect a source',
+        'Open a file in Image Lab or use a built-in sample to try the tools. Check the channels, slices, time points and scale.',
+        'lab:examples',
+      ],
+      [
+        'Choose the region',
+        'Draw or refine a selection. Check the mask and the plane to which it applies.',
+        'lab:smartSelect',
+      ],
+      [
+        'Make measurements',
+        'Select the quantities and calibration. Review the result table, then keep the measurements with the image or plot them.',
+        'image:analyze.measure',
+      ],
+      [
+        'Add a scale bar',
+        'Select the calibrated image on the figure. Confirm units, bar length, placement and contrast.',
+        'scaleBar',
+      ],
+    ],
+    'Display adjustments and operations that replace pixel values have different effects. Verify the source plane and recipe before reporting measurements.',
+    ['image:analyze.particles', 'image:analyze.plot_profile', 'lab:tracks'],
+  )
+  add(
+    'photo',
+    'layers',
+    'Develop a photo and edit its layers',
+    'sliders-horizontal',
+    'Work on a local copy. Preserve the source while you adjust the image for display.',
+    [
+      [
+        'Choose the starting image',
+        'Open Image Lab for a file or use the camera developer for supported raw formats. Check orientation and white balance.',
+        'imageLab',
+      ],
+      [
+        'Set the display range',
+        'Inspect the histogram and clipping. Change exposure and the tone curve. Compare with the original.',
+        'lab:tone',
+      ],
+      [
+        'Edit on separate layers',
+        'Add paint, adjustment or fill layers. Use masks to control where an adjustment applies. Return to the layer stack to revise it.',
+        'lab:imageLayers',
+      ],
+    ],
+    'Keep the original file and record any adjustments. Covered pixels and hidden layers can travel in a layered export.',
+    ['lab:camera', 'lab:bracket', 'lab:newImage'],
+  )
+  add(
+    'photo',
+    'stack',
+    'Inspect a stack or volume',
+    'box',
+    'Move through planes, compare channels and inspect the same data in three dimensions.',
+    [
+      [
+        'Open the stack',
+        'Choose the image or sequence. Verify the Z, time and channel axes before processing.',
+        'imageLab',
+      ],
+      [
+        'Choose a scope',
+        'Apply a measurement to a test plane first. Check that the selected plane, time range and region match the intended series.',
+        'image:analyze.measure_stack',
+      ],
+      [
+        'Explore in 3D',
+        'Use the volume view for channels, transfer controls and surface inspection. Confirm the spacing along each axis.',
+        'lab:volume',
+      ],
+    ],
+    'Some operations require a separate installation of Fiji. Unavailable commands are identified in the tool browser.',
+    ['image:analyze.stack_histogram', 'lab:tracks', 'lab:markObjects'],
+  )
+  add(
+    'work',
+    'library',
+    'Organize and restore projects',
+    'folder',
+    'Find projects by name, label or folder. Reuse earlier work while keeping the original.',
+    [
+      [
+        'Go to Home',
+        'Click the Cellfolio logo to see your figures. Use New folder, then drag a figure to the folder. The folder menu lets you nest and rename folders.',
+      ],
+      [
+        'Select several figures',
+        'Use Select or modifier-click a card. Shift-click to extend the range. Organize, favorite, duplicate or download the set. Trash is reversible.',
+      ],
+      [
+        'Revisit a version',
+        'Open version history to compare stored versions or local snapshots. Open a copy to keep both branches.',
+        'history',
+      ],
+      [
+        'Save a snapshot',
+        'Use Save copy to make a named project accessible through the matching MCP server. The open draft stays local.',
+        'saveCopy',
+      ],
+    ],
+    'A project file contains editable source material. Share a rendered export when the recipient only needs the final figure.',
+    ['panel:projects', 'project'],
+  )
+  add(
+    'work',
+    'exchange',
+    'Exchange PDF, PowerPoint and Affinity files',
+    'file-input',
+    'Choose whether to prioritize appearance or editability. Check the imported result against the original.',
+    [
+      [
+        'Import PDF',
+        'Choose pages and crop the region. Compare the editable interpretation and the original. Complex pages can be kept as a rendered image.',
+        'openPdf',
+      ],
+      [
+        'Bring in slides',
+        'Choose slides and inspect any import warnings. Compatible charts and tables remain editable.',
+        'openSlides',
+      ],
+      [
+        'Transfer to Affinity',
+        'Use the desktop exchange with Affinity installed and its transfer script configured. SVG is also available for vector handoff.',
+        'affinity',
+      ],
+      [
+        'Return an editable copy',
+        'Export a project file for complete Cellfolio editing. Optionally embed the entire project in an all-pages PDF only for trusted recipients.',
+        'export',
+      ],
+    ],
+    'The project attachment can include hidden layers, raw data, sources and comments. PDF and slide import cannot preserve every application-specific effect.',
+    ['project', 'preflight'],
+  )
+  add(
+    'work',
+    'publish',
+    'Proof and export a figure',
+    'scan-eye',
+    'Inspect the figure at its intended physical size before creating the final files.',
+    [
+      [
+        'Set the publication size',
+        'Choose the page width in print units. Confirm that labels and lines will be legible at that size.',
+        'printSize',
+      ],
+      [
+        'Follow the proof findings',
+        'Check margins, overflows, contrast, source resolution and missing content. Review each flagged layer.',
+        'preflight',
+      ],
+      [
+        'Preview print color',
+        'Use an available printer profile for soft proofing. Review areas outside the destination gamut.',
+        'printProof',
+      ],
+      [
+        'Choose an output',
+        'Use a vector PDF or SVG for editable geometry. For raster output, set the physical width and resolution. Include credits for the artwork used.',
+        'export',
+      ],
+    ],
+    'A print preview is an estimate. Check the output file and the publisher’s requirements, including color profiles and font handling.',
+    ['grayscale', 'selectionExport'],
+  )
+  add(
+    'work',
+    'assistant',
+    'Work with an assistant',
+    'messages-square',
+    'Review proposed changes in the app, or give a connected client access to saved projects through MCP.',
+    [
+      [
+        'Ask about the figure',
+        'Open Assistant and select a configured provider. Review the selection and the context summary before sending.',
+        'panel:assistant',
+      ],
+      [
+        'Inspect a proposal',
+        'Compare the original and the proposed layers. Apply only the changes you want. Undo returns to the previous state.',
+      ],
+      [
+        'Use a saved figure',
+        'Save a copy for the separate MCP project server. The client can inspect the saved layers and make a new revision.',
+        'saveCopy',
+      ],
+      [
+        'Compare the result',
+        'Open the new version and check the changed layers, plots and publication proof.',
+        'history',
+      ],
+    ],
+    'Connected chat may send text and figure metadata to the chosen provider. The project server has broader access, including stored worksheets and images. Connect only trusted clients.',
+    ['panel:projects', 'review'],
+  )
+  function filter(query = '', group = '') {
+    const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+    return topics.filter(
+      (t) =>
+        (!group || t.group === group) &&
+        words.every((v) =>
+          [
+            t.title,
+            t.summary,
+            t.note,
+            groups[t.group],
+            t.id,
+            ...t.steps.flatMap((k) => [k.name, k.detail, k.tool || '']),
+            ...t.more,
+          ]
+            .join(' ')
+            .toLowerCase()
+            .includes(v),
+        ),
+    )
+  }
+  function guide(a = {}, rows = [], installed = []) {
+    const map = new Map(rows.map((v) => [v.id, v]))
+    const available = new Set(installed)
+    if (a.shortcuts)
+      return {
+        shortcuts: shortcuts.map(([area, action, key]) => ({ area, action, key })),
+        modifier: 'Mod is Command on macOS and Control on other systems.',
+      }
+    if (a.topic) {
+      const topic = topics.find((t) => t.id === a.topic)
+      if (!topic) throw Error('Choose a topic from learn_cellfolio.')
+      const route = (k) => {
+        const row = map.get(k)
+        return {
+          tool: k,
+          name: row?.title || k,
+          ...(row?.mcp && available.has(row.mcp.name) ? { mcp: row.mcp } : {}),
+        }
+      }
+      return {
+        ...topic,
+        steps: topic.steps.map((s) => ({ ...s, ...(s.tool ? { open: route(s.tool) } : {}) })),
+        more: topic.more.map(route),
+      }
+    }
+    return {
+      groups,
+      topics: filter(a.search, a.group).map(({ group, id, title, summary }) => ({
+        id,
+        group,
+        title,
+        summary,
+      })),
+    }
+  }
+  return { groups, topics, shortcuts, filter, guide }
+})()

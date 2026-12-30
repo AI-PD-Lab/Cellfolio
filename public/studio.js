@@ -1356,7 +1356,7 @@ const acts = {
       btn('dataLab','chart-spline','Data & graphs') + btn('pasteData','clipboard-paste','Paste data…') + btn('imageLab','scan-line','Image Lab') +
       btn('credits', 'book-open', 'Artwork credits') +
       btn('preflight','scan-eye','Publication proof') +
-      btn('help', 'circle-help', 'Help and shortcuts')
+      btn('help', 'circle-help', 'Guide and shortcuts')
     popup.style.left = $('#file').getBoundingClientRect().left + 'px'
     popup.style.top = '53px'
     popup.hidden = false
@@ -1424,11 +1424,6 @@ const acts = {
       '<p class="sub" style="overflow-wrap:anywhere">' + esc(credit(byId[one().key])) + '</p>',
       'View all credits',
       () => setTimeout(acts.credits, 1),
-    ),
-  help: () =>
-    modal(
-      'Working in Cellfolio',
-      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click an icon to edit its parts or a curve to edit its nodes. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Pattern brush</span><b>B</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Find or pin a tool</span><b>Ctrl / ⌘ K</b><span>Measure</span><b>M</b><span>Rulers</span><b>Ctrl / ⌘ R</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
     ),
 }
 document.addEventListener('pointerdown', (e) => {
@@ -1555,7 +1550,10 @@ document.addEventListener('keydown', (e) => {
       a: acts.all,
       c: e.altKey ? acts.copyStyle : () => acts.copy(e.isTrusted),
       v: e.altKey ? acts.pasteStyle : null,
-      s: acts.project,
+      s: e.shiftKey ? acts.saveCopy : acts.project,
+      0: acts.fit,
+      o: acts.open,
+      e: acts.export,
       d: acts.duplicate,
       z: e.shiftKey ? acts.redo : acts.undo,
       y: acts.redo,

@@ -1,6 +1,6 @@
 // An MCP operation works on a validated private copy. Nothing is written until
 // the last calculation, layer edit and document check have all succeeded.
-export function studioService({ engine, science, artwork, shelf, save, read, list, manage, summary, objectSpec }) {
+export function studioService({ engine, science, artwork, shelf, baseTools = [], save, read, list, manage, summary, objectSpec }) {
   const editor = engine.author
   if (!editor) return { tools: [] }
   const {
@@ -74,6 +74,16 @@ export function studioService({ engine, science, artwork, shelf, save, read, lis
     favorite: bool,
   }
   const tools = [
+    make(
+      'learn_cellfolio',
+      'Look up a task in the Cellfolio handbook or list keyboard shortcuts. Request topic by ID to see the in-app steps and the equivalent connected commands where available.',
+      {
+        topic: text('Topic ID.'),
+        group: oneOf(...Object.keys(editor.GuideBook.groups)),
+        search: text('Search words.'),
+        shortcuts: bool,
+      },
+    ),
     make(
       'workspace_guide',
       'Find tools by topic, including icons, brushes, shapes, graphs, statistics, image commands and adjustments where installed. Each result names the next MCP tool and any command or catalog ID. Use editor_guide for edit_figure command settings. Omit query to browse.',
@@ -2246,11 +2256,21 @@ export function studioService({ engine, science, artwork, shelf, save, read, lis
     if (a.export) result.file = { format: a.export, bytes: C.b64(C.exportFile(swatches, a.export, title)) }
     return result
   }
-  async function workspaceGuide(a) {
+  async function workspaceGuide(a, book = false) {
+    const connected = [...baseTools, ...tools, ...(science?.tools || [])].map((t) => t.name)
+    const bookGuide = (rows = []) => editor.GuideBook.guide(a, [...editor.toolRows(), ...rows], connected)
+    if (book) {
+      if (!a.topic || a.shortcuts) return editor.GuideBook.guide(a)
+      const topic = editor.GuideBook.topics.find((t) => t.id === a.topic)
+      if (
+        !topic ||
+        !topic.more.concat(topic.steps.map((s) => s.tool)).some((s) => /^(?:data|image|effect):/.test(s))
+      )
+        return bookGuide()
+    }
     if (!searchIndex) {
       const t = editor.ToolIndex
-      const loaded = new Set(tools.concat(science?.tools || []).map((t) => t.name))
-      for (const name of ['list_figures', 'list_templates']) loaded.add(name)
+      const loaded = new Set(connected)
       const rows = editor.toolRows().filter((v) => v.mcp && loaded.has(v.mcp.name))
       rows.push(...t.commands(editor))
       const warn = []
@@ -2265,10 +2285,10 @@ export function studioService({ engine, science, artwork, shelf, save, read, lis
         )
         rows.push(...t.science(data, images))
       }
-      if (warn.length) return { ...t.guide(rows, a), warnings: warn }
+      if (warn.length) return { ...(book ? bookGuide(rows) : t.guide(rows, a)), warnings: warn }
       searchIndex = rows
     }
-    return editor.ToolIndex.guide(searchIndex, a)
+    return book ? bookGuide(searchIndex) : editor.ToolIndex.guide(searchIndex, a)
   }
   async function execute(name, a) {
     const t = tools.find((t) => t.name === name)
@@ -2279,6 +2299,7 @@ export function studioService({ engine, science, artwork, shelf, save, read, lis
     if (name === 'review_threads') return editor.Review.list((await read(a.id)).doc, a)
     if (name === 'figure_history') return history(a)
     if (name === 'compare_figures') return compareVersions(a)
+    if (name === 'learn_cellfolio') return workspaceGuide(a, true)
     if (name === 'workspace_guide') return workspaceGuide(a)
     if (name === 'workspace_layout') return editor.WorkspaceLayout.guide(a)
     if (name === 'editor_guide') {

@@ -313,7 +313,7 @@ export function service(engine, store, origin, science = null) {
   })
   const artwork = createAssetService(engine, store?.assets?.(), limit)
   const shelf = shelfService(engine.author, store, keyPattern)
-  const studio = studioService({ engine, science, artwork, shelf, save, read, list, manage, summary, objectSpec })
+  const studio = studioService({ engine, science, artwork, shelf, baseTools, save, read, list, manage, summary, objectSpec })
   const tools = baseTools.concat(studio.tools, science?.tools || [])
   async function save(doc, source, parent) {
     doc = engine.validate(doc)
@@ -581,6 +581,19 @@ export async function handle(request, engine, store, base, science = null) {
   if (post && request.headers.get('origin') && request.headers.get('origin') !== url.origin)
     return json({ error: 'Origin mismatch' }, 403)
   try {
+    if (p === '/api/info' && request.method === 'GET') {
+      const { result } = await api.rpc({ id: 1, method: 'tools/list' })
+      const names = result.tools.map((t) => t.name)
+      if (science && base === 'cellfolio://studio' && !names.includes('desktop_exchange'))
+        names.push('desktop_exchange')
+      return json({
+        version: releaseInfo.version,
+        science: !!science,
+        tools: names,
+        commands: engine.author?.commands?.() || [],
+        projects: !!store,
+      })
+    }
     if (p === '/api/science') {
       if (!science)
         return json(
