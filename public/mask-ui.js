@@ -14,6 +14,7 @@ function pixelMaskEditor({
   controls,
   inputColor,
   gradientFields,
+  shapes,
   help,
   brushFields,
   curveGraphic,
@@ -35,8 +36,7 @@ function pixelMaskEditor({
     edges: 'Edges',
     alpha: 'Transparency',
     image: 'Another image',
-    linear: 'Linear gradient',
-    radial: 'Radial gradient',
+    ...Object.fromEntries(shapes.map((k) => [k, k[0].toUpperCase() + k.slice(1) + ' gradient'])),
   }
   const operations = {
     intersect: 'Intersect',
@@ -60,6 +60,7 @@ function pixelMaskEditor({
   function source(l, v) {
     const old = current(l) || {}
     const m = { kind: v }
+    if (shapes.includes(v) && shapes.includes(old.kind)) Object.assign(m, { ...old, kind: v })
     for (const k of ['combine', 'use', 'density', 'visible', 'invert', 'expand', 'feather', 'strokes'])
       if (old[k] !== undefined) m[k] = old[k]
     if (v === 'region') m.region = structuredClone(result.region)
@@ -238,7 +239,7 @@ function pixelMaskEditor({
           (threshold || ['color', 'hue'].includes(k)
             ? slider('mask.soft', 'Softness (%)', m.soft ?? 10)
             : '') +
-          (['linear', 'radial'].includes(k) ? gradientFields('mask.', m, k) : '') +
+          (shapes.includes(k) ? gradientFields('mask.', m, k) : '') +
           (k === 'curve' ? curveGraphic() : '') +
           slider('mask.density', 'Density (%)', m.density ?? 100) +
           slider('mask.feather', 'Feather (px)', m.feather ?? 0, 0, 250, 0.5) +

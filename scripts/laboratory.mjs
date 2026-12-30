@@ -304,7 +304,33 @@ const layerSchema = obj(
     source: { ...index, description: 'Index of another image for kind image.' },
     transform: type('object', 'Image geometry in pixels, rotation in degrees.'),
     position: state.position,
-    gradient: { enum: ['solid', 'linear', 'radial'] },
+    gradient: {
+      enum: ['solid', 'linear', 'reflected', 'radial', 'ellipse', 'diamond', 'square', 'conic', 'spiral'],
+    },
+    aspect: { type: 'number' },
+    turns: { type: 'number' },
+    offset: { type: 'number' },
+    repeat: { enum: ['pad', 'repeat', 'mirror'] },
+    mode: { enum: ['rgb', 'linear', 'oklab', 'steps'] },
+    stops: {
+      type: 'array',
+      minItems: 2,
+      maxItems: 32,
+      items: {
+        type: 'array',
+        minItems: 2,
+        maxItems: 3,
+        items: { anyOf: [{ type: 'number' }, { type: 'string' }] },
+      },
+      description: '[position, #rrggbb, optional opacity] stops ordered from 0 to 1.',
+    },
+    pattern: optionalText('Repeated motif from science_catalog area layers id fill.'),
+    patternColor: optionalText('Ink color #rrggbb'),
+    period: { type: 'number' },
+    weight: { type: 'number' },
+    rotation: { type: 'number' },
+    ink: { type: 'number' },
+    paper: { type: 'number' },
     color: optionalText('Hex fill color'),
     endColor: optionalText('Gradient end color'),
     cx: { type: 'number' },
@@ -598,6 +624,7 @@ export async function scienceCall(service, name, args) {
     if (args.area === 'layers') {
       const cat = (await service.run('image_catalog')).layers
       if (args.id === 'mask') return cat.mask
+      if (args.id === 'fill') return cat.fill
       if (args.id === 'warp') return cat.warp
       if (args.id) {
         const effect = cat.effects.find((v) => v.id === args.id)
@@ -614,6 +641,12 @@ export async function scienceCall(service, name, args) {
       const { effects: adjustments, ...settings } = cat
       const effects = [
         ...adjustments,
+        {
+          id: 'fill',
+          name: 'Color fills, gradients and patterns',
+          section: 'Fills',
+          keywords: [...settings.fill.gradient, ...settings.fill.pattern],
+        },
         {
           id: 'mask',
           name: 'Live masks and compound masks',

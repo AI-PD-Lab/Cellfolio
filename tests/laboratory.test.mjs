@@ -101,6 +101,13 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
   const mask = await api.execute('science_catalog', { area: 'layers', id: 'mask' })
   assert.ok(mask.kind.includes('frequency'))
+  const fill = await api.execute('science_catalog', { area: 'layers', id: 'fill' })
+  assert.ok(fill.gradient.includes('spiral'))
+  const patterned = await talk('process_image', {
+    sources: [{ sample: 'rgb' }],
+    recipe: { steps: [], layers: [fill.example] },
+  })
+  assert.equal(patterned.isError, undefined)
   const composite = {
     sources: [{ sample: 'rgb' }],
     recipe: { steps: [], layers: [mask.example] },

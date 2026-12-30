@@ -5,6 +5,7 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageFilter
 from core import finite, integer, require
+import photo_fill
 
 KINDS = [
     "all",
@@ -15,8 +16,7 @@ KINDS = [
     "luminance",
     "color",
     "alpha",
-    "linear",
-    "radial",
+    *photo_fill.SHAPES,
     "channel",
     "hue",
     "frequency",
@@ -33,6 +33,7 @@ DERIVED = ["channel", "hue", "frequency", "edges", "curve", "image", "saturation
 def guide():
     return dict(
         kind=KINDS,
+        gradients=photo_fill.guide()["geometry"],
         channels=CHANNELS,
         combine=MODES,
         settings="Start with layer.mask. Append up to seven further masks in layer.masks, in order. Each additional mask has a combine operation (default intersect). Use visible, invert, density (0–100%), feather (0–250 px), expand (−120 to 120 px) and reveal/hide brush strokes for any mask.",

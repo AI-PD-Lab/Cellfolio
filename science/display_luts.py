@@ -41,8 +41,8 @@ def hex_colors(table):
     return ["#%02x%02x%02x" % tuple(rgb) for rgb in table]
 
 
-def interpolate(colors, positions, mode):
-    x = np.arange(256) / 255
+def interpolate(colors, positions, mode, samples=256):
+    x = np.arange(samples) / (samples - 1)
     rgb = np.array([list(bytes.fromhex(c[1:])) for c in colors], dtype=np.float64) / 255
     if mode == "steps":
         # The boundary between adjacent colors is halfway between their stops.

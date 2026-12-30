@@ -11,7 +11,8 @@ import math
 import re
 
 import numpy as np
-import photo_warp, photo_masks, photo_extra
+import photo_warp, photo_masks, photo_extra, photo_fill
+from photo_fill import fill_layer, gradient
 from core import finite, integer, require
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -294,6 +295,7 @@ def catalog():
         kinds=KINDS,
         warp=photo_warp.catalog(),
         mask=photo_masks.guide(),
+        fill=photo_fill.guide(),
         maxLayers=MAX_LAYERS,
         maxPixels=MAX_PIXELS,
         units="px",
@@ -750,32 +752,6 @@ def fx_layer(a, e, p):
     return np.dstack((clip(y), alpha))
 
 
-def fill_layer(shape, layer):
-    h, w = shape
-    first = rgb(layer.get("color", "#7954D9"))
-    pattern = choice(layer.get("gradient", "solid"), ["solid", "linear", "radial"])
-    a = np.ones((h, w, 4), "f")
-    if pattern == "solid":
-        a[..., :3] = first
-    else:
-        t = gradient(shape, pattern, layer)[..., None]
-        a[..., :3] = first + (rgb(layer.get("endColor", "#FFFFFF")) - first) * t
-    return a
-
-
-def gradient(shape, style, p):
-    return clip(
-        ramp(
-            shape,
-            finite(p.get("cx", 50), "Center X", -100, 200),
-            finite(p.get("cy", 50), "Center Y", -100, 200),
-            finite(p.get("angle", 0), "Angle", -360, 360),
-            style == "radial",
-            finite(p.get("span", 100), "Size", 0.1, 1000),
-        )
-    )
-
-
 def points_of(stroke, w, h):
     pts = stroke.get("points", [])
     require(
@@ -843,6 +819,7 @@ def mask_layer(a, raw, img, session, roi, budget):
             "cx",
             "cy",
             "strokes",
+            *photo_fill.FIELDS,
             "expand",
             "hue",
             "saturation",
@@ -880,7 +857,7 @@ def mask_layer(a, raw, img, session, roi, budget):
         result = photo_masks.evaluate(kind, a, raw, session)
     elif kind == "alpha":
         result = a[..., 3].copy()
-    elif kind in ("linear", "radial"):
+    elif kind in photo_fill.SHAPES:
         result = gradient((h, w), kind, raw)
     else:
         soft = finite(raw.get("soft", 10), "Softness", 0, 100)
@@ -1031,6 +1008,16 @@ def render(original, img, session, layers, roi=None, show_mask=None, show_freeze
                     "transform",
                     "strokes",
                     "gradient",
+                    *photo_fill.FIELDS,
+                    "pattern",
+                    "patternColor",
+                    "period",
+                    "weight",
+                    "rotation",
+                    "ink",
+                    "paper",
+                    "mode",
+                    "stops",
                     "color",
                     "endColor",
                     "angle",
