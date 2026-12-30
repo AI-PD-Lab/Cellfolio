@@ -45,7 +45,7 @@ function createAuthoring(engine, library) {
     path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
     text: 'text color fs family align leading tracking glyphWidth slant bold italic underline runs wraps originalInk typeset',
     icon: 'key hue parts partSets inkMap crop skew illustration',
-    image: 'src iconName pdbCode vector trace imageLab hue parts partSets crop skew',
+    image: 'src iconName pdbCode vector trace chemical imageLab hue parts partSets crop skew',
     inset: '',
     diagram: 'diagram',
     table: 'table',
@@ -231,6 +231,10 @@ function createAuthoring(engine, library) {
     ],
     network: ['widths color x y w h group', 'Build 2–8 fully connected layers of 1–12 nodes each.'],
     template: ['template x y w h style', 'Place a complete named template in a box on this page.'],
+    chemical: [
+      'action id layerName x y w h name chemical style',
+      'Insert or update a native molecular drawing. For SMILES, structure files, layout and calculated properties, use draw_chemical and inspect_chemical.',
+    ],
     protein: [
       'action id layerName x y w h name text pdbCode model include values retain resetParts',
       'Make a protein illustration from PDB or mmCIF text. For an RCSB code use import_protein. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
@@ -517,6 +521,7 @@ function createAuthoring(engine, library) {
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'asset' ? ArtworkKit.guide() : {}),
+        ...(command === 'chemical' ? Chemistry.guide() : {}),
         ...(command === 'protein' ? ProteinArt.guide() : {}),
         ...(command === 'branch' ? BranchArrows.guide() : {}),
         ...(command === 'table' ? FigureTables.guide() : {}),
@@ -1413,6 +1418,31 @@ function createAuthoring(engine, library) {
         )
         return add([put(d, 'table', box, ...FigureTables.dimensions(table), { table })])
       }
+      if (op === 'chemical') {
+        const action = a.action || 'insert'
+        if (action === 'insert') {
+          const chemical = Chemistry.normalize(a.chemical)
+          if (a.style) chemical.style = Chemistry.settings(a.style)
+          const art = Chemistry.draw(chemical)
+          const size = Math.min(1.6, (d.w*.62)/art.w, (d.h*.62)/art.h)
+          return add([put(d, 'image', a, art.w*size, art.h*size, {
+            chemical, iconName: title(a.name || 'Chemical structure'),
+          })])
+        }
+        const items = resolve(ids ?? selected)
+        check(action === 'update' && items.length === 1 && !items[0].locked && items[0].chemical,
+          'Choose one unlocked chemical structure to update.')
+        const o = items[0]
+        const chemical = Chemistry.normalize(a.chemical || o.chemical)
+        if (a.style) chemical.style = Chemistry.settings(a.style)
+        const box = Chemistry.resize(o, chemical)
+        Object.assign(o, box, {chemical})
+        if (a.name) {
+          if (o.layerName === o.iconName) o.layerName = title(a.name)
+          o.iconName = title(a.name)
+        }
+        return items
+      }
       if (op === 'protein') {
         const action = a.action || 'insert'
         if (a.retain != null) check(typeof a.retain === 'boolean', 'Choose whether to retain a 3D drawing.')
@@ -2077,6 +2107,7 @@ function createAuthoring(engine, library) {
       ...(o.inkMap ? { iconColorReplacements: Object.keys(o.inkMap).length } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
+      ...(o.chemical ? { chemical: {atoms:o.chemical.atoms.length,bonds:o.chemical.bonds.length,style:o.chemical.style.look} } : {}),
       ...(o.trace?.illustration ? { protein: {editable: !!o.trace.drawing,style:o.trace.illustration.style,segments:o.trace.segments.length} } : {}),
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
@@ -2179,6 +2210,8 @@ function createAuthoring(engine, library) {
     Routes,
     BranchArrows,
     ProteinArt,
+    Chemistry,
+    ChemicalFiles,
   }
   return studio
 }

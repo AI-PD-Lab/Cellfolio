@@ -2,13 +2,13 @@
 
 # Connected tools
 
-The full desktop server lists 89 tools and 85 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
+The full desktop server lists 93 tools and 86 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (64)
+## Core tools (68)
 
 | Name | Purpose |
 | --- | --- |
@@ -17,12 +17,15 @@ Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/ref
 | `browse_icons` | Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution. |
 | `browse_shapes` | List adjustable geometry, arrow, laboratory and flowchart shapes and their value ranges. Use shape in edit_figure to insert or update one. |
 | `chart_guide` | List editable graph and table styling options and presets. Get one field, a named preset, matching fields, or the full style schema. |
+| `chemical_guide` | List the built-in molecular sketcher settings, file types and editable atom and bond fields. |
 | `compare_figures` | Compare changes from before to id. If before is omitted use the saved parent of id. Reports stable artboard, layer and worksheet IDs, affected fields and counts, without image bytes or table cells. Use board to restrict to one artboard. |
 | `create_figure` | Create a new editable project and return its editor link. Choose a template ID, use 2–8 steps with icon IDs for automatic layout, or supply canvas dimensions and objects for a custom diagram. Objects can also overlay steps. Never replaces existing work. |
 | `diagram_guide` | Browse responsive diagram layouts, presets and commands. Optionally read one preset or parse a text outline without creating a project. Use edit_figure with op diagram to apply. |
+| `draw_chemical` | Place a chemical structure in a new or saved figure. Pass object to update one molecular layer. Omit text, bytes and chemical to restyle or lay out that layer. Writes a child revision unless dryRun is true. |
 | `edit_figure` | Apply an ordered batch of editor commands to a copy of a project, template or new page. Omit ids to keep the selection. Use editor_guide for options. Use dryRun to check without saving. |
 | `editor_guide` | Discover this installation’s figure commands, object types, styles, export formats and specialist tools. Ask for a command or kind for details. |
 | `export_assets` | Return an editable artwork kit. May contain original data saved with these assets. |
+| `export_chemical` | Export an editable chemical layer as a structure file or a standalone SVG drawing. No other application is needed. |
 | `export_figure` | Use af for a native layered Affinity 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file. |
 | `figure_history` | Read saved ancestor revisions and direct children of an exact project ID. Does not read private device drafts, local snapshots or the undo stack. Pass nextCursor as cursor to continue through the library. Use compare_figures to inspect changes. |
 | `get_figure` | Read the editable objects in one saved project. Uploaded image bytes are omitted. |
@@ -37,6 +40,7 @@ Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/ref
 | `inspect_branches` | Read branching arrows with resolved junctions, endpoint coordinates, individual arrowheads and target IDs. Use editor_guide with command branch for settings and examples. |
 | `inspect_brush` | Read a biological brush composition, layer counts, marker positions in local pixels and centerline length. |
 | `inspect_chart` | Inspect a scientific chart, data source, result notes, styles and series. Page its values with a series index, or read rows of a result table. |
+| `inspect_chemical` | Inspect a local structure or a placed chemical layer without saving. Return its graph, formula, mass, charge, SMILES and drawing notes. Choose action clean for a new layout, expand for explicit hydrogens or condense to hide simple hydrogen atoms. |
 | `inspect_colors` | Read source paints from a project or a library icon. Return optional ready-to-use remapping commands for this page of results. On desktop sample takes 1–64 colors from a rendered artboard. No edits are applied. |
 | `inspect_curve` | Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines. |
 | `inspect_diagram` | Read an editable diagram, its connections, warnings and computed positions. |
@@ -131,6 +135,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `brushPath` | Reshape selected repeating brushes or change their spacing and motif. |
 | `canvas` | Name or resize the page, optionally scaling the artwork. Use 200–5000 px per dimension. |
 | `chartStyle` | Use chart_guide for the style options and inspect_chart for current values. Editing styles preserves data. Set keepBox to true to preserve the original layer size when changing aspect ratio. For tests use testMode all, significant, control, chosen or off, testPairs like ["0-1"], testFormat p, stars or both, testAlpha and testLimit 1–10. |
+| `chemical` | Insert or update a native molecular drawing. For SMILES, structure files, layout and calculated properties, use draw_chemical and inspect_chemical. |
 | `clip` | Link editable mask layers, including vector outlines, image, luminance and channel masks. Use source with a layer ID or @alias. Inspect the clip guide for settings. |
 | `connect` | Attach an arrow, leader or line to two object IDs. Moving an endpoint updates the connector. |
 | `constraints` | Anchor a layer or selection to the artboard or another layer and choose how it follows a resize. |

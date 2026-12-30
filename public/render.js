@@ -285,6 +285,7 @@ function strandGeometry(o) {
 // An instance keeps only edits keyed by the original drawing order. The source
 // stays in the catalog. Only bundled drawings and validated traces pass here.
 function partSource(o) {
+  if (o.chemical) return Chemistry.draw(o.chemical).svg
   if (o.key) {
     const uri = art[o.key]
     const original = o.illustration ? BioDesign.source(o.key,o.illustration) : uri ? decodeURIComponent(uri.slice(uri.indexOf(',') + 1)) : ''
@@ -412,6 +413,7 @@ function partMarkup(source, edits, inspect = false) {
   return defs ? body.replace(/<svg\b[^>]*>/, (s) => s + '<defs>' + defs + '</defs>') : body
 }
 function partURI(o) {
+  if (o.chemical) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partSource(o))
   if ((!o.parts && !o.inkMap && !o.illustration && !o.trace?.illustration) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partMarkup(partSource(o), o.parts))
 }
@@ -973,7 +975,7 @@ function svgThing(o, edit) {
   if (o.hidden || o.maskLayer) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   let b = ''
-  if ((o.kind === 'icon' || o.kind === 'image') && (!o.trace || o.parts)) {
+  if ((o.kind === 'icon' || o.kind === 'image') && !o.chemical && (!o.trace || o.parts)) {
     // Stretch the whole SVG viewport, including artwork with its own viewBox ratio.
     const intrinsic = o.key && typeof byId !== 'undefined' ? byId[o.key] : null
     const iw = intrinsic?.w || (o.parts ? o.vector?.w || 256 : w),
@@ -989,6 +991,14 @@ function svgThing(o, edit) {
       esc(partURI(o)) +
       '"/>'
     if ((intrinsic || o.parts) && iw && ih) b = group('scale(' + w / iw + ' ' + h / ih + ')', b)
+  }
+  if (o.chemical) {
+    // Mirror coordinates and reverse stereowedges together. Keep labels readable.
+    const graph = o.flip || o.flipY
+      ? Chemistry.transform(o.chemical,o.flipY ? 180 : 0,!!o.flip !== !!o.flipY)
+      : o.chemical
+    const picture = Chemistry.draw(graph)
+    b = group('scale(' + w / picture.w + ' ' + h / picture.h + ')', picture.markup)
   }
   if (o.vector && !o.parts)
     b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', vectorDrawing(o.vector))
@@ -1201,7 +1211,9 @@ function credits(figure = doc) {
             o.key
               ? credit(byId[o.key])
               : o.iconName +
-                (o.pdbCode
+                (o.chemical
+                  ? ' · Editable chemical structure drawn in Cellfolio.'
+                  : o.pdbCode
                   ? ' · Cellfolio Cα trace from https://www.rcsb.org/structure/' +
                     o.pdbCode +
                     ' (CC0), schematic view of selected chains.'

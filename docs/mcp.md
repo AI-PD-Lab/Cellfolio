@@ -117,6 +117,25 @@ The local project server and desktop app can read `.af`, `.afdesign`, `.afphoto`
 - Use `export_figure` with `format: "af"` for a native Affinity 3 drawing. The local writer returns an MCP resource, `pages`, `totals`, `credits` and `notes`. Choose `boards` in page order, or select a single `board` and optionally a `group` or `selection` of layer IDs. Choose `ratio` from 0.25 to 4 for pixel layers. `outlineType: true` converts advanced labels to curves. `flatten: true` renders one image per page.
 - Review `totals.rendered` for layers that required pixel conversion. `includeHidden` is off by default. Only enable it for editable full artboards intended to include that material. Vector clipping can leave the artwork outside the mask recoverable. Source tables and brush parameters stay in Cellfolio.
 
+## Draw a chemical structure
+
+The chemistry tools run on the device. Ask `chemical_guide` for element fields, display styles, limits and file types. Start with `inspect_chemical` to check a SMILES string, a MOL, SDF or CDXML text block, a base64 CDX file, or an existing drawing identified by `id` and `object`. The response includes the editable graph, formula, mass, charge, counts and conversion notes. Atom indices in bonds start at zero. File record and page numbers start at one.
+
+A call to `draw_chemical` with these arguments creates a figure containing a molecular drawing.
+
+```json
+{
+  "name": "Structure drawing",
+  "type": "smiles",
+  "text": "CC(=O)O",
+  "title": "Acetic acid",
+  "style": { "look": "journal" },
+  "box": { "id": "acid", "x": 180, "y": 120, "w": 220 }
+}
+```
+
+Pass the returned project ID and `"object": "acid"` to `draw_chemical` to edit the same layer in a new revision. Optionally supply a changed `chemical` graph or an `action` of `clean`, `expand` or `condense`. Use `dryRun` to preview without saving. The `chemical` command in `edit_figure` accepts graphs and styles for multistep edits. Use `export_chemical` with the project ID, object ID and `format` of `mol`, `mol3`, `sdf`, `smiles`, `cdxml`, `cdx` or `svg` to get a single drawing as a resource. Chemical file export carries structure data. SVG preserves the current drawing style.
+
 ## Combine operations
 
 Use `workflow_guide` for executable drawing, analysis and image examples that match the installation. `run_workflow` accepts up to 30 named steps with a total of up to 600 editor commands. Reference earlier results as `{"$ref":"step.path"}`. A successful run saves at most one new revision. A failing step cancels that save. Explicitly allowing errors in a batch can yield partial batch results.

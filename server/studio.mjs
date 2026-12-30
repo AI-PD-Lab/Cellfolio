@@ -651,6 +651,46 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       'manage',
     ),
   ]
+  if (engine.chemistry && editor.ChemicalFiles) {
+    const source = {
+      object: layerId,
+      type: oneOf('graph', ...editor.ChemicalFiles.types),
+      text: text('One SMILES string, MOL, SDF or CDXML file contents. Local processing only.'),
+      bytes: text('Binary CDX drawing as base64, up to 3 MB.'),
+      record: { type: 'integer', minimum: 1, maximum: 1000 },
+      chemical: simple(
+        'object',
+        'Explicit atom and bond graph from inspect_chemical. Uses zero-based atom indices.',
+      ),
+      style: simple('object', 'Drawing style and overrides from chemical_guide.'),
+      action: oneOf('inspect', 'clean', 'expand', 'condense'),
+    }
+    tools.push(
+      make(
+        'chemical_guide',
+        'List the built-in molecular sketcher settings, file types and editable atom and bond fields.',
+        {},
+      ),
+      make(
+        'inspect_chemical',
+        'Inspect a local structure or a placed chemical layer without saving. Return its graph, formula, mass, charge, SMILES and drawing notes. Choose action clean for a new layout, expand for explicit hydrogens or condense to hide simple hydrogen atoms.',
+        { id, board, ...source, svg: bool },
+      ),
+      make(
+        'draw_chemical',
+        'Place a chemical structure in a new or saved figure. Pass object to update one molecular layer. Omit text, bytes and chemical to restyle or lay out that layer. Writes a child revision unless dryRun is true.',
+        { ...base, ...source, title: text('Chemical layer title'), box, preview: bool, dryRun: bool },
+        [],
+        'write',
+      ),
+      make(
+        'export_chemical',
+        'Export an editable chemical layer as a structure file or a standalone SVG drawing. No other application is needed.',
+        { id, board, object: layerId, format: oneOf('svg', ...editor.ChemicalFiles.types) },
+        ['id', 'object', 'format'],
+      ),
+    )
+  }
   if (engine.readAffinity && editor.AffinityDocuments) {
     const afSource = {
       file: record(
@@ -1503,6 +1543,92 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ]).doc
     }
     return B.choose(engine.validate(input), a.board)
+  }
+  async function chemicalTool(name, a) {
+    const C = editor.Chemistry,
+      F = editor.ChemicalFiles
+    if (name === 'chemical_guide') return C.guide()
+    const draw = name === 'draw_chemical',
+      exporting = name === 'export_chemical'
+    check(!a.object || a.id, 'Provide a saved figure ID for this chemical layer.')
+    const project = draw || a.object ? await root(a) : null
+    const o = a.object ? resolve(project, a.object) : null
+    if (o) check(o.chemical, 'Choose a chemical structure layer.')
+    if (o && draw)
+      check(
+        !o.locked && !a.box,
+        'Unlock the layer and omit box. Use a separate arrange command to move or resize it.',
+      )
+    const sources = ['text', 'bytes', 'chemical'].filter((k) => a[k] != null)
+    check(sources.length === 1 || (!sources.length && o), 'Choose one source or a placed chemical drawing.')
+    const type = a.type || (a.chemical || !sources.length ? 'graph' : a.bytes ? 'cdx' : 'smiles')
+    const chemical = a.chemical || (!sources.length ? o.chemical : undefined)
+    check(
+      type === 'graph' ? !!chemical : type === 'cdx' ? !!a.bytes : !!a.text,
+      'The file contents do not match the selected type.',
+    )
+    check(!a.record || type !== 'graph', 'Only file formats have record numbers.')
+    let bytes
+    if (a.bytes) {
+      check(
+        typeof a.bytes === 'string' &&
+          a.bytes.length <= (F.maxBytes * 4) / 3 &&
+          /^[a-zA-Z0-9+/]+={0,2}$/.test(a.bytes) &&
+          a.bytes.length % 4 === 0,
+        'Supply a CDX file up to 3 MB in base64.',
+      )
+      bytes = Uint8Array.from(atob(a.bytes), (c) => c.charCodeAt(0))
+    }
+    const graphStyle = chemical?.style || o?.chemical.style
+    const style = a.style ? { ...(a.style.look ? {} : graphStyle), ...a.style } : graphStyle
+    const format = exporting ? a.format : undefined
+    const result = await engine.chemistry({
+      type,
+      text: a.text,
+      bytes,
+      chemical,
+      style,
+      record: a.record,
+      action: a.action,
+      format: format === 'svg' ? undefined : format,
+      name: a.title || o?.iconName,
+    })
+    const { properties, counts, valid, notes, records, title } = result
+    const details = { properties, counts, valid, notes, records, title }
+    if (exporting) {
+      const ext = F.extension(format),
+        mimeType = format === 'svg' ? 'image/svg+xml' : F.mime(format)
+      const filename = (o.iconName?.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Structure') + '.' + ext
+      const uri = 'cellfolio://chemical/' + encodeURIComponent(a.id) + '/' + encodeURIComponent(filename)
+      const value = result.bytes
+        ? { blob: editor.ColorBook.b64(result.bytes) }
+        : { text: format === 'svg' ? C.draw(result.chemical).svg : result.text }
+      return {
+        id: a.id,
+        object: o.id,
+        name: filename,
+        mimeType,
+        resource: { uri, mimeType, ...value },
+        notes,
+      }
+    }
+    if (!draw)
+      return {
+        ...details,
+        chemical: result.chemical,
+        ...(a.svg ? { svg: C.draw(result.chemical).svg } : {}),
+      }
+    check(valid, 'Correct the indicated valence before placing this structure.')
+    const options = {
+      ...a.box,
+      chemical: result.chemical,
+      action: o ? 'update' : 'insert',
+      name: a.title || o?.iconName || title || properties.formula || 'Chemical structure',
+    }
+    const { doc, selection, log } = editor.edit(project, [
+      { op: 'chemical', options, ...(o ? { ids: [o.id] } : {}) },
+    ])
+    return finish(doc, a, { selection, log, structure: details })
   }
   async function finish(d, a, extra = {}) {
     geometry.connect(d.things)
@@ -2416,6 +2542,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     if (name === 'export_assets') return { kit: await artwork.run({ op: 'export', assetIds: a.assetIds }) }
     if (name === 'import_assets') return artwork.run({ op: 'import', kit: a.kit })
+    if (engine.chemistry && ['chemical_guide', 'inspect_chemical', 'draw_chemical', 'export_chemical'].includes(name))
+      return chemicalTool(name, a)
     if (name === 'protein_guide') return editor.ProteinArt.guide()
     if (name === 'inspect_protein') {
       if (a.text != null) {

@@ -388,7 +388,7 @@ const Preflight = (() => {
       else if (p?.fs && (o.inset?.bar || o.scaleBar)?.label) ptIssue(o, p.fs, 'Scale label')
     }
     const image = (o, layer = o, sx = 1, sy = 1) => {
-      if (layer.vector || layer.trace || !layer.w || !layer.h) return
+      if (layer.vector || layer.trace || layer.chemical || !layer.w || !layer.h) return
       const dim = header(layer.src)
       if (!dim) {
         raise(

@@ -520,7 +520,12 @@ function createEngine(library) {
           if (Object.keys(replacements).length) a.inkMap = replacements
         }
       } else if (o.kind === 'image') {
+        if (o.chemical != null) {
+          requireValue(o.src == null && !o.trace && !o.imageLab && !o.vector && !o.parts && !o.pdbCode, 'A chemical drawing uses a single atom and bond graph.')
+          a.chemical = Chemistry.normalize(o.chemical)
+        }
         requireValue(
+          a.chemical ||
           (o.src == null && o.trace?.illustration && !o.imageLab && !o.vector) ||
             (typeof o.src === 'string' && /^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src)),
           'Invalid image',

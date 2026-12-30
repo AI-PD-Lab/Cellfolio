@@ -588,7 +588,7 @@ async function createSlides(lib, project, pages, a, report) {
           report.editable++
           continue
         }
-        const vector = !special(o) && (o.kind !== 'image' || o.trace || o.vector)
+        const vector = !special(o) && (o.kind !== 'image' || o.trace || o.vector || o.chemical)
         body.push(await picture(frame, o, serialId, vector))
       }
     }

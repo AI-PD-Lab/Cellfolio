@@ -12,7 +12,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-292-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-426-b24a79)](docs/reference/images.md)
-[![MCP](https://img.shields.io/badge/desktop%20MCP-89%20tools-5144aa)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/desktop%20MCP-93%20tools-5144aa)](docs/mcp.md)
 
 [Start here](#quick-start) · [Gallery](#gallery) · [Examples](#editable-examples) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
@@ -153,7 +153,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** can use a configured Codex or Claude Code installation. A single read-only figure tool supplies context. Inspect a proposed edit side by side and choose whether to apply it.
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 89 tools. One of them, `edit_figure`, supports 85 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The full desktop science build exposes 93 tools. One of them, `edit_figure`, supports 86 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

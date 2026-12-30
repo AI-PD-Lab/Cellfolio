@@ -1266,7 +1266,7 @@ function valid(d) {
         o.h >= 0 &&
         (!o.key || Object.hasOwn(byId, o.key)) &&
         (o.kind !== 'icon' || !!o.key) &&
-        (o.kind !== 'image' || (o.src==null && !!o.trace?.illustration) || /^data:image\/(?:png|webp|jpeg);base64,/.test(o.src)) &&
+        (o.kind !== 'image' || (o.src==null && (!!o.trace?.illustration || !!o.chemical)) || /^data:image\/(?:png|webp|jpeg);base64,/.test(o.src)) &&
         (o.kind !== 'text' || (num(o.fs) && typeof o.text === 'string')) &&
         (o.hue === undefined || num(o.hue)) &&
         (o.weight === undefined || num(o.weight)) &&

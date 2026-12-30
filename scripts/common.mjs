@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { analyzeChemical } from './chemical.mjs'
 import { writeAffinity } from './affinity/write.mjs'
 import { readAffinity } from './affinity/index.mjs'
 import vm from 'node:vm'
@@ -44,6 +45,8 @@ export const extensions = [
   'public/routes.js',
   'public/branches.js',
   'public/protein-art.js',
+  'public/chemistry.js',
+  'public/chem-files.js',
   'public/geometry.js',
   'public/paths.js',
   'public/planes.js',
@@ -145,6 +148,12 @@ export const library = catalog.map(({ id, name, category, mlTopic, tags, author,
 export const engine = createEngine(library)
 engine.author = createAuthoring(engine, library)
 engine.readAffinity = readAffinity
+engine.chemistry = async (input, signal) => {
+  const codec = engine.author.ChemicalFiles
+  const Parser = input?.type === 'cdxml' ? rendererRequire('@xmldom/xmldom').DOMParser : null
+  const job = codec.prepare(input, Parser)
+  return codec.finish(await analyzeChemical(job, signal), job)
+}
 engine.paletteSource = (key) => {
   const uri = nativeArtwork[key]
   return uri ? decodeURIComponent(uri.slice(uri.indexOf(',') + 1)) : sourceSvg(artworkIndex.get(key))
