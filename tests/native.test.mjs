@@ -63,6 +63,20 @@ test('Only the desktop origin can request fixed destinations and session copies'
     { header: 'no' },
   ])
     assert.equal((await post(opts)).status, 403)
+  for (const [url, status] of [
+    ['cellfolio://studio/api/exchange', 200],
+    ['cellfolio://other/api/exchange', 403],
+    ['https://studio/api/exchange', 403],
+  ]) {
+    const reply = await local.handle(
+      new Request(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-cellfolio-exchange': '1' },
+        body: JSON.stringify({ action: 'info' }),
+      }),
+    )
+    assert.equal(reply.status, status)
+  }
   await fs.mkdir(path.join(root, 'desktop'))
   for (const url of [
     'http://127.0.0.1:8080/a',

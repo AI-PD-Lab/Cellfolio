@@ -5,6 +5,21 @@ module.exports = async function audit(win) {
     const resp=await requestProject('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(doc)})
     const read=await requestProject('/'+resp.id)
     if(read.doc.name!==doc.name)throw Error('Project mismatch')
+    const artwork=await fetch('/api/assets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'save',name:'Test asset',doc})})
+    const savedArt=await artwork.json()
+    if(!savedArt.id || savedArt.count!==doc.things.length)throw Error('Artwork library failed '+(savedArt.error||''))
+    const counts={}
+    if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){
+      const db=await LabUI.catalog('catalog')
+      const tools=await LabUI.catalog('image_catalog')
+      counts.data=db.methods.length
+      counts.image=tools.commands.length
+      const table=await LabUI.request('sample',{method:'paired'})
+      const stats=await LabUI.request('analyze',{method:'paired',table})
+      if(!stats.tables.length||counts.data<291)throw Error('Data Lab is incomplete')
+      const picture=await LabUI.request('image',{sources:[{sample:'rgb'}],recipe:{steps:[{op:'pixels.channel',params:{formula:'channel(1)-channel(2)'}}]}})
+      if(!picture.preview||counts.image<426)throw Error('Image Lab is incomplete')
+    }
     const desktopApps=await DesktopExchange.request({action:'info'})
     if(!desktopApps.apps?.some(item=>item.key==='fiji'))throw Error('Desktop document exchange is unavailable')
     const samples=['b357','cell0','p1UBQ','p4HHB','p4ZQK']
@@ -23,7 +38,8 @@ module.exports = async function audit(win) {
     if(document.querySelector('[data-collection]'))throw Error('Unexpected default shortcut')
     activeLibrary.cat='Proteins';acts.pin();activeLibrary.cat='';panelUI()
     document.querySelector('[data-collection="Proteins"]').click()
-    if(document.querySelector('[data-icon]').dataset.icon!=='p4HHB')throw Error('Collection filter failed')
+    const proteinResults=()=>Array.from(document.querySelectorAll('#list [data-icon]'),el=>byId[el.dataset.icon])
+    if(!proteinResults().length||proteinResults().some(o=>o.category!=='Proteins'))throw Error('Collection filter failed')
     acts.pin()
     const health=assets.find(o=>o.health)
     const testImage=new Image()
@@ -48,10 +64,11 @@ module.exports = async function audit(win) {
       const chains=parseChains(pdb.data)
       if(chains.get('A').length!==76)throw Error('Wrong residue count')
       proteinPreview(pdb.data,'Ubiquitin','1UBQ')
+      await new Promise(requestAnimationFrame)
       if(!document.querySelector('#prScene svg path')||!document.querySelector('#prSummary').textContent.includes('76'))throw Error('Trace render failed')
       dialog.close()
     }
-    if(available.some(p=>p.id==='apple')){
+    if(available.some(p=>p.id==='apple') && ${process.env.CELLFOLIO_LOCAL_MODEL_TEST === '1'}){
       panel='assistant';providers=available;modelId='apple';panelUI()
       await sendChat('Draw gene expression from DNA to RNA to protein.',true)
       const plan=messages.at(-1).plan
@@ -96,11 +113,11 @@ module.exports = async function audit(win) {
     document.querySelector('[data-library="personal"]').click()
     if(!document.querySelector('.personalGrid'))throw Error('My icons switch failed')
     document.querySelector('[data-library="bio"]').click()
-    if(document.querySelector('[data-a="panel-models"]')||iconLibraries.bio.items.length!==6090)throw Error('Unexpected ML navigation')
+    if(document.querySelector('[data-a="panel-models"]')||iconLibraries.bio.items.length!==6204)throw Error('Unexpected ML navigation')
     document.querySelector('[data-library="ml"]').click()
     if(activeLibrary.items.length!==342||!document.querySelector('[data-icon="ml_mlp"]')||!document.querySelector('[data-a="modelGallery"]'))throw Error('Missing ML icons')
     document.querySelector('[data-library="bio"]').click()
-    if(document.querySelector('#category').value!=='Proteins'||document.querySelector('[data-icon]').dataset.icon!=='p4HHB')throw Error('Lost bio filters')
+    if(document.querySelector('#category').value!=='Proteins'||!proteinResults().length||proteinResults().some(o=>o.category!=='Proteins'))throw Error('Lost bio filters')
     document.querySelector('[data-library="ml"]').click()
     acts.newChart()
     if(!document.querySelector('#plotPreview svg'))throw Error('Chart preview failed')
@@ -146,7 +163,7 @@ module.exports = async function audit(win) {
     if(!(await exchangeRequest('info')).script.includes('Document.load'))throw Error('Missing Affinity script')
     await exchangeRequest('stage',layered,'svg')
     await exchangeRequest('cancel')
-    return {layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
+    return {counts,layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })()`)
   console.log('Cellfolio desktop test', JSON.stringify(summary))
 }

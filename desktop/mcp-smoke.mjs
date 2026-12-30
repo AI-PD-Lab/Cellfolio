@@ -1,0 +1,91 @@
+// Usage: node desktop/mcp-smoke.mjs "/path/to/Cellfolio.app/Contents/MacOS/Cellfolio"
+// The packaged process uses a disposable, isolated application-data folder.
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { once } from 'node:events'
+import path from 'node:path'
+const executable = process.argv[2]
+assert.ok(executable, 'Pass the packaged Cellfolio executable.')
+const proc = spawn(path.resolve(executable), ['--smoke-test', '--mcp'], {
+  stdio: ['pipe', 'pipe', 'inherit'],
+})
+const exit = once(proc, 'exit')
+const deadline = setTimeout(() => proc.kill(), 180000)
+const replies = createInterface({ input: proc.stdout, crlfDelay: Infinity })[Symbol.asyncIterator]()
+let index = 0
+async function ask(method, params = {}) {
+  const id = ++index
+  proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, id, params }) + '\n')
+  const { value } = await replies.next()
+  assert.ok(value, 'The desktop tool process stopped.')
+  const v = JSON.parse(value)
+  assert.equal(v.id, id)
+  assert.ok(v.result && !v.error, v.error?.message)
+  assert.ok(!v.result.isError, v.result.content?.[0]?.text.slice(0, 200))
+  return v.result
+}
+const invoke = async (name, args = {}) => (await ask('tools/call', { name, arguments: args })).content
+const call = async (name, args) => JSON.parse((await invoke(name, args))[0].text)
+try {
+  const init = await ask('initialize', {
+    protocolVersion: '2025-11-25',
+    capabilities: {},
+    clientInfo: { name: 'packaged-smoke', version: '1' },
+  })
+  const { tools } = await ask('tools/list')
+  const ids = new Set(tools.map((t) => t.name))
+  assert.equal(ids.size, tools.length)
+  for (const id of [
+    'edit_figure',
+    'run_workflow',
+    'science_catalog',
+    'analysis_guide',
+    'desktop_exchange',
+    'asset_guide',
+    'import_slides',
+    'process_image',
+    'image_macro',
+    'edit_image',
+  ])
+    assert.ok(ids.has(id), id)
+  assert.equal((await call('list_figures')).figures.length, 0)
+  const source = await call('create_figure', { name: 'App test', template: 'car-t' })
+  const copy = await call('save_asset', { id: source.id, name: 'Overview' })
+  const placed = await call('place_asset', { assetId: copy.id, fit: true })
+  assert.equal(placed.selection.length, source.count)
+  const out = await invoke('export_figure', { id: placed.id, format: 'png', width: 550 })
+  assert.equal(out[1].mimeType, 'image/png')
+  assert.ok(out[1].data.startsWith('iVBOR'))
+  const plots = await call('science_catalog', { area: 'analysis' })
+  const images = await call('science_catalog', { area: 'images' })
+  const table = await call('analysis_example', { method: 'welch' })
+  const fit = await call('analyze_data', { method: 'welch', table })
+  assert.ok(fit.tables.length)
+  const fiji = !!images.fiji?.available
+  const steps = fiji ? [{ op: 'fiji.projection' }, { op: 'fiji.measure' }] : [{ op: 'analyze.measure' }]
+  const image = await call('process_image', {
+    sources: [{ sample: 'stack' }],
+    recipe: { steps },
+    returnPreview: false,
+  })
+  assert.ok(image.tables[0].rows.length)
+  if (fiji) assert.equal(image.history[1].engine, 'ImageJ')
+  console.log(
+    JSON.stringify({
+      version: init.serverInfo.version,
+      tools: tools.length,
+      methods: plots.total,
+      imageTools: images.total,
+      placed: placed.selection.length,
+      tables: fit.tables.length,
+      measured: image.tables[0].rows.length,
+      fiji,
+    }),
+  )
+} finally {
+  proc.stdin.end()
+  const [code] = await exit
+  clearTimeout(deadline)
+  assert.equal(code, 0)
+}

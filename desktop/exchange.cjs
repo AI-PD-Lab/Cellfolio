@@ -314,9 +314,13 @@ function exchange({
     throw Error('Unsupported exchange action.')
   }
   async function handle(request) {
+    // Electron sometimes omits Origin for same-scheme requests. Allow that
+    // case only on the exact internal route with our preflighted header.
+    const origin = request.headers.get('origin')
     if (
       request.method !== 'POST' ||
-      request.headers.get('origin') !== 'cellfolio://studio' ||
+      (origin !== 'cellfolio://studio' &&
+        !(origin === null && request.url === 'cellfolio://studio/api/exchange')) ||
       request.headers.get('x-cellfolio-exchange') !== '1' ||
       !request.headers.get('content-type')?.startsWith('application/json')
     )
