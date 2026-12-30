@@ -378,9 +378,9 @@ def one_way(a):
         df1 = k - 1
         df2 = (n - 1) * df1
         f = treatment / df1 / (error / df2)
-        center = np.eye(k) - np.ones((k, k)) / k
-        c = center @ np.cov(x.T) @ center
-        eps = np.clip(np.trace(c) ** 2 / (df1 * np.trace(c @ c)), 1 / df1, 1)
+        from sphericity import one_way as one_way_sphericity
+
+        eps, checks = one_way_sphericity(x, f)
         a.table(
             "Within-subject ANOVA",
             ["Source", "SS", "df", "MS", "F", "p"],
@@ -404,6 +404,7 @@ def one_way(a):
                 ]
             ],
         )
+        checks.tables(a)
     elif a.key == "variance":
         require(all(np.ptp(x) > 0 for x in groups), "Variance comparisons require nonconstant samples.")
         rows = []

@@ -114,6 +114,7 @@ def register(methods):
     assign("factorial", "Factor+|Outcome")
     assign("within", "Subject|Within factor+|Outcome")
     assign("split_plot", "Subject|Group|Within factor+|Outcome")
+    assign("crossed_split", "Subject|Between 1|Between 2|Within factor|Outcome")
     assign("mixed_factorial", "Subject|Factor+|Outcome")
     assign("mixed", "Subject|Condition|Outcome")
     assign("ancova", "Group|Covariate|Outcome")

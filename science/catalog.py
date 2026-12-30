@@ -278,11 +278,12 @@ ALIASES = {
     "bootstrap": "resampling confidence interval",
     "multi_t": "multiple t tests ttest FDR",
     "anova": "one way ordinary ANOVA post hoc Tukey Kramer Dunnett Games Howell",
-    "repeated": "one way repeated measures ANOVA within subjects paired",
+    "repeated": "one way repeated measures ANOVA within subjects paired Mauchly sphericity Huynh Feldt Greenhouse Geisser",
     "welch_anova": "one way ANOVA post hoc Games Howell unequal variance",
     "factorial": "two way three way ANOVA interaction fixed effects",
-    "split_plot": "two way repeated measures ANOVA mixed design",
-    "within": "two way three way repeated measures ANOVA",
+    "split_plot": "two way three way repeated measures ANOVA mixed design Mauchly sphericity Huynh Feldt Greenhouse Geisser",
+    "crossed_split": "three way repeated measures ANOVA mixed design crossed split plot Mauchly sphericity Huynh Feldt Greenhouse Geisser",
+    "within": "two way three way repeated measures ANOVA Mauchly sphericity Huynh Feldt Greenhouse Geisser",
     "nested": "nested t test nested one way ANOVA unequal replication unit random intercept Kenward Roger Satterthwaite",
     "mixed": "mixed effects model repeated measures random intercept REML Kenward Roger Satterthwaite",
     "mixed_factorial": "mixed effects model repeated measures random intercept REML Kenward Roger Satterthwaite",
@@ -544,6 +545,28 @@ def sample(name):
             for x in range(6):
                 rows.append(
                     [i + 1, ["A", "B"][i % 2], x, 4 + r + (0.48 + v + 0.44 * (i % 2)) * x + rng.normal(0, 0.55)]
+                )
+    if design == "crossed_split":
+        h = ["Participant", "Site", "Group", "Visit", "Score"]
+        rows = []
+        for i in range(44):
+            g, s = i % 2, i // 2 % 2
+            delta = rng.normal(0, 1.4)
+            for k, visit in enumerate(["Baseline", "Week 2", "Week 4", "Week 6"]):
+                rows.append(
+                    [
+                        i + 1,
+                        ["North", "South"][s],
+                        "AB"[g],
+                        visit,
+                        8
+                        + delta
+                        + 0.7 * k
+                        + 0.7 * g * k
+                        - 0.8 * s * g * k
+                        + 0.4 * s
+                        + rng.normal(0, 0.5 + 0.14 * k),
+                    ]
                 )
     if design == "split_plot":
         h = ["Participant", "Group", "Visit", "Score"]

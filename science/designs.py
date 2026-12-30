@@ -1,6 +1,7 @@
 """Factorial designs, estimated means and planned contrasts for the graph editor."""
 
 from __future__ import annotations
+import math
 from functools import reduce
 from collections import Counter
 from itertools import product, combinations
@@ -271,67 +272,87 @@ def independent_contrasts(a, xs, grouped, mse, df):
     4,
     5,
 )
+@method(
+    "crossed_split",
+    "Three-way ANOVA · one repeated factor",
+    ANOVA,
+    "crossed_split",
+    "Unique subject ID, two between-subject factors, one repeated factor and outcome. Each subject belongs to a single group combination. Use complete measurements.",
+    FOLLOW,
+    5,
+    5,
+)
 def repeated(a):
-    between = a.key == "split_plot"
-    start = 1 + int(between)
+    from sphericity import Sphericity
+
+    checks = Sphericity()
+    between = {"within": 0, "split_plot": 1, "crossed_split": 2}[a.key]
+    start = 1 + between
     ids, *xs, y = a.complete(text=range(a.k - 1), minimum=8)
     subjects = list(dict.fromkeys(ids))
     n = len(subjects)
     sid = {v: i for i, v in enumerate(subjects)}
-    groups = xs.pop(0) if between else ["All"] * len(ids)
-    gl = list(dict.fromkeys(groups))
-    assignment = {}
-    for key, g in zip(ids, groups):
-        require(
-            assignment.setdefault(key, g) == g,
-            "Each subject must belong to exactly one group. Use unique subject IDs.",
-        )
-    per_subject = np.array([assignment[key] for key in subjects])
-    g = len(gl)
-    sizes = np.array([(per_subject == key).sum() for key in gl], float)
-    lev = levels(xs)
+    group_vars = xs[:between]
+    group_lev = levels(group_vars)
+    lev = levels(xs[between:])
+    group_dims = [len(v) for v in group_lev]
     dims = [len(u) for u in lev]
-    d = int(np.prod(dims))
-    require(
-        (g >= 2 if between else True) and min(dims) >= 2 and min(sizes) >= 2,
-        "Use two levels per factor and at least two subjects per group.",
-    )
+    d = math.prod(dims)
+    g = math.prod(group_dims)
+    require(min([*group_dims, *dims]) >= 2, "Use at least two levels per factor.")
     require(d * g <= 120 and n * d <= 300000, "Use up to 120 cells and 300,000 observations.")
+    groups = list(product(*group_lev))
+    gl = [label(row) if row else "All" for row in groups]
+    index = {v: i for i, v in enumerate(groups)}
+    per_subject = np.full(n, -1, dtype=int)
+    for i, key in enumerate(ids):
+        gi = index[tuple(var[i] for var in group_vars)]
+        require(
+            per_subject[sid[key]] in (-1, gi),
+            "Each subject must belong to exactly one group combination. Use unique subject IDs.",
+        )
+        per_subject[sid[key]] = gi
+    sizes = np.bincount(per_subject, minlength=g)
+    require(min(sizes) >= 2, "Include at least two subjects for every combination of between-subject factors.")
     require(
         n * d == len(y),
         "One observation per subject and repeated condition is required. Use a mixed-effects model for incomplete records.",
     )
     ci = {v: i for i, v in enumerate(product(*lev))}
     values = np.full((n, d), np.nan)
-    for key, k, v in zip(ids, zip(*xs), y):
+    for key, k, v in zip(ids, zip(*xs[between:]), y):
         values[sid[key], ci[k]] = v
     require(np.isfinite(values).all(), "Check repeated or missing subject and condition pairs.")
-    means = np.array([values[per_subject == key].mean(0) for key in gl])
-    residual = values - np.stack([means[gl.index(v)] for v in per_subject])
-    pool = residual.T @ residual / (n - g)
+    means = np.array([values[per_subject == i].mean(0) for i in range(g)])
+    residual = values - means[per_subject]
+    nu = n - g
+    pool = residual.T @ residual / nu
     result = []
     adjusted = []
-
-    def record(name, ss, err, df1, df2, eps):
-        require(err > 1e-25 * max(ss, 1e-30), "No residual variation for " + name + ".")
-        f = ss / df1 / (err / df2)
-        result.append([name, f, df1, df2, stats.f.sf(f, df1, df2), ss, err, ss / (ss + err)])
-        adjusted.append([name, eps, eps * df1, eps * df2, f, stats.f.sf(f, eps * df1, eps * df2)])
 
     for terms in ([()] if between else []) + list(subsets(len(lev))):
         c = effect_matrix(dims, terms)
         r = len(c)
         scores = means @ c.T
         v = c @ pool @ c.T
-        error = float(np.trace(v)) * (n - g)
-        eps = np.clip(float(np.trace(v)) ** 2 / (r * np.sum(v * v)), 1 / r, 1) if np.any(v) else 1
-        name = " × ".join(a.names[start + i] for i in terms)
-        if terms:
-            ss = np.sum(scores.mean(0) ** 2) * g**2 / np.sum(1 / sizes)
-            record(name, ss, error, r, r * (n - g), eps)
-        if between:
-            ss = np.sum(sizes[:, None] * (scores - np.average(scores, axis=0, weights=sizes)) ** 2)
-            record(a.names[1] + (" × " + name if name else ""), ss, error, r * (g - 1), r * (n - g), eps)
+        error = float(np.trace(v)) * nu
+        title = " × ".join(a.names[start + i] for i in terms)
+        eps, hf, full = checks.contrast_space(title, v, nu) if terms else (1, 1, False)
+        # C tests combinations of the cell means. (C diag(1/n_g) Cᵀ)^-1
+        # accounts for unequal group sizes. Non-tested factors have equal
+        # level weights, equivalent to Type III with sum contrasts.
+        for bt in ([()] if terms else []) + list(subsets(between)):
+            name = " × ".join([a.names[1 + i] for i in bt] + ([title] if terms else []))
+            weights = effect_matrix(group_dims, bt) if between else np.ones((1, 1))
+            delta = weights @ scores
+            h = delta.T @ np.linalg.solve((weights / sizes) @ weights.T, delta)
+            ss = max(0.0, float(np.trace(h)))
+            df1, df2 = len(weights) * r, nu * r
+            require(error > 1e-25 * max(ss, 1e-30), "No residual variation for " + name + ".")
+            f = ss / df1 / (error / df2)
+            result.append([name, f, df1, df2, stats.f.sf(f, df1, df2), ss, error, ss / (ss + error)])
+            adjusted.append([name, eps, eps * df1, eps * df2, f, stats.f.sf(f, eps * df1, eps * df2)])
+            checks.test(name, f, df1, df2, h, v * nu, nu, hf, full)
     a.table(
         "Mixed-design ANOVA" if between else "Within-subject ANOVA",
         ["Term", "F", "df 1", "df 2", "p", "SS", "Error SS", "Partial eta²"],
@@ -342,29 +363,41 @@ def repeated(a):
         ["Term", "Epsilon", "Adjusted df 1", "Adjusted df 2", "F", "Corrected p"],
         adjusted,
     )
+    checks.tables(a)
     a.note(
         "The first table assumes sphericity. The correction uses each effect’s covariance of orthonormal subject contrasts. Pairwise tests use pooled subject covariance with "
-        + str(n - g)
+        + str(nu)
         + " residual degrees of freedom."
     )
     if between:
+        a.table(
+            "Subject groups",
+            [*a.names[1:start], "N subjects", "Measurements per subject"],
+            [[*row, count, d] for row, count in zip(groups, sizes)],
+        )
         a.note(
-            "The between-group factor is first. Within-subject effects average group means equally. Group and interaction tests use subject counts."
+            "Between-subject factors precede the repeated factors. Type III tests average equally over other levels and account for unequal group sizes."
         )
     cov = linalg.block_diag(*[pool / size for size in sizes])
-    contrasts(a, a.names[1:-1], ([gl] if between else []) + lev, means.ravel(), cov, n - g)
+    contrasts(a, a.names[1:-1], group_lev + lev, means.ravel(), cov, nu)
     from effects import within_effects
 
     within_effects(a, [(r[0], r[5], r[6], r[2], r[3]) for r in result])
     if len(lev) == 1 and n <= 160:
         plots = [
-            series(a.names[0] + " " + v, "link", np.arange(d), row, paint=gl.index(key))
+            series(a.names[0] + " " + v, "link", np.arange(d), row, paint=int(key))
             for v, key, row in zip(subjects, per_subject, values)
         ]
         plots.extend(
             series(k, "linepoints", np.arange(d), row, paint=i) for i, (k, row) in enumerate(zip(gl, means))
         )
-        a.plot("Individual trajectories", a.names[start], a.names[-1], plots, categories=lev[0])
+        a.plot("Individual trajectories", a.names[start], a.names[-1], plots, categories=lev[0], legend=False)
+    if len(lev) == 1 and between:
+        curves = []
+        for i, (name, mu, size) in enumerate(zip(gl, means, sizes)):
+            low, high = sig(a, mu, np.sqrt(np.diag(pool) / size), nu)
+            curves.append(series(name, "lineerror", np.arange(d), mu, low, high, paint=i))
+        a.plot("Change by group", a.names[start], a.names[-1], curves, categories=lev[0], legend=True)
 
 
 def small_effects(a, ids, y, indicator, lev, factor_names, method, nested=False):
