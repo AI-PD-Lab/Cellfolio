@@ -80,6 +80,18 @@ CELLFOLIO_WITH_SCIENCE=1 node desktop/package.mjs darwin-arm64
 
 The frozen directory is `.science-build/dist/CellfolioScience/`. Rebuild it after changing worker code, dependencies or the application version. Build notices live under `Notices/` in that directory. The packager obtains Electron 45.8.1. `ELECTRON_ZIP_DIR` can point to a local directory of verified official Electron archives.
 
+### Build the on-device assistant
+
+The full desktop package includes its own language model and native inference library. The source checkout omits the large generated files. Use CMake 3.22 or later, a C++17 compiler and Node headers. Set `NODE_HEADERS` to the directory containing `node_api.h` if it is outside the active Node installation. On Windows also provide `NODE_LIBRARY`. Run these commands on the packaging host after freezing the science engine.
+
+```sh
+npm run assistant:build -- --download
+node --test tests/local-assistant.test.mjs
+CELLFOLIO_WITH_SCIENCE=1 CELLFOLIO_WITH_ASSISTANT=1 node desktop/package.mjs darwin-arm64
+```
+
+The first command downloads and verifies the pinned archives and weights. Later builds can run `npm run assistant:build` offline using the verified `.assistant-build/` cache. The packager copies the matching native library, unmodified [Qwen3 0.6B Q8_0 weights](https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/tree/23749fefcc72300e3a2ad315e1317431b06b590a) under Apache 2.0, [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/7b923e60af99239b876f33c192b736623ab573cf) under MIT and their notices into the app. No server, separate assistant app, runtime download or API key is needed. The model runs in a worker on request. Apple silicon uses Metal when available. Builds with `CELLFOLIO_WITH_ASSISTANT=0` omit the native model and keep the deterministic figure tools.
+
 ### Local Mac test
 
 Use the following commands on a new local development build. Ad hoc signing is for local testing. It does not confer Apple notarization.
@@ -87,6 +99,9 @@ Use the following commands on a new local development build. Ad hoc signing is f
 ```sh
 APP="release/Cellfolio-darwin-arm64/Cellfolio.app"
 codesign --force --sign - --timestamp=none "$APP/Contents/Resources/CellfolioAssistant"
+if [ -f "$APP/Contents/Resources/assistant/cellfolio_language.node" ]; then
+  codesign --force --sign - --timestamp=none "$APP/Contents/Resources/assistant/cellfolio_language.node"
+fi
 codesign --force --deep --sign - --timestamp=none "$APP"
 codesign --verify --deep --strict "$APP"
 CELLFOLIO_WITH_SCIENCE=1 "$APP/Contents/MacOS/Cellfolio" --smoke-test
@@ -113,7 +128,7 @@ The icon packs are checked in. Rebuilding them is optional. For the structural i
 
 ## On-device chat and additional artwork
 
-Build the Apple silicon version on a Mac with Xcode 26 or later for the Foundation Models helper. The packager compiles desktop/Assistant.swift and includes it in Contents/Resources. Sign the helper and the app after packaging. Builds from other hosts omit this helper and can use local Ollama. The packaged smoke test uses a sample request when Apple Intelligence is available.
+Build the Apple silicon version on a Mac with Xcode 26 or later for the Foundation Models helper. The packager compiles desktop/Assistant.swift and includes it in Contents/Resources. Sign the helper and the app after packaging. Other hosts omit this optional connection. The packaged smoke test runs the included model when available. Set `CELLFOLIO_LOCAL_MODEL_TEST=1` for the extra Apple Intelligence check.
 
 The checked-in library is sufficient to build. To append missing icons, run node scripts/expand-art.mjs with the extracted healthicons 3.1.0 public/icons directory and Bioicons static/icons directory. The importer keeps existing keys, filters sources, checks rendered artwork, then writes new packs. Review new authors and license fields before distribution. Run `node scripts/check-frames.mjs` to audit SVG bounds, then add `--write` to store corrected frames in the catalog. The original source packs stay intact.
 
@@ -121,7 +136,7 @@ The checked-in library is sufficient to build. To append missing icons, run node
 
 The standard desktop smoke test uses a temporary profile. Set `CELLFOLIO_CONNECTED_TEST=1` for the optional online check. It fetches the public PDB entry 1UBQ and, if a Codex installation is detected, submits a synthetic figure title to verify that the read-only MCP tool works. This check can use the signed-in account's quota. The regular test does not send an online assistant request.
 
-The in-app assistant discovers the Codex or Claude Code executable at startup or when providers are refreshed. Install and sign in to the desired client separately. The figure tool is launched for that request only. Its temporary folder contains a text summary and is removed when the client finishes.
+The in-app assistant starts on this device. Optional connections are discovered only on explicit request. When you select a connected Codex or Claude Code client, it uses that client’s own account. The figure tool is launched for that request only. Its temporary folder contains a text summary and is removed when the client finishes.
 
 ## Reactome artwork
 

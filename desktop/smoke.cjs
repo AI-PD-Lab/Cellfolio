@@ -53,8 +53,16 @@ module.exports = async function audit(win) {
     testImage.src=await loadIcon(health.id)
     await testImage.decode()
     if(!credit(health).includes('Health Icons'))throw Error('Missing credit')
-    const {providers:available}=await (await fetch('/api/assistant')).json()
-    let ai='No local model'
+    const {providers:offline}=await (await fetch('/api/assistant')).json()
+    if(offline.length!==1||offline[0].id!=='built-in')throw Error('Missing built-in Cellfolio assistant')
+    const available=${process.env.CELLFOLIO_CONNECTED_TEST === '1' || process.env.CELLFOLIO_LOCAL_MODEL_TEST === '1'}?(await (await fetch('/api/assistant?connections=1')).json()).providers:offline
+    let ai='Built-in tools'
+    if(offline[0].model){
+      const res=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'built-in',question:'Design a three-stage diagram of data input, model training and testing.',context:'',draft:true,history:''})})
+      const reply=await res.json()
+      if(!Array.isArray(reply.stages)||reply.stages.length<2)throw Error('Built-in model failed '+(reply.error||''))
+      ai='Built-in model'
+    }
     if(available.some(p=>p.id==='codex') && ${process.env.CELLFOLIO_CONNECTED_TEST === '1'}){
       const response=await (await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'codex',context:'Title: Teal sample 48. A fictional example.',question:'Read the exact title using the figure tool and return only the title.',draft:false,history:''})})).json()
       if(!response.used||!response.text?.includes('Teal sample 48'))throw Error('Connected chat test failed '+JSON.stringify(response))
@@ -172,8 +180,8 @@ module.exports = async function audit(win) {
     if(!af.bytes||af.report.totals.labels!==21||af.report.totals.curves<1)throw Error(af.error||'Incomplete Affinity file')
     const decoded=await nativeDrawing({file:{name:'unet.af',bytes:af.bytes}})
     if(!decoded.spreads?.length||!decoded.preview)throw Error(decoded.error||'Unreadable Affinity file')
-    const drawing=engine.validate(AffinityDocuments.convert(decoded,'Reopened.af').project)
-    if(drawing.things.filter(o=>o.kind==='text').length!==21)throw Error('Affinity text did not round trip')
+    const afDrawing=engine.validate(AffinityDocuments.convert(decoded,'Reopened.af').project)
+    if(afDrawing.things.filter(o=>o.kind==='text').length!==21)throw Error('Affinity text did not round trip')
     acts.chemistry()
     document.querySelector('#chSmiles').value='CC(=O)O'
     document.querySelector('[data-ch="from-smiles"]').click()
@@ -189,6 +197,7 @@ module.exports = async function audit(win) {
     await waitDrawing(()=>!dialog.open&&one()?.chemical?.atoms?.length===4)
     if(engine.validate(doc).things.at(-1)?.chemical?.bonds?.length!==3)throw Error('Lost chemical graph')
     return {counts,layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
-  })()`)
+  })().catch(error=>({error:String(error?.message||error),location:String(error?.stack||'').slice(0,600)}))`)
+  if(summary?.error)throw Error(summary.error+' '+summary.location)
   console.log('Cellfolio desktop test', JSON.stringify(summary))
 }

@@ -3,6 +3,7 @@ const path = require('node:path')
 const fs = require('node:fs')
 const os = require('node:os')
 const connected = require('./connected.cjs')
+const localChat = require('./assistant/runtime.cjs')
 const binary = path.join(process.resourcesPath || '', 'CellfolioAssistant')
 async function apple(request) {
   return new Promise((resolve) => {
@@ -33,8 +34,18 @@ async function ollama(endpoint, body) {
   if (!response.ok) throw Error()
   return response.json()
 }
-async function models() {
-  const providers = connected.providers()
+async function models(discover = false) {
+  const builtIn = localChat.available()
+  const providers = [
+    {
+      id: 'built-in',
+      name: builtIn ? 'Cellfolio · On device' : 'Cellfolio · Figure tools',
+      local: true,
+      model: builtIn,
+    },
+  ]
+  if (!discover) return { providers }
+  providers.push(...connected.providers())
   let error = ''
   if (
     process.platform === 'darwin' &&
@@ -54,12 +65,16 @@ async function models() {
   } catch {}
   return {
     providers,
-    error: error || 'Use Apple Intelligence on a compatible Mac or run Ollama with a downloaded model.',
+    error:
+      providers.length > 1
+        ? ''
+        : error || 'No optional connections were found. Cellfolio is ready on this device.',
   }
 }
 let busy = false
 module.exports = async function assistant(request, editor, science) {
-  if (request.method === 'GET') return Response.json(await models())
+  if (request.method === 'GET')
+    return Response.json(await models(new URL(request.url).searchParams.get('connections') === '1'))
   if (request.method !== 'POST' || busy)
     return Response.json({ error: 'Please wait for the other request to finish.' })
   busy = true
@@ -79,8 +94,22 @@ module.exports = async function assistant(request, editor, science) {
       typeof draft !== 'boolean'
     )
       throw Error()
-    const status = await models()
-    if (!status.providers.some((p) => p.id === provider)) return Response.json({ error: status.error })
+    if (provider === 'built-in') {
+      if (!localChat.available())
+        return Response.json({ error: 'Use the built-in layout, draft or guide commands in this edition.' })
+      try {
+        return Response.json(
+          await localChat.respond({ question, context, history, draft, edit }, request.signal),
+        )
+      } catch (e) {
+        return Response.json({ error: e.message })
+      }
+    }
+    const status = await models(true)
+    if (!status.providers.some((p) => p.id === provider))
+      return Response.json({
+        error: status.error || 'Refresh the optional connections and choose an available model.',
+      })
     if (status.providers.find((p) => p.id === provider)?.connected) {
       try {
         const guide = draft ? null : await connected.describeTools(editor, science, edit)

@@ -30,6 +30,7 @@ try {
     'server/studio.mjs',
     'desktop/main.cjs',
     'desktop/assistant.cjs',
+    'desktop/assistant/runtime.cjs',
     'desktop/structures.cjs',
     'desktop/exchange.cjs',
     'desktop/live.cjs',
@@ -85,6 +86,33 @@ try {
         ['-parse-as-library', '-target', 'arm64-apple-macos26.0', source, '-o', dest],
         { stdio: 'inherit' },
       )
+    }
+    if (process.env.CELLFOLIO_WITH_ASSISTANT !== '0') {
+      const language = path.join(root, '.assistant-build/dist', pair)
+      if (
+        await fs.stat(path.join(language, 'cellfolio_language.node')).then(
+          (s) => s.isFile(),
+          () => false,
+        )
+      ) {
+        const res = path.join(
+          result[0],
+          platform === 'darwin' ? 'Cellfolio.app/Contents/Resources' : 'resources',
+        )
+        const dest = path.join(res, 'assistant')
+        await fs.mkdir(dest, { recursive: true })
+        for (const entry of [
+          'model.gguf',
+          'cellfolio_language.node',
+          'NOTICE.txt',
+          'LICENSE-llama.cpp.txt',
+          'LICENSE-Qwen.txt',
+          'LICENSE-jsonhpp.txt',
+        ])
+          await fs.copyFile(path.join(language, entry), path.join(dest, entry))
+        console.log('Included offline language model for ' + pair)
+      } else if (process.env.CELLFOLIO_WITH_ASSISTANT === '1')
+        throw Error('Run npm run assistant:build first.')
     }
     if (platform === process.platform && arch === process.arch) {
       const res = path.join(
