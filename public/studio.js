@@ -1336,7 +1336,7 @@ const acts = {
       btn('artboards', 'panels-top-left', 'Artboards & slices') +
       btn('links', 'component', 'Symbols & colors') +
       btn('pages', 'scan', 'Canvas size') +
-      btn('dataLab','chart-spline','Data & graphs') + btn('imageLab','scan-line','Image Lab') +
+      btn('dataLab','chart-spline','Data & graphs') + btn('pasteData','clipboard-paste','Paste data…') + btn('imageLab','scan-line','Image Lab') +
       btn('credits', 'book-open', 'Artwork credits') +
       btn('preflight','scan-eye','Publication proof') +
       btn('help', 'circle-help', 'Help and shortcuts')
@@ -1426,6 +1426,7 @@ document.addEventListener('click', (e) => {
     return
   }
   if (b.closest('#popup')) popup.hidden = true
+  if (a === 'copy' || a === 'cut') return acts[a](e.isTrusted)
   if (acts[a]) return acts[a]()
   let k = a.slice(a.indexOf('-') + 1)
   switch (a.split('-')[0]) {
@@ -1521,7 +1522,7 @@ document.addEventListener('keydown', (e) => {
     cancelDrag()
     return
   }
-  if (!home.hidden || dialog.open || drag || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
+  if (!home.hidden || dialog.open || drag || e.target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return
   if((e.key==='PageUp'||e.key==='PageDown')&&doc.artboards&&!e.ctrlKey&&!e.metaKey){
     e.preventDefault();return boardJump(e.key==='PageUp'?-1:1)
   }
@@ -1530,13 +1531,13 @@ document.addEventListener('keydown', (e) => {
   if (mod) {
     let fn = {
       r: acts.rulers,
-      x: acts.cut,
+      x: () => acts.cut(e.isTrusted),
       g: e.shiftKey?acts.ungroup:toggleGroup,
       '[': e.shiftKey ? acts.back : acts.lower,
       ']': e.shiftKey ? acts.front : acts.raise,
       a: acts.all,
-      c: e.altKey ? acts.copyStyle : acts.copy,
-      v: e.altKey ? acts.pasteStyle : acts.paste,
+      c: e.altKey ? acts.copyStyle : () => acts.copy(e.isTrusted),
+      v: e.altKey ? acts.pasteStyle : null,
       s: acts.project,
       d: acts.duplicate,
       z: e.shiftKey ? acts.redo : acts.undo,

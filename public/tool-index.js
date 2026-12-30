@@ -283,6 +283,7 @@ const ToolIndex = (() => {
       ],
       ['illustration', 'Illustration studio', 'adjustable biology antibody cells particles microbes organelle icon geometry', 'illustration_guide'],
       ['seriesGraph', 'Combine series', 'multiple worksheets plot series second axis data graph', 'series_guide'],
+      ['pasteData','Paste data','clipboard spreadsheet Excel delimited text CSV TSV create table chart plot','inspect_paste'],
       ['dataLab', 'Data and graphs', 'statistics chart plot Prism analysis graph', 'analyze_figure'],
       [
         'sheetLab',

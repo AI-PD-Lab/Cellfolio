@@ -403,16 +403,8 @@ Object.assign(acts, {
   },
   raise: () => moveLayer(true),
   lower: () => moveLayer(false),
-  copy: () => {
-    if (sel.length) {
-      clip = clone(LayerClips.selection(doc.things,current()))
-      Insets.preserve(clip, doc.things)
-    }
-  },
-  cut: () => {
-    acts.copy()
-    acts.delete()
-  },
+  copy: (system) => CanvasClipboard.copy(false, system),
+  cut: (system) => CanvasClipboard.copy(true, system),
   paste: () => pasteItems(clip),
   copyStyle: () => {
     if (one()) {
@@ -571,6 +563,7 @@ stage.oncontextmenu = (e) => {
       ]
     : [
         ['all', 'scan', 'Select all'],
+        ['pasteData','clipboard-paste','Paste data…'],
         ['grid', 'grid-3x3', 'Toggle grid'],
         ['guides', 'magnet', 'Toggle smart guides'],
         ['rulers', 'ruler', 'Toggle rulers'],
@@ -579,7 +572,7 @@ stage.oncontextmenu = (e) => {
         ['measure', 'scaling', 'Measure distance or area'],
         ['fit', 'maximize', 'Fit canvas'],
       ]
-  if (clip.length) menu.splice(2, 0, ['paste', 'clipboard', 'Paste'])
+  if (clip.length) menu.splice(2, 0, ['paste', 'clipboard', 'Paste copied layers'])
   popup.innerHTML = (sel.length ? quickArrange() : '') + menu.map((a) => btn(...a)).join('')
   const target = $('#quickTarget')
   if (target)

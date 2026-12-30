@@ -75,6 +75,7 @@ export const extensions = [
   'public/review.js',
   'public/versions.js',
   'public/assistant-edits.js',
+  'public/paste-data.js',
   'public/authoring.js',
   'public/press.js',
   'public/slide-charts.js',

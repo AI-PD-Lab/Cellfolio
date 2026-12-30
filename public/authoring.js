@@ -149,6 +149,10 @@ function createAuthoring(engine, library) {
       'action id name newId kind base next values pack start end thenNext apply capture keepLocal inherit replace styles',
       'Create and apply linked paragraph or character styles across all artboards. Use install for a preset pack. Create with capture=true or sample a selected layer. Update a style by ID or duplicate with inherit=true. Use apply, clear, reset or detach on text, optionally on a range. Delete retains formatting. Use select to find usages on the active page and inspect_text_styles for the full book.',
     ],
+    paste: [
+      'mode name sheet delimiter decimal header text id layerName x y w h theme',
+      'Import delimited text as a new worksheet. Pass mode table for a linked editable table or worksheet for data only. Name the new sheet with name and an unused sheet ID. Use inspect_paste to check parsing, column types and suggested graphs. delimiter is auto, tab, comma, semicolon, pipe or column. decimal is auto, point or comma. header is true, false or auto.',
+    ],
     table: [
       FigureTables.options,
       'Create and edit a publication table with merged cells, per-cell typography, illustration icons, conditional formatting and optional live links to worksheet ranges. Use table_guide or inspect_table for ranges and presets.',
@@ -320,6 +324,7 @@ function createAuthoring(engine, library) {
   }
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   const examples = {
+    paste: { mode: 'table', sheet: 'visits', name: 'Visits', text: 'Day\tCount\n1\t4\n2\t7', header: true },
     review: { action: 'add', x: 140, y: 180, text: 'Check the label alignment.' },
     illustration: {action:'insert',preset:'bio_antibody',values:{left:31,right:58},look:'shaded'},
     bioBrush: { action: 'insert', preset: 'fluid', form: 'bend', unit: 55 },
@@ -1223,12 +1228,51 @@ function createAuthoring(engine, library) {
     }
     let masterId
     let threadId
+    let pastedSheet
     function perform({ op, ids, options: a = {} }) {
       check(own(help, op), 'Unknown editor command.')
       only(a, help[op][0], 'command')
       safeOptions(a)
       masterId = null
       threadId = null
+      pastedSheet = null
+      if (op === 'paste') {
+        const {
+          text,
+          delimiter,
+          decimal,
+          header,
+          mode = 'worksheet',
+          name,
+          sheet = uuid(),
+          theme,
+          ...box
+        } = a
+        check(['worksheet', 'table'].includes(mode), 'Choose worksheet or table.')
+        check(validId(sheet) && !d.sheets?.some((t) => t.id === sheet), 'Choose an unused worksheet ID.')
+        const v = PasteData.read({ text, delimiter, decimal, header, name })
+        d.sheets ??= []
+        d.sheets.push(Worksheets.asSheet(v.table, v.table.name, sheet, { origin: 'Pasted data' }))
+        pastedSheet = sheet
+        if (mode === 'worksheet') return null
+        check(
+          v.canPlace,
+          'This table is too large for the page. Paste it as a worksheet and place a smaller range.',
+        )
+        const table = FigureTables.create(
+          d,
+          {
+            sheet,
+            range: [v.header ? 0 : 1, 0, v.table.rows.length, v.table.headers.length - 1],
+            values: {
+              stub: v.profile.fields[0].kind === 'text' ? 1 : 0,
+              ...(theme != null ? { theme } : {}),
+            },
+          },
+          libraryIndex,
+        )
+        return add([put(d, 'table', box, ...FigureTables.dimensions(table), { table })])
+      }
       if (op === 'plane') return PlaneStudio.edit(d, resolve(ids ?? selected), a)
       if (op === 'ink') {
         if (a.action === 'draw' || (!a.action && a.points)) return add([InkStudio.draw(a)])
@@ -1728,6 +1772,7 @@ function createAuthoring(engine, library) {
           ...(changes?.released ? { detachedSteps: changes.released, warnings: changes.warnings } : {}),
           ...(masterId ? { master: masterId } : {}),
           ...(threadId ? { thread: threadId } : {}),
+          ...(pastedSheet ? { sheet: pastedSheet } : {}),
           ...(cmd.as ? { as: cmd.as } : {}),
         })
       } catch (error) {
@@ -1885,6 +1930,7 @@ function createAuthoring(engine, library) {
     DataFields,
     MasterPages,
     FigureTables,
+    PasteData,
     SeriesGraph,
     tableInfo: (o, range, details) => FigureTables.inspect(o, libraryIndex, range, details),
     tableSpec: (a) => FigureTables.create({}, a, libraryIndex),

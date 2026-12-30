@@ -1380,6 +1380,7 @@ async function openDataLab({
   method,
   panels = false,
   table: initial,
+  initialOptions = {},
   file: initialFile,
   origin = '',
   sheetId = null,
@@ -1447,7 +1448,7 @@ async function openDataLab({
   let sheets = clone(doc.sheets || []),
     currentId = link?.sheet || sheetId || sheets[0]?.id
   let key = method || link?.method || 'meanbar',
-    settings = clone(link?.options || {}),
+    settings = clone(link?.options || initialOptions),
     style = clone(chart?.style || {})
   let colIndices = [],
     meta = null,
@@ -1607,7 +1608,7 @@ async function openDataLab({
     if (key === 'select_rows' && settings.worksheetWhen === meta.controls.worksheetWhen.default)
       settings.worksheetWhen = 'A >= mean(A)'
   }
-  function useSheet(t, { example = false, add = true, edit = true } = {}) {
+  function useSheet(t, { example = false, add = true, edit = true, columns } = {}) {
     if (add) {
       const current = source()
       if (current && scratch.has(current.id) && current.id !== t.id) {
@@ -1624,7 +1625,7 @@ async function openDataLab({
     const linked = !add && t.id === link?.sheet && !workflow ? Worksheets.linkedOptions(t, link) : null
     if (linked) settings.facet = FacetUI.normalize(t, linked.facet)
     else if (!workflow) delete settings.facet
-    const preferred = linked?.columns
+    const preferred = linked?.columns ?? columns
     colIndices =
       settings.facet?.series && preferred
         ? preferred.map((i) => (typeof i === 'string' ? t.headers.indexOf(i) : i))
@@ -3748,7 +3749,9 @@ async function openDataLab({
     drawViews()
     if (panels) await ui.action('facetExample')
     else if (initial)
-      useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), { origin }))
+      useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), { origin }), {
+        columns: initialOptions.columns,
+      })
     else if (source()) useSheet(source(), { add: false, edit: false })
     else await example()
     if (valid() && view === 'graph') drawViews()

@@ -162,6 +162,18 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ['id', 'object'],
     ),
     make(
+      'inspect_paste',
+      'Preview user-supplied delimited text as a worksheet, identify numeric, mixed and text columns, and suggest analysis methods and column assignments. Returns at most ten sample rows. Never reads the system clipboard. Use edit_figure with op paste to add it.',
+      {
+        text: text('Tab-separated or delimited values.'),
+        delimiter: oneOf('auto', 'comma', 'tab', 'semicolon', 'pipe', 'column'),
+        decimal: oneOf('auto', 'point', 'comma'),
+        header: { anyOf: [bool, oneOf('auto')] },
+        name: text('Worksheet name'),
+      },
+      ['text'],
+    ),
+    make(
       'table_guide',
       'Get the table editing guide, or preview a preset as editable values. Use edit_figure with op table.',
       { preset: oneOf(...editor.FigureTables.catalog().map((t) => t.id)) },
@@ -2115,6 +2127,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
       const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
       return editor.BioDesign.inspect(o)
     }
+    if (name === 'inspect_paste') return editor.PasteData.preview(a)
     if (name === 'table_guide')
       return a.preset ? { spec: editor.tableSpec(a) } : editor.FigureTables.guide()
     if (name === 'inspect_table') {
