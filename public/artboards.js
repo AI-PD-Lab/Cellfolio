@@ -2,7 +2,7 @@
 // Its slot in artboards contains only a name and ID. Other slots carry their
 // own canvas. Worksheets and linked resources belong to the whole project.
 const Artboards = (() => {
-  const fields = ['w', 'h', 'things', 'guides', 'drafting', 'paper', 'bleed', 'slices', 'printWidth']
+  const fields = ['w', 'h', 'things', 'guides', 'drafting', 'paper', 'bleed', 'slices', 'printWidth', 'panelLayout']
   const pageKeys = ['id', 'name', ...fields]
   const defaults = { id: 'board-1', name: 'Artboard 1' }
   const id = () => crypto.randomUUID()
@@ -70,6 +70,7 @@ const Artboards = (() => {
     if (source.bleed != null) styles.bleed = number(source.bleed, 0, 500)
     if (source.drafting != null) styles.drafting = Drafting.settings(source.drafting)
     if (source.printWidth != null) styles.printWidth = number(source.printWidth, 1, 2500)
+    if (source.panelLayout != null) styles.panelLayout = FigurePanels.validate(source.panelLayout)
     if (source.slices != null) {
       ok(
         Array.isArray(source.slices) && source.slices.length <= 128,
@@ -248,7 +249,9 @@ const Artboards = (() => {
         things: duplicate ? copy(target.things) : [],
       }
       if (duplicate && target.slices) target.slices = target.slices.map((s) => ({ ...s, id: id() }))
+      if (duplicate && target.panelLayout) target.panelLayout = FigurePanels.duplicate(original, target)
       if (!duplicate) {
+        delete target.panelLayout
         delete target.slices
         if (!settings.keepGuides) delete target.guides
       }

@@ -81,7 +81,7 @@ try {
       tools.length +
       ' tools and ' +
       commands.length +
-      ' editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use ' +
+      ' editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use ' +
       code('tools/list') +
       '.',
   )

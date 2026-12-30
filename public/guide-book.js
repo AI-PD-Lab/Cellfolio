@@ -345,7 +345,12 @@ const GuideBook = (() => {
       ],
       [
         'Build a panel grid',
-        'Choose the rows, columns, label style and spaces between panels. Place existing artwork or another figure into a panel.',
+        'Choose an open selection, artboard, project or file for each panel. Drag panels to reorder. Set the column and row spans, spacing and labels. Include source data to keep editable images and worksheets.',
+        'figureStudio',
+      ],
+      [
+        'Rearrange the figure',
+        'Open Assemble figure again on a completed layout to move or relabel its groups. Export slices produce individual panel files. Keep the panel groups intact to update them.',
         'figureStudio',
       ],
       [

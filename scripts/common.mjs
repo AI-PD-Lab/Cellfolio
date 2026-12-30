@@ -95,6 +95,7 @@ export const extensions = [
   'public/studio-assistant.js',
   'public/paste-data.js',
   'public/artwork-kit.js',
+  'public/figure-panels.js',
   'public/project-shelf.js',
   'public/guide-book.js',
   'public/authoring.js',

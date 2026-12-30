@@ -44,15 +44,15 @@ function diagramDNA(points, look, sites, ends, unit = 84) {
     }),
   })
 }
-function fitArtwork(src, x, y, w, h) {
-  const dest = duplicateItems(src),
-    bounds = geo.box(src)
+function fitArtwork(target, source, params, x, y, w, h) {
+  const { artwork } = FigurePanels.capture(engine, source, params)
+  const bounds = geo.box(artwork.things)
   const scale = Math.min(w / Math.max(1, bounds.w), h / Math.max(1, bounds.h))
-  geo.transform(dest, src, bounds, scale, 0, [x + w / 2, y + h / 2])
-  return dest
+  return ArtworkKit.place(engine, target, { artwork, x: x + w / 2, y: y + h / 2, scale, group: false })
 }
 function composedFigure(layout, title, caption, palette, left, right, src = []) {
-  const things = [],
+  const draft = { name: title, w: 1440, h: 1200, things: [] }
+  const things = draft.things,
     accent = plotPalettes[palette][0],
     add = (...args) => things.push(...args)
   const heading = figureText(title, 52, 30, 1336, 39, true)
@@ -90,7 +90,7 @@ function composedFigure(layout, title, caption, palette, left, right, src = []) 
     } else if (layout === 'selection') {
       if (!src.length) throw Error('Select a diagram on the canvas first.')
       panel('a', 50, 140)
-      add(...fitArtwork(src, 114, 144, 1220, 395))
+      fitArtwork(draft, doc, { ids: src.map(o => o.id), includeData: true }, 114, 144, 1220, 395)
       base = 580
     } else {
       panel('a', 50, 140)
@@ -130,13 +130,8 @@ function composedFigure(layout, title, caption, palette, left, right, src = []) 
   add(line(52, base, 1388, base, 'line', '#d8e1eb', 2))
   const note = figureText(caption, 52, base + 24, 1336, 23, false, '#425672')
   if (caption.trim()) add(note)
-  return engine.validate({
-    name: title,
-    w: 1440,
-    h: Math.ceil(base + 60 + (caption.trim() ? note.h : 0)),
-    things,
-    importCredit: layout === 'selection' ? doc.importCredit : undefined,
-  })
+  draft.h = Math.ceil(base + 60 + (caption.trim() ? note.h : 0))
+  return engine.validate(draft)
 }
 const layoutPresets = {
   dna: [
@@ -160,7 +155,7 @@ const layoutPresets = {
     'Illustrative base patterns. Double-click a strand to change the style, strand lengths and colors.',
   ],
 }
-acts.figureStudio = () => {
+acts.figurePresets = () => {
   const src = current().filter((o) => !o.hidden)
   const options = (list) =>
     Object.entries(list)
@@ -168,7 +163,7 @@ acts.figureStudio = () => {
       .join('')
   const plots = options(chartNames)
   modal(
-    'Assemble a figure',
+    'Figure presets',
     '<div class="modelStudio figureTools"><div><div id="plotPreview"></div><p class="sub">Creates a new figure. Your current figure stays in Projects. All text, diagrams and graphs remain editable.</p></div><div><label>Layout<select id="figLayout">' +
       options({
         ...layoutPresets,
@@ -329,9 +324,9 @@ acts.addKey = () => {
 acts.placeFigure = async () => {
   modal(
     'Place a figure',
-    '<div class="modelStudio figureTools"><div id="plotPreview">Choose a figure</div><div><label>From Projects<select id="placeList"><option value="">Select a figure…</option></select></label><label>Or open a project file<input id="placeFile" type="file" accept=".cellfolio,.json"></label><label>Position<select id="placePosition"><option value="center">Center</option><option value="left">Left half</option><option value="right">Right half</option><option value="top">Top half</option><option value="bottom">Bottom half</option></select></label>' +
+    '<div class="modelStudio figureTools"><div id="plotPreview">Choose a figure</div><div><label>From Projects<select id="placeList"><option value="">Select a figure…</option></select></label><label>Or open a project file<input id="placeFile" type="file" accept=".cellfolio,.json"></label><label id="placeWhich" hidden>Artboard<select id="placeBoard"></select></label><label>Position<select id="placePosition"><option value="center">Center</option><option value="left">Left half</option><option value="right">Right half</option><option value="top">Top half</option><option value="bottom">Bottom half</option></select></label>' +
       numericField('placeFill', 'Fit within area (%)', 90, 1, 100) +
-      '<p class="sub">Places editable copies of the artwork. The source project stays unchanged.</p><p id="placeHint" class="sub"></p><p class="iconError" role="status"></p></div></div>',
+      '<label class="row"><input type="checkbox" id="placeSources" checked> Include linked worksheets and image sources</label><p class="sub">Places an independent, editable copy of the artwork.</p><p id="placeHint" class="sub"></p><p class="iconError" role="status"></p></div></div>',
     'Place',
   )
   const form = $('#dialog form'),
@@ -356,20 +351,18 @@ acts.placeFigure = async () => {
       const y = position === 'top' ? -0.25 : position === 'bottom' ? 0.25 : 0
       const w = doc.w * (x ? 0.5 : 1) * scale,
         h = doc.h * (y ? 0.5 : 1) * scale
-      const copies = fitArtwork(project.things, doc.w * (0.5 + x) - w / 2, doc.h * (0.5 + y) - h / 2, w, h)
-      const next = engine.validate({ ...doc, things: [...doc.things, ...copies] })
-      $('#plotPreview').innerHTML = miniSvg(next)
-      return copies
+      const next = structuredClone(doc)
+      const board = $('#placeBoard').value
+      const copies = fitArtwork(next, project, { board, includeData: $('#placeSources').checked },
+        doc.w * (0.5 + x) - w / 2, doc.h * (0.5 + y) - h / 2, w, h)
+      const placed = engine.validate(next)
+      $('#plotPreview').innerHTML = miniSvg(placed)
+      return { placed, ids: copies.map(o => o.id) }
     },
-    (copies) => {
+    ({ placed, ids }) => {
       change(() => {
-        doc.things.push(...copies)
-        sel = copies.map((o) => o.id)
-        if (project.importCredit)
-          doc.importCredit = [doc.importCredit, project.importCredit]
-            .filter(Boolean)
-            .join('\n')
-            .slice(0, 32000)
+        doc = placed
+        sel = ids
       })
     },
   )
@@ -381,9 +374,16 @@ acts.placeFigure = async () => {
     form.oninput()
     try {
       const d = engine.validate(await fetch())
-      if (!d.things.length) throw Error('Choose a nonempty figure.')
-      await loadDoc(d)
-      if (t === token) project = d
+      const pages = Artboards.list(d).filter(b => b.count)
+      if (!pages.length) throw Error('Choose a nonempty figure.')
+      await Promise.all(pages.map(b => loadDoc(Artboards.choose(d, b.id))))
+      if (t === token && form.isConnected) {
+        const board = $('#placeBoard')
+        board.replaceChildren(...pages.map(b => new Option(b.name, b.id)))
+        board.value = (pages.find(b => b.active) || pages[0]).id
+        $('#placeWhich').hidden = pages.length === 1
+        project = d
+      }
     } catch (e) {
       if (t === token) message = e.message
     }

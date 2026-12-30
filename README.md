@@ -12,7 +12,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-292-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-426-b24a79)](docs/reference/images.md)
-[![MCP](https://img.shields.io/badge/desktop%20MCP-94%20tools-5144aa)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/desktop%20MCP-96%20tools-5144aa)](docs/mcp.md)
 
 [Start here](#quick-start) · [Gallery](#gallery) · [Examples](#editable-examples) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
@@ -55,6 +55,12 @@ Panel **c** in the [example](examples/cell-pair.cellfolio) is a simulated time s
 <p align="center"><img src="docs/images/image-panels.png" width="900" alt="Panel grid showing every fifth frame from the simulation"></p>
 
 </details>
+
+### Assemble a publication figure
+
+Open the [editable panel example](examples/paired-panels.cellfolio) and choose **Layout → Assemble figure**. Drag panels into a new order, span rows and columns, and fit the page to the artwork. Change the measured region in panel **c** to update the graph in **b**.
+
+<p align="center"><img src="docs/images/assembled-panels.png" width="930" alt="Editable cell, graph and microscopy panels with a live preview, panel thumbnails and print sizes"></p>
 
 ### Draw cells, complexes and membranes
 
@@ -131,6 +137,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Example | What to try |
 | --- | --- |
 | [Paired cells](examples/cell-pair.cellfolio) | Follow an image measurement through the worksheet to a line graph. |
+| [Editable panel grid](examples/paired-panels.cellfolio) | Reflow three panels or export each panel separately while keeping the measurements linked. |
 | [Multi-panel figure](examples/figure-assembly.cellfolio) | Change a panel, label and chart without flattening the figure. |
 | [DNA brushes](examples/dna-brushes.cellfolio) | Shorten one strand and move the path handles. |
 | [T cell and IgG](examples/icon-parts.cellfolio) · [Eight antibody formats](examples/antibody-parts.cellfolio) | Recolor a group or change a single domain. |
@@ -156,7 +163,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. Connections to Codex or Claude Code are optional. [Try these examples](docs/mcp.md#in-app-assistant).
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 94 tools. One of them, `edit_figure`, supports 86 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The full desktop science build exposes 96 tools. One of them, `edit_figure`, supports 86 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

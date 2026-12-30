@@ -2,16 +2,17 @@
 
 # Connected tools
 
-The full desktop server lists 94 tools and 86 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
+The full desktop server lists 96 tools and 86 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.2.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (69)
+## Core tools (71)
 
 | Name | Purpose |
 | --- | --- |
+| `assemble_panels` | Build a new editable multi-panel figure from up to 36 saved artboards or selections, or reflow an existing assembly. For new layouts omit id and provide panels with source IDs. Set includeData to copy editable sources. For reflow set id, omit panels to keep order or pass every group id once. inspect_figure reports panelLayout. fitHeight trims extra height. |
 | `asset_guide` | Learn what saved artwork contains and how to exchange a kit or reuse a selection. |
 | `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, guide, editable draft or change proposal. Optional ids limit context to visible layers. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
 | `browse_brushes` | Find editable biological brush presets. Provide a preset name to retrieve its complete track and marker recipe. |
@@ -20,6 +21,7 @@ Generated from the Cellfolio 3.2.0 catalogs by [reference.mjs](../../scripts/ref
 | `chart_guide` | List editable graph and table styling options and presets. Get one field, a named preset, matching fields, or the full style schema. |
 | `chemical_guide` | List the built-in molecular sketcher settings, file types and editable atom and bond fields. |
 | `compare_figures` | Compare changes from before to id. If before is omitted use the saved parent of id. Reports stable artboard, layer and worksheet IDs, affected fields and counts, without image bytes or table cells. Use board to restrict to one artboard. |
+| `copy_layers` | Copy selected layers or all visible layers of a source into another saved figure or a new project. Placement x and y denote the center. Copies use independent layer IDs, groups, colors and text styles. Set includeData to copy editable sources and entire linked worksheets. |
 | `create_figure` | Create a new editable project and return its editor link. Choose a template ID, use 2–8 steps with icon IDs for automatic layout, or supply canvas dimensions and objects for a custom diagram. Objects can also overlay steps. Never replaces existing work. |
 | `diagram_guide` | Browse responsive diagram layouts, presets and commands. Optionally read one preset or parse a text outline without creating a project. Use edit_figure with op diagram to apply. |
 | `draw_chemical` | Place a chemical structure in a new or saved figure. Pass object to update one molecular layer. Omit text, bytes and chemical to restyle or lay out that layer. Writes a child revision unless dryRun is true. |

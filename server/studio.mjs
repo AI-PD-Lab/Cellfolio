@@ -80,6 +80,25 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         keepView: simple('boolean', 'Use the saved camera orientation when present. Defaults to true.'),
       }
     : {}
+  const copySource = {
+    source: text('Saved source figure ID. Required for a new panel.'),
+    sourceBoard: text('Artboard ID from the source. Defaults to its active page.'),
+    ids: array(layerId, 1500),
+    includeData: simple(
+      'boolean',
+      'Copy full linked worksheets, layered image sources and editable 3D drawings. Off by default.',
+    ),
+  }
+  const panelSpec = record({
+    ...copySource,
+    id: text('Existing panel group ID for a layout change.'),
+    name: text('Panel title, up to 80 characters.'),
+    label: text('Optional custom letter, up to 12 characters.'),
+    spanX: simple('integer', 'Width in columns.'),
+    spanY: simple('integer', 'Height in rows.'),
+    scale: simple('number', 'Fraction of the fitted size from 0.05 to 1.'),
+    align: oneOf('center', 'left', 'right', 'top', 'bottom'),
+  })
   const assetId = text('Library ID from list_assets.')
   const assetFields = {
     name: text('Artwork name.'),
@@ -190,6 +209,56 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       'Inspect project paragraph and character styles, inherited properties and every linked layer. Use editor_guide with command textStyle for options.',
       { id, style: text('Optional style ID.') },
       ['id'],
+    ),
+    make(
+      'copy_layers',
+      'Copy selected layers or all visible layers of a source into another saved figure or a new project. Placement x and y denote the center. Copies use independent layer IDs, groups, colors and text styles. Set includeData to copy editable sources and entire linked worksheets.',
+      {
+        ...base,
+        ...copySource,
+        x: number,
+        y: number,
+        artworkWidth: number,
+        scale: number,
+        angle: number,
+        fit: bool,
+        group: bool,
+        symbol: bool,
+        preview: bool,
+        dryRun: bool,
+      },
+      ['source'],
+      'write',
+    ),
+    make(
+      'assemble_panels',
+      'Build a new editable multi-panel figure from up to 36 saved artboards or selections, or reflow an existing assembly. For new layouts omit id and provide panels with source IDs. Set includeData to copy editable sources. For reflow set id, omit panels to keep order or pass every group id once. inspect_figure reports panelLayout. fitHeight trims extra height.',
+      {
+        ...base,
+        panels: array(panelSpec, 36),
+        includeData: copySource.includeData,
+        shareData: simple(
+          'boolean',
+          'Reuse a single copy of each linked worksheet from the same figure. Reconnect measurements to a unique matching source image across panels.',
+        ),
+        printWidth: simple('number', 'Publication width in millimeters.'),
+        columns: index,
+        margin: number,
+        gap: number,
+        labels: oneOf('lower', 'upper', 'none', 'numbers'),
+        start: index,
+        color: text('Hexadecimal label color.'),
+        size: number,
+        titles: bool,
+        frames: bool,
+        slices: bool,
+        sameScale: bool,
+        fitHeight: bool,
+        preview: bool,
+        dryRun: bool,
+      },
+      [],
+      'write',
     ),
     make(
       'asset_guide',
@@ -1429,6 +1498,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       count: doc.things.length,
       board: B.active(doc),
       boards: B.list(doc),
+      ...(doc.panelLayout ? { panelLayout: editor.FigurePanels.read(doc) } : {}),
       ...editor.FigureLinks.summary(doc),
       ...(doc.masters ? {masters:editor.MasterPages.summary(doc)} : {}),
       totalLayers: B.items(doc).length,
@@ -2612,7 +2682,70 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     return result
   }
+  async function panelsTool(name, a) {
+    const P = editor.FigurePanels
+    for (const k of ['fitHeight', 'includeData', 'shareData', 'preview', 'dryRun'])
+      check(a[k] === undefined || typeof a[k] === 'boolean', 'Expected a boolean for ' + k + '.')
+    const sources = new Map()
+    let bytes = 0,
+      count = 0
+    async function capture(v) {
+      check(typeof v.source === 'string' && v.source, 'Provide a source figure ID for each new panel.')
+      check(
+        v.includeData === undefined || typeof v.includeData === 'boolean',
+        'Expected a boolean for includeData.',
+      )
+      check(
+        v.ids === undefined || (Array.isArray(v.ids) && v.ids.length > 0 && v.ids.length <= 1500),
+        'Choose 1 to 1500 layer IDs.',
+      )
+      if (!sources.has(v.source)) sources.set(v.source, (await read(v.source)).doc)
+      const input = P.capture(engine, sources.get(v.source), {
+        ...v,
+        board: v.sourceBoard,
+        includeData: v.includeData ?? a.includeData,
+      })
+      bytes += JSON.stringify(input.artwork).length
+      count += input.artwork.things.length
+      check(bytes <= 128 * 1024 * 1024 && count <= 1500, 'Use fewer panels or smaller sources.')
+      return input
+    }
+    if (name === 'copy_layers') {
+      const { artwork } = await capture({ source: a.source, sourceBoard: a.sourceBoard, ids: a.ids })
+      const { x, y, artworkWidth, scale, angle, fit = true, group = false, symbol } = a
+      const options = { artwork, x, y, width: artworkWidth, scale, angle, fit, group, symbol }
+      const { doc, selection, log } = editor.edit(await root(a), [{ op: 'asset', options }])
+      return finish(doc, a, { selection, log, source: a.source })
+    }
+    const existing = a.id ? B.choose((await read(a.id)).doc, a.board) : null
+    check(existing || !a.board, 'Choose the destination artboard only for an existing layout.')
+    if (a.panels !== undefined)
+      check(
+        Array.isArray(a.panels) && a.panels.length > 0 && a.panels.length <= 36,
+        'Choose 1 to 36 panels.',
+      )
+    const parts = []
+    for (const v of a.panels || []) {
+      check(
+        v && typeof v === 'object' && Object.keys(v).every((k) => Object.hasOwn(panelSpec.properties, k)),
+        'Unknown panel option.',
+      )
+      if (existing) {
+        check(
+          v.id && !Object.keys(v).some((k) => Object.hasOwn(copySource, k)),
+          'Use existing panel IDs when changing a layout.',
+        )
+        parts.push(v)
+      } else {
+        check(!v.id, 'A new panel requires source, not a panel id.')
+        parts.push(await capture(v))
+      }
+    }
+    const result = P.build(engine, a, parts.length ? parts : undefined, existing)
+    return finish(result.doc, a, { panels: result.panels })
+  }
   async function execute(name, a) {
+    if (name === 'assemble_panels' || name === 'copy_layers') return panelsTool(name, a)
     const t = tools.find((t) => t.name === name)
     check(t, 'Unknown workspace tool.')
     verify(a, t.inputSchema, 'arguments')

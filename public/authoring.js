@@ -2196,6 +2196,7 @@ function createAuthoring(engine, library) {
     Worksheets,
     Artboards,
     ArtworkKit,
+    FigurePanels,
     FigureLinks,
     PathStudio,
     InkStudio,

@@ -32,6 +32,16 @@ Open two or more figures to show tabs. Drag to reorder, double-click the active 
 
 Select layers and copy them into another open figure. Cellfolio places an independent copy and carries the source worksheets for linked plots, including upstream data. Review the copied worksheets before sharing the editable project. The system clipboard receives a layer description or selected text and a temporary reference. The data travels within Cellfolio.
 
+## Assemble a figure
+
+Try the [editable panel example](../examples/paired-panels.cellfolio) in **Layout → Assemble figure**. The first two panels share a row. The sequence below spans both columns. The example uses simulated measurements.
+
+1. Choose **New layout** to start a new figure. Select a project, an open tab, an artboard or the current selection. The folder button accepts project files, SVG, layered PSD and OpenRaster, or an image. You can also drop files on the layout window. **Add panel** adds the chosen artwork. **Replace panel** keeps the selected position.
+2. Drag the thumbnails to reorder them. Select one to change its title, label, column span, row span, size and position. The layout buttons set an even grid, a wide or tall first panel, a column or a row.
+3. Set the page size, print width, gap, margins, label style and starting letter. **Trim extra page height** reduces unused vertical space within the requested dimensions. **Keep a common scale** applies one fit factor to all panels before individual size adjustments. It does not calibrate different microscope magnifications.
+4. **Include source data** copies original images and complete linked worksheets into the project. **Share worksheets across panels** keeps selections from the same source project linked. When exactly one copy of the measured image is present, its results can refresh graphs in other panels. Different source projects keep separate worksheets even if their names match.
+5. **Create export slices** makes one named export area per panel. Create the figure and double-click a panel to work on its layers. Reopen **Assemble figure** to update the arrangement. Keep the top-level panel groups intact for layout edits. Use **Figure presets** in a new layout for the original graph and strand starters.
+
 ## Find and arrange tools
 
 - **Find** searches drawings, commands, shapes, brushes, data methods and image tools. Press ⌘ K on macOS or Ctrl K elsewhere. Pin frequently used results or bind an available letter to one of them.

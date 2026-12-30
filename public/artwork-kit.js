@@ -214,5 +214,5 @@ const ArtworkKit = (() => {
       edit: 'Within edit_figure use op asset and options.artwork with a single saved artwork document from inspect_asset with includeProject true. Set width there for the width of the artwork.',
     }
   }
-  return { format, metadata, capture, place, guide }
+  return { format, metadata, capture, place, references, guide }
 })()

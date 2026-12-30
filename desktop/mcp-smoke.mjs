@@ -54,6 +54,8 @@ try {
     'analysis_guide',
     'desktop_exchange',
     'asset_guide',
+    'copy_layers',
+    'assemble_panels',
     'import_slides',
     'process_image',
     'image_macro',
@@ -113,6 +115,11 @@ try {
   })
   const organized = await call('list_figures', { tag: 'checked', favorite: true })
   assert.equal(organized.figures[0].folderPath[0], 'Tests')
+  const panels = await call('assemble_panels', {
+    panels: [{ source: source.id }, { source: source.id }], slices: true, dryRun: true,
+  })
+  assert.equal(panels.panelLayout.panels.length, 2)
+  assert.equal(panels.panels[1].letter, 'b')
   const copy = await call('save_asset', { id: source.id, name: 'Overview' })
   const placed = await call('place_asset', { assetId: copy.id, fit: true })
   assert.equal(placed.selection.length, source.count)

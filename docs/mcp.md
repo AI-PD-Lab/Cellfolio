@@ -121,12 +121,15 @@ Use `inspect_protein` with `file` containing the session filename in `name` and 
 
 ## Verify the connection
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 69 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
+Use `copy_layers` for direct transfer from a saved `source` to a new project or a destination `id`. Set `sourceBoard` and `ids` to choose a subset. For a publication layout, call `assemble_panels` with a `panels` array of sources. Each panel can specify `name`, `label`, `spanX`, `spanY`, `scale` and `align`. Set `includeData: true` to copy full worksheets and source images. Add `shareData: true` to reuse worksheets across panels from the same project and reconnect uniquely placed measured images. Start with `dryRun: true` for a check without adding a revision. For later layout changes, supply the saved `id` and either omit `panels` or send each existing panel group ID once, in the new order. Inspect `panelLayout` with `inspect_figure`.
+
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 71 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |
 | Learn an operation | `learn_cellfolio` or `workspace_guide` | `editor_guide` with the exact command |
 | Find a saved figure | `list_figures`, `list_project_folders` | `inspect_figure`, `figure_history`, `compare_figures` |
+| Copy layers and assemble panels | `inspect_figure` | `copy_layers`, `assemble_panels` |
 | Draw and revise | `browse_icons`, `browse_shapes`, `browse_brushes` | `edit_figure` and the inspection tools |
 | Work with data | `analysis_guide`, `science_catalog`, `analysis_example` | `analyze_data` for a result or `analyze_figure` for a project |
 | Process images | `science_catalog`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |

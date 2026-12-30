@@ -76,7 +76,7 @@ const ToolIndex = (() => {
       ],
       ['artboards', 'Artboards and export slices', 'pages boards resize bleeds print layout', 'artboard'],
       ['addBoard', 'New artboard', 'add page', 'artboard'],
-      ['placeFigure', 'Place another figure', 'combine projects panels', 'template'],
+      ['placeFigure', 'Place another figure', 'combine projects panels', 'copy_layers'],
       [
         'export',
         'Export figure',
@@ -115,7 +115,8 @@ const ToolIndex = (() => {
       ['panel:arrange', 'Arrange selection', 'space resize scale transform skew', 'transform'],
       ['panel:layers', 'Layer tree', 'visibility lock groups reorder hide names isolation', 'layers'],
       ['pages', 'Canvas size and background', 'paper page aspect', 'canvas'],
-      ['figureStudio', 'Assemble figure', 'panels multi panel science grid flow layout', 'panels'],
+      ['figureStudio', 'Assemble figure', 'panels multi panel projects artboards grid flow layout reflow publication', 'assemble_panels'],
+      ['figurePresets', 'Figure presets', 'prebuilt graphs DNA starter layouts templates'],
       ['panels', 'Add figure panels', 'labels panel letters journal layout grid', 'panels'],
       ['pageGuides', 'Layout guides', 'column row margin gutter', 'guides'],
       [
