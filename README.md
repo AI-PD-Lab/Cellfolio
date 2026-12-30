@@ -127,6 +127,8 @@ Choose **Text → Equation** and pick one of 24 examples. Insert a fraction, mat
 
 Switch between open figures in [tabs](docs/guide.md#work-across-several-figures). Copy a graph between figures with its source worksheets and keep a separate undo history in each one. Home shows project previews, folders, tags, favorites, drafts and saved copies. Use the menu on each figure to rename, duplicate or move it to Trash. Select multiple figures for batch actions. Inside a figure, use artboards, masters, linked text frames, tables, symbols and data fields. Pin review notes to a layer and compare earlier versions before restoring a change.
 
+Use **Pages & references** to number a supplement, mark headings, build a contents page and link to a figure by name or number. Follow links in **Present figure** inside Cellfolio. [Try the illustrated guide](docs/guide.md#publish-a-linked-report) or export the finished pages to an interactive PDF or slide deck.
+
 <p align="center"><img src="docs/images/projects.png" width="930" alt="Home gallery with project thumbnails, folders, labels and per-figure menus"></p>
 
 <details>
@@ -145,6 +147,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Example | What to try |
 | --- | --- |
 | [Paired cells](examples/cell-pair.cellfolio) | Follow an image measurement through the worksheet to a line graph. |
+| [Linked report](examples/linked-report.cellfolio) | Follow the contents to an editable drawing. Move a page and watch the references update. |
 | [Editable panel grid](examples/paired-panels.cellfolio) | Reflow three panels or export each panel separately while keeping the measurements linked. |
 | [Multi-panel figure](examples/figure-assembly.cellfolio) | Change a panel, label and chart without flattening the figure. |
 | [DNA brushes](examples/dna-brushes.cellfolio) | Shorten one strand and move the path handles. |
@@ -171,7 +174,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. Connections to Codex or Claude Code are optional. [Try these examples](docs/mcp.md#in-app-assistant).
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 96 tools. One of them, `edit_figure`, supports 88 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The full desktop science build exposes 96 tools. One of them, `edit_figure`, supports 89 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

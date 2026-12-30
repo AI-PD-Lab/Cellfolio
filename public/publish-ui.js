@@ -77,6 +77,8 @@ function exportBox(figure = doc, format = 'png') {
     B = Artboards,
     pages = B.list(figure),
     allSlices = pages.flatMap((p) => (p.slices || []).map((s) => ({ ...s, board: p.id, parent: p.name })))
+  const crossLinks=!selection&&(B.records(figure).some(p=>p.section)||B.items(figure).some(o=>o.hyperlink||o.contents||o.heading))
+  const externalLinks=crossLinks&&B.items(figure).some(o=>Publication.external(o.hyperlink))
   let active = B.active(figure),
     viewIndex = 0,
     render = 0,
@@ -185,6 +187,8 @@ function exportBox(figure = doc, format = 'png') {
     tick('bg', 'Transparent background') +
     tick('pbFlat', 'Preserve exact appearance') +
     tick('pbCharts', 'Editable charts and plotted data') +
+    tick('pbInteractive','Keep links and navigation') +
+    '<p class="sub" id="pbShareLinks" hidden></p>'+
     tick('pbEmbed', 'Attach complete editable project') +
     '<p class="sub" id="pbPrivate" hidden>Anyone with this PDF can open the original data, image sources, hidden layers and comments, even in a flattened export. Leave this off for publication.</p>' +
     '<p class="sub" id="pbExplanation"></p></section></div>' +
@@ -225,6 +229,7 @@ function exportBox(figure = doc, format = 'png') {
       ...(['psd', 'ora'].includes(format) ? { layerMode: q('#pbLayers').value } : {}),
       ratio: +q('#ratio').value,
       flatten: q('#pbFlat').checked,
+      ...(q('#pbInteractive').checked&&!q('#pbInteractive').parentElement.hidden?{interactive:true}:{}),
       ...(format === 'pdf' && !selection && !q('#pbEmbed').parentElement.hidden && q('#pbEmbed').checked
         ? { embedProject: true }
         : {}),
@@ -278,6 +283,11 @@ function exportBox(figure = doc, format = 'png') {
     show('#pbAssets', fmt === 'zip')
     show('#pbFlat', flat)
     show('#pbCharts', fmt === 'pptx' && !q('#pbFlat').checked)
+    const canLink=crossLinks&&['pdf','pptx'].includes(fmt)&&['one','all','custom'].includes(scope.value)
+    if(!canLink)q('#pbInteractive').checked=false
+    show('#pbInteractive',canLink)
+    q('#pbShareLinks').hidden=!q('#pbInteractive').checked
+    q('#pbShareLinks').textContent=(fmt==='pdf'?'Include bookmarks and printed page numbers. ':'Internal links jump to the destination slide. ')+(externalLinks?'External addresses are included. ':'')+'Links to omitted pages are skipped.'
     const canEmbed =
       fmt === 'pdf' &&
       !selection &&
@@ -424,7 +434,9 @@ function exportBox(figure = doc, format = 'png') {
           progress: (i, n, name) => msg(i + 1 + ' / ' + n + '  ·  ' + name),
         })
         download(result.data, result.mimeType, fmt, figure.name)
-        if (result.report.rasterPages && !a.flatten)
+        if (result.report.skippedLinks)
+          toast(result.report.links+' links included · '+result.report.skippedLinks+' outside the export')
+        else if (result.report.rasterPages && !a.flatten)
           toast('Pages with blend modes were exported as images.')
         else if (a.editableCharts)
           toast(

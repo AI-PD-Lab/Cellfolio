@@ -517,6 +517,10 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1&&PathStudio.shape(one())?[['bioPath','paintbrush','Brush along curve…']]:[]),
         ...(sel.length===1&&one().kind==='strand'&&!one().duplex?[['bioBrush','sliders-horizontal','Brush studio…']]:[]),
         ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush']] : []),
+        ...(sel.length===1 ? one().contents ? [['pageContents','list-ordered','Edit contents…']] :
+          one().running ? [['runningText','panel-bottom','Headers & footers…']] :
+          [['headings','bookmark',one().heading?'Edit heading or label…':'Mark heading or label…'],
+          ['hyperlink','link',one().hyperlink?'Edit link or reference…':'Link or cross-reference…']] : []),
         ...(sel.length===1&&one().equation?[['editEquation','sigma','Edit equation…']]:[]),
         ...(sel.length===1&&one().table?[['editTable','table-2','Edit table…'],['releaseTable','ungroup','Separate table layers…']]:[]),
         ...(sel.length===1&&one().chart?.table?[['tableFromChart','table-2','Make editable table copy…']]:[]),

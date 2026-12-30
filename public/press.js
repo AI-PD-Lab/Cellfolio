@@ -89,7 +89,7 @@ function createPress(lib, renderer, readFont) {
     return list
   }
   function visible(p) {
-    return Insets.bind(p.things).filter((o) => !o.hidden && !o.maskLayer && o.opacity !== 0)
+    return Insets.bind(p.things).filter(Publication.visible)
   }
   function attributes(s) {
     const attrs = Object.create(null)
@@ -256,7 +256,41 @@ function createPress(lib, renderer, readFont) {
     )
     return attachment
   }
-  async function pdf(project, pages, a, report) {
+  function pageNavigation(project, pages, a, report) {
+    if (!a.interactive) return null
+    const keys = a.boards ?? (a.board ? [a.board] : B.records(project).map((b) => b.id))
+    const { sheets, total, skipped, bookmarks } = Publication.navigation(pages, keys, G)
+    const book = Publication.index(project)
+    for (const sheet of sheets) sheet.folio = book.boards.get(sheet.board)?.folio || ''
+    report.links = total
+    report.skippedLinks = skipped
+    if (a.format === 'pdf') report.bookmarks = bookmarks
+    if (skipped)
+      report.notes.push(skipped + ' link destinations were hidden or outside the exported pages.')
+    return sheets
+  }
+  function pageLinks(pdf, p, nav, index, scale) {
+    const root = pdf.outline.addItem(p.name, { fit: true })
+    if (!nav) return
+    const page = nav[index]
+    pdf.addNamedDestination(page.name, 'Fit')
+    // Exact folios also handle non-contiguous exports, section restarts
+    // and the change from Z to AA in alphabetic numbering.
+    pdf.addPageLabel(index, { prefix: page.folio })
+    for (const o of page.anchors) pdf.addNamedDestination(o.name, 'XYZ', o.x * scale, o.y * scale, null)
+    const tree = [root]
+    for (const o of page.bookmarks) {
+      const level = Math.min(tree.length, o.level)
+      tree.length = level
+      tree.push(tree[level - 1].addItem(o.title, { top: o.y * scale, left: (p.w - o.x) * scale }))
+    }
+    for (const { bounds: b, dest, url } of page.links) {
+      const box = [b.x * scale, b.y * scale, b.w * scale, b.h * scale]
+      if (dest) pdf.goTo(...box, dest.name)
+      else pdf.link(...box, url)
+    }
+  }
+  async function pdf(project, pages, a, report, nav) {
     const source = embeddedSource(project, pages, a)
     const fontFiles = await Promise.all(['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'].map(readFont))
     const pdf = new PDFDocument({
@@ -286,7 +320,7 @@ function createPress(lib, renderer, readFont) {
         'Reduce print width for this page size.',
       )
       pdf.addPage({ size: [width, height], margin: 0 })
-      pdf.outline.addItem(p.name)
+      pageLinks(pdf, p, nav, index, scale)
       if (!a.transparent) pdf.rect(0, 0, width, height).fill(p.paper || '#ffffff')
       const elements = visible(p)
       if (a.flatten || elements.some((o) => o.blend)) {
@@ -404,8 +438,20 @@ function createPress(lib, renderer, readFont) {
       )
     const pages = areas(project, a),
       report = { pages: pages.length, rasterPages: 0, rasterLayers: 0, editable: 0, notes: [] }
+    check(
+      a.interactive == null ||
+        a.interactive === false ||
+        (a.interactive === true &&
+          ['pdf', 'pptx'].includes(format) &&
+          !a.slice &&
+          (!a.slices || a.slices === 'none') &&
+          !a.selection &&
+          !a.group),
+      'Use interactive links with whole PDF pages or PowerPoint slides.',
+    )
+    const nav = pageNavigation(project, pages, a, report)
     const method = { pdf, zip: collection, pptx: slides }[format]
-    const data = await method(project, pages, a, report)
+    const data = await method(project, pages, a, report, nav)
     check(
       data.length <= 128 * 1024 * 1024,
       'Export fewer artboards at a time to keep the file under 128 MiB.',
@@ -417,13 +463,14 @@ function createPress(lib, renderer, readFont) {
       )
     return { data, mimeType: types[format], report }
   }
-  function slides(project, pages, a, report) {
+  function slides(project, pages, a, report, nav) {
     return createSlides(
       { archive, xml, visible, special, layer, raster, bytes, vectors, credits, renderer, check },
       project,
       pages,
       a,
       report,
+      nav,
     )
   }
   return { publish, areas, base64, bytes, vectors, archive, layer }

@@ -101,6 +101,7 @@ function createGeometry(groupOf = (o) => o.group) {
           weight: Math.min(200, Math.max(.01, p.picture.weight * ratio)),
         }
       }
+      if (p.contents) o.contents = {...p.contents,size:Math.min(400,Math.max(1,p.contents.size*ratio))}
       if (p.fs) o.fs = p.fs * ratio
       if (p.textPin && o.textPin) {
         o.textPin = { ...o.textPin }

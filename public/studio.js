@@ -285,6 +285,9 @@ function paint() {
           )
         : '') +
       (sel.length===1 && InkStudio.shape(o)?btn('inkWidth','move-vertical','Ink','Edit brush and stroke width','toolCaption'):'')+
+      (sel.length===1 && o.contents?btn('pageContents','list-ordered','Contents','Change entries, columns and labels','toolCaption'):'')+
+      (sel.length===1 && o.running?btn('runningText','panel-bottom','Running text','Edit headers or footers','toolCaption'):'')+
+      (sel.length===1 && o.hyperlink?btn('hyperlink','link','Link','Change destination or reference','toolCaption'):'')+
       (sel.length===1 && o.equation?btn('editEquation','sigma','Equation','Edit the expression, math style and size','toolCaption'):'')+
       (sel.length===1 && o.table?btn('editTable','table-2','Edit table','Edit table and cell styles','toolCaption'):'')+
       (sel.length===1 && o.diagram?btn('editDiagram','workflow','Edit steps','Edit diagram layout and content','toolCaption'):'')+
@@ -404,6 +407,7 @@ function selectionName(o) {
           : o.text ||
             {
               chart: o.chart?.title || 'Chart',
+              contents: o.contents?.title || 'Contents',
               equation: o.equation?.alt || 'Equation',
               table: o.table?.title || 'Table',
               diagram: o.diagram?.title || Diagrams.layouts[o.diagram?.layout],
@@ -933,10 +937,12 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table', 'equation'].includes(clicked?.kind) || clicked?.picture || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
+        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table', 'equation', 'contents'].includes(clicked?.kind) || clicked?.picture || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
-        if (one().picture) acts.pictureFrame()
+        if (one().contents) acts.pageContents()
+        else if (one().running) acts.runningText()
+        else if (one().picture) acts.pictureFrame()
         else if(isLine(one()))acts.route()
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
@@ -1353,6 +1359,7 @@ const acts = {
       group('Publish', [
         btn('export', 'download', 'Export…'),
         btn('print', 'printer', 'Print / Save PDF'),
+        btn('presentFigure','presentation','Present figure'),
         btn('preflight', 'scan-eye', 'Publication proof'),
         btn('credits', 'book-open', 'Artwork credits'),
       ]) +
@@ -1368,6 +1375,7 @@ const acts = {
       ]) +
       group('Figure', [
         btn('builder', 'sparkles', 'Build a figure'),
+        btn('publication', 'book-open', 'Pages & references'),
         btn('artboards', 'panels-top-left', 'Artboards & slices'),
         btn('links', 'component', 'Symbols & colors'),
         btn('pages', 'scan', 'Canvas size'),

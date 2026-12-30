@@ -102,7 +102,7 @@ const LayerDocuments = (() => {
     if (!Number.isInteger(w) || w < 32 || w > 10000 || h < 1 || h > 10000 || w * h > 17000000)
       throw Error('Choose a smaller export scale, up to 17 megapixels.')
     const budget = Math.min(96, Math.floor(360000000 / (w * h))) - (transparent ? 0 : 1)
-    const visible = Insets.bind(d.things).filter((o) => !o.hidden && !o.maskLayer && o.opacity !== 0)
+    const visible = Insets.bind(d.things).filter(Publication.visible)
     if (!visible.length && transparent)
       throw Error('Show at least one layer before exporting a transparent file.')
     const layers = []

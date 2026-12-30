@@ -653,6 +653,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         board,
         ids: array(layerId, 1500),
         drafting: bool,
+        publication: simple('boolean','Show sections, page numbers, headings, contents frames and link destinations.'),
         layerTree: bool,
         constraints: bool,
         measure: simple(
@@ -707,6 +708,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
               ratio: number,
               flatten: bool,
               editableCharts: bool,
+              interactive: simple('boolean','Opt in to hyperlinks on whole PDF or PowerPoint pages, including external addresses. Adds PDF page labels and heading bookmarks. Links to omitted pages are skipped.'),
               embedProject: simple('boolean','PDF only. Explicit opt-in for all artboards. Attaches the complete project including sheets, review comments, hidden layers and image sources, even with flatten. Omit for publication.'),
             }
           : {}),
@@ -1606,6 +1608,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const doc = B.choose(r.doc, a.board),
       offset = a.offset ?? 0
     const info = { ...summary(r), ...view(doc) }
+    if (a.publication) info.publication=editor.Publication.inspect(doc)
     if (a.layerTree) info.layerTree = editor.LayerTree.describe(doc.things)
     if (a.constraints) info.constraints = editor.Constraints.describe(doc)
     if (a.drafting) info.drawingAids = editor.Drafting.info(doc)
@@ -2308,6 +2311,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         'Selection export supports SVG, PNG, PSD, OpenRaster, Affinity and credits.',
       )
     check(!a.editableCharts || type === 'pptx' && !a.flatten,'Use editableCharts with non-flattened PowerPoint output.')
+    check(!a.interactive || ['pdf','pptx'].includes(type),'Use interactive for PDF and PowerPoint only.')
     check(!a.embedProject||type==='pdf','Use embedProject for PDF only.')
     check(!(a.includeHidden||a.outlineType) || type === 'af', 'Use includeHidden and outlineType with an editable Affinity export.')
     const collection = ['pdf', 'pptx', 'zip', 'af'].includes(type)

@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait, temp }) => {
+  await run('acts.new()')
+  const a = (k) => click('[data-bk="' + k + '"]'),
+    field = (k) => p.locator('#bk' + k)
+  const ready = () => wait('!!$("#bkSheet svg")&&!$("#bkStatus").classList.contains("bkError")')
+  const done = () => wait('!$("#bookStudio")')
+  await run(
+    "applyBoard(engine.author.edit({name:'Atlas',w:740,h:920,things:[]},[{op:'artboard',options:{action:'new',id:'results',name:'Results'}},{op:'add',options:{objects:[{id:'diagram',kind:'icon',key:'tc',x:200,y:120,w:340,h:340},{id:'heading',kind:'text',x:90,y:540,w:560,h:72,fs:44,text:'A lymphocyte',color:'#263452'}]}}]).doc,['diagram'])",
+  )
+  await run('acts.publication()')
+  await ready()
+  await field('Name').fill('Supplement')
+  await field('Prefix').fill('S')
+  await field('Restart').check()
+  await wait('$("#bkLegend").textContent.includes("S1")')
+
+  await a('tab-running')
+  await a('set')
+  await wait('$("#bkHint").textContent.includes("2 visible")')
+
+  await a('tab-mark')
+  await field('Source').selectOption('diagram')
+  await field('Role').selectOption('figure')
+  await field('Label').fill('T cell')
+  await wait('$("#bkHint").textContent.includes("Figure 1")')
+
+  await a('tab-link')
+  await field('Kind').selectOption('doi')
+  await field('Target').fill('10.1000/test')
+  await wait('$("#bkHint").textContent.includes("10.1000/test")')
+  await a('prev')
+  await a('tab-contents')
+  await field('List').selectOption('figures')
+  await wait('$("#bkHint").textContent.includes("1 of 1")')
+
+  await a('set')
+  await a('tab-link')
+  await field('Kind').selectOption('layer')
+  await field('Dest').selectOption('results')
+  await field('Target').selectOption('diagram')
+  await a('set')
+  await wait('$("#bkHint").textContent.includes("Figure 1")')
+
+  assert.equal(await run('doc.board'), 'results')
+  await a('present')
+  await wait('document.querySelectorAll("#readerSheet [data-jump]").length===2')
+  await a('browse')
+  await a('links')
+
+  await click('#readerSheet [data-jump="0"]')
+  await wait('$("#readerPage").value==="1"&&!!$("#readerSheet [data-jump]")')
+  await click('#readerSheet [data-jump="0"]')
+  assert.equal(await run('$("#readerURL").value'), 'https://doi.org/10.1000/test')
+
+  await a('hide')
+  await a('back')
+  await wait('$("#readerPage").value==="0"')
+  await p.keyboard.press('End')
+  await wait('$("#readerPage").value==="1"')
+  await click('#bookReader [data-bk=close]')
+  await a('apply')
+  await done()
+  assert.equal(await run('doc.board'), 'board-1')
+  assert.equal(await run('doc.things.find(o=>o.hyperlink).text'), 'Figure 1 · p. S1')
+  await run('acts.undo()')
+  await wait('doc.board==="results"&&!doc.section&&!doc.things.some(o=>o.running)')
+  await run('acts.redo()')
+  await wait('doc.board==="board-1"&&doc.things.some(o=>o.contents)')
+  await p.setViewportSize({ width: 955, height: 686 })
+  await run('acts.pageContents()')
+  await ready()
+
+  await field('Title').fill('Proposed list')
+  await a('cancel')
+  await done()
+  assert.equal(await run('doc.things.find(o=>o.contents).contents.title'), 'Figures')
+  await run('exportBox(doc,"pdf")')
+  await p.locator('#pbInteractive').check()
+
+  assert.equal(await p.locator('#pbShareLinks').isVisible(), true)
+  await click('[data-pub=close]')
+})

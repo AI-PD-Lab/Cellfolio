@@ -1,6 +1,6 @@
 // An OOXML package with editable text runs, shapes and connectors. Individual
 // drawings carry an SVG plus a PNG fallback for older PowerPoint readers.
-async function createSlides(lib, project, pages, a, report) {
+async function createSlides(lib, project, pages, a, report, nav) {
   const { archive, xml, visible, special, layer, raster, bytes, vectors, credits, renderer, check } = lib
   const out = archive()
   const declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -30,7 +30,8 @@ async function createSlides(lib, project, pages, a, report) {
               '" Type="' +
               (t.startsWith('http') ? t : rel + '/' + t) +
               '" Target="' +
-              to +
+              xml(to) +
+              (t === 'hyperlink' ? '" TargetMode="External' : '') +
               '"/>',
           )
           .join('') +
@@ -564,6 +565,30 @@ async function createSlides(lib, project, pages, a, report) {
         '</p:spPr></p:pic>'
       )
     }
+    const interactions = nav?.[index]?.links || []
+    const byId = new Map(interactions.filter((v) => !v.row).map((v) => [v.layer, v]))
+    const attached = new Set()
+    function action(link) {
+      const { dest, url, title } = link
+      links.push(dest ? ['slide', 'slide' + (dest.page + 1) + '.xml'] : ['hyperlink', url])
+      return (
+        '<a:hlinkClick r:id="rId' +
+        links.length +
+        '"' +
+        (dest ? ' action="ppaction://hlinksldjump"' : '') +
+        ' tooltip="' +
+        xml(title) +
+        '"/>'
+      )
+    }
+    function withJump(o, shape) {
+      const link = byId.get(o.id)
+      if (!link) return shape
+      return shape.replace(/<p:cNvPr\b[^>]*\/>/, (tag) => {
+        attached.add(link)
+        return tag.slice(0, -2) + '>' + action(link) + '</p:cNvPr>'
+      })
+    }
     const things = visible(p)
     let serialId = 1
     const body = []
@@ -585,13 +610,31 @@ async function createSlides(lib, project, pages, a, report) {
         if (!frame) continue
         const direct = native(o, ++serialId)
         if (direct) {
-          body.push(direct)
+          body.push(withJump(o, direct))
           report.editable++
           continue
         }
         const vector = !special(o) && (o.kind !== 'image' || o.trace || o.vector || o.chemical)
-        body.push(await picture(frame, o, serialId, vector))
+        body.push(withJump(o, await picture(frame, o, serialId, vector)))
       }
+    }
+    // A flat slide and individual contents rows have no native shape to link.
+    for (const link of interactions) {
+      if (attached.has(link)) continue
+      body.push(
+        '<p:sp><p:nvSpPr><p:cNvPr id="' +
+          ++serialId +
+          '" name="Link to ' +
+          xml(link.title) +
+          '">' +
+          action(link) +
+          '</p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>' +
+          transform(link.bounds) +
+          '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' +
+          solid('#ffffff', 0) +
+          emptyLine +
+          '</p:spPr></p:sp>',
+      )
     }
     const background = '<p:bg><p:bgPr>' + solid(p.paper || '#ffffff') + '<a:effectLst/></p:bgPr></p:bg>'
     file(

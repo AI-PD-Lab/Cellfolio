@@ -42,6 +42,21 @@ Try the [editable panel example](../examples/paired-panels.cellfolio) in **Layou
 4. **Include source data** copies original images and complete linked worksheets into the project. **Share worksheets across panels** keeps selections from the same source project linked. When exactly one copy of the measured image is present, its results can refresh graphs in other panels. Different source projects keep separate worksheets even if their names match.
 5. **Create export slices** makes one named export area per panel. Create the figure and double-click a panel to work on its layers. Reopen **Assemble figure** to update the arrangement. Keep the top-level panel groups intact for layout edits. Use **Figure presets** in a new layout for the original graph and strand starters.
 
+## Publish a linked report
+
+Open the [five-page illustrated guide](../examples/linked-report.cellfolio). **File → Present figure** runs inside Cellfolio. Click **DNA brush styles** in the contents to jump to the drawing. Use the arrow keys to advance and Backspace to return. Press Escape to leave the presentation. The page list, link outlines and full screen controls are at the top.
+
+<p align="center"><img src="images/pages-and-references.png" width="930" alt="Five artboards, a preview of the illustrated cover and controls for a live contents list"></p>
+
+1. **Set page numbers.** In **Layout → Pages & references**, select a page and start a section. Use unnumbered for the cover. Restart the first numbered page at 1. Set the supplement prefix to S and restart it at 1. Section breaks stay with the page where they start.
+2. **Add running text.** Select a header or footer, type a pattern and insert fields at the cursor. Apply it to the whole report, a section, a page or alternating pages. Running text hides on unnumbered pages. A level 1 heading updates the running heading. Outer and inner alignments alternate with the physical page position.
+3. **Mark artwork.** Under **Headings**, select a layer in the preview or choose its name. Mark titles, figures, tables, equations, notes, index terms and bookmarks. Leave the display title empty to use a layer's text or name. Explicit reading orders come first. Other entries follow their position from top to bottom and left to right.
+4. **Refer to a figure.** Under **Links & references**, attach a destination to artwork or insert a cross-reference. The generated text follows a page or layer as its number, label or position changes. Double-clicking ordinary text and rewriting it directly detaches a data field.
+5. **Make a list.** Under **Contents**, select a collection. Include this page if its entries should appear. Use **Frame and range** for a start entry, limit and frame size. To continue after 20 entries, add a second frame starting at 21. Double-click an existing list to edit its style.
+6. **Check and share.** Choose **Apply to figure** to commit the staged edits as one undo step. **Proof** flags unresolved references, truncated labels and overflowing lists. Check every page. For PDF or PowerPoint, enable **Keep links and navigation** to include clickable destinations. A PDF also includes printed page labels and heading bookmarks. A slide link goes to the target slide. Links to omitted pages are skipped.
+
+External links can store a web address, DOI or email address. Present shows a copyable address and never opens it. Interactive exports include these addresses. A saved project and a PDF with the complete project attached always include the original link data.
+
 ## Fit a picture to a frame
 
 1. Choose **Picture frame** from **Images** or **Layout**. To use an existing photo, icon, rectangle or ellipse, select it and choose **Frame**. Double-click a frame to reopen it.

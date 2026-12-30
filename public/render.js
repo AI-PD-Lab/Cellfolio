@@ -972,7 +972,7 @@ function chartDrawing(c) {
 }
 
 function svgThing(o, edit) {
-  if (o.hidden || o.maskLayer) return ''
+  if (o.hidden || o.maskLayer || o.folioHidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   let b = ''
   if ((o.kind === 'icon' || o.kind === 'image') && !o.chemical && (!o.trace || o.parts)) {
@@ -1096,6 +1096,7 @@ function svgThing(o, edit) {
         (edit ? path(trace, 'none', 'transparent', Math.max(14, o.brush ? sw * 10 : sw)) : ''),
     )
   }
+  if (o.contents) b = Publication.draw(o, edit)
   if (o.equation) b = EquationArt.draw(o)
   if (o.picture) b = PictureFrames.draw(o,b,edit,cropContour,'picframe-'+ ++shapeSerial)
   if (o.dashed && !o.route) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')

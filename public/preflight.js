@@ -269,7 +269,7 @@ const Preflight = (() => {
   const plain = (o) => !(o.appearance || o.blend || o.blur || o.shadow || o.gradient)
   const plainLabel = (o) =>
     plain(o) && !o.typeset?.marks?.some((m) => m.style?.color) && !o.typeset?.outline
-  const active = (o) => !o.hidden && o.opacity !== 0
+  const active = (o) => !o.hidden && !o.folioHidden && o.opacity !== 0
   const nick = (o) =>
     (o.layerName || o.text || o.iconName || o.chart?.title || o.key || o.kind).slice(0, 66)
   function under(list, bounds, i, paper) {
@@ -451,6 +451,13 @@ const Preflight = (() => {
       if (TextPins.issues(o)) raise(o, 'text', 'pin', 'Unplaced artwork', TextPins.issues(o), 'error')
       if (o.picture && PictureFrames.empty(o))
         raise(o,'layout','emptyFrame','Empty picture frame','Place a picture or remove the frame before publishing. The placeholder will not print.','warning')
+      if (o.linkIssue) raise(o, 'layout', 'link', 'Missing link destination', o.linkIssue, 'error')
+      if (o.contents) {
+        ptIssue(o, o.contents.size, 'Contents')
+        ink(o.contents.color)
+        ink(o.contents.accent)
+        for(const [code,title,detail] of Publication.listIssues(o)) raise(o,'layout',code,title,detail)
+      }
       if (o.fieldError) raise(o, 'layout', 'field', 'Check linked data', o.fieldError, 'error')
       if (o.clipDrawing?.links?.length && (o.imageLab || o.chart?.link || o.metric))
         raise(

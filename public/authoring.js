@@ -50,6 +50,7 @@ function createAuthoring(engine, library) {
     diagram: 'diagram',
     table: 'table',
     equation: 'color equation',
+    contents: 'contents',
     chart: 'chart',
     strand: 'key points unit spacing offset smooth follow closed hue duplex parts partSets inkMap ribbon',
     arrow: 'color weight dashed rx ry from to bend tip route',
@@ -316,6 +317,10 @@ function createAuthoring(engine, library) {
       'Replace a six-digit hex color across selected editable paints, parts and graph palettes.',
     ],
     blockStyle: ['mode radius weight custom', 'Change ML module appearance and adapt label contrast.'],
+    publication: [
+      'action id layerName x y w h size color board boards format values prefix suffix clear replace',
+      'Set section numbering, running headers and footers, mark bookmarks and figures, add a hyperlink or cross-reference or generate a live table of contents.',
+    ],
     equation: [
       'action id layerName x y w h rot tex display alt size color',
       'Typeset a new mathematical or chemical equation with editable TeX, replace its expression, or convert the drawing to vector curves. New expressions need the local MCP server.',
@@ -481,6 +486,7 @@ function createAuthoring(engine, library) {
     iconColors: { action: 'theme', preset: 'lagoon', depth: 100 },
     partSet: { action: 'save', name: 'Highlights', slots: [2, 5] },
     parts: { edits: { 1: { fill: '#4F85BE', shade: 10 }, 3: { hidden: true } } },
+    publication: { action: 'section', values: { name: 'Supplement', format: 'arabic', start: 1, prefix: 'S' } },
     equation: { tex: EquationArt.examples[0].tex, size: 28, display: true },
     pictureFrame: { action: 'set', values: { fit: 'cover', shape: 'round', angle: 12, zoom: 1.15 } },
     crop: { shape: 'oval', x: 0, y: 0.15, w: 1, h: 0.7 },
@@ -532,6 +538,7 @@ function createAuthoring(engine, library) {
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'asset' ? ArtworkKit.guide() : {}),
+        ...(command === 'publication' ? Publication.guide() : {}),
         ...(command === 'equation' ? EquationArt.guide() : {}),
         ...(command === 'pictureFrame' ? PictureFrames.guide() : {}),
         ...(command === 'chemical' ? Chemistry.guide() : {}),
@@ -942,6 +949,7 @@ function createAuthoring(engine, library) {
       Insets.remap(copies, ids)
       LayerClips.remap(copies, ids)
       Sequences.remap(copies, ids)
+      Publication.remap(copies, ids)
       FigureLinks.remap(copies)
       transform(copies, { dx: dx * i, dy: dy * i, scale: scale ** i, angle: angle * i })
       d.things.push(...copies)
@@ -1394,6 +1402,7 @@ function createAuthoring(engine, library) {
       threadId = null
       pastedSheet = null
       if (op === 'asset') return ArtworkKit.place(engine, d, a)
+      if (op === 'publication') return Publication.edit(d,a,resolve(ids??selected),engine,put)
       if (op === 'equation') {
         const action = a.action || 'new'
         check(['new','replace','curves'].includes(action),'Choose an equation action.')
@@ -2087,7 +2096,7 @@ function createAuthoring(engine, library) {
         if (links) FigureLinks.sync(links, d)
         if (applyPins) Constraints.sync(beforePins, d)
         if (d.masters && cmd.op !== 'master') MasterPages.sync(d)
-        if (beforeFields || d.masters || cmd.op === 'artboard') engine.refreshFields(d, false, beforeFields)
+        if (beforeFields || d.masters || cmd.op === 'artboard' || cmd.op === 'publication') engine.refreshFields(d, false, beforeFields)
         TypeLayout.refresh(d, beforeText)
         if (result) selected = result.map((o) => o.id)
         if (cmd.as != null) {
@@ -2146,6 +2155,10 @@ function createAuthoring(engine, library) {
       } } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
       ...(o.equation ? {equation:EquationArt.describe(o)} : {}),
+      ...(o.heading ? {heading:o.heading} : {}),
+      ...(o.hyperlink ? {hyperlink:o.hyperlink,...(o.linkIssue?{linkIssue:o.linkIssue}:{})} : {}),
+      ...(o.contents ? {contents:o.contents, entries:o.listRows?.length || 0, total:o.listTotal} : {}),
+      ...(o.running ? {running:o.running, skipped:!!o.folioHidden} : {}),
       ...(o.picture ? {pictureFrame:{...o.picture, empty:PictureFrames.empty(o),
         ...(!PictureFrames.empty(o) ? {placement:PictureFrames.placement(o,o.picture,libraryIndex)} : {})}} : {}),
       ...(InkStudio.shape(o)
@@ -2259,6 +2272,7 @@ function createAuthoring(engine, library) {
     FigurePanels,
     PictureFrames,
     EquationArt,
+    Publication,
     FigureLinks,
     PathStudio,
     InkStudio,

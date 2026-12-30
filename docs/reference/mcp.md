@@ -2,7 +2,7 @@
 
 # Connected tools
 
-The full desktop server lists 96 tools and 88 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 96 tools and 89 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -185,6 +185,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `pictureFrame` | Create an empty picture frame or crop, fit, rotate or replace the picture within a frame. Use editor_guide for the anchor, border and size options. |
 | `plane` | Project artwork onto a drawing plane, create a spaced stack, move along the three axes or return to a flat view. See editor_guide with command plane for available systems, faces and depth controls. |
 | `protein` | Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Update an editable drawing or keep only its current fixed projection. The original source file is discarded. |
+| `publication` | Set section numbering, running headers and footers, mark bookmarks and figures, add a hyperlink or cross-reference or generate a live table of contents. |
 | `releaseChart` | Split a scientific graph or results table into editable Cellfolio shapes, curves and text. detail is auto, separate or compact. By default keepSource hides the live graph with its worksheet intact. Set background false to omit the graph page fill. |
 | `replaceColor` | Replace a six-digit hex color across selected editable paints, parts and graph palettes. |
 | `replaceText` | Replace literal text, preserving unaffected character formatting. |

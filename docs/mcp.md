@@ -173,6 +173,12 @@ Pass these arguments to `edit_figure`. The preview uses a new canvas and the ser
 }
 ```
 
+## Work with linked pages
+
+Ask `editor_guide` for `command: "publication"` to see the fields, list types and supported destinations. In `edit_figure`, use the `publication` operation to set a section, place a running header or footer, mark a visible layer, link artwork, create a cross-reference or generate a contents list. A reference targets the stable layer or artboard ID. A label can therefore move across the page or change numbers without breaking the link.
+
+Use `inspect_figure` with `publication: true` to check the section numbers, visible headings, targets, lists and warnings. Review the [editable example](../examples/linked-report.cellfolio) with `preflight_figure` and `allBoards: true`. For whole PDF pages or PPTX slides, `export_figure` accepts `interactive: true`. It includes external addresses. Check `links` and `skippedLinks` in the response. Leave this option off for static exports.
+
 ## Open a drawing without another editor
 
 The local project server and desktop app can read `.af`, `.afdesign`, `.afphoto` and `.afpub` files. Supply `file` as a name and base64-encoded bytes. The file stays local to the server.

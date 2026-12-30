@@ -374,6 +374,47 @@ const GuideBook = (() => {
   )
   add(
     'publishing',
+    'references',
+    'Publish a linked report',
+    'book-open',
+    'Build a contents page, mark artwork and keep page numbers in step across a figure and its supplement.',
+    [
+      [
+        'Set a numbering scheme',
+        'Start a section on its first page. Set a prefix such as S and restart at 1 for a supplement. Use unnumbered for a cover.',
+        'publication',
+      ],
+      [
+        'Repeat running text',
+        'Choose a header or footer and an artboard range. Insert a page number, heading or section name. Outer and inner alignments alternate.',
+        'runningText',
+      ],
+      [
+        'Mark destinations',
+        'Choose a text layer, figure or table. Mark a heading or numbered label. Level 1 headings set the running heading.',
+        'headings',
+      ],
+      [
+        'Refer to artwork',
+        'Link a layer to an artboard or marked item, or insert a text reference. The figure label and page number update when artwork moves.',
+        'hyperlink',
+      ],
+      [
+        'Build contents',
+        'Choose headings, artboards, sections, figures, tables, equations, notes or index terms. Use First entry to continue a list in a second frame.',
+        'pageContents',
+      ],
+      [
+        'Follow links',
+        'Present the figure in Cellfolio. Use the arrow keys to turn pages, Backspace to go back and Escape to leave. Links to external addresses can be copied.',
+        'presentFigure',
+      ],
+    ],
+    'Enable Keep links and navigation for PDF or PowerPoint. This includes external addresses. Only destinations on the exported pages are kept.',
+    ['artboards', 'preflight', 'export'],
+  )
+  add(
+    'publishing',
     'type',
     'Style captions and wrap text',
     'type',

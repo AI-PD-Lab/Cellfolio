@@ -36,6 +36,7 @@ export const extensions = [
   'public/plot.js',
   'public/artboards.js',
   'public/links.js',
+  'public/publication.js',
   'public/data-fields.js',
   'public/worksheets.js',
   'public/series-graph.js',

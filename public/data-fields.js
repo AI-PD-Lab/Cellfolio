@@ -36,6 +36,7 @@ const DataFields = (() => {
     '@letter': 'Panel letter',
     '@row': 'Row number',
     '@sheet': 'Worksheet name',
+    ...Publication.pageFields,
   }
   const tags = /\{\{([^{}\r\n]{1,300})\}\}/g
   const allowed = [
@@ -164,7 +165,7 @@ const DataFields = (() => {
     return i
   }
   const blank = (v) => v == null || !String(v).trim()
-  function resolver(doc) {
+  function resolver(doc, book = Publication.index(doc)) {
     const pages = Artboards.records(doc),
       sheets = new Map((doc.sheets || []).map((t) => [t.id, t]))
     const lookup = new Map()
@@ -210,6 +211,7 @@ const DataFields = (() => {
         '@letter': letters(n),
         '@row': row + 1,
         '@sheet': t?.name,
+        ...Publication.values(book, page),
       }
       return f.pattern.replace(tags, (_, body) => {
         const split = body.lastIndexOf('|')
@@ -219,6 +221,9 @@ const DataFields = (() => {
         if (Object.hasOwn(builtins, raw)) {
           ok(t || !['@sheet', '@row'].includes(raw), 'Connect the row or worksheet name to a worksheet.')
           value = builtins[raw]
+        } else if (/^@(caption|ref|folio|number|artboard|page):/.test(raw)) {
+          value = Publication.ref(book, raw)
+          ok(value !== undefined, 'Use a complete cross-reference key.')
         } else {
           const cell = /^=([A-Za-z]{1,2})(\d{1,6})$/.exec(raw)
           if (cell) {
@@ -284,8 +289,9 @@ const DataFields = (() => {
   }
   function refresh(d, icons, strict = false, before = null) {
     const result = { updated: 0, issues: [], icons: false, detached: 0 }
+    const book = Publication.refresh(d)
     if (!Artboards.items(d).some((o) => o.field)) return result
-    const engine = resolver(d)
+    const engine = resolver(d, book)
     for (const page of Artboards.records(d))
       for (const o of page.things) {
         const f = o.field
@@ -293,6 +299,7 @@ const DataFields = (() => {
         const prop = properties[f.mode]
         let next
         delete o.fieldError
+        if (o.running && o.folioHidden) continue
         try {
           next = engine.resolve(f, page, icons)
         } catch (e) {
@@ -321,6 +328,8 @@ const DataFields = (() => {
             (f.mode === 'text' && (o.runs?.length || o.typeset?.marks?.length)))
         ) {
           delete o.field
+          delete o.running
+          delete o.runningAlign
           delete o.fieldError
           result.detached++
           continue
@@ -351,6 +360,9 @@ const DataFields = (() => {
     ok(items.length && !items.some((o) => o.locked), 'Select unlocked artwork to edit data fields.')
     for (const o of items) {
       if (action === 'detach') {
+        delete o.running
+        delete o.runningAlign
+        delete o.folioHidden
         delete o.field
         delete o.fieldError
         continue
@@ -529,6 +541,7 @@ const DataFields = (() => {
       while (names.has(label.toLowerCase())) label = name.slice(0, 91) + ' (' + ++suffix + ')'
       names.add(label.toLowerCase())
       const page = { ...source, id: 'board-' + crypto.randomUUID(), name: label, things: [] }
+      delete page.section
       newPages.push(page)
       if (preview != null && i !== preview) continue
       if (grid) delete page.slices
@@ -552,6 +565,7 @@ const DataFields = (() => {
         page.things.push(...copy)
         mapped.push({ board: page.id, row: record.row, ids: copy.map((o) => o.id) })
       }
+      Publication.remap(page.things, new Map(), new Map([[source.id, page.id]]))
       for (const o of page.things) ids.add(o.id)
       geo.connect(page.things)
     }

@@ -363,6 +363,7 @@ function createEngine(library) {
             'diagram',
             'table',
             'equation',
+            'contents',
             'text',
             'ellipse',
             'rect',
@@ -505,7 +506,11 @@ function createEngine(library) {
           smooth: smooth !== false,
         })
       }
-      if (o.kind === 'table') a.table = FigureTables.validate(o.table,index)
+      if(o.kind==='contents'){
+        requireValue(a.w>0 && a.h>0 && !o.heading && !o.hyperlink,'Choose a valid contents frame.')
+        a.contents=Publication.contents(o.contents)
+      }
+      else if (o.kind === 'table') a.table = FigureTables.validate(o.table,index)
       else if (o.kind === 'diagram') a.diagram = Diagrams.validate(o.diagram,index)
       else if (o.kind === 'inset') a.inset = Insets.validate(o.inset, validatePage)
       else if (o.kind === 'chart') a.chart = chartData(o.chart)
@@ -748,6 +753,13 @@ function createEngine(library) {
         if (a.plane.depth) PlaneStudio.sides(a)
       }
       if (o.field != null) a.field = DataFields.validate(o.field,a)
+      if (o.heading != null) a.heading=Publication.mark(o.heading)
+      if (o.hyperlink != null) a.hyperlink=Publication.link(o.hyperlink)
+      if (o.running != null && a.kind==='text' && a.field?.mode==='text') {
+        requireValue(['header','footer'].includes(o.running)&&['start','middle','end','outer','inner'].includes(o.runningAlign),'Check the running text position.')
+        a.running=o.running
+        a.runningAlign=o.runningAlign
+      }
       return a
     })
     if (things.some((o) => o.sequence)) Sequences.checkPage(things)

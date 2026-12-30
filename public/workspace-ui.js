@@ -491,7 +491,8 @@ const WorkspaceUI = (() => {
     const map = $('#wsMap')
     map.style.aspectRatio = doc.w + '/' + doc.h
     map.style.width = 'min(100%,' + (doc.w / doc.h) * 36 + 'vh)'
-    $('#wsNavSize').textContent = Number(doc.w.toFixed(2)) + ' × ' + Number(doc.h.toFixed(2)) + ' px · ' + doc.things.length + ' layers'
+    $('#wsNavSize').textContent =
+      Number(doc.w.toFixed(2)) + ' × ' + Number(doc.h.toFixed(2)) + ' px · ' + doc.things.length + ' layers'
     $('[data-ws=focus]').disabled = !current().length
     const mini = $('#wsMini')
     const page = Artboards.page(doc)
@@ -585,6 +586,18 @@ const WorkspaceUI = (() => {
         [
           ['pages', 'scan', 'Canvas size', 'Dimensions and background'],
           ['artboards', 'panels-top-left', 'Artboards & slices', 'Pages, bleed and exports'],
+          [
+            'publication',
+            'book-open',
+            'Pages & references',
+            'Sections, headers, footers, links, contents and index',
+          ],
+          [
+            'pageContents',
+            'list-ordered',
+            'Table of contents',
+            'Headings, list of figures and index terms',
+          ],
           ['masters', 'copy', 'Master layouts', 'Repeat headers, artwork and page numbers'],
           ['plane', 'box', 'Drawing planes', 'Isometric views, stacks and depth'],
           ['gridSettings', 'grid-3x3', 'Rulers & grids', 'Baseline, isometric and spacing'],
@@ -636,6 +649,12 @@ const WorkspaceUI = (() => {
       [
         'Publish & exchange',
         [
+          [
+            'presentFigure',
+            'presentation',
+            'Present figure',
+            'Clickable references, slides and full screen',
+          ],
           ['preflight', 'scan-eye', 'Publication proof', 'Check resolution and accessibility'],
           ...(PrintProof.available()
             ? [['printProof', 'printer', 'Color profiles & plates', 'ICC, CMYK, separations and proofs']]

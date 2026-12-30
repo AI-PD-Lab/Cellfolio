@@ -217,7 +217,7 @@ async function pageModel(p, ctx) {
     groups = [],
     { options, editor, renderer } = ctx
   const items = editor.Insets.bind(p.things).filter(
-    (o) => !o.maskLayer && (options.includeHidden || (!o.hidden && o.opacity !== 0)),
+    (o) => !o.maskLayer && !o.folioHidden && (options.includeHidden || (!o.hidden && o.opacity !== 0)),
   )
   const counts = (ctx.counts = { ...blankCounts(), rendered: 0 })
   const credit = renderer.credits({ ...p, things: items })

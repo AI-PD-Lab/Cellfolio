@@ -1,0 +1,1931 @@
+{
+  "name": "Drawing molecular structures",
+  "w": 1440,
+  "h": 1080,
+  "things": [
+    {
+      "id": "series",
+      "kind": "text",
+      "x": 70,
+      "y": 84,
+      "w": 940,
+      "h": 29.700000000000003,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#0A7A71",
+      "text": "CELLFOLIO     /     ILLUSTRATED GUIDE",
+      "fs": 22
+    },
+    {
+      "id": "cover-title",
+      "kind": "text",
+      "x": 66,
+      "y": 169,
+      "w": 980,
+      "h": 101.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#182C44",
+      "text": "Drawing molecular",
+      "fs": 75
+    },
+    {
+      "id": "cover-title-b",
+      "kind": "text",
+      "x": 66,
+      "y": 259,
+      "w": 800,
+      "h": 101.25,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#182C44",
+      "text": "structures",
+      "fs": 75
+    },
+    {
+      "id": "teaser",
+      "kind": "text",
+      "x": 72,
+      "y": 408,
+      "w": 835,
+      "h": 41.85,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#526779",
+      "text": "Three editable examples and a panel layout",
+      "fs": 31
+    },
+    {
+      "id": "teaser-b",
+      "kind": "text",
+      "x": 72,
+      "y": 453,
+      "w": 780,
+      "h": 41.85,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#526779",
+      "text": "for assembling a scientific figure.",
+      "fs": 31
+    },
+    {
+      "id": "bar",
+      "kind": "rect",
+      "x": 72,
+      "y": 579,
+      "w": 746,
+      "h": 3,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#182C44"
+    },
+    {
+      "id": "intact",
+      "kind": "icon",
+      "x": 928,
+      "y": 145,
+      "w": 339,
+      "h": 328,
+      "rot": 0,
+      "opacity": 1,
+      "key": "ab_igg",
+      "hyperlink": {
+        "kind": "board",
+        "target": "antibodies"
+      }
+    },
+    {
+      "id": "fragment",
+      "kind": "icon",
+      "x": 943,
+      "y": 670,
+      "w": 132,
+      "h": 232,
+      "rot": 0,
+      "opacity": 1,
+      "key": "ab_fab",
+      "hyperlink": {
+        "kind": "board",
+        "target": "antibodies"
+      }
+    },
+    {
+      "id": "heavy",
+      "kind": "icon",
+      "x": 1182,
+      "y": 693,
+      "w": 122,
+      "h": 203,
+      "rot": 0,
+      "opacity": 1,
+      "key": "ab_fc",
+      "hyperlink": {
+        "kind": "board",
+        "target": "antibodies"
+      }
+    },
+    {
+      "id": "fab-label",
+      "kind": "text",
+      "x": 916,
+      "y": 930,
+      "w": 190,
+      "h": 33.75,
+      "rot": 0,
+      "opacity": 1,
+      "align": "middle",
+      "bold": true,
+      "color": "#0A7A71",
+      "text": "Fab",
+      "fs": 25,
+      "hyperlink": {
+        "kind": "board",
+        "target": "antibodies"
+      }
+    },
+    {
+      "id": "fc-label",
+      "kind": "text",
+      "x": 1149,
+      "y": 930,
+      "w": 190,
+      "h": 33.75,
+      "rot": 0,
+      "opacity": 1,
+      "align": "middle",
+      "bold": true,
+      "color": "#0A7A71",
+      "text": "Fc",
+      "fs": 25,
+      "hyperlink": {
+        "kind": "board",
+        "target": "antibodies"
+      }
+    },
+    {
+      "id": "sep",
+      "kind": "rect",
+      "x": 925,
+      "y": 564,
+      "w": 364,
+      "h": 2,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#C6DCD8"
+    },
+    {
+      "id": "caption",
+      "kind": "text",
+      "x": 910,
+      "y": 508,
+      "w": 408,
+      "h": 31.05,
+      "rot": 0,
+      "opacity": 1,
+      "align": "middle",
+      "bold": true,
+      "color": "#0A7A71",
+      "text": "IgG and its fragments",
+      "fs": 23,
+      "hyperlink": {
+        "kind": "board",
+        "target": "antibodies"
+      }
+    },
+    {
+      "id": "reader",
+      "kind": "text",
+      "x": 72,
+      "y": 974,
+      "w": 900,
+      "h": 31.05,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#526779",
+      "text": "Open Present figure to follow the links.",
+      "fs": 23
+    },
+    {
+      "id": "entries",
+      "kind": "contents",
+      "x": 72,
+      "y": 623,
+      "w": 748,
+      "h": 320,
+      "rot": 0,
+      "opacity": 1,
+      "layerName": "Contents",
+      "contents": {
+        "list": "titles",
+        "title": "Contents",
+        "size": 27,
+        "leading": 2.1,
+        "columns": 1,
+        "level": 4,
+        "offset": 0,
+        "limit": 120,
+        "color": "#182C44",
+        "accent": "#5941BE",
+        "leaders": true,
+        "sectionOnly": false,
+        "numbers": true,
+        "self": false
+      },
+      "listRows": [
+        {
+          "title": "Antibody formats",
+          "level": 1,
+          "folio": "1",
+          "jump": {
+            "kind": "layer",
+            "target": "title-antibodies"
+          }
+        },
+        {
+          "title": "Lipid bilayer vesicle",
+          "level": 1,
+          "folio": "2",
+          "jump": {
+            "kind": "layer",
+            "target": "title-membrane"
+          }
+        },
+        {
+          "title": "DNA brush styles",
+          "level": 1,
+          "folio": "3",
+          "jump": {
+            "kind": "layer",
+            "target": "title-strands"
+          }
+        },
+        {
+          "title": "From diagrams to plots",
+          "level": 1,
+          "folio": "S1",
+          "jump": {
+            "kind": "layer",
+            "target": "title-plots"
+          }
+        }
+      ],
+      "listTotal": 4
+    },
+    {
+      "id": "1d8a4816-028c-4728-9468-29f2ac5da8f4",
+      "kind": "text",
+      "x": 46,
+      "y": 1003.3399999999999,
+      "w": 1348,
+      "h": 30.66,
+      "rot": 0,
+      "opacity": 1,
+      "layerName": "Running footer",
+      "align": "end",
+      "color": "#526779",
+      "text": "…",
+      "fs": 21,
+      "field": {
+        "mode": "text",
+        "fixed": true,
+        "pattern": "{{@section}} / {{@folio}}",
+        "missing": "—"
+      },
+      "running": "footer",
+      "runningAlign": "end",
+      "folioHidden": true
+    }
+  ],
+  "printWidth": 238,
+  "section": {
+    "name": "Overview",
+    "format": "none",
+    "prefix": ""
+  },
+  "board": "overview",
+  "artboards": [
+    {
+      "id": "overview",
+      "name": "Overview"
+    },
+    {
+      "id": "antibodies",
+      "name": "Antibody formats",
+      "w": 1440,
+      "h": 1080,
+      "things": [
+        {
+          "id": "title-antibodies",
+          "kind": "text",
+          "x": 52,
+          "y": 55,
+          "w": 1150,
+          "h": 54,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#182C44",
+          "text": "Antibody formats",
+          "fs": 40,
+          "heading": {
+            "role": "title",
+            "level": 1
+          }
+        },
+        {
+          "id": "line-antibodies",
+          "kind": "rect",
+          "x": 52,
+          "y": 123,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "nav-antibodies",
+          "kind": "text",
+          "x": 1130,
+          "y": 64,
+          "w": 250,
+          "h": 31.05,
+          "rot": 0,
+          "opacity": 1,
+          "align": "end",
+          "bold": true,
+          "color": "#5941BE",
+          "text": "↑  Contents",
+          "fs": 23,
+          "hyperlink": {
+            "kind": "board",
+            "target": "overview"
+          }
+        },
+        {
+          "id": "b58d0483-c9e0-491e-942f-bcd96e5d781f",
+          "kind": "icon",
+          "x": 100.70634920634915,
+          "y": 216.16000000000003,
+          "w": 233.17460317460316,
+          "h": 226,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_igg"
+        },
+        {
+          "id": "fa13bd7a-d29e-4b1a-9081-4b51ae2a872b",
+          "kind": "text",
+          "x": 193.11365079365072,
+          "y": 460.48,
+          "w": 48.36,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "IgG",
+          "fs": 26
+        },
+        {
+          "id": "5468af90-fcad-458e-9eef-1c68420b3ea2",
+          "kind": "icon",
+          "x": 430.70634920634916,
+          "y": 216.16000000000003,
+          "w": 233.17460317460316,
+          "h": 226,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_bispecific"
+        },
+        {
+          "id": "9bcc9601-54ed-4582-aa3b-3140f829d62f",
+          "kind": "text",
+          "x": 466.6936507936507,
+          "y": 460.48,
+          "w": 161.2,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "Bispecific",
+          "fs": 26
+        },
+        {
+          "id": "89c415cc-be67-4ff0-9afa-e01eac7675ca",
+          "kind": "icon",
+          "x": 762.5280257936507,
+          "y": 216.16000000000003,
+          "w": 229.53125,
+          "h": 226,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_label"
+        },
+        {
+          "id": "3eba6c5e-22fd-4d33-bdba-683f1955ac66",
+          "kind": "text",
+          "x": 756.3936507936507,
+          "y": 460.48,
+          "w": 241.8,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "Fluorescent IgG",
+          "fs": 26
+        },
+        {
+          "id": "b549c85a-c7da-483a-a3fb-83d808521c44",
+          "kind": "icon",
+          "x": 1083.2936507936506,
+          "y": 249.0369230769231,
+          "w": 248,
+          "h": 160.24615384615385,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_pair"
+        },
+        {
+          "id": "f1595b94-8d7e-4eb5-b0e9-f47b412af2e7",
+          "kind": "text",
+          "x": 1150.8736507936505,
+          "y": 460.48,
+          "w": 112.84,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "F(ab′)₂",
+          "fs": 26
+        },
+        {
+          "id": "333590db-1093-480f-9589-dbf8fd60211a",
+          "kind": "icon",
+          "x": 153.2603174603174,
+          "y": 556.1600000000001,
+          "w": 128.06666666666666,
+          "h": 226,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_fab"
+        },
+        {
+          "id": "42b9a13d-59d5-4b95-baff-8aa52319a787",
+          "kind": "text",
+          "x": 193.11365079365072,
+          "y": 800.4800000000001,
+          "w": 48.36,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "Fab",
+          "fs": 26
+        },
+        {
+          "id": "81d223e4-add8-4211-a827-351e09669a86",
+          "kind": "icon",
+          "x": 477.15571975916794,
+          "y": 556.1600000000001,
+          "w": 140.27586206896552,
+          "h": 226,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_fc"
+        },
+        {
+          "id": "68fce588-f02a-41aa-97db-27fc3304c430",
+          "kind": "text",
+          "x": 531.1736507936507,
+          "y": 800.4800000000001,
+          "w": 32.24,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "Fc",
+          "fs": 26
+        },
+        {
+          "id": "4657148e-ded7-4902-95c9-6f7d50057bd4",
+          "kind": "icon",
+          "x": 767.1186507936508,
+          "y": 556.1600000000001,
+          "w": 220.35,
+          "h": 226,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_scfv"
+        },
+        {
+          "id": "80d2f1dc-8b15-4b94-a440-b4bf0d4e09ab",
+          "kind": "text",
+          "x": 845.0536507936507,
+          "y": 800.4800000000001,
+          "w": 64.48,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "scFv",
+          "fs": 26
+        },
+        {
+          "id": "304dcbf8-4d37-4faf-9a42-6b7d36cbd0fc",
+          "kind": "icon",
+          "x": 1131.9603174603174,
+          "y": 556.1600000000001,
+          "w": 150.66666666666666,
+          "h": 226,
+          "rot": 0,
+          "opacity": 1,
+          "key": "ab_vhh"
+        },
+        {
+          "id": "73418a30-bb6c-4336-8122-b7b49ff4d0ad",
+          "kind": "text",
+          "x": 1183.1136507936505,
+          "y": 800.4800000000001,
+          "w": 48.36,
+          "h": 35.36,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "VHH",
+          "fs": 26
+        },
+        {
+          "id": "note1",
+          "kind": "text",
+          "x": 64,
+          "y": 915,
+          "w": 1300,
+          "h": 32.400000000000006,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "color": "#526779",
+          "text": "Select an antibody and open Edit parts to recolor a chain or change its size.",
+          "fs": 24
+        },
+        {
+          "id": "foot-antibodies",
+          "kind": "rect",
+          "x": 52,
+          "y": 988,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "2bf81feb-087e-494b-86f2-594e70302081",
+          "kind": "text",
+          "x": 46,
+          "y": 1003.3399999999999,
+          "w": 1348,
+          "h": 30.66,
+          "rot": 0,
+          "opacity": 1,
+          "layerName": "Running footer",
+          "align": "end",
+          "color": "#526779",
+          "text": "Illustrations / 1",
+          "fs": 21,
+          "field": {
+            "mode": "text",
+            "fixed": true,
+            "pattern": "{{@section}} / {{@folio}}",
+            "missing": "—"
+          },
+          "running": "footer",
+          "runningAlign": "end"
+        }
+      ],
+      "printWidth": 238,
+      "section": {
+        "name": "Illustrations",
+        "format": "arabic",
+        "prefix": "",
+        "start": 1
+      }
+    },
+    {
+      "id": "membrane",
+      "name": "Lipid bilayer vesicle",
+      "w": 1440,
+      "h": 1080,
+      "things": [
+        {
+          "id": "title-membrane",
+          "kind": "text",
+          "x": 52,
+          "y": 55,
+          "w": 1150,
+          "h": 54,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#182C44",
+          "text": "Lipid bilayer vesicle",
+          "fs": 40,
+          "heading": {
+            "role": "title",
+            "level": 1
+          }
+        },
+        {
+          "id": "line-membrane",
+          "kind": "rect",
+          "x": 52,
+          "y": 123,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "nav-membrane",
+          "kind": "text",
+          "x": 1130,
+          "y": 64,
+          "w": 250,
+          "h": 31.05,
+          "rot": 0,
+          "opacity": 1,
+          "align": "end",
+          "bold": true,
+          "color": "#5941BE",
+          "text": "↑  Contents",
+          "fs": 23,
+          "hyperlink": {
+            "kind": "board",
+            "target": "overview"
+          }
+        },
+        {
+          "id": "0464bdf1-98b1-4e53-8404-bd0bd13fb94b",
+          "kind": "ellipse",
+          "x": 270.9654,
+          "y": 241.63761265092324,
+          "w": 571.14,
+          "h": 547.1999999999999,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#eef8fb"
+        },
+        {
+          "id": "95128a70-0df3-44b8-8c5c-8e388158228f",
+          "kind": "strand",
+          "x": 237.90540000000004,
+          "y": 207.43761988002228,
+          "w": 684.0584183492289,
+          "h": 613.3199674690544,
+          "rot": 0,
+          "opacity": 1,
+          "hue": 0,
+          "points": [
+            [
+              0.9700025619894879,
+              0.5579308764457366
+            ],
+            [
+              0.7639905665792683,
+              0.8298955416407527
+            ],
+            [
+              0.4599606580374306,
+              0.9665427491547708
+            ],
+            [
+              0.15593074949559305,
+              0.8298955416407527
+            ],
+            [
+              0.029997438010512176,
+              0.5000000000000001
+            ],
+            [
+              0.15593074949559296,
+              0.17010445835924723
+            ],
+            [
+              0.4599606580374305,
+              0.033457250845229256
+            ],
+            [
+              0.7639905665792683,
+              0.17010445835924712
+            ]
+          ],
+          "unit": 60.419999999999995,
+          "spacing": 1,
+          "offset": 0,
+          "closed": true,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_bilayer"
+        },
+        {
+          "id": "da8b7b51-47b8-47a8-ad8b-970e8ba5b977",
+          "kind": "text",
+          "x": 405.4968,
+          "y": 465.7160126509233,
+          "w": 303.2172,
+          "h": 51.163199999999996,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "Lipid bilayer",
+          "fs": 37.62
+        },
+        {
+          "id": "b603c299-5396-40f0-a38f-bf25b96f2d95",
+          "kind": "text",
+          "x": 497.73420000000004,
+          "y": 526.2728126509234,
+          "w": 118.74239999999999,
+          "h": 37.209599999999995,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#222b42",
+          "text": "Vesicle",
+          "fs": 27.36
+        },
+        {
+          "id": "3b3365ca-e8af-4829-a9c1-4f8d95067933",
+          "kind": "line",
+          "x": 762.3054000000001,
+          "y": 223.39761265092324,
+          "w": 185.82,
+          "h": 84.36,
+          "rot": 0,
+          "opacity": 1,
+          "ry": true,
+          "color": "#465c76",
+          "weight": 2.8499999999999996
+        },
+        {
+          "id": "37e3c9be-de74-49c3-9ab0-062a9236ad68",
+          "kind": "text",
+          "x": 963.1961999999999,
+          "y": 203.24241265092328,
+          "w": 238.89839999999998,
+          "h": 40.310399999999994,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "Phospholipids",
+          "fs": 29.639999999999997
+        },
+        {
+          "id": "f58b22b6-9cc7-46b4-8bd9-71de28aefcdf",
+          "kind": "line",
+          "x": 716.7054,
+          "y": 581.3576126509232,
+          "w": 234.83999999999997,
+          "h": 96.89999999999999,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#465c76",
+          "weight": 2.8499999999999996
+        },
+        {
+          "id": "304b43e7-2810-477c-8bc0-76788e3fe9a8",
+          "kind": "text",
+          "x": 983.1234,
+          "y": 658.1024126509232,
+          "w": 91.88399999999999,
+          "h": 40.310399999999994,
+          "rot": 0,
+          "opacity": 1,
+          "bold": true,
+          "color": "#222b42",
+          "text": "Lumen",
+          "fs": 29.639999999999997
+        },
+        {
+          "id": "note2",
+          "kind": "text",
+          "x": 64,
+          "y": 916,
+          "w": 1320,
+          "h": 32.400000000000006,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "color": "#526779",
+          "text": "Select the membrane and edit its centerline to change the outline of the vesicle.",
+          "fs": 24
+        },
+        {
+          "id": "foot-membrane",
+          "kind": "rect",
+          "x": 52,
+          "y": 988,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "cc1039a3-53ad-4e66-8c27-6a17f65a17c4",
+          "kind": "text",
+          "x": 46,
+          "y": 1003.3399999999999,
+          "w": 1348,
+          "h": 30.66,
+          "rot": 0,
+          "opacity": 1,
+          "layerName": "Running footer",
+          "align": "end",
+          "color": "#526779",
+          "text": "Illustrations / 2",
+          "fs": 21,
+          "field": {
+            "mode": "text",
+            "fixed": true,
+            "pattern": "{{@section}} / {{@folio}}",
+            "missing": "—"
+          },
+          "running": "footer",
+          "runningAlign": "end"
+        }
+      ],
+      "printWidth": 238
+    },
+    {
+      "id": "strands",
+      "name": "DNA brush styles",
+      "w": 1440,
+      "h": 1080,
+      "things": [
+        {
+          "id": "title-strands",
+          "kind": "text",
+          "x": 52,
+          "y": 55,
+          "w": 1150,
+          "h": 54,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#182C44",
+          "text": "DNA brush styles",
+          "fs": 40,
+          "heading": {
+            "role": "title",
+            "level": 1
+          }
+        },
+        {
+          "id": "line-strands",
+          "kind": "rect",
+          "x": 52,
+          "y": 123,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "nav-strands",
+          "kind": "text",
+          "x": 1130,
+          "y": 64,
+          "w": 250,
+          "h": 31.05,
+          "rot": 0,
+          "opacity": 1,
+          "align": "end",
+          "bold": true,
+          "color": "#5941BE",
+          "text": "↑  Contents",
+          "fs": 23,
+          "hyperlink": {
+            "kind": "board",
+            "target": "overview"
+          }
+        },
+        {
+          "id": "55f49a38-3929-44f4-a101-77f93b21eb02",
+          "kind": "text",
+          "x": 78.71999999999998,
+          "y": 201.08000000000004,
+          "w": 225.6,
+          "h": 30,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Base pairs",
+          "family": "Arial",
+          "fs": 24
+        },
+        {
+          "id": "82c543e0-1f90-4a5e-ad60-ef95275d4f8d",
+          "kind": "strand",
+          "x": 300.48,
+          "y": 171.32,
+          "w": 1040.6399999999999,
+          "h": 90.24,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "letters",
+            "sites": 26,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              4,
+              2,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": false
+          },
+          "points": [
+            [
+              0.043357933579335796,
+              0.5
+            ],
+            [
+              0.9566420664206642,
+              0.5
+            ]
+          ],
+          "unit": 90.24,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "f8a82c42-afa1-4d96-a960-e4ed7e3e81cb",
+          "kind": "text",
+          "x": 78.71999999999998,
+          "y": 322.04,
+          "w": 225.6,
+          "h": 30,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Color blocks",
+          "family": "Arial",
+          "fs": 24
+        },
+        {
+          "id": "3a562751-61c0-499d-b3eb-d6c58d0ca0eb",
+          "kind": "strand",
+          "x": 300.48,
+          "y": 292.28,
+          "w": 1040.6399999999999,
+          "h": 90.24,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "tiles",
+            "sites": 26,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              4,
+              2,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": false
+          },
+          "points": [
+            [
+              0.043357933579335796,
+              0.5
+            ],
+            [
+              0.9566420664206642,
+              0.5
+            ]
+          ],
+          "unit": 90.24,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "1c62654f-8bf5-4a6d-9598-5e5d7e27c933",
+          "kind": "text",
+          "x": 78.71999999999998,
+          "y": 443,
+          "w": 225.6,
+          "h": 30,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Beaded",
+          "family": "Arial",
+          "fs": 24
+        },
+        {
+          "id": "054a5e73-8eec-42f6-9c45-84aae41c90a4",
+          "kind": "strand",
+          "x": 300.48,
+          "y": 413.24,
+          "w": 1040.6399999999999,
+          "h": 90.24,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "beads",
+            "sites": 26,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              4,
+              2,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": false
+          },
+          "points": [
+            [
+              0.043357933579335796,
+              0.5
+            ],
+            [
+              0.9566420664206642,
+              0.5
+            ]
+          ],
+          "unit": 90.24,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "de290011-5109-4c6b-aee9-01550bb633b8",
+          "kind": "text",
+          "x": 78.71999999999998,
+          "y": 563.96,
+          "w": 225.6,
+          "h": 30,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Double helix",
+          "family": "Arial",
+          "fs": 24
+        },
+        {
+          "id": "e2bbccb1-535e-4afb-aca4-6af299200b31",
+          "kind": "strand",
+          "x": 300.48,
+          "y": 534.2,
+          "w": 1040.6399999999999,
+          "h": 90.24,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "twist",
+            "sites": 42,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              4,
+              2,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": false
+          },
+          "points": [
+            [
+              0.043357933579335796,
+              0.5
+            ],
+            [
+              0.9566420664206642,
+              0.5
+            ]
+          ],
+          "unit": 90.24,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "9d868abe-a1f0-4b42-b78c-1162d7c41aa0",
+          "kind": "text",
+          "x": 78.71999999999998,
+          "y": 684.92,
+          "w": 225.6,
+          "h": 30,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Ladder",
+          "family": "Arial",
+          "fs": 24
+        },
+        {
+          "id": "04dfb7c4-a4ae-4633-9e5a-752c6ea26dd1",
+          "kind": "strand",
+          "x": 300.48,
+          "y": 655.16,
+          "w": 1040.6399999999999,
+          "h": 90.24,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "rungs",
+            "sites": 26,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              4,
+              2,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": false
+          },
+          "points": [
+            [
+              0.043357933579335796,
+              0.5
+            ],
+            [
+              0.9566420664206642,
+              0.5
+            ]
+          ],
+          "unit": 90.24,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "ad071a1a-c457-4b9d-916d-507786577a9e",
+          "kind": "text",
+          "x": 78.71999999999998,
+          "y": 805.88,
+          "w": 225.6,
+          "h": 30,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Single strand",
+          "family": "Arial",
+          "fs": 24
+        },
+        {
+          "id": "eb64f34f-ee2a-447f-8356-c446c0414b2f",
+          "kind": "strand",
+          "x": 300.48,
+          "y": 776.12,
+          "w": 1040.6399999999999,
+          "h": 90.24,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "letters",
+            "sites": 26,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": true
+          },
+          "points": [
+            [
+              0.043357933579335796,
+              0.5
+            ],
+            [
+              0.9566420664206642,
+              0.5
+            ]
+          ],
+          "unit": 90.24,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "1b86b885-ee44-4c06-b4d4-493a1fcb7882",
+          "kind": "line",
+          "x": 78.72000000000003,
+          "y": 898.04,
+          "w": 1282.56,
+          "h": 0,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#d8e1eb",
+          "weight": 1.92
+        },
+        {
+          "id": "71423cb1-024d-42ce-8dc2-caed8e2aa255",
+          "kind": "text",
+          "x": 78.72000000000003,
+          "y": 921.08,
+          "w": 1282.56,
+          "h": 27.599999999999998,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "color": "#425672",
+          "text": "Illustrative base patterns. Double-click a strand to change the style, strand lengths and colors.",
+          "family": "Arial",
+          "fs": 22.08
+        },
+        {
+          "id": "foot-strands",
+          "kind": "rect",
+          "x": 52,
+          "y": 988,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "d31ce194-171b-4266-a977-53bff1fae715",
+          "kind": "text",
+          "x": 46,
+          "y": 1003.3399999999999,
+          "w": 1348,
+          "h": 30.66,
+          "rot": 0,
+          "opacity": 1,
+          "layerName": "Running footer",
+          "align": "end",
+          "color": "#526779",
+          "text": "Illustrations / 3",
+          "fs": 21,
+          "field": {
+            "mode": "text",
+            "fixed": true,
+            "pattern": "{{@section}} / {{@folio}}",
+            "missing": "—"
+          },
+          "running": "footer",
+          "runningAlign": "end"
+        }
+      ],
+      "printWidth": 238
+    },
+    {
+      "id": "plots",
+      "name": "From diagrams to plots",
+      "w": 1440,
+      "h": 1080,
+      "things": [
+        {
+          "id": "title-plots",
+          "kind": "text",
+          "x": 52,
+          "y": 55,
+          "w": 1150,
+          "h": 54,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#182C44",
+          "text": "From diagrams to plots",
+          "fs": 40,
+          "heading": {
+            "role": "title",
+            "level": 1
+          }
+        },
+        {
+          "id": "line-plots",
+          "kind": "rect",
+          "x": 52,
+          "y": 123,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "nav-plots",
+          "kind": "text",
+          "x": 1130,
+          "y": 64,
+          "w": 250,
+          "h": 31.05,
+          "rot": 0,
+          "opacity": 1,
+          "align": "end",
+          "bold": true,
+          "color": "#5941BE",
+          "text": "↑  Contents",
+          "fs": 23,
+          "hyperlink": {
+            "kind": "board",
+            "target": "overview"
+          }
+        },
+        {
+          "id": "a9bac2b2-3eb0-467d-8c41-67d0aa09ad23",
+          "kind": "text",
+          "x": 50,
+          "y": 177.625,
+          "w": 43,
+          "h": 41.25,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#2567bf",
+          "text": "a",
+          "family": "Arial",
+          "fs": 33
+        },
+        {
+          "id": "a3d6254a-9f30-4efb-811f-793490ce5721",
+          "kind": "text",
+          "x": 112,
+          "y": 181.625,
+          "w": 550,
+          "h": 32.5,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Paired strands",
+          "family": "Arial",
+          "fs": 26
+        },
+        {
+          "id": "ea7d561d-e2ef-4259-bc92-bb6cc0f2017c",
+          "kind": "text",
+          "x": 797,
+          "y": 181.625,
+          "w": 542,
+          "h": 32.5,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#1c304a",
+          "text": "Staggered ends",
+          "family": "Arial",
+          "fs": 26
+        },
+        {
+          "id": "3969da8f-cc5c-4403-9704-a4a4461be0fe",
+          "kind": "strand",
+          "x": 85,
+          "y": 243.625,
+          "w": 624,
+          "h": 98,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "letters",
+            "sites": 16,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": false
+          },
+          "points": [
+            [
+              0.07852564102564102,
+              0.5
+            ],
+            [
+              0.9214743589743589,
+              0.5
+            ]
+          ],
+          "unit": 98,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "9b932e70-c097-4420-8cd2-1068d5ec7198",
+          "kind": "strand",
+          "x": 766,
+          "y": 243.625,
+          "w": 624,
+          "h": 98,
+          "rot": 0,
+          "opacity": 1,
+          "duplex": {
+            "look": "letters",
+            "sites": 16,
+            "bases": [
+              "#008477",
+              "#cc6051",
+              "#3b69bf",
+              "#a36a14"
+            ],
+            "ends": [
+              0,
+              3,
+              2,
+              0
+            ],
+            "first": "#264988",
+            "second": "#087868",
+            "weight": 3,
+            "labels": true,
+            "colors": true,
+            "single": false
+          },
+          "points": [
+            [
+              0.07852564102564102,
+              0.5
+            ],
+            [
+              0.9214743589743589,
+              0.5
+            ]
+          ],
+          "unit": 98,
+          "spacing": 1,
+          "offset": 0,
+          "closed": false,
+          "follow": true,
+          "smooth": true,
+          "key": "unit_dna"
+        },
+        {
+          "id": "11f4c058-788b-4086-879a-1ec83ba15fa0",
+          "kind": "line",
+          "x": 52,
+          "y": 370.625,
+          "w": 1336,
+          "h": 0,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#d8e1eb",
+          "weight": 2
+        },
+        {
+          "id": "c7025fd7-9d67-4113-a02b-addb7473f709",
+          "kind": "text",
+          "x": 50,
+          "y": 398.625,
+          "w": 43,
+          "h": 41.25,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#2567bf",
+          "text": "b",
+          "family": "Arial",
+          "fs": 33
+        },
+        {
+          "id": "97a0d9f1-b813-49f6-a46e-c181064f6b85",
+          "kind": "text",
+          "x": 741,
+          "y": 398.625,
+          "w": 43,
+          "h": 41.25,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "bold": true,
+          "color": "#2567bf",
+          "text": "c",
+          "family": "Arial",
+          "fs": 33
+        },
+        {
+          "id": "02ce20b3-c44b-47ac-a79e-ef7e839e4429",
+          "kind": "chart",
+          "x": 100,
+          "y": 399.625,
+          "w": 595,
+          "h": 371.875,
+          "rot": 0,
+          "opacity": 1,
+          "chart": {
+            "type": "band",
+            "title": "Signal over time",
+            "y": "Signal (a.u.)",
+            "palette": "ocean",
+            "headers": [
+              "Time (min)",
+              "Mean",
+              "Lower",
+              "Upper"
+            ],
+            "rows": [
+              [
+                0,
+                9,
+                7,
+                11
+              ],
+              [
+                1,
+                12,
+                10,
+                14
+              ],
+              [
+                2,
+                22,
+                17,
+                26
+              ],
+              [
+                3,
+                29,
+                25,
+                34
+              ],
+              [
+                4,
+                32,
+                28,
+                37
+              ],
+              [
+                5,
+                31,
+                26,
+                36
+              ],
+              [
+                6,
+                32,
+                28,
+                35
+              ]
+            ],
+            "fontSize": 18
+          }
+        },
+        {
+          "id": "c267d2e7-b63b-4a1f-850b-0ccbf52f7461",
+          "kind": "chart",
+          "x": 790,
+          "y": 399.625,
+          "w": 595,
+          "h": 371.875,
+          "rot": 0,
+          "opacity": 1,
+          "chart": {
+            "type": "box",
+            "title": "Signal distribution",
+            "y": "Signal (a.u.)",
+            "palette": "ocean",
+            "headers": [
+              "Condition",
+              "Signal"
+            ],
+            "rows": [
+              [
+                "A",
+                21
+              ],
+              [
+                "A",
+                25
+              ],
+              [
+                "A",
+                18
+              ],
+              [
+                "A",
+                32
+              ],
+              [
+                "A",
+                30
+              ],
+              [
+                "A",
+                23
+              ],
+              [
+                "A",
+                21
+              ],
+              [
+                "A",
+                39
+              ],
+              [
+                "B",
+                34
+              ],
+              [
+                "B",
+                30
+              ],
+              [
+                "B",
+                28
+              ],
+              [
+                "B",
+                38
+              ],
+              [
+                "B",
+                29
+              ],
+              [
+                "B",
+                35
+              ],
+              [
+                "B",
+                36
+              ],
+              [
+                "B",
+                32
+              ],
+              [
+                "C",
+                49
+              ],
+              [
+                "C",
+                35
+              ],
+              [
+                "C",
+                36
+              ],
+              [
+                "C",
+                43
+              ],
+              [
+                "C",
+                44
+              ],
+              [
+                "C",
+                38
+              ],
+              [
+                "C",
+                42
+              ],
+              [
+                "C",
+                41
+              ]
+            ],
+            "fontSize": 18
+          }
+        },
+        {
+          "id": "f041fa0e-2c23-438a-80bc-c3577c1332d8",
+          "kind": "line",
+          "x": 52,
+          "y": 811.625,
+          "w": 1336,
+          "h": 0,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#d8e1eb",
+          "weight": 2
+        },
+        {
+          "id": "4dc5ca8e-b510-4c69-9aa3-59788dcc2855",
+          "kind": "text",
+          "x": 52,
+          "y": 835.625,
+          "w": 1336,
+          "h": 28.75,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "color": "#425672",
+          "text": "a, DNA schematics with blunt and staggered ends. b and c, Illustrative measurements. Base letters and chart data are synthetic.",
+          "family": "Arial",
+          "fs": 23
+        },
+        {
+          "id": "foot-plots",
+          "kind": "rect",
+          "x": 52,
+          "y": 988,
+          "w": 1336,
+          "h": 2,
+          "rot": 0,
+          "opacity": 1,
+          "color": "#BDCADA"
+        },
+        {
+          "id": "details",
+          "kind": "text",
+          "x": 52,
+          "y": 928,
+          "w": 65,
+          "h": 28.35,
+          "rot": 0,
+          "opacity": 1,
+          "align": "start",
+          "color": "#526779",
+          "text": "See",
+          "fs": 21
+        },
+        {
+          "id": "a32461c6-80c1-4005-a1b5-6b40454ad49d",
+          "kind": "text",
+          "x": 46,
+          "y": 1003.3399999999999,
+          "w": 1348,
+          "h": 30.66,
+          "rot": 0,
+          "opacity": 1,
+          "layerName": "Running footer",
+          "align": "end",
+          "color": "#526779",
+          "text": "Supplement / S1",
+          "fs": 21,
+          "field": {
+            "mode": "text",
+            "fixed": true,
+            "pattern": "{{@section}} / {{@folio}}",
+            "missing": "—"
+          },
+          "running": "footer",
+          "runningAlign": "end"
+        },
+        {
+          "id": "styles-ref",
+          "kind": "text",
+          "x": 105,
+          "y": 928,
+          "w": 390,
+          "h": 31.5,
+          "rot": 0,
+          "opacity": 1,
+          "layerName": "Cross-reference",
+          "align": "start",
+          "color": "#5941BE",
+          "text": "DNA brush styles · p. 3",
+          "fs": 21,
+          "field": {
+            "mode": "text",
+            "fixed": true,
+            "pattern": "{{@caption:title-strands}} · p. {{@folio:title-strands}}",
+            "missing": "—"
+          },
+          "hyperlink": {
+            "kind": "layer",
+            "target": "title-strands"
+          }
+        }
+      ],
+      "printWidth": 238,
+      "section": {
+        "name": "Supplement",
+        "format": "arabic",
+        "prefix": "S",
+        "start": 1
+      }
+    }
+  ]
+}

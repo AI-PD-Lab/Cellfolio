@@ -2,7 +2,19 @@
 // Its slot in artboards contains only a name and ID. Other slots carry their
 // own canvas. Worksheets and linked resources belong to the whole project.
 const Artboards = (() => {
-  const fields = ['w', 'h', 'things', 'guides', 'drafting', 'paper', 'bleed', 'slices', 'printWidth', 'panelLayout']
+  const fields = [
+    'w',
+    'h',
+    'things',
+    'guides',
+    'drafting',
+    'paper',
+    'bleed',
+    'slices',
+    'printWidth',
+    'panelLayout',
+    'section',
+  ]
   const pageKeys = ['id', 'name', ...fields]
   const defaults = { id: 'board-1', name: 'Artboard 1' }
   const id = () => crypto.randomUUID()
@@ -70,6 +82,7 @@ const Artboards = (() => {
     if (source.bleed != null) styles.bleed = number(source.bleed, 0, 500)
     if (source.drafting != null) styles.drafting = Drafting.settings(source.drafting)
     if (source.printWidth != null) styles.printWidth = number(source.printWidth, 1, 2500)
+    if (source.section != null) styles.section = Publication.section(source.section)
     if (source.panelLayout != null) styles.panelLayout = FigurePanels.validate(source.panelLayout)
     if (source.slices != null) {
       ok(
@@ -218,6 +231,7 @@ const Artboards = (() => {
     if (out.some((o) => o.textPin)) TextPins.remap(out, ids)
     if (out.some((o) => o.wrapRule)) TextWrap.remap(out, ids, !!siblings)
     if (out.some((o) => o.sequence)) Sequences.remap(out, ids)
+    if (out.some((o) => o.hyperlink || o.field?.pattern)) Publication.remap(out, ids)
     return typeof FigureLinks === 'undefined' ? out : FigureLinks.remap(out)
   }
   function edit(d, settings, selection = [], geometry = createGeometry()) {
@@ -248,6 +262,8 @@ const Artboards = (() => {
         ),
         things: duplicate ? copy(target.things) : [],
       }
+      delete target.section
+      if (duplicate) Publication.remap(target.things, new Map(), new Map([[original.id, uid]]))
       if (duplicate && target.slices) target.slices = target.slices.map((s) => ({ ...s, id: id() }))
       if (duplicate && target.panelLayout) target.panelLayout = FigurePanels.duplicate(original, target)
       if (!duplicate) {
