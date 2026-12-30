@@ -181,6 +181,10 @@ async function setup() {
         submenu: [
           { label: 'Fit Canvas', accelerator: 'CmdOrCtrl+0', click: act('fit') },
           { label: 'Toggle Grid', click: act('grid') },
+          { label: 'Show or Hide Rulers', click: act('rulers') },
+          { label: 'Rulers, Grids & Guides…', click: act('gridSettings') },
+          { label: 'Snap Settings…', click: act('snapSettings') },
+          { label: 'Measure Distance & Area', click: act('measure') },
           { role: 'togglefullscreen' },
         ],
       },

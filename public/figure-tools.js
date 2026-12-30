@@ -269,7 +269,9 @@ function figureTools(el) {
     btn('addKey', 'list', 'Add a color key') +
     '<h3>Compose</h3>' +
     btn('panels', 'panels-top-left', 'Figure panels') +
+    btn('gridSettings', 'grid-3x3', 'Rulers & grids') +
     btn('pageGuides', 'columns-3', 'Layout guides') +
+    btn('measure', 'ruler', 'Measure distance & area', 'Measure (M)') +
     (doc.guides ? btn('guideVisibility', 'eye', doc.guides.visible ? 'Hide guides' : 'Show guides') : '') +
     btn('scaleBar', 'ruler', 'Scale bar') +
     btn('links','component','Symbols & colors') +

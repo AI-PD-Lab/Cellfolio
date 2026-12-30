@@ -2,7 +2,7 @@
 // Its slot in artboards contains only a name and ID. Other slots carry their
 // own canvas. Worksheets and linked resources belong to the whole project.
 const Artboards = (() => {
-  const fields = ['w', 'h', 'things', 'guides', 'paper', 'bleed', 'slices', 'printWidth']
+  const fields = ['w', 'h', 'things', 'guides', 'drafting', 'paper', 'bleed', 'slices', 'printWidth']
   const pageKeys = ['id', 'name', ...fields]
   const defaults = { id: 'board-1', name: 'Artboard 1' }
   const id = () => crypto.randomUUID()
@@ -68,6 +68,7 @@ const Artboards = (() => {
       styles.paper = source.paper
     }
     if (source.bleed != null) styles.bleed = number(source.bleed, 0, 500)
+    if (source.drafting != null) styles.drafting = Drafting.settings(source.drafting)
     if (source.printWidth != null) styles.printWidth = number(source.printWidth, 1, 2500)
     if (source.slices != null) {
       ok(

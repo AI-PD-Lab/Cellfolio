@@ -42,11 +42,6 @@ nav {
 #bar .buildBtn:hover {
   background: #e5dfff;
 }
-#paper.gridOn {
-  background-image:
-    linear-gradient(to right, #8068cc26 1px, transparent 1px),
-    linear-gradient(to bottom, #8068cc26 1px, transparent 1px);
-}
 .menu .layer {
   gap: 2px;
   border-radius: 8px;

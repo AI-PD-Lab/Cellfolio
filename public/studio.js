@@ -195,7 +195,7 @@ function canvas() {
     width: W + 'px',
     height: H + 'px',
   })
-  $('#paper').style.backgroundSize = 20 * scale + 'px ' + 20 * scale + 'px'
+  DrawingAids.frame()
   $('#paper').innerHTML = svgDoc(doc, true)
   if (typeSession) positionEditor()
   $('#percent').textContent = Math.round(100 * scale) + '%'
@@ -316,6 +316,7 @@ function paint() {
       btn('back', 'send-to-back', 'Back', 'Send to back', 'toolCaption') +
       btn('duplicate', 'copy-plus', 'Copy', 'Duplicate', 'toolCaption') +
       btn('delete', 'trash-2', 'Delete', 'Delete', 'toolCaption')
+  DrawingAids.measureBar()
   icons()
 }
 function selectionName(o) {
@@ -406,7 +407,8 @@ function toolbar() {
     btn('brushTool', 'paintbrush', '', 'Draw a brush (B)', mode === 'strand' ? 'active' : '') +
     btn('upload', 'image-plus', '', 'Upload image') +
     btn('guides', 'magnet', '', 'Smart guides (hold Ctrl or ⌘ to bypass)', smart ? 'active' : '') +
-    btn('grid', 'grid-3x3', '', 'Snap to grid', snap ? 'active' : '') +
+    btn('grid', 'grid-3x3', '', 'Snap to grid · Right-click for settings', (doc.drafting?.gridSnap||doc.drafting?.visible) ? 'active' : '') +
+    btn('rulers','ruler','','Rulers (⌘R) · Right-click for settings',doc.drafting?.rulers?'active':'') +
     sep +
     btn('builder', 'sparkles', '<span>Build</span>', 'Build a figure', 'buildBtn')
   icons()
@@ -864,13 +866,15 @@ stage.onpointerdown = (e) => {
     d.orig = clone(doc.things.filter((o) => groupIds.includes(o.id)))
   } else d.orig = clone(current())
   if (d.orig.length) d.box = geo.box(d.orig)
-  if (d.mode === 'move')
-    d.targets = [
-      ...layoutGuides(doc).map((g) => ({ axis: g.axis, [g.axis]: g.pos, w: 0, h: 0 })),
-      { x: 0, y: 0, w: doc.w, h: doc.h },
-      ...geo.units(doc.things.filter((o) => !(d.dragIds || sel).includes(o.id) && !o.hidden && !o.from)),
-    ]
-
+  if (['move','resize','rect','ellipse','line','arrow','leader','text'].includes(d.mode)) {
+    const transforming=d.mode==='move'||d.mode==='resize'
+    d.targets=Drafting.targets(doc,geo,transforming?(d.dragIds||sel):[])
+    if(!transforming&&!e.ctrlKey&&!e.metaKey){
+      const start=Drafting.magnet(doc,[x,y],d.targets,scale,smart)
+      d.x=start[0]
+      d.y=start[1]
+    }
+  }
   drag = d
   stage.setPointerCapture(e.pointerId)
 }
@@ -888,7 +892,14 @@ stage.onpointermove = (e) => {
     canvas()
     return
   }
-  if (!d.moved && Math.hypot(a, b) * scale < 3) return
+  if (!d.moved && Math.hypot(e.clientX-d.sx,e.clientY-d.sy) < 3) return
+  if(d.targets&&d.mode!=='move'&&d.mode!=='resize'&&!e.ctrlKey&&!e.metaKey){
+    const point=Drafting.magnet(doc,[x,y],d.targets,scale,smart)
+    x=point[0]
+    y=point[1]
+    a=x-d.x
+    b=y-d.y
+  }
   if (d.mode === 'marquee') {
     d.moved = true
     d.end = [x, y]
@@ -913,11 +924,6 @@ stage.onpointermove = (e) => {
     return
   }
   if (!d.moved && d.dragIds) sel = d.dragIds
-  if (d.mode === 'move' && snap && !e.ctrlKey && !e.metaKey) {
-    const p = d.orig[0]
-    a = Math.round((p.x + a) / 20) * 20 - p.x
-    b = Math.round((p.y + b) / 20) * 20 - p.y
-  }
   if (!d.moved && d.mode !== 'text') {
     d.redo = future
     snapshot()
@@ -935,23 +941,32 @@ stage.onpointermove = (e) => {
         }
       }
   }
-  if (d.mode === 'move') {
-    const horizontal = Math.abs(a) > Math.abs(b)
-    if (e.shiftKey) {
-      if (horizontal) b = 0
-      else a = 0
+  const bypass = e.ctrlKey || e.metaKey
+  if(d.mode==='resize'){
+    d.guides=[]
+    if(!bypass&&d.orig.length){
+      const p=d.orig.length===1?d.orig[0]:d.box
+      const keep=d.handle<4 && (isLine(p)?e.shiftKey:lockRatio!==e.shiftKey)
+      const sized=Drafting.size(doc,p,d.targets,d.handle,a,b,scale,smart,keep,geo)
+      a=sized.dx
+      b=sized.dy
+      d.guides=sized.guides
+      x=d.x+a
+      y=d.y+b
     }
+  }
+  if (d.mode === 'move') {
     d.guides = []
-    if (smart && !snap && !e.ctrlKey && !e.metaKey) {
-      for (const axis of ['x', 'y']) {
-        if (e.shiftKey && (axis === 'x') !== horizontal) continue
-        const hit = geo.guide(d.box, d.targets, axis, axis === 'x' ? a : b, 5 / scale)
-        if (hit) {
-          if (axis === 'x') a += hit.diff
-          else b += hit.diff
-          d.guides.push({ axis, ...hit })
-        }
+    if (bypass) {
+      if(e.shiftKey){
+        if(Math.abs(a)>Math.abs(b))b=0
+        else a=0
       }
+    } else {
+      const snapped=Drafting.move(doc,d.box,d.targets,a,b,scale,smart,e.shiftKey)
+      a=snapped.dx
+      b=snapped.dy
+      d.guides=snapped.guides
     }
     current().forEach((o, i) => {
       o.x = d.orig[i].x + a
@@ -1011,7 +1026,7 @@ stage.onpointercancel = stage.onpointerup = (e) => {
   if (d.mode === 'pan') return
   if (d.mode === 'text') {
     tool('select')
-    const [u, v] = pos(e)
+    const [u, v] = e.ctrlKey||e.metaKey?pos(e):Drafting.magnet(doc,pos(e),d.targets,scale,smart)
     $('#textDraft')?.remove()
     if (Math.abs(u - d.x) * scale >= 10)
       editText(null, Math.min(u, d.x), Math.min(v, d.y), 28, { w: Math.abs(u - d.x), h: Math.abs(v - d.y) })
@@ -1313,7 +1328,7 @@ const acts = {
   help: () =>
     modal(
       'Working in Cellfolio',
-      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click an icon to edit its parts or a curve to edit its nodes. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Pattern brush</span><b>B</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
+      '<p class="sub">Drag right to enclose objects or left to include anything touched. Shift adds to the selection, Option / Alt subtracts. Drag the circular handle to rotate. Right-click a selection to align, distribute or group objects. Drag a side handle to change only width or height. Choose Free or Proportional in Arrange. Double-click an icon to edit its parts or a curve to edit its nodes. Double-click text to edit it on the canvas. Enter adds a line, Ctrl or ⌘ + Enter confirms and Escape cancels. Open Arrange to enter dimensions or connect objects.</p><div class="kb"><span>Select / pan</span><b>V / H</b><span>Pattern brush</span><b>B</b><span>Text / arrow / line</span><b>T / A / L</b><span>Rectangle / ellipse</span><b>R / O</b><span>Duplicate while dragging</span><b>Alt / ⌥</b><span>Constrain movement or angle</span><b>Shift</b><span>Bypass snapping</span><b>Ctrl / ⌘</b><span>Copy / paste style</span><b>⌘ ⌥ C / V</b><span>Measure</span><b>M</b><span>Rulers</span><b>Ctrl / ⌘ R</b><span>Multiple selection</span><b>Shift / ⌥ / Ctrl / ⌘ + click</b><span>Group / ungroup</span><b>Ctrl / ⌘ G</b><span>Duplicate</span><b>Ctrl / ⌘ D</b><span>Undo</span><b>Ctrl / ⌘ Z</b><span>Save project</span><b>Ctrl / ⌘ S</b></div><p class="sub">Use Build for automatic layouts. Your canvas autosaves locally. Save a copy to Projects to access it via MCP. Use Layers to lock or hide objects. Uploaded images are rasterized. See File → Artwork credits for license details.</p>',
     ),
 }
 document.addEventListener('pointerdown', (e) => {
@@ -1430,6 +1445,7 @@ document.addEventListener('keydown', (e) => {
     mod = e.ctrlKey || e.metaKey
   if (mod) {
     let fn = {
+      r: acts.rulers,
       x: acts.cut,
       g: toggleGroup,
       '[': e.shiftKey ? acts.back : acts.lower,
@@ -1462,6 +1478,7 @@ document.addEventListener('keydown', (e) => {
     tool('select')
   }
   if (k === 'delete' || k === 'backspace') acts.delete()
+  if(k==='m')return acts.measure()
   if (k === 'b') {
     startBrush()
     return

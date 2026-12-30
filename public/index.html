@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="shapes.css" />
     <link rel="stylesheet" href="typeset.css" />
     <link rel="stylesheet" href="biobrush.css" />
+    <link rel="stylesheet" href="drafting.css" />
   </head>
   <body>
     <header>
@@ -58,6 +59,12 @@
       <aside><div id="panel"></div></aside>
       <section id="space">
         <div id="stage"><div id="paper"></div></div>
+        <div id="daRulers" hidden>
+          <div id="daHorizontal" data-rule="y" title="Drag down for a horizontal guide"></div>
+          <div id="daVertical" data-rule="x" title="Drag right for a vertical guide"></div>
+          <button type="button" id="daCorner" title="Drag to set the origin · Double-click to reset · Right-click for settings"></button>
+          <div id="daPull"></div>
+        </div>
         <div id="bar"></div>
         <div id="options"></div>
         <div class="foot">
@@ -113,6 +120,7 @@
     <script src="typeset.js"></script>
     <script src="biobrush.js"></script>
     <script src="layer-project.js"></script>
+    <script src="drafting.js"></script>
     <script src="authoring.js"></script>
     <script src="publish-ui.js"></script>
     <script src="studio.js"></script>
@@ -136,6 +144,7 @@
     <script src="curves.js"></script>
     <script src="composition.js"></script>
     <script src="precision.js"></script>
+    <script src="drafting-ui.js"></script>
     <script src="slides.js"></script>
     <script src="press.js"></script>
     <script src="boards-ui.js"></script>

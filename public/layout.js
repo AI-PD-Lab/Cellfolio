@@ -311,7 +311,21 @@ function createEngine(library) {
       ),
       'Use up to 64 guide positions per axis.',
     )
-    return { cols, rows, gutter, margin, x: [...x], y: [...y], visible: !!visible }
+    const { insets, rowGap, locked } = settings
+    const result = { cols, rows, gutter, margin, x: [...x], y: [...y], visible: !!visible }
+    if (locked != null) {
+      requireValue(typeof locked === 'boolean', 'Choose whether to lock guides.')
+      result.locked = locked
+    }
+    if (insets != null) {
+      requireValue(Array.isArray(insets) && insets.length===4 && insets.every(v=>Number.isFinite(v)&&v>=0&&v<=5000), 'Set the top, right, bottom and left margins in pixels.')
+      result.insets = [...insets]
+    }
+    if (rowGap != null) {
+      requireValue(Number.isFinite(rowGap)&&rowGap>=0&&rowGap<=2500,'Use a row gutter of 0–2500 pixels.')
+      result.rowGap=rowGap
+    }
+    return result
   }
   function validate(d) {
     const doc = validatePage(d)

@@ -300,7 +300,6 @@ function openHash() {
     openRecord(m[1])
   }
 }
-let snap = false
 function friends(k) {
   const source = doc.things.find((o) => o.id === k)
   return doc.things
@@ -436,11 +435,4 @@ Object.assign(acts, {
   flip: () => change(() => (one().flip = !one().flip)),
   italic: () => changeEmphasis('italic'),
   dash: () => change(() => (one().dashed = !one().dashed)),
-  grid: () => {
-    snap = !snap
-    $('#paper').classList.toggle('gridOn', snap)
-    toolbar()
-    canvas()
-    toast(snap ? 'Snap to 20 px grid enabled' : 'Grid off')
-  },
 })

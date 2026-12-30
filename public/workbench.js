@@ -89,8 +89,8 @@ function setScaleMode(keep) {
 }
 function handles() {
   return (
-    guideOverlay(doc, 1 / scale) +
-    selectionHandles() +
+    DrawingAids.guideOverlay(doc, 1 / scale, true) +
+    selectionHandles() + DrawingAids.showMeasure() +
     (typeof routeFocus === 'function' ? routeFocus() : '')
   )
 }
@@ -246,6 +246,7 @@ function selectionHandles() {
       '"/>'
   }
   for (const g of drag?.guides || []) {
+    if(g.spans){html+=DrawingAids.gaps(g);continue}
     const d = g.axis === 'x' ? 'M' + g.at + ' 0V' + doc.h : 'M0 ' + g.at + 'H' + doc.w
     html +=
       '<path pointer-events="none" d="' +
@@ -471,6 +472,7 @@ stage.oncontextmenu = (e) => {
   if (typeSession) return
   e.preventDefault()
   if (drag || e.ctrlKey) return
+  if(e.target.closest('[data-rule]'))return acts.pageGuides()
   const k = e.target.closest('[data-id]')?.dataset.id
   if (k && !sel.includes(k)) selectItem(k, false)
   const menu = sel.length
@@ -538,6 +540,9 @@ stage.oncontextmenu = (e) => {
         ['all', 'scan', 'Select all'],
         ['grid', 'grid-3x3', 'Toggle grid'],
         ['guides', 'magnet', 'Toggle smart guides'],
+        ['rulers', 'ruler', 'Toggle rulers'],
+        ['gridSettings', 'settings-2', 'Grid & guide settings…'],
+        ['measure', 'scaling', 'Measure distance or area'],
         ['fit', 'maximize', 'Fit canvas'],
       ]
   if (clip.length) menu.splice(2, 0, ['paste', 'clipboard', 'Paste'])

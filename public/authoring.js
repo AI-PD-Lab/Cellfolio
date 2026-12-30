@@ -102,8 +102,20 @@ function createAuthoring(engine, library) {
       'Name or resize the page, optionally scaling the artwork. Use 200–5000 px per dimension.',
     ],
     guides: [
-      'rows cols margin gutter x y visible clear',
-      'Set nonprinting layout guides, custom x/y positions or clear them.',
+      'rows cols margin gutter x y visible clear insets rowGap locked',
+      'Set nonprinting panel guides. Use a single margin or insets [top, right, bottom, left]. gutter is shared unless rowGap is provided. x and y list custom positions, up to 64 per axis. All positions are in page pixels. Set locked to fix ruler guides.',
+    ],
+    dimension: [
+      'points closed unit offset fs color precision label',
+      'Add editable, grouped measurement labels and tick marks on a polyline or polygon. Use page points as in inspect_figure.measure. Positive offset (page px) moves marks up on a horizontal run. The label is a snapshot. For a single dimension, override label or use an empty label for ticks only.',
+    ],
+    drafting: [
+      Object.keys(Drafting.defaults).concat('clear').join(' '),
+      'Set artboard rulers, grids, snapping and baselines. See defaults and ranges for accepted options.',
+    ],
+    snap: [
+      'method anchor dx dy each',
+      'Move a selection or each layer individually by optional dx,dy then snap to grid (default), pixels, smart guides or auto. Uses the artboard drawing settings, with smart tolerance in page pixels at 100%.',
     ],
     add: [
       'objects',
@@ -353,6 +365,7 @@ function createAuthoring(engine, library) {
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
+        ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(command === 'typeset' ? TypeLayout.guide() : {}),
         ...(['route', 'connect'].includes(command)
           ? {
@@ -1116,9 +1129,27 @@ function createAuthoring(engine, library) {
       if (op === 'bioBrush' && (!a.action || a.action === 'insert'))
         return add([BioBrush.create(d, a, put, a.from ? key(a.from) : null)])
       if (op === 'shape' && (!a.action || a.action === 'insert')) return add([Parametric.insert(d, a, put)])
+      if (op === 'dimension') return add(Drafting.dimensions(d, a, geometry, engine))
+      if (op === 'drafting') {
+        const { clear, ...opts } = a
+        if (clear) delete d.drafting
+        if (!clear || Object.keys(opts).length) d.drafting = Drafting.settings({ ...d.drafting, ...opts })
+        return null
+      }
       if (op === 'guides') {
         if (a.clear) delete d.guides
-        else d.guides = engine.guideData({ ...d.guides, ...a })
+        else {
+          const g = engine.guideData({ ...d.guides, ...a })
+          check(
+            Drafting.panels({ ...d, guides: g }).every((x) => x.step >= 1),
+            'Reduce the margins, gutters or number of panels.',
+          )
+          check(
+            g.x.every((x) => x <= d.w) && g.y.every((y) => y <= d.h),
+            'Keep guide positions on this page.',
+          )
+          d.guides = g
+        }
         return null
       }
       if (
@@ -1171,6 +1202,7 @@ function createAuthoring(engine, library) {
         check(['update', 'convert'].includes(a.action), 'Choose a shape action.')
         return items.map((o) => Parametric.revise(o, a))
       }
+      if (op === 'snap') return Drafting.apply(d, items, a, geometry)
       if (op === 'typeset') return TypeLayout.apply(d, items, a, a.from ? key(a.from) : null)
       if (op === 'bioBrush') return BioBrush.apply(d, items, a)
       if (op === 'releaseChart') return ChartLayers.apply(d, items, a)
@@ -1483,6 +1515,7 @@ function createAuthoring(engine, library) {
     TypeLayout,
     BioBrush,
     LayerDocuments,
+    Drafting,
     Routes,
   }
   return studio

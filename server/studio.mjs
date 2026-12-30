@@ -163,6 +163,11 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         id,
         board,
         ids: array(layerId, 1500),
+        drafting: bool,
+        measure: simple(
+          'object',
+          'Set points to page [x,y] pairs in px, layer IDs or {id,anchor:0–8}. Optional unit px, mm, cm, in, pt or pc. closed:true includes polygon area. See editor_guide for drafting.',
+        ),
         sheet,
         offset: index,
         limit: index,
@@ -497,6 +502,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       totalLayers: B.items(doc).length,
       sheets: (doc.sheets || []).map(meta),
       guides: doc.guides,
+      drafting: doc.drafting,
       outside: outside(doc),
     }
   }
@@ -523,6 +529,8 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     const doc = B.choose(r.doc, a.board),
       offset = a.offset ?? 0
     const info = { ...summary(r), ...view(doc) }
+    if (a.drafting) info.drawingAids = editor.Drafting.info(doc)
+    if (a.measure) info.measurement = editor.Drafting.measure(doc, a.measure, geometry)
     if (a.sheet) {
       const t = lookup(doc, a.sheet),
         limit = Math.min(5000, a.limit ?? 100)

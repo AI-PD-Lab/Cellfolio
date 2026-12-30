@@ -1,0 +1,273 @@
+#daRulers,
+#daPull {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+}
+#daHorizontal,
+#daVertical,
+#daCorner {
+  position: absolute;
+  pointer-events: auto;
+  background: #edeef5;
+  color: #585d75;
+  font: 10px system-ui;
+  font-variant-numeric: tabular-nums;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+#daHorizontal {
+  height: 22px;
+  width: 100%;
+  border-bottom: 1px solid #d5d8e5;
+  cursor: ns-resize;
+}
+#daVertical {
+  width: 22px;
+  height: 100%;
+  border-right: 1px solid #d5d8e5;
+  cursor: ew-resize;
+}
+#daCorner {
+  width: 22px;
+  min-height: 0;
+  height: 22px;
+  padding: 0;
+  border-radius: 0;
+  font-weight: 650;
+  background: #e5e4f2;
+  border-right: 1px solid #d2d3e2;
+  border-bottom: 1px solid #d2d3e2;
+  cursor: move;
+  color: #594b8f;
+}
+#daCorner:hover {
+  background: #dcdaf4;
+}
+#daRulers button.daMove {
+  position: absolute;
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  background: transparent;
+  border-radius: 2px;
+  box-shadow: none;
+  width: 12px;
+  height: 12px;
+  opacity: 1;
+}
+#daHorizontal button.daMove {
+  bottom: 0;
+  transform: translateX(-50%);
+}
+#daVertical button.daMove {
+  right: 0;
+  transform: translateY(-50%) rotate(-90deg);
+}
+#daRulers button.daMove:before {
+  content: '';
+  position: absolute;
+  inset: 4px 1px 0;
+  background: currentColor;
+  clip-path: polygon(0 100%, 50% 0, 100% 100%);
+}
+#daRulers button.daMove:focus-visible,
+#daRulers button.daMove:hover {
+  background: #ecdaf1;
+  outline: 1px solid currentColor;
+}
+.daMove[data-rule='x'] {
+  cursor: ew-resize;
+}
+.daMove[data-rule='y'] {
+  cursor: ns-resize;
+}
+path.daMove:hover {
+  stroke: #ad4b8547;
+}
+#daRulers .daCursor {
+  position: absolute;
+  background: #6543db;
+  pointer-events: none;
+}
+#daHorizontal .daCursor {
+  top: 0;
+  width: 1px;
+  height: 100%;
+}
+#daVertical .daCursor {
+  left: 0;
+  height: 1px;
+  width: 100%;
+}
+#daPull output {
+  position: absolute;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: #5741ab;
+  color: white;
+  box-shadow: 0 3px 12px #24234815;
+  font: 550 12px system-ui;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+#space.daOn #bar {
+  top: 30px;
+}
+#space.daOn #options {
+  top: 84px;
+}
+#space.daOn #options,
+#space.daOn #bar {
+  max-width: calc(100% - 58px);
+  left: calc(50% + 10px);
+}
+#space.daOn .foot {
+  left: 32px;
+}
+#stage.measure .obj {
+  cursor: crosshair;
+}
+#daReadout {
+  margin: 0 7px;
+  white-space: nowrap;
+  min-width: max-content;
+  letter-spacing: 0.005em;
+  font-size: 12px;
+  font-weight: 560;
+  color: #5744a0;
+  font-variant-numeric: tabular-nums;
+}
+#options:has(#daReadout) button {
+  font-size: 12px;
+  gap: 6px;
+  min-width: max-content;
+}
+#dialog .daEditor {
+  grid-template-columns: 1.26fr 1fr;
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+.daView,
+.daSettings {
+  min-width: 0;
+}
+.daView #plotPreview {
+  min-height: 210px;
+}
+#dialog .daEditor #plotPreview > svg {
+  max-height: 37vh;
+}
+#guideSize {
+  text-align: center;
+  color: #514385;
+  font-variant-numeric: tabular-nums;
+}
+.daNote {
+  padding: 9px 16px 12px;
+  border-radius: 11px;
+  background: #f6f5fc;
+}
+#dialog .daEditor .daNote .plotRow {
+  align-items: center;
+}
+.daNote .sub {
+  line-height: 1.55;
+  margin-bottom: 4px;
+}
+#dialog .daEditor .daNote label:not(.saveLook) {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 8px;
+}
+#dialog .daEditor .daNote select {
+  width: 72px;
+  margin: 0;
+}
+.daSettings {
+  overflow: auto;
+  max-height: min(65vh, 614px);
+  padding-right: 7px;
+  scrollbar-width: thin;
+}
+.daTabs {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #f1f1f8;
+  padding: 4px;
+  display: flex;
+  gap: 5px;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  box-shadow: 0 -4px 0 4px white;
+}
+#dialog .daTabs button {
+  flex: 1;
+  background: transparent;
+  min-height: 31px;
+  padding: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  color: #686b80;
+}
+#dialog .daTabs button[aria-pressed='true'] {
+  color: #603fca;
+  background: white;
+  box-shadow: 0 1px 4px #2313451a;
+}
+#dialog .daTabs button:hover {
+  color: #5335c2;
+}
+.daSettings .plotRow {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+}
+#dialog .daSettings .plotRow .saveLook {
+  margin: 11px 0 8px;
+}
+#dialog .daSettings .plotRow label {
+  margin: 5px 0;
+}
+#dialog .daSettings .plotRow:has(> button) {
+  margin: 6px 0 10px;
+}
+#dialog .daSettings input[type='number'] {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+#dialog .daSettings .iconError {
+  margin: 5px 0 0;
+}
+.daSettings .sub {
+  line-height: 1.55;
+}
+@media (max-width: 740px) {
+  #dialog .daEditor {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .daView,
+  .daSettings {
+    width: 100%;
+    max-height: none;
+  }
+  #dialog .daEditor #plotPreview > svg {
+    max-height: 21vh;
+  }
+  .daView #plotPreview {
+    min-height: 0;
+  }
+  .daNote .sub:last-child {
+    display: none;
+  }
+}
