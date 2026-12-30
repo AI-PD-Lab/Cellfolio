@@ -145,6 +145,12 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ['id'],
     ),
     make(
+      'inspect_sequences',
+      'Read linked blends or repeated layers on a page. Optionally filter by a source, guide or generated layer. Use editor_guide with command sequence to see the editing options.',
+      { id, board, object: layerId },
+      ['id'],
+    ),
+    make(
       'illustration_guide',
       'Find adjustable cells, antibodies, microbes, particles and organelles. Choose a preset to inspect its fields, groups, colors and handles. Use edit_figure with op illustration.',
       { preset: text('Illustration key from the catalog, such as bio_antibody.') },
@@ -2092,6 +2098,11 @@ export function studioService({ engine, science, save, read, list, manage, summa
         return style
       }
       return { styles, unused: editor.TypeStyles.unused(doc) }
+    }
+    if (name === 'inspect_sequences') {
+      const doc = B.choose((await read(a.id)).doc, a.board)
+      if (a.object) resolve(doc, a.object)
+      return { sequences: editor.Sequences.plans(doc.things, a.object) }
     }
     if (name === 'illustration_guide') return editor.BioDesign.guide(a.preset)
     if (name === 'inspect_illustration') {

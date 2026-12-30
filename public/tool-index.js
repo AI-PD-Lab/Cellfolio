@@ -127,6 +127,8 @@ const ToolIndex = (() => {
         'transform',
         'any',
       ],
+      ['sequences', 'Blend & repeat', 'live linked array copies along path ring grid line scatter blend steps', 'sequence', 'any'],
+      ['expandSequence', 'Expand arrangement', 'detach all repeat blend steps', 'sequence', 'any'],
       ['repeatCopies', 'Repeat selection', 'duplicate copies step repeat pattern', 'duplicate', 'any'],
       ['inset', 'Magnified view', 'zoom linked enlargement focus callout detail', 'inset', 'any'],
       [

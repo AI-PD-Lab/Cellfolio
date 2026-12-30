@@ -89,6 +89,10 @@ function createAuthoring(engine, library) {
       InkStudio.options,
       'Draw a pressure-sensitive vector stroke, style selected curves or revise an editable stroke. Get presets and point syntax in editor_guide with command ink.',
     ],
+    sequence: [
+      'action run ' + Sequences.options.join(' '),
+      'Create or edit a live multi-stage vector blend or linked repeats in a line, grid, ring, spiral, field or along a curve. Inspect current steps with inspect_sequences.',
+    ],
     curve: [
       PathStudio.settings,
       'Convert shapes, apply boolean operations, build regions or live compounds, expand or vary strokes, offset contours, cut, blend, warp and edit nodes. Ask for the guide examples.',
@@ -329,6 +333,7 @@ function createAuthoring(engine, library) {
       width: 2.5,
     },
     ink: InkStudio.guide().example,
+    sequence: { mode: 'ring', count: 10, angle: -90, radius: 150, follow: true },
     curve: { action: 'contour', amount: 8, join: 'round', live: true },
     master: {
       action: 'create',
@@ -464,6 +469,7 @@ function createAuthoring(engine, library) {
         ...(command === 'master' ? MasterPages.guide() : {}),
         ...(['dataField', 'mergeRecords'].includes(command) ? DataFields.guide() : {}),
         ...(command === 'clip' ? LayerClips.guide() : {}),
+        ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'table' ? FigureTables.guide() : {}),
         ...(command === 'diagram' ? Diagrams.guide() : {}),
@@ -866,6 +872,7 @@ function createAuthoring(engine, library) {
       Constraints.remap(copies, ids)
       Insets.remap(copies, ids)
       LayerClips.remap(copies, ids)
+      Sequences.remap(copies, ids)
       FigureLinks.remap(copies)
       transform(copies, { dx: dx * i, dy: dy * i, scale: scale ** i, angle: angle * i })
       d.things.push(...copies)
@@ -1438,6 +1445,11 @@ function createAuthoring(engine, library) {
         if (warning && (a.values?.bar || action === 'link')) throw Error(warning)
         return [o]
       }
+      if (op === 'sequence') {
+        if ((!a.action || a.action === 'create') && Array.isArray(ids) && !a.stops)
+          a = { ...a, stops: ids.flatMap((id) => resolve([id]).map((o) => o.id)) }
+        return Sequences.apply(d, items, a, (ref) => key(ref).id)
+      }
       if (op === 'clip') {
         if (a.source != null) a = { ...a, source: key(a.source).id }
         if (a.action === 'set' && Array.isArray(a.clips))
@@ -1684,6 +1696,7 @@ function createAuthoring(engine, library) {
         const beforeDetail = d.things.some((o) => o.inset?.ids) ? d.things.slice() : null
         const beforeFields = DataFields.capture(d)
         const hadMasks = d.things.some((o) => o.clips)
+        const beforeSequences = cmd.op === 'sequence' ? null : Sequences.capture(d)
         const result = perform(cmd)
         if (hadMasks && cmd.op !== 'artboard') LayerClips.releaseMissing(d.things)
         if (beforeDetail && cmd.op !== 'artboard') Insets.preserve(d.things, beforeDetail)
@@ -1699,10 +1712,13 @@ function createAuthoring(engine, library) {
         }
         check(d.things.length <= 1500, 'The page can hold 1,500 layers.')
         geometry.connect(d.things)
+        const changes = beforeSequences && Sequences.sync(beforeSequences, d)
+        if (changes?.changed) geometry.connect(d.things)
         if (d.threads) Review.sync(d, geometry)
         log.push({
           op: cmd.op,
           count: selected.length,
+          ...(changes?.released ? { detachedSteps: changes.released, warnings: changes.warnings } : {}),
           ...(masterId ? { master: masterId } : {}),
           ...(threadId ? { thread: threadId } : {}),
           ...(cmd.as ? { as: cmd.as } : {}),
@@ -1739,6 +1755,9 @@ function createAuthoring(engine, library) {
       opacity: o.opacity ?? 1,
       ...(o.group ? { group: o.group, folders: LayerTree.path(o) } : {}),
       ...(o.plane ? { plane: PlaneStudio.inspect(o) } : {}),
+      ...(o.sequence ? { sequence: {
+        run: o.sequence.run, step: o.sequence.slot, stage: o.sequence.stage, mode: o.sequence.plan.mode,
+      } } : {}),
       ...(o.metric ? { metric: o.metric, scaleBar: o.scaleBar } : {}),
       ...(InkStudio.shape(o)
         ? { ink: { kind: o.construction.settings.nib.kind, width: InkStudio.current(o).width } }
@@ -1854,6 +1873,7 @@ function createAuthoring(engine, library) {
     Constraints,
     LayerTree,
     LayerClips,
+    Sequences,
     DataFields,
     MasterPages,
     FigureTables,

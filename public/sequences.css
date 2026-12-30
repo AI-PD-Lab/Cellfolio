@@ -1,0 +1,152 @@
+#lab.arrange-studio:not(.hide-left):not(.hide-right) {
+  --left: 238px;
+  --right: 286px;
+}
+#lab #sqSources {
+  padding: 16px 13px;
+}
+#lab #sqSources h3 {
+  margin: 0 2px 12px;
+}
+#lab .sq-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-bottom: 22px;
+}
+#lab button.sq-mode {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid var(--rule);
+  height: 70px;
+  font-size: 12px;
+  padding: 3px 4px;
+  line-height: 1.2;
+}
+#lab button.sq-mode.is-on {
+  border-color: #795aea;
+  background: #f2efff;
+  color: #5a3cbe;
+}
+#lab button.sq-mode > svg {
+  height: 39px;
+  width: 78px;
+  margin: 0;
+}
+#lab #sqSources .sq-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+#lab .sq-item .lab-field {
+  flex: 1;
+  margin: 0;
+}
+#lab .sq-item .lab-field > span {
+  display: none;
+}
+#lab .sq-item button {
+  padding: 0;
+  width: 20px;
+  min-width: 20px;
+  min-height: 18px;
+  height: 18px;
+}
+#lab .sq-item > div {
+  display: grid;
+  gap: 1px;
+}
+#lab .sq-item button svg {
+  height: 14px;
+  width: 14px;
+}
+#lab .sq-item .sq-index {
+  border-radius: 50%;
+  background: #6142ce;
+  color: #fff;
+  min-width: 20px;
+  line-height: 20px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 650;
+}
+#lab #sqSources > .lab-field {
+  margin: 15px 2px;
+}
+#lab .sq-which {
+  background: #f9f8ff;
+  padding: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+#lab .sq-rule {
+  height: 1px;
+  background: var(--rule);
+  margin: 14px 0;
+}
+#lab .sq-header {
+  min-height: 49px;
+  flex: none;
+  padding: 7px 12px;
+  background: white;
+  border-bottom: 1px solid var(--rule);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#sqCount {
+  font-size: 12px;
+  color: var(--subtle);
+  white-space: nowrap;
+  margin: 0 6px;
+}
+#sqSurface {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  background-color: #f8f9fd;
+  background-image: radial-gradient(#dce0ec 1px, transparent 1px);
+  background-size: 18px 18px;
+  position: relative;
+}
+#sqSurface svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+}
+#sqSurface [data-seq-source] {
+  cursor: grab;
+}
+#sqSurface [data-seq-source]:active {
+  cursor: grabbing;
+}
+#sqSurface .sq-static {
+  cursor: default;
+}
+#sqHint {
+  background: white;
+  border-top: 1px solid var(--rule);
+  font-size: 12px;
+  color: var(--subtle);
+  padding: 11px 16px;
+  line-height: 1.45;
+  margin: 0;
+}
+@media (max-width: 1060px) and (min-width: 890px) {
+  #lab.arrange-studio {
+    --left: 209px;
+    --right: 250px;
+  }
+  #lab.arrange-studio.hide-left {
+    --left: 0px;
+  }
+  #lab.arrange-studio.hide-right {
+    --right: 0px;
+  }
+}

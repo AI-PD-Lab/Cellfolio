@@ -68,6 +68,7 @@ export const extensions = [
   'public/tool-index.js',
   'public/workspace.js',
   'public/color-book.js',
+  'public/sequences.js',
   'public/color-style.js',
   'public/review.js',
   'public/versions.js',

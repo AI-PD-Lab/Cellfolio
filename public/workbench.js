@@ -538,6 +538,15 @@ stage.oncontextmenu = (e) => {
         ['plane','box','Drawing planes…'],
         ['constraints','pin','Layout constraints…'],
         ['isolateLayers','scan','Isolate selection'],
+        ...(current().some(SequenceUI.related)
+          ? [
+              ['sequences','repeat','Edit blend or repeat…'],
+              ['sequenceSources','scan','Select originals'],
+              ['sequenceSteps','layers','Select generated steps'],
+              ...(current().some(v=>v.sequence)?[['detachSequence','unlink','Detach selected steps']]:[['newSequence','copy-plus','New arrangement…']]),
+              ['expandSequence','ungroup','Make all steps independent'],
+            ]
+          : current().every(Sequences.repeatable)?[['sequences','repeat','Blend & repeat…']]:[]),
         ['repeatCopies', 'repeat', 'Repeat selection…'],
         ['selectionExport', 'download', 'Export selection…'],
         ...(sel.length === 1 ? [['renameLayer', 'pencil', 'Rename layer…']] : []),

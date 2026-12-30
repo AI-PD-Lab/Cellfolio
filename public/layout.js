@@ -379,6 +379,7 @@ function createEngine(library) {
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
       if (o.pins != null) a.pins = Constraints.settings(o.pins)
+      if (o.sequence != null) a.sequence = Sequences.validate(o.sequence)
       if(typeof FigureLinks!=='undefined')FigureLinks.validateLayer(o,a)
       if (Number.isInteger(o.tag) && o.tag > 0 && o.tag <= 7) a.tag = o.tag
       if (typeof o.layerName === 'string' && o.layerName.trim())
@@ -728,6 +729,7 @@ function createEngine(library) {
       if (o.field != null) a.field = DataFields.validate(o.field,a)
       return a
     })
+    if (things.some((o) => o.sequence)) Sequences.checkPage(things)
     if (things.some((o) => o.inset)) Insets.checkPage(things)
     if (things.some((o) => o.clips)) LayerClips.checkPage(things)
     const sheets=d.sheets?.length?ScienceData.sheets(d.sheets):[]

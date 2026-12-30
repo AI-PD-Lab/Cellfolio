@@ -178,6 +178,11 @@ function finish() {
   if (dataFields.detached) toast('Direct edits detached the affected data fields.')
   if (dataFields.icons) loadDoc(doc).then(canvas).catch(()=>toast('A linked icon could not load.'))
   TypeLayout.refresh(doc,linkSnapshot)
+  if (linkSnapshot && !SequenceUI.applying()) {
+    const sync = Sequences.sync(Sequences.capture(linkSnapshot), doc)
+    if (sync.changed) geo.connect(doc.things)
+    if (sync.released) toast(sync.warnings[0] || 'Edited copies are now independent layers.')
+  }
   linkSnapshot=null
   if (doc.threads) Review.sync(doc,geo)
   ProofUI.schedule()
@@ -290,6 +295,8 @@ function paint() {
         ? btn('nodes', 'spline', 'Nodes', 'Edit curve nodes', 'toolCaption')
         : '') +
       (sel.length===1&&isLine(o)&&!o.brush?btn('route','route','Line','Edit line, endpoints and label','toolCaption'):'')+
+      (o.sequence || (sel.length>1&&current().every(Sequences.blendable))
+        ? btn('sequences','repeat',o.sequence?'Edit series':'Blend','Edit live blends and repetitions','toolCaption') : '')+
       (current().every(PathStudio.shape) ? btn('pathStudio','spline','Curves','Curve studio · contours, compounds and shape builder','toolCaption') : '')+
       btn('appearance', 'blend', '', 'Appearance · fills, strokes, masks & effects') +
       (sel.length > 1
@@ -910,6 +917,7 @@ stage.onpointerdown = (e) => {
         if(isLine(one()))acts.route()
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
+        else if (one().sequence) acts.sequences()
         else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()
         else if (one().inset) acts.inset()

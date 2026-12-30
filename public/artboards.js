@@ -211,6 +211,7 @@ const Artboards = (() => {
     if (out.some((o) => o.pins)) Constraints.remap(out, ids)
     if (out.some((o) => o.inset)) Insets.remap(out, ids)
     if (out.some((o) => o.clips)) LayerClips.remap(out, ids)
+    if (out.some((o) => o.sequence)) Sequences.remap(out, ids)
     return typeof FigureLinks === 'undefined' ? out : FigureLinks.remap(out)
   }
   function edit(d, settings, selection = [], geometry = createGeometry()) {
