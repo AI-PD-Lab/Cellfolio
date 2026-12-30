@@ -26,7 +26,7 @@ def register(methods):
     assign("hexbin bins2d", "X|Y|Measure?")
     assign("residuals_plot", "Reference|Value+")
     assign("weighted", "X|Y|Weight")
-    assign("nonlinear constrained curve_compare formula_fit", "X|Y|SD?")
+    assign("nonlinear constrained curve_compare curve_set formula_fit", "X|Y|SD?")
     assign("interpolate", "Known X|Standard Y|Unknown Y?")
     assign(
         "fit_standard",

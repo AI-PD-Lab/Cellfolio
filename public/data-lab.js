@@ -1677,6 +1677,7 @@ async function openDataLab({
       out.contrastFactor = 'first'
     if (out.estimateMethod === 'ml' && m.controls.includes('dfMethod')) out.dfMethod = 'wald'
     if (out.fitSD) out.curveWeights = 'equal'
+    if (m.id === 'curve_set' && colIndices.length !== 3) out.absolute = false
     if (m.facets && settings.facet) out.facet = clone(settings.facet)
     out.columns = colIndices.slice()
     return out
@@ -2332,7 +2333,10 @@ async function openDataLab({
       offset: () => ['linear', 'reciprocalX'].includes(settings.transform),
       span: () => settings.smoother === 'lowess',
       iterations: () => key !== 'goodness' || settings.gofSimulation,
+      curveFolds: () => settings.curveSplit !== 'none',
+      curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
       seed: () =>
+        (key !== 'curve_set' || ['randomX', 'rows'].includes(settings.curveSplit)) &&
         settings.rankPermute !== 0 &&
         settings.agreementBoot !== 0 &&
         (key === 'goodness'
@@ -2428,6 +2432,7 @@ async function openDataLab({
             : id !== 'mode')
           return f('option.' + k, ctl.label, v, 'select', { choices })
         }
+        if (k === 'curveModels') return EquationGallery.entry(k, v, meta)
         if (ctl.type === 'study') return SimulationUI.title(m, meta, settings)
         const model = RegressionUI.field(m, k, ctl, settings, colIndices, t)
         if (model !== null) return model
@@ -2599,7 +2604,8 @@ async function openDataLab({
             esc(meta.equations[v]) +
             '<br>' +
             esc(meta.parameterOrder[v]) +
-            '</div>'
+            '</div>' +
+            EquationGallery.entry(k, v, meta)
           : ''
         return f('option.' + k, ctl.label, v, 'select', { choices }) + extra
       })
@@ -3249,6 +3255,13 @@ async function openDataLab({
         for (const x of CurveUI.fields) delete settings[x]
         drawInspector()
       }
+      if (k === 'curveScore' && ['mae', 'rmse'].includes(v)) {
+        if (settings.curveSplit === 'none') settings.curveSplit = 'randomX'
+        settings.curveAverage = false
+      }
+      if (k === 'curveSplit' && v === 'none' && ['mae', 'rmse'].includes(settings.curveScore)) {
+        settings.curveScore = 'aicc'
+      }
       if (k === 'curveLoss' && v !== 'linear') {
         settings.profile = false
         settings.absolute = false
@@ -3476,6 +3489,17 @@ async function openDataLab({
         changed = true
         drawInspector()
         drawViews()
+        schedule(0)
+      })
+    }
+    if (action === 'equations') {
+      const field = arg
+      return EquationGallery.open(ui, field, inputOptions(), meta, (value) => {
+        if (field === 'equation' && value !== settings.equation)
+          for (const k of CurveUI.fields) delete settings[k]
+        settings[field] = value
+        changed = true
+        drawInspector()
         schedule(0)
       })
     }

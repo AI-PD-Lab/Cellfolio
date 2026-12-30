@@ -956,10 +956,11 @@ export async function scienceCall(service, name, args) {
         ...(controls.worksheetMath || controls.worksheetWhen
           ? { guide: catalog.sheetGuide, functions: catalog.sheetFunctions, windows: catalog.windows }
           : {}),
-        ...(controls.formula || controls.plotFormula
+        ...(controls.formula || controls.plotFormula || controls.curveModels
           ? { functions: catalog.functions, expressionGuide: catalog.expressionGuide }
           : {}),
-        ...(controls.equation
+        ...(controls.curveModels ? { curveGuide: catalog.curveGuide, models: catalog.curveGallery } : {}),
+        ...(controls.equation || controls.curveModels
           ? { equations: catalog.equations, parameterOrder: catalog.parameterOrder }
           : {}),
       }

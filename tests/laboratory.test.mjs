@@ -141,6 +141,20 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   })
   assert.ok(Math.abs(repeated.tables[0].rows[0][3] - 6) < 1e-5)
   assert.ok(repeated.tables.find((t) => t.name === 'Pairwise contrasts').headers.includes('df'))
+  const selection = await api.execute('science_catalog', { area: 'analysis', id: 'curve_set' })
+  assert.equal(Object.keys(selection.equations).length, Object.keys(selection.models).length)
+  const curves = await api.execute('analyze_data', {
+    method: 'curve_set',
+    table: await api.execute('analysis_example', { method: 'curve_set' }),
+    options: {
+      curveModels: selection.curveGuide.example,
+      curveScore: 'mae',
+      curveSplit: 'randomX',
+    },
+  })
+  assert.equal(curves.tables[0].rows[0][0], 'Offset decay')
+  assert.equal(curves.plots.length, 4)
+  for (const plot of curves.plots) ScienceData.chart({ plot })
   const math = await api.execute('science_catalog', { area: 'analysis', id: 'calculate' })
   assert.ok(math.functions.includes('rolling'))
   assert.ok(math.windows.conditional.includes('meanif'))

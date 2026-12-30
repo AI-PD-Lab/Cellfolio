@@ -37,6 +37,7 @@ import time_events  # noqa: F401
 import generalized  # noqa: F401
 import validation  # noqa: F401
 import fit  # noqa: F401
+import curve_selection
 from regression import EQUATIONS
 from curve_library import MODELS, FUNCTIONS
 
@@ -352,6 +353,7 @@ model_checks.register(CONTROLS, ALIASES, select, number, check, vector)
 model_terms.register(CONTROLS, ALIASES, select, number, check, vector)
 association.register(CONTROLS, ALIASES, select, number, check, vector)
 simulation.register(CONTROLS, ALIASES, select, number, check, vector)
+curve_selection.register(CONTROLS, ALIASES, select, number, check)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -452,6 +454,7 @@ def sample(name):
         or agreement.sample(name, rng)
         or model_terms.sample(name, rng)
         or association.sample(name, rng)
+        or curve_selection.sample(name, rng)
     )
     if custom:
         h, rows = custom
@@ -714,6 +717,8 @@ def analysis_catalog():
             "guide": preparation.worksheet_windows.HELP,
         },
         equations=EQUATIONS,
+        curveGallery=curve_selection.META,
+        curveGuide=curve_selection.GUIDE,
         functions=list(FUNCTIONS),
         expressionGuide="Write a numeric expression in x with +, −, *, /, ^, pi, e, parentheses and listed functions. Up to 10 parameter names, in order of first use. E.g. c+A*exp(-k*x).",
         parameterOrder={

@@ -315,7 +315,7 @@ const AnalysisGuide = (() => {
       'compare',
       'Compare equations or shared parameters',
       'Fit competitors to the same observations with the same error model. Nested tests apply only to appropriate restrictions.',
-      'curve_compare global_fit',
+      'curve_set curve_compare global_fit',
     ],
     [
       'standards',
