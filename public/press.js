@@ -354,6 +354,10 @@ function createPress(lib, renderer, readFont) {
   }
   async function publish(project, a) {
     const { format } = a
+    check(
+      !a.editableCharts || (format === 'pptx' && !a.flatten),
+      'Use editable charts with non-flattened PowerPoint slides.',
+    )
     check(Object.hasOwn(types, format), 'Select PDF, PPTX or ZIP.')
     if (a.ratio != null)
       check(

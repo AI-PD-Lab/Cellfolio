@@ -53,6 +53,7 @@ async function publication() {
         return exportSvg(d, t)
       },
       credits,
+      plotPalettes,
       png: async (d, { width, transparent }) => {
         const c = await artBitmap(d, width, transparent)
         const bytes = c.toDataURL('image/png').split(',')[1]
@@ -183,6 +184,7 @@ function exportBox(figure = doc, format = 'png') {
     tick('pbBleed', 'Include bleed') +
     tick('bg', 'Transparent background') +
     tick('pbFlat', 'Preserve exact appearance') +
+    tick('pbCharts', 'Editable charts and plotted data') +
     '<p class="sub" id="pbExplanation"></p></section></div>' +
     '<div class="bdFoot">' +
     (selection ? '' : '<button class="border" data-pub="proof">Check figure</button>') +
@@ -221,6 +223,9 @@ function exportBox(figure = doc, format = 'png') {
       ...(['psd', 'ora'].includes(format) ? { layerMode: q('#pbLayers').value } : {}),
       ratio: +q('#ratio').value,
       flatten: q('#pbFlat').checked,
+      ...(format === 'pptx' && q('#pbCharts').checked && !q('#pbFlat').checked
+        ? { editableCharts: true }
+        : {}),
       bleed: !q('#pbBleed').parentElement.hidden && q('#pbBleed').checked,
     }
   }
@@ -267,6 +272,7 @@ function exportBox(figure = doc, format = 'png') {
     show('#pbLayers', ['psd', 'ora'].includes(fmt))
     show('#pbAssets', fmt === 'zip')
     show('#pbFlat', flat)
+    show('#pbCharts', fmt === 'pptx' && !q('#pbFlat').checked)
     show(
       '#ratio',
       bitmap || (fmt === 'zip' && q('#pbAssets').value !== 'svg') || (flat && q('#pbFlat').checked),
@@ -288,7 +294,9 @@ function exportBox(figure = doc, format = 'png') {
     q('#pbExplanation').textContent =
       flat && a.flatten
         ? 'Each page will be one high-resolution image. Text and individual layers will be flattened.'
-        : notes[fmt]
+        : fmt === 'pptx' && a.editableCharts
+          ? 'PowerPoint will embed plotted values for compatible graphs. Fonts, axis ticks and spacing can change. Complex plots stay as pictures.'
+          : notes[fmt]
     q('[data-pub=publish]').textContent = ['affinity', 'print', 'profiles'].includes(fmt)
       ? 'Continue'
       : 'Download'
@@ -402,6 +410,13 @@ function exportBox(figure = doc, format = 'png') {
         download(result.data, result.mimeType, fmt, figure.name)
         if (result.report.rasterPages && !a.flatten)
           toast('Pages with blend modes were exported as images.')
+        else if (a.editableCharts)
+          toast(
+            result.report.charts +
+              ' editable charts · ' +
+              result.report.chartPictures +
+              ' graphs as pictures',
+          )
       } else if (['psd', 'ora'].includes(fmt)) {
         const result = await LayerDocuments.encode(
           d,

@@ -157,6 +157,7 @@ function createGraphics(loadPack, rasterize = null) {
     return colors
   }
   return {
+    plotPalettes,
     paletteSource: (key) => partSource({ key }),
     ensureArtwork,
     svg,

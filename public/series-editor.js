@@ -513,7 +513,10 @@ const SeriesEditor = (() => {
           toggle('graph:horizontal', 'Horizontal', config.horizontal),
         ) +
         (config.xMode === 'category'
-          ? toggle('graph:sortCategories', 'Sort categories', config.sortCategories)
+          ? toggle('graph:sortCategories', 'Sort categories', config.sortCategories) +
+            (config.categories && !config.sortCategories
+              ? toggle('clearOrder', 'Keep imported category order', true)
+              : '')
           : '') +
         '<h3>Appearance</h3>' +
         row(
@@ -845,8 +848,12 @@ const SeriesEditor = (() => {
           if (value == null || value === '') delete s[p]
           else s[p] = value
           break
+        case 'clearOrder':
+          delete config.categories
+          break
         case 'graph':
           if (['title', 'x', 'y', 'legend'].includes(p)) delete style[p]
+          if (p === 'xMode' && value === 'number') delete config.categories
           config[p] = value
           break
         case 'style':

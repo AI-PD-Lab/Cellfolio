@@ -404,7 +404,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
     ),
     make(
       'export_figure',
-      'For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
+      'For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
         board,
@@ -417,6 +417,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
               assets: oneOf('svg', 'png', 'both'),
               ratio: number,
               flatten: bool,
+              editableCharts: bool,
             }
           : {}),
         format: oneOf(...available),
@@ -1786,6 +1787,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
         ['png', 'svg', 'credits','psd','ora'].includes(type),
         'Selection export supports SVG, PNG, PSD, OpenRaster and credits.',
       )
+    check(!a.editableCharts || type === 'pptx' && !a.flatten,'Use editableCharts with non-flattened PowerPoint output.')
     const collection = ['pdf', 'pptx', 'zip'].includes(type)
     if (collection) {
       check(!a.selection && !a.object && !a.sheet, 'For page collections use boards and slices.')

@@ -71,6 +71,7 @@ export const extensions = [
   'public/assistant-edits.js',
   'public/authoring.js',
   'public/press.js',
+  'public/slide-charts.js',
   'public/slides.js',
 ]
   .map(read)

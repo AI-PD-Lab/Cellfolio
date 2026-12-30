@@ -150,6 +150,51 @@ class PPTX(unittest.TestCase):
         self.assertEqual(p["categories"], ["A"])
         self.assertEqual(p["y"], "Share (%)")
 
+    def test_intervals_and_reference_axes(self):
+        def read(errors):
+            def values(k, seq):
+                return (
+                    "<c:"
+                    + k
+                    + "><c:numLit>"
+                    + "".join(f'<c:pt idx="{i}"><c:v>{v}</c:v></c:pt>' for i, v in enumerate(seq))
+                    + "</c:numLit></c:"
+                    + k
+                    + ">"
+                )
+
+            series = (
+                '<c:scatterChart><c:scatterStyle val="marker"/><c:ser>'
+                + errors
+                + values("xVal", [1, 3])
+                + values("yVal", [2, 6])
+                + '</c:ser><c:axId val="1"/><c:axId val="2"/></c:scatterChart>'
+            )
+            axes = '<c:valAx><c:axId val="2"/><c:scaling><c:logBase val="10"/><c:max val="8"/><c:min val="1"/></c:scaling></c:valAx><c:valAx><c:axId val="1"/></c:valAx>'
+            c = f"<c:chartSpace {NS}><c:chart><c:plotArea>{series}{axes}</c:plotArea></c:chart></c:chartSpace>"
+            d = package(
+                (graphic('<c:chart r:id="g"/>'),),
+                {
+                    "ppt/charts/chart1.xml": c,
+                    "ppt/slides/_rels/slide1.xml.rels": '<Relationships><Relationship Id="g" Type="t/chart" Target="../charts/chart1.xml"/></Relationships>',
+                },
+            )
+            result = read_slides(d)
+            chart = result["pages"][0]["things"][0]["chart"]
+            return chart["plot"]["series"][0], chart["style"], result["notes"]
+
+        ex = '<c:errBars><c:errDir val="x"/><c:errBarType val="both"/><c:errValType val="fixedVal"/><c:val val="0.5"/></c:errBars>'
+        ey = '<c:errBars><c:errDir val="y"/><c:errBarType val="minus"/><c:errValType val="percentage"/><c:val val="25"/></c:errBars>'
+        series, style, _ = read(ex + ey)
+        self.assertEqual(series["shape"], "xyerror")
+        self.assertEqual(series["points"], [[1, 2, 0.5, 1.5, 1.5, 2], [3, 6, 2.5, 3.5, 4.5, 6]])
+        self.assertEqual(style["yScale"], "log")
+        self.assertEqual(style["yMin"], 1)
+        self.assertEqual(style["yMax"], 8)
+        series, _, notes = read(ex + ey.replace("percentage", "cust"))
+        self.assertEqual(series["shape"], "points")
+        self.assertTrue(any("incomplete error bars" in t for t in notes))
+
     def test_table_merge_and_borders(self):
         t = (
             '<a:tbl><a:tblGrid><a:gridCol w="952500"/><a:gridCol w="952500"/></a:tblGrid><a:tr h="952500"><a:tc gridSpan="2">'

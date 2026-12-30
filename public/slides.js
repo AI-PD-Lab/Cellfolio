@@ -246,7 +246,12 @@ async function createSlides(lib, project, pages, a, report) {
       (tableCell ? '</a:txBody>' : '</p:txBody>')
     )
   }
-  let serial = 0
+  let serial = 0,
+    chartSerial = 0
+  if (a.editableCharts) {
+    report.charts = 0
+    report.chartPictures = 0
+  }
   for (const [index, p] of pages.entries()) {
     a.progress?.(index, pages.length, p.name)
     const scale = Math.min(W / p.w, H / p.h),
@@ -407,7 +412,39 @@ async function createSlides(lib, project, pages, a, report) {
         '<a:tbl>' + props + '<a:tblGrid>' + cols + '</a:tblGrid>' + rows + '</a:tbl>',
       )
     }
+    function slideChart(o, id) {
+      const result = special(o) ? { reason: 'raster effects' } : SlideCharts.plan(o, renderer.plotPalettes)
+      if (result.reason) {
+        report.chartPictures++
+        if (report.notes.length < 100)
+          report.notes.push(p.name + ' · ' + title(o) + ' stayed a picture (' + result.reason + ').')
+        return ''
+      }
+      const part = SlideCharts.create(result, o, { archive, xml, solid, nofill, emptyLine, scale })
+      const n = ++chartSerial
+      const workbook = 'Data' + n + '.xlsx'
+      const name = 'chart' + n + '.xml'
+      file('ppt/charts/' + name, part.body, tile + 'drawingml.chart+xml')
+      rels('ppt/charts/_rels/' + name + '.rels', [['package', '../embeddings/' + workbook]])
+      out.put('ppt/embeddings/' + workbook, part.workbook, 0)
+      custom.push(
+        '<Override PartName="/ppt/embeddings/' +
+          workbook +
+          '" ContentType="' +
+          tile +
+          'spreadsheetml.sheet"/>',
+      )
+      links.push(['chart', '../charts/' + name])
+      report.charts++
+      return graphicFrame(
+        o,
+        id,
+        SlideCharts.ns,
+        '<c:chart xmlns:c="' + SlideCharts.ns + '" r:id="rId' + links.length + '"/>',
+      )
+    }
     const native = (o, id) => {
+      if (o.chart && a.editableCharts) return slideChart(o, id)
       if (o.table) return slideTable(o, id)
       const isLine = ['line', 'arrow', 'leader'].includes(o.kind)
       if (
@@ -531,6 +568,12 @@ async function createSlides(lib, project, pages, a, report) {
     const body = []
     if (a.flatten || things.some((o) => o.blend)) {
       report.rasterPages++
+      if (a.editableCharts) {
+        const n = things.filter((o) => o.chart).length
+        report.chartPictures += n
+        if (n && report.notes.length < 100)
+          report.notes.push(p.name + ' · ' + n + ' graphs flattened with the slide.')
+      }
       body.push(
         await picture({ x: 0, y: 0, w: p.w, h: p.h, d: p }, { layerName: p.name }, ++serialId, false),
       )
@@ -585,5 +628,9 @@ async function createSlides(lib, project, pages, a, report) {
       custom.join('') +
       '</Types>',
   )
+  if (report.charts)
+    report.notes.unshift(
+      'Editable charts include a workbook of plotted values only. PowerPoint controls layout, axes and label placement.',
+    )
   return out.finish()
 }

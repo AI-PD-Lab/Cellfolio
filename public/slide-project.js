@@ -36,7 +36,28 @@ const SlideDocuments = (() => {
     for (const [i, page] of records.entries())
       for (const item of page.things) {
         if (!item.chart?.plot) continue
-        const chart = ScienceData.chart(item.chart)
+        let chart = ScienceData.chart(item.chart)
+        try {
+          ScientificDrawing.render(chart)
+        } catch (e) {
+          const { ratio, tones } = chart.style
+          chart = ScienceData.chart({
+            ...chart,
+            style: {
+              ratio,
+              ...(tones ? { tones: tones.map(({ color }) => (color ? { color } : {})) } : {}),
+            },
+          })
+          ScientificDrawing.render(chart)
+          if (notes.length < 60)
+            notes.push(
+              'Slide ' +
+                answer.pages[i].number +
+                ' · Rebuilt incompatible chart axes from the plotted values. ' +
+                e.message,
+            )
+        }
+        item.chart = chart
         try {
           const result = SeriesGraph.capture(
             project,

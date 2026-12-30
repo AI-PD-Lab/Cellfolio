@@ -61,7 +61,7 @@ const SeriesGraph = (() => {
     toY: 'Y end',
   }
   const errors = ['barerror', 'lineerror', 'error', 'cap', 'band', 'xyerror']
-  const contents = 'title x y xMode sortCategories series legend horizontal'.split(' ')
+  const contents = 'title x y xMode sortCategories categories series legend horizontal'.split(' ')
   const fields = [
     'sheet',
     'shape',
@@ -201,6 +201,18 @@ const SeriesGraph = (() => {
     const out = { xMode, series: v.series.map(layer) }
     for (const k of ['x', 'y', 'title']) if (v[k] != null) out[k] = string(v[k])
     for (const k of ['sortCategories', 'legend', 'horizontal']) if (v[k] != null) out[k] = bool(v[k])
+    if (v.categories != null && xMode === 'category') {
+      check(
+        Array.isArray(v.categories) && v.categories.length > 0 && v.categories.length <= 2000,
+        'Use 1 to 2,000 category labels.',
+      )
+      const labels = v.categories.map((k) => text(string(k)))
+      check(
+        labels.every(Boolean) && new Set(labels).size === labels.length,
+        'Use distinct category labels.',
+      )
+      out.categories = labels
+    }
     if (out.series.some((s) => isPart(s.shape)))
       check(
         out.series.length === 1 && xMode === 'category',
@@ -287,7 +299,7 @@ const SeriesGraph = (() => {
       legend: v.legend !== false,
       horizontal: !!v.horizontal,
     }
-    const categories = new Map(),
+    const categories = new Map((v.categories || []).map((q, i) => [q, i])),
       reports = []
     let visited = 0,
       nPoints = 0
@@ -502,13 +514,15 @@ const SeriesGraph = (() => {
       y: p.y || '',
       series,
       xMode: categorical ? 'category' : 'number',
+      ...(categorical ? { categories: p.categories } : {}),
       legend: p.legend !== false,
       horizontal: !!p.horizontal,
     }
-    const tones = p.series.map((s) => ({ ...c.style?.tones?.[s.paint] }))
+    const tones = p.series.some((s) => isPart(s.shape))
+      ? c.style?.tones || []
+      : p.series.map((s) => ({ ...c.style?.tones?.[s.paint] }))
     const result = compile({ sheets: next }, v, { ...c.style, tones })
-    // A reordered categorical series can still retain point labels without
-    // altering their order. Empty, unplotted categories are not replaceable.
+    // Verify that even empty categories stayed in the same axis position.
     if (categorical)
       check(
         JSON.stringify(result.chart.plot.categories) === JSON.stringify(p.categories),
@@ -662,7 +676,7 @@ const SeriesGraph = (() => {
     split:
       'Replace a series at a zero-based index with a series per Y column using values.columns, or a series per observed level of values.by. Add empty true to include blank group labels, or order alphabetical. A split creates individual filters from the current groups. New levels need a new split or an added series. Point annotations on the split series are removed to prevent mislabeling groups.',
     linking:
-      'Use edit_figure with op seriesGraph. Provide values with xMode number or category, title, x and y labels, horizontal, legend and series. Each series draws from its own worksheet. Choose columns by name to follow that name across reordering, or by zero-based position to follow a slot when renamed. Without x, use the row number. Rows start at 1. Use inspect_chart to read the inputs, skipped rows, status and axis settings.',
+      'Use edit_figure with op seriesGraph. Provide values with xMode number or category, title, x and y labels, horizontal, legend and series. Set categories to pin a specific order and keep empty positions. Unlisted category labels are appended. Each series draws from its own worksheet. Choose columns by name to follow that name across reordering, or by zero-based position to follow a slot when renamed. Without x, use the row number. Rows start at 1. Use inspect_chart to read the inputs, skipped rows, status and axis settings.',
     data: 'On each series set sheet, shape, y and optional x, name, label, sort, scale and offset. Provide size for bubbles, toX and toY for segments or vectors, and either low and high columns (absolute limits) or spread (symmetric error magnitude) for intervals. Use xLow and xHigh as well for XY intervals. Numeric inputs accept plain decimal and scientific notation. Y transformations apply before summaries.',
     rows: 'Use start and end for an inclusive block of data rows. Add where as an array of up to 8 filters with column, test and value. All must match. Use missing skip to omit incomplete points, gap for separate line segments, or error to reject them. Set summary to group replicate rows at identical X values. Sample SD and SEM require two or more observations per X. IQR uses interpolated 25th and 75th percentiles.',
     editing:
