@@ -1,0 +1,123 @@
+#lab.vector-flood:not(.hide-left) {
+  --left: 246px;
+}
+#lab.vector-flood:not(.hide-right) {
+  --right: 258px;
+}
+#lab #vfBrush {
+  padding: 16px;
+}
+#lab #vfBrush h3 {
+  margin: 0 0 15px;
+}
+#lab .vf-rule {
+  height: 1px;
+  background: var(--rule);
+  margin: 18px 0;
+}
+#lab .vf-wide {
+  width: 100%;
+  margin-bottom: 7px;
+  border: 1px solid var(--rule);
+}
+#lab #vfBrush .vf-colors {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin: 12px 0 19px;
+}
+#lab #vfBrush .vf-colors button {
+  background: var(--paint);
+  padding: 0;
+  height: 32px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px #16234212;
+}
+#lab #vfBrush .vf-colors button:hover,
+#lab #vfBrush .vf-colors button.current {
+  outline: 2px solid #6b4bd8;
+  outline-offset: 2px;
+}
+#lab #vfOptions .lab-check,
+#lab #vfBrush .lab-check {
+  margin-bottom: 11px;
+}
+#lab #vfLinks {
+  margin: 0 0 12px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+#lab .vf-head {
+  min-height: 48px;
+  flex: none;
+  padding: 7px 12px;
+  overflow-x: auto;
+  background: white;
+  border-bottom: 1px solid var(--rule);
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+#vfCount {
+  color: var(--subtle);
+  margin-left: 7px;
+}
+#vfSurface {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background-color: #f8f9fd;
+  background-image: radial-gradient(#dce0ec 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+#vfSurface svg {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  user-select: none;
+  touch-action: none;
+}
+#vfArt {
+  pointer-events: none;
+}
+#vfSurface [data-vf] {
+  fill: transparent;
+  pointer-events: visibleFill;
+  cursor: crosshair;
+}
+#vfSurface [data-vf].vf-over {
+  stroke: #5c42be;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 6 4;
+}
+#vfSurface[data-mode='erase'] [data-vf] {
+  cursor: cell;
+}
+#vfSurface[data-mode='pick'] [data-vf] {
+  cursor: copy;
+}
+#vfSurface .vf-index {
+  pointer-events: none;
+}
+#vfSurface .vf-index circle {
+  fill: #fff;
+  stroke: #ada2e0;
+  stroke-width: 1;
+}
+#vfSurface .vf-index text {
+  fill: #4b339a;
+  font-size: 11px;
+  font-weight: 650;
+}
+#vfHint {
+  font-size: 12px;
+  line-height: 1.55;
+  border-top: 1px solid var(--rule);
+  background: white;
+  padding: 11px 16px;
+  margin: 0;
+  color: var(--subtle);
+}

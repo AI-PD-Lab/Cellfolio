@@ -297,6 +297,7 @@ function paint() {
       (sel.length===1&&isLine(o)&&!o.brush?btn('route','route','Line','Edit line, endpoints and label','toolCaption'):'')+
       (o.sequence || (sel.length>1&&current().every(Sequences.blendable))
         ? btn('sequences','repeat',o.sequence?'Edit series':'Blend','Edit live blends and repetitions','toolCaption') : '')+
+      (sel.length > 1 && current().every(PathStudio.shape) ? btn('vectorFill','paint-bucket','Fill','Paint regions between curves','toolCaption') : '')+
       (current().every(PathStudio.shape) ? btn('pathStudio','spline','Curves','Curve studio · contours, compounds and shape builder','toolCaption') : '')+
       btn('appearance', 'blend', '', 'Appearance · fills, strokes, masks & effects') +
       (sel.length > 1

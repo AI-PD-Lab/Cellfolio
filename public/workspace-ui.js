@@ -619,6 +619,7 @@ const WorkspaceUI = (() => {
             'Scale and rotate together or individually',
           ],
           ['constraints', 'pin', 'Layout constraints', 'Pin artwork when resizing'],
+          ['vectorFill', 'paint-bucket', 'Vector fill', 'Color areas enclosed by lines and curves'],
           ['sequences', 'repeat', 'Blend & repeat', 'Live transitions and linked copies along a path'],
           ['repeatCopies', 'copy-plus', 'Repeat selection', 'Step and repeat copies'],
           ['selectionExport', 'download', 'Export selection', 'Share selected layers only'],

@@ -339,6 +339,12 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ['id', 'object'],
     ),
     make(
+      'inspect_regions',
+      'Find regions enclosed by open or closed shapes, including Bézier crossings. Report gap closures, boundary layers, holes, area, click points and neighboring regions. Use edit_figure op flood to paint.',
+      { id, board, ids: array(layerId, 200), offset: index, limit: index, paths: bool, gap: number, minArea: number, centerline: bool },
+      ['id','ids'],
+    ),
+    make(
       'inspect_curve',
       'Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines.',
       { id, board, ids: array(layerId, 80), offset: index, limit: index, regions: bool, paths: bool },
@@ -2243,6 +2249,13 @@ export function studioService({ engine, science, save, read, list, manage, summa
     if (name === 'inspect_text') {
       const d = B.choose((await read(a.id)).doc, a.board)
       return editor.TypeLayout.inspect(d, resolve(d, a.object), a)
+    }
+    if (name === 'inspect_regions') {
+      const doc = B.choose((await read(a.id)).doc, a.board)
+      const ids = new Set(a.ids)
+      const items = doc.things.filter((o) => ids.has(o.id))
+      check(items.length && items.length === ids.size, 'Choose existing boundary layers.')
+      return editor.VectorFlood.inspect(items, a)
     }
     if (name === 'inspect_curve') {
       const d = B.choose((await read(a.id)).doc, a.board)

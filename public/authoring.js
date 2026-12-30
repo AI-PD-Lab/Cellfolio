@@ -89,6 +89,10 @@ function createAuthoring(engine, library) {
       InkStudio.options,
       'Draw a pressure-sensitive vector stroke, style selected curves or revise an editable stroke. Get presets and point syntax in editor_guide with command ink.',
     ],
+    flood: [
+      VectorFlood.names,
+      'Paint regions enclosed by open and closed curves. Inspect boundary intersections with inspect_regions. Create independent fills without altering the source layers.',
+    ],
     sequence: [
       'action run ' + Sequences.options.join(' '),
       'Create or edit a live multi-stage vector blend or linked repeats in a line, grid, ring, spiral, field or along a curve. Inspect current steps with inspect_sequences.',
@@ -333,6 +337,7 @@ function createAuthoring(engine, library) {
       width: 2.5,
     },
     ink: InkStudio.guide().example,
+    flood: { regions: [0], color: '#67C0B4', gap: 2, under: true },
     sequence: { mode: 'ring', count: 10, angle: -90, radius: 150, follow: true },
     curve: { action: 'contour', amount: 8, join: 'round', live: true },
     master: {
@@ -469,6 +474,7 @@ function createAuthoring(engine, library) {
         ...(command === 'master' ? MasterPages.guide() : {}),
         ...(['dataField', 'mergeRecords'].includes(command) ? DataFields.guide() : {}),
         ...(command === 'clip' ? LayerClips.guide() : {}),
+        ...(command === 'flood' ? { flood: VectorFlood.guide() } : {}),
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
         ...(command === 'table' ? FigureTables.guide() : {}),
@@ -1445,6 +1451,7 @@ function createAuthoring(engine, library) {
         if (warning && (a.values?.bar || action === 'link')) throw Error(warning)
         return [o]
       }
+      if (op === 'flood') return VectorFlood.apply(d, items, a, key)
       if (op === 'sequence') {
         if ((!a.action || a.action === 'create') && Array.isArray(ids) && !a.stops)
           a = { ...a, stops: ids.flatMap((id) => resolve([id]).map((o) => o.id)) }
@@ -1874,6 +1881,7 @@ function createAuthoring(engine, library) {
     LayerTree,
     LayerClips,
     Sequences,
+    VectorFlood,
     DataFields,
     MasterPages,
     FigureTables,

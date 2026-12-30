@@ -181,6 +181,7 @@ const ToolIndex = (() => {
         'curve',
         'paths',
       ],
+      ['vectorFill', 'Vector fill', 'bucket flood gaps region color closed open paint drag', 'flood', 'paths'],
       ['shapeBuilder', 'Shape builder', 'boolean union subtract zones compound', 'curve', 'manyPaths'],
       ['knife', 'Knife', 'slice cut through vector', 'curve', 'paths'],
       [
