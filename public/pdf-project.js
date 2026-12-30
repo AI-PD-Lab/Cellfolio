@@ -101,5 +101,20 @@ const PdfDocuments = (() => {
     const doc = engine.validate({ ...current, things: [...current.things, ...things] })
     return { doc, selection: things.map((t) => t.id) }
   }
-  return { convert, place }
+  function restore(engine, answer) {
+    const text = answer?.embeddedProject?.json
+    if (typeof text !== 'string' || text.length > 24 * 1024 ** 2)
+      throw Error('Choose a PDF with an attached Cellfolio project.')
+    let data
+    try {
+      data = JSON.parse(text, (key, value) => {
+        if (key === '__proto__' || key === 'prototype' || key === 'constructor') throw Error()
+        return value
+      })
+    } catch {
+      throw Error('The attached project could not be read. You can still import the PDF pages.')
+    }
+    return engine.validate(data)
+  }
+  return { convert, place, restore }
 })()

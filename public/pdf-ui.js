@@ -49,7 +49,9 @@ async function importPdfFile(file, place = false) {
       '<div class="pd-stage" id="pdf-stage"><div id="pdf-art" hidden><img alt="Page preview" draggable="false" id="pdf-image"><div id="pdf-bounds" hidden></div></div><div id="pdf-wait">Reading PDF…</div></div>' +
       '<div class="pd-line pd-count"><span id="pdf-count"></span><span id="pdf-dimensions"></span></div>' +
       '<div id="pdf-notes" aria-live="polite"></div></section>' +
-      '<div class="pd-settings"><strong>Import as</strong><div id="pdf-kinds">' +
+      '<div class="pd-settings"><div id="pdf-attachment" hidden><span>Includes an editable project</span>' +
+      tool('inspect', 'Review attachment', 'paperclip') +
+      '</div><strong>Import as</strong><div id="pdf-kinds">' +
       row('image', 'One image', 'Keep the page appearance', 'image') +
       row('editable', 'Editable artwork', 'Separate paths and text', 'shapes') +
       row('labels', 'Editable text', 'Keep drawings as images', 'type') +
@@ -349,6 +351,7 @@ async function importPdfFile(file, place = false) {
       if (!isLive() || stamp !== block) return
       count = data.count
       start = first
+      field('attachment').hidden = !data.embeddedProject
       previews = new Map(data.pages.map((page) => [page.number, page]))
       field('total').textContent = count + (count === 1 ? ' page' : ' pages')
       field('window').textContent = start + '–' + data.pages.at(-1).number
@@ -528,6 +531,9 @@ async function importPdfFile(file, place = false) {
         paintBox()
         schedule()
       }
+  // A PDF and its attached source can be different. Show the actual validated
+  // project, including its scope, before opening it as a new draft.
+  action('inspect', () => inspectAttachedPdf(request, isLive, base, session.signal))
   root.onsubmit = async (e) => {
     e.preventDefault()
     if (!parse() || submit.disabled || writing || drag) return
@@ -582,3 +588,85 @@ async function importPdfFile(file, place = false) {
   }
 }
 acts.openPdf = () => pickVector('.pdf', importPdfFile)
+
+async function inspectAttachedPdf(request, parentLive, base, parentSignal) {
+  const panel = document.createElement('dialog')
+  panel.id = 'attached-figure'
+  panel.setAttribute('aria-labelledby', 'attached-title')
+  panel.innerHTML =
+    '<div class="pd-review"><section><div class="pd-line"><span>Attached project</span><select id="attached-page" aria-label="Preview artboard" hidden></select></div><div id="attached-preview">Reading project…</div></section>' +
+    '<div class="pd-detail"><div class="pd-paper">' +
+    ico('paperclip') +
+    '</div><h2 id="attached-title">Editable project</h2><p id="attached-stats" role="status"></p><p>The attachment can differ from the visible PDF. Opening a copy brings in every artboard, including hidden layers, image sources, worksheets and comments.</p>' +
+    '<p class="pd-alert">Only open a project if you trust the sender.</p></div></div><footer><button type="button" class="border" id="attached-back">Back to pages</button>' +
+    '<button type="button" class="primary" id="attached-open" disabled>Open a copy</button></footer>'
+  document.body.appendChild(panel)
+  const ctl = new AbortController()
+  const $a = (k) => panel.querySelector('#attached-' + k)
+  const page = $a('page'),
+    open = $a('open'),
+    stats = $a('stats'),
+    art = $a('preview')
+  let pending = 0
+  panel.onkeydown = (e) => e.stopPropagation()
+  panel.onclose = () => {
+    ctl.abort()
+    panel.remove()
+  }
+  $a('back').onclick = () => panel.close()
+  parentSignal.addEventListener('abort', () => panel.close(), { signal: ctl.signal, once: true })
+  const alive = () => parentLive() && panel.open
+  const error = (e) => {
+    if (!alive()) return
+    open.disabled = true
+    art.textContent = 'Preview unavailable'
+    stats.textContent = e.message || 'This attachment is unreadable. You can still import the PDF pages.'
+  }
+  icons()
+  panel.showModal()
+  try {
+    const response = await request({ restoreProject: true }, ctl.signal)
+    if (!alive()) return
+    const project = PdfDocuments.restore(engine, response)
+    const boards = Artboards.records(project),
+      things = Artboards.items(project)
+    const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's')
+    $a('title').textContent = project.name
+    stats.textContent = [
+      count(boards.length, 'artboard'),
+      count(things.length, 'layer'),
+      count(things.filter((o) => o.hidden).length, 'hidden layer'),
+      count(project.sheets?.length || 0, 'worksheet'),
+    ].join(' · ')
+    page.innerHTML = boards
+      .map((b, i) => '<option value="' + esc(b.id) + '">' + (i + 1) + ' · ' + esc(b.name) + '</option>')
+      .join('')
+    page.value = Artboards.active(project)
+    page.hidden = boards.length < 2
+    open.onclick = async () => {
+      if (!alive()) return
+      if (doc !== base) return error(Error('Your figure changed. Reopen this PDF.'))
+      panel.close()
+      dialog.close()
+      await replaceDoc(project)
+    }
+    const preview = async () => {
+      const i = ++pending
+      open.disabled = true
+      art.textContent = 'Loading artwork…'
+      try {
+        const selected = Artboards.choose(project, page.value)
+        await loadDoc(selected)
+        if (!alive() || i !== pending) return
+        art.innerHTML = miniSvg(selected)
+        open.disabled = false
+      } catch (e) {
+        if (i === pending) error(e)
+      }
+    }
+    page.onchange = preview
+    await preview()
+  } catch (e) {
+    error(e)
+  }
+}

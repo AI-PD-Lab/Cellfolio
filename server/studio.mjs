@@ -568,6 +568,7 @@ export function studioService({ engine, science, artwork, save, read, list, mana
               ratio: number,
               flatten: bool,
               editableCharts: bool,
+              embedProject: simple('boolean','PDF only. Explicit opt-in for all artboards. Attaches the complete project including sheets, review comments, hidden layers and image sources, even with flatten. Omit for publication.'),
             }
           : {}),
         format: oneOf(...available),
@@ -647,6 +648,10 @@ export function studioService({ engine, science, artwork, save, read, list, mana
           ]),
           pages: array({ type: 'integer', minimum: 1 }, 64),
           mode: oneOf('image', 'editable', 'labels', 'vectors'),
+          restoreProject: simple(
+            'boolean',
+            'Explicitly restore the entire attached Cellfolio project as a new document, only if inspect_pdf shows embeddedProject. Never used by default. Omit page and placement settings.',
+          ),
           dpi: {
             type: 'integer',
             minimum: 72,
@@ -1971,6 +1976,7 @@ export function studioService({ engine, science, artwork, save, read, list, mana
         'Selection export supports SVG, PNG, PSD, OpenRaster and credits.',
       )
     check(!a.editableCharts || type === 'pptx' && !a.flatten,'Use editableCharts with non-flattened PowerPoint output.')
+    check(!a.embedProject||type==='pdf','Use embedProject for PDF only.')
     const collection = ['pdf', 'pptx', 'zip'].includes(type)
     if (collection) {
       check(!a.selection && !a.object && !a.sheet, 'For page collections use boards and slices.')
@@ -2521,6 +2527,22 @@ export function studioService({ engine, science, artwork, save, read, list, mana
         'Placement coordinates apply to group only.',
       )
       check(target !== 'group' || !pages || pages.length === 1, 'Choose a single page for placement.')
+      if (a.restoreProject != null)
+        check(typeof a.restoreProject === 'boolean', 'Specify restoreProject as a boolean.')
+      if (a.restoreProject) {
+        check(
+          target === 'new' && [pages, mode, dpi, crop, trim, transparent, joinText].every((x) => x == null),
+          'Open an attached project separately from PDF page import.',
+        )
+        const response = await science.run('pdf_document', { file, restoreProject: true })
+        const restored = editor.PdfDocuments.restore(engine, response)
+        if (a.name) restored.name = a.name
+        return finish(restored, a, {
+          format: 'pdf',
+          restoredProject: true,
+          notes: ['Restored the editable attachment. It can differ from the visible PDF.'],
+        })
+      }
       const current = id ? await root({ id, board }) : null
       const result = await science.run('pdf_document', {
         file,

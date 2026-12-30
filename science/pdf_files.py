@@ -12,6 +12,7 @@ import pypdfium2 as pdf
 import pypdfium2.raw as F
 from core import require
 from pdf_paints import PaintBook
+from pdf_source import embedded_project
 from pdf_vectors import Label, Parser, Preserve, active, combine, display, finite
 from PIL import Image, ImageChops
 
@@ -410,6 +411,19 @@ def read_pdf(params):
             require(1 <= count <= 2000, "Choose a PDF with 1–2,000 pages.")
             inspect = params.get("inspect", False)
             require(type(inspect) is bool, "Specify inspect as a boolean.")
+            restore = params.get("restoreProject", False)
+            require(type(restore) is bool, "Specify restoreProject as a boolean.")
+            if restore:
+                require(
+                    set(params) <= {"file", "restoreProject"},
+                    "Open an attached project separately from PDF pages.",
+                )
+                attachment = embedded_project(raw, True)
+                require(
+                    attachment,
+                    "This file has no supported Cellfolio project attachment. Import its pages instead.",
+                )
+                return {"embeddedProject": attachment}
             selection = numbers(
                 params.get("pages"), count, list(range(1, min(24, count) + 1)) if inspect else [1]
             )
@@ -435,7 +449,12 @@ def read_pdf(params):
                     result.append(info if inspect else importer.convert(doc, page, n, info))
                 finally:
                     page.close()
-            return {"count": count, "pages": result, "notes": importer.notes}
+            output = {"count": count, "pages": result, "notes": importer.notes}
+            if inspect:
+                info = embedded_project(raw)
+                if info:
+                    output["embeddedProject"] = info
+            return output
         finally:
             if "importer" in locals():
                 importer.book.close()

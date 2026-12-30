@@ -139,3 +139,81 @@ test(
     await assert.rejects(api.execute('import_pdf', { file, pages: [3] }), /page/)
   },
 )
+
+test('Publication PDFs are source-free. Project attachments are limited to explicit, whole-figure exports', async () => {
+  assert.doesNotMatch(testFile.buffer.toString('latin1'), /\/EmbeddedFile|\/AFRelationship/)
+  const press = E.press()
+  for (const settings of [
+    { format: 'zip' },
+    { format: 'pptx' },
+    { format: 'pdf', boards: [pages.board] },
+    { format: 'pdf', slices: 'also' },
+    { format: 'pdf', embedProject: 'true' },
+  ]) {
+    await assert.rejects(press.publish(pages, { embedProject: true, ...settings }), /PDF|all artboards/)
+  }
+  assert.throws(
+    () => PdfDocuments.restore(E, { embeddedProject: { json: '{"__proto__":{}}' } }),
+    /could not be read/,
+  )
+  assert.throws(() =>
+    PdfDocuments.restore(E, {
+      embeddedProject: {
+        json: JSON.stringify({
+          name: 'Unsafe',
+          w: 480,
+          h: 380,
+          things: [{ kind: 'image', src: 'https://example.invalid/i.jpg', x: 10, y: 12, w: 120, h: 80 }],
+        }),
+      },
+    }),
+  )
+})
+test(
+  'MCP must opt in separately for export and restore. Ordinary page import returns no original data',
+  enabled,
+  async (t) => {
+    const { api, store } = provided(t)
+    const draft = structuredClone(pages)
+    draft.name = 'Δ, α and β'
+    draft.things[0].hidden = true
+    draft.things[0].layerName = 'Original hidden title'
+    const { id } = await api.execute('import_figure', { project: draft })
+    const result = await api.execute('export_figure', {
+      id,
+      format: 'pdf',
+      embedProject: true,
+      flatten: true,
+      ratio: 1,
+    })
+    assert.ok(result.embeddedProject.bytes > 64)
+    const source = { name: 'Trial.pdf', bytes: result.resource.blob }
+    const info = await api.execute('inspect_pdf', source)
+    assert.deepEqual(info.embeddedProject, result.embeddedProject)
+    assert.ok(!JSON.stringify(info).includes('Original hidden title'))
+    const rendered = await api.execute('import_pdf', { file: source, pages: [1] })
+    const ordinary = (await store.read(rendered.id)).doc
+    assert.equal(ordinary.things[0].kind, 'image')
+    assert.equal(ordinary.things.length, 1)
+    assert.ok(!JSON.stringify(ordinary).includes('Original hidden title'))
+    await assert.rejects(api.execute('import_pdf', { file, restoreProject: true }), /no supported/)
+    await assert.rejects(
+      api.execute('import_pdf', { file: source, restoreProject: true, pages: [1] }),
+      /separately/,
+    )
+    await assert.rejects(
+      api.execute('import_pdf', { file: source, restoreProject: true, id }),
+      /separately/,
+    )
+    const dry = await api.execute('import_pdf', {
+      file: source,
+      restoreProject: true,
+      dryRun: true,
+      preview: true,
+    })
+    assert.ok(dry.restoredProject && dry.preview && !dry.id)
+    const restored = await api.execute('import_pdf', { file: source, restoreProject: true })
+    assert.notEqual(restored.id, id)
+    assert.deepEqual((await store.read(restored.id)).doc, (await store.read(id)).doc)
+  },
+)

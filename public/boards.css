@@ -510,6 +510,13 @@
   line-height: 1.6;
   margin: 0;
 }
+#publish #pbPrivate {
+  color: #80490b;
+  border: 1px solid #f1d8ae;
+  background: #fff8eb;
+  border-radius: 9px;
+  padding: 9px 11px;
+}
 .pbLeft {
   display: flex;
   flex-direction: column;

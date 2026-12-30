@@ -236,7 +236,28 @@ function createPress(lib, renderer, readFont) {
     return link
   }
   const size = (p) => (p.printWidth ? (p.printWidth * 72) / (p.w * 25.4) : 0.75)
+  // The attachment is intentionally opt-in. Never add documents to a
+  // selected region or to a subset of the artboards.
+  function embeddedSource(project, pages, a) {
+    if (a.embedProject == null || a.embedProject === false) return null
+    const boards = B.records(project)
+    check(a.embedProject === true && a.format === 'pdf', 'Only PDF can include the editable project.')
+    check(
+      !a.slice &&
+        (!a.slices || a.slices === 'none') &&
+        pages.length === boards.length &&
+        (!a.boards || boards.every((p) => a.boards.includes(p.id))),
+      'Select all artboards to include the full editable project.',
+    )
+    const attachment = new TextEncoder().encode(JSON.stringify(project))
+    check(
+      attachment.byteLength <= 24 * 1024 * 1024,
+      'The editable project exceeds 24 MiB. Save the project separately.',
+    )
+    return attachment
+  }
   async function pdf(project, pages, a, report) {
+    const source = embeddedSource(project, pages, a)
     const fontFiles = await Promise.all(['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'].map(readFont))
     const pdf = new PDFDocument({
       autoFirstPage: false,
@@ -317,6 +338,19 @@ function createPress(lib, renderer, readFont) {
       }
       await flush()
     }
+    if (source) {
+      pdf.file(source, {
+        name: 'Cellfolio.cellfolio',
+        type: 'application/json',
+        relationship: 'Source',
+        description:
+          'Cellfolio editable project, including hidden layers, worksheets, image sources and review comments.',
+      })
+      report.embeddedProject = { bytes: source.byteLength, name: 'Cellfolio.cellfolio' }
+      report.notes.push(
+        'The PDF contains a complete copy of the project, including data, hidden layers and comments.',
+      )
+    }
     pdf.end()
     return done
   }
@@ -355,6 +389,10 @@ function createPress(lib, renderer, readFont) {
   async function publish(project, a) {
     const { format } = a
     check(
+      a.embedProject == null || a.embedProject === false || (format === 'pdf' && a.embedProject === true),
+      'Use embedProject only with PDF exports.',
+    )
+    check(
       !a.editableCharts || (format === 'pptx' && !a.flatten),
       'Use editable charts with non-flattened PowerPoint slides.',
     )
@@ -372,6 +410,11 @@ function createPress(lib, renderer, readFont) {
       data.length <= 128 * 1024 * 1024,
       'Export fewer artboards at a time to keep the file under 128 MiB.',
     )
+    if (a.embedProject)
+      check(
+        data.length <= 64 * 1024 * 1024,
+        'Use a smaller PDF to include an editable project. The import limit is 64 MiB.',
+      )
     return { data, mimeType: types[format], report }
   }
   function slides(project, pages, a, report) {

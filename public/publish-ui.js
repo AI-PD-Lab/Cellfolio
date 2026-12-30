@@ -185,6 +185,8 @@ function exportBox(figure = doc, format = 'png') {
     tick('bg', 'Transparent background') +
     tick('pbFlat', 'Preserve exact appearance') +
     tick('pbCharts', 'Editable charts and plotted data') +
+    tick('pbEmbed', 'Attach complete editable project') +
+    '<p class="sub" id="pbPrivate" hidden>Anyone with this PDF can open the original data, image sources, hidden layers and comments, even in a flattened export. Leave this off for publication.</p>' +
     '<p class="sub" id="pbExplanation"></p></section></div>' +
     '<div class="bdFoot">' +
     (selection ? '' : '<button class="border" data-pub="proof">Check figure</button>') +
@@ -223,6 +225,9 @@ function exportBox(figure = doc, format = 'png') {
       ...(['psd', 'ora'].includes(format) ? { layerMode: q('#pbLayers').value } : {}),
       ratio: +q('#ratio').value,
       flatten: q('#pbFlat').checked,
+      ...(format === 'pdf' && !selection && !q('#pbEmbed').parentElement.hidden && q('#pbEmbed').checked
+        ? { embedProject: true }
+        : {}),
       ...(format === 'pptx' && q('#pbCharts').checked && !q('#pbFlat').checked
         ? { editableCharts: true }
         : {}),
@@ -273,6 +278,15 @@ function exportBox(figure = doc, format = 'png') {
     show('#pbAssets', fmt === 'zip')
     show('#pbFlat', flat)
     show('#pbCharts', fmt === 'pptx' && !q('#pbFlat').checked)
+    const canEmbed =
+      fmt === 'pdf' &&
+      !selection &&
+      (scope.value === 'all' ||
+        (pages.length === 1 && scope.value === 'one') ||
+        (scope.value === 'custom' && chosen.size === pages.length))
+    if (!canEmbed) q('#pbEmbed').checked = false
+    show('#pbEmbed', canEmbed)
+    q('#pbPrivate').hidden = !q('#pbEmbed').checked
     show(
       '#ratio',
       bitmap || (fmt === 'zip' && q('#pbAssets').value !== 'svg') || (flat && q('#pbFlat').checked),
@@ -299,7 +313,9 @@ function exportBox(figure = doc, format = 'png') {
           : notes[fmt]
     q('[data-pub=publish]').textContent = ['affinity', 'print', 'profiles'].includes(fmt)
       ? 'Continue'
-      : 'Download'
+      : a.embedProject
+        ? 'Download with project'
+        : 'Download'
     q('[data-pub=publish]').disabled = !targets.length
     q('#pbPreview').classList.toggle('pbClear', !q('#bg').parentElement.hidden && a.transparent)
     if (!targets.length) {
