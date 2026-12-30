@@ -13,6 +13,10 @@ try {
     'public',
     'scripts/common.mjs',
     'scripts/affinity/index.mjs',
+    'scripts/affinity/encode.mjs',
+    'scripts/affinity/drawing.mjs',
+    'scripts/affinity/vector.mjs',
+    'scripts/affinity/write.mjs',
     'scripts/affinity/worker.mjs',
     'scripts/affinity/reader.wasm',
     'scripts/affinity/NOTICES.txt',
@@ -28,7 +32,6 @@ try {
     'desktop/structures.cjs',
     'desktop/exchange.cjs',
     'desktop/live.cjs',
-    'desktop/affinity.cjs',
     'desktop/connected.cjs',
     'desktop/figure-context.cjs',
     'desktop/smoke.cjs',
@@ -87,6 +90,9 @@ try {
         result[0],
         platform === 'darwin' ? 'Cellfolio.app/Contents/Resources' : 'resources',
       )
+      await fs.cp(path.join(root, 'node_modules/@xmldom/xmldom'), path.join(res, 'graphics/node_modules/@xmldom/xmldom'), {
+        recursive:true,
+      })
       const base = path.join(root, 'node_modules', '@resvg')
       const extensions = await fs.readdir(base).catch(() => [])
       const packages = extensions.filter(

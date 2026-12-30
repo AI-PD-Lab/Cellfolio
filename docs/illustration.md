@@ -172,7 +172,15 @@ Open an Affinity document from the project gallery, or choose **Layout → Affin
 
 Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Linked resources, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. For dense documents, import fewer pages or use a saved preview.
 
-Save a Cellfolio project to retain page structure and editing controls. Use layered SVG for named vectors or PSD and OpenRaster for pixel layers. Review clipping, labels, fonts and effects in the receiving editor.
+### Save a native drawing
+
+Choose **Export → Affinity document · .af**, or open **Affinity projects → Save an Affinity document**. Select the artboards you want to send. The preview shows the source page. The layer report and file size describe the actual file that **Save .af** will download.
+
+- **Editable layers** keeps named groups, editable labels, curves, rectangles, ellipses, gradients and pixel layers. Ordinary frame text can be edited line by line. Use **Outline advanced text** to retain its exact glyph shapes. Curved type and complex decorations can also become outlines.
+- **Image scale** controls the resolution of images and effects that need rendering. The report lists any extra pixel layers. **One image per page** flattens everything to preserve the rendered layout.
+- **Include hidden layers** is off by default. Keep it off when sharing a figure. Clipping masks can be removed in another editor, revealing the artwork outside the mask. Choose flattened pages for a view-only rendering. Use **Credits** to save an attribution file. The document also includes artwork credits in its description.
+
+The writer targets Affinity 3 drawings. It exports plots, icons and brushes as artwork. Keep your Cellfolio project for the underlying data, image history, brush parameters, links and reusable components. For older editors, choose layered SVG, PSD or OpenRaster. Verify fonts, clipping and effects before publishing. The paired-cell example was opened, edited and saved with Affinity 3.2.2, then reopened in Cellfolio. Complex documents and other versions may differ.
 
 ## Artwork and projects
 

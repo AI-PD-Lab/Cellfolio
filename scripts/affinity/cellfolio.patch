@@ -75,9 +75,38 @@
 +    pub fill_opacity: f64,
 +    pub transparency: Option<Paint>,
      pub class: Tag,
+@@ -457,2 +467,3 @@
+ pub struct Spread {
++    pub name: String,
+     /// Spread bounds in document pixels (the canvas, or the union of the artboards).
+@@ -469,2 +480,3 @@
+ pub struct Document {
++    pub cellfolio_credits: Option<String>,
+     /// Pixels per inch: all geometry is in document pixels at this resolution.
 --- a/crates/affinity/src/model/read.rs
 +++ b/crates/affinity/src/model/read.rs
-@@ -338,3 +338,62 @@
+@@ -204,2 +204,3 @@
+                 None => masters.push(Spread {
++                    name: String::new(),
+                     bounds: Rect { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
+@@ -218,3 +219,9 @@
+         let warnings = std::mem::take(&mut self.warnings).into_iter().map(|(w, n)| if n > 1 { format!("{w} ({n}×)") } else { w }).collect();
+-        Ok(Document { dpi: self.dpi, spreads, masters, saved_by, warnings, cmyk_profile })
++        // Surface only the bounded, explicitly labelled attribution string.
++        // Do not open or evaluate XML, URIs or other document metadata.
++        let cellfolio_credits = s.obj(doc,b"DCMD").and_then(|v| s.str(v,b"XMPD"))
++            .and_then(|x| x.split_once(">Cellfolio artwork credits\n"))
++            .and_then(|(_,part)| part.split_once("</rdf:li>"))
++            .map(|(value,_)| value.chars().take(32000).collect::<String>().replace("&lt;","<").replace("&gt;",">").replace("&amp;","&"));
++        Ok(Document { dpi: self.dpi, spreads, masters, saved_by, warnings, cmyk_profile, cellfolio_credits })
+     }
+@@ -244,3 +251,4 @@
+         }
+-        Ok(Some(Spread { bounds, pages, transparent, nodes }))
++        let name = s.str(spread, b"Desc").unwrap_or_default().chars().take(100).collect();
++        Ok(Some(Spread { name, bounds, pages, transparent, nodes }))
+     }
+@@ -338,3 +346,62 @@
          self.active.remove(&id);
 -        let mut node = Node { class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
 +        let fill_opacity = s.f64(id, b"FOpc").unwrap_or(1.0).clamp(0.0, 1.0);
@@ -141,22 +170,22 @@
 +        }
 +        let mut node = Node { drawing,pattern_fills,columns,gutter,first_path,paint_order, fill_opacity, transparency, class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
          // Gradient overlays are laid out over the node's bounds, also while it is hidden.
-@@ -372,3 +431,3 @@
+@@ -372,3 +439,3 @@
              },
 -            b"TxtA" | b"TxtF" | b"TxtC" => match crate::text::read(self, id, world) {
 +            b"TxtA" | b"TxtF" | b"TxtC" | b"CPTx" | b"TxtS" => match crate::text::read(self, id, world) {
                  Some(t) => Kind::Text(t),
-@@ -455,2 +514,3 @@
+@@ -455,2 +522,3 @@
                  (Some(b"InnS"), Some(color)) => out.push(Effect::InnerShadow { color, opacity, radius: len(b"Radi"), distance: len(b"Offs"), angle }),
 +                (Some(b"InnG"), Some(color)) => out.push(Effect::InnerGlow { color, opacity, radius: len(b"Radi") }),
                  (Some(b"OutG"), Some(color)) => out.push(Effect::OuterGlow { color, opacity, radius: len(b"Radi") }),
-@@ -461,3 +521,4 @@
+@@ -461,3 +529,4 @@
                  (Some(b"Strk"), _) => self.warn("gradient outline effects (left out)"),
 -                (Some(b"BevE" | b"EmbE"), _) => {
 +                (Some(b"BevE" | b"EmbE" | b"PhgB"), _) => {
 +                    if s.is(e,b"PhgB") { self.warn("3D lighting (approximated by bevel)"); }
                      // No radius, no bevel (as Affinity draws it).
-@@ -498,3 +559,3 @@
+@@ -498,3 +567,3 @@
                  (Some(b"ColO"), None) => self.warn("colour overlay effects that could not be read (left out)"),
 -                (Some(b"Gaus"), _) => self.warn("blur effects (left out)"),
 +                (Some(b"Gaus"), _) => out.push(Effect::Blur { opacity, radius: len(b"Radi") }),

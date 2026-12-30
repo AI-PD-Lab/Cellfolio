@@ -257,7 +257,7 @@ function paint() {
   $('[data-a=undo]').disabled = !past.length
   $('[data-a=redo]').disabled = !future.length
   if(typeof boardNavigation==='function')boardNavigation()
-  $('#size').innerHTML = ico('scan') + doc.w + ' × ' + doc.h + ' px'
+  $('#size').innerHTML = ico('scan') + Number(doc.w.toFixed(2)) + ' × ' + Number(doc.h.toFixed(2)) + ' px'
   const o = one()
   $('#options').innerHTML = !o
     ? ''

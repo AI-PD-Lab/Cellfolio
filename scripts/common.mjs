@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { writeAffinity } from './affinity/write.mjs'
 import { readAffinity } from './affinity/index.mjs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
@@ -202,6 +203,13 @@ engine.graphics = () => {
   return graphics
 }
 engine.graphics.png = !!png
+if (png) {
+  const names = new Map(library.map(it => [it.id, it.name]))
+  engine.writeAffinity = (doc, settings, signal) => {
+    const { DOMParser } = rendererRequire('@xmldom/xmldom')
+    return writeAffinity({engine, DOMParser, names}, doc, settings, signal)
+  }
+}
 let press
 engine.press = () => {
   if (!press) {

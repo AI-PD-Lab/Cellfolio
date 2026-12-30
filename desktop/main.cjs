@@ -71,11 +71,6 @@ async function setup() {
   ])
   science = (await import('../scripts/science.mjs')).scienceService()
   const native = desktopTools()
-  const bridge = require('./affinity.cjs')
-  const exchange = bridge.affinity(
-    path.join(app.getPath(smoke ? 'userData' : 'home'), 'Cellfolio Exchange'),
-    { reveal: (folder) => shell.openPath(folder), open: bridge.openMac },
-  )
   const store = diskStore(data)
   await fs.mkdir(data, { recursive: true })
   protocol.handle('cellfolio', async (request) => {
@@ -84,7 +79,6 @@ async function setup() {
       if (url.host !== 'studio' || url.username || url.password)
         return new Response('Forbidden', { status: 403 })
       const name = url.pathname === '/' ? '/index.html' : url.pathname
-      if (name === '/api/affinity') return exchange(request)
       if (name === '/api/exchange') return native.handle(request)
       if (name === '/api/live') return require('./live.cjs').live(request)
       if (name === '/api/structure') {

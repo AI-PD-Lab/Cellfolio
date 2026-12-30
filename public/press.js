@@ -426,5 +426,5 @@ function createPress(lib, renderer, readFont) {
       report,
     )
   }
-  return { publish, areas, base64, bytes, vectors, archive }
+  return { publish, areas, base64, bytes, vectors, archive, layer }
 }

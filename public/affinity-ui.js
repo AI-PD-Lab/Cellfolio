@@ -25,6 +25,12 @@ function affinityDialog(figure, nativeFile) {
         'Choose pages and editable layers from .af, .afdesign, .afphoto or .afpub files.',
       ) +
       item(
+        'write',
+        'file-output',
+        'Save an Affinity document',
+        'Write an .af file with editable layers, shapes, text and pages.',
+      ) +
+      item(
         'svg',
         'layers-3',
         'Save layered SVG',
@@ -37,6 +43,7 @@ function affinityDialog(figure, nativeFile) {
     if (file) importAffinityFile(file)
   }
   $('#af-read').onclick = () => pickVector('.af,.afdesign,.afphoto,.afpub', read)
+  $('#af-write').onclick = () => affinitySaveDialog(figure)
   $('#af-svg').onclick = async () => {
     const hint = $('#af-message')
     try {
@@ -518,4 +525,277 @@ async function importAffinityFile(file) {
       $a('current').textContent = 'Could not open document'
     }
   }
+}
+
+// Build a local copy for review. A settings change invalidates the bytes and
+// queues one fresh preview, even while a multi-board file is being prepared.
+function affinitySaveDialog(figure, initial = {}) {
+  if (dialog.open) dialog.close()
+  const B = Artboards,
+    pages = B.list(figure)
+  const selected = new Set(initial.boards || pages.map((p) => p.id))
+  const name = (p) => (pages.length === 1 ? figure.name : p.name)
+  const choice = (value, icon, title, note) =>
+    '<button type="button" id="aw-' +
+    value +
+    '" aria-pressed="' +
+    (value === 'editable') +
+    '">' +
+    ico(icon) +
+    '<span><b>' +
+    title +
+    '</b><small>' +
+    note +
+    '</small></span></button>'
+  const tick = (id, label) =>
+    '<label class="af-check"><input id="aw-' + id + '" type="checkbox">' + label + '</label>'
+  const arrow = (action, dir, label) =>
+    '<button class="border" id="aw-' +
+    action +
+    '" type="button" title="' +
+    label +
+    '" aria-label="' +
+    label +
+    '">' +
+    ico('chevron-' + dir) +
+    '</button>'
+  modal(
+    'Save an Affinity document',
+    '<div class="aw-body"><section class="aw-left">' +
+      '<div class="aw-nav"><b id="aw-title"></b><span id="aw-step"></span>' +
+      arrow('prev', 'left', 'Previous page') +
+      arrow('next', 'right', 'Next page') +
+      '</div>' +
+      '<div id="aw-stage"><img alt="Figure preview" id="aw-art"></div>' +
+      '<div class="aw-nav"><b id="aw-count"></b><span id="aw-size"></span></div>' +
+      '<div class="aw-report"><div class="aw-nav"><b id="aw-layers">Layer report</b><button type="button" id="aw-credits" class="border" disabled>Credits</button></div><div id="aw-notes" role="status"></div></div>' +
+      '</section><section class="aw-settings">' +
+      (pages.length > 1
+        ? '<div class="aw-nav"><b>Artboards</b><button type="button" class="border" id="aw-active">Current</button><button type="button" class="border" id="aw-all">All</button></div>' +
+          '<div class="aw-pages" role="group" aria-label="Export artboards">' +
+          pages
+            .map(
+              (p, i) =>
+                '<label class="af-check"><input type="checkbox" data-aw-board="' +
+                i +
+                '"' +
+                (selected.has(p.id) ? ' checked' : '') +
+                '><span>' +
+                esc(name(p)) +
+                '</span></label>',
+            )
+            .join('') +
+          '</div>'
+        : '') +
+      '<b>Artwork</b><div class="af-kinds">' +
+      choice('editable', 'layers-3', 'Editable layers', 'Text, curves, icons and images') +
+      choice('flat', 'image', 'One image per page', 'Keep the rendered appearance') +
+      '</div>' +
+      '<label class="aw-res">Image scale<select id="aw-ratio"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>' +
+      tick('transparent', 'Transparent paper') +
+      tick('hidden', 'Include hidden layers') +
+      (B.items(figure).some((o) => o.typeset) ? tick('outline', 'Outline advanced text') : '') +
+      (pages.some((p) => p.bleed) ? tick('bleed', 'Include bleed') : '') +
+      '<small id="aw-help"></small></section></div>' +
+      '<div class="aw-foot"><small id="aw-status" role="status"></small><button type="button" class="primary" id="aw-save" disabled>' +
+      ico('download') +
+      ' Save .af</button></div>',
+  )
+  const el = (x) => dialog.querySelector('#aw-' + x)
+  const save = el('save'),
+    controller = new AbortController()
+  const alive = () => dialog.open && save.isConnected && !controller.signal.aborted
+  const status = (s, error = false) => {
+    el('status').textContent = s
+    el('status').classList.toggle('aw-error', error)
+  }
+  let token = 0,
+    page = 0,
+    display = 0,
+    flat = false,
+    waiting = false,
+    timer,
+    ready = null,
+    url
+  const release = () => {
+    if (url) URL.revokeObjectURL(url)
+    url = undefined
+  }
+  const clean = () => {
+    if (dialog.open && save.isConnected) return
+    clearTimeout(timer)
+    dialog.removeEventListener('close', clean)
+    controller.abort()
+    release()
+    ready = null
+  }
+  dialog.addEventListener('close', clean)
+  dialog.querySelector('form').onsubmit = (e) => e.preventDefault()
+  const chosen = () => pages.filter((p) => selected.has(p.id))
+  const showPreview = async () => {
+    const all = chosen(),
+      seq = ++display
+    page = Math.max(0, Math.min(page, all.length - 1))
+    const p = all[page]
+    el('prev').disabled = !page
+    el('next').disabled = !p || page >= all.length - 1
+    el('prev').hidden = el('next').hidden = all.length < 2
+    el('step').textContent = all.length > 1 ? page + 1 + ' / ' + all.length : ''
+    el('title').textContent = p ? name(p) : 'Select an artboard'
+    el('count').textContent = all.length + (all.length === 1 ? ' page' : ' pages')
+    el('art').hidden = true
+    release()
+    if (!p) {
+      el('size').textContent = ''
+      return
+    }
+    const doc = B.cropped(B.page(figure, p.id), null, !!el('bleed')?.checked)
+    el('size').textContent = Math.round(doc.w) + ' × ' + Math.round(doc.h) + ' px'
+    const clear = el('transparent').checked
+    el('stage').classList.toggle('aw-clear', clear)
+    try {
+      await loadDoc(doc)
+      if (!alive() || seq !== display) return
+      url = URL.createObjectURL(new Blob([exportSvg(doc, clear)], { type: 'image/svg+xml' }))
+      el('art').src = url
+      el('art').hidden = false
+    } catch {
+      if (alive() && seq === display) el('size').textContent = 'Preview unavailable'
+    }
+  }
+  const options = () => ({
+    boards: chosen().map((p) => p.id),
+    ratio: +el('ratio').value,
+    flatten: flat,
+    transparent: el('transparent').checked,
+    includeHidden: el('hidden').checked,
+    outlineType: !!el('outline')?.checked,
+    bleed: !!el('bleed')?.checked,
+  })
+  const prepare = async () => {
+    if (!alive() || waiting || !selected.size) return
+    const stamp = token
+    waiting = true
+    try {
+      if (
+        location.protocol !== 'cellfolio:' &&
+        !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+      )
+        throw Error('Use the Cellfolio desktop app to save an Affinity file on this device.')
+      const response = await fetch('/api/affinity-document', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ op: 'export', project: figure, options: options() }),
+        signal: controller.signal,
+      })
+      const data = await response
+        .json()
+        .catch(() => ({ error: 'Open Cellfolio desktop to save a local document.' }))
+      if (!alive() || token !== stamp) return
+      if (!response.ok || !data.bytes || data.error)
+        throw Error(data.error || 'Unable to prepare this file.')
+      const bytes =
+        typeof Uint8Array.fromBase64 === 'function'
+          ? Uint8Array.fromBase64(data.bytes)
+          : Uint8Array.from(atob(data.bytes), (c) => c.charCodeAt(0))
+      const { totals: t, notes, credits } = data.report
+      ready = { blob: new Blob([bytes], { type: data.mimeType }), credits }
+      const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's')
+      el('layers').textContent = flat
+        ? 'Flattened pages'
+        : count(t.shapes + t.curves, 'vector') +
+          ' · ' +
+          count(t.labels, 'label') +
+          ' · ' +
+          count(t.images, 'image')
+      el('credits').disabled = !credits
+      el('notes').textContent = notes.length
+        ? notes.join('\n')
+        : flat
+          ? 'Each page has one pixel layer.'
+          : 'No extra pixel layers needed. Check fonts and spacing after opening.'
+      status(
+        (bytes.length >= 1024 ** 2
+          ? (bytes.length / 1024 ** 2).toFixed(1) + ' MB'
+          : Math.max(1, Math.round(bytes.length / 1024)) + ' KB') + ' · Affinity 3',
+      )
+      save.disabled = false
+    } catch (e) {
+      if (alive() && token === stamp) {
+        status(e.message, true)
+        el('notes').textContent = 'Change settings to try again.'
+      }
+    } finally {
+      waiting = false
+      if (alive() && token !== stamp) {
+        clearTimeout(timer)
+        timer = setTimeout(prepare, 120)
+      }
+    }
+  }
+  const refresh = () => {
+    token++
+    clearTimeout(timer)
+    ready = null
+    save.disabled = true
+    el('credits').disabled = true
+    el('editable').setAttribute('aria-pressed', String(!flat))
+    el('flat').setAttribute('aria-pressed', String(flat))
+    if (el('outline')) el('outline').disabled = flat
+    el('hidden').disabled = flat
+    if (flat) el('hidden').checked = false
+    el('help').textContent = flat
+      ? 'The image scale applies to every page. Use a smaller scale for large artboards.'
+      : 'Image scale applies to pixels only. Charts and brushes become artwork. Keep your Cellfolio project for the data and settings.'
+    el('layers').textContent = 'Layer report'
+    el('notes').textContent = selected.size ? 'Checking layers…' : ''
+    status(selected.size ? 'Preparing on this device…' : 'Choose at least one artboard.', !selected.size)
+    showPreview()
+    if (selected.size) timer = setTimeout(prepare, 160)
+  }
+  for (const key of ['ratio', 'hidden', 'transparent', 'bleed', 'outline'])
+    if (el(key)) el(key).onchange = refresh
+  el('flat').onclick = () => {
+    flat = true
+    refresh()
+  }
+  el('editable').onclick = () => {
+    flat = false
+    refresh()
+  }
+  el('prev').onclick = () => {
+    page--
+    showPreview()
+  }
+  el('next').onclick = () => {
+    page++
+    showPreview()
+  }
+  const boxes = [...dialog.querySelectorAll('[data-aw-board]')]
+  if (boxes.length) {
+    const check = (all) => {
+      boxes.forEach((box, i) => (box.checked = all || pages[i].active))
+      sync()
+    }
+    const sync = () => {
+      page = 0
+      selected.clear()
+      boxes.forEach((box, i) => {
+        if (box.checked) selected.add(pages[i].id)
+      })
+      refresh()
+    }
+    el('all').onclick = () => check(true)
+    el('active').onclick = () => check(false)
+    for (const box of boxes) box.onchange = sync
+  }
+  el('credits').onclick = () => {
+    if (ready) download(ready.credits, 'text/plain', 'txt', figure.name + ' credits')
+  }
+  save.onclick = () => {
+    if (!ready || save.disabled) return
+    download(ready.blob, ready.blob.type, 'af', figure.name)
+    status('Affinity document prepared.')
+  }
+  refresh()
 }

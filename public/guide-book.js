@@ -621,7 +621,7 @@ const GuideBook = (() => {
       ],
       [
         'Open an Affinity document',
-        'Open .af, .afdesign, .afphoto or .afpub files directly. Choose editable layers, review the import notes and compare the saved preview before placing pages. Use layered SVG for vector handoff.',
+        'Read .af, .afdesign, .afphoto or .afpub directly. Review layers and preview pages. Choose Save an Affinity document for editable curves, labels and images. Keep a Cellfolio copy for chart data and brush settings.',
         'affinity',
       ],
       [

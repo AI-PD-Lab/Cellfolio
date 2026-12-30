@@ -1,0 +1,340 @@
+// Convert validated project content into editable Affinity layers. Objects
+// requiring unsupported effects are rendered one at a time by Cellfolio.
+import { encodeDocument } from './drawing.mjs'
+import { blend, PixelLayer, readVector, rgba, frameText } from './vector.mjs'
+const check = (condition, why) => {
+  if (!condition) throw Error(why)
+}
+const safe = (s, n = 140) =>
+  String(s ?? '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .trim()
+    .slice(0, n)
+const nameOf = (o, names) =>
+  safe(
+    o.layerName ||
+      o.iconName ||
+      o.text ||
+      o.table?.title ||
+      o.chart?.title ||
+      names.get(o.key) ||
+      o.key ||
+      o.kind,
+  )
+const mimeType = 'application/x-affinity'
+const blankCounts = () => ({ shapes: 0, curves: 0, labels: 0, images: 0, groups: 0, masks: 0 })
+const keys = {
+  rect: 'shapes',
+  ellipse: 'shapes',
+  path: 'curves',
+  text: 'labels',
+  image: 'images',
+  group: 'groups',
+}
+function summarize(item, c, budget) {
+  if (!item) return
+  c[keys[item.type]]++
+  budget.layers--
+  budget.points -= item.paths?.reduce((a, p) => a + p.curves.length, 0) || 0
+  budget.runs -= item.runs?.length || 0
+  if (item.children) for (const child of item.children) summarize(child, c, budget)
+  if (item.mask) c.masks++
+  check(
+    budget.layers >= 0 && budget.points >= 0 && budget.runs >= 0,
+    'There are too many vector elements. Select fewer artboards or choose a single image per page.',
+  )
+}
+function validate(settings) {
+  check(
+    settings &&
+      typeof settings === 'object' &&
+      !Array.isArray(settings) &&
+      Object.keys(settings).every((k) =>
+        [
+          'board',
+          'boards',
+          'transparent',
+          'ratio',
+          'flatten',
+          'includeHidden',
+          'bleed',
+          'slices',
+          'slice',
+          'selection',
+          'padding',
+          'outlineType',
+        ].includes(k),
+      ),
+    'Choose supported Affinity export options.',
+  )
+  const { ratio = 2, slices, boards, board } = settings
+  check(Number.isFinite(ratio) && ratio >= 0.25 && ratio <= 4, 'Choose a pixel scale between 0.25× and 4×.')
+  check(!board || !boards, 'Choose a single artboard or a list of artboards.')
+  check(!slices || ['none', 'only', 'also'].includes(slices), 'Choose pages, slices or both.')
+  for (const k of ['bleed', 'flatten', 'transparent', 'includeHidden', 'outlineType'])
+    check(settings[k] == null || typeof settings[k] === 'boolean', 'Choose true or false for ' + k + '.')
+  check(!settings.includeHidden || !settings.flatten, 'Hidden layers need editable export.')
+  check(
+    !settings.includeHidden || (!settings.slice && (!slices || slices === 'none')),
+    'Use full artboards to include hidden layers.',
+  )
+  if (settings.selection != null) {
+    check(
+      Array.isArray(settings.selection) &&
+        settings.selection.length &&
+        settings.selection.length <= 1500 &&
+        new Set(settings.selection).size === settings.selection.length,
+      'Choose distinct layers to export.',
+    )
+    check(
+      !boards && !settings.slice && (!slices || slices === 'none') && !settings.bleed,
+      'Choose one artboard without slices for layer export.',
+    )
+  }
+  if (settings.padding != null)
+    check(
+      settings.selection &&
+        Number.isFinite(settings.padding) &&
+        settings.padding >= 0 &&
+        settings.padding <= 5000,
+      'Use a selection to set padding from 0 to 5,000.',
+    )
+  return { ...settings, slices: slices === 'none' ? undefined : slices, ratio }
+}
+async function pixels(box, ctx, transparent = true) {
+  const { w, h, x, y, d } = box
+  const width = Math.max(1, Math.round(w * ctx.options.ratio)),
+    height = Math.max(1, Math.round((width * h) / w))
+  check(
+    width <= 10000 && height <= 10000 && width * height <= 16e6,
+    'Reduce the image scale to keep each embedded image under 16 million pixels.',
+  )
+  check(
+    (ctx.budget.pixels -= width * height) >= 0,
+    'Reduce pixel scale or select fewer pages for this document.',
+  )
+  const data = await ctx.renderer.pixels(d, width, transparent)
+  return { type: 'image', ...data, matrix: [w / data.width, 0, x, 0, h / data.height, y] }
+}
+function note(ctx, s) {
+  if (ctx.notes.size < 120) ctx.notes.add(s)
+  else ctx.notes.add('Additional notes omitted. Check the per-page counts.')
+}
+function pushItem(layers, groups, folders, item, ctx) {
+  if (!item) return
+  let i = 0,
+    container = layers
+  for (const g of folders) {
+    if (g.id !== groups[i]?.id) {
+      groups.splice(i)
+      const children = []
+      const group = {
+        type: 'group',
+        children,
+        name: safe(g.name || 'Group'),
+        locked: !!g.locked,
+        visible: !g.hidden,
+      }
+      container.push(group)
+      groups.push({ id: g.id, children })
+      ctx.counts.groups++
+    }
+    container = groups[i++].children
+  }
+  groups.splice(i)
+  container.push(item)
+}
+async function object(page, o, ctx) {
+  const { renderer, press, editor, DOMParser, options } = ctx
+  const name = nameOf(o, ctx.names)
+  // Preserve layer-wide effects or rotation on the object, never on a hidden
+  // backing copy. Bind any insets or mask siblings before rendering each layer.
+  const copy = { ...o, hidden: false, blend: undefined, opacity: 1, blur: undefined, shadow: undefined }
+  const layer = {
+    name,
+    visible: !editor.LayerTree.own(o, 'hidden'),
+    locked: editor.LayerTree.own(o, 'locked'),
+    opacity: o.opacity ?? 1,
+    blend: blend(o.blend),
+  }
+  if (o.blur) layer.blur = o.blur
+  if (o.shadow) layer.shadow = { ...o.shadow, color: rgba(o.shadow.color) }
+  let data
+  try {
+    if (o.src && !o.vector && !o.trace) throw new PixelLayer('image')
+    if (o.typeset && !options.outlineType) data = frameText(copy, editor.TypeLayout)
+    if (data) note(ctx, 'Advanced frames use editable lines in standard fonts. Check the text widths.')
+    else {
+      if (o.typeset) note(ctx, 'Decorated, outlined or curved type is preserved as vector shapes.')
+      const s = await renderer.svg({ w: page.w, h: page.h, things: [copy] }, true)
+      try {
+        data = readVector(press.vectors(s), DOMParser, editor.PathStudio.scope(), page.w, page.h)
+      } catch (e) {
+        if (e instanceof PixelLayer) throw e
+        throw new PixelLayer('complex drawing')
+      }
+    }
+  } catch (e) {
+    if (!(e instanceof PixelLayer)) throw e
+    const area = press.layer(page, copy)
+    if (!area) {
+      note(ctx, name + ' is outside the artboard.')
+      return
+    }
+    data = await pixels(area, ctx)
+    if (
+      e.message !== 'image' ||
+      o.kind !== 'image' ||
+      o.key ||
+      o.crop ||
+      o.appearance ||
+      o.vector ||
+      o.trace ||
+      o.inset ||
+      o.clips ||
+      o.scaleBar
+    ) {
+      ctx.counts.rendered++
+      note(ctx, name + ' is a separate pixel layer (' + e.message + ').')
+    }
+  }
+  if (!data) return
+  if (data.blend && layer.blend) data = { type: 'group', children: [data] }
+  return {
+    ...data,
+    ...layer,
+    blend: layer.blend || data.blend,
+    opacity: layer.opacity * (data.opacity ?? 1),
+  }
+}
+function tick(ctx) {
+  check(!ctx.signal?.aborted, 'Export cancelled.')
+  check(Date.now() < ctx.end, 'This export is taking too long. Select fewer pages or simplify the artwork.')
+}
+async function pageModel(p, ctx) {
+  const layers = [],
+    groups = [],
+    { options, editor, renderer } = ctx
+  const items = editor.Insets.bind(p.things).filter(
+    (o) => !o.maskLayer && (options.includeHidden || (!o.hidden && o.opacity !== 0)),
+  )
+  const counts = (ctx.counts = { ...blankCounts(), rendered: 0 })
+  const credit = renderer.credits({ ...p, things: items })
+  if (credit && credit !== 'No library icons in this figure.')
+    for (const line of credit.split('\n\n')) if (line.trim()) ctx.credits.add(line.trim())
+  if (options.flatten) {
+    const image = await pixels({ x: 0, y: 0, w: p.w, h: p.h, d: p }, ctx, !!options.transparent)
+    image.name = safe(p.name)
+    layers.push(image)
+    summarize(image, counts, ctx.budget)
+  } else {
+    if (!options.transparent && p.paper && p.paper.toLowerCase() !== '#ffffff') {
+      layers.push({
+        type: 'rect',
+        bounds: [0, 0, p.w, p.h],
+        fill: rgba(p.paper),
+        locked: true,
+        name: 'Paper',
+      })
+      counts.shapes++
+    }
+    let next = Date.now() + 20
+    for (const o of items) {
+      if (Date.now() > next) {
+        await new Promise((resolve) => setImmediate(resolve))
+        next = Date.now() + 20
+      }
+      tick(ctx)
+      const item = await object(p, o, ctx)
+      summarize(item, counts, ctx.budget)
+      pushItem(layers, groups, editor.LayerTree.path(o), item, ctx)
+    }
+  }
+  if (counts.masks)
+    note(ctx, 'Vector clipping masks remain editable. Content outside the mask can be revealed.')
+  ctx.pages.push({ name: p.name, width: p.w, height: p.h, ...counts })
+  return { name: safe(p.name), width: p.w, height: p.h, transparent: !!options.transparent, layers }
+}
+function pickLayers(editor, doc, options) {
+  const page = editor.Artboards.page(doc, options.board)
+  const ids = new Set(options.selection)
+  const layers = page.things.filter((layer) => ids.has(layer.id))
+  check(layers.length === ids.size, 'Select layers on one artboard.')
+  const box = editor.geometry.box(layers),
+    pad = options.padding ?? 10
+  const things = structuredClone(editor.LayerClips.selection(page.things, layers))
+  editor.Insets.preserve(things, page.things)
+  for (const o of things) {
+    o.x += pad - box.x
+    o.y += pad - box.y
+  }
+  const w = Math.max(1, Math.ceil(box.w + 2 * pad)),
+    h = Math.max(1, Math.ceil(box.h + 2 * pad))
+  return { ...page, things, w, h, printWidth: page.printWidth ? (w * page.printWidth) / page.w : undefined }
+}
+let active = false
+export async function writeAffinity({ engine, DOMParser, names }, project, settings = {}, signal) {
+  check(!active, 'Wait for the current Affinity export to finish.')
+  active = true
+  try {
+    const options = validate(settings),
+      editor = engine.author
+    const doc = engine.validate(project)
+    const press = engine.press(),
+      renderer = engine.graphics()
+    const areas = options.selection ? [pickLayers(editor, doc, options)] : press.areas(doc, options)
+    check(areas.length > 0 && areas.length <= 64, 'Choose up to 64 pages for this drawing.')
+    const ctx = {
+      DOMParser,
+      press,
+      renderer,
+      editor,
+      options,
+      names,
+      signal,
+      end: Date.now() + 90000,
+      budget: { pixels: 18e6, layers: 24000, points: 400000, runs: 10000 },
+      notes: new Set(),
+      credits: new Set(),
+      pages: [],
+    }
+    const dpi = (p) => (p.printWidth ? (25.4 * p.w) / p.printWidth : 96)
+    const first = areas[0],
+      resolution = dpi(first)
+    if (areas.some((p) => Math.abs(dpi(p) - resolution) > 0.05))
+      note(ctx, 'All pages use the first page’s print resolution. Pixel dimensions are preserved.')
+    const pages = []
+    for (const p of areas) {
+      tick(ctx)
+      pages.push(await pageModel(p, ctx))
+    }
+    const preview = await renderer.png(first, {
+      width: Math.max(32, Math.round(512 * Math.min(1, first.w / first.h))),
+      transparent: !!options.transparent,
+    })
+    tick(ctx)
+    const credits = safe([...ctx.credits].join('\n\n'), 1e6)
+    check(credits.length < 1e6, 'Choose fewer pages to include all artwork credits.')
+    const data = encodeDocument({
+      pages,
+      dpi: resolution,
+      title: safe(doc.name),
+      thumbnail: Buffer.from(preview.bytes, 'base64'),
+      credits,
+    })
+    const totals = ctx.pages.reduce(
+      (v, p) => {
+        for (const k of Object.keys(v)) v[k] += p[k]
+        return v
+      },
+      { ...blankCounts(), rendered: 0 },
+    )
+    return {
+      data,
+      mimeType,
+      report: { pages: ctx.pages, totals, dpi: resolution, credits, notes: [...ctx.notes] },
+    }
+  } finally {
+    active = false
+  }
+}

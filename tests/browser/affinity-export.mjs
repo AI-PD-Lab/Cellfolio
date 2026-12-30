@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait, temp }) => {
+  await p.setViewportSize({ width: 1280, height: 800 })
+  const afInput = 'tests/fixtures/affinity/04-master-page.af'
+  await p.locator('#open').setInputFiles(afInput)
+  await wait('!!$("#af-art svg") && !$("#dialog .primary").disabled')
+  await click('#dialog button.primary')
+  await wait('!dialog.open && doc.artboards?.length===3')
+  await run('acts.affinity()')
+  await wait('!!$("#af-write")')
+  await click('#af-write')
+  await wait('!!$("#aw-save") && !$("#aw-save").disabled && $("#aw-art").naturalWidth>0')
+
+  assert.ok((await run('$("#aw-layers").textContent')).includes('3 labels'))
+  await click('#aw-outline')
+  await wait('!$("#aw-save").disabled && $("#aw-layers").textContent.includes("0 labels")')
+  await click('#aw-outline')
+  assert.equal(await run('$("#aw-count").textContent'), '3 pages')
+  await click('#aw-next')
+  await wait('$("#aw-step").textContent==="2 / 3"')
+  await click('#aw-active')
+  await wait('$("#aw-count").textContent==="1 page"')
+  await click('#aw-flat')
+  assert.equal(await p.locator('#aw-hidden').isDisabled(), true)
+  await p.locator('#aw-ratio').selectOption('1')
+  await wait('!$("#aw-save").disabled')
+  assert.equal(await run('$("#aw-layers").textContent'), 'Flattened pages')
+  await p.setViewportSize({ width: 395, height: 720 })
+
+  assert.ok(await run('dialog.scrollWidth<=dialog.clientWidth+1'))
+  await click('#aw-editable')
+  await click('#aw-all')
+  await wait('!$("#aw-save").disabled && $("#aw-count").textContent==="3 pages"')
+  const [download] = await Promise.all([p.waitForEvent('download'), click('#aw-save')])
+  assert.match(download.suggestedFilename(), /\.af$/)
+  const bytes = await (await import('node:fs/promises')).readFile(await download.path())
+  assert.equal(bytes.readUInt32BE(), 0x00ff4b41)
+  await click('#dialog [data-a="close"]')
+  await wait('!dialog.open')
+  await p
+    .locator('#open')
+    .setInputFiles({ name: 'Returned.af', mimeType: 'application/octet-stream', buffer: bytes })
+  await wait('!!$("#af-art svg") && !$("#dialog .primary").disabled')
+  assert.equal(await p.locator('[data-af-page]').count(), 3)
+})

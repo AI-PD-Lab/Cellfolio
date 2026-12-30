@@ -355,6 +355,9 @@ impl Convert {
     }
     fn spread(&mut self, s: &af::Spread) -> Data<V> {
         let mut result = json!({"bounds":rect(&s.bounds),"pages":s.pages.iter().map(rect).collect::<Vec<_>>(),"transparent":s.transparent});
+        if !s.name.is_empty() {
+            result["name"] = json!(s.name);
+        }
         result["nodes"] = V::Array(
             s.nodes
                 .iter()
@@ -399,6 +402,9 @@ fn import(data: &[u8], preview_only: bool) -> Data<V> {
     }
     result["dpi"] = json!(doc.dpi);
     result["savedBy"] = json!(doc.saved_by);
+    if let Some(text) = doc.cellfolio_credits {
+        result["artworkCredits"] = json!(text);
+    }
     result["spreads"] = V::Array(
         doc.spreads
             .iter()

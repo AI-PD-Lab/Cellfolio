@@ -63,6 +63,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   const available = ['project', 'svg', 'credits', 'csv', 'image', 'recipe', 'chart_svg']
   if (science) available.push('xlsx', 'pzfx')
   if (engine.graphics?.png) available.push('png')
+  if (engine.writeAffinity) available.push('af')
   if(science&&engine.graphics?.png)available.push('psd','ora')
   if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
@@ -584,6 +585,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'export_figure',
+      (engine.writeAffinity ? 'Use af for a native layered Affinity 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. ' : '') +
       'For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
@@ -602,6 +604,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             }
           : {}),
         format: oneOf(...available),
+        ...(engine.writeAffinity ? {outlineType:simple('boolean','Affinity .af only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','Affinity .af only. Include hidden layers in editable mode. Off by default.')} : {}),
         ...(science
           ? {
               layerMode:oneOf('auto','objects','groups'),
@@ -2065,14 +2068,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     if (a.selection)
       check(
-        ['png', 'svg', 'credits','psd','ora'].includes(type),
-        'Selection export supports SVG, PNG, PSD, OpenRaster and credits.',
+        ['png', 'svg', 'credits','psd','ora','af'].includes(type),
+        'Selection export supports SVG, PNG, PSD, OpenRaster, Affinity and credits.',
       )
     check(!a.editableCharts || type === 'pptx' && !a.flatten,'Use editableCharts with non-flattened PowerPoint output.')
     check(!a.embedProject||type==='pdf','Use embedProject for PDF only.')
-    const collection = ['pdf', 'pptx', 'zip'].includes(type)
+    check(!(a.includeHidden||a.outlineType) || type === 'af', 'Use includeHidden and outlineType with an editable Affinity export.')
+    const collection = ['pdf', 'pptx', 'zip', 'af'].includes(type)
     if (collection) {
-      check(!a.selection && !a.object && !a.sheet, 'For page collections use boards and slices.')
+      check((!a.selection || type === 'af') && !a.object && !a.sheet, 'For page collections use boards and slices.')
       check(!(a.board && a.boards), 'Choose one board or a list of boards.')
     } else {
       check(
@@ -2106,6 +2110,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         mimeType,
         resource: { uri, mimeType, ...(binary ? { blob: body } : { text: body }) },
       }
+    }
+    if (type === 'af') {
+      check(engine.writeAffinity, 'Use the local Cellfolio app for Affinity export.')
+      check(!a.includeSources && !a.workbook && !a.sheets && !a.assets && !a.layerMode && !a.width,
+        'Use ratio for image resolution. Embedded workbooks and source images are unavailable in Affinity export.')
+      const {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType} = a
+      const out = await engine.writeAffinity(original, {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType})
+      return {...file(type, out.mimeType, out.data.toString('base64'), true), ...out.report}
     }
     if (['xlsx', 'pzfx'].includes(type)) {
       check(!(a.sheet && a.sheets), 'Choose a sheet or a list of sheets.')

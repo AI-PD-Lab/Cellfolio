@@ -370,7 +370,7 @@ function boardManager(start) {
     find('.bdHint').textContent =
       sliceId === 'draw'
         ? 'Drag across the artwork to define a slice.'
-        : active().name + '  ·  ' + d.w + ' × ' + d.h + ' px'
+        : active().name + '  ·  ' + Number(d.w.toFixed(2)) + ' × ' + Number(d.h.toFixed(2)) + ' px'
     icons()
   }
   function dimensions(width, height, other = {}) {
@@ -421,7 +421,7 @@ function boardManager(start) {
     if (apply('setup', { [key]: value })) {
       if (key === 'name') {
         find('.bdItem.chosen .clip').firstChild.nodeValue = active().name
-        find('.bdHint').textContent = active().name + '  ·  ' + d.w + ' × ' + d.h + ' px'
+        find('.bdHint').textContent = active().name + '  ·  ' + Number(d.w.toFixed(2)) + ' × ' + Number(d.h.toFixed(2)) + ' px'
       }
       if (key === 'paper') {
         const el = find('#bdPage'),

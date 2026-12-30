@@ -595,6 +595,54 @@ const AffinityDocuments = (() => {
       if (bits & 4) o.underline = true
       delete o.runs
     }
+    // Keep common single-line artistic labels in the normal text editor.
+    // The font, alignment and baseline can transfer without changing metrics.
+    const simpleFamily = [
+      'Arial',
+      'Helvetica',
+      'Georgia',
+      'Times New Roman',
+      'Verdana',
+      'Courier New',
+    ].find((f) => f.toLowerCase() === head.font?.toLowerCase())
+    if (
+      simpleFamily &&
+      n.tag === 'TxtA' &&
+      !n.baseline &&
+      !validBox(n.box) &&
+      !o.text.includes('\n') &&
+      n.align !== 'Justify' &&
+      !p.first &&
+      !p.left &&
+      !p.right &&
+      runs.every(
+        (r) =>
+          r.font === head.font &&
+          !r.caps &&
+          !r.strike &&
+          !r.features?.length &&
+          !r.stroke &&
+          !r.fill?.stops &&
+          (r.horizontal || 1) === (head.horizontal || 1) &&
+          (r.tracking || 0) === (head.tracking || 0),
+      ) &&
+      marks.every((m) => Object.keys(m.style).every((k) => k === 'tracking'))
+    ) {
+      o.family = simpleFamily
+      if (head.tracking) o.tracking = clamp(head.tracking, -0.1, 0.5)
+      const advance = Array.from(o.text).reduce(
+        (w, c) => w + (/[ .,:;!ilI]/.test(c) ? 0.28 : /[MW@%]/.test(c) ? 0.92 : 0.58),
+        0,
+      )
+      o.w = clamp((fs * (advance + (o.tracking || 0) * o.text.length) * o.glyphWidth) / 100, 1, 49000)
+      o.h = clamp(fs * o.leading, 1, 49000)
+      const [x, y] = view.point(...mapPoint(n.matrix, ...(n.anchor || [0, 0])))
+      const dx = o.w * (o.align === 'start' ? 0.5 : o.align === 'end' ? -0.5 : 0),
+        dy = -0.345 * fs
+      const u = Math.cos(axes.theta),
+        v = Math.sin(axes.theta)
+      return place(o, x + u * dx - v * dy, y + v * dx + u * dy, axes, notes)
+    }
     const t = { mode: 'frame', font, vertical: 'top', clip: false, marks }
     if (p.after) t.paraGap = clamp(p.after * scale.sy, 0, 2000)
     if (p.first) t.indent = clamp(p.first * scale.sx, -500, 1000)
@@ -821,7 +869,10 @@ const AffinityDocuments = (() => {
         list.push({
           nodes: s.nodes,
           box: s.bounds,
-          name: (master ? 'Master ' : pages.length > 1 ? 'Spread ' : 'Page ') + (list.length + 1),
+          name: label(
+            s.name,
+            (master ? 'Master ' : pages.length > 1 ? 'Spread ' : 'Page ') + (list.length + 1),
+          ),
           master,
         })
     }
@@ -1070,6 +1121,7 @@ const AffinityDocuments = (() => {
       project: {
         name: label(String(name || '').replace(/\.(af|afdesign|afphoto|afpub)$/i, ''), 'Affinity figure'),
         ...body,
+        ...(raw.artworkCredits && { importCredit: chars(raw.artworkCredits).slice(0, 32000) }),
         board: id,
         artboards: [{ id, name: firstName }, ...rest],
       },

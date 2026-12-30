@@ -114,6 +114,8 @@ The local project server and desktop app can read `.af`, `.afdesign`, `.afphoto`
 - `inspect_affinity` lists source pages, layer counts, bounds, master pages and reader warnings. Use `preview: true` to include a saved thumbnail when available.
 - `import_affinity` creates editable artwork. Try `pages: [2, 1]`, `dryRun: true` and `preview: true` to see the converted result without saving. Check `notes` for omitted layers and font substitutions. Select `mode: "preview"` only for a thumbnail.
 - Omit `id` for a new figure. With an existing `id`, use `target: "add"` to append artboards or `target: "group"` for one page. The source project stays intact.
+- Use `export_figure` with `format: "af"` for a native Affinity 3 drawing. The local writer returns an MCP resource, `pages`, `totals`, `credits` and `notes`. Choose `boards` in page order, or select a single `board` and optionally a `group` or `selection` of layer IDs. Choose `ratio` from 0.25 to 4 for pixel layers. `outlineType: true` converts advanced labels to curves. `flatten: true` renders one image per page.
+- Review `totals.rendered` for layers that required pixel conversion. `includeHidden` is off by default. Only enable it for editable full artboards intended to include that material. Vector clipping can leave the artwork outside the mask recoverable. Source tables and brush parameters stay in Cellfolio.
 
 ## Combine operations
 

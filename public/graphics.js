@@ -184,6 +184,19 @@ function createGraphics(loadPack, rasterize = null) {
     inspect,
     inspectColors,
     sampleColors,
-    ...(rasterize ? { png, wrapOutline } : {}),
+    ...(rasterize
+      ? {
+          png,
+          wrapOutline,
+          async pixels(doc, width, transparent = true) {
+            const {
+              rgba,
+              width: w,
+              height: h,
+            } = rasterize(await svg(doc, transparent), width, (pixels) => ({ rgba: pixels }))
+            return { width: w, height: h, pixels: rgba }
+          },
+        }
+      : {}),
   }
 }

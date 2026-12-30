@@ -491,7 +491,7 @@ const WorkspaceUI = (() => {
     const map = $('#wsMap')
     map.style.aspectRatio = doc.w + '/' + doc.h
     map.style.width = 'min(100%,' + (doc.w / doc.h) * 36 + 'vh)'
-    $('#wsNavSize').textContent = doc.w + ' × ' + doc.h + ' px · ' + doc.things.length + ' layers'
+    $('#wsNavSize').textContent = Number(doc.w.toFixed(2)) + ' × ' + Number(doc.h.toFixed(2)) + ' px · ' + doc.things.length + ' layers'
     $('[data-ws=focus]').disabled = !current().length
     const mini = $('#wsMini')
     const page = Artboards.page(doc)

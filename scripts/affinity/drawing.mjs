@@ -1,0 +1,881 @@
+// Document model for .af drawings. Objects passed here are reconstructed from
+// visible artwork, never copied from a foreign document.
+import { randomUUID } from 'node:crypto'
+import { archive, encodeDrawing } from './encode.mjs'
+
+const shared = (tag, fields = [], bases = [], version = 1, meta = []) => ({
+  classes: [[tag, version, meta], ...bases],
+  fields,
+})
+const ref = (tag, obj) => [tag, 0x31, obj],
+  refs = (tag, objs = []) => [tag, 0xb1, objs]
+const str = (tag, s = '') => [tag, 0x2b, s],
+  num = (tag, n = 0) => [tag, 0x0a, n],
+  bool = (tag, b) => [tag, 0x29, b]
+const int = (tag, n = 0) => [tag, 7, n],
+  en = (tag, n = 0) => [tag, 0x2a, n],
+  uint = (tag, n = 0) => [tag, 3, n]
+const inline = (tag, type, fields, version = 1) => [tag, 0x32, type ? { tag: type, fields, version } : null]
+const rows = (tag, type, entries = [], version = 1) => [tag, 0xb2, [type, version, entries]]
+const zero = [0, 0, 0, 0],
+  ident = [1, 0, 0, 0, 1, 0],
+  node = [['Node', 0]],
+  logic = [['LogN', 0], ...node],
+  vector = [['VNod', 0], ...node]
+const black = [0, 0, 0, 1],
+  white = [1, 1, 1, 1]
+const color = ([r, g, b, a = 1]) => {
+  const bytes = Buffer.alloc(16)
+  for (const [i, n] of [r, g, b, a].entries()) {
+    if (!Number.isFinite(n)) throw Error('Invalid layer color.')
+    bytes.writeFloatLE(Math.max(0, Math.min(n, 1)), 4 * i)
+  }
+  return shared('RGBA', [['_col', 0x44, bytes]])
+}
+function fill(value) {
+  if (value?.stops) {
+    const stops = shared('Grad', [
+      ['Posn', 0xa4, value.stops.map((s) => [s.at, s.bias ?? 0.5])],
+      refs(
+        'Cols',
+        value.stops.map((s) => color(s.color)),
+      ),
+    ])
+    const grad = shared('FilG', [en('Type', value.kind), ref('Grad', stops)], [['Fill', 0]], 2)
+    return shared('FDsc', [
+      ref('FDeF', grad),
+      ['FDeX', 0x28, value.matrix],
+      bool('FDSc', true),
+      bool('FDAb', false),
+    ])
+  }
+  return shared('FDsc', [
+    ref(
+      'FDeF',
+      value
+        ? shared('FilS', [ref('Colr', color(value))], [['Fill', 0]])
+        : shared('FilN', [], [['Fill', 0]]),
+    ),
+  ])
+}
+function line({
+  weight = 0,
+  stroke,
+  cap = 0,
+  join = 0,
+  miter = 4,
+  dash,
+  offset = 0,
+  align = 0,
+  nonScaling = false,
+  behind = false,
+}) {
+  const style = Buffer.alloc(12)
+  style.writeDoubleLE(miter)
+  const dashed = dash?.length && weight > 0
+  style[8] = cap
+  style[9] = join
+  style[10] = stroke && weight > 0 ? (dashed ? 2 : 1) : 0
+  const pen = shared('LSty', [
+    ['Data', 0x2c, style],
+    num('Wght', weight),
+    dashed && ['Patn', 0x8a, dash.map((v) => v / weight)],
+    dashed && num('Phse', offset / weight),
+    ref('Brus', null),
+    bool('DBal', true),
+  ])
+  return shared(
+    'LDsc',
+    [
+      ref('LDeL', pen),
+      bool('LDBe', behind),
+      bool('LDSc', !nonScaling),
+      inline('LDeP'),
+      int('LDSa', align),
+      bool('LIAh', true),
+    ],
+    [],
+    2,
+  )
+}
+function paint(layer = {}) {
+  return [
+    uint('BFCr'),
+    refs('BFFl', [fill(layer.fill)]),
+    uint('LICr'),
+    refs('LILn', [line(layer)]),
+    refs('LIFl', [fill(layer.stroke || black)]),
+  ]
+}
+function effects({ blur, shadow }) {
+  const fx = (type, radius, opacity, values) =>
+    shared(
+      type,
+      [
+        bool('Enab', true),
+        en('BlnM'),
+        num('Opac', opacity),
+        bool('SclO', false),
+        num('Radi', radius),
+        ...values,
+      ],
+      [['FilE', 0]],
+    )
+  const list = []
+  if (blur) list.push(fx('Gaus', 2 * blur, 1, [bool('PrAl', false)]))
+  if (shadow)
+    list.push(
+      fx('Shad', 2 * shadow.blur, shadow.opacity, [
+        num('Offs', Math.hypot(shadow.x, shadow.y)),
+        num('Angl', Math.atan2(shadow.y, -shadow.x)),
+        num('Comp', 1),
+        bool('Knck', true),
+        ref('Colr', color(shadow.color)),
+      ]),
+    )
+  return list
+}
+function base(layer = {}, children) {
+  return [
+    int('TrCn', 18),
+    en('TrAn'),
+    ['TrFP', 0x24, [0, 0]],
+    bool('TrFV', false),
+    layer.matrix && layer.matrix.some((n, i) => n !== ident[i]) && ['Xfrm', 0x28, layer.matrix],
+    ['SrBx', 0x26, zero],
+    ['SrPB', 0x26, zero],
+    str('Desc', layer.name),
+    ref('TagC', null),
+    bool('Visi', layer.visible !== false),
+    ['Opac', 9, layer.opacity ?? 1],
+    ['FOpc', 9, 1],
+    layer.blend && en('Blnd', layer.blend),
+    layer.blend && bool('PasT', false),
+    refs('FiEf', effects(layer)),
+    bool('Edtb', !layer.locked),
+    bool('MEtb', true),
+    ref('Data', null),
+    ref('AncD', null),
+    bool('deco', false),
+    ['Frst', 0xab, []],
+    ['Scnd', 0xab, []],
+    en('TWSt'),
+    ['TWBo', 0x26, zero],
+    en('CLiT'),
+    uint('avin', 1073741823),
+    children && refs('Chld', children),
+  ]
+}
+function appearance(layer, curves) {
+  return [
+    ...base(layer),
+    ...paint(layer),
+    bool('IsVF', false),
+    uint('Ctrl', 146),
+    en('Anch', 5),
+    bool('ClrF', true),
+    ['OCRc', 0x26, zero],
+    str('DfId'),
+    ['DrwO', 0xaa, layer.behind ? [1, 0] : [0, 1]],
+    num('CnOf'),
+    num('CnML', 4),
+    int('CnJn', 2),
+    int('CnCp'),
+    int('CnFm'),
+    bool('CnCl', false),
+    en('ComO'),
+    ...(curves || []),
+    ref('Opts', null),
+    ref('phrp', null),
+  ]
+}
+function makeLayer(layer, ctx) {
+  if (layer.type === 'text') return lettering(layer, ctx)
+  if (layer.type === 'image') return raster(layer, layer.width, layer.height, tileImage(layer, ctx))
+  if (layer.type === 'path') {
+    const paths = layer.paths
+    const data = [
+      [null, 1, 0],
+      [null, 3, paths.length],
+    ]
+    for (const path of paths) {
+      const records = []
+      const point = (x, y, role = 0) => {
+        if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('A curve contains an invalid point.')
+        const p = Buffer.alloc(18)
+        p.writeDoubleLE(x)
+        p.writeDoubleLE(y, 8)
+        p[16] = role ? 0 : 1
+        p[17] = role
+        records.push(p)
+      }
+      const [x, y] = path.start
+      point(x, y)
+      let px = x,
+        py = y
+      for (const [a, b, c, d, tx, ty] of path.curves) {
+        point(a, b, 1)
+        point(c, d, 2)
+        point(tx, ty)
+        px = tx
+        py = ty
+      }
+      if (path.closed && (px !== x || py !== y)) {
+        point(px, py, 1)
+        point(x, y, 2)
+        point(x, y)
+      }
+      data.push([null, 0x29, !!path.closed], [null, 0xac, [18, records]])
+    }
+    const crv = [
+      inline('Crvs', 'PCvD', [['Data', 0x30, data]]),
+      ['CvsB', 0x26, layer.bounds],
+      en('CvWi', layer.evenOdd ? 0 : 1),
+    ]
+    return shared('PCrv', appearance(layer, crv), vector)
+  }
+  if (layer.type === 'group')
+    return shared(
+      'Grup',
+      [
+        ...base(
+          layer,
+          layer.children.map((child) => makeLayer(child, ctx)),
+        ),
+        layer.mask && refs('AdCh', [makeLayer(layer.mask, ctx)]),
+        ...paint(),
+        en('ComO'),
+      ],
+      logic,
+    )
+  if (layer.type === 'ellipse' || layer.type === 'rect') {
+    const shapeBase = [['Shpe', 0]]
+    const shape =
+      layer.type === 'ellipse'
+        ? shared('ShpE', [], shapeBase)
+        : shared(
+            'ShNR',
+            [layer.round && ['CTyp', 0xaa, [0, 0, 0, 0]], ['ShCR', 0x21, Array(4).fill(layer.round || 0)]],
+            shapeBase,
+            3,
+            [bool('AbSz', false), bool('Lock', true)],
+          )
+    return shared(
+      'ShpN',
+      [ref('Shpe', shape), ['ShpB', 0x26, layer.bounds], ...appearance(layer)],
+      vector,
+      2,
+    )
+  }
+  throw Error('This drawing layer is not supported.')
+}
+function bitmap(w, h) {
+  const grid = (width, height, level) => {
+    const suffix = String.fromCharCode(level) + '1'
+    return [
+      int(level ? 'MW' + suffix : 'TWi1', width),
+      int(level ? 'MH' + suffix : 'THi1', height),
+      refs(level ? 'MI' + suffix : 'Idx1'),
+      [level ? 'MT' + suffix : 'Sta1', 0x81, Buffer.alloc(width * height)],
+    ]
+  }
+  const tiles = []
+  for (let i = 0; i < 8; i++) tiles.push(...grid(Math.ceil(w / (256 << i)), Math.ceil(h / (256 << i)), i))
+  return shared('DyBm', [
+    en('Frmt', 6),
+    int('BmpW', w),
+    int('BmpH', h),
+    bool('DelA', true),
+    en('MipM', 4),
+    int('LInf'),
+    int('TInf'),
+    ...tiles,
+  ])
+}
+function raster(layer, w, h, bitm, selection = false) {
+  const quad = [0, 1, 1, 0, 0, 0, 1, 1].map((x, i) => num((i > 3 ? 'Y' : 'X') + (i % 4) + '  ', x))
+  const ras = [
+    selection && en('ComO'),
+    ...base(layer),
+    ref('Bitm', bitm),
+    ['BitR', 0x17, selection ? Array(4).fill(-2147483647) : [0, 0, w, h]],
+    ['BitI', 0x17, [0, 0, w, h]],
+    int('CMsk', 31),
+    en('ProT'),
+    ref('Unpr', null),
+    inline('WRot', 'Matx', [int('Rows', 3), int('Cols', 3), ['Data', 0x8a, [1, 0, 0, 0, 1, 0, 0, 0, 1]]]),
+    num('Lati', 90),
+    num('Long', 90),
+    num('Roll'),
+    num('FOV ', 75),
+    inline('Psp*', 'Per*', [rows('Pers', 'Quad', [quad]), int('Curr')]),
+    bool('ExtE', true),
+    !selection && en('ComO'),
+  ]
+  return selection ? shared('SRst', ras, ['MRst', ['EncR', 0], 'Rstr', ...node]) : shared('Rstr', ras, node)
+}
+function layout(w, h) {
+  const pg = shared('PgIn', [
+    bool('usmg', true),
+    ['mrgn', 0x26, zero],
+    bool('usmf', true),
+    ref('mrgf', null),
+    bool('uscg', true),
+    ['clgd', 0x2c, Buffer.from('00000000000059400100000001000000', 'hex')],
+    ['rctp', 0x26, [0, 0, w, h]],
+  ])
+  return shared('SpMd', [
+    int('splc', 1),
+    bool('isfp', false),
+    bool('isvs', false),
+    bool('isdp', false),
+    refs('PagR', [pg]),
+  ])
+}
+function exportSettings() {
+  return shared(
+    'EOPn',
+    [
+      ref('ICCP', null),
+      bool('EmIP', true),
+      bool('EmMt', true),
+      ref('Matt', null),
+      en('Rsmp', 1),
+      bool('Bled', false),
+      en('PxFm', 8),
+      en('PlTy', 6),
+      ['PlSz', 2, 256],
+      ref('UPlt', null),
+      bool('Plts', false),
+      uint('HDRP', 16779536),
+    ],
+    [
+      ['EOP_', 0],
+      ['EOR_', 0],
+      ['EO__', 0],
+    ],
+  )
+}
+function page({ width, height, layers, name, transparent }, ctx) {
+  if (!(width > 0 && height > 0 && width <= 1e5 && height <= 1e5))
+    throw Error('Use an artboard between 1 and 100,000 pixels per side.')
+  const w = Math.ceil(width),
+    h = Math.ceil(height)
+  const scale = shared('ExSc', [en('SzTy'), num('Mult', 1)], [], 2)
+  const format = shared('ExCm', [
+    ref('ExOp', ctx.png),
+    rows('Scls', 'Scal', [[ref('ExSc', scale), str('Path', 'ǂSLICENAMEǂǂSCALESUFFIXǂ')]]),
+  ])
+  const slice = shared('SlcP', [
+    ref('XCfg', shared('XCfg', [refs('Fmts', [format])])),
+    bool('ExIn', false),
+    ['SRct', 0x17, [0, 0, w, h]],
+    refs('Slcs'),
+  ])
+  return shared(
+    'Sprd',
+    [
+      ref('Opts', null),
+      bool('usDs', false),
+      str('MiID', randomUUID().toUpperCase()),
+      ...base(
+        { name },
+        layers.map((layer) => makeLayer(layer, ctx)),
+      ),
+      bool('SprT', !!transparent),
+      ref('RasS', raster({}, w, h, bitmap(w, h), true)),
+      ref('Ras2', raster({}, w, h, bitmap(w, h), true)),
+      ['bled', 0x26, zero],
+      ref('BlFl', null),
+      ref('SlcP', slice),
+      ref('BgrC', color(white)),
+      rows(
+        'smps',
+        'Smps',
+        [0, 3].map((n) => [en('smTy', n), ['smPt', 0x24, [0, 0]], bool('smVi', false)]),
+      ),
+      bool('RfPg', true),
+      ref('SpMd', layout(width, height)),
+      int('fspo'),
+      int('npct', 1),
+    ],
+    node,
+  )
+}
+function defaults() {
+  const root = shared('PTNd', [uint('_UID', 1), str('Name'), refs('Levs'), refs('Chld')], [], 2, [
+    ['CUID', 0x34, 0],
+    uint('Fflg'),
+    ['Usge', 0x2f, 0],
+  ])
+  return shared('PTRt', [uint('NUID', 2), ref('Root', root)])
+}
+function drawing(pages, ctx, dpi) {
+  const version = () =>
+    shared('ApVs', [
+      int('Majr', 3),
+      int('Minr', 1),
+      int('Bild'),
+      int('Revn', 4231),
+      str('Prod', 'Cellfolio'),
+      str('Plat', 'Mac'),
+      str('Date'),
+    ])
+  const time = Math.floor(Date.now() / 1000),
+    { width, height } = pages[0]
+  const metadata = shared('DcMD', [
+    str('XMPD', ctx.xmp),
+    ['AFRS', 0xa6, []],
+    ['AFIF', 0x87, []],
+    ['AFSl', 0x87, []],
+    ['CrDt', 8, time],
+    ['SvDt', 8, time],
+    int('SvCt', 1),
+    str('FlNm'),
+    str('Path'),
+  ])
+  const sp = pages.map((p) => page(p, ctx))
+  const section = shared('DocS', [
+    uint('StId'),
+    int('NbFr', 1),
+    str('Name'),
+    bool('InEx', true),
+    en('Frmt'),
+  ])
+  const doc = shared(
+    'DocN',
+    [
+      ...base({}, sp),
+      ...paint(),
+      en('ComO'),
+      ref('Opts', null),
+      ref('GFil', fill([0, 0.5, 0.9, 0.8])),
+      ['DORT', 9, 0],
+      ['DfSz', 0x24, [width, height]],
+      ref('spmd', layout(0, 0)),
+      ref('DCMD', metadata),
+      refs('DSec', [section]),
+      rows('VPts', 'VwPD'),
+      ref(
+        'FTxR',
+        shared('FTXR', [
+          ['lngs', 0xab, []],
+          ['txts', 0xab, []],
+        ]),
+      ),
+      ref(
+        'Indx',
+        shared('Indx', [
+          refs('Tpcs'),
+          refs('OrTp'),
+          str('Sort', 'en-US'),
+          str('Lang', 'zxx'),
+          bool('InSH', true),
+          bool('GpPR', true),
+          bool('ExpX', false),
+        ]),
+      ),
+      refs('DmSt'),
+      ref(
+        'CFSc',
+        shared('csfs', [
+          ['guds', 0xab, []],
+          ['nams', 0xab, []],
+          ['vals', 0xab, []],
+        ]),
+      ),
+      rows('exar', 'MapV'),
+      ref('ecvr', null),
+      refs('cssf'),
+    ],
+    logic,
+  )
+  const selection = shared('Sele', [refs('Itms'), ref('Layr', sp[0]), bool('InRi', false)])
+  const loader = shared('LoDO', [
+    ['Pags', 0x87, []],
+    bool('IFET', false),
+    bool('TxGr', true),
+    ref('FoMp', null),
+    num('dpi ', -1),
+    num('hdpi', -1),
+    en('ClSp'),
+    en('LoMo', 1),
+    bool('IsPk', false),
+    inline(
+      'PckI',
+      'PkMI',
+      ['IncF', 'IncI', 'IncT', 'IncC'].map((tag) => bool(tag, true)),
+    ),
+    ['aids', 0xab, []],
+    bool('ligh', false),
+    bool('feat', false),
+  ])
+  return [
+    ref('OVer', version()),
+    ref('NVer', version()),
+    ref('DocR', doc),
+    ref('EdRt', sp[0]),
+    ref('CSel', selection),
+    ref('SlBQ', null),
+    ref('CLyr', sp[0]),
+    refs('Symb'),
+    refs('RFll'),
+    ref('DFll', defaults()),
+    rows('PrPr', 'CrvD'),
+    bool('32Un', false),
+    str('OCIO'),
+    str('OCIV'),
+    ref('DFEO', ctx.png),
+    refs('EXFT'),
+    ref('UVCn', shared('UVCn', [num('UPPI', dpi), num('VDPI', -1)])),
+    ['UntT', 1, 7],
+    en('DDRF'),
+    bool('EdAL', true),
+    bool('ScpG', true),
+    bool('CCFm', true),
+    bool('PrCC', false),
+    bool('PrFC', true),
+    en('Intn', 1),
+    bool('BPCm', true),
+    bool('LGui', false),
+    bool('VAll', true),
+    bool('VGui', true),
+    bool('VMar', true),
+    bool('VBld', true),
+    bool('VGrd', false),
+    bool('VTxF', true),
+    bool('DmC2', true),
+    bool('VBlG', false),
+    int('BlGT', 70),
+    ['TxVO', 4, 0],
+    ['TxVK', 4, 31],
+    bool('ClSp', true),
+    bool('VCGu', true),
+    bool('FScn', false),
+    bool('VPxG', true),
+    bool('shpp', true),
+    bool('shsp', true),
+    bool('VExS', false),
+    en('LMod', 1),
+    en('RMod', 2),
+    refs('HdOt'),
+    ref('PrpC', defaults()),
+    rows('SpIg', 'GStr'),
+    ref('TSty', shared('TStS', [refs('Styl')], [], 2)),
+    ref('LoOp', loader),
+    refs('Snap'),
+    ref('CurS', null),
+    int('Indx', -1),
+    refs('SprC'),
+    int('PrfS', 15),
+    bool('PrSE', false),
+    bool('Rest', false),
+    bool('DcSH', false),
+    refs('Stat'),
+    en('IRPC', 1),
+    ['IRNL', 4, 26214400],
+    bool('LTxF', false),
+    bool('PTxS', false),
+    en('PfTg'),
+    ref('PfPl', null),
+    ref('PDFB', null),
+    ref('PgMo', shared('pmop', [bool('rfpg', true), en('mmst', 1), bool('shas', true)])),
+    ref('AcMt', null),
+    bool('McDm', false),
+  ]
+}
+export function encodeDocument({ pages, dpi = 96, title = '', thumbnail, credits = '' }) {
+  const escaped = String(credits).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c])
+  const xmp = escaped
+    ? '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:description><rdf:Alt><rdf:li xml:lang="x-default">Cellfolio artwork credits\n' +
+      escaped +
+      '</rdf:li></rdf:Alt></dc:description></rdf:Description></rdf:RDF></x:xmpmeta>'
+    : ''
+  const ctx = { entries: [], png: exportSettings(), xmp }
+  const data = encodeDrawing(drawing(pages, ctx, dpi))
+  return archive({ data, entries: ctx.entries, title, thumbnail, pages: pages.length })
+}
+
+// Affinity's RGB8 pixel layers consist of independent channels tiled in 256²
+// blocks. Keep straight-alpha color and build the display pyramid locally.
+function reduce(width, height, pixels) {
+  const w = Math.ceil(width / 2),
+    h = Math.ceil(height / 2),
+    out = Buffer.alloc(4 * w * h)
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const p = 4 * (w * y + x)
+      let a = 0,
+        r = 0,
+        g = 0,
+        b = 0
+      for (let dy = 0; dy < 2; dy++)
+        for (let dx = 0; dx < 2; dx++) {
+          const k = 4 * (width * Math.min(height - 1, 2 * y + dy) + Math.min(width - 1, 2 * x + dx))
+          const t = pixels[k + 3]
+          a += t
+          r += pixels[k] * t
+          g += pixels[k + 1] * t
+          b += pixels[k + 2] * t
+        }
+      if (a) {
+        out[p] = Math.round(r / a)
+        out[p + 1] = Math.round(g / a)
+        out[p + 2] = Math.round(b / a)
+        out[p + 3] = Math.round(a / 4)
+      }
+    }
+  return [w, h, out]
+}
+function tileImage({ width: w, height: h, pixels }, ctx) {
+  if (
+    !Number.isInteger(w) ||
+    !Number.isInteger(h) ||
+    w < 1 ||
+    h < 1 ||
+    pixels?.length !== 4 * w * h ||
+    w * h > 16000000
+  )
+    throw Error('An image exceeds the size allowed for an Affinity layer.')
+  const fields = [
+    en('Frmt', 0),
+    int('BmpW', w),
+    int('BmpH', h),
+    bool('DelA', true),
+    en('MipM', 4),
+    int('LInf'),
+    int('TInf'),
+  ]
+  for (let level = 0; level < 8; level++) {
+    const tw = Math.ceil(w / 256),
+      th = Math.ceil(h / 256)
+    for (let c = 0; c < 4; c++) {
+      const state = Buffer.alloc(tw * th),
+        tiles = [],
+        tail = String(c + 1),
+        s = String.fromCharCode(level) + tail
+      for (let ty = 0; ty < th; ty++)
+        for (let tx = 0; tx < tw; tx++) {
+          const width = Math.min(w - tx * 256, 256),
+            height = Math.min(h - ty * 256, 256),
+            t = ty * tw + tx
+          const block = Buffer.alloc(65536)
+          let any = false,
+            opaque = true
+          for (let i = 0; i < height; i++) {
+            let k = ((ty * 256 + i) * w + tx * 256) * 4 + c
+            for (let j = 0; j < width; j++, k += 4) {
+              const v = pixels[k]
+              block[i * 256 + j] = v
+              if (v) any = true
+              if (v !== 255) opaque = false
+            }
+          }
+          if (!any) {
+            state[t] = 1
+            continue
+          }
+          if (opaque && width === 256 && height === 256) {
+            state[t] = 2
+            continue
+          }
+          if (ctx.entries.length >= 1550)
+            throw Error('Reduce the pixel resolution or export fewer image layers.')
+          const name =
+            'd/' +
+            String(ctx.entries.length + 1)
+              .split('')
+              .reverse()
+              .join('')
+          ctx.entries.push([name, block])
+          state[t] = 4
+          tiles.push(
+            shared('Blck', [
+              !level && ['Rect', 0x17, [0, 0, width, height]],
+              !level && c === 3 && ['IRct', 0x17, [0, 0, 256, 256]],
+              ['Data', 0x33, [0x44617449, name]],
+            ]),
+          )
+        }
+      fields.push(
+        int(level ? 'MW' + s : 'TWi' + tail, tw),
+        int(level ? 'MH' + s : 'THi' + tail, th),
+        refs(level ? 'MI' + s : 'Idx' + tail, tiles),
+        [level ? 'MT' + s : 'Sta' + tail, 0x81, state],
+      )
+    }
+    if (w <= 256 && h <= 256) break
+    ;[w, h, pixels] = reduce(w, h, pixels)
+  }
+  return shared('DyBm', fields)
+}
+
+// Artistic text uses a single story per baseline. A terminal null has its
+// own attributes and counts as one character in the paragraph run.
+function typeDefaults() {
+  const blank = fill(null),
+    pen = line({}),
+    glyph = (tag, text) => inline(tag, 'GStr', [str('Utf8', text)])
+  const ep = shared('EPBt', [int('mask'), bool('ECSS', true), bool('ICls', true), str('ClsN'), str('ElmN')])
+  const glyphObjects = [
+    blank,
+    blank,
+    blank,
+    blank,
+    shared('OtAt', [rows('Setn', 'OTFS')]),
+    shared('OpAA', [rows('Vals', 'OpAV')]),
+    shared('HlkA', [ref('Data', null)]),
+    ep,
+  ]
+  const list = shared('LisA', [
+    en('Type'),
+    int('Levl'),
+    num('ITab'),
+    glyph('BulS', '•\t'),
+    inline('NumS', 'GStr', [
+      rows('Mixd', 'GSSP', [
+        [refs('Glys', [shared('LLGl', [int('Levl')], [['Glyp', 0]])]), str('Utf8', '.\t')],
+      ]),
+    ]),
+    en('ResT', 3),
+    int('ResL', 2147483647),
+  ])
+  const decor = shared('Deco', [
+    rows('Deco', 'DecP', [
+      [
+        int('Mask'),
+        ref('LinS', pen),
+        ref('BruS', fill([0.93, 0.93, 0.93, 1])),
+        ref('PenS', null),
+        ref('Tran', blank),
+        ['Indt', 0x26, zero],
+        int('RLft', 2),
+        int('RTop', 3),
+        int('RRgt', 2),
+        int('RBot'),
+        bool('CmBx', true),
+      ],
+    ]),
+  ])
+  const attachments = shared('LFiA', [
+    ref('IRDS', shared('00DS', [], [['DSrc', 0]])),
+    str('IRFN'),
+    ['Flsz', 4, 0],
+    ['MfTm', 8, 0],
+    str('FTyN'),
+    inline('RPth', 'PthT', [str('Path')]),
+    en('mdif'),
+  ])
+  const paragraphObjects = [
+    shared('TabS', [rows('Stop', 'Stop')]),
+    list,
+    shared('DrCp', [bool('Enbl', false), int('Heit', 3)]),
+    shared('AFAt', [
+      bool('Enbl', false),
+      int('MxWC', 3),
+      glyph('Left', '.?!:'),
+      str('SNam'),
+      ref('SDlt', null),
+    ]),
+    decor,
+    shared('TocA', [bool('Enbl', false)]),
+    ep,
+    attachments,
+  ]
+  const paragraphs = [0, 1, 2].map((align) =>
+    shared(
+      'PAtt',
+      [
+        ['Ints', 0x87, [align, 0, 0, 0, 0, 0, 0, 0, 1, 0, 5, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]],
+        ['Doub', 0x8a, [1, 0, 0, 0, 0, 0, 0, 0, 0.8, 1, 1.33, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+        ['Stri', 0xab, ['']],
+        refs('Objs', paragraphObjects),
+      ],
+      [],
+      3,
+    ),
+  )
+  return { blank, pen, glyphObjects, paragraphs }
+}
+function letterStyle(layer, t) {
+  const font = (tag, { family = '', post = '', bold = false, italic = false }) =>
+    inline(tag, 'Font', [
+      str('Post', post),
+      str('Famy', family),
+      str('Ribi', family),
+      str('Wwsf'),
+      int('Wegt', bold ? 700 : 400),
+      bool('Ital', italic),
+      int('Widh', 5),
+      inline('VarP', 'Parm', [rows('Parm', 'Axis')]),
+      inline('Pano', 'Pano', [['byte', 0x81, Buffer.alloc(10)]]),
+    ])
+  return shared(
+    'GAtt',
+    [
+      ['Ints', 0x87, [layer.underline ? 1 : 0, layer.strike ? 1 : 0, 0, 0, 0, -1, -1, 0, 0, 0]],
+      ['Doub', 0x8a, [layer.size, 0, 0, 0, layer.tracking || 0, 0, 0, 0, 0, 0, 1, 1, 0, 0]],
+      ['Stri', 0xab, ['', 'zxx', '', '']],
+      refs('Objs', [
+        fill(layer.fill || black),
+        layer.stroke ? fill(layer.stroke) : t.blank,
+        layer.stroke ? line(layer) : t.pen,
+        ...t.glyphObjects,
+      ]),
+      font('DFnt', layer),
+      font('RFnt', {}),
+    ],
+    [],
+    2,
+  )
+}
+function lettering(layer, ctx) {
+  const t = (ctx.text ||= typeDefaults())
+  const { text, align = 0, size, width } = layer
+  const n = Array.from(text).length,
+    start = (-align * width) / 2,
+    ascent = size * 0.75
+  const bounds = [start, -ascent, start + width, 0]
+  const run = (i, item) => [int('Indx', i), ref('Item', item)]
+  let end = 0
+  const runs = (layer.runs || [layer]).map((r) =>
+    run((end += Array.from(r.text).length), letterStyle(r, t)),
+  )
+  runs.push(run(n + 1, letterStyle({ ...layer, stroke: null, fill: black, size: 1 }, t)))
+  const block = shared(
+    'StBl',
+    [
+      inline('Glyp', 'GStr', [str('Utf8', text + '\0')]),
+      inline('GAtt', 'GlAS', [rows('Runs', 'GlAR', runs)]),
+      inline('PAtt', 'PaAS', [rows('Runs', 'PaAR', [run(n + 1, t.paragraphs[align])])]),
+    ],
+    [],
+    2,
+  )
+  const frame = shared('ArFr', [['FrmB', 0x26, bounds], en('ArtA', align), num('ArtV', ascent)], ['Fram'])
+  const item = shared('TxtA', [], node)
+  item.fields = [
+    ref('StSt', shared('Stry', [refs('Blok', [block])], [], 3)),
+    ref('TxtH', frame),
+    bool('IgTW', true),
+    bool('IgBG', false),
+    ...base(layer),
+    ref('Opts', null),
+    ref('phrp', null),
+    uint('BFCr'),
+    refs('BFFl', [t.blank]),
+    uint('LICr'),
+    refs('LILn', [t.pen]),
+    refs('LIFl', [t.blank]),
+    num('CnOf'),
+    num('CnML', 4),
+    int('CnJn', 2),
+    int('CnCp'),
+    int('CnFm'),
+    bool('CnCl', false),
+    en('ComO'),
+    ref('Flow', shared('TxFl', [refs('Nods', [item]), bool('HOvr', false)])),
+    ['bbox', 0x26, bounds],
+  ]
+  return item
+}

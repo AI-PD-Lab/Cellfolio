@@ -144,7 +144,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Edit a slide deck | Import selected PowerPoint slides. Export PPTX with native tables and optional editable charts for compatible series. |
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
 | Exchange data | CSV, TSV, Excel and Prism `.pzfx` tables. Inspect the imported values and exclusions. |
-| Exchange artwork | [Open Affinity documents](docs/illustration.md#affinity-projects) directly and compare imported layers with the saved preview. Share layered SVG, PSD or OpenRaster. |
+| Exchange artwork | [Open and save Affinity drawings](docs/illustration.md#affinity-projects) directly. Write .af pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
 | Bring in specialty drawings | Import the current view from [ChemDraw or PyMOL](desktop/README.md#local-app-imports), or style a local PDB or mmCIF structure as a protein icon. |
 
 File formats preserve different information. Keep the original projects and review imported effects and labels. Read the [compatibility notes](docs/guide.md#file-exchange-and-limits) before exchanging unpublished work.

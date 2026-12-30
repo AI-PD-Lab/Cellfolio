@@ -599,7 +599,14 @@ export async function handle(request, engine, store, base, science = null) {
       if (!engine.readAffinity) return json({ error: 'Open this document in the Cellfolio desktop app.' }, 503)
       ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
       ensure(Number(request.headers.get('content-length')) <= 66 * 1024 ** 2, 'Request too large')
-      const { file, preview } = await request.json()
+      const body = await request.json()
+      if (body?.op === 'export') {
+        if (!engine.writeAffinity) return json({error: 'Use Cellfolio desktop to write an Affinity document.'},503)
+        ensure(!Object.keys(body).some(k=>!['op','project','options'].includes(k)), 'Supply a project and export options.')
+        const { data, mimeType, report } = await engine.writeAffinity(body.project, body.options, request.signal)
+        return json({bytes:data.toString('base64'),mimeType,report})
+      }
+      const { file, preview } = body
       return json(await engine.readAffinity(file, { signal: request.signal, preview: preview === true }))
     }
     if (p === '/api/science') {

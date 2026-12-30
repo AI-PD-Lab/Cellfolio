@@ -166,9 +166,13 @@ module.exports = async function audit(win) {
     const layered=await layeredSVG(unet)
     const {project}=await importLayeredSVG(layered,'unet.svg')
     if(project.things.filter(o=>o.kind==='text').length!==21||project.things.filter(o=>o.kind==='rect').length!==21)throw Error('Missing layers')
-    if(!(await exchangeRequest('info')).script.includes('Document.load'))throw Error('Missing Affinity script')
-    await exchangeRequest('stage',layered,'svg')
-    await exchangeRequest('cancel')
+    const nativeDrawing=async(body)=>{const response=await fetch('/api/affinity-document',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return response.json()}
+    const af=await nativeDrawing({op:'export',project:unet})
+    if(!af.bytes||af.report.totals.labels!==21||af.report.totals.curves<1)throw Error(af.error||'Incomplete Affinity file')
+    const decoded=await nativeDrawing({file:{name:'unet.af',bytes:af.bytes}})
+    if(!decoded.spreads?.length||!decoded.preview)throw Error(decoded.error||'Unreadable Affinity file')
+    const drawing=engine.validate(AffinityDocuments.convert(decoded,'Reopened.af').project)
+    if(drawing.things.filter(o=>o.kind==='text').length!==21)throw Error('Affinity text did not round trip')
     return {counts,layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })()`)
   console.log('Cellfolio desktop test', JSON.stringify(summary))

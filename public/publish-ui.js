@@ -109,7 +109,7 @@ function exportBox(figure = doc, format = 'png') {
     ['psd', 'PSD · Affinity or Photoshop'],
     ['ora', 'OpenRaster · pixel layers'],
     ['zip', 'Batch export · ZIP'],
-    ['affinity', 'Affinity projects…'],
+    ['affinity', 'Affinity document · .af'],
     ['json', 'Editable Cellfolio project'],
     ['credits', 'Artwork credits (.txt)'],
   ]
@@ -132,7 +132,7 @@ function exportBox(figure = doc, format = 'png') {
     pdf: 'Keeps text searchable and embeds the DejaVu Sans font. Filtered objects render as images. Blended pages keep their exact appearance.',
     json: 'Includes all artboards, worksheets, recipes and any original images retained in Image Lab.',
     credits: 'Artwork sources, authors and license information for the selected area.',
-    affinity: 'Open editable Affinity documents or save a layered drawing on this device.',
+    affinity: 'Save editable artwork and labels in an Affinity 3 document. Review the layers and pages before saving.',
     print: 'Set the final print width and resolution in the next step.',
     profiles: 'Proof in the printer’s ICC profile and save flattened TIFF, JPEG, PDF or grayscale plates.',
     zip: 'Separate named files plus an index and artwork credits. Each slice uses its own boundaries.',
@@ -410,7 +410,7 @@ function exportBox(figure = doc, format = 'png') {
     }
     if (['print', 'affinity'].includes(fmt)) {
       picker.close()
-      return fmt === 'print' ? printDialog(d) : affinityDialog(d)
+      return fmt === 'print' ? printDialog(d) : affinitySaveDialog(figure, {boards: a.boards})
     }
     working = true
     const disabled = [...picker.querySelectorAll('button:enabled,input:enabled,select:enabled')]
