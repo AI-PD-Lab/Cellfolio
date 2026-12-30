@@ -647,6 +647,7 @@ async function openImageLab({ target = null, files = null } = {}) {
     'type.8bit',
     'type.32bit',
     'type.rgb',
+    'measure.mark',
     'tracking.track',
     'tracking.edit_model',
     'tracking.motion',
@@ -658,8 +659,8 @@ async function openImageLab({ target = null, files = null } = {}) {
   const groups = {
     view: ['adjust', 'color', 'type'],
     filter: ['filters', 'process', 'noise', 'math', 'pixels'],
-    measure: ['analyze', 'morpho', 'mesh', 'volume'],
-    regions: ['selection', 'overlay', 'edit', 'regions'],
+    measure: ['analyze', 'measure', 'morpho', 'mesh', 'volume'],
+    regions: ['measure', 'selection', 'overlay', 'edit', 'regions'],
     mask: ['threshold', 'binary', 'segment', 'segment3d'],
     series: ['stacks', 'tracking', 'timelapse', 'registration'],
     geometry: ['image'],
@@ -667,6 +668,7 @@ async function openImageLab({ target = null, files = null } = {}) {
   }
   const iconsByType = {
     filters: 'sliders-horizontal',
+    measure: 'ruler',
     fiji: 'microscope',
     math: 'calculator',
     pixels: 'square-function',
@@ -1314,6 +1316,9 @@ async function openImageLab({ target = null, files = null } = {}) {
     )
     const rois = result.regions || []
     const manager =
+      (!trial
+        ? b('markObjects', 'map-pin', 'Count & measure', 'Draw and edit point counts and rulers', 'border')
+        : '') +
       f('showRegions', 'Show region outlines', showRegions, 'check') +
       f('showNames', 'Show names in preview', showNames, 'check') +
       (result.regionCount > 500 ? help('Showing first 500 regions. Measurements include all.') : '') +
@@ -1395,7 +1400,10 @@ async function openImageLab({ target = null, files = null } = {}) {
         '</div>'
       )
     function control(p) {
-      const trackControl = ImageTracks.controls(trial, p.name) || ImageLearning.controls(trial, p.name)
+      const trackControl =
+        ImageTracks.controls(trial, p.name) ||
+        ImageLearning.controls(trial, p.name) ||
+        ImageMarks.controls(trial, p.name)
       if (trackControl) return trackControl
       const k = 'arg.' + p.name
       const val = trial.params[p.name] ?? p.default
@@ -1683,6 +1691,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       'analyze.stack_histogram',
       'tracking.motion',
       'tracking.profiles',
+      'measure.neighbors',
     ].includes(op.id)
       ? 'plot'
       : [
@@ -1783,6 +1792,7 @@ async function openImageLab({ target = null, files = null } = {}) {
       !key.startsWith('registration.') &&
       !key.startsWith('segment') &&
       !key.startsWith('tracking.') &&
+      !key.startsWith('measure.') &&
       !key.startsWith('morpho.') &&
       !['stacks.to_images', 'filters.nlmeans', 'edit.paint_stroke', 'analyze.particles'].includes(key)
     side = 'adjust'
@@ -2648,6 +2658,7 @@ async function openImageLab({ target = null, files = null } = {}) {
           ...ImageAlignment.exports(recipe),
           ...ImageTracks.menu(recipe),
           ...ImageLearning.menu(result),
+          ...ImageMarks.menu(result),
           ['recipe', 'Recipe · processing steps'],
           ...(result.tables.length ? [['csv', 'CSV · selected result table']] : []),
         ],
@@ -2929,11 +2940,19 @@ async function openImageLab({ target = null, files = null } = {}) {
               : 'Unlink · ' + linkedResults.length
         },
       )
+    if (action === 'markObjects' && !trial && !busy) choose('measure.mark')
     if (action === 'tracks' && !trial && !busy) choose('tracking.edit_model')
     if (
-      ['markPairs', 'arrangeTiles', 'mappingText', 'tracks', 'trackXML', 'loadTraining', 'learn'].includes(
-        action,
-      )
+      [
+        'markPairs',
+        'arrangeTiles',
+        'mappingText',
+        'tracks',
+        'trackXML',
+        'loadTraining',
+        'learn',
+        'markObjects',
+      ].includes(action)
     ) {
       if (!trial || busy) throw Error('Choose a tool and wait for the input images to finish loading.')
       const step = trial
@@ -2952,13 +2971,46 @@ async function openImageLab({ target = null, files = null } = {}) {
         result = baseResult
         showState()
         message(
-          op.startsWith('segment')
-            ? 'Settings ready. Preview or apply to use these marks and training data.'
-            : op.startsWith('tracking.')
-              ? 'Tracking settings ready. Apply to update paths and measurements.'
-              : 'Coordinates loaded. Preview the alignment before applying it.',
+          op === 'measure.mark'
+            ? 'Marks ready. Apply to update counts and measurements.'
+            : op.startsWith('segment')
+              ? 'Settings ready. Preview or apply to use these marks and training data.'
+              : op.startsWith('tracking.')
+                ? 'Tracking settings ready. Apply to update paths and measurements.'
+                : 'Coordinates loaded. Preview the alignment before applying it.',
         )
         return true
+      }
+      if (action === 'markObjects') {
+        const input = editing >= 0 ? inputOnly(step) : recipe
+        const base = { ...input, overlays: false }
+        const params = { ...step.params }
+        if (baseResult.markCount && (!params.marks || params.marks === '[]')) {
+          const saved = await runtimeImage(base, {
+            includeRegions: false,
+            includeMarks: true,
+            returnPreview: false,
+          })
+          if (trial !== step || !ready()) return
+          params.marks = saved.marks
+        }
+        return ImageMarks.editor(ui, {
+          image: stored(),
+          params,
+          run: (position) =>
+            runtimeImage(
+              { ...base, position },
+              { maxSide: 1400, includeRegions: false, thresholdPreview: false },
+            ),
+          read: (marks) => {
+            const { steps, layers, overlays, presentation, cutout, ...current } = base
+            return runtimeImage(
+              { steps: [...steps, { ...current, op: 'measure.mark', params: { marks, overlay: false } }] },
+              { includeRegions: false, includeMarks: true, returnPreview: false },
+            )
+          },
+          update,
+        })
       }
       if (action === 'mappingText') return ImageAlignment.textFile(step, update)
       if (action === 'trackXML') return ImageTracks.openXML(update)

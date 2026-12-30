@@ -493,6 +493,10 @@ export const laboratoryTools = [
       showMask: { ...index, description: 'Preview this layer mask (zero based).' },
       returnPreview: { type: 'boolean' },
       includeRegions: { type: 'boolean' },
+      includeMarks: type(
+        'boolean',
+        'Return the calibrated measurement and counter marks on the active image. See measure.mark markGuide for the coordinate format.',
+      ),
       includeTracks: type(
         'boolean',
         'Return the spot and track model with coordinates, IDs and lineage links. Use with tracking.edit_model. See editGuide for changes.',
@@ -507,6 +511,8 @@ export const laboratoryTools = [
           'volume',
           'classifier',
           'classifier3d',
+          'counter_xml',
+          'marks_json',
           'trackmate',
           'tracks_csv',
           'track_features',
@@ -529,7 +535,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'counter_xml exports Fiji Cell Counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],

@@ -166,6 +166,8 @@ math.sqrt
 math.square
 math.subtract
 math.xor
+measure.mark
+measure.neighbors
 mesh.measure
 morpho.analyze_regions
 morpho.analyze_regions_3d

@@ -283,6 +283,7 @@ const ScienceData = (() => {
       xml: 12 * 1024 ** 2,
       training: 12 * 1024 ** 2,
       changes: 512000,
+      marks: 2500000,
     })
     valid(
       isObject(recipe) &&

@@ -54,6 +54,7 @@ SAFE_FIELDS = {
 }
 LOCAL = (
     "pixel_ops",
+    "image_marks",
     "pixel_learning",
     "tracking_ops",
     "registration_ops",
@@ -79,6 +80,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import image_marks  # noqa: F401
         import pixel_learning  # noqa: F401
         import tracking_ops  # noqa: F401
         import registration_ops  # noqa: F401
@@ -159,6 +161,10 @@ def image_catalog():
 
             commands[-1]["formulaGuide"] = pixel_formula.PRESETS
             commands[-1]["scope_param"] = d["id"] == "pixels.formula"
+        if d["id"] == "measure.mark":
+            import image_marks
+
+            commands[-1]["markGuide"] = image_marks.GUIDE
         if d["id"] == "tracking.edit_model":
             import tracking_ops
 
@@ -406,13 +412,18 @@ def params_for(op, raw, session):
             limit = (
                 12 * 1024**2
                 if (op.id, p.name) in (("tracking.load_model", "xml"), ("segment.restore_training", "training"))
+                else 2_500_000
+                if (op.id, p.name) == ("measure.mark", "marks")
                 else 512000
                 if (op.id, p.name) == ("tracking.edit_model", "changes")
                 else 120000
                 if p.type == "text"
                 else 2048
             )
-            if (op.id, p.name) == ("tracking.edit_model", "changes") and isinstance(value, list):
+            if (op.id, p.name) in (
+                ("tracking.edit_model", "changes"),
+                ("measure.mark", "marks"),
+            ) and isinstance(value, list):
                 value = json.dumps(value)
             require(
                 isinstance(value, str) and len(value) <= limit,
@@ -598,7 +609,9 @@ def draw(img, session, settings, notes):
         rendered = Image.fromarray(np.ascontiguousarray(rgb))
         if "A" in result.getbands():
             rendered.putalpha(result.getchannel("A"))
-        result = rendered
+        import image_marks
+
+        result = image_marks.burn(rendered, img)
     return result
 
 
@@ -647,7 +660,7 @@ def add_graph(output, response):
                 output["plots"].append(
                     dict(
                         title=title,
-                        x="Intensity",
+                        x=str(hist.get("axis", "Intensity"))[:100],
                         y="Count",
                         legend=False,
                         series=[
@@ -814,6 +827,7 @@ def image_job(body):
             "probe",
             "thumbnails",
             "includeTracks",
+            "includeMarks",
             "returnPreview",
             "includeRegions",
         },
@@ -952,6 +966,13 @@ def image_job(body):
         output["pixels"] = samples
     import volume_view, volume_mesh, registration_ops, tracking_ops, pixel_learning
 
+    import image_marks
+
+    marks = image_marks.current(session, img)
+    if marks:
+        output["markCount"] = len(marks)
+    if bool_value(body.get("includeMarks", False), "Include marks"):
+        output["marks"] = marks
     classifiers = pixel_learning.info(session)
     if classifiers:
         output["classifiers"] = classifiers
@@ -976,6 +997,8 @@ def image_job(body):
             *volume_view.KINDS,
             *registration_ops.REGISTRATION,
             *tracking_ops.EXPORTS,
+            "counter_xml",
+            "marks_json",
             *pixel_learning.FORMATS,
         ],
         "export format",
@@ -1032,6 +1055,12 @@ def image_job(body):
         output["notes"].append(
             "Training files contain labeled numeric features. Reopening refits the estimator. Do not share sensitive sample features."
         )
+    if kind in ("counter_xml", "marks_json"):
+        output["file"] = image_marks.export(session, img, kind)
+        if kind == "counter_xml":
+            output["notes"].append(
+                "Cell Counter XML references image.tif and stores the pixel containing each point. Use marks_json to preserve subpixel positions, rulers and colors."
+            )
     if kind in tracking_ops.EXPORTS:
         output["file"] = tracking_ops.export(session, img, kind)
         if kind == "trackmate":

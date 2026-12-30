@@ -3610,3 +3610,41 @@
     width: 90px;
   }
 }
+
+#lab .mark-editor .learn-bar button {
+  gap: 5px;
+}
+#lab .mark-editor .learn-bar {
+  gap: 5px;
+}
+#lab .mark-planes {
+  gap: 9px;
+}
+#lab .mark-pos label {
+  flex: 1;
+}
+#lab .mark-pos label span {
+  flex: none;
+}
+#lab .mark-pos label input {
+  min-width: 0;
+  flex: 1;
+}
+#lab .mark-summary {
+  color: #5535bd;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.55;
+  border-radius: 8px;
+  background: #f5f2ff;
+  padding: 9px 10px;
+}
+#lab .mark-editor .lab-quiet[data-mark='vertex'] {
+  min-width: 75px;
+  text-align: center;
+}
+@media (max-width: 1070px) {
+  #lab .mark-editor .learn-bar button span {
+    display: none;
+  }
+}

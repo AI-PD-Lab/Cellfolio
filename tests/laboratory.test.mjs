@@ -257,6 +257,30 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     prediction.pixels.map((p) => p[2]),
     [0, 1],
   )
+  const instructions = await api.execute('science_catalog', { area: 'images', id: 'measure.mark' })
+  assert.equal(instructions.command.markGuide.examples.length, 4)
+  const count = await talk('process_image', {
+    sources: [{ sample: 'spots' }],
+    recipe: {
+      steps: [
+        { op: 'measure.mark', params: { marks: instructions.command.markGuide.examples } },
+        { op: 'measure.neighbors' },
+      ],
+    },
+    includeMarks: true,
+    export: 'counter_xml',
+    returnPreview: false,
+  })
+  assert.equal(count.isError, undefined, count.content[0].text.slice(0, 200))
+  const measured = JSON.parse(count.content[0].text)
+  assert.equal(measured.markCount, 4)
+  assert.equal(measured.marks[1].name, 'Group B')
+  assert.equal(measured.tables.find((t) => t.name === 'Rulers').rows.length, 2)
+  assert.equal(measured.tables.find((t) => t.name === 'Neighbor distances').rows.length, 2)
+  assert.match(
+    Buffer.from(count.content[1].resource.blob, 'base64').toString('utf8'),
+    /CellCounter_Marker_File/,
+  )
   const palette = {
     name: 'Dawn',
     colors: ['#000000', '#ff4400', '#ffffff'],
