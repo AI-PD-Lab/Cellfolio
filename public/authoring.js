@@ -1482,6 +1482,7 @@ function createAuthoring(engine, library) {
     Parametric,
     TypeLayout,
     BioBrush,
+    LayerDocuments,
     Routes,
   }
   return studio

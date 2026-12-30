@@ -164,7 +164,12 @@ def composite(size, parts):
     return out
 
 
-def write_ora(out, merged, parts, notes):
+def credit_text(value):
+    require(isinstance(value, str) and len(value) <= 320000, "Artwork credits exceed the document limit.")
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]", "", value)
+
+
+def write_ora(out, merged, parts, notes, credits=""):
     root = ET.Element("image", version="0.0.6", w=str(merged.width), h=str(merged.height), name="Cellfolio")
     stack = ET.SubElement(root, "stack")
     with ZipFile(out, "w", compression=ZIP_STORED) as z:
@@ -190,6 +195,8 @@ def write_ora(out, merged, parts, notes):
             )
             require(out.tell() <= MAX_BATCH_BYTES, "Use fewer or smaller layers to fit 64 MiB.")
         z.writestr("stack.xml", ET.tostring(root, encoding="utf-8", xml_declaration=True))
+        if credits:
+            z.writestr("Cellfolio/credits.txt", credits.encode("utf-8"))
         z.writestr("mergedimage.png", encode(merged))
         thumb = merged.copy()
         thumb.thumbnail((256, 256), Image.Resampling.LANCZOS)
@@ -259,10 +266,14 @@ def read_ora(raw, notes):
             require(merged.size == size, "The OpenRaster preview has the wrong size.")
         else:
             merged = composite(size, parts)
+        if "Cellfolio/credits.txt" in z.namelist():
+            merged.info["cf_credits"] = credit_text(
+                get("Cellfolio/credits.txt", 1_280_000).decode("utf-8", "replace")
+            )
     return merged, parts
 
 
-def write_psd(out, merged, parts, notes):
+def write_psd(out, merged, parts, notes, credits=""):
     from psd_tools import PSDImage
     from psd_tools.constants import BlendMode, Compression
     from psd_tools.api.numpy_io import encode_image_data
@@ -287,6 +298,17 @@ def write_psd(out, merged, parts, notes):
     rgba = np.asarray(merged, dtype="f") / 255
     data = encode_image_data(ps, rgba[..., :3], rgba[..., 3:])
     ps.low_level.image_data.set_data(data, ps.low_level.header)
+    if credits:
+        from psd_tools.constants import Resource
+        from psd_tools.psd.image_resources import ImageResource
+        from xml.sax.saxutils import escape
+
+        xmp = (
+            '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cf="urn:cellfolio:credits:1"><dc:description><rdf:Alt><rdf:li xml:lang="x-default">'
+            + escape(credits)
+            + "</rdf:li></rdf:Alt></dc:description><cf:artwork>true</cf:artwork></rdf:Description></rdf:RDF></x:xmpmeta>"
+        ).encode()
+        ps.image_resources[Resource.XMP_METADATA] = ImageResource(key=Resource.XMP_METADATA, data=xmp)
     ps.low_level.write(out)
 
 
@@ -384,6 +406,17 @@ def read_psd(raw, notes):
             note(notes, "No saved composite was available. Cellfolio rendered the imported layers.")
         if not parts:
             parts.append(Part(merged.convert("RGBA"), "Composite"))
+    from psd_tools.constants import Resource
+
+    packet = ps.image_resources.get_data(Resource.XMP_METADATA)
+    if isinstance(packet, bytes) and len(packet) <= 2_000_000 and b"cf:artwork" in packet:
+        try:
+            root = fromstring(packet, forbid_dtd=True)
+            desc = root.find(".//{http://purl.org/dc/elements/1.1/}description")
+            if desc is not None and root.find(".//{urn:cellfolio:credits:1}artwork") is not None:
+                merged.info["cf_credits"] = credit_text("".join(desc.itertext()))
+        except (ValueError, ET.ParseError):
+            note(notes, "Check the source document’s artwork credits before publication.")
     return merged.convert("RGBA"), parts
 
 
@@ -399,7 +432,7 @@ def read(raw, ext, notes):
         ) from exc
 
 
-def write(ext, merged, parts, notes):
+def write(ext, merged, parts, notes, credits=""):
     from sequence import file
 
     require(ext in TYPES, "Choose PSD or OpenRaster.")
@@ -410,7 +443,9 @@ def write(ext, merged, parts, notes):
         "This document exceeds the layered pixel budget. Reduce export resolution.",
     )
     stream = io.BytesIO()
-    (write_psd if ext == "psd" else write_ora)(stream, merged.convert("RGBA"), parts, notes)
+    (write_psd if ext == "psd" else write_ora)(
+        stream, merged.convert("RGBA"), parts, notes, credit_text(credits)
+    )
     return {**file(stream.getvalue(), TYPES[ext], ext), "basename": "layers"}
 
 
@@ -479,6 +514,8 @@ def exchange(request):
         result = dict(
             width=merged.width, height=merged.height, format=ext, notes=notes, layers=[p.info() for p in parts]
         )
+        if merged.info.get("cf_credits"):
+            result["credits"] = merged.info["cf_credits"]
         if len(parts) <= 48 and merged.width * merged.height * sum(p.visible for p in parts) <= 170_000_000:
             result["recipe"] = recipe(parts)
         if request.get("pixels") is True:
@@ -498,7 +535,8 @@ def exchange(request):
     merged = png(unbase64(request.get("merged")))
     dimensions(*merged.size)
     parts = []
-    budget = [LIMIT]
+    budget = [360_000_000]
+    stored = [LIMIT]
     for layer in data:
         require(isinstance(layer, dict), "Choose a raster layer.")
         raster = png(unbase64(layer.get("bytes")), budget)
@@ -513,7 +551,10 @@ def exchange(request):
         )
         require(isinstance(p.visible, bool) and isinstance(p.blend, str), "Check visibility and blending.")
         parts.append(p.crop())
-    return dict(file=write(ext, merged, parts, notes), layers=len(parts), notes=notes)
+        charge(stored, *p.image.size)
+    return dict(
+        file=write(ext, merged, parts, notes, request.get("credits", "")), layers=len(parts), notes=notes
+    )
 
 
 class Capture:

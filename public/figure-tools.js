@@ -282,7 +282,7 @@ function figureTools(el) {
     '<h3>Exchange</h3>' +
     btn('printSize', 'printer', 'Publication PNG') +
     btn('affinity', 'layers-3', 'Affinity projects') +
-    btn('openVector', 'file-input', 'Open editable SVG') +
+    btn('openVector', 'file-input', 'Open SVG, PSD or ORA') +
     '<p class="sub">Select artwork to repeat it, export it separately or fit it into a grid.</p>'
 }
 acts.transformSelection = () => {

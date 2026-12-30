@@ -922,3 +922,65 @@ test(
     await assert.rejects(execute('analyze_figure', { method: 'welch' }), /Choose a worksheet/)
   },
 )
+
+test(
+  'Layered figure exchange uses named pixels and preserves object order, opacity and art credits',
+  { skip: !enabled || !E.graphics.png },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const api = memory(sci)
+    const input = structuredClone(source)
+    input.importCredit = 'Contributor α & β <test>'
+    Object.assign(input.things[0], { layerName: 'First rectangle', opacity: 0.8, blend: 'multiply' })
+    input.things[1].hidden = true
+    const { id } = await api.save(input)
+    for (const format of ['psd', 'ora']) {
+      const { resource, layers } = await api.execute('export_figure', {
+        id,
+        format,
+        transparent: true,
+        layerMode: 'objects',
+        width: 1190,
+      })
+      assert.equal(layers, 2)
+      const file = { name: 'Trial.' + format, bytes: resource.blob }
+      const info = await api.execute('inspect_layered_file', file)
+      assert.equal(info.layers.length, 2)
+      assert.equal(info.credits, input.importCredit)
+      assert.equal(info.layers[0].name, 'First rectangle')
+      assert.equal(info.layers[0].blend, 'multiply')
+      assert.ok(Math.abs(info.layers[0].opacity - 0.8) < 0.01)
+      const preview = await api.execute('import_layered_figure', { file, dryRun: true, preview: true })
+      assert.ok(preview.preview.startsWith('data:image/png;base64,'))
+      assert.equal(preview.dryRun, true)
+      const opened = await api.execute('import_layered_figure', { file })
+      const project = (await api.read(opened.id)).doc
+      assert.equal(project.things.length, 2)
+      assert.equal(project.importCredit, input.importCredit)
+      assert.equal(project.things[0].layerName, input.things[0].layerName)
+      assert.equal(project.things[0].x, 100)
+      assert.equal(project.things[1].y, 152)
+      assert.equal(project.things[0].blend, 'multiply')
+      const selection = await api.execute('export_figure', { id, format, selection: ['a'], width: 310 })
+      assert.equal(selection.layers, 2)
+      assert.equal(selection.objects, 1)
+    }
+  },
+)
+test('Automatic raster layer planning respects contiguous groups, limits and transparency', () => {
+  const things = Array.from({ length: 132 }, (_, i) => ({
+    ...source.things[i % 3],
+    id: 'id' + i,
+    group: 'grp' + Math.floor(i / 6),
+  }))
+  const fig = { ...empty, things }
+  const plan = A.LayerDocuments.plan
+  const auto = plan(fig)
+  assert.equal(auto.layers.length, 23)
+  assert.equal(auto.layers[0].name, 'Background')
+  const isolate = plan(fig, { layerMode: 'groups', transparent: true })
+  assert.equal(isolate.layers.length, 22)
+  assert.throws(() => plan(fig, { layerMode: 'objects' }), /automatic/i)
+  assert.throws(() => plan(fig, { width: 9998 }), /17 megapixels/)
+})

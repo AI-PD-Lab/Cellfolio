@@ -63,6 +63,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
   const available = ['project', 'svg', 'credits', 'csv', 'image', 'recipe', 'chart_svg']
   if (science) available.push('xlsx', 'pzfx')
   if (engine.graphics?.png) available.push('png')
+  if(science&&engine.graphics?.png)available.push('psd','ora')
   if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
   const tools = [
@@ -195,7 +196,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     ),
     make(
       'export_figure',
-      'For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance.',
+      'For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
         board,
@@ -213,6 +214,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
         format: oneOf(...available),
         ...(science
           ? {
+              layerMode:oneOf('auto','objects','groups'),
               sheets: array(sheet, 120),
               workbook: record(
                 Object.fromEntries(
@@ -249,6 +251,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     const image = precise('process_image')
     const settings = precise('analyze_data')
     tools.push(
+      make('import_layered_figure','Import a PSD or ORA into a new Cellfolio figure with independently movable pixel layers. Masks are applied to layer transparency. For measurements or mask controls, use inspect_layered_file with edit_image.',{file:record(precise('inspect_layered_file'),['name','bytes']), name, preview:bool,dryRun:bool},['file'],'write'),
       make(
         'edit_worksheet',
         'Import text or workbook data using file with action import. Use formulas with expression to add or edit in-table calculated columns. Use freeze to keep their values or removeFormulas to remove the columns. Use revise on a calculated sheet to change method, input, index or options. Options replace the old settings when given. Use repeat with an input sheet to copy its entire calculation chain onto another data source, matching by column heading or byPosition. Returns a revision only after all calculations succeed.',
@@ -1037,8 +1040,8 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       type = a.format
     if (a.selection)
       check(
-        ['png', 'svg', 'credits'].includes(type),
-        'Selection export is available for SVG, PNG and credits.',
+        ['png', 'svg', 'credits','psd','ora'].includes(type),
+        'Selection export supports SVG, PNG, PSD, OpenRaster and credits.',
       )
     const collection = ['pdf', 'pptx', 'zip'].includes(type)
     if (collection) {
@@ -1052,8 +1055,8 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     }
     if (!collection && (a.slice || a.bleed))
       check(
-        ['png', 'svg', 'credits'].includes(type) && !a.selection && !(a.bleed && a.slice),
-        'Choose a single artboard area for PNG, SVG or credits.',
+        ['png', 'svg', 'credits','psd','ora'].includes(type) && !a.selection && !(a.bleed && a.slice),
+        'Choose a single artboard area for PNG, SVG, PSD, OpenRaster or credits.',
       )
     const project = B.choose(original, a.board)
     const single = B.page(project)
@@ -1095,6 +1098,15 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       const worker = engine.press()
       const out = await worker.publish(d, a)
       return { ...file(type, out.mimeType, worker.base64(out.data), true), ...out.report }
+    }
+    if(['psd','ora'].includes(type)){
+      check(science&&graphics.png,'Open the local science edition to export raster layers.')
+      const result=await editor.LayerDocuments.encode(d,{format:type,width:a.width,transparent:a.transparent,layerMode:a.layerMode,
+        label:o=>editor.layerInfo(o).name,credits:graphics.credits({...d,things:d.things.filter(o=>!o.hidden&&o.opacity!==0)})},
+        async (page,width,transparent)=>(await graphics.png(page,{width,transparent})).bytes,
+        payload=>science.run('layer_document',payload))
+      const {file:asset,...details}=result
+      return {...file(type,asset.type,asset.bytes,true),...details}
     }
     if (type === 'project') {
       if (!a.includeSources) {
@@ -1310,6 +1322,12 @@ export function studioService({ engine, science, save, read, manage, summary, ob
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
     if (name === 'manage_figure') return manage(a.id, a)
     if (name === 'export_figure') return exportFigure(a)
+    if (name === 'import_layered_figure'){
+      check(a.file?.bytes,'Provide a layered file.')
+      const content=await science.run('layer_document',{file:a.file,pixels:true})
+      const {project,notes}=editor.LayerDocuments.project(content,a.name||a.file.name)
+      return finish(engine.validate(project),{preview:a.preview,dryRun:a.dryRun},{notes,format:content.format,layers:project.things.length})
+    }
     if (name === 'import_figure')
       return finish(engine.validate({ ...a.project, ...(a.name ? { name: a.name } : {}) }), a)
     if (name === 'edit_figure') {

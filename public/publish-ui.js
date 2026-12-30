@@ -102,6 +102,8 @@ function exportBox(figure = doc, format = 'png') {
     ['pptx', 'PowerPoint · editable slides'],
     ['svg', 'SVG vector'],
     ['layered', 'Layered SVG · Affinity'],
+    ['psd', 'PSD · Affinity or Photoshop'],
+    ['ora', 'OpenRaster · pixel layers'],
     ['zip', 'Batch export · ZIP'],
     ['affinity', 'Affinity project (.af)…'],
     ['json', 'Editable Cellfolio project'],
@@ -119,6 +121,8 @@ function exportBox(figure = doc, format = 'png') {
   const notes = {
     png: 'Use a transparent background to place this image on another figure. Include the artwork credits with your publication.',
     svg: 'Keep text and lines as vectors. This file includes artwork credits.',
+    psd: 'Visible objects become named pixel layers. Keep a Cellfolio copy for editable text and charts. Layers can reveal covered content.',
+    ora: 'Visible objects become named pixel layers for Krita or GIMP. Keep a Cellfolio copy to edit vectors and charts.',
     layered: 'Use this file to edit individual icon shapes in another vector editor.',
     pptx: 'Text, basic shapes and straight lines stay editable. Icons and graphs are separate pictures. Slide dimensions follow the first artboard.',
     pdf: 'Keeps text searchable and embeds the DejaVu Sans font. Filtered objects render as images. Blended pages keep their exact appearance.',
@@ -160,6 +164,11 @@ function exportBox(figure = doc, format = 'png') {
       ['both', 'SVG and PNG'],
       ['svg', 'SVG only'],
       ['png', 'PNG only'],
+    ]) +
+    field('Layers', 'pbLayers', [
+      ['auto', 'Automatic'],
+      ['objects', 'One per object'],
+      ['groups', 'Keep groups together'],
     ]) +
     field('Output scale', 'ratio', [
       [1, '1×'],
@@ -203,6 +212,7 @@ function exportBox(figure = doc, format = 'png') {
       slices: ['only', 'also'].includes(scope) ? scope : undefined,
       transparent: !q('#bg').parentElement.hidden && q('#bg').checked,
       assets: q('#pbAssets').value,
+      ...(['psd', 'ora'].includes(format) ? { layerMode: q('#pbLayers').value } : {}),
       ratio: +q('#ratio').value,
       flatten: q('#pbFlat').checked,
       bleed: !q('#pbBleed').parentElement.hidden && q('#pbBleed').checked,
@@ -247,13 +257,15 @@ function exportBox(figure = doc, format = 'png') {
     show('#pbBoard', !project && scope.value === 'one' && pages.length > 1)
     show('#pbSlice', scope.value === 'slice')
     q('#pbPages').hidden = scope.value !== 'custom'
+    const bitmap = ['png', 'psd', 'ora'].includes(fmt)
+    show('#pbLayers', ['psd', 'ora'].includes(fmt))
     show('#pbAssets', fmt === 'zip')
     show('#pbFlat', flat)
     show(
       '#ratio',
-      fmt === 'png' || (fmt === 'zip' && q('#pbAssets').value !== 'svg') || (flat && q('#pbFlat').checked),
+      bitmap || (fmt === 'zip' && q('#pbAssets').value !== 'svg') || (flat && q('#pbFlat').checked),
     )
-    show('#bg', ['png', 'svg', 'layered', 'zip', 'pdf'].includes(fmt))
+    show('#bg', bitmap || ['svg', 'layered', 'zip', 'pdf'].includes(fmt))
     show(
       '#pbBleed',
       !project &&
@@ -283,7 +295,7 @@ function exportBox(figure = doc, format = 'png') {
     const d = area(targets[viewIndex], a)
     q('#pbCaption').textContent =
       (targets.length > 1 ? viewIndex + 1 + ' / ' + targets.length + '  ·  ' : '') + d.name
-    const ratio = fmt === 'png' || fmt === 'zip' ? a.ratio : 1
+    const ratio = bitmap || fmt === 'zip' ? a.ratio : 1
     const dimensions = Math.round(d.w * ratio) + ' × ' + Math.round(d.h * ratio) + ' px'
     const details =
       fmt === 'pdf'
@@ -296,13 +308,26 @@ function exportBox(figure = doc, format = 'png') {
       (targets.length > 1 ? targets.length + (fmt === 'pptx' ? ' slides' : ' pages') + '  ·  ' : '') +
         details,
     )
+    if (['ora', 'psd'].includes(fmt)) {
+      try {
+        const plan = LayerDocuments.plan(d, { ...a, width: Math.round(d.w * ratio) })
+        msg(
+          details +
+            ' · ' +
+            plan.layers.length +
+            ' layers' +
+            (plan.complex ? ' · Check grouped blends' : ''),
+        )
+      } catch (e) {
+        msg(e.message, true)
+        q('[data-pub=publish]').disabled = true
+      }
+    }
     for (const el of q('#ratio').options)
       el.textContent =
         el.value +
         '×' +
-        (fmt === 'png'
-          ? '   ·   ' + Math.round(d.w * el.value) + ' × ' + Math.round(d.h * el.value) + ' px'
-          : '')
+        (bitmap ? '   ·   ' + Math.round(d.w * el.value) + ' × ' + Math.round(d.h * el.value) + ' px' : '')
     try {
       await loadDoc(d)
       if (stamp !== render) return
@@ -355,6 +380,30 @@ function exportBox(figure = doc, format = 'png') {
         download(result.data, result.mimeType, fmt, figure.name)
         if (result.report.rasterPages && !a.flatten)
           toast('Pages with blend modes were exported as images.')
+      } else if (['psd', 'ora'].includes(fmt)) {
+        const result = await LayerDocuments.encode(
+          d,
+          {
+            ...a,
+            width: Math.round(d.w * a.ratio),
+            label: (o) => engine.author.layerInfo(o).name,
+            credits: credits({ ...d, things: d.things.filter((o) => !o.hidden && o.opacity !== 0) }),
+          },
+          async (fig, w, transparent) => {
+            const canvas = await artBitmap(fig, w, transparent)
+            try {
+              const blob = await new Promise((r) => canvas.toBlob(r))
+              if (!blob) throw Error('Choose a smaller output scale.')
+              return await LabUI.fileBytes(blob)
+            } finally {
+              canvas.width = canvas.height = 1
+            }
+          },
+          (payload) => LabUI.request('layer_document', payload),
+          (i, n) =>
+            msg(i === n ? 'Writing ' + fmt.toUpperCase() + '…' : 'Preparing layer ' + (i + 1) + ' of ' + n),
+        )
+        LabUI.binary(result.file.bytes, result.file.type, fmt, d.name)
       } else if (fmt === 'png') {
         const can = await artBitmap(d, Math.round(d.w * a.ratio), a.transparent)
         const blob = await new Promise((r) => can.toBlob(r))

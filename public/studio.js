@@ -1175,6 +1175,7 @@ $('#open').onchange = async (e) => {
     if (!file) return
     if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})
     if (/\.svg$/i.test(file.name)) return await importSVGFile(file)
+    if (/\.(psd|ora)$/i.test(file.name)) return await importLayerFile(file)
     if (/\.af(design|photo|pub)?$/i.test(file.name)) return affinityDialog(doc, file)
     const d = engine.validate(JSON.parse(await file.text()))
     if (!valid(d)) throw Error()

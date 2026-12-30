@@ -543,7 +543,22 @@ async function importLayeredSVG(raw, name) {
   }
 }
 async function previewVector(raw, name) {
-  const { project, notes } = await importLayeredSVG(raw, name)
+  return previewArtwork(await importLayeredSVG(raw, name))
+}
+async function importLayerFile(file) {
+  try {
+    if (file.size > 64 * 1024 * 1024) throw Error('Use a layered file up to 64 MiB.')
+    const answer = await LabUI.request('layer_document', {
+      file: { name: file.name, bytes: await LabUI.fileBytes(file) },
+      pixels: true,
+    })
+    const { project, notes } = LayerDocuments.project(answer, file.name)
+    return previewArtwork({ project: engine.validate(project), notes })
+  } catch (e) {
+    toast(e.message || 'This document could not be opened.')
+  }
+}
+function previewArtwork({ project, notes }) {
   const counts = new Map()
   for (const o of project.things) counts.set(o.kind, (counts.get(o.kind) || 0) + 1)
   const summary = [...counts]
@@ -604,7 +619,10 @@ function pickVector(accept, callback) {
   }
   input.click()
 }
-acts.openVector = () => pickVector('.svg', importSVGFile)
+acts.openVector = () =>
+  pickVector('.svg,.psd,.ora', (file) =>
+    /\.svg$/i.test(file.name) ? importSVGFile(file) : importLayerFile(file),
+  )
 acts.affinity = () => affinityDialog(doc)
 async function exchangeRequest(action, body, ext = '') {
   const r = await fetch('/api/affinity?action=' + action + '&ext=' + encodeURIComponent(ext), {
@@ -619,7 +637,7 @@ function affinityDialog(figure, nativeFile) {
   const desktop = location.protocol === 'cellfolio:'
   modal(
     'Affinity projects',
-    '<div class="exchange"><p>Move artwork between editors with live text, vector shapes and named layers. Save a Cellfolio copy to preserve chart data and brush controls.</p><div class="exchangeActions"><button type="button" class="primary" id="sendAffinity" hidden>Open in Affinity</button><button type="button" id="saveLayered">Save layered SVG</button><button type="button" id="openLayered">Import SVG</button></div><p>In Affinity, use File → Save As for a native project. To bring edits back, export as SVG with text preserved and import it here.</p>' +
+    '<div class="exchange"><p>Move artwork between editors with live text, vector shapes and named layers. Save a Cellfolio copy to preserve chart data and brush controls.</p><div class="exchangeActions"><button type="button" class="primary" id="sendAffinity" hidden>Open in Affinity</button><button type="button" id="saveLayered">Save layered SVG</button><button type="button" id="openLayered">Import SVG, PSD or ORA</button></div><p>In Affinity, use File → Save As for a native project. To bring edits back, export as SVG with text preserved and import it here.</p>' +
       (desktop
         ? '<h3>Native files via Affinity</h3><div id="nativeControls"><button type="button" id="saveNative">Export .af</button><button type="button" id="loadNative">Import Affinity file</button></div><details id="setupAffinity"><summary>Set up Cellfolio Exchange in Affinity</summary><ol><li>Use desktop Affinity with scripting enabled. Allow file access to this folder in Settings → Scripting.<br><code id="exchangePath"></code></li><li>Copy the script below. In Affinity’s Script Editor, paste it into a new CommonJS script with file access. Save it as <b>Cellfolio Exchange</b>. It needs no network access.</li><li>Prepare an export or import here. Run the saved script once, then return to Cellfolio and collect the result.</li></ol><textarea readonly aria-label="Cellfolio Exchange script" id="exchangeScript"></textarea><button type="button" id="copyExchange">Copy script</button></details><button type="button" id="showFolder">Show exchange folder</button><div id="queued" hidden><button type="button" class="primary" id="collectExchange">Collect result</button><button type="button" id="cancelExchange">Cancel transfer</button></div>'
         : '<p>Use the Cellfolio desktop app with Affinity installed for native .af transfers.</p>') +

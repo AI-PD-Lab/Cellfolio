@@ -38,6 +38,7 @@ export const extensions = [
   'public/letters.js',
   'public/typeset.js',
   'public/biobrush.js',
+  'public/layer-project.js',
   'public/authoring.js',
   'public/press.js',
   'public/slides.js',
