@@ -1045,6 +1045,16 @@ export function studioService({ engine, science, save, read, list, manage, summa
   }
   function safeLayer(o, recipes) {
     const { src, trace, vector, imageLab, inset, ...rest } = o
+    if (rest.appearance?.paints?.some((p) => p.source?.src)) {
+      rest.appearance = {
+        ...rest.appearance,
+        paints: rest.appearance.paints.map((p) => {
+          if (!p.source?.src) return p
+          const { src, ...metadata } = p.source
+          return { ...p, source: { ...metadata, pixels: editor.Preflight.header(src) } }
+        }),
+      }
+    }
     return {
       ...rest,
       ...(inset ? { inset: editor.Insets.readable(inset) } : {}),

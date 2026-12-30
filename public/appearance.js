@@ -19,7 +19,7 @@ const Appearance = (() => {
     'color',
     'luminosity',
   ]
-  const paints = ['solid', ...FieldPaint.ramps, 'mesh', 'diffusion', 'hatch', 'dots', 'grid']
+  const paints = ['solid', ...FieldPaint.ramps, 'mesh', 'diffusion', 'tile', 'hatch', 'dots', 'grid']
   const effects = {
     shadow: 'Outer shadow',
     innerShadow: 'Inner shadow',
@@ -108,7 +108,9 @@ const Appearance = (() => {
     obj(
       v,
       'kind type color primary start end opacity blend hidden name stops spread radius width side cap join dashes phase angle spacing thickness background ' +
-        FieldPaint.names,
+        FieldPaint.names +
+        ' ' +
+        TilePaint.names,
     )
     const kind = pick(v.kind, ['fill', 'stroke']),
       type = pick(v.type || 'solid', paints)
@@ -149,6 +151,8 @@ const Appearance = (() => {
       FieldPaint.read(v, result)
     } else if (type === 'mesh' || type === 'diffusion') {
       FieldPaint.read(v, result)
+    } else if (type === 'tile') {
+      TilePaint.read(v, result)
     } else if (type !== 'solid') {
       result.spacing = n(v.spacing ?? 12, 2, 500)
       result.thickness = n(v.thickness ?? 2, 0.1, 100)
@@ -300,7 +304,8 @@ const Appearance = (() => {
     )
   }
   const stop = (x, c, a) => '<stop offset="' + x + '" stop-color="' + c + '" stop-opacity="' + a + '"/>'
-  function paintSource(p, id, c, ratio) {
+  function paintSource(p, id, c, ratio, o, artwork) {
+    if (p.type === 'tile') return TilePaint.pattern(p, id, c, ratio, o, artwork?.uri, artwork?.size)
     if (p.type === 'solid') return ''
     if (p.resolution) return FieldPaint.pattern(p, id)
     if (['linear', 'radial'].includes(p.type))
@@ -404,7 +409,7 @@ const Appearance = (() => {
     }
     return list
   }
-  function drawPaints(o, stack, id) {
+  function drawPaints(o, stack, id, artwork) {
     const shape = geometry(o),
       ratio = strokeFactor(o)
     let out = ''
@@ -413,7 +418,7 @@ const Appearance = (() => {
       const token = id + '-p' + i,
         fill = p.kind === 'fill'
       const color = p.primary ? (fill ? o.color : o.stroke) || p.color : p.color
-      const src = paintSource(p, token, color, ratio)
+      const src = paintSource(p, token, color, ratio, o, artwork)
       const ink = src ? 'url(#' + token + ')' : color
       let extra = src,
         wrap = '',
@@ -705,9 +710,9 @@ const Appearance = (() => {
       '</g>'
     )
   }
-  function draw(o, body, id) {
+  function draw(o, body, id, artwork) {
     const a = validate(o.appearance, o)
-    let target = a.paints ? drawPaints(o, a.paints, id) : body
+    let target = a.paints ? drawPaints(o, a.paints, id, artwork) : body
     const pad = Math.max(
       12,
       padding(a) + 6,
@@ -838,6 +843,11 @@ const Appearance = (() => {
       delete o.appearance
       return
     }
+    if (action === 'sample') {
+      check(source && source !== o, 'Choose a separate tile source.')
+      const spec = { kind: 'fill', ...values, type: 'tile', source: TilePaint.snapshot(source) }
+      return edit(o, { action: 'add', section: 'paints', values: spec, index: i })
+    }
     if (action === 'shapeMask') {
       ;(stack.masks ||= []).push({ ...pathMask(source, o), ...values })
     } else {
@@ -897,6 +907,7 @@ const Appearance = (() => {
       paints: starter.paints(),
       paintTypes: paints,
       colorFields: FieldPaint.guide(),
+      tiles: TilePaint.guide(),
       blendModes: modes,
       coordinates:
         'Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
@@ -943,6 +954,7 @@ const Appearance = (() => {
     defaults,
     strokeFactor,
     FieldPaint,
+    TilePaint,
     edit,
     guide,
   }

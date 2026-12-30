@@ -181,7 +181,7 @@ const ToolIndex = (() => {
       [
         'appearance',
         'Appearance',
-        'multiple fills strokes gradient effects shadows mask blend emboss blur diffusion conical mesh spot color diamond spiral',
+        'multiple fills strokes gradient effects shadows mask blend emboss blur diffusion conical mesh spot color diamond spiral motif texture repeat tile bitmap hatch',
         'appearance',
         'any',
       ],

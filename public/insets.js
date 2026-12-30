@@ -141,6 +141,8 @@ const Insets = (() => {
           'Choose original artwork from the current page. An inset cannot contain another inset.',
         )
         size += (l.src?.length || 0) + (l.d?.length || 0)
+        for (const p of l.appearance?.paints || [])
+          size += (p.source?.src?.length || 0) + (p.source?.d?.length || 0)
       }
     }
     ok(total <= 2500 && size <= 160 * 1024 * 1024, 'Choose fewer or smaller inset sources on this page.')
@@ -160,8 +162,10 @@ const Insets = (() => {
     )
   }
   const artwork = (things) =>
-    Diagrams.artwork(
-      LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o])),
+    TilePaint.artwork(
+      Diagrams.artwork(
+        LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o])),
+      ),
     )
   function frame(rows) {
     if (!rows.length) return { x: 0, y: 0, w: 1, h: 1 }

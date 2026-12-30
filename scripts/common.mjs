@@ -34,6 +34,7 @@ export const extensions = [
   'public/batch.js',
   'public/zip-core.js',
   'public/field-paint.js',
+  'public/tile-paint.js',
   'public/appearance.js',
   'public/routes.js',
   'public/geometry.js',

@@ -1086,7 +1086,10 @@ function svgThing(o, edit) {
   }
   if (o.dashed && !o.route) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
   if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
-  if(o.appearance) b=Appearance.draw(o,b,'cf-fx-'+ ++shapeSerial)
+  if(o.appearance) b=Appearance.draw(o,b,'cf-fx-'+ ++shapeSerial,{
+    uri:partURI,
+    size:key=>[byId[key]?.w||1,byId[key]?.h||1],
+  })
   if (o.scaleBar) b += ScaleMarks.draw(o)
   const hit =
     edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
@@ -1188,7 +1191,7 @@ function credits(figure = doc) {
     [
       ...(figure.importCredit ? [figure.importCredit] : []),
       ...new Set(
-        (figure.things.some((o) => o.inset || o.clips || o.diagram) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
+        (figure.things.some((o) => o.inset || o.clips || o.diagram || o.appearance?.paints) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
           .filter((o) => o.key || o.iconName)
           .map((o) =>
             o.key

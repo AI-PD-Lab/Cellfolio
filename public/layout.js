@@ -670,6 +670,8 @@ function createEngine(library) {
       }
       if (o.appearance) {
         const look=Appearance.validate(o.appearance,a)
+        for(const paint of look.paints||[])if(paint.source?.kind==='icon')
+          requireValue(index.has(paint.source.key),'Missing tile icon')
         if(Object.keys(look).length)a.appearance=look
       }
       if (o.parts && (a.key || a.trace || a.vector)) {

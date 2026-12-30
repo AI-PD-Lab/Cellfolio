@@ -464,6 +464,8 @@ const FigureLinks = (() => {
     for (const entry of [...(o.appearance?.paints || []), ...(o.appearance?.effects || [])]) {
       record(entry, ['color', 'background', 'light'])
       for (const stop of entry.stops || []) record(stop, [1])
+      for (const node of entry.nodes || entry.sources || []) record(node, ['color'])
+      record(entry.source, ['stroke'])
     }
     record(o.duplex, ['first', 'second'])
     record(o.typeset, ['background', 'highlight', 'border', 'outline'])

@@ -127,6 +127,25 @@ function appearanceDialog(initial = '') {
   const limit = (k) => ({ paints: 16, effects: 16, masks: 8 })[k]
   const heading = (v) => v.name || titles2[v.kind]
   const row = (body) => '<div class="lab-row ap-row">' + body + '</div>'
+  const tileEditor = createTileEditor({
+    q,
+    ui,
+    base,
+    pick,
+    b,
+    both,
+    hex,
+    range,
+    check,
+    row,
+    num,
+    entry,
+    items,
+    record,
+    redraw,
+    help,
+  })
+  ui.files = (files) => tileEditor.file(entry(), files[0])
   const fieldEditor = createPaintEditor({ q, b, btn, row, pick, both, hex, num, range, help, base })
   const selected = items.map((o) => o.id)
   const label = items.length > 1 ? items.length + ' layers' : layerCaption(base)
@@ -337,6 +356,7 @@ function appearanceDialog(initial = '') {
     )
   }
   function colors(v) {
+    if (v.type === 'tile') return tileEditor.panel(v)
     if (v.nodes || v.sources) return fieldEditor.panel(v)
     const ramp = !!v.stops
     if (!ramp) {
@@ -546,7 +566,7 @@ function appearanceDialog(initial = '') {
         !v.hidden &&
         base.w &&
         base.h &&
-        (v.start || v.nodes || v.sources || mode === 'masks')
+        (v.start || v.nodes || v.sources || v.type === 'tile' || mode === 'masks')
       ) {
         const z = Math.max(w / Math.max(1, svg.clientWidth), h / Math.max(1, svg.clientHeight))
         const guide = (d) =>
@@ -600,7 +620,10 @@ function appearanceDialog(initial = '') {
           ' ' +
           base.h / 2 +
           ')" id="apHandleSpace">'
-        if (v.nodes || v.sources) {
+        if (v.type === 'tile') {
+          handles += tileEditor.overlay(v, handle, guide)
+          message = 'Drag purple to move the pattern, white to resize, and gold to rotate.'
+        } else if (v.nodes || v.sources) {
           const field = fieldEditor.overlay(v, point, handle, guide, z)
           handles += field.html
           message = field.message
@@ -750,7 +773,8 @@ function appearanceDialog(initial = '') {
     if (!v) return
     const [scope, name, axis] = key.split('.')
     let rebuild = false
-    if (scope === 'field') {
+    if (scope === 'tile') rebuild = tileEditor.edit(v, name, val)
+    else if (scope === 'field') {
       rebuild = fieldEditor.edit(v, name, val)
       if (name === 'tool' || name === 'part') return redraw()
       if (v.nodes && name === 'color') {
@@ -885,10 +909,15 @@ function appearanceDialog(initial = '') {
           'Applying replaces the current masks, effects, blend and opacity. On shapes it also replaces stored paints.',
         ),
       'Use style',
-      (layer) => {
+      async (layer) => {
         const p = l[layer.querySelector('select').value]
         if (!p) throw Error('Choose a saved style.')
         const s = p.stack
+        if (shapes && s.paints)
+          await Promise.all(
+            s.paints.filter((p) => p.source?.kind === 'icon').map((p) => loadIcon(p.source.key)),
+          )
+        if (!ui.alive()) return
         stacks.effects = clone(s.effects || [])
         stacks.masks = clone(s.masks || [])
         if (shapes && s.paints) {
@@ -912,6 +941,7 @@ function appearanceDialog(initial = '') {
     const v = entry()
     activeField = ''
     if (key === 'accept') return apply()
+    if (key === 'tile' && v) return tileEditor.action(v, k)
     if (key === 'field' && v) {
       fieldEditor.action(v, k, i)
       if (!['pick', 'display', 'draw'].includes(k)) record(mode)
@@ -1059,6 +1089,7 @@ function appearanceDialog(initial = '') {
     }
   }
   function displace(key, v, old, dx, dy) {
+    if (v.type === 'tile') return tileEditor.move(v, key, old, dx, dy)
     if (v.sources || v.nodes) return fieldEditor.move(v, key, old, dx, dy)
     if (key.startsWith('ramp-')) {
       const [x, y] = old.start,

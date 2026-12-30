@@ -464,6 +464,31 @@ const Preflight = (() => {
         for (const c of [paint.color, paint.background, paint.light]) ink(c)
         for (const [, c] of paint.stops || []) ink(c)
         for (const n of paint.nodes || paint.sources || []) ink(n.color)
+        if (paint.source?.kind === 'bitmap') {
+          const [w, h] = TilePaint.size(paint, o)
+          const [iw, ih] = header(paint.source.src) || [1, 1]
+          const scale = paint.tileFit === 'contain' ? Math.min(w / iw, h / ih) : Math.max(w / iw, h / ih)
+          const ppi = round(pxPerInch / ((1 - paint.gap) * scale))
+          images.push({
+            id: o.id,
+            source: o.id,
+            paint: i,
+            pixels: [iw, ih],
+            ppi,
+            horizontal: ppi,
+            vertical: ppi,
+          })
+          if (ppi < s.minPpi)
+            raise(
+              o,
+              'image',
+              'patternResolution',
+              'Pattern at ' + ppi + ' ppi',
+              'Use a smaller repeat size or replace the pattern with a higher-resolution image.',
+              'review',
+              { paint: i, ppi },
+            )
+        }
         if (!paint.resolution) continue
         const n = paint.resolution,
           ppi = round((n * pxPerInch) / Math.max(o.w, o.h))

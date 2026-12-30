@@ -1041,6 +1041,8 @@ function createAuthoring(engine, library) {
       paint(entry)
       if (entry.light) entry.light = change(entry.light)
       for (const stop of entry.stops || []) stop[1] = change(stop[1])
+      for (const node of entry.nodes || entry.sources || []) node.color = change(node.color)
+      if (entry.source?.stroke) entry.source.stroke = change(entry.source.stroke)
     }
     if (o.duplex?.bases) o.duplex.bases = o.duplex.bases.map(change)
     for (const t of o.chart?.style?.tones || []) paint(t)
@@ -1404,10 +1406,10 @@ function createAuthoring(engine, library) {
       if (op === 'releaseChart') return ChartLayers.apply(d, items, a)
       if (op === 'curve') return PathStudio.edit(d, items, a)
       if (op === 'appearance') {
-        const source = a.action === 'shapeMask' ? key(a.from) : null
+        const source = ['shapeMask', 'sample'].includes(a.action) ? key(a.from) : null
         if (a.hideSource) check(source && !source.locked, 'Choose an unlocked mask layer.')
         const targets = items.filter((o) => o !== source)
-        check(targets.length, 'Choose the objects to mask.')
+        check(targets.length, 'Choose the objects to style.')
         for (const target of targets) Appearance.edit(target, a, source)
         if (a.hideSource) source.hidden = true
         return targets
