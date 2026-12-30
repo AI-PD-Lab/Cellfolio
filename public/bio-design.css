@@ -1,0 +1,394 @@
+#dialog:has(.bis-editor) {
+  min-width: 0;
+  width: min(1214px, 96.5vw);
+  max-height: 96vh;
+  overflow: auto;
+  padding: 20px 23px;
+  color: #30334c;
+}
+#dialog:has(.bis-editor) form > .row:first-child {
+  margin: 0 0 15px;
+}
+#dialog :is(.bis-editor, .bis-bottom) {
+  --bis-edge: #e2e4ef;
+  --bis-accent: #6543d5;
+  --bis-tint: #f0edff;
+  --bis-ink: #343552;
+  font:
+    500 13px/1.35 Inter,
+    Arial,
+    sans-serif;
+}
+#dialog .bis-editor {
+  display: grid;
+  grid-template-columns: clamp(207px, 21vw, 263px) minmax(302px, 1fr) clamp(264px, 26vw, 310px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 19px;
+  height: clamp(393px, calc(93vh - 138px), 735px);
+}
+#dialog .bis-editor :is(.bis-library, .bis-stage, .bis-inspector) {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+#dialog .bis-library {
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+}
+#dialog .bis-stage {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+#dialog .bis-inspector {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+#dialog .bis-tabs,
+#dialog .bis-row,
+#dialog .bis-bottom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+#dialog :is(.bis-spacer, #bis-name, #bis-feedback) {
+  flex: 1;
+}
+#dialog [data-bis] {
+  min-height: 32px;
+  min-width: 0;
+  height: auto;
+  color: var(--bis-ink);
+  background: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--bis-edge);
+  border-radius: 8px;
+  font:
+    600 12px/1.35 Inter,
+    Arial,
+    sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  margin: 0;
+  padding: 6px 9px;
+}
+#dialog .bis-tabs button {
+  flex: 1;
+  padding: 6px 3px;
+}
+#dialog [data-bis] svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+#dialog [data-bis]:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+#dialog [data-bis]:hover:not(:disabled) {
+  background: #f6f5fe;
+  color: var(--bis-accent);
+}
+#dialog [data-bis].chosen,
+#dialog [data-bis][aria-pressed='true'] {
+  background: var(--bis-tint);
+  border-color: #bcaef8;
+  color: var(--bis-accent);
+}
+#dialog .bis-editor label {
+  font-size: 12px;
+  font-weight: 550;
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+  color: #616581;
+  margin: 0;
+}
+#dialog .bis-editor :is(input:not([type='checkbox'], [type='range'], [type='color']), select) {
+  background: white;
+  color: var(--bis-ink);
+  border: 1px solid #dcdfea;
+  margin: 0;
+  width: 100%;
+  height: 34px;
+  min-width: 0;
+  border-radius: 8px;
+  font:
+    500 13px/1.2 Inter,
+    Arial,
+    sans-serif;
+  padding: 6px 9px;
+}
+#dialog .bis-editor :is(input, select):focus {
+  outline: 2px solid #ae9dfb;
+  outline-offset: -1px;
+}
+#dialog #bis-library {
+  display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 7px;
+  overflow: auto;
+  padding-right: 2px;
+  overscroll-behavior: contain;
+}
+#dialog #bis-library button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: clamp(64px, 7vw, 87px) auto;
+  min-height: 115px;
+  align-content: start;
+  justify-items: center;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 5px;
+}
+#dialog #bis-library button img {
+  width: 100%;
+  height: 100%;
+  max-width: 90px;
+  min-height: 0;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+#dialog #bis-library button span {
+  display: block;
+  line-height: 1.28;
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.07px;
+  font-weight: 550;
+}
+#dialog #bis-library .bis-tip {
+  grid-column: span 2;
+}
+#dialog #bis-canvas {
+  background-color: #f8f9fd;
+  background-image: radial-gradient(#d7daea 1px, transparent 1px);
+  background-size: 18px 18px;
+  border-radius: 11px;
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--bis-edge);
+  overscroll-behavior: contain;
+}
+#dialog #bis-svg {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  max-width: none;
+  overflow: visible;
+}
+#dialog #bis-svg [data-section] {
+  cursor: move;
+}
+#dialog #bis-svg [data-bih] {
+  cursor: grab;
+}
+#dialog #bis-svg [data-bih]:active {
+  cursor: grabbing;
+}
+#dialog #bis-svg .bis-knob {
+  fill: #fff;
+  stroke: var(--bis-accent);
+  stroke-width: 1.1;
+}
+#dialog #bis-svg [data-bih]:hover .bis-knob {
+  stroke-width: 1.9;
+}
+#dialog #bis-svg .bis-bound {
+  pointer-events: none;
+  stroke: var(--bis-accent);
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+  stroke-dasharray: 5 3;
+  fill: #6543d50b;
+}
+#dialog :is(#bis-tip, #bis-count, .bis-tip, #bis-feedback) {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #70748e;
+}
+#dialog #bis-tip {
+  text-align: center;
+}
+#dialog #bis-feedback.bis-invalid {
+  color: #ae3f51;
+}
+#dialog .bis-tip {
+  margin: 0 0 8px;
+}
+#dialog .bis-bottom {
+  margin-top: 16px;
+  gap: 12px;
+}
+#dialog .bis-bottom button.primary {
+  height: 36px;
+  width: auto;
+  min-width: 139px;
+  margin: 0;
+}
+#dialog #bis-props {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-width: 0;
+  padding-right: 4px;
+}
+#dialog #bis-props details {
+  border-bottom: 1px solid var(--bis-edge);
+}
+#dialog #bis-props details > summary {
+  padding: 10px 0;
+  font-weight: 650;
+  font-size: 13px;
+  color: var(--bis-ink);
+  cursor: pointer;
+}
+#dialog #bis-props h4 {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--bis-ink);
+  margin: 14px 0 10px;
+}
+#dialog #bis-props :is(label, .bis-row):not(.bis-groups *, .bis-colors *, .bis-row *) {
+  margin: 0 0 12px;
+}
+#dialog #bis-props > button {
+  margin: 0 0 10px;
+}
+#dialog #bis-props .bis-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--bis-ink);
+  min-height: 27px;
+}
+#dialog .bis-check input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--bis-accent);
+  margin: 0;
+}
+#dialog #bis-props .bis-range {
+  grid-template-columns: minmax(0, 1fr) 65px;
+  grid-template-rows: 16px 16px;
+  gap: 2px 14px;
+  align-items: center;
+}
+#dialog #bis-props .bis-range input[type='number'] {
+  grid-area: 1/2/3/3;
+  height: 30px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 4px 3px 6px;
+}
+#dialog #bis-props .bis-range input[type='range'] {
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--bis-accent);
+  min-width: 0;
+  cursor: ew-resize;
+}
+#dialog .bis-palettes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+#dialog .bis-palettes button {
+  gap: 0;
+  min-height: 28px;
+  padding: 4px;
+}
+#dialog .bis-palettes i {
+  flex: 1;
+  height: 21px;
+}
+#dialog .bis-palettes i:first-child {
+  border-radius: 4px 0 0 4px;
+}
+#dialog .bis-palettes i:last-child {
+  border-radius: 0 4px 4px 0;
+}
+#dialog .bis-colors {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-bottom: 12px;
+}
+#dialog .bis-editor label.bis-color {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--bis-ink);
+  padding: 4px 7px;
+  border: 1px solid var(--bis-edge);
+  border-radius: 8px;
+  cursor: pointer;
+}
+#dialog .bis-editor .bis-color input {
+  height: 25px;
+  width: 25px;
+  min-width: 25px;
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-radius: 6px;
+  padding: 0;
+  margin: 0;
+}
+#dialog .bis-color input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#dialog .bis-color input::-webkit-color-swatch {
+  border: 1px solid #aeb5cd73;
+  border-radius: 5px;
+}
+#dialog #bis-props .bis-groups {
+  display: grid;
+  gap: 6px;
+  max-height: 230px;
+  overflow: auto;
+  padding: 0 1px 5px 0;
+}
+#dialog #bis-props .bis-layer {
+  flex: 1;
+  justify-content: space-between;
+}
+#dialog #bis-props .bis-layer span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#dialog #bis-props .bis-layer small {
+  color: #817f98;
+}
+#dialog #bis-props .bis-row .bis-color {
+  flex: 1;
+}
+#dialog #bis-props .bis-row label {
+  margin: 0;
+}
+@media (max-width: 960px) {
+  #dialog:has(.bis-editor) {
+    padding: 12px;
+  }
+  #dialog .bis-editor {
+    grid-template-columns: 170px minmax(262px, 1fr) 243px;
+    gap: 11px;
+  }
+  #dialog .bis-tools button {
+    padding: 5px;
+  }
+  #dialog .bis-tools [data-bis='handles'] span {
+    display: none;
+  }
+}

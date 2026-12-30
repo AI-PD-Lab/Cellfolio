@@ -36,6 +36,7 @@ const FigureLinks = (() => {
     type: ['family', 'fs', 'align', 'tracking', 'leading', 'glyphWidth', 'slant', 'typeset'],
     geometry: [
       'key',
+      'illustration',
       'd',
       'matrix',
       'construction',

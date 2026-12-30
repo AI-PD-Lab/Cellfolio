@@ -44,7 +44,7 @@ function createAuthoring(engine, library) {
     ellipse: 'color stroke weight noFill gradient',
     path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
     text: 'text color fs family align leading tracking glyphWidth slant bold italic underline runs wraps originalInk typeset',
-    icon: 'key hue parts inkMap crop skew',
+    icon: 'key hue parts inkMap crop skew illustration',
     image: 'src iconName pdbCode vector trace imageLab hue parts crop skew',
     inset: '',
     diagram: 'diagram',
@@ -72,6 +72,7 @@ function createAuthoring(engine, library) {
       'action values format style start end clear bold italic underline script fit from index padding keepBox hideSource keep separate',
       'Style a frame, range of letters, or curved text. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options.',
     ],
+    illustration: [BioDesign.argumentsList,'Add or update an adjustable cell, antibody, particle, organelle or microbe. Use illustration_guide for the preset catalog, drawing options, and groups. Inspect individual layers with inspect_illustration or edit a single path with parts.'],
     bioBrush: [
       'action preset palette from samples pad form smooth follow closed points unit spacing offset flipY rot id x y w h layerName ribbon values index section to individual keep',
       'Draw a custom scientific brush along an editable path. Use browse_brushes for tissue, membrane, vessel and filament presets and inspect_brush for details.',
@@ -312,6 +313,7 @@ function createAuthoring(engine, library) {
   help.delete = ['', 'Remove the selected unlocked objects, preserving independent results.']
   const examples = {
     review: { action: 'add', x: 140, y: 180, text: 'Check the label alignment.' },
+    illustration: {action:'insert',preset:'bio_antibody',values:{left:31,right:58},look:'shaded'},
     bioBrush: { action: 'insert', preset: 'fluid', form: 'bend', unit: 55 },
     typeset: {
       action: 'set',
@@ -454,6 +456,7 @@ function createAuthoring(engine, library) {
         ...(command === 'ink' ? InkStudio.guide() : {}),
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
+        ...(command === 'illustration' ? { illustration: BioDesign.guide() } : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
@@ -522,6 +525,7 @@ function createAuthoring(engine, library) {
         name: a.label || a.name,
         category: a.category,
         topic: a.mlTopic,
+        ...(BioDesign.has(a.id) ? { adjustable: BioDesign.definition(a.id).family } : {}),
         width: a.w,
         height: a.h,
         author: a.author,
@@ -1281,6 +1285,8 @@ function createAuthoring(engine, library) {
         if (previous && (prior.w !== d.w || prior.h !== d.h)) Constraints.page(previous, d, a)
         return null
       }
+      if (op === 'illustration' && (!a.action || a.action === 'insert'))
+        return add([BioDesign.create(d, a, put)])
       if (op === 'bioBrush' && (!a.action || a.action === 'insert'))
         return add([BioBrush.create(d, a, put, a.from ? key(a.from) : null)])
       if (op === 'shape' && (!a.action || a.action === 'insert')) return add([Parametric.insert(d, a, put)])
@@ -1459,6 +1465,13 @@ function createAuthoring(engine, library) {
         return Constraints.assign(d, items, a.frame != null ? { ...a, frame: key(a.frame).id } : a)
       if (op === 'snap') return Drafting.apply(d, items, a, geometry)
       if (op === 'typeset') return TypeLayout.apply(d, items, a, a.from ? key(a.from) : null)
+      if (op === 'illustration') {
+        if (a.action === 'release') {
+          check(items.length === 1, 'Select one adjustable illustration.')
+          return BioDesign.release(d, items[0])
+        }
+        return items.map((o) => BioDesign.update(o, a))
+      }
       if (op === 'bioBrush') return BioBrush.apply(d, items, a)
       if (op === 'releaseChart') return ChartLayers.apply(d, items, a)
       if (op === 'curve') return PathStudio.edit(d, items, a)
@@ -1763,6 +1776,7 @@ function createAuthoring(engine, library) {
       ...(o.hidden ? { hidden: true } : {}),
       ...(o.key ? { key: o.key } : {}),
       ...(o.color ? { color: o.color } : {}),
+      ...(o.kind==='icon'&&BioDesign.has(o.key)?{illustration:BioDesign.definition(o.key).family}:{}),
       ...(o.inkMap ? { iconColorReplacements: Object.keys(o.inkMap).length } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
@@ -1833,6 +1847,7 @@ function createAuthoring(engine, library) {
     TypeLayout,
     TypeStyles,
     BioBrush,
+    BioDesign,
     LayerDocuments,
     SlideDocuments,
     Drafting,

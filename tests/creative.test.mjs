@@ -8,6 +8,7 @@ const graphics = vm.runInNewContext(
   [
     read('public/data.js'),
     read('public/art.js'),
+    ...['bio-design','bio-motifs','bio-presets','bio-catalog'].map(k=>read('public/'+k+'.js')),
     read('public/biobrush.js'),
     read('public/render.js'),
     read('public/planes.js'),
@@ -34,7 +35,8 @@ const strand = () =>
   })
 test('Simple cells are individual drawings under Cells and clipped source frames are repaired', () => {
   const cells = catalog.filter((o) => o.simple)
-  assert.equal(cells.length, 44)
+  assert.equal(cells.filter(o=>!o.adjustable).length, 44)
+  assert.ok(cells.filter(o=>o.adjustable==='cell').length >= 42)
   assert.ok(cells.every((o) => o.category === 'Cells' && graphics.art[o.id]))
   assert.equal(new Set(cells.map((o) => graphics.art[o.id])).size, cells.length)
   const lens = byId.b1017

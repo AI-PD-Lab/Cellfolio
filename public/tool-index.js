@@ -278,6 +278,7 @@ const ToolIndex = (() => {
         'graph grid of graphs panel labels facet grouped plot trellis',
         'analyze_figure',
       ],
+      ['illustration', 'Illustration studio', 'adjustable biology antibody cells particles microbes organelle icon geometry', 'illustration_guide'],
       ['seriesGraph', 'Combine series', 'multiple worksheets plot series second axis data graph', 'series_guide'],
       ['dataLab', 'Data and graphs', 'statistics chart plot Prism analysis graph', 'analyze_figure'],
       [

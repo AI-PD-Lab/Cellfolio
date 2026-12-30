@@ -48,6 +48,9 @@ export const extensions = [
   'public/typeset.js',
   'public/type-styles.js',
   'public/biobrush.js',
+  'public/bio-design.js',
+  'public/bio-motifs.js',
+  'public/bio-presets.js',
   'public/layer-project.js',
   'public/slide-project.js',
   'public/scale-marks.js',
@@ -104,16 +107,18 @@ const { catalog: entries, art: nativeArtwork } = vm.runInNewContext(
     read('public/art.js') +
     ';' +
     read('public/ml-art.js') +
+    ';' + ['bio-design','bio-motifs','bio-presets','bio-catalog'].map(k=>read('public/'+k+'.js')).join(';\n') +
     ';({catalog:[...own,...bio],art})',
 )
 export const catalog = entries
 const artworkIndex = new Map(catalog.map((entry) => [entry.id, entry]))
 const chunks = new Map()
-export const library = catalog.map(({ id, name, category, mlTopic, tags, author, license, w, h }) => ({
+export const library = catalog.map(({ id, name, category, mlTopic, tags, author, license, w, h, adjustable }) => ({
   id,
   name,
   category,
   ...(mlTopic ? { mlTopic } : {}),
+  ...(adjustable ? { adjustable } : {}),
   tags,
   author,
   license,
@@ -136,6 +141,7 @@ export function sourcePack(pack) {
   return chunks.get(pack)
 }
 export function sourceSvg(entry) {
+  if(nativeArtwork[entry.id])return decodeURIComponent(nativeArtwork[entry.id].split(',').slice(1).join(','))
   const svg = sourcePack(entry.pack)[entry.id]
   if (!svg) throw new Error('Missing icon ' + entry.id)
   return svg
@@ -163,6 +169,7 @@ export const drawingSource = () =>
     read('public/data.js'),
     read('public/art.js'),
     read('public/ml-art.js'),
+    read('public/bio-catalog.js'),
     'const byId=Object.fromEntries([...own,...bio].map(x=>[x.id,x]));',
     read('public/render.js'),
     read('public/graphics.js'),

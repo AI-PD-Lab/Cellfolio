@@ -277,6 +277,7 @@ function paint() {
       (sel.length===1 && o.table?btn('editTable','table-2','Edit table','Edit table and cell styles','toolCaption'):'')+
       (sel.length===1 && o.diagram?btn('editDiagram','workflow','Edit steps','Edit diagram layout and content','toolCaption'):'')+
       (sel.length===1 && o.inset?btn('inset','zoom-in','Detail','Edit magnified view','toolCaption'):'')+
+      (sel.length===1&&BioDesignUI.isSymbol(o)?btn('editIllustration','shapes','Structure','Edit the structure, colors and groups','toolCaption'):'')+
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
@@ -671,7 +672,7 @@ function iconPanel(p) {
         )
         .join('') +
       '</div>' +
-      (ml ? modelTools() : '') +
+      (ml ? modelTools() : btn('illustration','shapes','Illustration studio','Build and customize cells, antibodies and particles','border wide')) +
       '<div id="results"></div><div class="scroll" id="list"></div>',
   )
   $('#search').oninput = (e) => {
@@ -912,6 +913,7 @@ stage.onpointerdown = (e) => {
         else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()
         else if (one().inset) acts.inset()
+        else if (BioDesignUI.isSymbol(one())) acts.editIllustration()
         else if(one().ribbon)acts.bioBrush()
         else if (one().duplex) acts.editBrush()
         else if (one().parametric) acts.editShape()

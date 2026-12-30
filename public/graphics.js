@@ -62,6 +62,9 @@ function createGraphics(loadPack, rasterize = null) {
             'transform',
             'id',
             'data-cf-name',
+            'data-name',
+            'data-piece',
+            'visibility',
             'data-slot',
           ].includes(name) ||
           (paths &&

@@ -145,6 +145,17 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ['id'],
     ),
     make(
+      'illustration_guide',
+      'Find adjustable cells, antibodies, microbes, particles and organelles. Choose a preset to inspect its fields, groups, colors and handles. Use edit_figure with op illustration.',
+      { preset: text('Illustration key from the catalog, such as bio_antibody.') },
+    ),
+    make(
+      'inspect_illustration',
+      'Read an adjustable icon’s structure, color roles, drawing groups, named parts and handle positions.',
+      { id, board, object: layerId },
+      ['id', 'object'],
+    ),
+    make(
       'table_guide',
       'Get the table editing guide, or preview a preset as editable values. Use edit_figure with op table.',
       { preset: oneOf(...editor.FigureTables.catalog().map((t) => t.id)) },
@@ -2081,6 +2092,11 @@ export function studioService({ engine, science, save, read, list, manage, summa
         return style
       }
       return { styles, unused: editor.TypeStyles.unused(doc) }
+    }
+    if (name === 'illustration_guide') return editor.BioDesign.guide(a.preset)
+    if (name === 'inspect_illustration') {
+      const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
+      return editor.BioDesign.inspect(o)
     }
     if (name === 'table_guide')
       return a.preset ? { spec: editor.tableSpec(a) } : editor.FigureTables.guide()

@@ -481,6 +481,10 @@ stage.oncontextmenu = (e) => {
   if (k && !sel.includes(k)) selectItem(k, false)
   const menu = sel.length
     ? [
+        ...(sel.length===1 && BioDesignUI.isSymbol(one())?[
+          ['editIllustration','shapes','Edit illustration structure…'],
+          ['releaseIllustration','ungroup','Convert illustration to curves']
+        ]:[]),
         ...(partTargets().length ? [['parts', 'layers', 'Edit icon parts…']] : []),
         ...(sel.length === 1 && isLine(one()) && !one().brush
           ? [['route', 'route', 'Line & connector…']]

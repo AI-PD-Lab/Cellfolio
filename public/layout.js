@@ -508,6 +508,10 @@ function createEngine(library) {
       else if (o.kind === 'icon' || o.kind === 'strand') {
         requireValue(index.has(o.key), 'Missing library icon')
         a.key = o.key
+        if(o.illustration!=null) {
+          requireValue(o.kind==='icon'&&BioDesign.has(o.key),'Choose an adjustable illustration first.')
+          a.illustration=BioDesign.normal(o.key,o.illustration)
+        }
         if (o.inkMap != null && !a.ribbon && !a.duplex) {
           const replacements = ColorStyle.validate(o.inkMap)
           if (Object.keys(replacements).length) a.inkMap = replacements

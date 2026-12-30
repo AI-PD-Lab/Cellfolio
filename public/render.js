@@ -286,7 +286,7 @@ function strandGeometry(o) {
 function partSource(o) {
   if (o.key) {
     const uri = art[o.key]
-    const original = uri ? decodeURIComponent(uri.slice(uri.indexOf(',') + 1)) : ''
+    const original = o.illustration ? BioDesign.source(o.key,o.illustration) : uri ? decodeURIComponent(uri.slice(uri.indexOf(',') + 1)) : ''
     return o.inkMap ? ColorStyle.sourcePaints(original,o.inkMap) : original
   }
   const w = o.vector?.w || 256,
@@ -411,7 +411,7 @@ function partMarkup(source, edits, inspect = false) {
   return defs ? body.replace(/<svg\b[^>]*>/, (s) => s + '<defs>' + defs + '</defs>') : body
 }
 function partURI(o) {
-  if ((!o.parts && !o.inkMap) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
+  if ((!o.parts && !o.inkMap && !o.illustration) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partMarkup(partSource(o), o.parts))
 }
 const layerBlends = [

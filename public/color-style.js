@@ -171,8 +171,13 @@ const ColorStyle = (() => {
       }
       each(o, (v) => record(v))
       if (source(o) && provider) {
-        if (!assets.has(o.key)) assets.set(o.key, literalList(provider(o.key)))
-        for (const [v, count] of assets.get(o.key)) record(o.inkMap?.[v] || v, count, o.key)
+        const ref = o.illustration ? o : o.key
+        if (!assets.has(ref))
+          assets.set(
+            ref,
+            literalList(o.illustration ? BioDesign.source(o.key, o.illustration) : provider(o.key)),
+          )
+        for (const [v, count] of assets.get(ref)) record(o.inkMap?.[v] || v, count, o.key)
       }
     }
     const colors = [...palette.values()].map(({ color, count, keys, layers, kinds }) => ({
@@ -249,11 +254,12 @@ const ColorStyle = (() => {
       ok(targets.length * map.size < 1000000, 'Choose fewer colors or target a smaller group of layers.')
       const cache = new Map()
       for (const o of targets) {
-        if (a.icons !== false && source(o) && provider && !cache.has(o.key)) {
-          const svg = provider(o.key)
-          cache.set(o.key, svg ? literalList(svg).map(([v]) => v) : undefined)
+        const ref = o.illustration ? o : o.key
+        if (a.icons !== false && source(o) && provider && !cache.has(ref)) {
+          const svg = o.illustration ? BioDesign.source(o.key, o.illustration) : provider(o.key)
+          cache.set(ref, svg ? literalList(svg).map(([v]) => v) : undefined)
         }
-        remap(o, map, a.icons !== false, cache.get(o.key))
+        remap(o, map, a.icons !== false, cache.get(ref))
       }
     } else if (a.action === 'resetIcons') {
       for (const o of targets) delete o.inkMap

@@ -44,11 +44,17 @@ const partPalette = [
   '#876ac6',
   '#ffffff',
 ]
+function sameParts(o,other){
+  if(!o.key||o.key!==other.key)return false
+  if(!o.illustration&&!other.illustration)return true
+  const slots=v=>BioDesign.paint(v.key,v.illustration).parts.map(p=>p.key).join('|')
+  return slots(o)===slots(other)
+}
 function partTargets() {
   const a = current()
   return a.length &&
     hasParts(a[0]) &&
-    a.every((o) => !o.locked && !o.ribbon && (o === a[0] || (o.key && o.key === a[0].key)))
+    a.every((o) => !o.locked && !o.ribbon && (o === a[0] || sameParts(o,a[0])))
     ? a
     : []
 }
@@ -62,7 +68,7 @@ acts.parts = async () => {
     const parsed = readXML(partMarkup(partSource(object), null, true))
     const title = object.layerName || object.iconName || (object.key ? nameOf(byId[object.key]) : 'My icon')
     const matches = object.key
-      ? doc.things.filter((o) => !o.locked && !o.ribbon && o.key === object.key)
+      ? doc.things.filter((o) => !o.locked && !o.ribbon && sameParts(o,object))
       : targets
     if (!parsed.querySelector('[data-slot]')) return toast('This artwork has no separate shapes.')
     const B = artButton
@@ -927,6 +933,8 @@ acts.parts = async () => {
           src: partURI(instance),
           editable: {
             key: object.key,
+            illustration: object.illustration,
+            inkMap: object.inkMap,
             trace: object.trace,
             vector: object.vector,
             pdbCode: object.pdbCode,
