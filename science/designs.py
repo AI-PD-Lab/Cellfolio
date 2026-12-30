@@ -397,7 +397,10 @@ def repeated(a):
         for i, (name, mu, size) in enumerate(zip(gl, means, sizes)):
             low, high = sig(a, mu, np.sqrt(np.diag(pool) / size), nu)
             curves.append(series(name, "lineerror", np.arange(d), mu, low, high, paint=i))
+        count = len(a.out["plots"])
         a.plot("Change by group", a.names[start], a.names[-1], curves, categories=lev[0], legend=True)
+        if a.key == "crossed_split" and len(a.out["plots"]) > count:
+            a.out["plots"].insert(0, a.out["plots"].pop())
 
 
 def small_effects(a, ids, y, indicator, lev, factor_names, method, nested=False):

@@ -1,4 +1,4 @@
-import { ScienceData, ImageBatch, engine } from './common.mjs'
+import { ScienceData, ImageBatch, AnalysisGuide, engine } from './common.mjs'
 
 // MCP discovery uses the same live descriptors as the editor. Compact search
 // pages plus an exact-id lookup avoid embedding hundreds of forms on each turn.
@@ -473,6 +473,16 @@ export const laboratoryTools = [
     ['area'],
   ),
   def(
+    'analysis_guide',
+    'Explore graphs and tests by question and study design. Start without arguments for goals. Give goal for its questions, then goal and question for method IDs, assumptions and table-width checks. Use method for related questions. A supplied table stays local. No calculation or significance screening.',
+    {
+      goal: { type: 'string', enum: AnalysisGuide.paths.map((p) => p.id) },
+      question: optionalText('Question ID within a goal.'),
+      method: optionalText('Find questions for a specific method.'),
+      table: worksheet,
+    },
+  ),
+  def(
     'analysis_example',
     'Get a deterministic synthetic worksheet for an analysis or graph. The output table is ready for analyze_data.',
     { method: { type: 'string' } },
@@ -720,6 +730,11 @@ export const laboratoryTools = [
 ]
 
 export async function scienceCall(service, name, args) {
+  if (name === 'analysis_guide') {
+    const { methods } = await service.run('catalog')
+    const summary = args.table == null ? null : AnalysisGuide.profile(ScienceData.table(args.table, true))
+    return AnalysisGuide.guide(methods, args, summary)
+  }
   if (name === 'science_catalog') {
     if (args.area === 'layers') {
       const cat = (await service.run('image_catalog')).layers

@@ -31,6 +31,7 @@ export const extensions = [
   'public/links.js',
   'public/data-fields.js',
   'public/worksheets.js',
+  'public/analysis-guide.js',
   'public/batch.js',
   'public/zip-core.js',
   'public/field-paint.js',
@@ -76,6 +77,7 @@ export const {
   ScienceData,
   ScientificDrawing,
   Worksheets,
+  AnalysisGuide,
   ImageBatch,
   Appearance,
   PathStudio,
@@ -86,7 +88,7 @@ export const {
   '(()=>{' +
     headlessPaths +
     extensions +
-    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,ImageBatch,Appearance,PathStudio,Parametric,TypeLayout,BioBrush,createEngine:(' +
+    ';return {createAuthoring,Artboards,ScienceData,ScientificDrawing,Worksheets,AnalysisGuide,ImageBatch,Appearance,PathStudio,Parametric,TypeLayout,BioBrush,createEngine:(' +
     layout +
     ')}})()',
 )

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { scienceService } from '../scripts/science.mjs'
 import { Resvg } from '@resvg/resvg-js'
-import { engine, ScienceData, ScientificDrawing } from '../scripts/common.mjs'
+import { engine, ScienceData, ScientificDrawing, AnalysisGuide } from '../scripts/common.mjs'
 import { handle, service } from '../server/api.mjs'
 
 const available = scienceService()
@@ -46,6 +46,7 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   for (const name of [
     'science_catalog',
     'analysis_example',
+    'analysis_guide',
     'analyze_data',
     'read_worksheet',
     'inspect_layered_file',
@@ -66,6 +67,27 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     known.categories.reduce((n, c) => n + c.count, 0),
     known.available,
   )
+  const goals = await api.execute('analysis_guide', {})
+  assert.ok(goals.goals.some((g) => g.id === 'association'))
+  const routes = await api.execute('analysis_guide', { goal: 'association' })
+  assert.ok(routes.questions.some((q) => q.id === 'repeated'))
+  const candidates = await api.execute('analysis_guide', {
+    goal: 'association',
+    question: 'repeated',
+    table: {
+      headers: ['Subject', 'Value'],
+      rows: [
+        ['private-name', 7],
+        ['trial', null],
+      ],
+    },
+  })
+  assert.equal(candidates.methods[0].id, 'repeated_corr')
+  assert.equal(candidates.methods[0].status, 'short')
+  assert.equal(candidates.worksheet.complete, 1)
+  assert.ok(!JSON.stringify(candidates).includes('private-name'))
+  const reverse = await api.execute('analysis_guide', { method: 'crossed_split' })
+  assert.equal(reverse.matches[0].question, 'two')
   const plan = await api.execute('science_catalog', { area: 'analysis', id: 'plan_t' })
   assert.equal(plan.command.settingsOnly, true)
   const power = await api.execute('analyze_data', {
@@ -514,6 +536,21 @@ test('Every registered method can run its example through the packaged transport
   const science = scienceService()
   t.after(() => science.close())
   const catalog = await science.run('catalog')
+  const paths = AnalysisGuide.paths
+  const covered = new Set(paths.flatMap((path) => path.questions.flatMap((q) => q.methods)))
+  assert.deepEqual(covered, new Set(catalog.methods.map((m) => m.id)))
+  assert.equal(new Set(paths.map((p) => p.id)).size, paths.length)
+  for (const path of paths) {
+    assert.equal(new Set(path.questions.map((q) => q.id)).size, path.questions.length)
+    for (const q of path.questions) {
+      const picks = AnalysisGuide.guide(catalog.methods, { goal: path.id, question: q.id })
+      assert.ok(picks.methods.length)
+      assert.deepEqual(
+        picks.methods.map((m) => m.id),
+        q.methods,
+      )
+    }
+  }
   const failures = []
   for (const m of catalog.methods) {
     try {

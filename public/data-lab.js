@@ -1450,7 +1450,9 @@ async function openDataLab({
     left:
       '<div class="lab-side-head"><div id="dlModes"></div><label class="lab-search">' +
       ico('search') +
-      '<input id="dlSearch" type="search" placeholder="Search all tools…" aria-label="Search graphs and analyses" aria-controls="dlMethods"></label><select id="dlCategory" data-bind="category" aria-label="Graph and analysis categories"></select></div><div class="lab-list lab-scroll" id="dlMethods"></div>',
+      '<input id="dlSearch" type="search" placeholder="Search all tools…" aria-label="Search graphs and analyses" aria-controls="dlMethods"></label><select id="dlCategory" data-bind="category" aria-label="Graph and analysis categories"></select>' +
+      b('guide', 'compass', 'Help me choose', 'Choose a method by question and study design', 'ag-open') +
+      '</div><div class="lab-list lab-scroll" id="dlMethods"></div>',
     center:
       '<div class="dl-nav"><div id="dlViews"></div><div class="spacer"></div><div id="dlSource" class="lab-row"></div></div>' +
       '<div id="dlSpace"><div id="dlChart" class="lab-card"><div class="lab-card-head" id="dlPlotBar"></div><div id="dlDesign" hidden aria-live="polite"></div><div class="dl-visual" id="dlPreview"></div></div>' +
@@ -1793,7 +1795,7 @@ async function openDataLab({
       shelf.empty(search ? '' : category, 'No matches. Try “paired”, “curve” or “distribution”.')
     icons()
   }
-  async function choose(next) {
+  async function choose(next, tryExample = false) {
     const m = lookup(next)
     if (!m) return
     key = next
@@ -1822,7 +1824,7 @@ async function openDataLab({
     else if (view === 'results' || view === 'data') view = 'split'
     if (innerWidth < 890) ui.root.classList.remove('show-left')
     methods()
-    if (!workflow && (!source() || scratch.has(currentId))) return example()
+    if (!workflow && (tryExample || !source() || scratch.has(currentId))) return example()
     colIndices = VariableUI.fit(
       m,
       settings,
@@ -3453,6 +3455,22 @@ async function openDataLab({
         drawInspector()
         schedule(0)
       })
+    if (action === 'guide') {
+      return AnalysisGuideUI.open(
+        ui,
+        details,
+        key,
+        source(),
+        !workflow && (!source() || scratch.has(currentId)),
+        !!workflow,
+        async (next, tryExample) => {
+          category = 'all'
+          search = q('#dlSearch').value = ''
+          await choose(next, tryExample)
+          q('#dlMethods .is-on')?.scrollIntoView({ block: 'nearest' })
+        },
+      )
+    }
     if (action === 'method') return choose(arg)
     if (action === 'undo') return undoEdit(redo, undo)
     if (action === 'redo') return undoEdit(undo, redo)
