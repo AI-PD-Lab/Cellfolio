@@ -74,6 +74,24 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   })
   assert.deepEqual(power.tables[0].rows[0].slice(0, 3), [34, 34, 40])
   assert.equal(power.plots.length, 2)
+  const mixed = await api.execute('science_catalog', { area: 'analysis', id: 'mixed_factorial' })
+  assert.deepEqual(
+    mixed.controls.dfMethod.choices.map(([id]) => id),
+    ['wald', 'kr', 'sat'],
+  )
+  const repeated = await api.execute('analyze_data', {
+    method: 'mixed_factorial',
+    table: {
+      headers: ['Subject', 'Visit', 'Readout'],
+      rows: [1, 3, 8, 2, 6, 9, 10].flatMap((a, i) => [
+        [i, 'A', a],
+        [i, 'B', a + 1 + (i % 3)],
+      ]),
+    },
+    options: { dfMethod: 'kr' },
+  })
+  assert.ok(Math.abs(repeated.tables[0].rows[0][3] - 6) < 1e-5)
+  assert.ok(repeated.tables.find((t) => t.name === 'Pairwise contrasts').headers.includes('df'))
   const math = await api.execute('science_catalog', { area: 'analysis', id: 'calculate' })
   assert.ok(math.functions.includes('rolling'))
   assert.ok(math.windows.conditional.includes('meanif'))

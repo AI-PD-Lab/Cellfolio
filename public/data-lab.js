@@ -1626,6 +1626,7 @@ async function openDataLab({
         colIndices.length - (m.id === 'factorial' ? 1 : 2)
     )
       out.contrastFactor = 'first'
+    if (out.estimateMethod === 'ml' && m.controls.includes('dfMethod')) out.dfMethod = 'wald'
     if (out.fitSD) out.curveWeights = 'equal'
     out.columns = colIndices.slice()
     return out
@@ -1890,7 +1891,7 @@ async function openDataLab({
   function mathExample(name, a) {
     const second = colIndices.length > 1 ? 'B' : '1'
     const pair = ['min', 'max', 'hypot', 'atan2', 'rowmean', 'rowmin', 'rowmax', 'rowsum']
-    if(name.endsWith('if'))return name+'('+a+', '+second+' > 0)'
+    if (name.endsWith('if')) return name + '(' + a + ', ' + second + ' > 0)'
     const args = pair.includes(name)
       ? [a, second]
       : {
@@ -2244,7 +2245,13 @@ async function openDataLab({
       scorePooled: () => ['barnard', 'both'].includes(settings.unconditional),
       ratingWeights: () => settings.ratingScale === 'ordinal',
       loaBands: () => settings.agreementBoot !== 0,
+      dfMethod: () => settings.estimateMethod !== 'ml',
+      contrastSet: () =>
+        (key !== 'mixed' || settings.dfMethod !== 'wald') &&
+        (key !== 'nested' || settings.nestedInference !== 'classic'),
       adjust: () =>
+        (key !== 'mixed' || settings.dfMethod !== 'wald') &&
+        (key !== 'nested' || settings.nestedInference !== 'classic') &&
         (key !== 'roc' || colIndices.length > 2) &&
         settings.distancePairs !== false &&
         settings.summaryFollow !== 'none' &&
@@ -2420,14 +2427,19 @@ async function openDataLab({
               [
                 ['', 'Insert a function…'],
                 ...meta.sheetFunctions
-                  .filter((x) => x !== 'col' && x!=='window')
+                  .filter((x) => x !== 'col' && x !== 'window')
                   .map((name) => [name, mathExample(name, 'A')]),
               ],
               '',
             ) +
             '</select>' +
             help('Click a heading to insert it. Select part of a formula to wrap it in a function.') +
-            (k==='worksheetMath'?WindowFormulas.builder(colIndices.map(i=>t.headers[i]),'dlMath'):'')+
+            (k === 'worksheetMath'
+              ? WindowFormulas.builder(
+                  colIndices.map((i) => t.headers[i]),
+                  'dlMath',
+                )
+              : '') +
             section(
               'Formula reference',
               help(meta.sheetGuide) +
@@ -3381,7 +3393,9 @@ async function openDataLab({
         Artboards.items(doc).some((o) => o.chart?.link?.sheet === t.id || o.field?.sheet === t.id) ||
         sheets.some((v) => v.source?.sheet === t.id)
       )
-        throw Error('This worksheet is used by a field, graph or calculation. Remove the dependent results first.')
+        throw Error(
+          'This worksheet is used by a field, graph or calculation. Remove the dependent results first.',
+        )
       return ui.overlay(
         'Delete worksheet?',
         help('Remove “' + t.name + '” from this workbook. The figure stays unchanged until you save.'),

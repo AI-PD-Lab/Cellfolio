@@ -7,7 +7,7 @@ import numpy as np
 from scipy import stats
 from core import method, require, interval, adjust, ci_header, series, missing, finite
 from summary import WIDE
-from designs import FOLLOW, independent_contrasts
+from designs import FOLLOW, independent_contrasts, small_effects
 
 COMPARE = "Compare groups"
 ANOVA = "Analysis of variance"
@@ -590,8 +590,8 @@ def factorial(a):
     "Mixed model with random intercept",
     ANOVA,
     "mixed",
-    "Subject ID, condition, numeric response. Repeated measures may be unbalanced.",
-    ["confidence"],
+    "Subject ID, condition, numeric response. Repeated measures may be unbalanced. Choose small-sample inference for means and pairwise contrasts.",
+    ["dfMethod", "contrastSet", "adjust", "confidence"],
     3,
     3,
 )
@@ -604,6 +604,10 @@ def mixed(a):
         2 <= len(levels) <= 30 and 2 < len(set(ids)) < len(y) - 1 and len(y) <= 10000,
         "Use 2–30 conditions and at least three subjects with repeated observations.",
     )
+    method = a.opt("dfMethod", "wald")
+    if method != "wald":
+        indicator = np.column_stack([cond == v for v in levels]).astype(float)
+        return small_effects(a, ids, y, indicator, [levels], [a.names[1]], method)
     x = np.column_stack([np.ones(len(y)), *[(cond == v) * 1.0 for v in levels[1:]]])
     fit = sm.MixedLM(y, x, groups=ids).fit(reml=True, method=["bfgs", "lbfgs", "cg"], disp=False)
     require(fit.converged, "The random-intercept model did not converge. Check replication and design.")
@@ -635,8 +639,8 @@ def mixed(a):
     "Nested t test or one-way ANOVA",
     ANOVA,
     "nested",
-    "Group, experimental unit ID within group, measurement. Equal replicates per unit are required.",
-    ["confidence"],
+    "Group, experimental unit ID within group, measurement. For unequal replication choose a REML model.",
+    ["nestedInference", "contrastSet", "adjust", "confidence"],
     3,
     3,
 )
@@ -646,10 +650,14 @@ def nested(a):
     for j, k, v in zip(g, unit, y):
         units.setdefault((j, k), []).append(v)
     sizes = set(map(len, units.values()))
-    require(
-        len(sizes) == 1 and min(sizes) > 1,
-        "Use equal replicate counts per unit, at least two. For imbalance, fit a random-intercept model with unique unit IDs.",
-    )
+    method = a.opt("nestedInference", "classic")
+    if method == "classic":
+        require(
+            len(sizes) == 1 and min(sizes) > 1,
+            "Use at least two replicates per unit with equal counts or select Kenward–Roger or Satterthwaite for imbalance.",
+        )
+    else:
+        require(len(y) <= 12000 and len(set(g)) <= 48, "Use at most 48 groups and 12,000 measurements.")
     means = {}
     for (group, name), vals in units.items():
         means.setdefault(group, []).append(np.mean(vals))
@@ -662,6 +670,11 @@ def nested(a):
         [a.names[0], a.names[1], "Replicates", "Mean"],
         [[j, k, len(v), np.mean(v)] for (j, k), v in units.items()],
     )
+    if method != "classic":
+        indicator = np.column_stack([g == v for v in means]).astype(float)
+        return small_effects(
+            a, list(zip(g, unit)), y, indicator, [list(means)], [a.names[0]], method, nested=True
+        )
     r = min(sizes)
     total_mean = y.mean()
     sg = sum(len(v) * r * (np.mean(v) - total_mean) ** 2 for v in means.values())

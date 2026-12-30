@@ -127,6 +127,10 @@ CONTROLS = {
         "all=All pairs|control=Against first level|adjacent=Consecutive pairs|none=No pairwise tests",
     ),
     "family": select("Adjust p values", "study=Across all contrasts|slice=Within each comparison set"),
+    "dfMethod": select("Inference", "wald=Large-sample Wald|kr=Kenward–Roger|sat=Satterthwaite"),
+    "nestedInference": select(
+        "Inference", "classic=Balanced ANOVA|kr=REML · Kenward–Roger|sat=REML · Satterthwaite"
+    ),
     "estimateMethod": select("Estimation", "reml=Restricted maximum likelihood|ml=Maximum likelihood"),
     "modelTerms": select(
         "Model terms",
@@ -275,9 +279,10 @@ ALIASES = {
     "factorial": "two way three way ANOVA interaction fixed effects",
     "split_plot": "two way repeated measures ANOVA mixed design",
     "within": "two way three way repeated measures ANOVA",
-    "mixed": "mixed effects model repeated measures random intercept REML",
-    "mixed_factorial": "mixed effects model repeated measures random intercept REML",
-    "longitudinal": "time series linear mixed effects random slope repeated measures",
+    "nested": "nested t test nested one way ANOVA unequal replication unit random intercept Kenward Roger Satterthwaite",
+    "mixed": "mixed effects model repeated measures random intercept REML Kenward Roger Satterthwaite",
+    "mixed_factorial": "mixed effects model repeated measures random intercept REML Kenward Roger Satterthwaite",
+    "longitudinal": "time series linear mixed effects random slope repeated measures Kenward Roger Satterthwaite",
     "kruskal": "nonparametric one way ANOVA multiple comparisons Dunn rank",
     "friedman": "nonparametric repeated measures ANOVA",
     "contingency": "fisher exact chi square chisquare odds ratio risk categorical 2x2",

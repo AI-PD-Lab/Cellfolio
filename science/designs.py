@@ -51,11 +51,17 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
         "Cannot estimate all cell means and uncertainties.",
     )
     se = np.sqrt(np.maximum(0, np.diag(cov)))
-    low, high = sig(a, estimates, se, df)
+    varying = callable(df)
+    interval_df = np.array([df(row) for row in np.eye(len(cells))]) if varying else df
+    extra = ["df"] if varying else []
+    low, high = sig(a, estimates, se, interval_df)
     a.table(
         "Estimated means",
-        [*factors, "Estimate", "SE", *ci_header(a.level)],
-        [[*g, v, e, l, h] for g, v, e, l, h in zip(cells, estimates, se, low, high)],
+        [*factors, "Estimate", "SE", *ci_header(a.level), *extra],
+        [
+            [*g, v, e, l, h, *([interval_df[i]] if varying else [])]
+            for i, (g, v, e, l, h) in enumerate(zip(cells, estimates, se, low, high))
+        ],
     )
     if plot and len(cells) <= 100:
         # Keep the first factor on the X axis and the other factors in the key.
@@ -112,7 +118,11 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
                 weights.append(vec)
                 val = vec @ estimates
                 err = np.sqrt(max(0, vec @ cov @ vec))
-                margins.append([factors[j], title, item, val, err, *sig(a, val, err, df)])
+                if scope == "marginal":
+                    dof = df(vec) if varying else df
+                    margins.append(
+                        [factors[j], title, item, val, err, *sig(a, val, err, dof), *([dof] if varying else [])]
+                    )
             for u, v in combinations(range(len(weights)), 2):
                 if requested == "control" and u != 0:
                     continue
@@ -123,9 +133,21 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
                 err = np.sqrt(max(0, vec @ cov @ vec))
                 require(err > 0, "A contrast has zero variance. Check replication.")
                 t = mean / err
-                p = tail(t, df)
+                dof = df(vec) if varying else df
+                p = tail(t, dof)
                 details.append(
-                    [factors[j], title, levels[j][v], levels[j][u], mean, err, *sig(a, mean, err, df), t, p]
+                    [
+                        factors[j],
+                        title,
+                        levels[j][v],
+                        levels[j][u],
+                        mean,
+                        err,
+                        *sig(a, mean, err, dof),
+                        t,
+                        *([dof] if varying else []),
+                        p,
+                    ]
                 )
                 require(
                     len(details) <= 3500, "Request fewer contrasts. Choose a control or adjacent comparisons."
@@ -133,7 +155,11 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
     if not details:
         return
     if scope == "marginal":
-        a.table("Marginal means", ["Factor", "Scope", "Level", "Estimate", "SE", *ci_header(a.level)], margins)
+        a.table(
+            "Marginal means",
+            ["Factor", "Scope", "Level", "Estimate", "SE", *ci_header(a.level), *extra],
+            margins,
+        )
     families = {}
     for i, r in enumerate(details):
         families.setdefault((r[0], r[1]) if family == "slice" else "study", []).append(i)
@@ -152,6 +178,7 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
             "SE",
             *ci_header(a.level),
             "t" if df is not None else "z",
+            *extra,
             "p",
             "Adjusted p",
             "Tests in family",
@@ -312,13 +339,52 @@ def repeated(a):
         a.plot("Individual trajectories", a.names[start], a.names[-1], plots, categories=lev[0])
 
 
+def small_effects(a, ids, y, indicator, lev, factor_names, method, nested=False):
+    from small_sample import RandomIntercept
+
+    fit = RandomIntercept(indicator, y, ids, method)
+    dims = list(map(len, lev))
+    rows = []
+    for terms in subsets(len(dims)):
+        c = effect_matrix(dims, terms)
+        rows.append([" × ".join(factor_names[i] for i in terms), *fit.test(c)])
+    a.table("Fixed effects", ["Term", "F", "Numerator df", "Denominator df", "F scale", "p"], rows)
+    name = "Unit within group" if nested else "Subject"
+    a.table(
+        "Variance components",
+        [name, "Residual", "Intraclass correlation", "N units" if nested else "N subjects", "N rows"],
+        [[fit.unit, fit.residual, fit.unit / (fit.unit + fit.residual), len(set(ids)), len(y)]],
+    )
+    correction = (
+        "Kenward–Roger adjusted covariance and scaled F tests"
+        if fit.kr
+        else "Satterthwaite degrees of freedom using observed information"
+    )
+    a.note(
+        "REML random intercept for "
+        + name.lower()
+        + ". "
+        + correction
+        + ". Each mean and contrast uses its own degrees of freedom. Omnibus tests weight cells equally."
+    )
+    if nested:
+        a.note(
+            "Unit IDs are nested within group. Unequal replication is allowed. Each group uses independent units, with one shared within-unit variance."
+        )
+    else:
+        a.note(
+            "A common residual variance and independent random intercepts imply compound symmetry. Missing observations require an ignorable missingness mechanism."
+        )
+    contrasts(a, factor_names, lev, fit.means, fit.cov, fit.degrees)
+
+
 @method(
     "mixed_factorial",
     "Factorial mixed-effects model",
     ANOVA,
     "split_plot",
     "Subject ID, one to three categorical factors, response. A random intercept links repeated values within subject. Unbalanced observations are allowed.",
-    ["estimateMethod", *FOLLOW],
+    ["estimateMethod", "dfMethod", *FOLLOW],
     3,
     5,
 )
@@ -340,6 +406,10 @@ def mixed_factorial(a):
     require(len(set(idx)) == m, "All combinations of fixed effects must be observed.")
     indicator = np.eye(m)[idx, :]
     reml = a.opt("estimateMethod", "reml") == "reml"
+    method = a.opt("dfMethod", "wald")
+    if method != "wald":
+        require(reml, "Choose restricted maximum likelihood for small-sample inference.")
+        return small_effects(a, ids, y, indicator, lev, a.names[1:-1], method)
     try:
         fit = sm.MixedLM(y, indicator, groups=ids).fit(reml=reml, method=["bfgs", "lbfgs", "cg"], disp=False)
         cov = np.asarray(fit.cov_params()[:m, :m])
@@ -467,7 +537,16 @@ def ancova(a):
     ANOVA,
     "longitudinal",
     "Subject ID, group, numeric time, response. Compare trends across groups using a random intercept and optional random slope.",
-    ["randomSlope", "estimateMethod", "anchorX", "reference", "confidence", "adjust"],
+    [
+        "randomSlope",
+        "estimateMethod",
+        "dfMethod",
+        "anchorX",
+        "reference",
+        "contrastSet",
+        "confidence",
+        "adjust",
+    ],
     4,
     4,
 )
@@ -501,9 +580,15 @@ def trend(a):
     design = np.column_stack([fixed, fixed * z[:, None]])
     random = np.column_stack([np.ones(len(y)), z]) if slope else None
     reml = a.opt("estimateMethod", "reml") == "reml"
+    method = a.opt("dfMethod", "wald")
+    if method != "wald":
+        require(reml, "Choose restricted maximum likelihood for small-sample inference.")
     try:
         fit = sm.MixedLM(y, design, groups=ids, exog_re=random).fit(
-            reml=reml, method=["bfgs", "lbfgs", "cg"], disp=False
+            reml=reml,
+            method=["bfgs", "lbfgs", "cg"],
+            disp=False,
+            **({"gtol": 1e-8, "maxiter": 500} if method != "wald" else {}),
         )
         cov = fit.cov_params()[: 2 * k, : 2 * k]
     except (ValueError, np.linalg.LinAlgError, ZeroDivisionError):
@@ -512,7 +597,13 @@ def trend(a):
         fit.converged and np.isfinite(cov).all() and np.linalg.eigvalsh(cov).min() > 0,
         "The longitudinal fit did not converge. Check replication.",
     )
-    q = stats.norm.ppf(1 - a.alpha / 2)
+    corrected = None
+    if method != "wald":
+        from small_sample import CorrelatedEffects
+
+        corrected = CorrelatedEffects(design, y, ids, random if slope else np.ones((len(y), 1)), fit, method)
+        cov = corrected.cov
+    extra = ["df"] if corrected else []
     beta = fit.fe_params
     rows = []
     lines = []
@@ -520,6 +611,7 @@ def trend(a):
     for i, name in enumerate(lev):
         b = beta[k + i] / sd
         s = np.sqrt(cov[k + i, k + i]) / sd
+        df = corrected.degrees(np.eye(2 * k)[k + i]) if corrected else None
         rows.append(
             [
                 name,
@@ -528,9 +620,9 @@ def trend(a):
                 beta[i],
                 b,
                 s,
-                b - q * s,
-                b + q * s,
-                2 * stats.norm.sf(abs(b / s)),
+                *sig(a, b, s, df),
+                *([df] if corrected else []),
+                tail(b / s, df),
             ]
         )
         t = x[groups == name]
@@ -540,8 +632,15 @@ def trend(a):
         d[:, k + i] = (xx - center) / sd
         yy = d @ beta
         se = np.sqrt(np.einsum("ij,jk,ik->i", d, cov, d))
-        lines.append(series(name, "band", xx, yy, yy - q * se, yy + q * se, paint=i))
-        predictions.extend([[name, u, v, e, v - q * e, v + q * e] for u, v, e in zip(xx, yy, se)])
+        dfs = np.array([corrected.degrees(vec) for vec in d]) if corrected else None
+        low, high = sig(a, yy, se, dfs)
+        lines.append(series(name, "band", xx, yy, low, high, paint=i))
+        predictions.extend(
+            [
+                [name, u, v, e, l, h, *([dfs[j]] if corrected else [])]
+                for j, (u, v, e, l, h) in enumerate(zip(xx, yy, se, low, high))
+            ]
+        )
     a.table(
         "Longitudinal trends",
         [
@@ -552,6 +651,7 @@ def trend(a):
             "Slope",
             "Slope SE",
             *ci_header(a.level),
+            *extra,
             "p",
         ],
         rows,
@@ -574,17 +674,39 @@ def trend(a):
         ("Groups at reference", beta[:k], cov[:k, :k]),
         ("Time × group", beta[k:], cov[k:, k:]),
     ]:
-        z = c @ v
-        chi = z @ np.linalg.solve(c @ C @ c.T, z)
-        tests.append([title, chi, k - 1, stats.chi2.sf(chi, k - 1)])
-    a.table("Fixed effects", ["Term", "Wald χ²", "df", "p"], tests)
+        if corrected:
+            matrix = np.zeros((k - 1, 2 * k))
+            start = len(tests) * k
+            matrix[:, start : start + k] = c
+            tests.append([title, *corrected.test(matrix)])
+        else:
+            z = c @ v
+            chi = z @ np.linalg.solve(c @ C @ c.T, z)
+            tests.append([title, chi, k - 1, stats.chi2.sf(chi, k - 1)])
+    headers = (
+        ["Term", "F", "Numerator df", "Denominator df", "F scale", "p"]
+        if corrected
+        else ["Term", "Wald χ²", "df", "p"]
+    )
+    a.table("Fixed effects", headers, tests)
     a.plot("Population trends", a.names[2], a.names[3], lines)
-    a.table("Population trends", ["Group", "Time", "Estimate", "SE", *ci_header(a.level)], predictions)
-    contrasts(a, [a.names[1]], [lev], beta[k:] / sd, cov[k:, k:] / sd**2, None, plot=False)
+    a.table("Population trends", ["Group", "Time", "Estimate", "SE", *ci_header(a.level), *extra], predictions)
+    slope_df = (lambda v: corrected.degrees(np.r_[np.zeros(k), v])) if corrected else None
+    contrasts(a, [a.names[1]], [lev], beta[k:] / sd, cov[k:, k:] / sd**2, slope_df, plot=False)
     a.note(
         "Estimated means and pairwise contrasts refer to slopes per unit time. Shaded bands are pointwise intervals for population means. Repeated observations share subject-specific "
         + ("intercepts and slopes." if slope else "intercepts.")
     )
+    if corrected:
+        a.note(
+            "REML with "
+            + (
+                "Kenward–Roger adjusted covariance and scaled F tests."
+                if corrected.kr
+                else "Satterthwaite degrees of freedom from the observed information."
+            )
+        )
+        return
     a.note(
         ("REML" if reml else "ML")
         + " fixed effects use large-sample Wald tests. Inference may be unreliable with few subjects."
