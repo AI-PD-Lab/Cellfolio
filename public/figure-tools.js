@@ -275,6 +275,7 @@ function figureTools(el) {
     (doc.guides ? btn('guideVisibility', 'eye', doc.guides.visible ? 'Hide guides' : 'Show guides') : '') +
     btn('scaleBar', 'ruler', 'Scale bar') +
     btn('inset', 'zoom-in', 'Magnified view') +
+    btn('preflight','scan-eye','Publication proof') +
     btn('links','component','Symbols & colors') +
     btn('artboards','panels-top-left','Artboards & slices') +
     btn('pages', 'scan', 'Canvas size') +

@@ -41,6 +41,7 @@ export const extensions = [
   'public/layer-project.js',
   'public/scale-marks.js',
   'public/insets.js',
+  'public/preflight.js',
   'public/layer-tree.js',
   'public/constraints.js',
   'public/drafting.js',
@@ -116,10 +117,11 @@ let png = null,
   graphics = null
 try {
   const path = rendererRequire.resolve('@resvg/resvg-js')
-  png = (svg, width) => {
+  png = (svg, width, sample) => {
     const { Resvg } = rendererRequire(path)
     const result = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render()
-    return { width: result.width, height: result.height, bytes: result.asPng().toString('base64') }
+    const extra = sample ? sample(result.pixels, result.width, result.height) : {}
+    return { width: result.width, height: result.height, bytes: result.asPng().toString('base64'), ...extra }
   }
 } catch {
   /* The vector renderer is independent of the optional native PNG extension. */

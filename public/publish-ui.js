@@ -14,7 +14,7 @@ function pressLibrary() {
     })
   return pressReady
 }
-async function artBitmap(figure, width, transparent) {
+async function artBitmap(figure, width, transparent, proof = 'normal') {
   const height = Math.round((width * figure.h) / figure.w)
   if (
     !Number.isInteger(width) ||
@@ -26,7 +26,7 @@ async function artBitmap(figure, width, transparent) {
   )
     throw Error('Reduce the scale to stay within 15,000 pixels per side and 64 million pixels.')
   await loadDoc(figure)
-  const source = exportSvg(figure, transparent)
+  const source = Preflight.proofSvg(exportSvg(figure, transparent), proof)
   const img = new Image()
   const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
   try {
@@ -180,7 +180,9 @@ function exportBox(figure = doc, format = 'png') {
     tick('bg', 'Transparent background') +
     tick('pbFlat', 'Preserve exact appearance') +
     '<p class="sub" id="pbExplanation"></p></section></div>' +
-    '<div class="bdFoot"><span id="pbStatus" role="status"></span><div class="spacer"></div><button class="border" data-pub="close">Cancel</button><button class="primary" data-pub="publish">Download</button></div>'
+    '<div class="bdFoot">' +
+    (selection ? '' : '<button class="border" data-pub="proof">Check figure</button>') +
+    '<span id="pbStatus" role="status"></span><div class="spacer"></div><button class="border" data-pub="close">Cancel</button><button class="primary" data-pub="publish">Download</button></div>'
   document.body.appendChild(picker)
   const q = (s) => picker.querySelector(s)
   q('#format').value = format
@@ -354,6 +356,11 @@ function exportBox(figure = doc, format = 'png') {
     const key = e.target.closest('button')?.dataset.pub
     if (!key) return
     if (key === 'close') return picker.close()
+    if (key === 'proof') {
+      const board = q('#pbBoard').value
+      picker.close()
+      return ProofUI.open({ board: board || active })
+    }
     if (key !== 'publish') {
       viewIndex += key === 'prev' ? -1 : 1
       return update()

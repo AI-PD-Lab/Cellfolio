@@ -162,6 +162,7 @@ function finish() {
   }
   TypeLayout.refresh(doc,linkSnapshot)
   linkSnapshot=null
+  ProofUI.schedule()
   paint()
   save()
   if (panel === 'layers' || panel === 'tools') panelUI()
@@ -1273,6 +1274,7 @@ const acts = {
       btn('pages', 'scan', 'Canvas size') +
       btn('dataLab','chart-spline','Data & graphs') + btn('imageLab','scan-line','Image Lab') +
       btn('credits', 'book-open', 'Artwork credits') +
+      btn('preflight','scan-eye','Publication proof') +
       btn('help', 'circle-help', 'Help and shortcuts')
     popup.style.left = $('#file').getBoundingClientRect().left + 'px'
     popup.style.top = '53px'

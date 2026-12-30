@@ -4,7 +4,11 @@ function createGraphics(loadPack, rasterize = null) {
   const pending = new Map(),
     index = new Map([...own, ...bio].map((entry) => [entry.id, entry]))
   async function ensureArtwork(things) {
-    const keys = new Set(Insets.artwork(things).map((o) => o.key).filter(Boolean))
+    const keys = new Set(
+      Insets.artwork(things)
+        .map((o) => o.key)
+        .filter(Boolean),
+    )
     await Promise.all(
       [...keys].map(async (k) => {
         if (Object.hasOwn(art, k)) return
@@ -25,13 +29,14 @@ function createGraphics(loadPack, rasterize = null) {
     await ensureArtwork(doc.things)
     return exportSvg(doc, transparent)
   }
-  async function png(doc, { width, transparent = false } = {}) {
+  async function png(doc, { width, transparent = false, proof = 'normal', samples } = {}) {
     if (!rasterize) throw Error('PNG rendering needs the local desktop runtime. SVG is available here.')
     const w = width ?? Math.min(1600, doc.w),
       h = Math.round((w * doc.h) / doc.w)
     if (!Number.isInteger(w) || w < 32 || w > 10000 || h < 1 || h > 10000 || w * h > 36000000)
       throw Error('Choose a width of 32–10,000 px with up to 36 million total pixels.')
-    return rasterize(await svg(doc, transparent), w)
+    const sample = samples ? (rgba, x, y) => Preflight.sample(rgba, x, y, doc, samples) : undefined
+    return rasterize(Preflight.proofSvg(await svg(doc, transparent), proof), w, sample)
   }
   async function inspect(item, { offset = 0, limit = 40, paths = false } = {}) {
     if (!(item.key || item.vector || item.trace) || item.duplex || item.ribbon)

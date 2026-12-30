@@ -157,6 +157,36 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       ['id', 'ids'],
     ),
     make(
+      'preflight_figure',
+      'Check print size, effective image resolution, crop, type, connected results, contrast, scale bars and image edits. Optional proof preview and layer-specific suggestions for edit_figure. Omit id to see profiles, defaults, ranges and proof modes. Use colors for a pair of hex colors.',
+      {
+        id,
+        board,
+        allBoards: bool,
+        profile: oneOf(...Object.keys(editor.Preflight.profiles)),
+        settings: record(
+          Object.fromEntries(
+            Object.entries(editor.Preflight.defaults).map(([k, v]) => [
+              k,
+              typeof v === 'boolean' ? bool : number,
+            ]),
+          ),
+        ),
+        colors: array(text('Color in #rrggbb.'), 2),
+        preview: oneOf(...Object.keys(editor.Preflight.modes)),
+        width: index,
+        samples: {
+          ...array(array(number, 2), 128),
+          description:
+            'Sample exact pixel colors at up to 128 artboard [x,y] points. Use an empty array for just the rendered palette. Applies to the requested proof view, or original.',
+        },
+        severity: oneOf('error', 'warning', 'review'),
+        group: oneOf(...Object.keys(editor.Preflight.category)),
+        offset: index,
+        limit: index,
+      },
+    ),
+    make(
       'inspect_figure',
       'Inspect layers, bounds, graph links and worksheets. Use detail workbook to see the lineage of every calculation and graph. Select a sheet to page through its rows or specific layer IDs for exact native values. Uploaded bytes are omitted.',
       {
@@ -532,6 +562,65 @@ export function studioService({ engine, science, save, read, manage, summary, ob
           }
         : {}),
     }
+  }
+  async function preflight(a) {
+    const P = editor.Preflight
+    const colors = a.colors ? P.pair(...a.colors) : undefined
+    if (!a.id) return { ...P.guide(), colors, previewAvailable: !!engine.graphics?.png }
+    const doc = (await read(a.id)).doc
+    const settings = P.settings({ ...(a.profile ? P.profiles[a.profile].values : {}), ...a.settings })
+    const board = a.board || B.active(doc)
+    check(!a.allBoards || !a.board, 'Choose all artboards or a single board.')
+    const ids = a.allBoards ? B.records(doc).map((p) => p.id) : [board]
+    const rows = [],
+      pages = []
+    for (const id of ids) {
+      const page = B.page(doc, id)
+      const { issues, palette, images, settings: _, ...stats } = P.analyze(page, settings)
+      pages.push({
+        board: id,
+        name: page.name,
+        ...stats,
+        imageCount: images.length,
+        images: images.slice(0, 40),
+        palette: palette.slice(0, 24),
+      })
+      for (const entry of issues) {
+        if ((a.severity && a.severity !== entry.severity) || (a.group && a.group !== entry.group)) continue
+        rows.push({ board: id, ...entry })
+      }
+    }
+    const offset = a.offset || 0,
+      limit = Math.min(a.limit ?? 100, 500)
+    check(limit > 0, 'Choose a positive page size.')
+    const result = {
+      settings,
+      pages,
+      total: rows.length,
+      issues: rows.slice(offset, offset + limit),
+      colors,
+      criteria: P.criteria,
+    }
+    if (offset + limit < rows.length) result.nextOffset = offset + limit
+    if (a.preview || a.samples) {
+      const graphics = engine.graphics()
+      check(graphics.png, 'Rendered proof previews are available in the local app.')
+      const p = await graphics.png(B.page(doc, board), {
+        width: a.width || 1350,
+        proof: a.preview,
+        samples: a.samples || [],
+      })
+      result.view = {
+        board,
+        mode: a.preview || 'normal',
+        width: p.width,
+        height: p.height,
+        renderedColors: p.renderedColors,
+        spots: p.spots,
+      }
+      if (a.preview) result.preview = 'data:image/png;base64,' + p.bytes
+    }
+    return result
   }
   function inspect(r, a) {
     const doc = B.choose(r.doc, a.board),
@@ -1347,6 +1436,7 @@ export function studioService({ engine, science, save, read, manage, summary, ob
       check(l.length * (a.limit ?? 100) <= 5000, 'Request fewer curves or fewer nodes per curve.')
       return { curves: l.map((o) => P.inspect(o, a)) }
     }
+    if (name === 'preflight_figure') return preflight(a)
     if (name === 'inspect_figure') return inspect(await read(a.id), a)
     if (name === 'manage_figure') return manage(a.id, a)
     if (name === 'export_figure') return exportFigure(a)

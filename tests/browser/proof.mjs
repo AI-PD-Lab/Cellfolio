@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait, temp }) => {
+  await run(
+    'replaceDoc(engine.validate({name:"Clonal expansion",w:960,h:610,printWidth:170,things:[pic("tc",246,327,383),pic("ab_igg",706,338,303,272),{id:"weak",kind:"text",x:35,y:33,w:470,h:62,fs:40,bold:true,text:"A   Cell binding",color:"#b8b8b8"},{id:"tiny",kind:"text",x:35,y:550,w:275,h:22,fs:10,text:"Test for physical size",color:"#172336"},{id:"hairline",kind:"line",x:35,y:94,w:875,h:0,weight:.12,color:"#112434"}]}))',
+  )
+  await wait('doc.name==="Clonal expansion"')
+  const pf = (k) => click('[data-pf="' + k + '"]')
+  await click('#proofStatus')
+  await wait('$("#pf-original canvas")')
+
+  await click('[data-see="0"]')
+  assert.equal(await p.locator('#pf-selected:visible').count(), 1)
+  const select = (key, v) => p.locator('#pf-' + key).selectOption(v)
+  await select('mode', 'deutan')
+  await wait('$("#pf-proof canvas")')
+  await click('#pf-compare')
+  await pf('tab-colors')
+  await wait('$("#pf-proof canvas")')
+
+  assert.equal(await p.locator('.pfPairRow').count(), 5)
+  assert.ok((await p.locator('#pf-palette button').count()) > 7)
+  await click('[data-ink="#b8b8b8"]')
+  assert.equal(await p.locator('#pf-fg').inputValue(), '#b8b8b8')
+  await p.locator('#pf-page').click({ position: { x: 12, y: 12 } })
+  assert.equal(await p.locator('#pf-bg').inputValue(), '#ffffff')
+  await pf('tab-rules')
+  await select('profile', 'narrow')
+  assert.equal(await p.locator('#pf-widthMM').inputValue(), '90')
+
+  await pf('width')
+  await pf('tab-checks')
+  await select('category', 'color')
+  assert.equal(await p.locator('#pf-list article').count(), 1)
+  await click('[data-fix="0"]')
+  assert.equal(await p.locator('#pf-list article').count(), 0)
+  assert.equal(await run('doc.things[2].color'), '#b8b8b8')
+  await pf('apply')
+  await wait('!$("#proofBox")')
+  assert.equal(await run('doc.printWidth'), 90)
+  assert.notEqual(await run('doc.things[2].color'), '#b8b8b8')
+  await run('historyStep(false)')
+  assert.equal(await run('doc.things[2].color'), '#b8b8b8')
+  assert.equal(await run('doc.printWidth'), 170)
+  await run('acts.export()')
+  await click('[data-pub=proof]')
+  await wait('$("#proofBox")?.open')
+  await click('[data-go="0"]')
+  await wait('!$("#proofBox")&&sel.length===1')
+})

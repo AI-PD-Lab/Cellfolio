@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="biobrush.css" />
     <link rel="stylesheet" href="drafting.css" />
     <link rel="stylesheet" href="insets.css" />
+    <link rel="stylesheet" href="proof.css" />
     <link rel="stylesheet" href="layer-tree.css" />
   </head>
   <body>
@@ -74,6 +75,7 @@
           <button data-a="pages" class="float" id="size"></button>
           <div class="float" id="boardNav"></div>
           <div class="spacer"></div>
+          <button id="proofStatus" class="float" data-a="preflight" title="Publication checks and color proof"><i data-lucide="scan-eye"></i><span>Proof</span></button>
           <div class="float" id="zoom">
             <button data-a="out" title="Zoom out"><i data-lucide="minus"></i></button
             ><button id="percent" data-a="fit" title="Fit to window"></button
@@ -125,6 +127,7 @@
     <script src="layer-project.js"></script>
     <script src="scale-marks.js"></script>
     <script src="insets.js"></script>
+    <script src="preflight.js"></script>
     <script src="layer-tree.js"></script>
     <script src="constraints.js"></script>
     <script src="drafting.js"></script>
@@ -148,6 +151,7 @@
     <script src="figure-tools.js"></script>
     <script src="scale-ui.js"></script>
     <script src="insets-ui.js"></script>
+    <script src="proof-ui.js"></script>
     <script src="exchange.js"></script>
     <script src="parts.js"></script>
     <script src="curves.js"></script>

@@ -1592,6 +1592,7 @@ function createAuthoring(engine, library) {
     LayerTree,
     ScaleMarks,
     Insets,
+    Preflight,
     Routes,
   }
   return studio

@@ -185,6 +185,8 @@ async function setup() {
           { label: 'Rulers, Grids & Guides…', click: act('gridSettings') },
           { label: 'Snap Settings…', click: act('snapSettings') },
           { label: 'Measure Distance & Area', click: act('measure') },
+          { label: 'Publication Proof…', click: act('preflight') },
+          { label: 'View in Grayscale…', click: act('grayscale') },
           { role: 'togglefullscreen' },
         ],
       },
