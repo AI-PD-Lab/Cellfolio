@@ -3,11 +3,12 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import { engine, read } from '../scripts/common.mjs'
 
-const { layoutGuides, anchorPosition, copyDiagramStyle, styleKeys, geo } = vm.runInNewContext(
+const layoutGuides = engine.author.Drafting.guides
+const { anchorPosition, copyDiagramStyle, styleKeys, geo } = vm.runInNewContext(
   [
     read('public/geometry.js'),
     read('public/precision.js'),
-    ';({layoutGuides,anchorPosition,copyDiagramStyle,styleKeys,geo:createGeometry()})',
+    ';({anchorPosition,copyDiagramStyle,styleKeys,geo:createGeometry()})',
   ].join('\n'),
   { acts: {}, structuredClone, round: (n) => Math.round(n * 100) / 100 },
 )
