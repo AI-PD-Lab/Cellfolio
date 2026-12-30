@@ -60,6 +60,32 @@ const sourceImage = obj({
     description:
       'Read the supplied bytes as a numeric image matrix. No header. Columns are separated by commas or spaces.',
   },
+  develop: obj({
+    output: {
+      enum: ['srgb16', 'srgb8', 'linear', 'sensor'],
+      description: 'Develop to 16-bit sRGB by default. Sensor retains the unadjusted visible mosaic.',
+    },
+    scale: { enum: ['auto', 'half', 'full'] },
+    balance: { enum: ['camera', 'auto', 'daylight', 'custom'] },
+    demosaic: { enum: ['auto', 'AHD', 'DCB', 'LINEAR', 'VNG', 'PPG', 'DHT'] },
+    highlights: { enum: ['Clip', 'Blend', 'ReconstructDefault', 'Ignore'] },
+    noise: { enum: ['Off', 'Light', 'Full'] },
+    red: { type: 'number', minimum: 0.1, maximum: 8 },
+    blue: { type: 'number', minimum: 0.1, maximum: 8 },
+    exposure: { type: 'number', minimum: -2, maximum: 3 },
+    preserve: { type: 'number', minimum: 0, maximum: 1 },
+    median: { type: 'integer', minimum: 0, maximum: 4 },
+    denoise: { type: 'number', minimum: 0, maximum: 1000 },
+    ...Object.fromEntries(
+      ['temperature', 'tint', 'contrast', 'shadows', 'lights', 'saturation'].map((k) => [
+        k,
+        { type: 'number', minimum: -100, maximum: 100 },
+      ]),
+    ),
+    bright: { type: 'boolean' },
+    rotate: { type: 'boolean' },
+    enhance: { type: 'boolean' },
+  }),
   raw: obj(
     {
       ...dimensions,
@@ -80,7 +106,7 @@ const sourceImage = obj({
   name: optionalText('Filename including suffix for uploaded bytes. Never a path.'),
   bytes: optionalText('Base64 image bytes, not a URL. Up to 64 MiB combined.'),
   sample: {
-    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume'],
+    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera'],
     description: 'Use a synthetic example instead of uploaded bytes.',
   },
   part: {
@@ -799,6 +825,7 @@ export async function scienceCall(service, name, args) {
           formats: catalog.formats,
           pixelTypes: catalog.pixelTypes,
           canvasTypes: catalog.canvasTypes,
+          camera: catalog.camera,
           examples: catalog.examples,
         }
       const controls = Object.fromEntries(command.controls.map((k) => [k, catalog.controls[k]]))
@@ -849,7 +876,9 @@ export async function scienceCall(service, name, args) {
       categories,
       total: matches.length,
       available: all.length,
-      ...(images ? { fiji: catalog.fiji, ready: all.filter((m) => !m.unavailable).length } : {}),
+      ...(images
+        ? { fiji: catalog.fiji, camera: catalog.camera, ready: all.filter((m) => !m.unavailable).length }
+        : {}),
       next: offset + limit < matches.length ? offset + limit : null,
       commands: matches.slice(offset, offset + limit).map((m) => ({
         id: m.id,

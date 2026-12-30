@@ -172,8 +172,12 @@ async function openImageLab({
     if (apply) apply.disabled = busy || !trial
     ui.wait(!ready() || busy || !result || !!trial || !!lastError)
   }
-  function snapshot(input = recipe) {
-    history.push(clone(input))
+  // Source bytes are immutable. Reuse the same references across snapshots.
+  function capture(input = recipe, originals = sources) {
+    return { recipe: clone(input), sources: originals }
+  }
+  function snapshot(input = recipe, originals = sources) {
+    history.push(capture(input, originals))
     while (history.length > 60) history.shift()
     future.length = 0
     changed = true
@@ -809,14 +813,16 @@ async function openImageLab({
             '<span>' +
             esc(s.name || meta.examples[s.sample] || 'Image') +
             '</span>' +
-            (s.raw || baseResult.sources[i]?.series > 1 || baseResult.sources[i]?.levels > 1
-              ? b(
-                  'sourceOptions:' + i,
-                  'settings-2',
-                  '',
-                  s.raw ? 'Raw pixel settings' : 'Choose series or level',
-                )
-              : '') +
+            (baseResult.sources[i]?.camera
+              ? b('sourceOptions:' + i, 'aperture', 'RAW', 'Revisit development settings', 'lab-link')
+              : s.raw || baseResult.sources[i]?.series > 1 || baseResult.sources[i]?.levels > 1
+                ? b(
+                    'sourceOptions:' + i,
+                    'settings-2',
+                    '',
+                    s.raw ? 'Raw pixel settings' : 'Choose series or level',
+                  )
+                : '') +
             '</div>',
         )
         .join('') +
@@ -1219,6 +1225,23 @@ async function openImageLab({
       '<div class="lab-calculation"><h3>Display</h3>' +
       help('Adjust how values look. Raw pixels stay unchanged.') +
       '</div>' +
+      (baseResult?.sources || [])
+        .map((src, i) =>
+          src.camera
+            ? '<div class="lab-row il-camera">' +
+              b(
+                'sourceOptions:' + i,
+                'aperture',
+                'Develop RAW' + (sources.length > 1 ? ' ' + (i + 1) : ''),
+                'Edit camera settings and replay the image history',
+                'border',
+              ) +
+              '<span>' +
+              esc(meta.camera.choices.output[src.camera.settings.output]) +
+              '</span></div>'
+            : '',
+        )
+        .join('') +
       (channels ? section('Channels', channels, true, 'channels') : '') +
       section('Levels and color', report, true, 'levels') +
       section(
@@ -1950,6 +1973,35 @@ async function openImageLab({
     if (!(await open(entries, plan, append))) throw Error(lastMessage || 'Check the image settings.')
     changed = true
   }
+  function editCamera(i) {
+    return developCamera(
+      ui,
+      meta,
+      [sources[i]],
+      async ([updated]) => {
+        if (trial) discard()
+        const before = sources,
+          oldPlan = recipe,
+          plan = clone(recipe)
+        const current = baseResult.sources[i].camera.settings
+        if (updated.develop.output !== current.output) {
+          delete plan.display
+          delete plan.position
+        }
+        sources = before.map((s, k) => (k === i ? updated : s))
+        if (!(await process(plan, { memorize: false, reset: true, reveal: 'image' }))) {
+          sources = before
+          recipe = oldPlan
+          showState()
+          throw Error(lastMessage || 'Check the settings and any later steps.')
+        }
+        original = null
+        snapshot(oldPlan, before)
+        historyButtons()
+      },
+      true,
+    )
+  }
   async function openFiles(chosen, append = false) {
     if (!chosen.length) return
     if (chosen.reduce((a, f) => a + f.size, 0) > meta.maxBytes || chosen.length > 12)
@@ -1966,6 +2018,14 @@ async function openImageLab({
       })
     }
     if (!ui.alive()) return
+    const camera = list.filter((s) =>
+      meta.camera?.formats?.includes(s.name.split('.').at(-1).toLowerCase()),
+    )
+    if (camera.length) {
+      if (camera.length !== list.length)
+        throw Error('Open the camera files together, then add other sources.')
+      return developCamera(ui, meta, camera, (s) => replaceSources(s, { steps: [] }, append))
+    }
     const raw = list.filter((s) => /\.(?:raw|dat|bin)$/i.test(s.name))
     if (raw.length) {
       if (raw.length !== list.length)
@@ -2109,10 +2169,21 @@ async function openImageLab({
       to = redo ? history : future
     if (!from.length) return
     const next = from.pop(),
-      previous = recipe
-    return process(next, { memorize: false, reveal: 'image' }).then((ok) => {
-      if (ok) to.push(previous)
-      else from.push(next)
+      previous = capture()
+    sources = next.sources
+    return process(next.recipe, {
+      memorize: false,
+      reset: previous.sources !== next.sources,
+      reveal: 'image',
+    }).then((ok) => {
+      if (ok) {
+        to.push(previous)
+        original = null
+      } else {
+        sources = previous.sources
+        from.push(next)
+        showState()
+      }
       historyButtons()
     })
   }
@@ -2983,8 +3054,32 @@ async function openImageLab({
     const [action, arg] = cmd.split(':')
     if (!meta) return
     if (action === 'newImage') return ImageSources.blank(ui, replaceSources)
+    if (action === 'camera') {
+      const i = baseResult?.sources?.findIndex((src) => src.camera)
+      if (i >= 0) return editCamera(i)
+      return ui.overlay(
+        'Develop camera RAW',
+        help(
+          'Open a camera file to adjust light, color and detail before processing. You can also try a synthetic Bayer chart.',
+        ) +
+          b('cameraFile', 'folder-open', 'Choose camera files', '', 'border') +
+          help(
+            'Supported extensions include ' +
+              meta.camera.formats.map((k) => k.toUpperCase()).join(', ') +
+              '. Camera support depends on LibRaw.',
+          ),
+        'Try example',
+        () => developCamera(ui, meta, [{ sample: 'camera' }], (s) => replaceSources(s)),
+        'aperture',
+      )
+    }
+    if (action === 'cameraFile') {
+      ui.dismiss()
+      return pickFile(false)
+    }
     if (action === 'sourceOptions') {
       const i = +arg
+      if (baseResult.sources[i]?.camera) return editCamera(i)
       return ImageSources.series(ui, baseResult.sources[i], sources[i], (s) =>
         replaceSources(
           sources.map((v, k) => (k === i ? s : v)),
@@ -3433,8 +3528,16 @@ async function openImageLab({
     } else if (target?.src) {
       const type = target.src.match(/^data:image\/(jpeg|png|webp);/i)?.[1] || 'png'
       await open([{ name: (target.iconName || 'Placed image') + '.' + type, bytes: target.src }])
-    } else if (files) await openFiles(files)
-    else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
+    } else if (files) {
+      // If an import needs options, cancelling it should return to the figure.
+      // No source has been loaded yet, so the lab has no prior view to restore.
+      const closePopup = ui.dismiss
+      ui.dismiss = () => {
+        closePopup()
+        if (!result) ui.close()
+      }
+      await openFiles(files)
+    } else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
     changed = false
     if (ready()) {
       historyButtons()

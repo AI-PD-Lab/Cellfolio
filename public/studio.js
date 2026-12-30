@@ -539,8 +539,9 @@ function panelUI() {
       l.innerHTML =
         btn('imageLab', 'scan-line', 'Image Lab', 'Edit and measure scientific images', 'primary labPanelButton') +
         btn('upload', 'image-plus', 'Upload images', '', 'border') +
+        btn('developCamera', 'aperture', 'Develop camera RAW') +
         btn('createIcon', 'wand-sparkles', 'Image to icon') +
-        '<p class="sub">PNG, JPEG, WebP or SVG. Saved copies include placed images.</p><div class="grid">' +
+        '<p class="sub">Drop images on your figure. TIFF, camera files, stacks and layered images open in Image Lab.</p><div class="grid">' +
         uploads
           .map(
             (v, i) =>
@@ -1114,6 +1115,7 @@ stage.ondrop = (e) => {
   let k = e.dataTransfer.getData('text/cellfolio')
   if (byId[k]) addIcon(k, ...pos(e))
   else if (WorkbookUI.dataFile(e.dataTransfer.files[0])) openDataLab({file:e.dataTransfer.files[0],view:'data'})
+  else if (e.dataTransfer.files.length === 1 && /\.svg$/i.test(e.dataTransfer.files[0].name)) importSVGFile(e.dataTransfer.files[0])
   else if (e.dataTransfer.files.length) upload(e.dataTransfer.files)
 }
 stage.onwheel = (e) => {
@@ -1267,13 +1269,15 @@ function placeImage(i) {
   inserted(item('image', (doc.w - w * s) / 2, (doc.h - h * s) / 2, w * s, h * s, { src }))
 }
 async function upload(files) {
-  for (const f of [...files]) {
+  const local = [...files]
+  if (local.some(f => !/\.(?:png|jpe?g|webp|bmp|svg)$/i.test(f.name) || (f.size > 10000000 && !/\.svg$/i.test(f.name))))
+    return openImageLab({ files: local })
+  for (const f of local) {
     try {
       if (f.size > 10000000) throw Error()
       const im = new Image()
       im.src = URL.createObjectURL(f)
-      await im.decode()
-      URL.revokeObjectURL(im.src)
+      try { await im.decode() } finally { URL.revokeObjectURL(im.src) }
       const s = Math.min(1, 1800 / Math.max(im.naturalWidth, im.naturalHeight)),
         c = document.createElement('canvas')
       c.width = im.naturalWidth * s

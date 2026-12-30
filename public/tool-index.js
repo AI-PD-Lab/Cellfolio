@@ -265,6 +265,12 @@ const ToolIndex = (() => {
       ],
     ],
     image: [
+      [
+        'lab:camera',
+        'Develop camera RAW',
+        'photography white balance light DNG CR2 NEF ARW sensor Bayer ISO exposure LibRaw',
+        'process_image',
+      ],
       ['imageLab', 'Open Image Lab', 'Fiji ImageJ Lumen view pixels tools microscope', 'process_image'],
       ['editImageLab', 'Edit selected image', 'Image Lab source layers', 'edit_image', 'image'],
       ['lab:newImage', 'New pixel image', 'blank raster canvas', 'process_image'],

@@ -567,11 +567,13 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ),
       make(
         'edit_image',
-        'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. Linked outputs refresh together.',
+        'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original.',
         {
           ...base,
           object: layerId,
           sources: image.sources,
+          develop: image.sources.items.properties.develop,
+          sourceIndex: index,
           recipe: image.recipe,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
@@ -594,11 +596,13 @@ export function studioService({ engine, science, save, read, list, manage, summa
       ),
       make(
         'read_image',
-        'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Uses only this project’s image data.',
+        'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Uses only this project’s image data. Develop previews camera RAW settings on sourceIndex (default 0).',
         {
           id,
           board,
           object: layerId,
+          develop: image.sources.items.properties.develop,
+          sourceIndex: index,
           recipe: image.recipe,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
@@ -1452,9 +1456,20 @@ export function studioService({ engine, science, save, read, list, manage, summa
     const src = target?.src
     const ext = src?.match(/^data:image\/(jpeg|png|webp);/i)?.[1] || 'png'
     const previous = target?.imageLab
-    const sources = a.sources ?? previous?.sources ?? (src ? [{ name: 'Image.' + ext, bytes: src }] : null)
+    let sources = a.sources ?? previous?.sources ?? (src ? [{ name: 'Image.' + ext, bytes: src }] : null)
     check(sources?.length, 'Supply a placed image or at least one source.')
     const recipe = structuredClone(a.recipe ?? (!a.sources ? previous?.recipe : undefined) ?? { steps: [] })
+    if (a.develop || a.sourceIndex != null) {
+      const i = a.sourceIndex ?? 0
+      check(a.develop && sources[i], 'Choose a camera RAW source index and develop settings.')
+      const previous = sources[i].develop || {}
+      const develop = { ...previous, ...a.develop }
+      sources = sources.map((v, j) => (j === i ? { ...v, develop } : v))
+      if (!a.recipe && previous.output !== develop.output) {
+        delete recipe.display
+        delete recipe.position
+      }
+    }
     recipe.steps ||= []
     if (a.layers) recipe.layers = a.layers
     if(a.hideBase!==undefined)recipe.hideBase=a.hideBase

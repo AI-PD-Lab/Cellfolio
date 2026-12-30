@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import display_luts
+import camera_raw
 import hashlib
 import io
 import math
@@ -43,6 +44,7 @@ FORMATS = [
     "nii",
     "fits",
     "fit",
+    *camera_raw.FORMATS,
 ]
 EXAMPLES = {
     "spots": "Fluorescent spots · 16-bit",
@@ -50,6 +52,7 @@ EXAMPLES = {
     "timelapse": "Moving spots · time series",
     "volume": "Fluorescent beads · 3D phantom",
     "rgb": "RGB color chart",
+    "camera": "Camera RAW · Bayer chart",
 }
 
 
@@ -272,6 +275,13 @@ def open_tiff(raw, name, index, level, notes):
         img = LumenImage(data, name, axes=axes, rgb=rgb, calibration=cal, channel_names=None if rgb else names)
         if alpha is not None:
             img._cf_alpha = alpha
+        if (
+            dims.get("S") == 3
+            and img.nc == 3
+            and img.dtype in (np.uint16, np.float32)
+            and int(page.photometric) == 2
+        ):
+            camera_raw.set_display(img, img.dtype == np.float32)
         if ij is not None:
             restore_imagej(img, ij, notes)
         return img, {
@@ -367,9 +377,19 @@ def open_special(raw, name, ext, index, level, notes):
 def decode(item, notes):
     require(isinstance(item, dict), "Select an image from the workspace.")
     if "sample" in item:
+        if item["sample"] == "camera":
+            img, info = camera_raw.develop(camera_raw.dng(), "Bayer chart.dng", item.get("develop", {}), notes)
+            return img, {**info, "sample": "camera", "synthetic": True}
+        require("develop" not in item, "Choose a camera RAW file to develop.")
         img = example(item["sample"])
         return img, {"sample": item["sample"], "synthetic": True}
     name = str(item.get("name", "image.png")).replace("\\", "/").rsplit("/", 1)[-1][:180]
+    if "develop" in item:
+        require(
+            name.rsplit(".", 1)[-1].lower() in camera_raw.FORMATS
+            and not any(k in item for k in ("canvas", "part", "matrix", "raw")),
+            "Choose a camera file for RAW development.",
+        )
     if "canvas" in item:
         from pixel_sources import canvas
 
@@ -400,7 +420,13 @@ def decode(item, notes):
     index = integer(item.get("series", 0), "series", 0, 5000)
     level = integer(item.get("level", 0), "resolution", 0, 100)
     require("part" not in item or ext in ("ora", "psd"), "Choose a PSD or ORA source for layer selection.")
-    if ext in ("ora", "psd"):
+    if ext in camera_raw.FORMATS:
+        require(index == 0 and level == 0, "Use camera resolution settings instead of a series or level.")
+        img, info = camera_raw.develop(raw, name, item.get("develop", {}), notes)
+        notes.append(
+            "The embedded original can contain camera and location metadata. Share a rendered export to omit the original."
+        )
+    elif ext in ("ora", "psd"):
         import layer_files
 
         img, info = layer_files.decode(raw, name, ext, notes, item.get("part"))
@@ -420,7 +446,7 @@ def encode_tiff(img):
 
     cal = img.calibration
     meta = {"axes": "TZCYX", "Channel": {"Name": [str(ch.name)[:120] for ch in img.display.channels]}}
-    rgb = img.rgb and img.nc == 3 and img.data.dtype == np.uint8
+    rgb = img.nc == 3 and (img.rgb and img.data.dtype == np.uint8 or getattr(img, "_cf_color_data", False))
     if rgb:
         meta = {"axes": "TZYXS"}
     if cal.scaled:

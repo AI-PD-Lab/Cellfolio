@@ -1,0 +1,294 @@
+/* Development compares the camera input before any downstream operations. */
+#lab .lab-pop:has(#camStudio) {
+  width: min(1130px, 100%);
+  height: min(846px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 15px 19px;
+}
+#lab .lab-pop:has(#camStudio) .lab-pop-body {
+  min-height: 0;
+  flex: 1;
+  padding: 10px 0;
+}
+#lab #camStudio {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 314px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 17px;
+  font-size: 12px;
+}
+#lab #camStudio .cam-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+#lab #camStudio .cam-tools,
+#lab #camStudio .cam-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+#lab #camStudio .cam-tools strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 50px;
+}
+#lab #camStudio button {
+  white-space: nowrap;
+  padding: 6px 8px;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+#lab #camFrame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 180px;
+  overflow: auto;
+  background: #20212a;
+  border-radius: 9px;
+  overscroll-behavior: contain;
+}
+#lab #camSheet {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+#lab #camSheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+}
+#lab #camPrev {
+  position: absolute;
+  inset: 0 auto 0 0;
+  overflow: hidden;
+  border-right: 2px solid white;
+  box-shadow: 2px 0 0 #343242;
+}
+#lab #camStudio input[type='range'] {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: #6246d9;
+  cursor: pointer;
+  height: 20px;
+}
+#lab #camStudio #camWipe {
+  flex: none;
+  margin: 5px 0 0;
+}
+#lab #camStudio #camLine {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--subtle);
+  line-height: 1.55;
+  min-height: 1.5em;
+}
+#lab #camStudio #camLine.cam-error {
+  color: #ae3243;
+}
+#lab #camStudio .cam-foot {
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  padding: 8px 12px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(170px, 1fr) minmax(140px, 1fr);
+  gap: 14px;
+}
+#lab #camHistogram svg {
+  width: 100%;
+  height: auto;
+  max-height: 80px;
+  display: block;
+  background: repeating-linear-gradient(
+    90deg,
+    #f5f6fb 0,
+    #f5f6fb calc(25% - 1px),
+    #dee1ed calc(25% - 1px),
+    #dee1ed 25%
+  );
+  border-radius: 4px;
+}
+#lab #camRange {
+  font-size: 11px;
+  margin-top: 3px;
+  color: var(--subtle);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#lab #camMeta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.6;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#lab #camMeta span {
+  color: #555c71;
+}
+#lab #camStudio .cam-notes,
+#lab #camStudio .cam-info {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--subtle);
+  margin-top: 8px;
+}
+#lab #camStudio .cam-ctrl {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 6px;
+}
+#lab #camStudio details {
+  border-top: 1px solid var(--rule);
+  padding: 4px 0 5px;
+}
+#lab #camStudio summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 0;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 635;
+  list-style: none;
+  border: 0;
+  color: #282942;
+}
+#lab #camStudio summary::-webkit-details-marker {
+  display: none;
+}
+#lab #camStudio summary svg {
+  width: 15px;
+  height: 15px;
+}
+#lab #camStudio details[open] summary svg {
+  transform: rotate(90deg);
+}
+#lab #camStudio .cam-slider,
+#lab #camStudio .cam-select {
+  display: grid;
+  grid-template-columns: 89px 1fr 57px;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  color: #40435d;
+  line-height: 1.35;
+}
+#lab #camStudio .cam-select {
+  grid-template-columns: 89px 1fr;
+}
+#lab #camStudio .cam-slider label,
+#lab #camStudio .cam-select {
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  letter-spacing: 0;
+}
+#lab #camStudio .cam-slider label {
+  margin: 0;
+  color: inherit;
+}
+#lab #camStudio .cam-slider.inactive {
+  opacity: 0.55;
+}
+#lab #camStudio .cam-info {
+  padding: 9px 10px;
+  background: var(--stage);
+  border-radius: 7px;
+  margin: 7px 0;
+}
+#lab #camStudio .cam-value {
+  height: 25px;
+  padding: 3px 4px;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+}
+#lab #camStudio .cam-value::-webkit-inner-spin-button {
+  appearance: none;
+}
+#lab #camStudio select {
+  height: 31px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+#lab .cam-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  margin: 7px 0 8px;
+  cursor: pointer;
+  color: #464962;
+}
+#lab .cam-check input[type='checkbox'] {
+  margin: 0;
+  accent-color: #684cdf;
+}
+#lab .cam-auto {
+  margin: 0 6px 0 0;
+  flex-shrink: 0;
+}
+#lab .il-camera {
+  padding: 1px 0 10px;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--subtle);
+  line-height: 1.35;
+}
+@media (max-height: 780px) {
+  #lab #camHistogram svg {
+    max-height: 60px;
+  }
+  #lab #camMeta {
+    line-height: 1.35;
+    font-size: 11px;
+  }
+  #lab #camStudio .cam-notes {
+    font-size: 11px;
+  }
+}
+@media (max-width: 860px) {
+  #lab #camStudio {
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 9px;
+  }
+  #lab #camStudio .cam-tools button svg {
+    display: none;
+  }
+  #lab #camStudio .cam-foot {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 690px) {
+  #lab #camStudio {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  #lab #camStudio .cam-main,
+  #lab #camStudio .cam-ctrl {
+    flex-shrink: 0;
+    overflow: visible;
+  }
+  #lab #camFrame {
+    height: 38vh;
+    flex: none;
+  }
+}

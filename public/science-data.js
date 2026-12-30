@@ -247,6 +247,8 @@ const ScienceData = (() => {
     )
     let bytes = 0
     const sources = value.sources.map((src) => {
+      if (src.sample === 'camera')
+        return { sample: 'camera', ...(src.develop ? { develop: plain(src.develop, 40) } : {}) }
       if (['stack', 'spots', 'rgb', 'timelapse', 'volume'].includes(src.sample))
         return { sample: src.sample }
       if (src.canvas) {
@@ -275,6 +277,7 @@ const ScienceData = (() => {
         bytes: src.bytes,
         ...(src.part != null ? { part: src.part } : {}),
         ...(src.raw ? { raw: plain(src.raw, 32) } : {}),
+        ...(src.develop ? { develop: plain(src.develop, 40) } : {}),
         ...(src.matrix ? { matrix: true } : {}),
         series: src.series ?? 0,
         level: src.level ?? 0,

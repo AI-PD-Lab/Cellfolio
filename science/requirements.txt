@@ -57,6 +57,7 @@ pyyaml==6.0.5
 readlif==0.6.6
 requests==2.34.2
 resource-backed-dask-array==0.1.0
+rawpy==0.28.0
 scikit-image==0.26.0
 scikit-learn==1.10.0
 scipy==1.18.1

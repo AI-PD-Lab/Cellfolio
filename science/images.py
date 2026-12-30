@@ -126,7 +126,7 @@ def runtime():
 
 
 def image_catalog():
-    import photo
+    import photo, camera_raw
     from pixel_sources import DTYPES, CANVAS
 
     version, ops, luts = runtime()
@@ -175,6 +175,7 @@ def image_catalog():
         dict(
             version=version,
             layers=photo.catalog(),
+            camera=camera_raw.catalog(),
             fiji=ij_runtime.status(),
             pixelTypes=list(DTYPES),
             canvasTypes=CANVAS,
@@ -858,7 +859,9 @@ def image_job(body):
     sources = body.get("sources")
     require(isinstance(sources, list) and 1 <= len(sources) <= 12, "Choose one to twelve source images.")
     for source in sources:
-        fields(source, {"sample", "name", "bytes", "series", "level", "canvas", "raw", "matrix", "part"})
+        fields(
+            source, {"sample", "name", "bytes", "series", "level", "canvas", "raw", "matrix", "part", "develop"}
+        )
     require(
         sum(len(i.get("bytes", "")) for i in sources) <= MAX_BATCH_BYTES * 4 // 3 + 2000,
         "The combined input exceeds 64 MiB.",
@@ -970,6 +973,9 @@ def image_job(body):
     )
     if native_versions:
         output["engine"] += " · Fiji / ImageJ " + ", ".join(native_versions)
+    camera_versions = {x["camera"]["libraw"] for x in output["sources"] if "camera" in x}
+    if camera_versions:
+        output["engine"] += " · LibRaw " + ", ".join(sorted(camera_versions))
     active_roi = configure(session, recipe, active_roi)
     img = session.active
     output["images"] = [brief(im) for im in session.images.values()]
