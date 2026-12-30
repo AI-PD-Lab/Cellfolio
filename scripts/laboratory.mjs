@@ -621,9 +621,9 @@ export const laboratoryTools = [
       recipe,
       probe: pointList,
       thumbnails: {
-        ...list(index, 24),
+        ...list({ anyOf: [index, obj({ image: index, t: index, z: index })] }, 24),
         description:
-          'Return views from open images by zero-based index for landmark and tile alignment. maxSide ≤ 1024.',
+          'Preview open images or selected slices and frames for alignment. Use zero-based indices or objects with image, t and z. Missing fields use the active image or position. maxSide ≤ 1024.',
       },
       sequence,
       volume,

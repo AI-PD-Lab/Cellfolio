@@ -54,6 +54,7 @@ SAFE_FIELDS = {
 }
 LOCAL = (
     "pixel_ops",
+    "light_stack",
     "light_ops",
     "image_marks",
     "pixel_learning",
@@ -81,6 +82,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import light_stack  # noqa: F401
         import light_ops  # noqa: F401
         import image_marks  # noqa: F401
         import pixel_learning  # noqa: F401
@@ -163,6 +165,10 @@ def image_catalog():
 
             commands[-1]["formulaGuide"] = pixel_formula.PRESETS
             commands[-1]["scope_param"] = d["id"] == "pixels.formula"
+        if d["id"] in ("light.stack", "light.merge"):
+            import light_stack
+
+            commands[-1]["stackGuide"] = light_stack.GUIDE
         if d["id"] == "measure.mark":
             import image_marks
 
@@ -960,6 +966,9 @@ def image_job(body):
         output["notes"].append(photo_repair.guide()["disclosure"])
     for i, source in enumerate(sources):
         img, meta = decode(source, output["notes"])
+        import light_stack
+
+        img._cf_ev = light_stack.ev_of(source, meta)
         session.add_image(img, activate=i == 0)
         if hasattr(img, "_cf_regions"):
             if img._cf_regions:
@@ -1037,10 +1046,26 @@ def image_job(body):
         require(isinstance(ids, list) and 1 <= len(ids) <= 24, "Request 1–24 image thumbnails.")
         side = integer(body.get("maxSide", 512), "Thumbnail size", 64, 1024)
         output["thumbnails"] = []
-        for i in ids:
+        budget = 0
+        for request in ids:
+            if isinstance(request, dict):
+                fields(request, {"image", "t", "z"})
+                i = integer(request.get("image", output["image"]), "image index", 0, len(session.images) - 1)
+            else:
+                i = integer(request, "image index", 0, len(session.images) - 1)
+                request = {}
             thumb = select_image(session, i)
-            rendered = draw(thumb, session, {"overlays": False}, output["notes"])
-            output["thumbnails"].append({"index": i, "preview": png(rendered, side)})
+            budget += thumb.width * thumb.height
+            require(budget <= 120_000_000, "Request fewer thumbnails from large planes.")
+            d = thumb.display
+            old = d.t, d.z
+            try:
+                d.t = integer(request.get("t", d.t), "time", 0, thumb.nt - 1)
+                d.z = integer(request.get("z", d.z), "z", 0, thumb.nz - 1)
+                rendered = draw(thumb, session, {"overlays": False}, output["notes"])
+                output["thumbnails"].append({"index": i, "t": d.t, "z": d.z, "preview": png(rendered, side)})
+            finally:
+                d.t, d.z = old
     if body.get("probe") is not None:
         probes = body["probe"]
         require(isinstance(probes, list) and len(probes) <= 10000, "Select up to 10,000 pixels.")

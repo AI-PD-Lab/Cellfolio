@@ -330,7 +330,30 @@ def open_standard(raw, name, notes):
             img._cf_alpha = alpha
         if length > 1:
             img.calibration.frame_interval = float(src.info.get("duration", 0)) / 1000
-        return img, {"frames": length}
+        info = {"frames": length}
+        # Extract just the three numeric exposure values. Never expose the
+        # complete EXIF directory, location or device identifiers.
+        try:
+            root = src.getexif()
+            fields = root.get_ifd(34665) if 34665 in root else root
+            metadata = {
+                k: float(fields[tag])
+                for k, tag in (("shutter_speed", 33434), ("aperture", 33437), ("iso_speed", 34855))
+            }
+            if all(math.isfinite(x) and x > 0 for x in metadata.values()):
+                info["exposure"] = metadata
+        except (
+            ValueError,
+            TypeError,
+            KeyError,
+            OSError,
+            IndexError,
+            ZeroDivisionError,
+            OverflowError,
+            SyntaxError,
+        ):
+            pass
+        return img, info
 
 
 def open_special(raw, name, ext, index, level, notes):

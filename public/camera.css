@@ -292,3 +292,276 @@
     flex: none;
   }
 }
+
+#lab .lm-open,
+#lab .lm-bar,
+#lab #lmViewBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#lab .lm-open button {
+  font-size: 12px;
+  padding: 6px;
+}
+#lab .lab-pop:has(#lmEditor) {
+  width: min(1210px, 100%);
+  height: min(820px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 15px 20px;
+}
+#lab .lab-pop:has(#lmEditor) .lab-pop-body {
+  flex: 1;
+  min-height: 0;
+}
+#lab #lmEditor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(411px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 16px;
+  height: 100%;
+}
+#lab #lmEditor .lm-left,
+#lab #lmEditor .lm-right {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  min-width: 0;
+  padding: 1px;
+}
+#lab #lmEditor .lm-right {
+  padding-right: 7px;
+}
+#lab #lmEditor .lm-toolbar,
+#lab #lmAdjust {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 10px;
+  align-items: center;
+}
+#lab #lmEditor .lm-toolbar {
+  margin-bottom: 10px;
+}
+#lab #lmEditor label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  font-weight: 510;
+  color: #43465c;
+  gap: 5px;
+  margin: 0;
+}
+#lab #lmEditor .lm-check {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 16px;
+}
+#lab #lmEditor select,
+#lab #lmEditor input[type='number'] {
+  height: 32px;
+  font-size: 12px;
+  padding: 5px 7px;
+  font-variant-numeric: tabular-nums;
+}
+#lab #lmEditor input[type='checkbox'],
+#lab #lmEditor input[type='radio'] {
+  appearance: auto;
+  accent-color: #6246da;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+#lab #lmView {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: 1;
+  min-height: 206px;
+  background: #1f2028;
+  color: #f8f8fb;
+  border-radius: 10px;
+}
+#lab #lmOutput {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+#lab #lmPair {
+  position: relative;
+  cursor: grab;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  flex: none;
+}
+#lab #lmPair:active {
+  cursor: grabbing;
+}
+#lab #lmPair img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#lab #lmViewBar {
+  margin-top: 10px;
+  flex-wrap: nowrap;
+}
+#lab #lmCaption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 65%;
+  font-size: 12px;
+}
+#lab #lmViewBar button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#lab #lmViewBar input {
+  width: 105px;
+  margin: 0;
+  padding: 0;
+  accent-color: #6246d9;
+}
+#lab #lmStatus {
+  color: #383a53;
+  line-height: 1.55;
+  font-size: 12px;
+  min-height: 1.6em;
+  margin: 8px 0;
+}
+#lab #lmStatus.lm-error {
+  color: #b0314e;
+}
+#lab #lmEditor .lm-foot {
+  color: var(--subtle);
+  line-height: 1.52;
+  font-size: 11.5px;
+}
+#lab #lmList {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 166px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  margin-top: 7px;
+}
+#lab #lmList .lm-row {
+  display: grid;
+  grid-template-columns: 26px 26px minmax(95px, 1fr) repeat(2, 56px);
+  align-items: center;
+  gap: 4px;
+  padding: 6px 7px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 12px;
+  text-align: center;
+  justify-items: center;
+}
+#lab #lmList.lm-bracket .lm-row {
+  grid-template-columns: 26px 26px minmax(95px, 1fr) repeat(3, 53px);
+}
+#lab #lmList .lm-head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: #f4f4f9;
+  font-size: 11px;
+  color: #666b7c;
+  font-weight: 600;
+}
+#lab #lmList .lm-row.lm-focus {
+  background: #f1eeff;
+}
+#lab #lmList .lm-row:last-child {
+  border-bottom: 0;
+}
+#lab #lmList input[type='number'] {
+  appearance: textfield;
+  text-align: center;
+  font-size: 12px;
+  padding: 4px 2px;
+  height: 28px;
+}
+#lab #lmList input[type='number']::-webkit-inner-spin-button {
+  appearance: none;
+}
+#lab #lmList .lm-off input[type='number'],
+#lab #lmList .lm-off button {
+  opacity: 0.42;
+}
+#lab #lmList button {
+  width: 100%;
+  display: flex;
+  min-width: 0;
+  text-align: left;
+  justify-content: start;
+  padding: 2px;
+  gap: 6px;
+}
+#lab #lmList button img {
+  width: 48px;
+  height: 36px;
+  border-radius: 4px;
+  background: #252633;
+  object-fit: contain;
+}
+#lab #lmList button span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+#lab #lmList button b,
+#lab #lmList button small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+}
+#lab #lmList button:disabled {
+  opacity: 1;
+}
+#lab #lmList button small {
+  font-size: 10px;
+  color: var(--subtle);
+}
+#lab #lmList .lm-readback {
+  grid-column: 3 / -1;
+  color: #635396;
+  justify-self: start;
+  line-height: 1.35;
+  font-size: 10.8px;
+  font-variant-numeric: tabular-nums;
+}
+#lab #lmList .lm-readback:empty {
+  display: none;
+}
+@media (max-width: 910px) {
+  #lab #lmEditor {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  #lab #lmEditor .lm-left,
+  #lab #lmEditor .lm-right {
+    overflow: visible;
+  }
+  #lab #lmEditor #lmView {
+    height: 36vh;
+    flex: none;
+  }
+  #lab #lmList {
+    min-height: 230px;
+  }
+}

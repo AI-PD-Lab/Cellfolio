@@ -208,7 +208,7 @@ const ToolFinder = (() => {
           sel.length === 1 &&
           one()?.kind === 'image' &&
           !one().locked &&
-          !['examples', 'newImage'].includes(value)
+          !['examples', 'newImage', 'bracket'].includes(value)
             ? one()
             : null
         return await openImageLab({

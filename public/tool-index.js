@@ -272,6 +272,12 @@ const ToolIndex = (() => {
         'process_image',
       ],
       [
+        'lab:bracket',
+        'HDR merge example',
+        'exposure bracket alignment combine ghost correction exposure fusion',
+        'process_image',
+      ],
+      [
         'lab:camera',
         'Develop camera RAW',
         'photography white balance light DNG CR2 NEF ARW sensor Bayer ISO exposure LibRaw',

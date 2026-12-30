@@ -71,3 +71,45 @@ test('Tone parameters travel with the display while pixel probes and the source 
   assert.ok(!baked.tone)
   assert.equal(baked.images[baked.image].dtype, 'uint16')
 })
+
+test('Merge, inspect frame metadata and project through MCP without changing the stack cursor', async (t) => {
+  const call = project(t)
+  if (!call) return
+  const { command } = await call('science_catalog', { area: 'images', id: 'light.merge' })
+  const result = await call('edit_image', { ...command.stackGuide.example, measurements: [0] })
+  assert.equal(result.image.shape.c, 3)
+  assert.equal(result.image.tables[0].rows, 3)
+  assert.equal(result.outputs[0].kind, 'worksheet')
+  const { images, tone, tables } = await call('read_image', { id: result.id, object: result.object })
+  assert.equal(images[3].dtype, 'float32')
+  assert.equal(tone.settings.curve, 'Photographic')
+  assert.deepEqual(
+    tables[0].rows.map((r) => r[5]),
+    [-4, 0, 4],
+  )
+  const inputs = [{ sample: 'stack' }]
+  const plain = await call('process_image', {
+    sources: inputs,
+    recipe: { position: { z: 3 } },
+    maxSide: 220,
+  })
+  const frames = await call('process_image', {
+    sources: inputs,
+    recipe: { position: { z: 3 } },
+    maxSide: 220,
+    thumbnails: [{ z: 1 }, { image: 0, z: 7 }, 0],
+  })
+  assert.deepEqual(
+    frames.thumbnails.map((v) => v.z),
+    [1, 7, 3],
+  )
+  assert.notEqual(frames.thumbnails[0].preview, frames.thumbnails[1].preview)
+  assert.equal(frames.preview, plain.preview)
+  const stack = await call('process_image', {
+    sources: inputs,
+    recipe: { steps: [{ op: 'light.stack', params: { method: 'Maximum index', images: '3-6' } }] },
+  })
+  assert.equal(stack.images[1].shape.z, 1)
+  assert.equal(stack.tables[0].rows.length, 4)
+  await assert.rejects(call('process_image', { sources: inputs, thumbnails: [{ z: 1000 }] }), /z/)
+})

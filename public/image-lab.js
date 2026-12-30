@@ -667,18 +667,22 @@ async function openImageLab({
     'segment.restore_training',
     'segment.label_filter',
     'registration.align_stack',
+    'light.merge',
+    'light.stack',
+    'light.tonemap',
   ]
   const groups = {
-    view: ['adjust', 'color', 'type'],
+    view: ['adjust', 'color', 'type', 'light'],
     filter: ['filters', 'process', 'noise', 'math', 'pixels'],
     measure: ['analyze', 'measure', 'morpho', 'mesh', 'volume'],
     regions: ['measure', 'selection', 'overlay', 'edit', 'regions'],
     mask: ['threshold', 'binary', 'segment', 'segment3d'],
-    series: ['stacks', 'tracking', 'timelapse', 'registration'],
+    series: ['stacks', 'tracking', 'timelapse', 'registration', 'light'],
     geometry: ['image'],
     fiji: ['fiji'],
   }
   const iconsByType = {
+    light: 'sun-medium',
     filters: 'sliders-horizontal',
     measure: 'ruler',
     fiji: 'microscope',
@@ -1561,6 +1565,7 @@ async function openImageLab({
       help(op.description || op.category) +
       hint +
       scope +
+      LightMix.controls(op.id) +
       ImageAlignment.controls(op.id) +
       ImageLearning.widget(trial, baseResult.classifiers) +
       (op.seeded
@@ -1813,6 +1818,21 @@ async function openImageLab({
         : { op: key, scope: 'stack', params: defaultArgs(op) }
     trial.params ||= {}
     if (key === 'light.tonemap' && at < 0 && recipe.tone) Object.assign(trial.params, recipe.tone)
+    if (at < 0 && LightMix.applies(key)) {
+      const mode =
+        images().length > 1
+          ? 'Open images'
+          : stored().shape.z > 1
+            ? 'Z slices'
+            : stored().shape.t > 1
+              ? 'Time frames'
+              : 'Open images'
+      trial.params.axis = mode
+      if (mode === 'Open images' && images().length > 1)
+        trial.params.images = images()
+          .map((_, i) => i + 1)
+          .join(', ')
+    }
     if (at < 0 && ImageAlignment.tileOps.includes(key) && images().length > 1) {
       trial.params.images = images()
         .map((_, i) => i + 1)
@@ -1853,6 +1873,7 @@ async function openImageLab({
     autoPreview =
       !key.startsWith('fiji.') &&
       !key.startsWith('registration.') &&
+      !LightMix.applies(key) &&
       !key.startsWith('segment') &&
       !key.startsWith('tracking.') &&
       !key.startsWith('measure.') &&
@@ -1958,6 +1979,7 @@ async function openImageLab({
       if ('image' in plan) plan.image = reindex(plan.image)
       for (const step of plan.steps) {
         if ('image' in step) step.image = reindex(step.image)
+        LightMix.reindex(step, baseResult?.images?.length || originals.length, reindex)
         if (ImageAlignment.tileOps.includes(step.op) && step.params?.images)
           step.params.images = step.params.images.replace(/\d+/g, (k) => reindex(Number(k) - 1) + 1)
         if (step.op.startsWith('pixels.') && step.params?.formula)
@@ -3184,10 +3206,32 @@ async function openImageLab({
               : 'Unlink · ' + linkedResults.length
         },
       )
+    if (action === 'lightExample' || action === 'bracket') {
+      const show = async () => {
+        if (action === 'lightExample') {
+          if (trial) discard()
+          if (!(await open(commands.get('light.merge').stackGuide.example.sources)))
+            throw Error(lastMessage)
+        }
+        choose('light.merge')
+        return ui.action('lightEditor')
+      }
+      if (action === 'lightExample' && (changed || sources.some((s) => !s.sample)))
+        return ui.overlay(
+          'Try a bracketed scene',
+          help(
+            'Replace the open Image Lab session with three synthetic exposures. Unapplied changes in this window will be lost. Your figure stays unchanged.',
+          ),
+          'Open example',
+          show,
+        )
+      return show()
+    }
     if (action === 'markObjects' && !trial && !busy) choose('measure.mark')
     if (action === 'tracks' && !trial && !busy) choose('tracking.edit_model')
     if (
       [
+        'lightEditor',
         'markPairs',
         'arrangeTiles',
         'mappingText',
@@ -3350,6 +3394,27 @@ async function openImageLab({
           includeRegions: false,
         })
         return data.thumbnails
+      }
+      if (action === 'lightEditor') {
+        const input = editing >= 0 ? inputOnly(step) : recipe
+        const { steps, layers, hideBase, presentation, overlays, cutout, tone, ...settings } = input
+        return LightMix.editor(ui, {
+          step,
+          images: images(),
+          active: stored(),
+          op: command(),
+          read: thumbnails,
+          render: (params) =>
+            runtimeImage(
+              { steps: [...steps, { ...settings, op: step.op, params }], overlays: false },
+              { maxSide: 1400, includeRegions: false, thresholdPreview: false },
+            ),
+          save: async (params) => {
+            if (!update(params)) return false
+            await apply()
+            return !trial
+          },
+        })
       }
       return ImageAlignment[action === 'markPairs' ? 'match' : 'arrange'](ui, {
         trial,
@@ -3593,7 +3658,9 @@ async function openImageLab({
         if (!result) ui.close()
       }
       await openFiles(files)
-    } else if (initialCommand === 'tone') await open([{ sample: 'hdr' }])
+    } else if (initialCommand === 'bracket')
+      await open(commands.get('light.merge').stackGuide.example.sources)
+    else if (initialCommand === 'tone') await open([{ sample: 'hdr' }])
     else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
     changed = false
     if (ready()) {
