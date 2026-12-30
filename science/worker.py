@@ -14,7 +14,12 @@ if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 MAX = 100 * 1024**2
-VERSION = "3.0.0"
+HERE = Path(__file__).resolve().parent
+VERSION = (
+    (HERE / "cellfolio-version.txt").read_text(encoding="ascii").strip()
+    if getattr(sys, "frozen", False)
+    else json.loads((HERE.parent / "package.json").read_text(encoding="utf-8"))["version"]
+)
 
 
 def hygiene(home):

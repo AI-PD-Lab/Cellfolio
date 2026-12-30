@@ -1,6 +1,7 @@
 """Build an installable Debian package."""
 from pathlib import Path
-import shutil, subprocess
+import json, shutil, subprocess
+version = json.loads((Path(__file__).resolve().parents[1] / 'package.json').read_text(encoding='utf-8'))['version']
 out=Path('release')
 pkg=out/'linux-deb'
 opt=pkg/'opt/cellfolio'
@@ -13,8 +14,8 @@ def write(rel,content):
  p=pkg/rel
  p.parent.mkdir(parents=True,exist_ok=True)
  p.write_text(content)
-write('DEBIAN/control','''Package: cellfolio
-Version: 2.10.0
+write('DEBIAN/control',f'''Package: cellfolio
+Version: {version}
 Architecture: amd64
 Maintainer: Cellfolio Studio <studio@cellfolio.invalid>
 Section: science

@@ -1,7 +1,7 @@
 """Generate a per-user Windows Installer package definition for wixl."""
-import pathlib, uuid, xml.etree.ElementTree as ET
+import json, pathlib, uuid, xml.etree.ElementTree as ET
 source=pathlib.Path('Cellfolio-win32-x64')
-version='2.10.0'
+version = json.loads((pathlib.Path(__file__).resolve().parents[1] / 'package.json').read_text(encoding='utf-8'))['version']
 def guid(key):return str(uuid.uuid5(uuid.NAMESPACE_URL,'studio.cellfolio.editor/'+key)).upper()
 node=ET.SubElement
 root=ET.Element('Wix',xmlns='http://schemas.microsoft.com/wix/2006/wi')

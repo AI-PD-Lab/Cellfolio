@@ -1,4 +1,5 @@
 import test from 'node:test'
+import releaseInfo from '../package.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { scienceService } from '../scripts/science.mjs'
@@ -635,7 +636,7 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const abort = new AbortController()
   abort.abort()
   await assert.rejects(science.run('catalog', {}, abort.signal), /Cancelled/)
-  assert.equal((await science.run('ping')).version, '3.0.0')
+  assert.equal((await science.run('ping')).version, releaseInfo.version)
 })
 
 test('Every registered method can run its example through the packaged transport', enabled, async (t) => {

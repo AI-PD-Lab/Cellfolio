@@ -42,7 +42,8 @@ const worker = [
   read('server/shelf.mjs').replace(/^export /gm, ''),
   read('server/assets.mjs').replace(/^export /gm, ''),
   read('server/studio.mjs').replace(/^export /gm, ''),
-  read('server/api.mjs')
+  'const releaseInfo={version:'+JSON.stringify(JSON.parse(read('package.json')).version)+'};',
+  read('server/api.mjs').replace(/^import releaseInfo .*$/gm, '')
     .replace(/^import .*(?:studio|assets|shelf)\.mjs'.*$/gm, '')
     .replace(/^export /gm, ''),
   read('server/worker.mjs'),

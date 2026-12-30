@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.metadata
+import json
 import os
 from pathlib import Path
 import shutil
@@ -73,6 +74,11 @@ def freeze():
         )
     if STAGED.exists():
         shutil.rmtree(STAGED)
+    STAGED.mkdir(parents=True)
+    release = STAGED / "cellfolio-version.txt"
+    release.write_text(
+        json.loads((HERE.parent / "package.json").read_text(encoding="utf-8"))["version"], encoding="ascii"
+    )
     app = STAGED / "lumen"
     app.mkdir(parents=True)
     shutil.copyfile(LUMEN / "lumen/__init__.py", app / "__init__.py")
@@ -114,6 +120,8 @@ def freeze():
         str(HERE),
         "--add-data",
         str(HERE / "image-operations.txt") + ":.",
+        "--add-data",
+        str(release) + ":.",
         "--add-data",
         str(adapters) + ":fiji",
         "--collect-submodules",
