@@ -1,0 +1,171 @@
+#assistantReview {
+  width: min(1150px, 96vw);
+  padding: 0;
+  max-height: 92vh;
+  color: inherit;
+  overflow: hidden;
+}
+#assistantReview[open] {
+  display: flex;
+  flex-direction: column;
+}
+#assistantReview::backdrop {
+  background: #24223c4f;
+}
+#assistantReview .ar-heading,
+#assistantReview .ar-heading > div,
+#assistantReview .ar-footer,
+#assistantReview .ar-count {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#assistantReview :is(.ar-heading, .ar-count) {
+  justify-content: space-between;
+}
+#assistantReview .ar-heading {
+  padding: 18px 24px 6px;
+}
+#assistantReview .ar-heading > div svg {
+  width: 24px;
+  height: 24px;
+  color: var(--purple);
+}
+#assistantReview h2 {
+  font-size: 19px;
+  letter-spacing: -0.4px;
+  margin: 0;
+}
+#assistantReview .ar-prose {
+  margin: 0 24px 18px;
+  font-size: 14px;
+  color: #5c6174;
+  line-height: 1.55;
+  max-height: 84px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#assistantReview .ar-pair {
+  background: #f4f5fa;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  padding: 12px 24px 22px;
+  min-height: 145px;
+  flex: 0 1 min(410px, 48vh);
+  border-block: 1px solid var(--line);
+}
+#assistantReview figure {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0;
+  min-height: 0;
+}
+#assistantReview figure div {
+  flex: 1;
+  min-height: 0;
+  text-align: center;
+  position: relative;
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px #29265418;
+  overflow: hidden;
+}
+#assistantReview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#assistantReview figcaption {
+  font-size: 13px;
+  font-weight: 620;
+  color: #595e70;
+}
+#assistantReview figure + figure figcaption {
+  color: var(--purple);
+}
+#assistantReview .ar-count {
+  margin: 12px 24px 6px;
+}
+#assistantReview .ar-count button {
+  font-size: 12px;
+  font-weight: 500;
+  min-height: 30px;
+}
+#assistantReview .ar-list {
+  margin: 0 20px 14px;
+  max-height: 170px;
+  min-height: 42px;
+  overflow: auto;
+}
+#assistantReview .ar-list button {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  justify-content: stretch;
+  min-height: 38px;
+  grid-template-columns: 20px minmax(0, 2fr) minmax(0, 3fr) 20px;
+  text-align: left;
+  gap: 8px;
+  white-space: normal;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+#assistantReview .ar-list button strong {
+  font-weight: 550;
+}
+#assistantReview .ar-list button span {
+  font-weight: 400;
+  color: #62697d;
+}
+#assistantReview .ar-list button svg,
+#assistantReview .ar-count button svg {
+  width: 16px;
+  height: 16px;
+  color: #797e93;
+}
+#assistantReview .ar-list button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--purple);
+}
+#assistantReview .ar-footer {
+  border-top: 1px solid var(--line);
+  padding: 13px 22px;
+  flex-shrink: 0;
+}
+#assistantReview .ar-footer span {
+  flex: 1;
+  color: #61667a;
+  font-size: 12px;
+  line-height: 1.5;
+}
+#assistantReview .ar-footer button {
+  font-size: 14px;
+  min-height: 37px;
+  width: auto;
+  margin: 0;
+}
+#chatPane .ar-review {
+  display: flex;
+  max-width: 100%;
+  font-size: 12px;
+  white-space: normal;
+}
+@media (max-height: 600px) {
+  #assistantReview {
+    overflow: auto;
+  }
+  #assistantReview .ar-heading {
+    padding: 10px 15px 3px;
+  }
+  #assistantReview .ar-footer {
+    position: sticky;
+    bottom: 0;
+    background: #fff;
+  }
+}

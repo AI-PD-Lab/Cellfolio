@@ -95,7 +95,7 @@ async function setup() {
       if (name === '/api/assistant') {
         if (request.headers.get('origin') && request.headers.get('origin') !== base)
           return new Response('Forbidden', { status: 403 })
-        return require('./assistant.cjs')(request)
+        return require('./assistant.cjs')(request, engine.author, science)
       }
       if (name === '/api/science' || name === '/api/figures' || name.startsWith('/api/figures/')) {
         const origin = request.headers.get('origin')

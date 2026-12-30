@@ -1,0 +1,320 @@
+// Visible labels and positions cross the chat boundary. The mapping to actual
+// IDs, the saved project, image pixels and worksheet values stay in the editor.
+const AssistantEdits = (() => {
+  const insert = ['add', 'text', 'icon', 'shape', 'path', 'bioBrush', 'dna', 'module', 'connect']
+  const revise = [
+    'move',
+    'resize',
+    'transform',
+    'flip',
+    'align',
+    'distribute',
+    'arrangeGrid',
+    'matchSize',
+    'set',
+    'style',
+    'group',
+    'textRange',
+    'replaceText',
+    'blockStyle',
+    'chartStyle',
+  ]
+  const available = [...insert, ...revise]
+  const sketch = 'x y w h rot layerName color stroke weight radius noFill dashed tip'
+  const properties =
+    'x y w h rot color stroke weight radius noFill layerName text fs family align leading tracking bold italic underline dashed tip hue'
+  const extra = {
+    add: 'objects',
+    text: 'text x y w h fs color family align leading tracking bold italic underline layerName',
+    icon: 'key x y w h layerName hue',
+    connect: 'from to kind color weight tip bend dashed layerName',
+    shape: 'type values x y w h rot layerName color stroke noFill width',
+    bioBrush: 'preset palette form smooth follow closed points unit spacing flipY rot x y w h layerName',
+    dna: 'x y w h layerName points unit spacing closed smooth follow duplex',
+    path: 'd x y w h color stroke weight noFill cap join layerName',
+    group: 'name tag',
+    set: 'values',
+    style: 'values',
+    chartStyle: 'values preset keepBox',
+  }
+  const chartProps =
+    'palette ratio grid font title titleSize subtitle size legend lineColor background barWidth valueColor valueSize'
+  const check = (ok, message) => {
+    if (!ok) throw Error(message)
+  }
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+  const equal = (a, b) => {
+    if (a === b) return true
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
+      return false
+    const keys = Object.keys(a)
+    return (
+      keys.length === Object.keys(b).length && keys.every((k) => Object.hasOwn(b, k) && equal(a[k], b[k]))
+    )
+  }
+  const only = (o, keys) =>
+    check(
+      isObject(o) && Object.keys(o).every((k) => keys.split(' ').includes(k)),
+      'The proposed edit needs settings outside the review tools.',
+    )
+  const take = (s, n) => String(s ?? '').slice(0, n)
+  const num = (n) => Math.round(Number(n) * 10) / 10
+  function display(o, lookup) {
+    const label =
+      o.kind === 'text'
+        ? o.text
+        : o.layerName ||
+          lookup?.(o.key)?.name ||
+          o.parametric?.type ||
+          o.ribbon?.preset ||
+          o.chart?.method ||
+          o.kind
+    return take(label || o.kind, 100)
+  }
+  function context(doc, selection = [], contents = doc.things, lookup) {
+    const picked = new Set(selection)
+    const visible = contents.filter((o) => !o.hidden && (!picked.size || picked.has(o.id)))
+    const header = {
+      page: take(doc.name, 100),
+      width: doc.w,
+      height: doc.h,
+      units: 'px',
+      scope: picked.size ? 'selected' : 'visible',
+      total: visible.length,
+    }
+    const layers = [],
+      refs = new Map()
+    let budget = 14400
+    for (const o of visible) {
+      const layer = {
+        ref: 'L' + (layers.length + 1),
+        kind: o.kind,
+        x: num(o.x),
+        y: num(o.y),
+        w: num(o.w),
+        h: num(o.h),
+      }
+      if (o.locked) layer.locked = true
+      if (o.kind === 'text') layer.text = take(o.text, 220)
+      else if (o.layerName || o.key || o.parametric || o.ribbon) layer.name = display(o, lookup)
+      if (o.kind === 'icon') layer.key = take(o.key, 100)
+      if (o.kind === 'chart' && o.chart?.method) layer.method = take(o.chart.method, 90)
+      for (const k of ['color', 'stroke', 'fs', 'bold', 'align', 'rot', 'weight']) {
+        const value = o[k]
+        if (value && (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string'))
+          layer[k] = typeof value === 'string' ? take(value, 35) : value
+      }
+      budget -= JSON.stringify(layer).length + 2
+      if (budget < 0 || layers.length === 80) break
+      layers.push(layer)
+      if (!o.locked) refs.set(layer.ref, o.id)
+    }
+    const context = JSON.stringify({ ...header, layers, omitted: visible.length - layers.length })
+    return { context, refs }
+  }
+  function guide(editor) {
+    const result = {}
+    for (const op of available) {
+      const desc = editor.description(op)
+      const schema = extra[op]?.split(' ') || desc.options
+      const item = {
+        details: desc.description,
+        options: schema,
+        targets: insert.includes(op) ? 'Creates new layers' : 'Requires ids with L references or @aliases',
+      }
+      if (desc.example?.options) {
+        item.example = Object.fromEntries(
+          Object.entries(desc.example.options).filter(([k]) => schema.includes(k)),
+        )
+      }
+      if (op === 'set' || op === 'style') {
+        item.fields = properties.split(' ')
+        item.example = { values: op === 'set' ? { layerName: 'Panel A' } : { color: '#196D75', fs: 20 } }
+      }
+      if (op === 'connect') item.example = { from: 'L1', to: '@label', kind: 'arrow' }
+      if (op === 'chartStyle') {
+        const { schema, presets } = editor.ScienceData.styleGuide({ schema: true })
+        item.fields = Object.fromEntries(chartProps.split(' ').map((k) => [k, schema.properties[k]]))
+        item.presets = presets
+      }
+      if (op === 'group') item.example = { name: 'Panel A' }
+      if (op === 'add') {
+        item.objectFields = sketch.split(' ')
+        item.details =
+          'Insert one to twelve rect, ellipse, arrow or line objects with kind, x, y, w, h. For lines, w and h are differences between endpoints.'
+        item.example = {
+          objects: [{ kind: 'rect', x: 30, y: 20, w: 120, h: 46, color: '#674CD8', radius: 8 }],
+        }
+      }
+      if (op === 'bioBrush')
+        item.details = 'Insert a brush. Use find with section brush to choose a preset.'
+      if (op === 'shape')
+        item.details = 'Insert a parametric shape. Use find with section shape to choose type.'
+      result[op] = item
+    }
+    return result
+  }
+  function catalog(editor) {
+    return editor
+      .toolRows()
+      .filter((v) => ['icon', 'brush', 'shape'].includes(v.section))
+      .map((v) => ({
+        id: v.id,
+        title: v.title,
+        section: v.section,
+        group: v.group,
+        tags: take(v.tags, 220),
+        options: v.mcp.options,
+      }))
+  }
+  // Convert ephemeral references only at the last possible moment. Reject
+  // nested file, canvas and source fields even if a model supplies valid JSON.
+  function validate(editor, commands, refs) {
+    check(
+      Array.isArray(commands) && commands.length > 0 && commands.length <= 48,
+      'Ask for between one and 48 edits at a time.',
+    )
+    check(JSON.stringify(commands).length <= 30000, 'Try a smaller set of changes.')
+    editor.safeOptions(commands)
+    const reserved = new Set()
+    const resolve = (ref) => {
+      if (refs.has(ref)) return refs.get(ref)
+      if (typeof ref === 'string' && ref.startsWith('@') && reserved.has(ref.slice(1))) return ref
+      throw Error('A proposal references a missing or locked layer. Select the objects and ask again.')
+    }
+    function checkValues(value, depth = 0) {
+      check(depth <= 6, 'The proposed settings are too deeply nested.')
+      if (typeof value === 'string')
+        check(
+          value.length <= 1200 && !/^(?:data|blob|file|https?|javascript):/i.test(value.trim()),
+          'Long text, files and web addresses cannot be supplied as settings.',
+        )
+      if (Array.isArray(value)) check(value.length <= 160, 'Use a smaller selection or simpler drawing.')
+      if (value && typeof value === 'object')
+        for (const [k, v] of Object.entries(value)) {
+          check(
+            ![
+              'src',
+              'bytes',
+              'id',
+              'hidden',
+              'locked',
+              'imageLab',
+              'vector',
+              'trace',
+              'scriptSrc',
+              'sheets',
+              'chart',
+              'parts',
+              'group',
+              'url',
+              'file',
+              'image',
+            ].includes(k),
+            'The proposed edit contains a protected property.',
+          )
+          checkValues(v, depth + 1)
+        }
+    }
+    return commands.map((cmd) => {
+      only(cmd, 'op options ids as')
+      const { op, ids, as } = cmd
+      check(available.includes(op), 'Only layout, labeling, style and drawing changes are supported here.')
+      const options = structuredClone(cmd.options ?? {})
+      only(options, extra[op] || editor.description(op).options.join(' '))
+      checkValues(options)
+      const item = { op, options }
+      if (!insert.includes(op)) {
+        check(
+          Array.isArray(ids) && ids.length && ids.length <= 100,
+          'The proposal needs explicit layer references.',
+        )
+        item.ids = ids.map(resolve)
+      } else
+        check(
+          ids == null || (Array.isArray(ids) && !ids.length),
+          'New artwork does not accept existing layer IDs.',
+        )
+      if (op === 'add') {
+        check(
+          Array.isArray(options.objects) && options.objects.length > 0 && options.objects.length <= 12,
+          'Draw up to twelve simple objects per step.',
+        )
+        for (const o of options.objects) {
+          only(o, 'kind ' + sketch)
+          check(
+            ['rect', 'ellipse', 'arrow', 'line'].includes(o.kind) &&
+              ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(o[k])),
+            'Use simple shapes with x, y, w and h.',
+          )
+        }
+      }
+      if (op === 'set' || op === 'style') only(options.values, properties)
+      if (op === 'chartStyle' && options.values) only(options.values, chartProps)
+      if ((op === 'align' && options.key != null) || op === 'matchSize') options.key = resolve(options.key)
+      if (op === 'connect') {
+        options.from = resolve(options.from)
+        options.to = resolve(options.to)
+      }
+      if (as != null) {
+        check(editor.validId(as) && !reserved.has(as), 'Use distinct, short names for new objects.')
+        reserved.add(as)
+        item.as = as
+      }
+      return item
+    })
+  }
+  function changes(before, after, refs, lookup) {
+    const existing = new Map(before.things.map((o) => [o.id, o]))
+    const exposed = new Set(refs.values())
+    const changes = []
+    const { things: old, ...prior } = before,
+      { things: latest, ...next } = after
+    check(
+      equal(prior, next),
+      'A linked change affects another page or the underlying data. Edit those items directly.',
+    )
+    let added = 0
+    for (const o of latest) {
+      const prior = existing.get(o.id)
+      if (!prior) {
+        check(++added <= 80 && !o.hidden && !o.locked, 'Try adding fewer objects.')
+        changes.push({ id: o.id, name: display(o, lookup), added: true, kind: o.kind })
+        continue
+      }
+      existing.delete(o.id)
+      if (equal(prior, o)) continue
+      const fields = Array.from(new Set([...Object.keys(prior), ...Object.keys(o)])).filter(
+        (k) => !equal(o[k], prior[k]),
+      )
+      const link =
+        Routes.line(o) &&
+        [o.from, o.to].some((k) => exposed.has(k)) &&
+        fields.every((k) => ['x', 'y', 'w', 'h', 'rx', 'ry', 'route'].includes(k))
+      check(
+        !prior.hidden && !prior.locked && (exposed.has(o.id) || link),
+        'The change would also affect a linked, hidden or unselected layer. Include linked objects or edit them separately.',
+      )
+      changes.push({
+        id: o.id,
+        name: display(o, lookup),
+        kind: o.kind,
+        fields,
+        linked: !!link && !exposed.has(o.id),
+        ...(fields.includes('text') ? { previous: take(prior.text, 120) } : {}),
+      })
+    }
+    check(existing.size === 0, 'Review proposals cannot remove artwork.')
+    check(changes.length, 'The figure already matches this proposal.')
+    return changes
+  }
+  function plan(engine, doc, commands, refs, lookup) {
+    const editor = engine.author
+    const steps = validate(editor, commands, refs)
+    const source = engine.validate(doc)
+    const result = editor.edit(source, steps)
+    const before = engine.validate(source)
+    return { ...result, changes: changes(before, result.doc, refs, lookup) }
+  }
+  return { context, guide, catalog, validate, plan, available }
+})()

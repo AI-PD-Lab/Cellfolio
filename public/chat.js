@@ -7,7 +7,7 @@ let messages = [],
   modelNote = '',
   chatKey = 0
 function canvasSummary() {
-  const list = sel.length ? current() : doc.things.filter((o) => !o.hidden)
+  const list = LayerPanel.contents(sel.length ? current() : doc.things).filter((o) => !o.hidden)
   return [
     doc.name +
       ' (' +
@@ -66,8 +66,9 @@ function makePlan(result, prompt) {
     unmatched,
   }
 }
-async function sendChat(prompt, asDraft) {
+async function sendChat(prompt, asDraft, propose = false) {
   if (chatBusy || !modelId || !prompt.trim()) return
+  const state = propose ? AssistantReview.capture() : null
   const previous = messages
     .slice(-6)
     .map((m) => (m.me ? 'You' : 'Assistant') + ': ' + m.text)
@@ -85,7 +86,8 @@ async function sendChat(prompt, asDraft) {
       body: JSON.stringify({
         provider: modelId,
         question: prompt,
-        context: canvasSummary(),
+        context: state?.context ?? canvasSummary(),
+        edit: propose,
         history: previous,
         draft: asDraft,
       }),
@@ -95,7 +97,8 @@ async function sendChat(prompt, asDraft) {
     if (r.error) throw Error(r.error)
     const source =
       r.used === true ? 'Read figure via MCP' : r.used === false ? 'Figure context was not read' : ''
-    if (asDraft) {
+    if (propose) messages.push({ ...AssistantReview.receive(r, state), source })
+    else if (asDraft) {
       const plan = makePlan(r, prompt)
       messages.push({
         plan,
@@ -165,11 +168,17 @@ function chatPanel(p) {
     ? providers.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.name) + '</option>').join('')
     : '<option>Local model</option>'
   model.value = modelId
-  $('#dataNotice').textContent = providers.find((p) => p.id === modelId)?.connected
-    ? 'Send shares this chat and a summary of selected or visible objects with ' +
-      (modelId === 'codex' ? 'Codex' : 'Claude Code') +
-      ' via MCP. Image pixels stay local. Account usage applies.'
-    : 'Uses figure labels and positions on this device. Check scientific details before use.'
+  const connected = providers.find((p) => p.id === modelId)?.connected
+  if (connected) $('#chatMode').add(new Option('Propose edits', 'edit'))
+  else if (chatMode === 'edit') chatMode = 'chat'
+  const note = () => {
+    $('#dataNotice').textContent = connected
+      ? 'Send shares this chat and selected or visible labels, positions and styling with ' +
+        (modelId === 'codex' ? 'Codex' : 'Claude Code') +
+        ' via MCP. Image pixels and worksheets stay local. Account usage applies.' +
+        (chatMode === 'edit' ? ' Review changes before applying.' : '')
+      : 'Uses figure labels and positions on this device. Check scientific details before use.'
+  }
   model.disabled = chatBusy
   model.onchange = () => {
     modelId = model.value
@@ -183,10 +192,24 @@ function chatPanel(p) {
     log.innerHTML =
       '<div class="chatStart">' +
       ico('sparkles') +
-      '<h2>Work on this figure</h2><p>Ask for feedback or turn an idea into an editable draft.</p></div>'
+      '<h2>Work on this figure</h2><p>' +
+      (connected
+        ? 'Ask for feedback, preview edits, or draft a new diagram.'
+        : 'Ask for feedback or turn an idea into an editable draft.') +
+      '</p></div>'
     for (const [text, make] of [
       ['Suggest a clearer layout', false],
-      ['Shorten my figure labels', false],
+      ['Shorten my figure labels', connected ? 'edit' : false],
+      ...(connected
+        ? [
+            [
+              sel.length > 1
+                ? 'Align and space the selected layers'
+                : 'Improve label alignment and spacing',
+              'edit',
+            ],
+          ]
+        : []),
       ['Draft DNA → RNA → protein', true],
     ]) {
       const b = document.createElement('button')
@@ -194,7 +217,7 @@ function chatPanel(p) {
       b.className = 'border suggestion'
       b.onclick = () => {
         chatInput = input.value = text
-        $('#chatMode').value = make ? 'draft' : 'chat'
+        $('#chatMode').value = make === 'edit' ? 'edit' : make ? 'draft' : 'chat'
         $('#chatMode').dispatchEvent(new Event('change'))
         input.focus()
       }
@@ -210,6 +233,19 @@ function chatPanel(p) {
       info.textContent = m.source
       info.className = 'contextReceipt'
       bubble.append(info)
+    }
+    if (m.proposal) {
+      const review = document.createElement('button')
+      review.textContent = 'Review edits · ' + AssistantReview.amount(m.proposal.count)
+      review.className = 'border ar-review'
+      review.onclick = () => AssistantReview.open(m)
+      bubble.append(review)
+    }
+    if (m.receipt) {
+      const receipt = document.createElement('small')
+      receipt.className = 'contextReceipt'
+      receipt.textContent = m.receipt
+      bubble.append(receipt)
     }
     if (m.plan) {
       const button = document.createElement('button')
@@ -227,12 +263,18 @@ function chatPanel(p) {
   $('#chatMode').value = chatMode
   $('#chatMode').onchange = (e) => {
     chatMode = e.target.value
-    input.placeholder = chatMode === 'chat' ? 'Ask about this figure…' : 'Describe the figure to draft…'
+    note()
+    input.placeholder =
+      chatMode === 'edit'
+        ? 'Describe a change to preview…'
+        : chatMode === 'chat'
+          ? 'Ask about this figure…'
+          : 'Describe the figure to draft…'
   }
   $('#chatMode').onchange({ target: $('#chatMode') })
   $('#composer').onsubmit = (e) => {
     e.preventDefault()
-    sendChat(input.value.trim(), chatMode === 'draft')
+    sendChat(input.value.trim(), chatMode === 'draft', chatMode === 'edit' && connected)
   }
   input.onkeydown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
