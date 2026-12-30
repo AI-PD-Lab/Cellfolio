@@ -26,7 +26,7 @@ http
           res.writeHead(415)
           return res.end('Expected JSON')
         }
-        const limit = url.pathname === '/api/science' ? scienceLimit : store.maxBytes
+        const limit = ['/api/science', '/api/affinity-document'].includes(url.pathname) ? scienceLimit : store.maxBytes
         const chunks = []
         let size = 0
         for await (const buf of req) {

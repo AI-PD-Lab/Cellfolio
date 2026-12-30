@@ -107,6 +107,14 @@ Pass these arguments to `edit_figure`. The preview uses a new canvas and the ser
 }
 ```
 
+## Open a drawing without another editor
+
+The local project server and desktop app can read `.af`, `.afdesign`, `.afphoto` and `.afpub` files. Supply `file` as a name and base64-encoded bytes. The file stays local to the server.
+
+- `inspect_affinity` lists source pages, layer counts, bounds, master pages and reader warnings. Use `preview: true` to include a saved thumbnail when available.
+- `import_affinity` creates editable artwork. Try `pages: [2, 1]`, `dryRun: true` and `preview: true` to see the converted result without saving. Check `notes` for omitted layers and font substitutions. Select `mode: "preview"` only for a thumbnail.
+- Omit `id` for a new figure. With an existing `id`, use `target: "add"` to append artboards or `target: "group"` for one page. The source project stays intact.
+
 ## Combine operations
 
 Use `workflow_guide` for executable drawing, analysis and image examples that match the installation. `run_workflow` accepts up to 30 named steps with a total of up to 600 editor commands. Reference earlier results as `{"$ref":"step.path"}`. A successful run saves at most one new revision. A failing step cancels that save. Explicitly allowing errors in a batch can yield partial batch results.

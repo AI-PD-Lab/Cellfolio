@@ -640,7 +640,7 @@ const WorkspaceUI = (() => {
             ? [['printProof', 'printer', 'Color profiles & plates', 'ICC, CMYK, separations and proofs']]
             : []),
           ['printSize', 'image', 'Publication PNG', 'Physical dimensions and dpi'],
-          ['affinity', 'layers-3', 'Affinity projects', 'Import or export through Affinity'],
+          ['affinity', 'layers-3', 'Affinity projects', 'Open editable .af files or export layers'],
           ['openPdf', 'file-input', 'Import PDF', 'Choose pages, crop or edit paths and labels'],
           ['openSlides', 'presentation', 'Import PowerPoint', 'Convert slides to editable artboards'],
           ['openVector', 'file-input', 'Open SVG, PSD or ORA', 'Import vector or layered graphics'],

@@ -829,6 +829,21 @@ const AffinityDocuments = (() => {
     if (options.masterPages) for (const s of raw.masters || []) push(s, true)
     return list
   }
+  function warnings(raw) {
+    const labels = [
+      ['paragraph leading of an unknown kind', 'Some paragraphs use automatic line spacing.'],
+      ['text fields such as page numbers', 'Automatic text fields, including page numbers, were omitted.'],
+      ['text whose story could not be read', 'Some text frames could not be read. Check master pages.'],
+      ['3D lighting', '3D lighting is approximated with a bevel.'],
+      ['adjustment layers', 'Some adjustment layers were omitted. Check the image colors.'],
+      ['unpaired stroke descriptors', 'Some strokes are incomplete in the source file.'],
+      [
+        'unknown layers attached to other layers',
+        'Unsupported attached layers were omitted. Check clipping and effects.',
+      ],
+    ]
+    return (raw.warnings || []).map((t) => labels.find(([key]) => t.startsWith(key))?.[1] || t)
+  }
   function overview(raw, options = {}) {
     const count = (ns, counts, hidden = false) => {
       for (const n of ns) {
@@ -852,7 +867,7 @@ const AffinityDocuments = (() => {
       facing: raw.spreads?.some((s) => s.pages?.length > 1) || false,
       preview: raw.preview ? { width: raw.preview.width, height: raw.preview.height } : null,
       pages,
-      notes: raw.warnings || [],
+      notes: warnings(raw),
     }
   }
   function makePage(item, raw, options, notes, budget) {
@@ -1012,7 +1027,7 @@ const AffinityDocuments = (() => {
     }
   }
   function convert(raw, name, options = {}) {
-    const notes = new Set(raw.warnings || [])
+    const notes = new Set(warnings(raw))
     const mode = options.mode || 'editable'
     check(['editable', 'preview'].includes(mode), 'Choose editable layers or a preview image.')
     check(

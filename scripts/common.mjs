@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { readAffinity } from './affinity/index.mjs'
 import vm from 'node:vm'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -142,6 +143,7 @@ export const library = catalog.map(({ id, name, category, mlTopic, tags, author,
 }))
 export const engine = createEngine(library)
 engine.author = createAuthoring(engine, library)
+engine.readAffinity = readAffinity
 engine.paletteSource = (key) => {
   const uri = nativeArtwork[key]
   return uri ? decodeURIComponent(uri.slice(uri.indexOf(',') + 1)) : sourceSvg(artworkIndex.get(key))

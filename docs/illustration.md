@@ -163,11 +163,16 @@ Select the artwork for each panel and group it. In **Layout → Figure panels**,
 
 ## Affinity projects
 
-On Mac, choose **Layout → Affinity projects → Open in Affinity**. Use **File → Save As** in Affinity to save an `.af` project. In a browser, choose **Save layered SVG** and open the file in Affinity.
+Open an Affinity document from the project gallery, or choose **Layout → Affinity projects → Open an Affinity document**. Cellfolio reads `.af`, `.afdesign`, `.afphoto` and `.afpub` files up to 48 MiB directly. It does not open linked files or contact an external application.
 
-To bring changes back, export SVG from Affinity with text preserved. Choose **Layout → Open editable SVG** in Cellfolio. Check the preview and open a new figure or add the artwork as a group. Simple shapes, text and paths remain editable. Some effects and complex objects become images. Keep a `.cellfolio` copy for the original chart data, brush settings and connector relationships.
+1. Choose **Editable layers** and select pages. Enter `3, 1–2` to change their order. Choose whether to separate facing pages and artboards. Include hidden layers only if you intend to keep them in the copy.
+2. Select a page to see the converted artwork. **Original** shows the file's saved thumbnail, when present. It can show a different page. **Details** lists substitutions and omissions. **Preview image** imports just the low-resolution thumbnail.
+3. Choose **New figure** or **Add as artboards**. With one page selected, **Place on this artboard** adds it as a group. Master content starts locked. You can omit it, unlock the copies or import the master pages separately.
+4. Open **Layers** to select a group or individual object. Inspect the stops, strokes, masks and effects in **Appearance**. For a photo mask, use its brightness or transparency channel. A linear or radial fade can have up to 20 visibility stops.
 
-The desktop app also includes an optional [Affinity script for native file transfers](../desktop/README.md#affinity-exchange). Affinity performs the conversion on your computer.
+Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Linked resources, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. For dense documents, import fewer pages or use a saved preview.
+
+Save a Cellfolio project to retain page structure and editing controls. Use layered SVG for named vectors or PSD and OpenRaster for pixel layers. Review clipping, labels, fonts and effects in the receiving editor.
 
 ## Artwork and projects
 

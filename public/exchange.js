@@ -662,7 +662,7 @@ async function exchangeRequest(action, body, ext = '') {
   if (!r.ok) throw Error((await r.json()).error || 'Could not complete the transfer.')
   return action === 'collect' ? r.blob() : r.json()
 }
-function affinityDialog(figure, nativeFile) {
+function affinityTransferDialog(figure, nativeFile) {
   const desktop = location.protocol === 'cellfolio:'
   modal(
     'Affinity projects',

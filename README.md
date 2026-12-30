@@ -12,7 +12,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-292-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-426-b24a79)](docs/reference/images.md)
-[![MCP](https://img.shields.io/badge/desktop%20MCP-87%20tools-5144aa)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/desktop%20MCP-89%20tools-5144aa)](docs/mcp.md)
 
 [Start here](#quick-start) · [Gallery](#gallery) · [Examples](#editable-examples) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
@@ -144,7 +144,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Edit a slide deck | Import selected PowerPoint slides. Export PPTX with native tables and optional editable charts for compatible series. |
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
 | Exchange data | CSV, TSV, Excel and Prism `.pzfx` tables. Inspect the imported values and exclusions. |
-| Edit elsewhere | Transfer SVG to Affinity or use the [Affinity script](desktop/README.md#affinity-exchange). Exchange layered images through PSD or OpenRaster. |
+| Exchange artwork | [Open Affinity documents](docs/illustration.md#affinity-projects) directly and compare imported layers with the saved preview. Share layered SVG, PSD or OpenRaster. |
 | Bring in specialty drawings | Import the current view from [ChemDraw or PyMOL](desktop/README.md#local-app-imports), or style a local PDB or mmCIF structure as a protein icon. |
 
 File formats preserve different information. Keep the original projects and review imported effects and labels. Read the [compatibility notes](docs/guide.md#file-exchange-and-limits) before exchanging unpublished work.
@@ -153,7 +153,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** can use a configured Codex or Claude Code installation. A single read-only figure tool supplies context. Inspect a proposed edit side by side and choose whether to apply it.
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 87 tools. One of them, `edit_figure`, supports 85 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The full desktop science build exposes 89 tools. One of them, `edit_figure`, supports 85 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

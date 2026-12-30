@@ -648,6 +648,59 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       'manage',
     ),
   ]
+  if (engine.readAffinity && editor.AffinityDocuments) {
+    const afSource = {
+      file: record(
+        {
+          name: text('Affinity filename including .af, .afdesign, .afphoto or .afpub.'),
+          bytes: text('Local Affinity document as base64, up to 48 MiB.'),
+        },
+        ['name', 'bytes'],
+      ),
+      splitSpreads: simple(
+        'boolean',
+        'Split facing pages into separate artboards. The default keeps spreads together.',
+      ),
+      splitBoards: simple(
+        'boolean',
+        'Separate top-level artboards when they make up the whole canvas. Defaults to true.',
+      ),
+      masterPages: simple('boolean', 'Include separate master pages after document pages.'),
+    }
+    tools.push(
+      make(
+        'inspect_affinity',
+        'List document pages, dimensions, layers and reader warnings before converting an Affinity document. Works offline. No linked files are opened and no project is saved.',
+        {
+          ...afSource,
+          preview: simple('boolean', 'Include the embedded preview image if available.'),
+        },
+        ['file'],
+      ),
+      make(
+        'import_affinity',
+        'Read a local Affinity drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_affinity for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project.',
+        {
+          ...afSource,
+          pages: array({ type: 'integer', minimum: 1 }, 64),
+          mode: oneOf('editable', 'preview'),
+          includeHidden: bool,
+          masters: oneOf('locked', 'editable', 'omit'),
+          id,
+          board,
+          target: oneOf('new', 'add', 'group'),
+          x: number,
+          y: number,
+          width: number,
+          name,
+          preview: bool,
+          dryRun: bool,
+        },
+        ['file'],
+        'write',
+      ),
+    )
+  }
   if (science && engine.graphics?.png) {
     tools.push(
       make(
@@ -2581,6 +2634,46 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'organize_figures') return shelf.organize(a)
     if (name === 'manage_figure') return manage(a.id, a)
     if (name === 'export_figure') return exportFigure(a)
+    if (name === 'inspect_affinity' || name === 'import_affinity') {
+      const af = editor.AffinityDocuments
+      const inspectOnly = name === 'inspect_affinity'
+      const target = a.target || (a.id ? 'add' : 'new')
+      if (!inspectOnly) {
+        check(
+          target === 'new' ? !a.id && !a.board : !!a.id,
+          'For new, omit id and board. For add or group, include the project id.',
+        )
+        check(
+          target === 'group' || (a.x == null && a.y == null && a.width == null),
+          'Placement coordinates apply to group only.',
+        )
+        check(
+          a.mode !== 'preview' || (!a.pages && !a.masterPages && !a.includeHidden && !a.masters),
+          'Preview mode places the saved thumbnail only. Omit pages, masters and layer settings.',
+        )
+      }
+      const raw = await engine.readAffinity(a.file, { preview: a.mode === 'preview' })
+      if (inspectOnly) {
+        const { preview: previewSize, ...overview } = af.overview(raw, a)
+        const info = { ...overview, previewSize }
+        if (a.preview && raw.preview) info.preview = 'data:image/png;base64,' + raw.preview.data
+        return info
+      }
+      const current = a.id ? await root({ id: a.id, board: a.board }) : null
+      const converted = af.convert(raw, a.name || a.file.name, a)
+      check(
+        converted.pages.some((p) => p.layers),
+        'There are no editable layers in this selection. Try the embedded preview.',
+      )
+      const { doc, selection } = af.place(engine, current, converted.project, { ...a, target })
+      if (a.id && a.name) doc.name = a.name
+      return finish(doc, a, {
+        selection,
+        format: 'affinity',
+        pages: converted.pages,
+        notes: converted.notes,
+      })
+    }
     if (name === 'import_pdf') {
       const { file, pages, mode, dpi, crop, trim, transparent, joinText, id, board } = a
       check(file?.bytes, 'Provide a PDF as base64.')

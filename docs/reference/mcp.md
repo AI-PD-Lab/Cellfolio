@@ -2,13 +2,13 @@
 
 # Connected tools
 
-The full desktop server lists 87 tools and 85 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
+The full desktop server lists 89 tools and 85 editor operations. Core tools can run with the local project server alone. Science tools need the optional local engine. Desktop exchange needs the packaged science app and compatible local software. Availability also depends on the configured project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (62)
+## Core tools (64)
 
 | Name | Purpose |
 | --- | --- |
@@ -27,9 +27,11 @@ Generated from the Cellfolio 3.1.0 catalogs by [reference.mjs](../../scripts/ref
 | `figure_history` | Read saved ancestor revisions and direct children of an exact project ID. Does not read private device drafts, local snapshots or the undo stack. Pass nextCursor as cursor to continue through the library. Use compare_figures to inspect changes. |
 | `get_figure` | Read the editable objects in one saved project. Uploaded image bytes are omitted. |
 | `illustration_guide` | Find adjustable cells, antibodies, microbes, particles and organelles. Choose a preset to inspect its fields, groups, colors and handles. Use edit_figure with op illustration. |
+| `import_affinity` | Read a local Affinity drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_affinity for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project. |
 | `import_assets` | Import a Cellfolio artwork kit as new library entries. |
 | `import_figure` | Import an editable Cellfolio project supplied as a JSON object. The project is validated with the editor and saved as a new project. |
 | `import_protein` | Retrieve a public entry from RCSB PDB by accession for illustration. Sends only the code to files.rcsb.org. Inspect available chains first with inspectOnly. Save an editable view or a fixed projection as a new revision. |
+| `inspect_affinity` | List document pages, dimensions, layers and reader warnings before converting an Affinity document. Works offline. No linked files are opened and no project is saved. |
 | `inspect_artwork` | List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes. |
 | `inspect_asset` | Inspect reusable layers. Set includeProject only to retrieve the full artwork including saved data. |
 | `inspect_branches` | Read branching arrows with resolved junctions, endpoint coordinates, individual arrowheads and target IDs. Use editor_guide with command branch for settings and examples. |

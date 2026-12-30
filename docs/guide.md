@@ -85,7 +85,7 @@ Keep the original file and check the returned figure visually.
 | PowerPoint | Import and export PPTX. Basic shapes, text, lines and compatible tables remain editable. Optional native charts include an embedded workbook of plotted values. Complex charts can use a picture. Check substitutions, slide size, effects and chart notes. |
 | Excel and Prism | Read supported data tables from `.xls`, `.xlsx`, `.pzfx`, `.prism` and `.prismt`. Write `.xlsx` and `.pzfx` tables. Check exclusions, replicates and cached formula values. Macros, proprietary analyses, graphs and complete project layouts do not transfer. |
 | PSD and OpenRaster | Exchange independently positioned pixel layers. Masks may be applied to pixels, and unsupported text, adjustments or groups may be rendered. Layers can reveal material obscured by other layers. |
-| Affinity | The [optional transfer script](../desktop/README.md#affinity-exchange) uses the installed Affinity application to open or save native projects. The handoff passes through SVG. Cellfolio has no standalone native Affinity file codec. |
+| Affinity | [Open .af, .afdesign, .afphoto or .afpub files](illustration.md#affinity-projects) locally. Review page previews and import notes before placing layers. |
 | ChemDraw, PyMOL and ChimeraX | See [app imports](../desktop/README.md#local-app-imports) for snapshots, structure traces and manual transfers. Keep the native source for molecular editing. |
 | Image and print output | Use ordinary PNG for on-screen viewing. Set print width and resolution for publication raster output. Scientific exports and print copies have different bit depths, metadata and channel behavior. Inspect the exported file. |
 

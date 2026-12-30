@@ -98,7 +98,7 @@ const ToolIndex = (() => {
         'ICC soft proof CMYK gamut TIFF ink plates',
         'print_figure',
       ],
-      ['affinity', 'Affinity exchange', 'SVG layered vector afdesign import export', 'export_figure'],
+      ['affinity', 'Affinity projects', 'SVG layered vector af afdesign afpub afphoto import export', 'import_affinity'],
       ['panel:assistant', 'Assistant chat', 'Codex Claude edit request help'],
       ['panel:projects', 'Saved projects', 'files all project figures', 'list_figures'],
       ['allTemplates', 'Figure templates', 'layout gallery builder pathway', 'list_templates'],

@@ -12,6 +12,7 @@ module.exports = async function audit(win) {
     if(!Array.isArray(groups.folders))throw Error('Missing project organizer')
     const info=await GuideUI.inventory()
     if(!info.tools.includes('learn_cellfolio')||info.commands.length<85)throw Error('Missing tool guide')
+    if(!info.tools.includes('inspect_affinity')||!info.tools.includes('import_affinity')||typeof affinityDialog!=='function')throw Error('Missing built-in Affinity reader')
     const counts={tools:info.tools.length}
     if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){
       const db=await LabUI.catalog('catalog')

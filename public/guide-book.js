@@ -620,8 +620,8 @@ const GuideBook = (() => {
         'openSlides',
       ],
       [
-        'Transfer to Affinity',
-        'Use the desktop exchange with Affinity installed and its transfer script configured. SVG is also available for vector handoff.',
+        'Open an Affinity document',
+        'Open .af, .afdesign, .afphoto or .afpub files directly. Choose editable layers, review the import notes and compare the saved preview before placing pages. Use layered SVG for vector handoff.',
         'affinity',
       ],
       [

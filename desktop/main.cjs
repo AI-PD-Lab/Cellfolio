@@ -97,7 +97,7 @@ async function setup() {
           return new Response('Forbidden', { status: 403 })
         return require('./assistant.cjs')(request, engine.author, science)
       }
-      if (name === '/api/info' || name === '/api/science' || name === '/api/assets' || name === '/api/figures' || name.startsWith('/api/figures/')) {
+      if (name === '/api/info' || name === '/api/affinity-document' || name === '/api/science' || name === '/api/assets' || name === '/api/figures' || name.startsWith('/api/figures/')) {
         const origin = request.headers.get('origin')
         if (origin && origin !== base) return new Response('Forbidden', { status: 403 })
         if (!['GET', 'POST'].includes(request.method))

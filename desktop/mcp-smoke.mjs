@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import path from 'node:path'
+import { readFileSync } from 'node:fs'
 const executable = process.argv[2]
 assert.ok(executable, 'Pass the packaged Cellfolio executable.')
 const proc = spawn(path.resolve(executable), ['--smoke-test', '--mcp'], {
@@ -42,6 +43,8 @@ try {
     'inspect_text_wrap',
     'inspect_pdf',
     'import_pdf',
+    'inspect_affinity',
+    'import_affinity',
     'organize_figures',
     'edit_figure',
     'run_workflow',
@@ -59,6 +62,16 @@ try {
   assert.ok(
     (await call('learn_cellfolio', { topic: 'fit' })).steps.some((s) => s.open?.tool === 'data:curve_set'),
   )
+  const afFile = {
+    name: '08-gradients.af',
+    bytes: readFileSync(new URL('../tests/fixtures/affinity/08-gradients.af', import.meta.url)).toString(
+      'base64',
+    ),
+  }
+  const drawing = await call('inspect_affinity', { file: afFile })
+  assert.equal(drawing.pages.length, 1)
+  const afPreview = await call('import_affinity', { file: afFile, dryRun: true })
+  assert.equal(afPreview.pages[0].counts.path, 7)
   const source = await call('create_figure', { name: 'App test', template: 'car-t' })
   const { created } = await call('manage_project_folder', { action: 'create', name: 'Tests' })
   await call('organize_figures', {

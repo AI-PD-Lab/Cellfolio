@@ -594,6 +594,14 @@ export async function handle(request, engine, store, base, science = null) {
         projects: !!store,
       })
     }
+    if (p === '/api/affinity-document') {
+      if (!post) return json({ error: 'POST required.' }, 405)
+      if (!engine.readAffinity) return json({ error: 'Open this document in the Cellfolio desktop app.' }, 503)
+      ensure(request.headers.get('content-type')?.includes('application/json'), 'Expected JSON')
+      ensure(Number(request.headers.get('content-length')) <= 66 * 1024 ** 2, 'Request too large')
+      const { file, preview } = await request.json()
+      return json(await engine.readAffinity(file, { signal: request.signal, preview: preview === true }))
+    }
     if (p === '/api/science') {
       if (!science)
         return json(
