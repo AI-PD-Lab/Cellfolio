@@ -340,7 +340,7 @@ function advancedOptions(o) {
     return btn('group', same ? 'ungroup' : 'group', '', same ? 'Ungroup' : 'Group') + sep
   }
   if (o.kind === 'strand') return ''
-  if (o.key || o.src)
+  if (o.key || o.src || o.trace)
     return btn(
       'flip',
       'flip-horizontal-2',

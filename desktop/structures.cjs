@@ -18,17 +18,25 @@ async function structures(request) {
     const url = new URL(request.url)
     if (request.method === 'GET' && url.searchParams.has('pdb')) {
       const code = url.searchParams.get('pdb').toUpperCase()
-      if (!/^[0-9][A-Z0-9]{3}$/.test(code)) return response({ error: 'Enter a four-character PDB code.' })
-      const result = await fetch('https://files.rcsb.org/download/' + code + '.pdb', {
+      if (!/^(?:[0-9][A-Z0-9]{3}|PDB_[A-Z0-9]{8})$/.test(code))
+        return response({ error: 'Check the PDB code.' })
+      const extension =
+        url.searchParams.get('format') === 'cif' || code.startsWith('PDB_') ? '.cif' : '.pdb'
+      const result = await fetch('https://files.rcsb.org/download/' + code.toLowerCase() + extension, {
         signal: AbortSignal.timeout(20000),
         redirect: 'error',
       })
       if (!result.ok)
-        return response({ error: 'No legacy PDB file was found. Check the code or import a PDB file.' })
+        return response({ error: 'No entry was found. Check the code or import a local file.' })
+      const blocks = []
+      let size = 0
       if (Number(result.headers.get('content-length')) > limit) throw Error()
-      const data = await result.text()
-      if (data.length > limit) throw Error()
-      return response({ data })
+      for await (const block of result.body) {
+        size += block.length
+        if (size > limit) throw Error()
+        blocks.push(block)
+      }
+      return response({ data: Buffer.concat(blocks).toString('utf8') })
     }
     if (request.method === 'POST') {
       const key = crypto.randomUUID()
@@ -54,7 +62,7 @@ async function structures(request) {
     return response({ data })
   } catch {
     return response({
-      error: 'Could not read the structure. Check your connection or choose a PDB file under 24 MB.',
+      error: 'Could not read the structure. Check your connection or choose a local file under 24 MB.',
     })
   }
 }

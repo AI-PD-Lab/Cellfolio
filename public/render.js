@@ -111,6 +111,7 @@ function vectorDrawing(v) {
   )
 }
 function traceDrawing(trace) {
+  if (trace.illustration) return ProteinArt.markup(trace)
   return (
     '<g fill="none" stroke-linecap="round" stroke-width="' +
     trace.width +
@@ -411,7 +412,7 @@ function partMarkup(source, edits, inspect = false) {
   return defs ? body.replace(/<svg\b[^>]*>/, (s) => s + '<defs>' + defs + '</defs>') : body
 }
 function partURI(o) {
-  if ((!o.parts && !o.inkMap && !o.illustration) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
+  if ((!o.parts && !o.inkMap && !o.illustration && !o.trace?.illustration) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partMarkup(partSource(o), o.parts))
 }
 const layerBlends = [
@@ -972,7 +973,7 @@ function svgThing(o, edit) {
   if (o.hidden || o.maskLayer) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   let b = ''
-  if (o.kind === 'icon' || o.kind === 'image') {
+  if ((o.kind === 'icon' || o.kind === 'image') && (!o.trace || o.parts)) {
     // Stretch the whole SVG viewport, including artwork with its own viewBox ratio.
     const intrinsic = o.key && typeof byId !== 'undefined' ? byId[o.key] : null
     const iw = intrinsic?.w || (o.parts ? o.vector?.w || 256 : w),
@@ -992,8 +993,8 @@ function svgThing(o, edit) {
   if (o.vector && !o.parts)
     b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', vectorDrawing(o.vector))
   if (o.trace && !o.parts) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
-  if (o.flip && (o.key || o.src)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
-  if (o.flipY && (o.key || o.src)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
+  if (o.flip && (o.key || o.src || o.trace)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
+  if (o.flipY && (o.key || o.src || o.trace)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.crop) b = cropDrawing(b, o)
   if (o.table) b = FigureTables.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
   if (o.diagram) b = Diagrams.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
@@ -1203,7 +1204,7 @@ function credits(figure = doc) {
                 (o.pdbCode
                   ? ' · Cellfolio Cα trace from https://www.rcsb.org/structure/' +
                     o.pdbCode +
-                    ' (CC0), first model, selected chains.'
+                    ' (CC0), schematic view of selected chains.'
                   : o.trace
                     ? ' · Cα trace from user-provided coordinates.'
                     : ' · User-supplied image. Check source permissions.'),

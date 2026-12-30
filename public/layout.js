@@ -519,17 +519,18 @@ function createEngine(library) {
         }
       } else if (o.kind === 'image') {
         requireValue(
-          typeof o.src === 'string' && /^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src),
+          (o.src == null && o.trace?.illustration && !o.imageLab && !o.vector) ||
+            (typeof o.src === 'string' && /^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src)),
           'Invalid image',
         )
-        a.src = o.src
+        if (o.src) a.src = o.src
         if (o.imageLab) a.imageLab = ScienceData.imageLab(o.imageLab)
         if (o.metric) a.metric = ScaleMarks.metric(o.metric)
         if (o.scaleBar) {
           requireValue(a.metric, 'Calibrate this image first.')
           a.scaleBar = ScaleMarks.settings(o.scaleBar)
         }
-        if (typeof o.pdbCode === 'string' && /^[0-9][A-Z0-9]{3}$/.test(o.pdbCode)) a.pdbCode = o.pdbCode
+        if (typeof o.pdbCode === 'string' && /^(?:[0-9][A-Z0-9]{3}|PDB_[A-Z0-9]{8})$/i.test(o.pdbCode)) a.pdbCode = o.pdbCode.toUpperCase()
         if (o.vector) {
           const { w, h, ink, layers, outline } = o.vector
           requireValue(
@@ -579,7 +580,7 @@ function createEngine(library) {
               ),
             'Invalid structure trace',
           )
-          a.trace = { width, segments }
+          a.trace = { width, segments, ...(o.trace.illustration ? ProteinArt.extras(o.trace) : {}) }
         }
         if (typeof o.iconName === 'string') a.iconName = o.iconName.slice(0, 100)
       } else {

@@ -48,7 +48,7 @@ module.exports = async function audit(win) {
       const chains=parseChains(pdb.data)
       if(chains.get('A').length!==76)throw Error('Wrong residue count')
       proteinPreview(pdb.data,'Ubiquitin','1UBQ')
-      if(document.querySelectorAll('.iconPreview path').length!==75)throw Error('Trace render failed')
+      if(!document.querySelector('#prScene svg path')||!document.querySelector('#prSummary').textContent.includes('76'))throw Error('Trace render failed')
       dialog.close()
     }
     if(available.some(p=>p.id==='apple')){

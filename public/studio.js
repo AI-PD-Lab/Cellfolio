@@ -286,6 +286,7 @@ function paint() {
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
+      (sel.length===1&&o.trace?.drawing?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
       (sel.length===2&&current().some(v=>v.kind==='text')&&current().some(PathStudio.shape)?btn('typePath','baseline','Follow curve','','toolCaption'):'')+
       (current().every(v=>v.kind==='text')?btn('textStyles','book-type','Styles','Project text styles','toolCaption'):'')+
@@ -920,6 +921,7 @@ stage.onpointerdown = (e) => {
         else if (one().kind === 'text') editText(one())
         else if (one().kind === 'chart') acts.editChart()
         else if (one().sequence) acts.sequences()
+        else if (one().trace?.drawing) acts.editProtein()
         else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()
         else if (one().inset) acts.inset()
@@ -1145,6 +1147,7 @@ stage.ondrop = (e) => {
   e.preventDefault()
   let k = e.dataTransfer.getData('text/cellfolio')
   if (byId[k]) addIcon(k, ...pos(e))
+  else if (e.dataTransfer.files.length===1 && /\.(pdb|ent|mmcif|cif)$/i.test(e.dataTransfer.files[0].name)) ProteinUI.file(e.dataTransfer.files[0])
   else if (WorkbookUI.dataFile(e.dataTransfer.files[0])) openDataLab({file:e.dataTransfer.files[0],view:'data'})
   else if (e.dataTransfer.files.length === 1 && /\.svg$/i.test(e.dataTransfer.files[0].name)) importSVGFile(e.dataTransfer.files[0])
   else if (e.dataTransfer.files.length) upload(e.dataTransfer.files)
@@ -1256,7 +1259,7 @@ function valid(d) {
         o.h >= 0 &&
         (!o.key || Object.hasOwn(byId, o.key)) &&
         (o.kind !== 'icon' || !!o.key) &&
-        (o.kind !== 'image' || /^data:image\/(?:png|webp|jpeg);base64,/.test(o.src)) &&
+        (o.kind !== 'image' || (o.src==null && !!o.trace?.illustration) || /^data:image\/(?:png|webp|jpeg);base64,/.test(o.src)) &&
         (o.kind !== 'text' || (num(o.fs) && typeof o.text === 'string')) &&
         (o.hue === undefined || num(o.hue)) &&
         (o.weight === undefined || num(o.weight)) &&

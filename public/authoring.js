@@ -219,6 +219,10 @@ function createAuthoring(engine, library) {
     ],
     network: ['widths color x y w h group', 'Build 2–8 fully connected layers of 1–12 nodes each.'],
     template: ['template x y w h style', 'Place a complete named template in a box on this page.'],
+    protein: [
+      'action id layerName x y w h name text pdbCode model include values retain resetParts',
+      'Make a protein illustration from PDB or mmCIF text. For an RCSB code use import_protein. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
+    ],
     branch: [
       'action id layerName start end root targets count route arms color weight values index',
       'Make a branching arrow with any combination of free and linked ends. Insert, convert an ordinary connector, update, reverse, edit one arm, distribute, detach or release. Use inspect_branches to get endpoints in page coordinates.',
@@ -486,6 +490,7 @@ function createAuthoring(engine, library) {
         ...(command === 'flood' ? { flood: VectorFlood.guide() } : {}),
         ...(command === 'sequence' ? { sequence: Sequences.guide() } : {}),
         ...(command === 'inset' ? Insets.guide() : {}),
+        ...(command === 'protein' ? ProteinArt.guide() : {}),
         ...(command === 'branch' ? BranchArrows.guide() : {}),
         ...(command === 'table' ? FigureTables.guide() : {}),
         ...(command === 'diagram' ? Diagrams.guide() : {}),
@@ -1378,6 +1383,46 @@ function createAuthoring(engine, library) {
         )
         return add([put(d, 'table', box, ...FigureTables.dimensions(table), { table })])
       }
+      if (op === 'protein') {
+        const action = a.action || 'insert'
+        if (a.retain != null) check(typeof a.retain === 'boolean', 'Choose whether to retain a 3D drawing.')
+        if (action === 'insert') {
+          const info = ProteinArt.parse(a.text, a.model)
+          const art = ProteinArt.sketch(info, a.include)
+          const trace = ProteinArt.project(art, a.values, a.retain !== false)
+          if (a.pdbCode != null) check(ProteinArt.validCode(a.pdbCode), 'Check the PDB accession.')
+          const iconName = title(a.name || (a.pdbCode ? 'PDB ' + a.pdbCode : 'Protein illustration'))
+          const side = Math.min(300, d.w * 0.56, d.h * 0.56)
+          return add([
+            put(d, 'image', a, side, side, {
+              trace,
+              iconName,
+              ...(a.pdbCode ? { pdbCode: a.pdbCode.toUpperCase() } : {}),
+            }),
+          ])
+        }
+        const items = resolve(ids ?? selected)
+        check(
+          items.length === 1 && !items[0].locked && items[0].trace?.drawing,
+          'Select one unlocked editable protein drawing.',
+        )
+        const o = items[0]
+        if (action === 'fix') {
+          o.trace = ProteinArt.fixed(o.trace)
+          return items
+        }
+        check(action === 'update' && object(a.values), 'Use update with view settings or fix.')
+        check(
+          !o.parts || a.resetParts === true,
+          'Reprojection changes individual paths. Use resetParts to discard per-path edits.',
+        )
+        o.trace = ProteinArt.project(o.trace.drawing, { ...o.trace.view, ...a.values }, a.retain !== false)
+        delete o.src
+        delete o.parts
+        delete o.inkMap
+        if (a.name) o.iconName = title(a.name)
+        return items
+      }
       if (op === 'branch') {
         const insert = !a.action || a.action === 'insert'
         const items = insert ? (ids ?? selected).flatMap((ref) => resolve([ref])) : resolve(ids ?? selected)
@@ -1961,6 +2006,7 @@ function createAuthoring(engine, library) {
       ...(o.inkMap ? { iconColorReplacements: Object.keys(o.inkMap).length } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
+      ...(o.trace?.illustration ? { protein: {editable: !!o.trace.drawing,style:o.trace.illustration.style,segments:o.trace.segments.length} } : {}),
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
       ...(o.typeset ? { textLayout: TypeLayout.measure(o), ...(o.flow ? { flow: o.flow } : {}) } : {}),
@@ -2052,6 +2098,7 @@ function createAuthoring(engine, library) {
     Preflight,
     Routes,
     BranchArrows,
+    ProteinArt,
   }
   return studio
 }

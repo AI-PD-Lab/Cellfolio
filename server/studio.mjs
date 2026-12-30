@@ -45,7 +45,7 @@ export function studioService({ engine, science, save, read, list, manage, summa
     annotations: {
       readOnlyHint: mode === 'read',
       destructiveHint: mode === 'manage',
-      openWorldHint: false,
+      openWorldHint: key === 'import_protein',
       idempotentHint: mode === 'read',
     },
   })
@@ -143,6 +143,41 @@ export function studioService({ engine, science, save, read, list, manage, summa
       'Inspect project paragraph and character styles, inherited properties and every linked layer. Use editor_guide with command textStyle for options.',
       { id, style: text('Optional style ID.') },
       ['id'],
+    ),
+    make(
+      'protein_guide',
+      'View protein drawing styles, color palettes and camera settings. Use edit_figure with op protein for PDB or mmCIF text. Use import_protein to fetch a public accession.',
+      {},
+    ),
+    make(
+      'inspect_protein',
+      'Read a protein illustration’s view and visible chain settings, or preview a supplied PDB or mmCIF text file. Returns counts and chain names, without coordinates.',
+      {
+        id,
+        board,
+        object: layerId,
+        text: text('PDB or mmCIF file contents, instead of id and object.'),
+        model: index,
+      },
+    ),
+    make(
+      'import_protein',
+      'Retrieve a public entry from RCSB PDB by accession for illustration. Sends only the code to files.rcsb.org. Inspect available chains first with inspectOnly. Save an editable view or a fixed projection as a new revision.',
+      {
+        ...base,
+        code: text('Public PDB accession or extended ID'),
+        title: text('Illustration title'),
+        include: array(text('Chain label'), 256),
+        model: index,
+        values: obj,
+        retain: bool,
+        box,
+        inspectOnly: bool,
+        dryRun: bool,
+        preview: bool,
+      },
+      ['code'],
+      'write',
     ),
     make(
       'inspect_branches',
@@ -1934,8 +1969,12 @@ export function studioService({ engine, science, save, read, list, manage, summa
       )
     }
     if (type === 'image') {
-      const o = owner(d, a.object),
-        [header, bytes] = o.src.split(','),
+      const o = owner(d, a.object)
+      if (o.trace?.illustration) {
+        const single = { ...d, w: o.w, h: o.h, things: [{ ...o, x: 0, y: 0, rot: 0, hidden: false }] }
+        return file('svg', 'image/svg+xml', await graphics.svg(single, true))
+      }
+      const [header, bytes] = o.src.split(','),
         mime = header.slice(5, header.indexOf(';'))
       return file(mime.split('/')[1], mime, bytes, true)
     }
@@ -2122,6 +2161,36 @@ export function studioService({ engine, science, save, read, list, manage, summa
         return style
       }
       return { styles, unused: editor.TypeStyles.unused(doc) }
+    }
+    if (name === 'protein_guide') return editor.ProteinArt.guide()
+    if (name === 'inspect_protein') {
+      if (a.text != null) {
+        check(!a.id && !a.object, 'Choose a coordinate file or a saved illustration.')
+        return editor.ProteinArt.preview(a.text, a.model)
+      }
+      check(a.id && a.object, 'Choose a figure and protein layer or supply text.')
+      const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
+      check(o.trace, 'Choose a protein illustration.')
+      return { id: o.id, name: o.iconName, pdbCode: o.pdbCode, ...editor.ProteinArt.leaflet(o.trace) }
+    }
+    if (name === 'import_protein') {
+      const P = editor.ProteinArt
+      check(P.validCode(a.code), 'Choose a valid PDB code.')
+      const text = await P.download(a.code)
+      if (a.inspectOnly) return { code: a.code.toUpperCase(), ...P.preview(text, a.model) }
+      const options = {
+        ...a.box,
+        action: 'insert',
+        pdbCode: a.code.toUpperCase(),
+        name: a.title,
+        text,
+        model: a.model,
+        include: a.include,
+        values: a.values,
+        retain: a.retain,
+      }
+      const { doc, selection, log } = editor.edit(await root(a), [{ op: 'protein', options }])
+      return finish(doc, a, { selection, log })
     }
     if (name === 'inspect_branches') {
       const doc = B.choose((await read(a.id)).doc, a.board)

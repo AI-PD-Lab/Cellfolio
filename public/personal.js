@@ -126,7 +126,14 @@ async function personalPanel(el) {
               'png',
               entry.name,
             )
-          if (entry.editable) {
+          if (entry.editable?.trace?.illustration && entry.src.startsWith('data:image/png')) {
+            $('#pngCopy').insertAdjacentHTML(
+              'afterend',
+              '<button type="button" class="border" id="svgCopy">SVG</button>',
+            )
+            $('#svgCopy').onclick = () =>
+              download(partSource({ kind: 'image', ...entry.editable }), 'image/svg+xml', 'svg', entry.name)
+          } else if (entry.editable) {
             $('#pngCopy').textContent = 'Download SVG'
             $('#pngCopy').onclick = () =>
               download(
@@ -280,79 +287,15 @@ acts.createIcon = () => {
   file.click()
 }
 acts.reuseImage = () => imageIcon(one().src, one().iconName || 'My icon')
-function proteinPreview(data, source, pdbCode) {
-  const chains = parseChains(data)
-  const entries = [...chains]
-  modal(
-    'Style protein',
-    '<div class="iconPreview"></div><p id="traceStats" class="sub"></p><div class="iconSettings"><label>Chain<select id="traceChain"><option value="">All chains</option>' +
-      entries
-        .map(
-          ([key, points], i) =>
-            '<option value="' + i + '">' + esc(key) + ' · ' + points.length + '</option>',
-        )
-        .join('') +
-      '</select></label><label>Palette<select id="traceStyle"><option value="classic">Cellfolio</option><option value="ocean">Ocean</option><option value="mono">Violet</option></select></label><label>Turn<input type="range" id="traceAngle" min="-180" max="180" value="0"></label><label>Tilt<input type="range" id="traceTilt" min="-180" max="180" value="0"></label><label>Width<input type="range" min=".5" max="1.8" step=".1" value="1" id="traceWidth"></label></div>' +
-      iconFields,
-    'Save icon',
-  )
-  let trace
-  $('#iconTitle').value = source.slice(0, 90)
-  function update() {
-    const index = $('#traceChain').value
-    const parts = index === '' ? [...chains.values()] : [entries[+index][1]]
-    $('#traceStats').textContent =
-      'First model · ' +
-      parts.length +
-      ' chain' +
-      (parts.length === 1 ? '' : 's') +
-      ' · ' +
-      parts.flat().length +
-      ' Cα positions'
-    try {
-      trace = proteinTrace(
-        parts,
-        +$('#traceAngle').value,
-        +$('#traceTilt').value,
-        $('#traceStyle').value,
-        +$('#traceWidth').value,
-      )
-      $('.iconPreview').innerHTML =
-        '<svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">' + traceDrawing(trace) + '</svg>'
-      $('.iconError').textContent = ''
-      $('#dialog button.primary').disabled = false
-    } catch (e) {
-      $('.iconError').textContent = e.message
-      $('.iconPreview').replaceChildren()
-      $('#dialog button.primary').disabled = true
-    }
-  }
-  $('.iconSettings').oninput = update
-  update()
-  saveIconForm(async () => {
-    const img = new Image()
-    img.src =
-      'data:image/svg+xml;charset=utf-8,' +
-      encodeURIComponent(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">' +
-          traceDrawing(trace) +
-          '</svg>',
-      )
-    await img.decode()
-    const c = emptyCanvas(512, 512)
-    c.getContext('2d').drawImage(img, 0, 0)
-    return { src: c.toDataURL(), trace, w: 512, h: 512, pdbCode }
-  })
-}
 let transferNumber = 0
 acts.proteinIcon = () => {
   const desktop = location.protocol === 'cellfolio:'
   const ticket = ++transferNumber
   modal(
     'Import protein',
-    '<div class="importBox"><label>RCSB PDB code</label><div class="row"><input maxlength="4" placeholder="1UBQ" id="pdbEntry"><button class="primary" type="submit">Load</button></div><p class="sub">Only the four-character code is sent to RCSB. You can also use a local .pdb file.</p><input id="pdbFile" accept=".pdb,.ent" type="file" hidden><button type="button" id="browsePdb" class="border">' +
+    '<div class="importBox"><label>RCSB PDB code</label><div class="row"><input maxlength="12" placeholder="1UBQ" id="pdbEntry"><button class="primary" type="submit">Load</button></div><p class="sub">Only the entry code is sent to RCSB. Local PDB and mmCIF files stay on this device.</p><input id="pdbFile" accept=".pdb,.ent,.cif,.mmcif" type="file" hidden><button type="button" id="browsePdb" class="border">' +
       ico('folder-open') +
-      ' Choose PDB file</button>' +
+      ' Choose PDB or mmCIF file</button>' +
       (desktop
         ? '<h3>From a running session</h3><div class="row"><button type="button" class="border" data-a="livePy">PyMOL live</button><button type="button" class="border" id="fromPy">Manual</button><button type="button" class="border" id="fromCx">ChimeraX</button></div><div id="handoff"></div>'
         : '') +
@@ -364,8 +307,6 @@ acts.proteinIcon = () => {
   function accept(data, label, code) {
     if (!active()) return
     try {
-      parseChains(data)
-      dialog.close()
       proteinPreview(data, label, code)
     } catch (e) {
       error.textContent = e.message
@@ -374,22 +315,19 @@ acts.proteinIcon = () => {
   form.onsubmit = async (e) => {
     e.preventDefault()
     const code = $('#pdbEntry').value.trim().toUpperCase()
-    if (!/^[0-9][A-Z0-9]{3}$/.test(code)) {
-      error.textContent = 'Enter a four-character PDB code, such as 1UBQ.'
+    if (!ProteinArt.validCode(code)) {
+      error.textContent = 'Enter a PDB code such as 1UBQ or an extended ID.'
       return
     }
     error.textContent = 'Retrieving structure…'
     try {
-      const res = await fetch(
-        desktop ? '/api/structure?pdb=' + code : 'https://files.rcsb.org/download/' + code + '.pdb',
-        { signal: AbortSignal.timeout(24000) },
-      )
-      if (!res.ok) throw Error('This entry is unavailable in PDB format.')
-      const result = desktop ? await res.json() : { data: await res.text() }
+      const result = desktop
+        ? await (await fetch('/api/structure?format=cif&pdb=' + code, { signal: AbortSignal.timeout(24000) })).json()
+        : { data: await ProteinArt.download(code) }
       if (result.error) throw Error(result.error)
       accept(result.data, 'PDB ' + code, code)
     } catch (e) {
-      error.textContent = e.message + ' You can also open a local PDB file.'
+      error.textContent = e.message + ' You can also open a local PDB or mmCIF file.'
     }
   }
   $('#browsePdb').onclick = () => $('#pdbFile').click()
@@ -397,7 +335,7 @@ acts.proteinIcon = () => {
     const f = e.target.files[0]
     if (!f) return
     if (f.size > 24 * 1024 * 1024) {
-      error.textContent = 'Choose a PDB under 24 MB.'
+      error.textContent = 'Choose a file under 24 MB.'
       return
     }
     accept(await f.text(), f.name.replace(/\.[^.]+$/, ''))
@@ -443,7 +381,7 @@ acts.proteinIcon = () => {
         }
       }, 1100)
     } catch {
-      error.textContent = 'Could not start transfer. Use Choose PDB file instead.'
+      error.textContent = 'Could not start transfer. Use Choose PDB or mmCIF file instead.'
     }
   }
   $('#fromPy').onclick = () => transfer(true)

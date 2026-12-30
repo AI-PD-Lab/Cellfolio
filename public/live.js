@@ -115,8 +115,6 @@ async function liveImport(app) {
     if (!result) return
     if (result.pdb) {
       try {
-        parseChains(result.pdb)
-        dialog.close()
         proteinPreview(result.pdb, result.name)
       } catch (e) {
         status.textContent = e.message + ' Try Current view for non-protein objects.'
