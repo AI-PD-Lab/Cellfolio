@@ -59,6 +59,7 @@ export const extensions = [
   'public/layer-project.js',
   'public/slide-project.js',
   'public/pdf-project.js',
+  'public/affinity-project.js',
   'public/scale-marks.js',
   'public/layer-clips.js',
   'public/insets.js',

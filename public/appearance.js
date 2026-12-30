@@ -196,7 +196,7 @@ const Appearance = (() => {
   function mask(v) {
     obj(
       v,
-      'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha',
+      'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels',
     )
     const kind = pick(v.kind, Object.keys(masks))
     const result = {
@@ -208,6 +208,23 @@ const Appearance = (() => {
     if (['linear', 'radial'].includes(kind)) {
       Object.assign(result, coords(v))
       if (kind === 'radial' && !v.start) result.start = [0.5, 0.5]
+      if (kind === 'radial' && v.radius != null) result.radius = n(v.radius, 0.01, 10)
+      if (v.levels != null) {
+        check(
+          Array.isArray(v.levels) && v.levels.length >= 2 && v.levels.length <= 20,
+          'Choose 2–20 mask stops.',
+        )
+        result.levels = v.levels.map((point, i) => {
+          check(
+            Array.isArray(point) &&
+              point.length >= 2 &&
+              point.length <= 3 &&
+              (!i || v.levels[i - 1][0] <= point[0]),
+            'Put mask stops in order.',
+          )
+          return [n(point[0]), n(point[1]), n(point[2] ?? 0.5, 0.01, 0.99)]
+        })
+      }
     } else {
       result.x = n(v.x ?? 0, -100, 100)
       result.y = n(v.y ?? 0, -100, 100)
@@ -512,7 +529,12 @@ const Appearance = (() => {
     let def = '',
       inner
     if (['linear', 'radial'].includes(m.kind)) {
-      def = grad(m.kind, id + '-gradient', m, stop(0, b, 1) + stop(1, a, 1))
+      const ramp = m.levels
+        ? FieldPaint.gradientStops({ stops: m.levels.map(([x, alpha, mid]) => [x, '#FFFFFF', alpha, mid]) })
+            .map(([x, , alpha]) => stop(x, b, alpha))
+            .join('')
+        : stop(0, b, 1) + stop(1, a, 1)
+      def = grad(m.kind, id + '-gradient', m, ramp)
       inner = '<rect width="' + o.w + '" height="' + o.h + '" fill="url(#' + id + '-gradient)"/>'
     } else {
       const w = m.w * o.w,
@@ -954,7 +976,7 @@ const Appearance = (() => {
       tiles: TilePaint.guide(),
       blendModes: modes,
       coordinates:
-        'Use kind image with src (embedded data URI for PNG, JPEG or WebP) for luminance masks, alpha true for the transparency channel. Its optional matrix maps the unit image to the mask. Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
+        'For linear and radial fades use levels with 2–20 [position, opacity, optional midpoint] triples on a 0–1 scale. Use kind image with src (embedded data URI for PNG, JPEG or WebP) for luminance masks, alpha true for the transparency channel. Its optional matrix maps the unit image to the mask. Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
       gradient: {
         kind: 'fill',
         type: 'linear',

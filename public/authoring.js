@@ -2156,6 +2156,7 @@ function createAuthoring(engine, library) {
     LayerDocuments,
     SlideDocuments,
     PdfDocuments,
+    AffinityDocuments,
     Drafting,
     Constraints,
     LayerTree,

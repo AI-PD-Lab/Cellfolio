@@ -1,0 +1,195 @@
+--- a/crates/affinity/src/paint.rs
++++ b/crates/affinity/src/paint.rs
+@@ -262,3 +262,3 @@
+         b"FilB" => {
+-            r.warn("bitmap and pattern fills (left empty)");
++            // Bitmap paint is carried separately from color ramps.
+             Some(Paint::None)
+@@ -295,25 +295,30 @@
+     let s = r.s;
+-    let (fills, fill_count) = fills_counted(r, id, local, b"BFFl");
+-    // The lists are scanned once each: a shared layer's are read again for every visit.
+-    let (pen, style, pen_count) = if s.field(id, b"LIFl").is_some() {
+-        let (pen, pens) = current(r, id, b"LIFl", b"LICr");
+-        (pen, current(r, id, b"LILn", b"LICr").0, pens)
+-    } else {
+-        (s.obj(id, b"PFil"), s.obj(id, b"LSty"), 0)
+-    };
+-    if fill_count > 1 || pen_count > 1 {
+-        r.warn("several fills or strokes on one object (only the active one is imported)");
++    // DrwO is bottom first. 0 and 1 address the next fill and line
++    // respectively. Bit 1 hides that entry without removing it.
++    let mut ff = r.objs(id, b"BFFl");
++    if ff.is_empty() { ff.extend(s.obj(id, b"BFil")); }
++    let mut pp = r.objs(id, b"LIFl");
++    let mut ll = r.objs(id, b"LILn");
++    if pp.is_empty() {
++        pp.extend(s.obj(id, b"PFil"));
++        ll.extend(s.obj(id, b"LSty"));
+     }
+-    if s.f64(id, b"FOpc").is_some_and(|o| o < 0.999) {
+-        r.warn("fill opacity (imported at full fill opacity)");
++    if pp.len() != ll.len() { r.warn("unpaired stroke descriptors (unmatched elements omitted)"); }
++    if pp.len() > 32 || ff.len() > 32 { r.warn("long paint lists (first 32 fills and lines read)"); }
++    let fills = ff.into_iter().take(32).map(|p| descriptor(r, p, local).unwrap_or_default()).collect();
++    let mut lines = Vec::new();
++    let mut above = false;
++    let mut pens = pp.into_iter().zip(ll).take(32);
++    if let Some(Value::Array(order)) = s.field(id, b"DrwO") {
++        for entry in order.iter().take(64) {
++            if let Value::Enum { id: k, .. } = entry {
++                if k & 1 == 0 { above = true; continue; }
++                if let Some((pen, style)) = pens.next() {
++                    if let Some(line) = stroke(r, pen, style, local, !above) { lines.push(line); }
++                }
++            }
++        }
+     }
+-    if s.obj(id, b"Trns").is_some() {
+-        r.warn("transparency gradients (imported without them)");
+-    }
+-    let behind = matches!(s.field(id, b"DrwO"), Some(Value::Array(a)) if a.first() == Some(&Value::Enum { id: 1, version: 0 }));
+-    let stroke = match (pen, style) {
+-        (Some(pen), Some(style)) => stroke(r, pen, style, local, behind),
+-        _ => None,
+-    };
+-    (fills, stroke.into_iter().collect())
++    lines.extend(pens.filter_map(|(pen, style)| stroke(r, pen, style, local, false)));
++    (fills, lines)
+ }
+--- a/crates/affinity/src/model.rs
++++ b/crates/affinity/src/model.rs
+@@ -382,2 +382,4 @@
+ pub enum Effect {
++    Blur { radius: f64, opacity: f64 },
++    InnerGlow { radius: f64, opacity: f64, color: crate::paint::Color },
+     DropShadow {
+@@ -438,2 +440,10 @@
+ pub struct Node {
++    pub paint_order: Vec<u16>,
++    pub pattern_fills: Vec<(usize, Image, Affine, u16)>,
++    pub drawing: Option<(Tag, [f64;4], Affine, Vec<(Tag,f64)>)>,
++    pub columns: usize,
++    pub gutter: f64,
++    pub first_path: Option<(Path, f64, f64, bool)> ,
++    pub fill_opacity: f64,
++    pub transparency: Option<Paint>,
+     pub class: Tag,
+--- a/crates/affinity/src/model/read.rs
++++ b/crates/affinity/src/model/read.rs
+@@ -338,3 +338,62 @@
+         self.active.remove(&id);
+-        let mut node = Node { class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
++        let fill_opacity = s.f64(id, b"FOpc").unwrap_or(1.0).clamp(0.0, 1.0);
++        let transparency = s.obj(id, b"Trns").filter(|_| world.is_finite())
++            .and_then(|v| paint::descriptor(self, v, world));
++        let paint_order = match s.field(id, b"DrwO") {
++            Some(stream::Value::Array(l)) => l.iter().take(64).filter_map(|v| {
++                if let stream::Value::Enum { id, .. } = v { Some(*id) } else { None }
++            }).collect(),
++            _ => Vec::new(),
++        };
++        let drawing = s.obj(id, b"Shpe").and_then(|shape|{
++            let bounds=s.floats::<4>(id,b"ShpB")?;
++            let class=s.class(shape)?;
++            let object=s.object(shape)?;
++            let params=[b"Pnts",b"IRad",b"AngS",b"AngE",b"Side",b"Thck",b"Hole",b"Teth",b"Pos ",b"PosL",b"PosR",
++                b"ArcL",b"ArcR",b"TlHg",b"TlEP",b"TlAn",b"Sprd",b"Tail",b"Ball",b"Bend",b"Angl",b"Pos0",b"Pos1",
++                b"Curv",b"COut",b"Bubl",b"RSty",b"LSty",b"LPr1",b"RPr1",b"LPr2",b"RPr2",b"Altr",b"ORad"].into_iter()
++                .filter_map(|k| {
++                    let tag=Tag::of(k);
++                    let value=match object.get_last(tag)?{
++                        stream::Value::Float(n) if n.is_finite()=>*n,
++                        stream::Value::Int(n)=>*n as f64,
++                        stream::Value::UInt(n)=>*n as f64,
++                        stream::Value::Enum{id,..}=>f64::from(*id),
++                        _=>return None,
++                    };
++                    Some((tag,value))
++                }).collect();
++            Some((class,bounds,world,params))
++        });
++        let mut pattern_fills=Vec::new();
++        if matches!(kind,Kind::Shape {..}|Kind::Artboard {..}){
++            let mut list=self.objs(id,b"BFFl");
++            if list.is_empty(){list.extend(s.obj(id,b"BFil"));}
++            for (i,p) in list.into_iter().take(32).enumerate(){
++                let fill=s.obj(p,b"FDeF").unwrap_or(p);
++                if s.is(fill,b"FilB"){
++                    let matrix=s.floats::<6>(p,b"FDeX").map(Affine::from_xfrm).unwrap_or(Affine::IDENTITY).then(world);
++                    let extend=s.enumeration(fill,b"ExtT").map(|(k,_)|k).unwrap_or(0);
++                    if let Some(img)=crate::raster::node_image(self,fill,Affine::IDENTITY)?{
++                        pattern_fills.push((i,img,matrix,extend));
++                    }else{self.warn("a bitmap fill without readable pixels");}
++                }
++            }
++        }
++        let mut first_path=None;
++        let mut columns=1;
++        let mut gutter=0.0;
++        if let Some(frame)=s.obj(id,b"TxtH"){
++            let first=|k|match s.field(frame,k){Some(stream::Value::Array(a))=>a.first(),_=>None};
++            let number=|k,base|match first(k){Some(stream::Value::Float(x)) if x.is_finite()=>*x,_=>base};
++            columns=s.array_len(frame,b"ColW").unwrap_or(1).max(1);
++            gutter=number(b"GutW",0.0);
++            if s.obj(frame,b"PCrv").is_some(){
++                if let Some((path,_))=crate::geometry::outline(self,frame,Tag::of(b"PaFr"),world){
++                    self.budget.spend(path.subpaths.iter().map(|sp| sp.segments.len()+1).sum())?;
++                    first_path=Some((path,number(b"Strt",0.),number(b"Ends",1.),matches!(first(b"Revr"),Some(stream::Value::Bool(true)))));
++                }else{self.warn("a text baseline without a readable curve");}
++            }
++        }
++        let mut node = Node { drawing,pattern_fills,columns,gutter,first_path,paint_order, fill_opacity, transparency, class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
+         // Gradient overlays are laid out over the node's bounds, also while it is hidden.
+@@ -372,3 +431,3 @@
+             },
+-            b"TxtA" | b"TxtF" | b"TxtC" => match crate::text::read(self, id, world) {
++            b"TxtA" | b"TxtF" | b"TxtC" | b"CPTx" | b"TxtS" => match crate::text::read(self, id, world) {
+                 Some(t) => Kind::Text(t),
+@@ -455,2 +514,3 @@
+                 (Some(b"InnS"), Some(color)) => out.push(Effect::InnerShadow { color, opacity, radius: len(b"Radi"), distance: len(b"Offs"), angle }),
++                (Some(b"InnG"), Some(color)) => out.push(Effect::InnerGlow { color, opacity, radius: len(b"Radi") }),
+                 (Some(b"OutG"), Some(color)) => out.push(Effect::OuterGlow { color, opacity, radius: len(b"Radi") }),
+@@ -461,3 +521,4 @@
+                 (Some(b"Strk"), _) => self.warn("gradient outline effects (left out)"),
+-                (Some(b"BevE" | b"EmbE"), _) => {
++                (Some(b"BevE" | b"EmbE" | b"PhgB"), _) => {
++                    if s.is(e,b"PhgB") { self.warn("3D lighting (approximated by bevel)"); }
+                     // No radius, no bevel (as Affinity draws it).
+@@ -498,3 +559,3 @@
+                 (Some(b"ColO"), None) => self.warn("colour overlay effects that could not be read (left out)"),
+-                (Some(b"Gaus"), _) => self.warn("blur effects (left out)"),
++                (Some(b"Gaus"), _) => out.push(Effect::Blur { opacity, radius: len(b"Radi") }),
+                 _ => self.warn("layer effects of other kinds (left out)"),
+--- a/crates/affinity/src/text.rs
++++ b/crates/affinity/src/text.rs
+@@ -30,6 +30,2 @@
+     if !artistic {
+-        // The raw slot count is at least the number of objects among them.
+-        if s.array_len(frame, b"ColW").is_some_and(|n| n > 1) {
+-            r.warn("text frames with several columns (imported as one column)");
+-        }
+         if s.class(id) == Some(crate::stream::Tag::of(b"TxtC")) {
+--- a/crates/affinity/src/geometry.rs
++++ b/crates/affinity/src/geometry.rs
+@@ -75,4 +75,4 @@
+     match &class.0.to_be_bytes() {
+-        b"PCrv" | b"TxtC" => {
+-            let crvs = s.obj(id, b"Crvs").or_else(|| s.obj(id, b"MCrM").and_then(|m| s.obj(m, b"Crvs")))?;
++        b"PCrv" | b"TxtC" | b"PaFr" => {
++            let crvs = s.obj(id, b"PCrv").or_else(||s.obj(id,b"Crvs")).or_else(|| s.obj(id, b"MCrM").and_then(|m| s.obj(m, b"Crvs")))?;
+             let path = curves(r, crvs, budget)?;
+--- a/crates/affinity/src/shapes.rs
++++ b/crates/affinity/src/shapes.rs
+@@ -142,3 +142,3 @@
+             let delta = raw_end - raw_start;
+-            let sweep = if raw_end >= raw_start {
++            let sweep = if delta.abs() < 1e-10 { TAU } else if raw_end >= raw_start {
+                 delta.min(TAU)
+--- a/crates/affinity/src/overlay.rs
++++ b/crates/affinity/src/overlay.rs
+@@ -175,3 +175,3 @@
+             Effect::Outline { color, .. } => *color = over(*color, o.source.at_solid(), o),
+-            Effect::DropShadow { .. } | Effect::InnerShadow { .. } | Effect::OuterGlow { .. } | Effect::Bevel { .. } => {}
++            Effect::Blur { .. } | Effect::InnerGlow { .. } | Effect::DropShadow { .. } | Effect::InnerShadow { .. } | Effect::OuterGlow { .. } | Effect::Bevel { .. } => {}
+             Effect::ColorOverlay { .. } | Effect::GradientOverlay { .. } => {}

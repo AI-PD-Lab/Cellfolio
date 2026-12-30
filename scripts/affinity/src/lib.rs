@@ -103,6 +103,12 @@ fn effects(e: &af::Effect) -> V {
         } => {
             json!({"type":"inner","color":color(c),"alpha":opacity,"radius":radius,"distance":distance,"angle":angle})
         }
+        Blur { opacity, radius } => json!({"type":"blur","alpha":opacity,"radius":radius}),
+        InnerGlow {
+            color: c,
+            opacity,
+            radius,
+        } => json!({"type":"innerGlow","color":color(c),"alpha":opacity,"radius":radius}),
         OuterGlow {
             color: c,
             opacity,
@@ -290,6 +296,38 @@ impl Convert {
                 "kind":"master","master":master,"page":page,"masterPage":master_page,"count":count}),
             Unsupported => json!({"kind":"unknown"}),
         };
+        if let Some((class, bounds, world, params)) = &n.drawing {
+            let mut values = serde_json::Map::new();
+            for (key, value) in params {
+                values.insert(format!("{key:?}"), json!(value));
+            }
+            result["drawing"] = json!({"type":format!("{class:?}"),"bounds":bounds,"matrix":world.0,"values":values});
+        }
+        if n.columns > 1 {
+            result["columns"] = json!(n.columns);
+            result["gutter"] = json!(n.gutter);
+        }
+        if let Some((p, start, end, reverse)) = &n.first_path {
+            result["baseline"] = json!({"path":path(p),"start":start,"end":end,"reverse":reverse});
+        }
+        for (i, img, m, extend) in &n.pattern_fills {
+            if result["fills"].get(*i).is_some() {
+                let image = self.image(img);
+                if !image.is_null() {
+                    result["fills"][*i] =
+                        json!({"type":"Bitmap","image":image,"matrix":m.0,"extend":extend});
+                }
+            }
+        }
+        if !n.paint_order.is_empty() {
+            result["paintOrder"] = json!(n.paint_order);
+        }
+        if n.fill_opacity < 1.0 {
+            result["fillOpacity"] = json!(n.fill_opacity);
+        }
+        if let Some(t) = &n.transparency {
+            result["transparency"] = paint(t);
+        }
         result["tag"] = json!(format!("{:?}", n.class));
         result["name"] = json!(n.name);
         result["visible"] = json!(n.visible);

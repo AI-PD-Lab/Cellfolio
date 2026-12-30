@@ -542,6 +542,7 @@ const ColorBook = (() => {
   }
   return {
     hex,
+    lab50,
     valid,
     rgb,
     bytes,

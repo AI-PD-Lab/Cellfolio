@@ -499,6 +499,34 @@ function appearanceDialog(initial = '') {
       })
     field.click()
   }
+  const levels = (v) =>
+    v.levels || [
+      [0, 1, 0.5],
+      [1, 0, 0.5],
+    ]
+  function fadePanel(v) {
+    const l = levels(v)
+    return (
+      (v.kind === 'radial'
+        ? num('v.radius', 'Height to width (%)', round((v.radius ?? 1) * 100), 1, 1000)
+        : '') +
+      '<h4>Visibility along fade</h4>' +
+      l
+        .map(
+          ([x, y, mid], i) =>
+            both(
+              num('level.' + i + '.0', 'Position (%)', round(x * 100), 0, 100),
+              num('level.' + i + '.1', 'Visible (%)', round(y * 100), 0, 100),
+            ) +
+            (i + 1 < l.length
+              ? range('level.' + i + '.2', 'Midpoint (%)', round(mid * 100), 1, 99, 1)
+              : '') +
+            (l.length > 2 ? b('removeLevel:' + i, 'minus', 'Remove stop ' + (i + 1)) : ''),
+        )
+        .join('') +
+      (l.length < 20 ? b('addLevel', 'plus', 'Add stop') : '')
+    )
+  }
   function maskPanel(v) {
     return (
       (v.kind === 'image'
@@ -511,7 +539,7 @@ function appearanceDialog(initial = '') {
       check('v.invert', 'Invert', v.invert) +
       range('v.feather', 'Feather (px)', v.feather, 0, 150, 0.25) +
       (v.start
-        ? coords(v, true)
+        ? coords(v, true) + fadePanel(v)
         : both(
             num('v.x', 'Left (%)', round(v.x * 100), -10000, 10000),
             num('v.y', 'Top (%)', round(v.y * 100), -10000, 10000),
@@ -809,7 +837,13 @@ function appearanceDialog(initial = '') {
     if (!v) return
     const [scope, name, axis] = key.split('.')
     let rebuild = false
-    if (scope === 'tile') rebuild = tileEditor.edit(v, name, val)
+    if (scope === 'level') {
+      const l = (v.levels = levels(v))
+      const i = +name,
+        j = +axis
+      l[i][j] = j === 0 ? Math.max(l[i - 1]?.[0] ?? 0, Math.min(l[i + 1]?.[0] ?? 1, val / 100)) : val / 100
+      if (eventName === 'change') rebuild = true
+    } else if (scope === 'tile') rebuild = tileEditor.edit(v, name, val)
     else if (scope === 'field') {
       rebuild = fieldEditor.edit(v, name, val)
       if (name === 'tool' || name === 'part') return redraw()
@@ -1055,6 +1089,27 @@ function appearanceDialog(initial = '') {
     }
     if (key === 'add') return add(k, i)
     if (!v) return
+    if (key === 'addLevel' || key === 'removeLevel') {
+      const l = (v.levels = levels(v))
+      if (key === 'addLevel' && l.length < 20) {
+        let max = -1,
+          at = 0
+        for (let i = 0; i < l.length - 1; i++) {
+          const gap = l[i + 1][0] - l[i][0]
+          if (gap > max) {
+            max = gap
+            at = i
+          }
+        }
+        const u = l[at],
+          w = l[at + 1]
+        l.splice(at + 1, 0, [u[0] + max * u[2], (u[1] + w[1]) / 2, 0.5])
+        u[2] = 0.5
+      } else if (key === 'removeLevel' && l.length > 2) l.splice(Number(k), 1)
+      record('masks')
+      redraw(true)
+      return
+    }
     if (key === 'replaceMask') return chooseMask(v)
     if (key === 'duplicate') return add(mode, v.kind, v)
     if (key === 'raise' || key === 'lower') return moveEntry(mode, at, at + (key === 'raise' ? 1 : -1))
@@ -1108,6 +1163,11 @@ function appearanceDialog(initial = '') {
         })
         stopIndex = l.length - stopIndex - 1
         syncStops(v)
+      } else if (mode === 'masks') {
+        const l = levels(v)
+        v.levels = l
+          .map(([t, a], i) => [1 - t, a, i === 0 ? 0.5 : Math.max(0.01, Math.min(0.99, 1 - l[i - 1][2]))])
+          .reverse()
       } else [v.start, v.end] = [v.end, v.start]
     } else if (key === 'horizontal' || key === 'vertical') {
       v.start =
