@@ -444,7 +444,7 @@ function labWorksheet(ui, source, dirty) {
       input.value = showNumber(t.rows[i]?.[j])
     }
   }
-  return { show, action, copy, paste, focus, showCalculated }
+  return { show, action, copy, paste, focus, showCalculated, selection: normalize }
 }
 
 function plotAppearance(c) {
@@ -1877,6 +1877,7 @@ async function openDataLab({
           )
         : '') +
       (t.source ? b('editStep', 'sliders-horizontal', '', 'Edit calculation') : '') +
+      b('gridTable', 'table-2', '', 'Place a worksheet range as a figure table') +
       b('duplicateSheet', 'copy', '', 'Duplicate worksheet') +
       b('copyData', 'clipboard-copy', '', 'Copy full worksheet') +
       b('deleteSheet', 'trash-2', '', 'Delete worksheet')
@@ -2819,7 +2820,12 @@ async function openDataLab({
       ui.acceptEl.querySelector('span').textContent = workflow
         ? 'Apply calculation'
         : (target ? 'Update ' : 'Add ') + (kind === 'table' ? 'table' : 'graph')
-      const linked = Artboards.items(doc).filter((o) => o.chart?.link?.sheet === currentId).length
+      const linked = Artboards.items(doc).filter(
+        (o) =>
+          o.chart?.link?.sheet === currentId ||
+          o.table?.link?.sheet === currentId ||
+          o.field?.sheet === currentId,
+      ).length
       let info = frozen
         ? 'Saved result · Style only'
         : lookup()?.settingsOnly
@@ -3096,6 +3102,7 @@ async function openDataLab({
       if (!valid() || revision !== runNumber) throw Error('Check the current preview and try again.')
       LabUI.accept(next, only ? sel : selected)
       if (only) toast('Worksheets saved with the figure.')
+      return true
     } finally {
       publishing = false
       if (ui.alive()) {
@@ -3355,6 +3362,7 @@ async function openDataLab({
           'editData',
           'prism',
           'sheetTools',
+          'gridTable',
           'makeSheet',
           'addRow',
           'addCol',
@@ -3368,6 +3376,38 @@ async function openDataLab({
     if (action === 'workbook') return workbook()
     if (action === 'editStep') return startRevision(currentId)
     if (action === 'accept' || action === 'saveOnly') return commit(action === 'saveOnly')
+    if (action === 'gridTable') {
+      const t = source()
+      const [r, bottom, c, right] = grid.selection()
+      const chosen = r !== bottom || c !== right
+      const first = chosen ? c : 0
+      const end = chosen ? right : Math.min(t.headers.length - 1, 5)
+      const suggested = FigureTables.label([
+        chosen && r > 0 ? r + 1 : 0,
+        first,
+        Math.min(t.rows.length, chosen ? bottom + 1 : 9),
+        end,
+      ])
+      return ui.overlay(
+        'Place a worksheet table',
+        help(
+          'Save the worksheets and open the table editor. The figure stays unchanged until you insert your table.',
+        ) +
+          f('gridTableSpan', 'Worksheet range', suggested, 'text', { id: 'dlTableSpan' }) +
+          help(
+            'Row 1 is the header. The first data row in this worksheet starts at A2 in the figure table. Use up to 2,400 cells, 120 rows and 40 columns.',
+          ) +
+          '<label class="lab-check"><input id="dlTableLinked" type="checkbox" checked>Update values when the worksheet changes</label>',
+        'Save data and continue',
+        async (layer) => {
+          const range = layer.querySelector('#dlTableSpan').value.trim()
+          const args = { sheet: t.id, range, linked: layer.querySelector('#dlTableLinked').checked }
+          FigureTables.create({ sheets }, args, byId)
+          if (await commit(true)) TableUI.open(null, args)
+        },
+        'table-2',
+      )
+    }
     if (action === 'termBuilder')
       return RegressionUI.open(ui, lookup(), source(), colIndices, inputOptions(), (updates) => {
         settings = { ...settings, ...updates }
@@ -3549,7 +3589,9 @@ async function openDataLab({
     if (action === 'deleteSheet') {
       const t = source()
       if (
-        Artboards.items(doc).some((o) => o.chart?.link?.sheet === t.id || o.field?.sheet === t.id || o.table?.link?.sheet === t.id) ||
+        Artboards.items(doc).some(
+          (o) => o.chart?.link?.sheet === t.id || o.field?.sheet === t.id || o.table?.link?.sheet === t.id,
+        ) ||
         sheets.some((v) => v.source?.sheet === t.id)
       )
         throw Error(

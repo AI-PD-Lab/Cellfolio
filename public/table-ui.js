@@ -87,12 +87,14 @@ const TableUI = (() => {
   const sheetRange = (t) => T.label([0, 0, Math.min(t.rows.length, 9), Math.min(5, t.headers.length - 1)])
   function open(source = null, from = null) {
     if (source && (!source.table || source.locked)) return toast('Select an unlocked table first.')
-    const starter = from
-      ? {
-          rows: [from.headers, ...from.rows],
-          values: { title: String(from.name || 'Table').slice(0, 100) },
-        }
-      : { preset: 'blank' }
+    const starter = from?.sheet
+      ? from
+      : from
+        ? {
+            rows: [from.headers, ...from.rows],
+            values: { title: String(from.name || 'Table').slice(0, 100) },
+          }
+        : { preset: 'blank' }
     const origin = doc
     let s
     try {

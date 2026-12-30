@@ -130,4 +130,22 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     ['A', 'B'],
     [24, 65],
   ])
+  await p.setViewportSize({ width: 1250, height: 773 })
+  await run(
+    'openDataLab({method:"hist",view:"data",table:{headers:["Scores","Units"],rows:[[1,10],[2,11],[3,12],[4,13],[5,14]]}})',
+  )
+  await wait('!!$("#lab [data-cmd=gridTable]")')
+  await click('#lab [data-cmd=gridTable]')
+  await wait('!!$("#dlTableSpan")')
+
+  await p.locator('#dlTableSpan').fill('A1:B4')
+  await click('#labOverlay button[type=submit]')
+  await wait('!!$("#tb-box")')
+  assert.equal(await run('$("#tb-value").value'), 'Scores')
+  await click('#dialog button.primary')
+  await wait('!$("#dialog").open')
+  assert.equal(await run('one().table.rows.length'), 4)
+  assert.ok(
+    await run('!!one().table.link && selectionFigure().sheets.some(s=>s.id===one().table.link.sheet)'),
+  )
 })
