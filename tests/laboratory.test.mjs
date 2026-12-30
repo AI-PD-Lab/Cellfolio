@@ -111,6 +111,19 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(look.isError, undefined)
   const data = await local.json()
   assert.ok(look.content[1].data === data.preview.split(',')[1])
+  const previews = await talk('process_image', {
+    sources: [{ sample: 'rgb' }],
+    returnPreview: false,
+    effectSheet: { effects: ['aperture', 'simulate', { id: 'screen', params: { mode: 'CMYK' } }] },
+  })
+  assert.equal(previews.isError, undefined)
+  const cells = JSON.parse(previews.content[0].text).effectSheet
+  assert.deepEqual(
+    cells.cells.map((c) => c.id),
+    ['aperture', 'simulate', 'screen'],
+  )
+  assert.equal(cells.preview, undefined)
+  assert.equal(previews.content[cells.contentIndex].mimeType, 'image/png')
   const macros = await api.execute('image_macro', { query: 'Gaussian Blur', limit: 1 })
   assert.equal(macros.commands[0].op, 'filters.gaussian')
   assert.equal(macros.nextOffset, 1)

@@ -11,7 +11,7 @@ import math
 import re
 
 import numpy as np
-import photo_warp, photo_masks
+import photo_warp, photo_masks, photo_extra
 from core import finite, integer, require
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -281,6 +281,9 @@ fx(
     pct("x", "Center X"),
     pct("y", "Center Y"),
 )
+
+
+photo_extra.install()
 
 
 def catalog():
@@ -647,6 +650,8 @@ def transform(im, params, size):
 def fx_layer(a, e, p):
     from scipy import ndimage as ndi
 
+    if e in photo_extra.FILTERS:
+        return photo_extra.apply(a, e, p)
     h, w = a.shape[:2]
     x = a[..., :3]
     alpha = a[..., 3]

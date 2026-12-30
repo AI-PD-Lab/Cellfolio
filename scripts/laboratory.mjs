@@ -523,6 +523,24 @@ export const laboratoryTools = [
       maxSide: { type: 'integer', minimum: 64, maximum: 8192 },
       thresholdPreview: { type: 'boolean' },
       showMask: { ...index, description: 'Preview this layer mask (zero based).' },
+      effectSheet: {
+        ...obj({
+          effects: list(
+            {
+              anyOf: [
+                { type: 'string' },
+                obj({ id: { type: 'string' }, params: { type: 'object' } }, ['id']),
+              ],
+            },
+            140,
+          ),
+          width: { type: 'integer', minimum: 72, maximum: 320 },
+          columns: { type: 'integer', minimum: 1, maximum: 14 },
+          labels: { type: 'boolean' },
+        }),
+        description:
+          'Preview display adjustments as a labeled contact sheet. Use an array of IDs or {id,params}. Defaults to all adjustments on a small copy. The recipe stays unchanged.',
+      },
       showFreeze: { ...index, description: 'Preview protected areas in a liquify layer (zero based).' },
       returnPreview: { type: 'boolean' },
       includeRegions: { type: 'boolean' },

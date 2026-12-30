@@ -831,6 +831,7 @@ def image_job(body):
             "thresholdPreview",
             "showMask",
             "showFreeze",
+            "effectSheet",
             "sequence",
             "volume",
             "draft3d",
@@ -1021,6 +1022,15 @@ def image_job(body):
         ],
         "export format",
     )
+    if body.get("effectSheet") is not None:
+        import photo_extra
+
+        require(kind == "preview", "Request the effect gallery in preview mode.")
+        display = draw(img, session, {**recipe, "overlays": False, "_roi": active_roi}, output["notes"])
+        output["effectSheet"] = photo_extra.sheet(display, body["effectSheet"])
+        output["notes"].append(
+            "Effect previews use a reduced display copy. Pixel radii may look different at full resolution."
+        )
     panels = kind == "png" and recipe.get("presentation") is not None
     presentation = recipe.get("presentation") or {}
     require(isinstance(presentation, dict), "Choose panel grid or 3D settings.")

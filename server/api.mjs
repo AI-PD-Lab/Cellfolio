@@ -462,6 +462,11 @@ export function service(engine, store, origin, science = null) {
         content.push({ type: 'image', mimeType: 'image/png', data: data.preview.split(',')[1] })
         delete data.preview
       }
+      if (['read_image','process_image'].includes(params.name)&&data.effectSheet?.preview?.startsWith('data:image/png;base64,')){
+        data.effectSheet.contentIndex=content.length+1
+        content.push({type:'image',mimeType:'image/png',data:data.effectSheet.preview.split(',')[1]})
+        delete data.effectSheet.preview
+      }
       if (['read_image', 'process_image'].includes(params.name) && Array.isArray(data.thumbnails)) {
         for (const view of data.thumbnails) {
           if (!view.preview?.startsWith('data:image/png;base64,')) continue

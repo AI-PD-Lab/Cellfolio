@@ -172,6 +172,7 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
       cmds('reveal', 'circle-plus', '', 'Paint mask · reveal') +
       cmds('hide', 'circle-minus', '', 'Paint mask · hide') +
       '<div class="spacer"></div>' +
+      cmds('gallery', 'layout-grid', 'Gallery', 'Browse adjustments on this image', 'border') +
       cmds('compare', 'columns-2', 'Compare', 'Split view before and after') +
       '<span class="lab-divider"></span>' +
       cmds('out', 'minus', '', 'Zoom out') +
@@ -647,17 +648,18 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     const effect = fx.get(l.effect)
     return group(
       effect?.name || 'Adjustment',
-      effect?.controls
-        .map((c) => {
-          const v = l.params?.[c.key] ?? c.default,
-            key = 'params.' + c.key
-          if (c.type === 'curve') return curveGraphic()
-          if (c.type === 'choice') return choice(key, c.title, v, c.choices)
-          if (c.type === 'color') return inputColor(key, c.title, v)
-          if (c.key === 'seed') return num(key, c.title, v, c.lo, c.hi, 1)
-          return slider(key, c.title, v, c.lo, c.hi, c.step)
-        })
-        .join('') || '',
+      (effect?.description ? help(effect.description) : '') +
+        effect?.controls
+          .map((c) => {
+            const v = l.params?.[c.key] ?? c.default,
+              key = 'params.' + c.key
+            if (c.type === 'curve') return curveGraphic()
+            if (c.type === 'choice') return choice(key, c.title, v, c.choices)
+            if (c.type === 'color') return inputColor(key, c.title, v)
+            if (c.key === 'seed') return num(key, c.title, v, c.lo, c.hi, 1)
+            return slider(key, c.title, v, c.lo, c.hi, c.step)
+          })
+          .join('') || '',
     )
   }
   let linked = true
@@ -750,6 +752,13 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
         ico('layers') +
         '<h4>Edit a display copy</h4>' +
         help('Add a layer to adjust color, paint, combine images or hide the background.') +
+        cmds(
+          'gallery',
+          'layout-grid',
+          'Browse adjustments',
+          'Preview adjustments on this image',
+          'border lab-link',
+        ) +
         ['levels', 'curves', 'hsl', 'sharp'].map((e) => cmds('fx:' + e, 'plus', fx.get(e).name)).join('') +
         cmds('add-opacity', 'eraser', 'Remove background') +
         warp.addMenu() +
@@ -1041,6 +1050,22 @@ function photoDialog(ui, { catalog, recipe, result, run, apply }) {
     if (cmd === 'edit' || cmd === 'mask') return select(at, cmd)
     if (cmd === 'up' || cmd === 'down') return move(at, at + (cmd === 'up' ? 1 : -1))
     if (cmd === 'undo' || cmd === 'redo') return undo(cmd === 'redo')
+    if (cmd === 'gallery') {
+      return imageEffectGallery(ui, {
+        form,
+        fx,
+        request: () =>
+          run(
+            { ...recipe, layers: clone(layers.slice(0, at + 1)) },
+            {
+              returnPreview: false,
+              thresholdPreview: false,
+              effectSheet: { width: 180, labels: false, columns: 8 },
+            },
+          ),
+        select: (id) => add('adjust', id),
+      })
+    }
     if (cmd === 'compare') {
       if (!before) {
         try {
