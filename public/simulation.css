@@ -1,0 +1,251 @@
+#lab .lab-pop:has(#simDesign) {
+  width: min(994px, 94vw);
+  padding: 19px 24px;
+}
+#lab .sim-card {
+  padding: 10px 0;
+}
+#lab .sim-card > button,
+#lab .sim-from {
+  width: 100%;
+  margin: 4px 0 7px;
+  min-height: 33px;
+  color: #563ad2;
+}
+#lab .sim-help {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #656c7e;
+  font-weight: 400;
+  margin: 6px 0 12px;
+}
+#simDesign {
+  display: grid;
+  grid-template-columns: minmax(0, 43fr) minmax(0, 57fr);
+  gap: 20px;
+  align-items: stretch;
+}
+#lab #simDesign h4 {
+  font-size: 14px;
+  color: #242939;
+  margin: 0 0 12px;
+  font-weight: 630;
+}
+#lab #simDesign h4:not(:first-child) {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  margin-top: 18px;
+}
+#simDesign .sim-input,
+#simDesign .sim-right {
+  max-height: min(65vh, 700px);
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 5px 10px 12px 3px;
+}
+#simDesign .sim-right {
+  background: #f7f8fb;
+  border-radius: 12px;
+  padding: 13px 15px;
+}
+#lab #simDesign label:not(.sim-check) {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+#lab #simDesign label > span,
+#lab #simDesign label.sim-check {
+  font-size: 12px;
+  font-weight: 520;
+  color: #4b546b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lab #simDesign label.sim-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 9px 0;
+}
+#lab #simDesign :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #dfe2eb;
+  border-radius: 7px;
+  min-height: 32px;
+  padding: 5px 8px;
+  font-size: 13px;
+  background: white;
+  margin: 0;
+}
+#lab #simDesign .sim-matrix {
+  max-height: 254px;
+  overflow: auto;
+}
+#lab #simDesign table {
+  border-collapse: collapse;
+  min-width: 100%;
+  font-size: 12px;
+}
+#lab #simDesign :is(td, th) {
+  padding: 4px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 450;
+}
+#lab #simDesign th {
+  color: #535a71;
+  font-weight: 550;
+  max-width: 104px;
+}
+#lab #simDesign td input {
+  min-width: 57px;
+  max-width: 150px;
+  padding: 4px;
+  font-size: 12px;
+}
+#lab #simDesign .sim-preview {
+  overflow: auto;
+  min-width: 0;
+  max-height: 370px;
+  background: white;
+  border-radius: 6px;
+}
+#lab #simDesign .sim-preview :is(td, th) {
+  max-width: 180px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+#lab #simDesign details {
+  margin: 8px 0;
+}
+#lab #simDesign summary {
+  color: #5542b5;
+  font-size: 12px;
+  padding: 7px 0;
+  cursor: pointer;
+  font-weight: 550;
+}
+#lab #simDesign :is(.sim-run, .sim-caption) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#lab #simDesign .sim-caption {
+  margin: 12px 0 9px;
+}
+#lab #simDesign :is(.sim-caption, .sim-run) strong {
+  font-size: 13px;
+}
+#lab #simDesign .sim-run span,
+#lab #simDesign small {
+  font-size: 11px;
+  color: #656a80;
+  line-height: 1.45;
+}
+#lab #simDesign button {
+  font-size: 12px;
+  padding: 7px 9px;
+  background: white;
+  border-radius: 8px;
+  font-weight: 560;
+}
+#lab #simDesign button svg {
+  width: 16px;
+  height: 16px;
+}
+#lab #simDesign button:hover {
+  background: #eeebff;
+}
+#simDesign .sim-cells {
+  height: min(28vh, 268px);
+  overflow: auto;
+  scrollbar-width: thin;
+  background: white;
+  border-radius: 8px;
+  margin-top: 6px;
+}
+#lab #simDesign .sim-cell {
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  padding: 7px 10px;
+  gap: 11px;
+  text-align: left;
+  margin: 1px 0;
+  white-space: normal;
+  min-height: 41px;
+}
+#simDesign .sim-cell b {
+  font-size: 13px;
+  width: 23px;
+  height: 23px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e3e5ef;
+  border-radius: 6px;
+  color: #51566b;
+}
+#simDesign .sim-cell > span {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 3px;
+}
+#lab #simDesign .sim-cell :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lab #simDesign .sim-cell strong {
+  font-weight: 570;
+}
+#lab #simDesign .sim-cell i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+#lab #simDesign .sim-cell[aria-pressed='true'] {
+  color: #523dc2;
+  background: #efedff;
+}
+#lab #simDesign .sim-cell[aria-pressed='true'] b {
+  color: white;
+  background: #6149db;
+}
+#lab #simDesign .sim-criteria {
+  margin-top: 13px;
+}
+#lab #simDesign .sim-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: end;
+  margin: 11px 0;
+}
+#lab #simDesign .sim-rule:has([data-sim$='.high']) {
+  grid-template-columns: 1.15fr 1fr 1fr 1fr auto;
+}
+#lab #simDesign .sim-rule label {
+  margin-bottom: 0;
+}
+#lab #simDesign .sim-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 770px) {
+  #simDesign {
+    grid-template-columns: 1fr;
+  }
+  #simDesign .sim-input,
+  #simDesign .sim-right {
+    max-height: none;
+  }
+}

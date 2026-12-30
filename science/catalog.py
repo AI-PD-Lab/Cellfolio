@@ -12,6 +12,7 @@ import preparation
 import counts
 import extended_tests
 import planning
+import simulation
 import clustering
 import components
 import prediction
@@ -335,6 +336,7 @@ multivariate.register(CONTROLS, ALIASES, select, number, check, vector)
 lifetime.register(CONTROLS, ALIASES, select, number, check, vector)
 agreement.register(CONTROLS, ALIASES, select, number, check, vector)
 model_checks.register(CONTROLS, ALIASES, select, number, check, vector)
+simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 roles.register(METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
@@ -419,6 +421,7 @@ def sample(name):
         or counts.sample(name, rng)
         or extended_tests.sample(name, rng)
         or planning.sample(name, rng)
+        or simulation.sample(name, rng)
         or clustering.sample(name, rng)
         or components.sample(name, rng)
         or prediction.sample(name, rng)

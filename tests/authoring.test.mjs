@@ -984,3 +984,40 @@ test('Automatic raster layer planning respects contiguous groups, limits and tra
   assert.throws(() => plan(fig, { layerMode: 'objects' }), /automatic/i)
   assert.throws(() => plan(fig, { width: 9998 }), /17 megapixels/)
 })
+
+test(
+  'Monte Carlo design and tracked results round-trip through the local tools',
+  { skip: !enabled },
+  async (t) => {
+    const sci = scienceService()
+    t.after(() => sci.close())
+    const { execute, read } = memory(sci)
+    const guide = await execute('science_catalog', { area: 'analysis', id: 'study' })
+    const control = guide.controls.studyConfig
+    assert.ok(control.guide.methods.includes('welch'))
+    assert.ok(control.guide.draw.xy)
+    const studyConfig = control.guide.example
+    const created = await execute('analyze_figure', {
+      method: 'study',
+      options: { studyConfig, studyRuns: 65, seed: 27 },
+      example: true,
+      outputs: [
+        { kind: 'plot', index: 1 },
+        { kind: 'table', index: 2 },
+      ],
+    })
+    const { doc } = await read(created.id)
+    assert.equal(doc.things.length, 2)
+    assert.deepEqual(doc.things[0].chart.link.options.studyConfig, studyConfig)
+    const stats = doc.things[1].chart.table.rows[0]
+    assert.equal(stats[0], 65)
+    assert.equal(stats[3] + stats[4], 65)
+    const plot = await execute('inspect_chart', {
+      id: created.id,
+      object: created.outputs[0].object,
+      series: 0,
+      limit: 70,
+    })
+    assert.equal(plot.coordinates.values.at(-1)[1], stats[5])
+  },
+)

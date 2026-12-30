@@ -2354,6 +2354,7 @@ async function openDataLab({
           return ''
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
+        if (ctl.type === 'study') return SimulationUI.title(m, meta, settings)
         const vectors = CurveUI.control(m, inputOptions(), meta, k)
         if (vectors !== null) return vectors
         if (ctl.type === 'classLabel') {
@@ -2541,7 +2542,11 @@ async function openDataLab({
       '<div class="lab-pad"><div class="lab-row">' +
       b('run', 'play', 'Run again', '', 'border') +
       b('defaults', 'rotate-ccw', 'Reset') +
-      '</div></div>' +
+      '</div>' +
+      (m.studyAllowed && !workflow
+        ? b('studyFrom', 'dices', 'Repeat as a simulation', '', 'border sim-from')
+        : '') +
+      '</div>' +
       notes
     )
   }
@@ -3280,6 +3285,37 @@ async function openDataLab({
       methods()
       q('#dlMethods').scrollTop = 0
       return
+    }
+    if (action === 'studyEdit' || action === 'studyFrom') {
+      if (!source()) throw Error('Choose a worksheet first.')
+      const repeat = action === 'studyFrom' || key === 'study'
+      const config =
+        action === 'studyFrom'
+          ? {
+              columns: colIndices.slice(),
+              studyConfig: SimulationUI.fromAnalysis(lookup(), inputOptions()),
+            }
+          : inputOptions()
+      return SimulationUI.edit(ui, meta, Worksheets.contents(source()), config, repeat, (design) => {
+        if (action === 'studyFrom') {
+          key = 'study'
+          settings = controlsFor()
+          mode = area(lookup())
+          search = q('#dlSearch').value = ''
+          category = 'all'
+          shelf.note(key)
+          style = {}
+          methods()
+        }
+        ordinal = tableIndex = tablePage = 0
+        kind = 'plot'
+        settings.studyConfig = design
+        if (repeat) settings.studyPilot = false
+        changed = true
+        drawInspector()
+        drawViews()
+        schedule(0)
+      })
     }
     if (action === 'fitEdit')
       return CurveUI.edit(ui, lookup(), inputOptions(), meta, (next) => {
