@@ -128,3 +128,64 @@ test('Bounded animation tasks stay local, preserve the source and reject conflic
     /300 frames/,
   )
 })
+
+test('Framing a video preserves all layers, crops after drawing and keeps time in every aspect', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the science worker')
+  t.after(() => sc.close())
+  const { execute, read } = api(sc)
+  const project = JSON.parse(readFileSync(join(root, 'examples/cell-detail.cellfolio')))
+  const { id } = await execute('import_figure', { project })
+  const original = JSON.stringify((await read(id)).doc)
+  const start = { id, format: 'mp4', videoQuality: 'compact', fps: 4 }
+  for (const [videoFrame, width, videoFit, videoPosition, height] of [
+    ['wide', 320, 'fit', 50, 180],
+    ['portrait', 360, 'crop', 12, 640],
+    ['classic', 320, 'fit', 100, 240],
+    ['square', 200, 'crop', 0, 200],
+  ]) {
+    const args = { ...start, videoFrame, width, videoFit, videoPosition }
+    const limits = S.limits(project, args)
+    assert.equal(limits.height, height)
+    const { sw, sh, x, y } = limits.viewport.crop
+    assert.ok(videoFit === 'fit' ? sw <= width && sh <= height : sw >= width && sh >= height)
+    assert.equal(x, Math.round((width - sw) * (videoPosition / 100)))
+    assert.equal(y, Math.round((height - sh) * (videoPosition / 100)))
+    const video = await execute('export_figure', args)
+    assert.equal(video.width, width)
+    assert.equal(video.height, height)
+    assert.equal(video.videoFrame, videoFrame)
+    assert.equal(video.videoPosition, videoPosition)
+    assert.equal(video.durationMs, 10690)
+    assert.equal(video.frames, 18)
+    assert.equal(video.videoFit, videoFit)
+  }
+  for (const bad of [
+    { format: 'png', videoFrame: 'wide' },
+    { videoPosition: 101 },
+    { videoFrame: 'square', videoFit: 'tile' },
+    { videoFit: 'crop' },
+    { videoFrame: 'portrait', width: 4096 },
+    { videoFrame: 'none' },
+    { videoFrame: 'portrait', videoFit: 'crop', width: 1960, fps: 30 },
+  ]) {
+    await assert.rejects(execute('export_figure', { ...start, ...bad }))
+  }
+  assert.equal(JSON.stringify((await read(id)).doc), original)
+})
+test('Video sizes have a suggested width that respects the canvas and the encoded pixel budget', () => {
+  for (const videoFrame of ['wide', 'classic', 'portrait', 'square'])
+    for (const videoFit of ['fit', 'crop'])
+      for (const fps of [1, 12, 24, 30]) {
+        const { width, height, list, viewport } = S.limits(example, {
+          format: 'mp4',
+          videoFrame,
+          videoFit,
+          fps,
+        })
+        assert.ok(width * height * list.length <= 300000000)
+        assert.ok(viewport.crop.sw * viewport.crop.sh * list.length <= 600000000)
+        assert.equal(width % 2, 0)
+        assert.equal(height % 2, 0)
+      }
+})

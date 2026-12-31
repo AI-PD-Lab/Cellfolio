@@ -30,6 +30,27 @@ export async function encodeVideo(input, signal) {
       ms.every((n) => Number.isInteger(n) && n >= 1 && n <= 65000),
     'Use a duration of 1–65,000 ms for each frame.',
   )
+  let crop
+  if (input.crop != null) {
+    const { sw, sh, x, y, background } = input.crop
+    check(
+      [sw, sh, x, y].every(Number.isInteger) &&
+        sw >= 32 &&
+        sh >= 1 &&
+        sw <= 8192 &&
+        sh <= 8192 &&
+        sw * sh <= 24000000 &&
+        sw * sh * frames.length <= 600000000 &&
+        x >= Math.min(0, w - sw) &&
+        x <= Math.max(0, w - sw) &&
+        y >= Math.min(0, h - sh) &&
+        y <= Math.max(0, h - sh) &&
+        typeof background === 'string' &&
+        /^#[0-9a-f]{6}$/i.test(background),
+      'Check the video crop dimensions and background.',
+    )
+    crop = { sw, sh, x, y, background }
+  }
   let size = 0
   for (const s of frames) {
     check(
@@ -51,7 +72,7 @@ export async function encodeVideo(input, signal) {
     source = data(new URL('./video-worker.mjs', import.meta.url))
   }
   const worker = new Worker(source, {
-    workerData: { frames, ms, w, h, videoQuality, moduleURL },
+    workerData: { frames, ms, w, h, videoQuality, moduleURL, crop },
     execArgv: [],
     env: {},
     resourceLimits: { maxOldGenerationSizeMb: 372, maxYoungGenerationSizeMb: 24, stackSizeMb: 5 },

@@ -574,3 +574,24 @@
 #storyEditor .stMotion [data-marker]:active {
   cursor: grabbing;
 }
+
+#storyEditor .stPaper.stFramed {
+  cursor: default;
+  overflow: hidden;
+}
+#storyEditor #stOptions .stVideoRange span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+}
+#storyEditor #stOptions .stVideoRange input[type='range'] {
+  margin: 0;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  accent-color: var(--accent, #6947dc);
+  cursor: ew-resize;
+  height: 20px;
+}

@@ -82,6 +82,9 @@ test('MP4 rejects malformed, oversized, static and unsupported requests', async 
   broken[46] ^= 255
   for (const args of [
     { width: 65 },
+    { crop: { sw: 67, sh: 39, x: -20, y: 12, background: '#fffeee' } },
+    { crop: { sw: 134, sh: 39, x: -20, y: 0, background: 'red' } },
+    { crop: { sw: 9000, sh: 6500, x: -20, y: 0, background: '#fffeee' } },
     { width: 1 },
     { height: 4098 },
     { transparent: true },

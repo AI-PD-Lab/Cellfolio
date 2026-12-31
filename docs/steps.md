@@ -64,6 +64,12 @@ Choose **Export** inside Figure steps. The export uses the current preview. To k
 | PPTX | One slide per completed step. Compatible full graphs can stay editable. Partly drawn graphs become pictures. |
 | ZIP | A PNG and an SVG for each step, plus artwork credits. |
 
+### Frame a video
+
+Select **MP4 video**. Choose **Match artboard** for the shape of the page, or set a 16∶9, 4∶3, square or portrait frame. **Fit all** adds margins in the page color and keeps the entire figure visible. **Fill and crop** trims the edges. Slide the image toward the left, right, top or bottom. Press **Play** to check every label and graph in the preview. Changing the video frame leaves the editable page intact.
+
+<p align="center"><img src="images/video-frame.png" width="1040" alt="The cell and its molecular details fit into a widescreen video frame. The right panel shows placement, resolution, speed and quality."></p>
+
 Cellfolio encodes animations locally. Each hold uses a single frame. A long pause adds time without repeating an image. Set **Frames/s** to control how often the picture changes during movement. For fine labels and graphs in video, try **High detail** at 24 frames/s. MP4 uses an opaque background. When a dimension is odd, Cellfolio repeats the last row or column of pixels to make it even.
 
 Video supports up to 600 frames and 300 million pixels across the frames. Animated image files support up to 300 frames and 90 million pixels. Shorten transitions or lower the frame rate to reduce the frame count. A smaller width also reduces the number of pixels.

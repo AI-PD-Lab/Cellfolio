@@ -92,8 +92,26 @@ function pixels(base64, w, h, width, height) {
   if (height !== h) out.copy(out, width * h * 4, width * (h - 1) * 4, width * h * 4)
   return out
 }
+function place(source, w, h, width, height, { sw, sh, x, y, background }) {
+  const dst = Buffer.alloc(width * height * 4, Buffer.from(background.slice(1) + 'ff', 'hex'))
+  const left = Math.max(0, -x),
+    top = Math.max(0, -y)
+  const length = Math.min(w, sw) * 4
+  for (let i = 0; i < Math.min(h, sh); i++) {
+    const start = ((i + top) * sw + left) * 4
+    const target = ((i + Math.max(0, y)) * width + Math.max(0, x)) * 4
+    source.copy(dst, target, start, start + length)
+  }
+  if (width !== w)
+    for (let i = 0; i < h; i++) {
+      const start = (i * width + w) * 4
+      dst.copy(dst, start, start - 4, start)
+    }
+  if (height !== h) dst.copy(dst, width * h * 4, width * (h - 1) * 4, width * h * 4)
+  return dst
+}
 async function run() {
-  const { frames, ms, w, h, videoQuality, moduleURL } = workerData
+  const { frames, ms, w, h, videoQuality, moduleURL, crop } = workerData
   const width = w + (w % 2),
     height = h + (h % 2)
   const { createH264MP4Encoder } = await import(moduleURL)
@@ -111,7 +129,9 @@ async function run() {
     let previous,
       same = true
     for (let i = 0; i < frames.length; i++) {
-      const current = pixels(frames[i], w, h, width, height)
+      const current = crop
+        ? place(pixels(frames[i], crop.sw, crop.sh, crop.sw, crop.sh), w, h, width, height, crop)
+        : pixels(frames[i], w, h, width, height)
       frames[i] = ''
       if (previous && !previous.equals(current)) same = false
       enc.addFrameRgba(current, { duration: ms[i] / 1000 })

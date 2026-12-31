@@ -767,10 +767,53 @@ const Storyboard = (() => {
     return list
   }
   const formats = ['gif', 'apng', 'webp', 'mp4']
+  // A video viewport encloses the same complete, clipped SVG that is used for
+  // an artboard export. Changing its aspect never transforms the document.
+  const videoFrames = { page: 0, wide: 16 / 9, classic: 4 / 3, square: 1, portrait: 9 / 16 }
+  function videoView(d, a, width = a.width) {
+    const mode = choice(a.videoFrame ?? 'page', Object.keys(videoFrames))
+    const fit = choice(a.videoFit ?? 'fit', ['fit', 'crop'])
+    const position = num(a.videoPosition ?? 50, 0, 100, 'Frame position') / 100
+    if (mode === 'page') {
+      valid(fit === 'fit' && position === 0.5, 'Choose a video frame before adjusting fit or position.')
+      return null
+    }
+    const w = num(width, 32, 4096, 'Video width', true)
+    const h = Math.round(w / videoFrames[mode])
+    // The full page is rasterized before the crop. Both renderers see
+    // normal page coordinates, even if a layer is fully outside the video.
+    const sw =
+      fit === 'crop' ? Math.max(w, Math.ceil((h * d.w) / d.h)) : Math.min(w, Math.floor((h * d.w) / d.h))
+    const sh = Math.round((sw * d.h) / d.w)
+    const dx = w - sw,
+      dy = h - sh
+    const x = Math.round(dx * position),
+      y = Math.round(dy * position)
+    const scale = sw / d.w
+    const background = /^#[0-9a-f]{6}$/i.test(d.paper) ? d.paper : '#ffffff'
+    function wrap(source) {
+      // Clip at the original bounds so stray artwork in the pasteboard
+      // cannot leak into letterbox margins.
+      const content = source.replace(/^<svg /, '<svg overflow="hidden" ')
+      return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden"><rect width="100%" height="100%" fill="${background}"/><g transform="translate(${x} ${y}) scale(${scale})">${content}</g></svg>`
+    }
+    return {
+      width: w,
+      height: h,
+      x,
+      y,
+      scale,
+      crop: { sw, sh, x, y, background },
+      axis: Math.abs(dx) < 0.1 && Math.abs(dy) < 0.1 ? '' : Math.abs(dx) > Math.abs(dy) ? 'x' : 'y',
+      wrap,
+    }
+  }
   function limits(d, a = {}) {
     const list = samples(d, a.fps ?? 12)
     valid(d.storyboard?.length >= 2, 'Add at least two steps for an animation.')
     const video = a.format === 'mp4'
+    const mode = video ? choice(a.videoFrame ?? 'page', Object.keys(videoFrames)) : 'page'
+    const ratio = videoFrames[mode] || d.w / d.h
     const frameLimit = video ? 600 : 300
     const pixelLimit = video ? 300000000 : 90000000
     valid(
@@ -781,19 +824,42 @@ const Storyboard = (() => {
     )
     let recommended = Math.floor(
       Math.min(
-        d.w,
+        mode === 'page' ? d.w : mode === 'portrait' ? 1080 : 1920,
         video ? 1920 : 1200,
-        (4096 * d.w) / d.h,
-        Math.sqrt((pixelLimit * d.w) / (d.h * list.length)),
+        4096 * ratio,
+        Math.sqrt((pixelLimit * ratio) / list.length),
       ),
     )
-    while (
-      recommended > 32 &&
-      recommended * Math.round((recommended * d.h) / d.w) * list.length > pixelLimit
-    )
+    if (mode !== 'page' && a.videoFit === 'crop') {
+      const sourceFactor = Math.max(1, d.w / (d.h * ratio))
+      recommended = Math.min(
+        recommended,
+        Math.floor(
+          (Math.min(
+            8192,
+            (8192 * d.w) / d.h,
+            Math.sqrt((Math.min(24000000, 600000000 / list.length) * d.w) / d.h),
+          ) -
+            3) /
+            sourceFactor,
+        ),
+      )
+    }
+    if (mode !== 'page' && recommended >= 128)
+      recommended -= recommended % { wide: 32, classic: 8, square: 2, portrait: 18 }[mode]
+    while (recommended > 32 && recommended * Math.round(recommended / ratio) * list.length > pixelLimit)
       recommended--
     const width = num(a.width ?? recommended, 32, 4096, 'Animation width', true)
-    const height = Math.round((width * d.h) / d.w)
+    const viewport = video ? videoView(d, a, width) : null
+    const height = viewport?.height ?? Math.round((width * d.h) / d.w)
+    if (viewport) {
+      const { sw, sh } = viewport.crop
+      valid(sw >= 32 && sh >= 1, 'Increase the video width or use a frame closer to the artboard shape.')
+      valid(
+        sw <= 8192 && sh <= 8192 && sw * sh <= 24000000 && sw * sh * list.length <= 600000000,
+        'Use Fit all or lower the video width to about ' + Math.max(32, recommended) + ' px.',
+      )
+    }
     valid(
       height > 0 && height <= 4096 && width * height * list.length <= pixelLimit,
       'Choose a width near ' + Math.max(32, recommended) + ' px or lower the frame rate.',
@@ -807,6 +873,7 @@ const Storyboard = (() => {
       height,
       list,
       recommended,
+      viewport,
       encodedWidth: width + (video ? width % 2 : 0),
       encodedHeight: height + (video ? height % 2 : 0),
     }
@@ -830,16 +897,18 @@ const Storyboard = (() => {
       a.repeat === undefined || typeof a.repeat === 'boolean',
       'Choose whether to repeat the animation.',
     )
-    const { width, height, list } = limits(d, a)
+    const { width, height, list, viewport } = limits(d, a)
     const frames = [],
       ms = []
     let size = 0
     for (const [i, s] of list.entries()) {
       await progress(i, list.length)
       const page = frame(d, s.index, s.progress)
-      const image = await png(page, { width, transparent: !!a.transparent })
+      const sw = viewport?.crop.sw ?? width,
+        sh = viewport?.crop.sh ?? height
+      const image = await png(page, { width: sw, transparent: !!a.transparent })
       valid(
-        image.width === width && image.height === height && typeof image.bytes === 'string',
+        image.width === sw && image.height === sh && typeof image.bytes === 'string',
         'Check the rendered frame size.',
       )
       size += image.bytes.length
@@ -848,7 +917,7 @@ const Storyboard = (() => {
       ms.push(s.ms)
     }
     await progress(list.length, list.length)
-    return encode({
+    const result = await encode({
       format,
       width,
       height,
@@ -856,7 +925,16 @@ const Storyboard = (() => {
       frames,
       ms,
       ...(video ? { videoQuality: a.videoQuality ?? 'standard' } : {}),
+      ...(viewport ? { crop: viewport.crop } : {}),
     })
+    if (viewport)
+      return {
+        ...result,
+        videoFrame: a.videoFrame,
+        videoFit: a.videoFit ?? 'fit',
+        videoPosition: a.videoPosition ?? 50,
+      }
+    return result
   }
   function pages(d, a) {
     valid(
@@ -925,6 +1003,7 @@ const Storyboard = (() => {
     info,
     samples,
     formats,
+    videoView,
     limits,
     render,
     pages,

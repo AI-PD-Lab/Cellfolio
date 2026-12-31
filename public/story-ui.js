@@ -138,6 +138,9 @@ const StoryUI = (() => {
       width: Math.min(1000, Math.round(d.w)),
       fps: 12,
       videoQuality: 'standard',
+      videoFrame: 'page',
+      videoFit: 'fit',
+      videoPosition: 50,
       repeat: true,
       transparent: false,
       editableCharts: true,
@@ -241,12 +244,18 @@ const StoryUI = (() => {
       }
     }
 
+    const previewView = () =>
+      tab === 'export' && out.format === 'mp4' && !player ? S.videoView(d, out) : null
     function fit() {
       const w = paper.parentElement.clientWidth - (player ? 8 : 54),
         h = paper.parentElement.clientHeight - (player ? 8 : 54)
-      const scale = Math.max(0.02, Math.min(w / d.w, h / d.h))
-      paper.style.width = d.w * scale + 'px'
-      paper.style.height = d.h * scale + 'px'
+      const viewport = previewView()
+      const pw = viewport?.width ?? d.w,
+        ph = viewport?.height ?? d.h
+      const scale = Math.max(0.002, Math.min(w / pw, h / ph))
+      paper.style.width = pw * scale + 'px'
+      paper.style.height = ph * scale + 'px'
+      paper.classList.toggle('stFramed', !!viewport)
     }
     const resize = new ResizeObserver(() => {
       fit()
@@ -387,7 +396,8 @@ const StoryUI = (() => {
     }
     function draw(frame) {
       lastFrame = frame
-      paper.innerHTML = miniSvg(frame)
+      const viewport = previewView()
+      paper.innerHTML = viewport ? viewport.wrap(svgDoc(frame)) : miniSvg(frame)
       selection()
     }
     function controls(j) {
@@ -671,6 +681,35 @@ const StoryUI = (() => {
          `
        }`
     }
+    function videoControls() {
+      const viewport = previewView()
+      const aspect = select(
+        'videoFrame',
+        'Frame',
+        {
+          page: 'Match artboard',
+          wide: 'Widescreen · 16∶9',
+          classic: 'Classic · 4∶3',
+          square: 'Square · 1∶1',
+          portrait: 'Portrait · 9∶16',
+        },
+        out.videoFrame,
+      )
+      if (!viewport) return aspect
+      const crop = out.videoFit === 'crop'
+      const fit = select('videoFit', 'Artwork', { fit: 'Fit all', crop: 'Fill and crop' }, out.videoFit)
+      const position = viewport.axis
+        ? `<label class="stVideoRange"><span>${viewport.axis === 'x' ? 'Left' : 'Top'}<strong>${crop ? 'Crop' : 'Placement'}</strong>${viewport.axis === 'x' ? 'Right' : 'Bottom'}</span><input type="range" min="0" max="100" step="1" value="${out.videoPosition}" aria-label="Frame position" data-field="videoPosition"/></label>`
+        : ''
+      return (
+        aspect +
+        fit +
+        position +
+        (crop && viewport.axis
+          ? tip('Check all steps for cropped labels or data. The artboard stays intact.')
+          : '')
+      )
+    }
     function exportForm() {
       const animating = S.formats.includes(out.format)
       let details = '',
@@ -692,6 +731,7 @@ const StoryUI = (() => {
       return `<div class="stSub">Export ${list().length} steps</div>
        ${select('format', 'File type', formats, out.format)}
        ${tip(help[out.format])}
+       ${out.format === 'mp4' ? videoControls() : ''}
        ${
          animating
            ? line(
@@ -735,6 +775,10 @@ const StoryUI = (() => {
               : stepForm(step())
       if (tab === activeTab) side.scrollTop = old
       else side.scrollTop = 0
+      if (tab === 'export' || activeTab === 'export') {
+        fit()
+        if (lastFrame) draw(lastFrame)
+      }
       activeTab = tab
       if (q('#stLayers')) q('#stLayers').scrollTop = top
       btn('apply').disabled = onPath() || (!steps && !initial)
@@ -799,6 +843,7 @@ const StoryUI = (() => {
         pause()
         return
       }
+      if (previewView()) return
       const [x, y] = point(e)
       const hit = lastFrame.things
         .slice()
@@ -899,6 +944,11 @@ const StoryUI = (() => {
       if (playing) pause()
     }
     side.oninput = (e) => {
+      if (e.target.dataset.field === 'videoPosition') {
+        out.videoPosition = e.target.valueAsNumber
+        if (lastFrame) draw(lastFrame)
+        return
+      }
       if (e.target.dataset.field === 'search') {
         const caret = e.target.selectionStart
         lastPick = e.target.value
@@ -910,14 +960,32 @@ const StoryUI = (() => {
     side.onchange = (e) => {
       const el = e.target,
         k = el.dataset.field
-      if (!k || k === 'search') return
+      if (!k || k === 'search' || k === 'videoPosition') return
       pause()
       const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? el.valueAsNumber : el.value
       try {
         if (el.type === 'number' && (!Number.isFinite(v) || v < +el.min || v > +el.max))
           throw Error('Use a number from ' + el.min + ' to ' + el.max + '.')
         if (tab === 'export') {
+          if ((k === 'width' || k === 'fps') && !Number.isInteger(v)) throw Error('Use a whole number.')
           out[k] = v
+          if (k === 'videoFrame') {
+            out.videoPosition = 50
+            if (v === 'page') out.videoFit = 'fit'
+            const suggested = {
+              wide: 1280,
+              classic: 1024,
+              square: 1080,
+              portrait: 720,
+              page: Math.min(1000, Math.round(d.w)),
+            }[v]
+            out.width = suggested
+            try {
+              out.width = Math.min(suggested, S.limits(page(), { ...out, width: undefined }).recommended)
+            } catch {
+              // The export panel explains when the frame count is too high.
+            }
+          }
           if (k === 'format' && (v === 'gif' || v === 'mp4')) out.transparent = false
           form()
           return
@@ -1122,7 +1190,7 @@ const StoryUI = (() => {
     root.onkeydown = (e) => {
       e.stopPropagation()
       if (work) return
-      if (e.target.matches('input:not([type="range"]),select')) {
+      if (e.target.matches('input:not([type="range"]),input[data-field="videoPosition"],select')) {
         if (e.key === 'Enter') {
           e.preventDefault()
           e.target.blur()

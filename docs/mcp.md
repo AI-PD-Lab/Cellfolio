@@ -106,6 +106,8 @@ Use `inspect_figure` with `storyboard: true` to list step times. Include `step: 
 
 For video, try `{"format":"mp4","width":1280,"fps":24,"videoQuality":"high"}` with your project `id`. Choose `compact`, `standard` or `high`. The MP4 has no audio and uses an opaque background. Leave out `repeat` and `transparent`. Use `width` and `height` in the reply for the final even pixel dimensions.
 
+Set `videoFrame` to `wide`, `classic`, `square` or `portrait` to change the aspect ratio. At 1,280 px wide, `wide` gives a 1,280 × 720 video. `videoFit` defaults to `fit` and keeps the full page in view. With `crop`, the image fills the frame and the edges can be cut off. Set `videoPosition` from 0 at the left or top through 50 at the center to 100 at the right or bottom. These settings affect only the export.
+
 ### Place a draft on the current page
 
 Click **Show on page** or ask “Put it beside the chart” or “Place it below the image”. The placement preview includes the current artwork. Click **Insert diagram** to confirm. If you edit the page, refresh the preview before inserting it.
