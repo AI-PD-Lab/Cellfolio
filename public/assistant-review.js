@@ -50,6 +50,8 @@ const AssistantReview = (() => {
     groupName: 'Group',
     groups: 'Group',
     chart: 'Graph style',
+    ribbon: 'Brush copies',
+    illustration: 'Illustration settings',
     plotGroup: 'Matched axes and layout',
     color: 'Color',
     stroke: 'Outline',

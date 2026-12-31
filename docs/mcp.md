@@ -27,6 +27,9 @@ Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs t
 | “Rotate each object 15 degrees then align their tops” | Both transformations in a single undo step |
 | “Shorten my figure labels to 6 words” | A suggested rewrite for up to six labels from the included model |
 | “Add a 24 base pair DNA brush” | An editable paired strand |
+| “Add a 24-well plate with A1:B3 in teal and C4 in orange” | An adjustable plate with seven marked positions |
+| “Set the liquid level to 75%” | Change the height of the liquid in a selected vessel. |
+| “Make the third bouton orange and 20% larger” | Restyle one terminal on a selected synaptic contacts brush. |
 | “How do I import a CDXML file?” | A step from the guide and a button to open the chemical editor |
 | “Plot Signal vs Time” | Preview a scatterplot with Time on X and Signal on Y. |
 | “Run a paired t test on After and Before” | Check the matched observations in each row. The displayed difference is After minus Before. |
@@ -45,6 +48,16 @@ Use the same conversation for questions, drawings and edits. The **Skills** butt
 To start with artwork you already placed, select two to eight icons or text labels. Choose **Skills → Build a figure → Use selection**, or ask “Turn my selected icons into a workflow”. Cellfolio reads rows from left to right and keeps the original icon IDs. Ask for “top to bottom” to use vertical order. You can ask a guide question between revisions.
 
 Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
+
+### Adjust a drawing in chat
+
+Ask “Draw a 96-well plate” and apply the proposal. Select the plate, then ask “Paint A5:C8 purple and row H #008088”. Check the [plate](illustration.md#draw-labware-and-paint-wells) in the two previews. To clear one address, ask “Restore wells H4”.
+
+<p align="center"><img src="images/chat-plate.png" width="930" alt="Side-by-side review of a plate with 24 new well colors"></p>
+
+For [brush copies](illustration.md#change-a-single-repeat), chat uses the numbers in Brush studio. Try “Draw a synaptic contacts brush”. Select the result and ask “Make copy 3 on layer 4 orange” or “Move copy 3 on layer 4 to 52%”. If several layers match, specify the layer and copy shown in **Copies**.
+
+The local assistant and `assist_figure` can propose these changes. Include the project ID and the selected drawing in `ids` for an edit. Preview commands use zero-based track and copy numbers and leave saved projects untouched.
 
 ### Compare three designs
 

@@ -112,6 +112,8 @@ In **Plates and grids**, choose a plate, rack or array. Adjust the rows, columns
 2. Drag over positions or select **Row**, **Column** or **Block**. To paint by address, enter `A1:B4 C6 H` and click **Paint range**. Use `2:4` for several columns or `*` for all positions.
 3. Hold Option or Alt as you paint to restore the pattern. Undo reverses the last gesture. **Clear custom colors** resets every position, including those outside a resized grid.
 
+You can also [ask the assistant to paint by address](mcp.md#adjust-a-drawing-in-chat).
+
 Shrinking the grid preserves painted positions. Expand the grid to see them again. A whole-row color in **Groups** takes precedence over individual wells until you remove it.
 
 ## Vector tools

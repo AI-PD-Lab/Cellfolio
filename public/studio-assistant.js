@@ -105,6 +105,7 @@ const StudioAssistant = (() => {
       throw Error('Use a supported assistant request.')
     const task = AssistantSkills.parse(request.question, request)
     const q = task.question
+    if (!task.skill && AssistantArtwork.intent(q)) task.skill = 'edit'
     if (!task.skill && (actionWords.test(q) || shorten.test(q)) && !guideWords.test(q) && !feedback.test(q))
       task.skill = 'edit'
     return task
@@ -1202,6 +1203,10 @@ const StudioAssistant = (() => {
     if (task.skill === 'example') return ExampleShelf.suggest(E, task.raw)
     if (task.catalog) return labReply(E, task, env.rows)
     if (task.skill === 'check') return feedbackFor(E, c, env)
+    if (mode !== 'draft' && (!task.skill || task.skill === 'edit')) {
+      const artwork = AssistantArtwork.suggest(E, c, q, env, ink, Object.keys(colors))
+      if (artwork) return artwork
+    }
     if (mode !== 'draft' && guideWords.test(q.replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, ' ')))
       return (
         help(E, q, env.rows) ||

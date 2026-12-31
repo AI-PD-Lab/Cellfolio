@@ -567,3 +567,93 @@ test('MCP can revise, branch and reorder a draft without a save or a model', asy
   )
   await assert.rejects(draft('Swap stages 1 and 2', a.figure, { skill: 'edit' }))
 })
+
+test('Editable laboratory drawings and preview-only brush copies use the same commands as the editor', async () => {
+  const base = E.validate({ name: 'Lab drawings', w: 820, h: 580, things: [] })
+  const edit = (prompt, doc = base) =>
+    ask(prompt, 'chat', doc.things.length ? [doc.things.at(-1).id] : [], doc)
+  const plate = edit('Add a 24-well plate with A1:B3 in teal and C4 in orange').review.doc
+  const wells = plate.things[0].illustration.wells
+  assert.equal(wells.A1, '#16847c')
+  assert.equal(wells.C4, '#e27c36')
+  assert.equal(Object.keys(wells).length, 7)
+  const resize = edit('Make the plate 8 rows by 12 columns', plate).review.doc
+  const next = edit('Fill D1 through D12 with #00ccaa and H6:G2 dark blue', resize).review.doc
+  assert.equal(next.things[0].illustration.wells.D12, '#00ccaa')
+  assert.equal(next.things[0].illustration.wells.H5, '#143779')
+  assert.equal(next.things[0].illustration.wells.G2, '#143779')
+  const reset = edit('Restore wells D1:D8', next).review.doc
+  assert.equal(reset.things[0].illustration.wells.D2, undefined)
+  assert.equal(reset.things[0].illustration.wells.D9, '#00ccaa')
+  assert.equal(edit('Fill P7 with teal', plate).review, null)
+  assert.equal(edit('Fill A1 through A12 blue', plate).review, null)
+  assert.equal(edit('Do not paint wells A1:B3 green', plate).review, null)
+  assert.equal(edit('How can I color row B?', plate).review, null)
+  assert.equal(ask('Paint A1:B2 red', 'chat', [], plate).review, null)
+  assert.equal(edit('Make a 96-well plate', plate).after.length, 2)
+  const tube = edit('Add a hinged tube half full with blue liquid').review.doc
+  assert.equal(tube.things[0].illustration.values.level, 50)
+  assert.equal(tube.things[0].illustration.colors.feature, '#3069d2')
+  assert.equal(edit('Set the liquid level to 75%', tube).after[0].illustration.values.level, 75)
+  assert.equal(edit('Open the lid to 88 degrees', tube).after[0].illustration.values.opening, 88)
+  assert.equal(edit('Fill the tube with 30µL', tube).review, null)
+  assert.equal(edit('Add a test tube -20% full').review, null)
+  assert.equal(edit('Set the liquid level to 112%', tube).review, null)
+  const antibody = edit('Draw an adjustable antibody').after[0]
+  assert.equal(antibody.key, 'bio_antibody')
+  const brush = edit('Draw a synaptic contacts brush').review.doc
+  const copy = edit('Make the third bouton orange and 20% larger', brush).review.doc
+  const changed = copy.things[0].ribbon.tracks[3].copies[0]
+  assert.equal(changed.size, 1.2)
+  assert.equal(changed.color, '#e27c36')
+  const again = edit('Rotate copy 3 on layer 4 by 23 degrees', copy).review.doc
+  assert.equal(again.things[0].ribbon.tracks[3].copies[0].turn, 23)
+  const moved = edit('Move the third copy on layer 4 to 52%', again).review.doc
+  assert.equal(moved.things[0].ribbon.tracks[3].copies[0].position, 0.52)
+  assert.equal(edit('Make the third copy purple', brush).review, null)
+  assert.equal(edit('Change copy 9 on layer 4 to orange', brush).review, null)
+  assert.deepEqual(edit('Restore copy 3 on layer 4', moved).review.doc, brush)
+  assert.equal(base.things.length, 0)
+})
+test('assist_figure resolves selected plate and brush IDs without saving, and rejects structural replacements', async () => {
+  const { records, api } = connected()
+  const { id } = await api.execute('edit_figure', {
+    commands: [
+      { op: 'illustration', options: { preset: 'bio_plate96', id: 'plate' } },
+      { op: 'bioBrush', options: { preset: 'synapticContacts', id: 'syn' } },
+    ],
+  })
+  const original = structuredClone(records.get(id))
+  const paint = await api.execute('assist_figure', {
+    id,
+    ids: ['plate'],
+    question: 'Paint wells C1:C5 purple and row H #765432',
+    preview: true,
+  })
+  assert.equal(paint.saved, false)
+  assert.deepEqual(paint.commands[0].ids, ['plate'])
+  assert.equal(paint.commands[0].options.wells.H11, '#765432')
+  assert.ok(paint.preview.startsWith('data:image/png;base64,'))
+  const brush = await api.execute('assist_figure', {
+    id,
+    ids: ['syn'],
+    question: 'Make the third bouton 25% larger',
+  })
+  assert.equal(brush.commands[0].options.values.size, 1.25)
+  assert.equal(brush.commands[0].options.index, 3)
+  assert.equal(brush.commands[0].options.copy, 2)
+  assert.deepEqual(records.get(id), original)
+  assert.equal(records.size, 1)
+  const refs = new Map([['L1', 'plate']])
+  for (const op of ['illustration', 'bioBrush']) {
+    for (const action of ['change', 'reset', 'release', 'remove', 'resetCopies'])
+      assert.throws(() => A.AssistantEdits.validate(A, [{ op, ids: ['L1'], options: { action } }], refs))
+  }
+  assert.throws(() =>
+    A.AssistantEdits.validate(
+      A,
+      [{ op: 'bioBrush', ids: ['L1'], options: { action: 'editCopy', values: { hidden: true } } }],
+      refs,
+    ),
+  )
+})

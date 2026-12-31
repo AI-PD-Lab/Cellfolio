@@ -1,7 +1,19 @@
 // Visible labels and positions cross the chat boundary. The mapping to actual
 // IDs, the saved project, image pixels and worksheet values stay in the editor.
 const AssistantEdits = (() => {
-  const insert = ['add', 'text', 'icon', 'shape', 'path', 'bioBrush', 'dna', 'module', 'connect', 'diagram']
+  const insert = [
+    'add',
+    'text',
+    'icon',
+    'shape',
+    'path',
+    'bioBrush',
+    'illustration',
+    'dna',
+    'module',
+    'connect',
+    'diagram',
+  ]
   const revise = [
     'move',
     'resize',
@@ -31,7 +43,9 @@ const AssistantEdits = (() => {
     icon: 'key x y w h layerName hue',
     connect: 'from to kind color weight tip bend dashed layerName',
     shape: 'type values x y w h rot layerName color stroke noFill width',
-    bioBrush: 'preset palette form smooth follow closed points unit spacing flipY rot x y w h layerName',
+    bioBrush:
+      'action preset palette form smooth follow closed points unit spacing flipY rot x y w h layerName index copy values',
+    illustration: 'action preset x y w h rot layerName look palette colors weight values wells',
     dna: 'x y w h layerName points unit spacing closed smooth follow duplex',
     path: 'd x y w h color stroke weight noFill cap join layerName',
     group: 'name tag',
@@ -176,8 +190,18 @@ const AssistantEdits = (() => {
           objects: [{ kind: 'rect', x: 30, y: 20, w: 120, h: 46, color: '#674CD8', radius: 8 }],
         }
       }
-      if (op === 'bioBrush')
-        item.details = 'Insert a brush. Use find with section brush to choose a preset.'
+      if (op === 'illustration') {
+        item.targets = 'Insert without ids. Use action update with one selected item.'
+        item.details =
+          'Adjust a biological illustration. On plates, wells maps A1 or B2:C4 to a hex color. On a tube, values.level is height in percent and values.opening is the lid angle.'
+        item.example = { preset: 'bio_plate96', wells: { 'A1:B2': '#007778' } }
+      }
+      if (op === 'bioBrush') {
+        item.targets =
+          'Insert without ids. Edit a single repeat using action editCopy or resetCopy and one selected layer.'
+        item.details =
+          'Find brushes by preset. Use zero-based index (track) and copy to override one motif with values such as color, size or turn.'
+      }
       if (op === 'shape')
         item.details = 'Insert a parametric shape. Use find with section shape to choose type.'
       result[op] = item
@@ -264,7 +288,24 @@ const AssistantEdits = (() => {
         if (options.action && options.action !== 'insert')
           check(Array.isArray(ids) && ids.length === 1, 'Select one diagram to edit.')
       }
-      if (!insert.includes(op) || (op === 'diagram' && options.action && options.action !== 'insert')) {
+      const artwork = op === 'illustration' || op === 'bioBrush'
+      if (artwork) {
+        const actions = op === 'illustration' ? ['insert', 'update'] : ['insert', 'editCopy', 'resetCopy']
+        check(actions.includes(options.action ?? 'insert'), 'Use the artwork editor for this change.')
+        if (options.action && options.action !== 'insert') {
+          check(Array.isArray(ids) && ids.length === 1, 'Select one drawing to edit.')
+          if (op === 'illustration') only(options, 'action look palette colors weight values wells')
+          else only(options, 'action index copy values')
+        } else if (op === 'bioBrush')
+          only(
+            options,
+            'action preset palette form smooth follow closed points unit spacing flipY rot x y w h layerName',
+          )
+      }
+      if (
+        !insert.includes(op) ||
+        ((op === 'diagram' || artwork) && options.action && options.action !== 'insert')
+      ) {
         check(
           Array.isArray(ids) && ids.length && ids.length <= 100,
           'The proposal needs explicit layer references.',
