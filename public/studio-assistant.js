@@ -123,14 +123,7 @@ const StudioAssistant = (() => {
     if (!short)
       return reply('Write two to eight steps separated by arrows. Use at most 48 characters per step.')
     const layout = AssistantSkills.appearance(q).layout
-    const title =
-      layout === 'comparison'
-        ? stages.join(' vs. ')
-        : layout === 'grid'
-          ? stages.join(' · ')
-          : stages.length > 2
-            ? stages[0] + ' to ' + stages.at(-1)
-            : stages.join(' → ')
+    const title = AssistantSkills.titleFor(stages, layout)
     if (mode === 'edit')
       return proposal('Preview a connected diagram. The labels and routes stay editable.', [
         {
@@ -990,6 +983,9 @@ const StudioAssistant = (() => {
     const c = typeof request.context === 'string' ? JSON.parse(request.context) : request.context
     if (!q || q.length > 1600 || !c || !Array.isArray(c.layers))
       throw Error('Provide a short figure request.')
+    if (request.previousFigure) return AssistantSkills.revisionRequest(request.previousFigure, task.raw)
+    if (mode === 'draft' && AssistantSkills.selectionRequest(task.raw))
+      return AssistantSkills.fromSelection(task.raw, c)
     if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && guideWords.test(q.replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, ' ')))
       return (
@@ -1110,6 +1106,8 @@ const StudioAssistant = (() => {
   }
   function draftIcon(E, step, stages) {
     const term = clean(step.icon || step.label).slice(0, 90)
+    if (step.key) return E.search(step.key, 6).find((o) => o.id === step.key)
+    if (step.artwork) return E.search(term, 1)[0]
     const topic = stages.map((s) => s.label).join(' ')
     const ml =
       /\b(?:neural|classifier|encoder|decoder|classification|dataset|model|embedding|transformer|attention|cnn|convolution|ml|mlp|machine learning|training|inference)\b/i.test(

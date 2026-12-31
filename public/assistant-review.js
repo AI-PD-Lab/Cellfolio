@@ -10,8 +10,9 @@ const AssistantReview = (() => {
       sel,
       LayerPanel.contents(doc.things).map((o) => o.id),
     ])
+  const lookup = (k) => (byId[k] ? { ...byId[k], name: nameOf(byId[k]) } : undefined)
   const capture = () => ({
-    ...AssistantEdits.context(doc, sel, LayerPanel.contents(doc.things), (k) => byId[k]),
+    ...AssistantEdits.context(doc, sel, LayerPanel.contents(doc.things), lookup),
     scope: scope(),
   })
   const verify = (state) => {
@@ -20,7 +21,7 @@ const AssistantReview = (() => {
   }
   function inspect(state, commands) {
     verify(state)
-    return AssistantEdits.plan(engine, doc, commands, state.refs, (k) => byId[k])
+    return AssistantEdits.plan(engine, doc, commands, state.refs, lookup)
   }
   function receive(data, state) {
     if (data.used !== true || !Array.isArray(data.commands))

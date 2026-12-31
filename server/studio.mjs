@@ -119,7 +119,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, guide, editable draft or change proposal. Optional ids limit context to visible layers. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, guide, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
@@ -127,6 +127,28 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         skill: {
           ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
           description: 'Optional shortcut for one question. Omit for automatic routing.',
+        },
+        previousFigure: {
+          ...record(
+            {
+              name: text('Previous title, 1–80 characters.'),
+              layout: oneOf('pathway', 'cycle', 'comparison', 'grid'),
+              palette: oneOf('violet', 'teal', 'berry', 'ocean'),
+              steps: {
+                ...array(
+                  record({ label: text('Stage label, 1–48 characters.'), icon: text('Icon ID.') }, [
+                    'label',
+                    'icon',
+                  ]),
+                  8,
+                ),
+                minItems: 2,
+              },
+            },
+            ['name', 'layout', 'palette', 'steps'],
+          ),
+          description:
+            'Revise the figure object from an earlier assist_figure response. Example request “Swap steps 1 and 2”. The original figure and project remain unchanged.',
         },
         mode: oneOf('chat', 'edit', 'draft'),
         preview: simple('boolean', 'Include the proposed page as a PNG when changes are available.'),
@@ -2643,6 +2665,26 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const findIcon = (key) => engine.search(key, 6).find((o) => o.id === key)
     const { context, refs } = editor.AssistantEdits.context(doc, ids, doc.things, findIcon)
     const request = { question: a.question, skill: a.skill, mode: a.mode || 'chat', context }
+    if (a.previousFigure) {
+      check(
+        (!a.skill || a.skill === 'build') && a.mode !== 'edit',
+        'Use the build skill to revise a previous draft.',
+      )
+      const f = a.previousFigure
+      const valid = (s, n) => typeof s === 'string' && s.trim().length && s.length <= n
+      check(
+        valid(f.name, 80) &&
+          ['pathway', 'cycle', 'comparison', 'grid'].includes(f.layout) &&
+          ['violet', 'teal', 'berry', 'ocean'].includes(f.palette) &&
+          Array.isArray(f.steps) &&
+          f.steps.length >= 2 &&
+          f.steps.length <= 8 &&
+          f.steps.every((s) => valid(s?.label, 48) && valid(s?.icon, 100) && findIcon(s.icon)),
+        'Pass the complete figure returned by assist_figure with valid labels and built-in icon IDs.',
+      )
+      request.skill = 'build'
+      request.previousFigure = f
+    }
     const task = editor.StudioAssistant.route(request)
     const env = { refs, doc }
     const modelAvailable = !!engine.localAI?.available()
@@ -2701,8 +2743,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         const icon = editor.StudioAssistant.draftIcon(engine, s, r.stages)?.id
         return { title, ...(icon ? { icon } : {}) }
       })
-      const title = label(r.title, 76) || 'New diagram'
-      const options = editor.StudioAssistant.appearance(task.raw)
+      const title = label(r.title, 80) || 'New diagram'
+      const options = r.layout && r.palette
+        ? { layout: r.layout, palette: r.palette }
+        : editor.StudioAssistant.appearance(task.raw)
       result.draft = { title, stages, ...options }
       if (stages.every((s) => s.icon)) {
         result.figure = {

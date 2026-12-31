@@ -351,3 +351,31 @@
   width: auto;
   padding-inline: 16px;
 }
+#chatPane #chatTag .selectedSkill {
+  min-width: 0;
+  max-width: 100%;
+}
+#chatPane #chatTag .selectedSkill span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chatPane #chatTag .selectedSkill svg {
+  flex-shrink: 0;
+}
+#chatPane #chatTag {
+  gap: 5px;
+}
+#chatPane #chatTag .selectionPlan {
+  width: 100%;
+  justify-content: center;
+}
+#chatPane .bubble .reviseDraft {
+  color: #5942bd;
+  border-color: transparent;
+  background: none;
+  padding: 3px 1px;
+  min-height: 23px;
+  margin-top: 6px;
+  font-size: 12px;
+}

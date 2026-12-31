@@ -1,6 +1,7 @@
 let messages = [],
   chatBusy = false,
   chatSkill = '',
+  chatRevision = -1,
   modelId = '',
   chatInput = '',
   providers,
@@ -46,11 +47,13 @@ function makePlan(result, prompt) {
       .trim()
     const pick = StudioAssistant.draftIcon(engine, { ...s, label }, result.stages)
     if (!pick) unmatched.push(label)
-    return { label, icon: pick?.id || null }
+    return { label, icon: pick?.id || null, ...(!pick && s.artwork ? { missing: true } : {}) }
   })
   return {
     name: String(result.title || 'Figure draft').slice(0, 80),
-    ...AssistantSkills.appearance(prompt),
+    ...(result.palette && result.layout
+      ? { palette: result.palette, layout: result.layout }
+      : AssistantSkills.appearance(prompt)),
     steps,
     fromChat: true,
     unmatched,
@@ -70,6 +73,7 @@ async function chatResult(provider, intent, state, previous, signal) {
   const local = provider.id === 'built-in'
   const nativeTools =
     local ||
+    (intent.skill === 'build' && AssistantSkills.selectionRequest(intent.raw)) ||
     (intent.skill === 'edit' && !provider.connected) ||
     (intent.forced && ['find', 'check'].includes(intent.skill))
   const prompt = intent.question
@@ -134,7 +138,12 @@ async function chatResult(provider, intent, state, previous, signal) {
 function draftMessage(plan, source) {
   plan.steps = plan.steps.map((s) => {
     if (s.icon) return { label: s.label, icon: s.icon }
-    const match = StudioAssistant.draftIcon(engine, { label: s.label, icon: s.label }, plan.steps)
+    if (s.missing) return { label: s.label, icon: null, missing: true }
+    const match = StudioAssistant.draftIcon(
+      engine,
+      { label: s.label, icon: s.term || s.label, artwork: !!s.term },
+      plan.steps,
+    )
     return { label: s.label, icon: match?.id || null }
   })
   plan.unmatched = plan.steps.filter((s) => !s.icon).map((s) => s.label)
@@ -152,8 +161,9 @@ function draftMessage(plan, source) {
         : ''),
   }
 }
-function selectChatSkill(id = '', preset) {
+function selectChatSkill(id = '', preset, message) {
   if (chatBusy) return
+  chatRevision = message ? messages.indexOf(message) : -1
   chatSkill = id
   if (preset != null) chatInput = preset
   if (panel !== 'assistant') openPanel('assistant')
@@ -171,6 +181,8 @@ async function sendChat(prompt, skill = '') {
   }
   prompt = shortcut.text || 'Check the layout'
   const last = messages.at(-1)
+  const chosen = messages[chatRevision]
+  const recent = chosen || AssistantSkills.latest(messages)
   const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
   const state = AssistantReview.capture()
   const previous = messages
@@ -182,25 +194,31 @@ async function sendChat(prompt, skill = '') {
   const task = (chatTask = new AbortController())
   chatInput = ''
   chatSkill = ''
+  chatRevision = -1
   chatBusy = true
   messages.push({ me: true, text: prompt, shortcut: requested })
   refreshChat()
   try {
-    // Only the most recent, unplaced draft can receive an implicit follow-up.
-    // If the canvas has changed since, ordinary editing takes precedence.
+    // A guide answer can sit between a draft and a follow-up. A placed draft
+    // or an edit proposal ends that implicit context. Explicit revisions make
+    // new previews, even when the source version has already been inserted.
     if (
       !requested &&
-      last?.plan &&
-      !last.placed &&
-      (last.revision === saveIteration || /\bdraft\b/i.test(prompt))
+      recent?.plan &&
+      (chosen || recent.revision === saveIteration || /\bdraft\b/i.test(prompt))
     ) {
-      const revision = AssistantSkills.refine(prompt, last.plan)
+      const revision = chosen
+        ? AssistantSkills.revisionRequest(recent.plan, prompt)
+        : AssistantSkills.refine(prompt, recent.plan)
       if (revision) {
-        messages.push(
-          revision.error
-            ? { text: revision.error }
-            : draftMessage(revision.plan, 'Revised draft · On this device'),
-        )
+        const warning = revision.text || revision.error
+        if (warning) {
+          messages.push({ text: warning })
+          if (chosen) chatRevision = messages.indexOf(chosen)
+        } else {
+          const plan = revision.plan || makePlan(revision, prompt)
+          messages.push(draftMessage(plan, 'Revised draft · On this device'))
+        }
         return
       }
     }
@@ -246,6 +264,7 @@ function resetChat(state) {
   messages = keep ? state.messages : []
   chatInput = keep ? state.chatInput : ''
   chatSkill = keep ? state.chatSkill || '' : ''
+  chatRevision = keep ? (state.chatRevision ?? -1) : -1
   refreshChat()
 }
 async function discoverModels(connections = false) {
@@ -292,9 +311,17 @@ async function renderChatDraft(el, plan) {
 }
 function updateChatScope() {
   const scope = $('#chatScope')
+  const from = $('#chatTag .selectionPlan')
+  if (from) from.hidden = sel.length < 2
   if (scope)
     scope.textContent =
-      chatSkill === 'build' ? 'New draft' : sel.length ? sel.length + ' selected' : 'Current figure'
+      chatRevision >= 0
+        ? 'Draft only'
+        : chatSkill === 'build'
+          ? 'New draft'
+          : sel.length
+            ? sel.length + ' selected'
+            : 'Current figure'
 }
 function chatPanel(p) {
   const desktop = location.protocol === 'cellfolio:'
@@ -412,7 +439,8 @@ function chatPanel(p) {
         renderChatDraft(preview, m.plan)
       }
       button(m.placed ? 'Review a copy' : 'Review draft', () => builder(m.plan, m), 'chatTool reviewDraft')
-      if (m === messages.at(-1) && !m.placed) line('You can ask for a different layout, palette or step.')
+      button('Revise in chat', () => selectChatSkill('', undefined, m), 'chatTool reviseDraft')
+      if (m === messages.at(-1) && !m.placed) line('Ask for a different layout, palette, step or icon.')
     }
     if (local || m.actions?.length || m.topic) {
       for (const id of m.actions || []) {
@@ -439,7 +467,21 @@ function chatPanel(p) {
     toggle = $('#chatSkills'),
     menu = $('#chatChoices')
   const skill = AssistantSkills.skills.find((s) => s.id === chatSkill)
-  if (skill) {
+  const revision = messages[chatRevision]?.plan
+  if (revision) {
+    tag.hidden = false
+    tag.innerHTML =
+      '<button type="button" class="selectedSkill" aria-label="Stop revising draft">' +
+      ico('workflow') +
+      '<span>' +
+      esc(revision.name) +
+      '</span>' +
+      ico('x') +
+      '</button>'
+    tag.querySelector('.selectedSkill').title = 'Stop revising ' + revision.name
+    tag.querySelector('.selectedSkill').onclick = () => selectChatSkill('')
+    input.placeholder = 'Swap steps 1 and 2, change the palette…'
+  } else if (skill) {
     tag.hidden = false
     tag.innerHTML =
       `<button type="button" class="selectedSkill" title="Remove skill" aria-label="Remove ${skill.name}">${ico(skill.icon)}${esc(skill.name)}${ico('x')}</button>` +
@@ -447,6 +489,15 @@ function chatPanel(p) {
     tag.querySelector('.selectedSkill').onclick = () => selectChatSkill('')
     const manual = tag.querySelector('.manualPlan')
     if (manual) manual.onclick = () => builder()
+    if (chatSkill === 'build') {
+      const from = document.createElement('button')
+      from.type = 'button'
+      from.className = 'manualPlan selectionPlan'
+      from.textContent = 'Use selection'
+      from.onclick = () =>
+        sendChat(('Build a figure from my selection. ' + input.value.trim()).trim(), 'build')
+      tag.append(from)
+    }
     input.placeholder = skill.example
   }
   updateChatScope()
@@ -510,7 +561,10 @@ function chatPanel(p) {
       else mark(selected + (e.key === 'ArrowDown' ? 1 : -1))
       return
     }
-    if (((e.key === 'Backspace' && !input.value) || e.key === 'Escape') && chatSkill) {
+    if (
+      ((e.key === 'Backspace' && !input.value) || e.key === 'Escape') &&
+      (chatSkill || chatRevision >= 0)
+    ) {
       e.preventDefault()
       e.stopPropagation()
       return selectChatSkill('')

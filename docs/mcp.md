@@ -37,6 +37,10 @@ Use the same conversation for questions, drawings and edits. The **Skills** butt
 3. Choose **Review draft** to change artwork, text and order. **Insert in this figure** places the drawing as a group. **Open in new tab** creates a separate page in a new project.
 4. Ask a question or describe a change. For edits to existing layers compare the preview, then discard or apply. Applying creates one undo step. If the page or selection changes, request an updated proposal.
 
+To start with artwork you already placed, select two to eight icons or text labels. Choose **Skills → Build a figure → Use selection**, or ask “Turn my selected icons into a workflow”. Cellfolio reads rows from left to right and keeps the original icon IDs. Ask for “top to bottom” to use vertical order. You can ask a guide question between revisions.
+
+Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
+
 The built-in model can make mistakes. Check generated text, stage names, comparisons and figures before using them. Layout checks use bounded layer metadata. The model cannot see the contents of an image. The browser and lighter builds keep layout, editing, exact drafts and guide lookup without generative writing.
 
 ### Optional connections
@@ -101,6 +105,7 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 - Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
 - For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. The diagram command places a compact alternative on an existing page.
+- To build from a selection, include `id` and the selected `ids` and ask for a diagram from the selected icons or labels. To revise one version, pass its `figure` as `previousFigure` with a question such as “Make it a cycle”. This produces a fresh preview when `preview` is true. It does not update a saved project.
 - Pass approved commands to `edit_figure` with the same project and board IDs. Set `dryRun` to true to check the edit before making a revision.
 
 ## Use an included protein

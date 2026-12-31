@@ -82,6 +82,7 @@ function builder(plan, message) {
       dialog.close()
       rememberDraft()
       chatSkill = ''
+      chatRevision = -1
       openPanel('assistant')
       messages.push({
         text: 'Inserted as an editable group. Ungroup it to change individual layers, or undo to remove it.',

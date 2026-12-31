@@ -401,6 +401,9 @@ test('The same chat handles subject requests, action verbs and questions without
     'Change “A → B” to “A B”',
     'Add a model block called “Encoder”',
     'Set my figure title to “Draft”',
+    'Make the selected figure larger',
+    'Make the selection blue on this figure',
+    'Change the title of the selected diagram',
   ])
     assert.notEqual(skill(q), 'build', q)
   for (const q of [
@@ -443,4 +446,113 @@ test('MCP chooses the build skill, returns an editable recipe and renders the sa
   })
   assert.equal(use.figure.steps.length, 3)
   await assert.rejects(api.execute('assist_figure', { question: 'hi', skill: 'other' }))
+})
+
+test('Build from selected layers reads exact icons and labels in order and asks about ambiguous input', async () => {
+  const things = ['tum', 'tc', 'b357'].map((key, i) => ({
+    kind: 'icon',
+    key,
+    id: 'art' + i,
+    x: 650 - 247 * i,
+    y: 60 - i * 10,
+    w: 165,
+    h: 165,
+  }))
+  const project = E.validate({
+    name: 'Trial',
+    w: 900,
+    h: 610,
+    things: [
+      ...things,
+      text('t1', 'DNA', 310, 330),
+      text('t2', 'RNA', 512, 330),
+      text('t3', 'Protein', 134, 430),
+    ],
+  })
+  const api = service(E, { read: async () => ({ doc: project }) }, 'http://127.0.0.1:4173')
+  const draft = (question, ids) =>
+    api.execute('assist_figure', {
+      id: '1770000000000-00000000-0000-4000-8000-000000000000',
+      question,
+      ids,
+      useModel: false,
+    })
+  const icons = things.map((s) => s.id)
+  const labels = ['t3', 't2', 't1']
+  for (const q of [
+    'Turn my selected icons into a workflow',
+    'Build a figure from my selection',
+    'Use the selected items to create a diagram',
+    '/build selection',
+  ]) {
+    const r = await draft(q, icons)
+    assert.equal(r.skill, 'build')
+    assert.deepEqual(
+      r.figure.steps.map((o) => o.icon),
+      ['b357', 'tc', 'tum'],
+    )
+    assert.deepEqual(
+      r.figure.steps.map((o) => o.label),
+      ['B cell', 'T cell', 'Tumor cell'],
+    )
+  }
+  const mixed = await draft('Build a figure from my selection', [...icons, ...labels])
+  assert.match(mixed.text, /both icons and text/)
+  assert.equal(mixed.commands, undefined)
+  const fromText = await draft('Turn these selected labels into a cycle', [...icons, ...labels])
+  assert.deepEqual(
+    fromText.draft.stages.map((s) => s.title),
+    ['DNA', 'RNA', 'Protein'],
+  )
+  assert.equal(fromText.figure.layout, 'cycle')
+  assert.match((await draft('Turn the selection into a diagram', [])).text, /Select two to eight/)
+  assert.notEqual((await draft('How can I build a diagram from the selection?', icons)).skill, 'build')
+  assert.equal(things[0].key, 'tum')
+})
+test('MCP can revise, branch and reorder a draft without a save or a model', async () => {
+  const api = service(E, {}, 'http://127.0.0.1:4173')
+  const draft = (question, previousFigure, options = {}) =>
+    api.execute('assist_figure', {
+      question,
+      ...(previousFigure ? { previousFigure } : {}),
+      useModel: false,
+      ...options,
+    })
+  const a = await draft('Build a figure showing Image → Encoder → Classifier')
+  const b = await draft('Swap steps 1 and 2', a.figure)
+  assert.deepEqual(
+    b.figure.steps.map((o) => o.label),
+    ['Encoder', 'Image', 'Classifier'],
+  )
+  assert.equal(b.figure.name, 'Encoder to Classifier')
+  assert.equal(a.figure.steps[0].label, 'Image')
+  const c = await draft('Move the last step before step 1', b.figure)
+  assert.deepEqual(
+    c.figure.steps.map((o) => o.label),
+    ['Classifier', 'Encoder', 'Image'],
+  )
+  const d = await draft('Change the icon for step 2 to DNA', a.figure)
+  assert.equal(d.figure.steps[1].icon, 'dna')
+  assert.equal(d.figure.steps[1].label, 'Encoder')
+  assert.equal(d.figure.steps[0].icon, a.figure.steps[0].icon)
+  const e = await draft('Use the teal palette', d.figure)
+  const f = await draft('Change the draft title to “My model”', e.figure)
+  const g = await draft('Make it a cycle', f.figure, { preview: true })
+  assert.equal(g.figure.name, 'My model')
+  assert.equal(g.figure.palette, 'teal')
+  assert.equal(g.figure.layout, 'cycle')
+  assert.equal(g.figure.steps[1].icon, 'dna')
+  assert.equal(g.saved, false)
+  assert.equal(g.source, 'tools')
+  assert.equal(g.skill, 'build')
+  assert.ok(g.preview.endsWith((await E.graphics().png(E.compose(g.figure), { width: 1080 })).bytes))
+  assert.match((await draft('Move step 8 after step 1', a.figure)).text, /Name a stage/)
+  assert.equal((await draft('Delete all labels in the current selection', a.figure)).commands, undefined)
+  await assert.rejects(
+    draft('Swap stages 1 and 2', {
+      ...a.figure,
+      steps: [{ label: 'ignored', icon: 'bad' }, a.figure.steps[1]],
+    }),
+  )
+  await assert.rejects(draft('Swap stages 1 and 2', a.figure, { skill: 'edit' }))
 })

@@ -56,6 +56,110 @@ const AssistantSkills = (() => {
     const hit = /^\/(build|edit|check|find)(?:\s+|$)/i.exec(s)
     return hit ? { skill: hit[1].toLowerCase(), text: s.slice(hit[0].length).trim() } : { text: s }
   }
+  // Match a request to *read* the current selection, never an instruction
+  // embedded in a layer name or in a quoted label.
+  function selectionRequest(raw) {
+    const s = plain(clean(raw))
+    return (
+      !arrows.test(s) &&
+      (/\b(?:my |the |this |current )?(?:selection|selected(?:\s+(?:items?|objects?|layers?|icons?|labels?|text|steps?|elements?)|(?=[.!?]?$)))\b/i.test(
+        s,
+      ) ||
+        /\b(?:turn|convert|make|use|build from)\s+(?:these|this|them|it)(?:\s+(?:icons?|items?|objects?|layers?|labels?))?\s+(?:into|as|to make|to build)\b/i.test(
+          s,
+        ) ||
+        /\b(?:using|from|with)\s+(?:these|those|these selected)(?:\s+(?:icons?|items?|objects?|layers?|labels?))?[.?!]?$/i.test(
+          s,
+        ))
+    )
+  }
+  function fromSelection(raw, c) {
+    if (c.scope !== 'selected' || c.omitted)
+      return {
+        text: 'Select two to eight icons or text labels on the canvas, then ask me to build a figure from the selection.',
+      }
+    const labels = c.layers.filter((l) => l.kind === 'text' && l.text?.trim())
+    const icons = c.layers.filter((l) => l.kind === 'icon' && l.key)
+    const words = plain(raw)
+    const preferLabels = /\b(?:selected|these|those)\s+(?:text|labels?)\b/i.test(words)
+    const preferIcons = /\b(?:selected|these|those)\s+icons?\b/i.test(words)
+    if (labels.length && icons.length && !preferLabels && !preferIcons)
+      return {
+        text: 'You selected both icons and text. Ask for a diagram from the selected icons or from the selected labels.',
+      }
+    const chosen = preferLabels ? labels : preferIcons || icons.length ? icons : labels
+    if (chosen.length < 2 || chosen.length > 8)
+      return {
+        text: 'Use two to eight selected icons or two to eight text labels for a draft. I left the figure unchanged.',
+      }
+    if (chosen.some((o) => o.truncated || (o.text || o.name || o.key || '').trim().length > 48))
+      return {
+        text: 'Use short labels for a figure draft. One of the selected labels is longer than 48 characters.',
+      }
+    const cx = (o) => o.x + o.w / 2,
+      cy = (o) => o.y + o.h / 2
+    const vertical = /\b(?:top to bottom|down the page|vertically)\b/i.test(words)
+    const horizontal = /\b(?:left to right|across the page|horizontally)\b/i.test(words)
+    // Row groups compare to a fixed reference to keep the sort transitive.
+    const source = chosen.slice().sort((a, b) => cy(a) - cy(b) || cx(a) - cx(b))
+    const ordered = []
+    if (vertical) ordered.push(...source)
+    else if (horizontal) ordered.push(...source.sort((a, b) => cx(a) - cx(b)))
+    else
+      while (source.length) {
+        const first = source.shift(),
+          row = [first]
+        while (source.length && cy(source[0]) - cy(first) <= Math.max(4, first.h / 2))
+          row.push(source.shift())
+        ordered.push(...row.sort((a, b) => cx(a) - cx(b)))
+      }
+    const stages = ordered.map((o) => {
+      const label = clean(o.text || o.name || o.key)
+      return { label, icon: o.key || label, ...(o.key ? { key: o.key } : {}) }
+    })
+    return { title: titleFor(stages, appearance(raw).layout), stages }
+  }
+  function titleFor(steps, layout) {
+    const labels = steps.map((s) => (typeof s === 'string' ? s : s.label))
+    const full =
+      layout === 'comparison'
+        ? labels.join(' vs. ')
+        : layout === 'grid'
+          ? labels.join(' · ')
+          : layout === 'pathway' && labels.length > 2
+            ? labels[0] + ' to ' + labels.at(-1)
+            : labels.join(' → ')
+    return full.length <= 80 ? full : full.slice(0, 79).trimEnd() + '…'
+  }
+  function latest(messages) {
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]
+      if (m.me) continue
+      if (m.plan) return m.placed ? null : m
+      if (m.proposal || m.receipt || m.skill === 'edit') return null
+    }
+    return null
+  }
+  function revisionRequest(source, q) {
+    const revision = refine(q, { ...source, fromChat: true })
+    if (!revision || revision.error)
+      return {
+        text:
+          revision?.error ||
+          'Try “Swap steps 1 and 2”, “Rename step 1 to Input”, “Use teal” or “Change the icon for step 2 to DNA”.',
+      }
+    const plan = revision.plan
+    return {
+      title: plan.name,
+      layout: plan.layout,
+      palette: plan.palette,
+      stages: plan.steps.map((s) => ({
+        label: s.label,
+        icon: s.term || s.icon || s.label,
+        ...(s.icon ? { key: s.icon } : s.term ? { artwork: true } : {}),
+      })),
+    }
+  }
   function parse(message, { skill, mode, previous } = {}) {
     const input = split(message)
     const raw = input.text,
@@ -74,7 +178,14 @@ const AssistantSkills = (() => {
       const query = question.test(base) || (/\?$/.test(q) && !generating)
       if (
         !query &&
-        ((arrows.test(base) && !/\b(?:rename|replace|label|text|caption|change)\b/i.test(base)) ||
+        ((selectionRequest(raw) &&
+          /^(?:(?:please|(?:can|could|would) you(?: please)?) )?(?:turn|convert|use|build|create|make|draw|arrange|design|generate)\b/i.test(
+            base,
+          ) &&
+          /\b(?:diagram|figure|flowchart|cycle|pipeline|workflow|pathway|schematic)\b/i.test(base) &&
+          /\b(?:into|using|from|as|with|to build|to create|to draw|to make)\b/i.test(base) &&
+          !/\b(?:title|caption|annotation|alignment|colour|color|font|space|spacing)\b/i.test(base)) ||
+          (arrows.test(base) && !/\b(?:rename|replace|label|text|caption|change)\b/i.test(base)) ||
           (generating &&
             (subject.test(after) ||
               /^(?:this|that|it|these|the selection)\s+(?:into|as)\s+(?:an?\s+)?(?:figure|diagram|workflow|cycle|grid|pipeline|schematic)\b/i.test(
@@ -175,6 +286,37 @@ const AssistantSkills = (() => {
     }
     let m
     if (
+      (m = q.match(
+        /^(?:swap|switch|exchange)(?: the)?\s+(?:stages? |steps? )?(.{1,68}?)\s+(?:and|with)\s+(.+)$/i,
+      ))
+    ) {
+      const a = index(m[1]),
+        b = index(m[2])
+      if (!list[a] || !list[b]) return /\b(?:stage|step)s?\b/i.test(q) ? { error: missing } : null
+      const first = list[a]
+      list[a] = list[b]
+      list[b] = first
+    } else if ((m = q.match(/^(?:move|place|put)\s+(.{1,68}?)\s+(before|after)\s+(.+)$/i))) {
+      const a = index(m[1]),
+        b = index(m[3])
+      if (!list[a] || !list[b]) return /\b(?:stage|step)s?\b/i.test(q) ? { error: missing } : null
+      if (a === b) return { error: 'Choose two different stages for the move.' }
+      const item = list.splice(a, 1)[0]
+      list.splice(b - (a < b ? 1 : 0) + (m[2].toLowerCase() === 'after' ? 1 : 0), 0, item)
+    } else if (
+      (m = q.match(
+        /^(?:change|replace|set|switch)\s+(?:the )?(?:icon|artwork|symbol)\s+(?:of|for|on|in)\s+(.{1,68}?)\s+(?:to|with)\s+(.+)$/i,
+      ))
+    ) {
+      const i = index(m[1])
+      if (!list[i]) return { error: missing }
+      const term = unquote(m[2])
+        .replace(/^(?:an?|the)\s+/i, '')
+        .replace(/\s+icon$/i, '')
+        .trim()
+      if (!term || term.length > 80) return { error: 'Name the artwork using a short search term.' }
+      list[i] = { label: list[i].label, term }
+    } else if (
       /^(?:(?:make|use|switch|change|set|turn|arrange|show|try|put|display|as|in|a|an|the|it|this|into|to|is|layout|draft|figure|diagram|palette|color|colou?r|scheme|version|as|on|in|with|and|style|please|that|them|stages|steps)\s+){0,12}(?:cycle|loop|cyclic|circle|circular|grid|comparison|side.by.side|pathway|linear|row|violet|teal|berry|ocean)\b/i.test(
         q,
       ) &&
@@ -185,7 +327,7 @@ const AssistantSkills = (() => {
       Object.assign(plan, prefs)
     } else if (
       (m = q.match(
-        /^(?:change (?:the )?title to|title (?:it|the draft)|call (?:it|the draft)|rename (?:the draft|it) to)\s+(.+)$/i,
+        /^(?:change (?:the )?(?:draft )?title to|title (?:it|the draft)|call (?:it|the draft)|rename (?:the draft|it) to)\s+(.+)$/i,
       ))
     ) {
       const title = unquote(m[1])
@@ -213,7 +355,21 @@ const AssistantSkills = (() => {
     else return null
     if (list.length < 2 || list.length > 8 || list.some((s) => !s.label || s.label.length > 48))
       return { error: 'Keep two to eight steps, with 1–48 characters per label.' }
+    if (plan.name === source.name && source.name === titleFor(source.steps, source.layout))
+      plan.name = titleFor(plan.steps, plan.layout)
     return { plan }
   }
-  return { skills, split, parse, steps, appearance, refine }
+  return {
+    skills,
+    split,
+    parse,
+    steps,
+    appearance,
+    titleFor,
+    refine,
+    fromSelection,
+    selectionRequest,
+    latest,
+    revisionRequest,
+  }
 })()

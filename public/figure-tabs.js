@@ -92,7 +92,7 @@ const FigureTabs = (() => {
       panel,
       branches: HistoryUI.branches(),
       layers: LayerPanel.view(),
-      chat: { messages, chatSkill, chatInput, modelId },
+      chat: { messages, chatSkill, chatInput, chatRevision, modelId },
     })
   }
   async function open(incoming, draftId, previous) {
