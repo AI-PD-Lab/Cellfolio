@@ -31,6 +31,7 @@ const AssistantEdits = (() => {
     'blockStyle',
     'chartStyle',
     'matchGraphs',
+    'appearance',
   ]
   const available = [...insert, ...revise]
   const sketch = 'x y w h rot layerName color stroke weight radius noFill dashed tip'
@@ -51,6 +52,7 @@ const AssistantEdits = (() => {
     group: 'name tag',
     set: 'values',
     style: 'values',
+    appearance: 'action section index values',
     chartStyle: 'values preset keepBox',
     matchGraphs: 'action x y align layout area columns gap margin',
   }
@@ -129,6 +131,10 @@ const AssistantEdits = (() => {
           steps: d.steps.slice(0, 20).map((u) => ({ step: u.id, title: take(u.title, 80) })),
         }
       }
+      if (o.appearance?.effects?.length)
+        layer.effects = o.appearance.effects.flatMap((e, index) =>
+          e.hidden ? [] : [{ index, kind: e.kind, opacity: e.opacity }],
+        )
       if (o.kind === 'icon') layer.key = take(o.key, 100)
       if (o.kind === 'chart' && o.chart?.method) layer.method = take(o.chart.method, 90)
       for (const k of ['color', 'stroke', 'fs', 'bold', 'align', 'rot', 'weight']) {
@@ -201,6 +207,16 @@ const AssistantEdits = (() => {
           'Insert without ids. Edit a single repeat using action editCopy or resetCopy and one selected layer.'
         item.details =
           'Find brushes by preset. Use zero-based index (track) and copy to override one motif with values such as color, size or turn.'
+      }
+      if (op === 'appearance') {
+        item.details =
+          'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display.'
+        item.kinds = Object.keys(Appearance.effects)
+        item.example = {
+          action: 'add',
+          section: 'effects',
+          values: { kind: 'levels', channels: { rgb: [0.02, 0.96, 1.1, 0, 1] } },
+        }
       }
       if (op === 'shape')
         item.details = 'Insert a parametric shape. Use find with section shape to choose type.'
@@ -287,6 +303,26 @@ const AssistantEdits = (() => {
         )
         if (options.action && options.action !== 'insert')
           check(Array.isArray(ids) && ids.length === 1, 'Select one diagram to edit.')
+      }
+      if (op === 'appearance') {
+        check(
+          options.section === 'effects' &&
+            ['add', 'update'].includes(options.action) &&
+            isObject(options.values),
+          'Only add or revise a display effect through review.',
+        )
+        if (options.action === 'update')
+          check(
+            Number.isInteger(options.index) && options.index >= 0 && options.index < 16,
+            'Choose an effect to revise.',
+          )
+        if (options.action === 'add')
+          check(options.index == null, 'New effects are placed at the top of the stack.')
+        check(
+          typeof options.values.kind === 'string' && Object.hasOwn(Appearance.effects, options.values.kind),
+          'Choose an effect kind.',
+        )
+        Appearance.effect(options.values)
       }
       const artwork = op === 'illustration' || op === 'bioBrush'
       if (artwork) {
@@ -398,6 +434,16 @@ const AssistantEdits = (() => {
     const editor = engine.author
     const steps = validate(editor, commands, refs)
     const source = engine.validate(doc)
+    for (const step of steps)
+      if (step.op === 'appearance' && step.options.action === 'update') {
+        for (const id of step.ids) {
+          const e = source.things.find((o) => o.id === id)?.appearance?.effects?.[step.options.index]
+          check(
+            e && !e.hidden && e.kind === step.options.values.kind,
+            'Choose a visible effect of the same kind to revise.',
+          )
+        }
+      }
     const result = editor.edit(source, steps)
     const before = engine.validate(source)
     return { ...result, changes: changes(before, result.doc, refs, lookup) }

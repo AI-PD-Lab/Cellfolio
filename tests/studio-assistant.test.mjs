@@ -657,3 +657,75 @@ test('assist_figure resolves selected plate and brush IDs without saving, and re
     ),
   )
 })
+
+test('Display edits keep distinct per-layer channels and preserve earlier appearance controls', () => {
+  const base = ask('Set red levels from 12 to 220', 'chat', ['second'])
+  const next = ask('Set blue channel gamma to 1.4', 'chat', three, base.review.doc)
+  assert.equal(next.commands.length, 2)
+  assert.ok(next.commands.every((c) => c.op === 'appearance'))
+  assert.equal(next.after[1].appearance.effects.length, 1)
+  assert.equal(next.after[1].appearance.effects[0].channels.red[1], 220 / 255)
+  assert.equal(next.after[0].appearance.effects[0].channels.red, undefined)
+  assert.equal(next.after[1].appearance.effects[0].channels.blue[2], 1.4)
+  assert.ok(!next.after[3].appearance && !next.after[4].appearance)
+  const revised = ask('Set adjustment 1 opacity to 40%', 'chat', ['second'], next.review.doc)
+  assert.equal(revised.after[1].appearance.effects[0].opacity, 0.4)
+  const applied = (q) => ask(q, 'chat', ['second']).after[1].appearance.effects[0]
+  assert.equal(applied('Set the red curve to map 110 to 150').channels.red[1][1], 150 / 255)
+  assert.equal(applied('Increase contrast by 15%').contrast, 1.15)
+  assert.equal(applied('Add a blue outer glow with 35% opacity').opacity, 0.35)
+  assert.equal(applied('Add a teal color overlay with 20% opacity').blend, undefined)
+  assert.equal(applied('Set exposure to −0.5 EV').stopsEV, -0.5)
+  assert.equal(applied('Add an S-curve').channels.rgb.length, 4)
+  assert.equal(applied('Posterize with 6 levels').steps, 6)
+  assert.equal(applied('Add a gradient map from #16163b to #ffd95c').map[1][1], '#ffd95c')
+  for (const s of [
+    'Set red levels from 230 to 20',
+    'Set green gamma to 100',
+    'How do I edit levels?',
+    'Never add an S-curve',
+    'Set adjustment 7 opacity to 30%',
+  ])
+    assert.ok(!ask(s).commands?.length, s)
+})
+test('assist_figure shares the same correction controls and cannot replace masks or pass hidden values', async () => {
+  const { records, api } = connected()
+  const { id } = await api.execute('import_figure', { project: page })
+  const original = structuredClone(records.get(id))
+  const result = await api.execute('assist_figure', {
+    id,
+    ids: three,
+    question: 'Add an S-curve',
+    preview: true,
+  })
+  assert.equal(result.saved, false)
+  assert.equal(result.commands.length, 1)
+  assert.deepEqual(result.commands[0].ids, three)
+  assert.equal(result.commands[0].options.values.kind, 'curves')
+  assert.ok(result.preview.startsWith('data:image/png;base64,'))
+  assert.deepEqual(records.get(id), original)
+  const { refs } = A.AssistantEdits.context(page, ['first'])
+  for (const o of [
+    { action: 'set', values: {} },
+    { action: 'clear', section: 'masks' },
+    { action: 'add', section: 'masks', values: { kind: 'image' } },
+    { action: 'add', section: 'effects', values: { kind: 'invert', hidden: true } },
+    {
+      action: 'add',
+      section: 'effects',
+      values: {
+        kind: 'curves',
+        channels: {
+          red: [
+            [0, 0],
+            [1, 'file:private'],
+          ],
+        },
+      },
+    },
+    { action: 'update', section: 'effects', index: 0, values: { kind: 'invert' } },
+  ])
+    assert.throws(() =>
+      A.AssistantEdits.plan(E, page, [{ op: 'appearance', ids: ['L1'], options: o }], refs),
+    )
+})

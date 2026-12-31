@@ -299,6 +299,15 @@ const AssistantSkills = (() => {
     if (!key && ExampleShelf.request(q) != null) key = 'example'
     if (!key && AssistantMovie.intent(q)) key = 'present'
     if (!key && AssistantStory.intent(q, previous === 'present')) key = 'present'
+    if (
+      !key &&
+      AssistantTones.intent(raw) &&
+      (/\b(?:live|display|adjustment|effects?|curve|levels|s-curve|selected (?:layers?|artwork))\b/i.test(
+        raw,
+      ) ||
+        /\b(?:contrast|brightness|saturation)\b.*\d\s*%/i.test(raw))
+    )
+      key = 'edit'
     if (!key) key = labIntent(q)
     if (!key && !/\b(?:never|avoid|don['’]t|not|instead of|except|unless)\b/i.test(q)) {
       const parsed = AssistantData.parse(q)

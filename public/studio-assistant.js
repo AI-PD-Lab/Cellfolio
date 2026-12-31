@@ -81,7 +81,7 @@ const StudioAssistant = (() => {
       .find(([name]) => (' ' + value + ' ').includes(' ' + name + ' '))?.[1]
   }
   const nativeToolIds = new Set(
-    'panel:icons panel:layers panel:arrange panel:brushes figureSteps playImage animateSelection followPath bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio pathCorners vectorWarp typeStudio typeWarp textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
+    'panel:icons panel:layers panel:arrange panel:brushes figureSteps playImage animateSelection followPath bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio colorAdjustments appearance swatches colorPalettes parts pathStudio pathCorners vectorWarp typeStudio typeWarp textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
       ' ',
     ),
   )
@@ -1204,6 +1204,8 @@ const StudioAssistant = (() => {
     if (task.catalog) return labReply(E, task, env.rows)
     if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && (!task.skill || task.skill === 'edit')) {
+      const tone = AssistantTones.suggest(c, q, env, ink)
+      if (tone) return tone
       const artwork = AssistantArtwork.suggest(E, c, q, env, ink, Object.keys(colors))
       if (artwork) return artwork
     }

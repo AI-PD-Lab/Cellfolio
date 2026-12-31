@@ -138,6 +138,7 @@ export const extensions = [
   'public/assistant-results.js',
   'public/assistant-story.js',
   'public/draft-story.js',
+  'public/assistant-tones.js',
   'public/assistant-skills.js',
   'public/assistant-artwork.js',
   'public/studio-assistant.js',
