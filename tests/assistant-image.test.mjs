@@ -124,3 +124,52 @@ test('Recipes preserve source settings and keep simulated preparation off select
   assert.equal(intent.input.recipe.overlays, false)
   assert.throws(() => AI.assemble(tool, input, { worked: true }), /belongs/)
 })
+
+test('The project assistant offers an explicit measurement boundary for pixel filters', async (t) => {
+  const session = fixture(t)
+  if (!session) return
+  const { run, records } = session
+  const initial = await run('edit_image', {
+    name: 'Histogram',
+    sources: [{ sample: 'spots' }],
+    recipe: { steps: [{ op: 'analyze.histogram', params: { bins: 25 } }] },
+    profiles: [0],
+  })
+  const image = { id: initial.id, ids: [initial.object] }
+  const ask = (before) =>
+    run('assist_figure', {
+      ...image,
+      question: 'Gaussian blur with sigma 6',
+      imageBeforeMeasurements: before,
+      preview: true,
+    })
+  const input = (entry) => entry.tools[0].edit.arguments
+  const before = await ask(true)
+  const after = await ask(false)
+  assert.ok(after.preview === before.preview)
+  assert.deepEqual(
+    input(before).recipe.steps.map((s) => s.op),
+    ['filters.gaussian', 'analyze.histogram'],
+  )
+  const series = (id) => records.get(id).doc.things.find((o) => o.chart).chart.plot.series
+  for (const [request, changed] of [
+    [before, true],
+    [after, false],
+  ]) {
+    assert.equal(request.tools[0].inputs.beforeMeasurements, changed)
+    const update = await run('edit_image', { ...input(request), copy: false, dryRun: false })
+    assert.equal(JSON.stringify(series(update.id)) !== JSON.stringify(series(initial.id)), changed)
+    const view = await run('read_image', { id: update.id, object: initial.object, maxSide: 960 })
+    assert.ok(view.preview === request.preview)
+    assert.deepEqual(view.tables[0].rows.slice(0, 6), request.image.table.values)
+  }
+  await assert.rejects(
+    run('assist_figure', { question: 'Gaussian blur', imageSample: true, imageBeforeMeasurements: true }),
+    /existing/,
+  )
+  await assert.rejects(
+    run('assist_figure', { ...image, question: 'Set brightness to 7', imageBeforeMeasurements: true }),
+    /compatible/,
+  )
+  assert.equal(records.size, 3)
+})

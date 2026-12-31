@@ -440,7 +440,12 @@ const StudioAssistant = (() => {
       actions = suggestions.map((s) => s.id)
     if (image && first.id.startsWith('image:scan.') && rows.some((r) => r.id === 'lab:lineScan'))
       actions.unshift('lab:lineScan')
-    const detail = clean(first.help)
+    const detail = image
+      ? clean(first.help)
+          .split(/(?<=[.!?])\s+/)
+          .filter((line) => !/\b(?:fiji|imagej|prism|photoshop|affinity|claude|codex)\b/i.test(line))
+          .join(' ')
+      : clean(first.help)
     const note = detail.length <= 210 ? detail : detail.slice(0, 209).replace(/\s+\S*$/, '') + '…'
     const text = sentences([
       suggestions.length > 1 ? 'Choose the method that matches your data.' : first.title,

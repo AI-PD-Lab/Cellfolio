@@ -3,6 +3,7 @@
 async function openImageLab({
   target = null,
   files = null,
+  input = null,
   command: initialCommand = null,
   effect = null,
   example: initialExample = null,
@@ -2748,43 +2749,9 @@ async function openImageLab({
       })
       if (!ready() || index !== expected || sources !== source)
         throw Error('The image changed. Check the preview and try again.')
-      const [w, h] = data.volume?.size ||
-        data.sequence?.size || [active(data).shape.x, active(data).shape.y]
-      const attrs = {
-        src: data.preview,
-        iconName: name(),
-        ...ScaleMarks.fromLab(data, recipe),
-        ...(keep ? { imageLab: ScienceData.imageLab({ sources, recipe, engine: data.engine }) } : {}),
-      }
-      let object
-      if (target && !asCopy) {
-        object = { ...target }
-        if (!attrs.metric) {
-          delete object.metric
-          delete object.scaleBar
-        } else if (
-          ScaleMarks.axisUnit(attrs.metric, object.scaleBar?.axis) !==
-          ScaleMarks.axisUnit(object.metric, object.scaleBar?.axis)
-        )
-          delete object.scaleBar
-        for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
-        const shape = (result.sources[0] || active(result)).shape
-        if (w / h !== shape.x / shape.y || target?.imageLab?.recipe?.presentation) {
-          if (!target.picture) {
-            const fit = Math.min(object.w / w, object.h / h)
-            object.x += (object.w - w * fit) / 2
-            object.y += (object.h - h * fit) / 2
-            object.w = w * fit
-            object.h = h * fit
-          }
-          delete object.crop
-        }
-        Object.assign(object, attrs)
-        next.things = next.things.map((o) => (o.id === target.id ? object : o))
-      } else {
-        object = item('image', ...LabUI.fitItem(w, h), attrs)
-        next.things = [...next.things, object]
-      }
+      const object = LabUI.placeImage(next, data, {
+        sources, recipe, target: asCopy ? null : target, keep, iconName: name(),
+      })
       if (target && !asCopy && linkedResults.length) {
         message('Refreshing linked measurements and graphs…', false, true)
         const refreshed = await Worksheets.imageUpdate(
@@ -4006,7 +3973,10 @@ async function openImageLab({
       await loadToolExample(initialExample)
       return
     }
-    if (target?.imageLab) {
+    if (input) {
+      const current = ScienceData.imageLab(input)
+      if (!(await open(current.sources, current.recipe))) throw Error(lastMessage || 'Could not open this image.')
+    } else if (target?.imageLab) {
       const lab = target.imageLab
       await open(lab.sources, lab.recipe)
     } else if (target?.src) {
@@ -4027,8 +3997,14 @@ async function openImageLab({
     else if (initialCommand === 'lineScan' || initialCommand?.startsWith('op:scan.'))
       await open([{ sample: 'motion' }], { steps: [], roi: LineScan.demo() })
     else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
-    changed = false
+    changed = !!input?.review
     if (ready()) {
+      if (input?.review && recipe.steps.length && !initialCommand) {
+        left = 'history'
+        drawHistory()
+        q('#ilHistory .il-step:last-child')?.scrollIntoView({ block: 'nearest' })
+        message('Preview from chat · Select Edit on a step to change its settings.')
+      }
       historyButtons()
       if (initialCommand) await ui.event(ui.action, initialCommand)
     }

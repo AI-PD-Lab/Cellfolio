@@ -39,6 +39,7 @@ const ChatFiles = (() => {
   }
   function review(data) {
     if (!valid()) return
+    if (data.type === 'image') return ChatImage.review(data)
     if (data.options) return text(data.options.text, data.sheet.origin, data.options)
     const sheet = data.sheet
     modal(
@@ -148,10 +149,11 @@ const ChatFiles = (() => {
     if (!file || !valid()) return
     const key = activeDraft
     try {
+      if (ChatImage.supported.test(file.name)) return await ChatImage.attach(file)
       if (file.size > 36 * 1024 * 1024) throw Error('Choose a workbook up to 36 MiB.')
       if (WorkbookUI.formats.test(file.name)) return await workbook(file)
       if (!/\.(?:csv|tsv|txt)$/i.test(file.name))
-        throw Error('Choose a supported worksheet or a text table.')
+        throw Error('Choose an image, a supported worksheet or a text table.')
       const source = await file.text()
       if (valid() && activeDraft === key) text(source, file.name.slice(0, 200))
     } catch (e) {
@@ -159,6 +161,7 @@ const ChatFiles = (() => {
     }
   }
   function starter(log) {
+    if (chatAttachment.type === 'image') return ChatImage.starter(log)
     log.innerHTML =
       '<div class="chatStart">' +
       ico('sheet') +
@@ -227,23 +230,28 @@ const ChatFiles = (() => {
       if (!e.dataTransfer.files.length) return
       e.preventDefault()
       e.stopPropagation()
-      if (e.dataTransfer.files.length > 1) return toast('Attach one workbook at a time.')
+      if (e.dataTransfer.files.length > 1) return toast('Attach one file at a time.')
       attach(e.dataTransfer.files[0])
     }
     if (!chatAttachment) return
     const data = chatAttachment
+    const image = data.type === 'image'
     chip.hidden = false
     chip.innerHTML =
-      '<button type="button" class="cf-file" aria-label="Review attached worksheet">' +
-      ico('sheet') +
+      '<button type="button" class="cf-file" aria-label="Review attached ' +
+      (image ? 'image' : 'worksheet') +
+      '">' +
+      ico(image ? 'image' : 'sheet') +
       '<span><b class="clip"></b><small></small></span></button><button type="button" class="cf-detach" aria-label="Remove attachment">' +
       ico('x') +
       '</button>'
     const file = chip.querySelector('.cf-file')
-    file.title = 'Review ' + data.sheet.name
-    file.querySelector('b').textContent = data.sheet.name
-    file.querySelector('small').textContent =
-      data.sheet.rows.length + ' rows × ' + data.sheet.headers.length + ' columns · Local'
+    const name = image ? data.name : data.sheet.name
+    file.title = 'Review ' + name
+    file.querySelector('b').textContent = name
+    file.querySelector('small').textContent = image
+      ? data.info + ' · Local'
+      : data.sheet.rows.length + ' rows × ' + data.sheet.headers.length + ' columns · Local'
     chip.querySelector('.cf-detach').onclick = () => {
       chatAttachment = null
       refreshChat()
@@ -251,7 +259,7 @@ const ChatFiles = (() => {
     }
     file.onclick = () => review(data)
     for (const button of chip.querySelectorAll('button')) button.disabled = chatBusy
-    input.placeholder = 'Describe a graph or analysis…'
+    input.placeholder = image ? 'Describe an image edit or measurement…' : 'Describe a graph or analysis…'
   }
   return { bind, attach, text, starter }
 })()

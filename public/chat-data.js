@@ -589,5 +589,5 @@ const ChatData = (() => {
         paint(m)
     }
   }
-  return { prepare, show, preview, options, cancel, sync, launch }
+  return { prepare, show, preview, options, cancel, sync, launch, table }
 })()

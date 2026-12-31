@@ -154,6 +154,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         imageSample: simple('boolean','Request the worked example for an image tool. Omit to use one image from ids.'),
         imageOptions: simple('object','Explicit scalar parameters for a single image operation or adjustment. Use the exact parameter names in science_catalog.'),
         imageScope: oneOf('stack','channel','slice','plane'),
+        imageBeforeMeasurements: simple('boolean','Apply a compatible filter before the final measurement block of a selected image and recalculate those results. Defaults to appending the filter.'),
         question: text('A short task or question, for example “Align and space the selected layers”.'),
         skill: {
           ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
@@ -2822,11 +2823,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           !Object.hasOwn(row.options || {}, k) || v === row.options[k],
           'The image options disagree with the request. Check ' + k.slice(0, 40) + '.',
         )
-    const { input, patch } = binding.assemble(tool, base, { worked: sample, values, scope: a.imageScope })
-    const step = binding.last(tool, input.recipe)
+    const order=sample?-1:binding.measurementIndex(tool,base.recipe)
+    const { input, patch } = binding.assemble(tool, base, { worked: sample, values, scope: a.imageScope, beforeMeasurements:a.imageBeforeMeasurements })
+    const step = a.imageBeforeMeasurements ? input.recipe.steps[order] : binding.last(tool, input.recipe)
     row.inputs = {
       ...(sample ? { sample: true } : { object: target.id, locked: !!target.locked }),
       name: label,
+      ...(order>=0?{beforeMeasurements:!!a.imageBeforeMeasurements,measurementSteps:base.recipe.steps.slice(order).map(s=>s.op)}:{}),
       ...(tool.roi ? { region: tool.roi } : {}),
       ...(tool.scope ? { scope: step.scope || 'stack' } : {}),
       options: values,
@@ -2909,7 +2912,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       request.previousFigure = f
     }
     const task = editor.StudioAssistant.route(request)
-    if(a.imageSample!=null||a.imageOptions!=null||a.imageScope!=null)
+    if(a.imageSample!=null||a.imageOptions!=null||a.imageScope!=null||a.imageBeforeMeasurements!=null)
       check(science&&task.skill==='image','Use image options only with a local image request.')
     if(a.sheet!=null||a.inputColumns!=null){
       check(science&&a.id&&['plot','stats'].includes(task.skill),'Use sheet or inputColumns for graph and analysis requests with a saved figure.')

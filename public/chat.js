@@ -177,7 +177,7 @@ async function sendChat(prompt, skill = '') {
   const provider = providers?.find((p) => p.id === modelId)
   if (chatBusy || !provider) return
   const shortcut = AssistantSkills.split(prompt)
-  const requested = shortcut.skill || skill
+  const requested = shortcut.skill || skill || (chatAttachment?.type === 'image' ? 'image' : '')
   if (!shortcut.text && requested !== 'check') {
     if (requested) selectChatSkill(requested, '')
     return
@@ -188,8 +188,15 @@ async function sendChat(prompt, skill = '') {
   const recent = chosen || AssistantSkills.latest(messages)
   const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
   const attachment = chatAttachment
-  if (attachment && !['plot', 'stats'].includes(intent.skill)) {
-    toast('Use Plot data or Analyze data with this worksheet. Remove it for another question.')
+  if (
+    attachment &&
+    !(attachment.type === 'image' ? intent.skill === 'image' : ['plot', 'stats'].includes(intent.skill))
+  ) {
+    toast(
+      attachment.type === 'image'
+        ? 'Use an image operation or remove the attached image.'
+        : 'Use Plot data or Analyze data with this worksheet. Remove it for another question.',
+    )
     $('#prompt')?.focus()
     return
   }
@@ -216,7 +223,7 @@ async function sendChat(prompt, skill = '') {
         : prompt,
     shortcut: requested,
     localOnly: !!attachment,
-    attachmentName: attachment?.sheet?.name,
+    attachmentName: attachment?.sheet?.name || attachment?.name,
   })
   refreshChat()
   try {
@@ -265,12 +272,19 @@ async function sendChat(prompt, skill = '') {
         labOptions: r.settings,
         ...(r.lab === 'data' ? { sheetId } : {}),
       }
+      const imageAuto = r.lab === 'image' && (await ChatImage.prepare(message, attachment))
       const auto =
         r.lab === 'data' && r.assignment && (await ChatData.prepare(message, r.assignment, attachment))
       if (key !== chatKey || task.signal.aborted) return
-      if (attachment && message.data?.attachment && attachment === chatAttachment) chatAttachment = null
+      if (
+        attachment &&
+        (message.data?.attachment || message.image?.attachment) &&
+        attachment === chatAttachment
+      )
+        chatAttachment = null
       messages.push(message)
       if (auto) ChatData.preview(message)
+      if (imageAuto) ChatImage.preview(message)
     } else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey && !task.signal.aborted)
@@ -299,6 +313,7 @@ function cancelChat() {
 }
 function resetChat(state) {
   ChatData.cancel()
+  ChatImage.cancel()
   chatKey++
   chatTask?.abort()
   chatTask = undefined
@@ -355,15 +370,18 @@ async function renderChatDraft(el, plan) {
 }
 function updateChatScope() {
   ChatData.sync()
+  ChatImage.sync()
   const scope = $('#chatScope')
   const from = $('#chatTag .selectionPlan')
   if (from) from.hidden = sel.length < 2
   const image = LabUI.selectedImage()
   for (const note of document.querySelectorAll('#chatPane .chatImageTarget')) {
     const label = image && (image.layerName || image.iconName || 'Selected image')
-    const text = image
-      ? 'Open uses “' + label + '”.'
-      : 'Open starts on a demo. Select one unlocked image to use your own.'
+    const text = note.dataset.file
+      ? 'Open uses “' + note.dataset.file + '”.'
+      : image
+        ? 'Open uses “' + label + '”.'
+        : 'Open starts on a demo. Select one unlocked image to use your own.'
     const description = text + (note.dataset.sample ? ' Sample opens a separate worked example.' : '')
     if (note.textContent !== description) note.textContent = description
   }
@@ -398,10 +416,10 @@ function chatPanel(p) {
     <div id="chatChoices" role="group" aria-label="Assistant skills" hidden></div>
     <div id="chatAttached" hidden></div>
     <div id="chatTag" hidden></div>
-    <input type="file" id="chatFile" accept=".xlsx,.xls,.pzfx,.prism,.prismt,.csv,.tsv,.txt" hidden>
+    <input type="file" id="chatFile" accept=".xlsx,.xls,.pzfx,.prism,.prismt,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.gif,.lsm,.stk" hidden>
     <textarea placeholder="Ask a question or describe a change…" aria-label="Message" maxlength="1600" id="prompt"></textarea>
     <div class="row"><button id="chatSkills" aria-expanded="false" aria-controls="chatChoices" type="button" title="Choose a skill or type /">${ico('plus')}Skills</button>
-    <button id="chatAttach" aria-label="Attach a worksheet" title="Attach a worksheet or paste cells into the message" type="button">${ico('paperclip')}</button>
+    <button id="chatAttach" aria-label="Attach an image or worksheet" title="Attach an image or worksheet, or paste into the message" type="button">${ico('paperclip')}</button>
     <span id="chatScope"></span>
     <button class="primary" type="submit" title="${chatBusy ? 'Stop' : 'Send'}" aria-label="${chatBusy ? 'Stop' : 'Send'}">${ico(chatBusy ? 'square' : 'arrow-up')}</button></div></form>
     <small id="dataNotice"></small></div>`,
@@ -528,14 +546,20 @@ function chatPanel(p) {
       if (m.lab === 'image' && m.actions?.some((id) => /^(?:lab|image|effect):/.test(id))) {
         const note = line('')
         note.classList.add('chatImageTarget')
+        if (m.image?.attachment) note.dataset.file = m.image.attachment.name
         if (m.actions.some((id) => /^(?:image|effect):/.test(id))) note.dataset.sample = 'true'
       }
+      if (m.image) ChatImage.show(bubble, m)
       for (const id of m.actions || []) {
         if (!StudioAssistant.canOpen(id)) continue
         const tool = ToolFinder.inspect(id)
         if (tool && !tool.blocked) {
           const open = button('Open ' + tool.title, () =>
-            m.lab === 'data' ? ChatData.launch(m, id) : ToolFinder.launch(id),
+            m.lab === 'data'
+              ? ChatData.launch(m, id)
+              : m.image
+                ? ChatImage.launch(m, id)
+                : ToolFinder.launch(id),
           )
           if (m.lab === 'image' && /^(?:image|effect):/.test(id)) {
             const group = document.createElement('div')
@@ -607,7 +631,9 @@ function chatPanel(p) {
   ChatFiles.bind(input)
   if (chatAttachment)
     $('#dataNotice').textContent =
-      'The attached worksheet stays on this device. A graph or analysis can use it in this message.'
+      chatAttachment.type === 'image'
+        ? 'The attached image stays on this device. Check the preview before inserting it.'
+        : 'The attached worksheet stays on this device. A graph or analysis can use it in this message.'
   updateChatScope()
   toggle.disabled = chatBusy
   let selected = 0

@@ -147,14 +147,70 @@ const AssistantImage = (() => {
   function last(tool, recipe) {
     return tool.effect ? recipe.layers?.at(-1) : recipe.steps?.at(-1)
   }
-  function assemble(tool, base, { worked = false, values = {}, scope } = {}) {
+  // A filter can be replayed before the final measurement block. Only move
+  // past known measurement and threshold steps. Never reorder arbitrary edits.
+  function measurementIndex(tool, recipe) {
+    if (
+      tool.effect ||
+      !/^(?:filters\.(?:gaussian3d|gaussian|median|mean|maximum|minimum|unsharp|variance)|edit\.invert|process\.(?:sharpen|subtract_background|clahe|enhance_contrast))$/.test(
+        tool.code,
+      )
+    )
+      return -1
+    const list = recipe?.steps || []
+    let i = list.length
+    const lastMeasurement =
+      /^(?:analyze\.(?:particles|histogram|stack_histogram|measure|plot_profile)|stacks\.z_profile|regions\.(?:stats|trace)|scan\.(?:profile|compare|kinetics))$/
+    while (i && lastMeasurement.test(list[i - 1].op) && list[i - 1].enabled !== false) i--
+    if (i === list.length) return -1
+    if (list[i].op === 'analyze.particles')
+      while (
+        i &&
+        /^(?:binary\.make|threshold\.(?:set|apply|compute))$/.test(list[i - 1].op) &&
+        list[i - 1].enabled !== false
+      )
+        i--
+    // A measurement may switch the active source, selection or calibration.
+    // These recipes need explicit history editing in the full lab.
+    if (
+      list
+        .slice(i)
+        .some(
+          (s) =>
+            s.image != null ||
+            s.roi != null ||
+            s.rois != null ||
+            s.position ||
+            s.calibration ||
+            s.regionIndex != null,
+        )
+    )
+      return -1
+    if (
+      recipe.image != null ||
+      recipe.roi != null ||
+      recipe.rois != null ||
+      recipe.position ||
+      recipe.calibration ||
+      recipe.regionIndex != null
+    )
+      return -1
+    return i
+  }
+  function assemble(tool, base, { worked = false, values = {}, scope, beforeMeasurements = false } = {}) {
     const parameters = validate(tool, values)
     if (scope != null && (!tool.scope || !['stack', 'channel', 'slice', 'plane'].includes(scope)))
       throw Error('Check the processing scope for this operation.')
     const recipe = structuredClone(base.recipe || { steps: [] })
     recipe.steps ||= []
     let patch
-    if (worked) {
+    if (beforeMeasurements) {
+      const index = measurementIndex(tool, recipe)
+      if (worked || index < 0)
+        throw Error('Use an existing, compatible image with measurements to change the filter order.')
+      recipe.steps.splice(index, 0, { op: tool.code, params: parameters, ...(scope ? { scope } : {}) })
+      patch = { recipe }
+    } else if (worked) {
       if (!base.sources?.length || base.sources.some((s) => !s.sample || s.bytes))
         throw Error('Use a simulated source for an example.')
       const step = last(tool, recipe)
@@ -203,5 +259,5 @@ const AssistantImage = (() => {
       notes: result.notes?.slice(0, 10).map((note) => String(note).slice(0, 250)),
     }
   }
-  return { info, infer, validate, source, assemble, last, summary }
+  return { info, infer, validate, source, assemble, last, summary, measurementIndex }
 })()

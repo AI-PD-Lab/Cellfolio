@@ -549,6 +549,47 @@ const LabUI = (() => {
   function fitItem(w, h, k = 0.61) {
     return ScienceData.placement(doc, w, h, { width: k })
   }
+  // The full lab and chat use the same source, calibration and replacement rules.
+  function placeImage(next, data, { sources, recipe, target, keep = true, iconName }) {
+    const active = data.images[data.image]
+    const [w, h] = data.volume?.size || data.sequence?.size || [active.shape.x, active.shape.y]
+    const attrs = {
+      src: data.preview,
+      iconName,
+      ...ScaleMarks.fromLab(data, recipe),
+      ...(keep ? { imageLab: ScienceData.imageLab({ sources, recipe, engine: data.engine }) } : {}),
+    }
+    let object
+    if (target) {
+      object = { ...target }
+      if (!attrs.metric) {
+        delete object.metric
+        delete object.scaleBar
+      } else if (
+        ScaleMarks.axisUnit(attrs.metric, object.scaleBar?.axis) !==
+        ScaleMarks.axisUnit(object.metric, object.scaleBar?.axis)
+      )
+        delete object.scaleBar
+      for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
+      const shape = (data.sources[0] || active).shape
+      if (w / h !== shape.x / shape.y || target?.imageLab?.recipe?.presentation) {
+        if (!target.picture) {
+          const fit = Math.min(object.w / w, object.h / h)
+          object.x += (object.w - w * fit) / 2
+          object.y += (object.h - h * fit) / 2
+          object.w = w * fit
+          object.h = h * fit
+        }
+        delete object.crop
+      }
+      Object.assign(object, attrs)
+      next.things = next.things.map((o) => (o.id === target.id ? object : o))
+    } else {
+      object = item('image', ...LabUI.fitItem(w, h), attrs)
+      next.things = [...next.things, object]
+    }
+    return object
+  }
   function accept(next, ids) {
     const validated = engine.validate(next)
     current?.close()
@@ -588,6 +629,7 @@ const LabUI = (() => {
     binary,
     resultTable,
     fitItem,
+    placeImage,
     accept,
   }
   return api

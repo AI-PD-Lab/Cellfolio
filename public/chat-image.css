@@ -1,0 +1,200 @@
+/* Review uses real pixel previews and a keyboard-adjustable split. */
+#chatPane .ci-intro img {
+  display: block;
+  width: 100%;
+  height: clamp(74px, 18vh, 172px);
+  object-fit: contain;
+  background: #ebeaf1;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+#chatPane .ci-image :is(.ci-form, .ci-body) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+#chatPane .ci-image label.ci-value:not(.ci-choose) {
+  grid-template-columns: minmax(0, 1fr) minmax(54px, 32%);
+  gap: 6px;
+  line-height: 1.32;
+}
+#chatPane .ci-image label.ci-value.ci-check-row {
+  grid-template-columns: 16px minmax(0, 1fr);
+  font-weight: 500;
+  cursor: pointer;
+}
+#chatPane .ci-value input:not([type='checkbox']) {
+  color: #302b45;
+  width: 100%;
+  min-width: 0;
+  height: 29px;
+  font-size: 12px;
+  padding: 4px 5px;
+  background: white;
+  border-radius: 6px;
+  border: 1px solid #d5d5e1;
+}
+#chatPane .ci-value input[type='checkbox'] {
+  accent-color: var(--purple);
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+#chatPane .ci-image .ci-details {
+  color: #514582;
+  line-height: 1.38;
+}
+#chatPane .ci-image .ci-details summary {
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 11.5px;
+}
+#chatPane .ci-image .ci-details > *:not(summary) {
+  margin-top: 7px;
+}
+#chatPane .ci-image .ci-details small {
+  display: block;
+}
+#chatPane .ci-image .ci-result:empty {
+  display: none;
+}
+#dialog .ci-check img {
+  width: 100%;
+  max-height: 62vh;
+  object-fit: contain;
+  display: block;
+  background: #eeedf4;
+  border-radius: 9px;
+}
+#dialog:has(.ci-large) {
+  width: min(980px, 94vw);
+  max-height: 95dvh;
+  overflow: auto;
+}
+#dialog .ci-large p {
+  text-align: center;
+  font-size: 13px;
+  color: #68667a;
+}
+.ci-review {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.ci-view {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #e6e5ec;
+  line-height: 0;
+}
+.ci-view img {
+  grid-area: 1/1;
+  display: block;
+  width: 100%;
+  height: clamp(124px, 20vh, 204px);
+  object-fit: contain;
+  user-select: none;
+  background: #e6e5ec;
+}
+.ci-large .ci-view img {
+  height: 59vh;
+}
+.ci-view[data-mode='0'] .ci-right {
+  visibility: hidden;
+}
+.ci-view[data-mode='1'] .ci-right {
+  clip-path: inset(0 0 0 var(--divide));
+}
+.ci-view[data-mode='1'] .ci-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--divide);
+  width: 2px;
+  box-shadow: 0 0 0 1px #201c3a;
+  background: white;
+  pointer-events: none;
+}
+.ci-review input.ci-split {
+  margin: 0;
+  width: 100%;
+  height: 22px;
+  accent-color: var(--purple);
+  cursor: ew-resize;
+}
+.ci-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+#chatPane .ci-tabs button,
+#dialog .ci-tabs button {
+  font-size: 11.5px;
+  border: 1px solid transparent;
+  line-height: 1.35;
+  min-height: 26px;
+  margin: 0;
+  padding: 4px 5px;
+  background: white;
+  color: #585568;
+  border-radius: 6px;
+  flex: 1;
+}
+#chatPane .ci-tabs .ci-expand {
+  flex: 0 0 26px;
+}
+#chatPane .ci-tabs .ci-expand svg {
+  width: 14px;
+  height: 14px;
+}
+#dialog .ci-tabs {
+  width: min(100%, 360px);
+  margin: 4px auto;
+  gap: 10px;
+}
+#dialog .ci-tabs button {
+  font-size: 13px;
+  min-height: 32px;
+}
+#chatPane .ci-tabs button:is(:hover, [aria-pressed='true']),
+#dialog .ci-tabs button:is(:hover, [aria-pressed='true']) {
+  color: #4b35b9;
+  border-color: #c3b9f4;
+  background: #f1eeff;
+}
+
+#chatPane .ci-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#chatPane .ci-actions button.ci-settings {
+  background: none;
+  color: #514582;
+  font-size: 11.5px;
+  font-weight: 600;
+  min-height: 26px;
+  padding: 2px;
+}
+#chatPane .ci-actions button.ci-settings:hover {
+  background: #eeebff;
+}
+#chatPane .ci-actions .ci-settings svg {
+  width: 15px;
+  height: 15px;
+}
+#chatPane .bubble:has(.ci-image .cd-receipt) :is(.chatImageTarget, .chatImageAction, .chatExampleLink) {
+  display: none;
+}
+#chatPane .ci-image .cd-receipt {
+  overflow-wrap: anywhere;
+}
+#chatPane .bubble:has(.ci-image .ci-copy) .chatImageAction:has(.chatDemo):only-of-type {
+  margin-top: 5px;
+}
