@@ -36,6 +36,7 @@ import contrast_plans
 import category_plots
 import comparisons  # noqa: F401
 import survival  # noqa: F401
+import hazard
 import time_events  # noqa: F401
 import generalized  # noqa: F401
 import validation  # noqa: F401
@@ -377,6 +378,7 @@ lifetime.register(CONTROLS, ALIASES, select, number, check, vector)
 agreement.register(CONTROLS, ALIASES, select, number, check, vector)
 model_checks.register(CONTROLS, ALIASES, select, number, check, vector)
 model_terms.register(CONTROLS, ALIASES, select, number, check, vector)
+hazard.register(CONTROLS, ALIASES, select, number, check, vector)
 association.register(CONTROLS, ALIASES, select, number, check, vector)
 simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 curve_selection.register(CONTROLS, ALIASES, select, number, check)
@@ -714,6 +716,18 @@ def sample(name):
     if design == "competing":
         h = ["Time", "Event code", "Group"]
         rows = [[int(rng.integers(1, 21)), int(rng.integers(0, 3)), "AB"[i % 2]] for i in range(90)]
+    if design == "coxIntervals":
+        h = ["Subject", "Start", "Stop", "Event", "Score", "Group"]
+        rows = []
+        for i in range(72):
+            value = rng.normal()
+            group = "AB"[i % 2]
+            end = int(rng.integers(3, 25))
+            for start in range(0, end, 8):
+                stop = min(start + 8, end)
+                value += 0.4 * rng.normal()
+                event = int(stop == end and rng.random() > 0.3)
+                rows.append([f"S{i + 1:02d}", start, stop, event, value, group])
     if design in ("cox", "survival"):
         h = ["Time", "Event", "Group" if design == "survival" else "Score"]
         rows = [

@@ -164,40 +164,15 @@ def numeric(vals):
         return False
 
 
-class Design:
-    def __init__(self, a, terms):
-        self.a = a
+class PredictorMatrix:
+    """Common predictor coding for regression and time-to-event models."""
+
+    def __init__(self, a, terms, names, rows):
         self.terms = list(dict.fromkeys(terms))
         self.needed = sorted({i for t in self.terms for i, _ in t})
-        self.k = a.k - 1
-        self.yname = a.names[-1]
-        self.family = a.opt("termFamily", "normal")
-        self.raw = []
-        self.ids = []
-        self.unknown = []
-        self.y = []
-        for j, r in enumerate(a.rows):
-            if any(missing(r[i]) for i in self.needed):
-                a._dropped.add((j, None))
-                continue
-            if missing(r[-1]):
-                self.unknown.append((j + 1, r))
-                continue
-            self.raw.append(r)
-            self.ids.append(j + 1)
-            self.y.append(finite(r[-1], f"{self.yname} in row {j + 1}"))
-        self.y = np.asarray(self.y, float)
-        self.n = len(self.y)
-        require(self.n >= 4, "Use at least four complete training rows across the candidate terms.")
-        require(self.n + len(self.unknown) <= 50000, "Select up to 50,000 rows.")
-        require(np.ptp(self.y) > 0, "The observed outcome must vary.")
-        if self.family == "logit":
-            require(set(self.y) == {0.0, 1.0}, "Choose an outcome containing 0 and 1.")
-        if self.family == "poisson":
-            require(
-                np.all((self.y >= 0) & (self.y == np.floor(self.y))),
-                "Poisson outcomes must be nonnegative whole counts.",
-            )
+        self.k = len(names)
+        self.n = len(rows)
+        self.raw = rows
         self.levels = {}
         self.scale = {}
         self.names = {}
@@ -218,7 +193,7 @@ class Design:
         record = []
         self.values = {}
         for i in self.needed:
-            name = a.names[i]
+            name = names[i]
             values = [r[i] for r in self.raw]
             self.names_raw[i] = name
             if i in refs or not numeric(values):
@@ -272,35 +247,14 @@ class Design:
             self.labels.extend(" × ".join(values) for values in product(*names))
             self.indices[term] = list(range(first, first + size))
         require(len(self.labels) * self.n <= 1600000, "Choose a smaller table or fewer regression terms.")
+        self.coding = record
+        self.X = self.build(self.terms, self.values)
+
+    def report_coding(self, a):
         a.table(
             "Predictor coding",
             ["Letter", "Predictor", "Type", "Reference or omitted level", "Levels", "Subtract", "Divide by"],
-            record,
-        )
-        self.X = self.build(self.terms, self.values)
-        self.novel = []
-        self.future = []
-        for j, r in self.unknown:
-            row = {}
-            valid = True
-            for i in self.needed:
-                val = r[i]
-                if i in self.levels:
-                    val = as_level(val)
-                    if val not in self.levels[i]:
-                        valid = False
-                        self.novel.append([j, a.names[i], val, "Level absent from training rows"])
-                        continue
-                else:
-                    val = finite(val, a.names[i])
-                row[i] = val
-            if valid:
-                self.future.append((j, row))
-        a.table("Unseen levels", ["Row", "Predictor", "Level", "Reason"], self.novel)
-        if self.novel:
-            a.note("Predictions for unobserved categorical levels are omitted.")
-        a.note(
-            "Models use the same complete rows for the union of their predictors. Blank outcomes are reserved for prediction."
+            self.coding,
         )
         if self.levels:
             a.note(
@@ -338,6 +292,68 @@ class Design:
 
     def columns(self, terms):
         return [0] + [col for t in terms for col in self.indices[t]]
+
+
+class Design(PredictorMatrix):
+    def __init__(self, a, terms):
+        self.a = a
+        self.terms = list(dict.fromkeys(terms))
+        self.needed = sorted({i for t in self.terms for i, _ in t})
+        self.k = a.k - 1
+        self.yname = a.names[-1]
+        self.family = a.opt("termFamily", "normal")
+        self.raw = []
+        self.ids = []
+        self.unknown = []
+        self.y = []
+        for j, r in enumerate(a.rows):
+            if any(missing(r[i]) for i in self.needed):
+                a._dropped.add((j, None))
+                continue
+            if missing(r[-1]):
+                self.unknown.append((j + 1, r))
+                continue
+            self.raw.append(r)
+            self.ids.append(j + 1)
+            self.y.append(finite(r[-1], f"{self.yname} in row {j + 1}"))
+        self.y = np.asarray(self.y, float)
+        self.n = len(self.y)
+        require(self.n >= 4, "Use at least four complete training rows across the candidate terms.")
+        require(self.n + len(self.unknown) <= 50000, "Select up to 50,000 rows.")
+        require(np.ptp(self.y) > 0, "The observed outcome must vary.")
+        if self.family == "logit":
+            require(set(self.y) == {0.0, 1.0}, "Choose an outcome containing 0 and 1.")
+        if self.family == "poisson":
+            require(
+                np.all((self.y >= 0) & (self.y == np.floor(self.y))),
+                "Poisson outcomes must be nonnegative whole counts.",
+            )
+        super().__init__(a, self.terms, a.names[:-1], self.raw)
+        self.report_coding(a)
+        self.novel = []
+        self.future = []
+        for j, r in self.unknown:
+            row = {}
+            valid = True
+            for i in self.needed:
+                val = r[i]
+                if i in self.levels:
+                    val = as_level(val)
+                    if val not in self.levels[i]:
+                        valid = False
+                        self.novel.append([j, a.names[i], val, "Level absent from training rows"])
+                        continue
+                else:
+                    val = finite(val, a.names[i])
+                row[i] = val
+            if valid:
+                self.future.append((j, row))
+        a.table("Unseen levels", ["Row", "Predictor", "Level", "Reason"], self.novel)
+        if self.novel:
+            a.note("Predictions for unobserved categorical levels are omitted.")
+        a.note(
+            "Models use the same complete rows for the union of their predictors. Blank outcomes are reserved for prediction."
+        )
 
 
 def valid_rank(X):

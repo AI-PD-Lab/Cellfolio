@@ -2,8 +2,15 @@
 // Letters always refer to slots shown in Variables, regardless of sheet order.
 const RegressionUI = (() => {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  const singleModel = (m) => m.controls.includes('hazardModel')
+  function predictors(m, idx, options) {
+    if (!singleModel(m)) return idx.slice(0, -1)
+    const v = String(options[m.roleControl])
+    const roles = m.roleChoices?.[v] || m.roles
+    return idx.slice(roles.findIndex((r) => r.repeat))
+  }
   const subjects = (input, idx, coding = {}) =>
-    idx.slice(0, -1).map((col, i) => {
+    idx.map((col, i) => {
       const key = alphabet[i]
       const values = new Set()
       let text = false,
@@ -20,23 +27,24 @@ const RegressionUI = (() => {
       return { key, title: input.headers[col], count, text, factor, levels, ref: coding[key] ?? null }
     })
   function field(m, k, ctl, settings, idx, input) {
-    if (m.design !== 'regressionModels') return null
+    const single = singleModel(m)
+    if (!single && m.design !== 'regressionModels') return null
     const subset = m.id === 'best_subsets'
-    if (k === 'termMandatory' || k === 'termModels') return ''
+    if (k === 'termMandatory' || k === 'termModels' || k === 'hazardModel') return ''
     const { button: b, help, field: f } = LabUI
     const v = settings[k] ?? ctl.default
-    const rows = subjects(input, idx, settings.termCoding)
+    const rows = subjects(input, predictors(m, idx, settings), settings.termCoding)
     if (k === 'termCoding') {
       const selected = rows.filter((v) => v.factor).map((v) => v.title)
       const expr = subset
         ? 'Keep ' + (settings.termMandatory || 'no required predictors')
-        : settings.termModels || 'all'
+        : (single ? settings.hazardModel : settings.termModels) || 'all'
       return (
         '<div class="rg-overview">' +
         b(
           'termBuilder',
           'list-tree',
-          subset ? 'Choose predictors' : 'Build models',
+          subset ? 'Choose predictors' : single ? 'Build model' : 'Build models',
           'Edit regression terms and categorical references',
           'border',
         ) +
@@ -65,9 +73,14 @@ const RegressionUI = (() => {
   }
   function open(ui, m, input, idx, options, apply) {
     const { help, options: choices } = LabUI
-    const rows = subjects(input, idx, options.termCoding)
+    const single = singleModel(m)
+    const rows = subjects(input, predictors(m, idx, options), options.termCoding)
     if (!rows.length || rows.length > 26) throw Error('Choose predictors and an outcome first.')
-    const title = input.headers[idx.at(-1)]
+    const title = single
+      ? (m.id === 'cox_intervals' ? idx.slice(1, 4) : idx.slice(0, 2))
+          .map((i) => input.headers[i])
+          .join(' · ')
+      : input.headers[idx.at(-1)]
     const subset = m.id === 'best_subsets'
     const forced = new Set(
       String(options.termMandatory || '')
@@ -75,10 +88,12 @@ const RegressionUI = (() => {
         .split(/[\s,+;]+/)
         .filter(Boolean),
     )
-    let terms = String(options.termModels || 'all')
-      .split(/[;\n|]/)
-      .map((s) => s.trim())
-      .filter(Boolean)
+    let terms = single
+      ? [String(options.hazardModel || 'all')]
+      : String(options.termModels || 'all')
+          .split(/[;\n|]/)
+          .map((s) => s.trim())
+          .filter(Boolean)
     if (!terms.length) terms = ['all']
     let current = 0
     let digits = 2
@@ -159,8 +174,8 @@ const RegressionUI = (() => {
           'Each categorical predictor enters with all its coefficients. Models use the same complete rows. Use the maximum size in Settings to limit the search.',
         ) +
         '</section>'
-      : '<section><div class="rg-head"><h4>Models</h4>' +
-        button('add', 'New model', 'plus') +
+      : '<section><div class="rg-head">' +
+        (single ? '<h4>Model</h4>' : '<h4>Models</h4>' + button('add', 'New model', 'plus')) +
         '</div><div id="rgModels"></div>' +
         '<h4 id="rgEdit">Edit terms</h4><div class="rg-tools">' +
         button('effects', 'Main effects') +
@@ -176,16 +191,25 @@ const RegressionUI = (() => {
         '</select></div></div>' +
         '<div class="rg-tools">' +
         button('all', 'All predictors') +
-        button('clear', 'Intercept only') +
+        button('clear', single ? 'Clear terms' : 'Intercept only') +
         '</div>' +
         '<p id="rgAlert" role="status"></p>' +
         help(
-          'Every model includes an intercept. A:B adds just the interaction. A*B also includes the two main effects. Compare up to 12 models on the same observations.',
+          single
+            ? 'Use one model without an intercept. A:B adds just the interaction. A*B also includes the two main effects.'
+            : 'Every model includes an intercept. A:B adds just the interaction. A*B also includes the two main effects. Compare up to 12 models on the same observations.',
         ) +
         '</section>'
     ui.overlay(
-      subset ? 'Choose required predictors' : 'Regression models',
-      '<div id="rgSetup">' + heading + '<div class="rg-body">' + lhs + rhs + '</div></div>',
+      subset ? 'Choose required predictors' : single ? m.title : 'Regression models',
+      '<div id="rgSetup"' +
+        (single ? ' class="rg-single"' : '') +
+        '>' +
+        heading +
+        '<div class="rg-body">' +
+        lhs +
+        rhs +
+        '</div></div>',
       'Apply settings',
       () => {
         const termCoding = Object.fromEntries(rows.filter((r) => r.factor).map((r) => [r.key, r.ref]))
@@ -195,12 +219,17 @@ const RegressionUI = (() => {
             .filter((r) => forced.has(r.key))
             .map((r) => r.key)
             .join(', ')
-        else {
+        else if (single) {
+          const expr = terms[0].trim()
+          if (!expr || expr === '1' || /[;\n|]/.test(expr) || expr.length > 1800)
+            throw Error('Enter one model with at least one predictor.')
+          result.hazardModel = expr
+        } else {
           result.termModels = terms.map((t) => t.trim()).join('\n')
           if (terms.some((t) => !t.trim()) || result.termModels.length > 1800)
             throw Error('Keep each model on its own line, using up to 1,800 characters total.')
         }
-        if (!rows.some((r) => r.key === options.termBy && r.factor)) result.termBy = 'none'
+        if (!single && !rows.some((r) => r.key === options.termBy && r.factor)) result.termBy = 'none'
         apply(result)
       },
     )
@@ -233,7 +262,7 @@ const RegressionUI = (() => {
         return
       }
       q('#rgAlert').textContent = ''
-      q('#rgEdit').textContent = 'Add to model ' + (current + 1)
+      q('#rgEdit').textContent = single ? 'Add terms' : 'Add to model ' + (current + 1)
       q('#rgModels').innerHTML = terms
         .map(
           (t, i) =>
@@ -248,13 +277,15 @@ const RegressionUI = (() => {
             '" data-rg-expr="' +
             i +
             '">' +
-            button('copy-' + i, '', 'copy', 'aria-label="Copy model ' + (i + 1) + '"') +
-            button(
-              'remove-' + i,
-              '',
-              'trash-2',
-              'aria-label="Remove model ' + (i + 1) + '" ' + (terms.length === 1 ? 'disabled' : ''),
-            ) +
+            (single
+              ? ''
+              : button('copy-' + i, '', 'copy', 'aria-label="Copy model ' + (i + 1) + '"') +
+                button(
+                  'remove-' + i,
+                  '',
+                  'trash-2',
+                  'aria-label="Remove model ' + (i + 1) + '" ' + (terms.length === 1 ? 'disabled' : ''),
+                )) +
             '</div>',
         )
         .join('')
@@ -262,7 +293,7 @@ const RegressionUI = (() => {
     }
     const select = (i) => {
       current = i
-      q('#rgEdit').textContent = 'Add to model ' + (current + 1)
+      q('#rgEdit').textContent = single ? 'Add terms' : 'Add to model ' + (current + 1)
       el.querySelectorAll('.rg-expression').forEach((n, j) => n.classList.toggle('rg-active', i === j))
     }
     el.onfocusin = (e) => {
@@ -306,7 +337,7 @@ const RegressionUI = (() => {
         current = terms.length
         terms.push(action === 'add' ? '1' : terms[+idx])
       } else if (action === 'all' || action === 'clear') {
-        terms[current] = action === 'all' ? 'all' : '1'
+        terms[current] = action === 'all' ? 'all' : single ? '' : '1'
       } else {
         if (!keys.length) return alert('Select a predictor first.')
         let extra = keys

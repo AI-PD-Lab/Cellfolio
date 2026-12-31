@@ -2377,6 +2377,8 @@ async function openDataLab({
       fhEarly: () => settings.weighting === 'fh',
       fhLate: () => settings.weighting === 'fh',
       survivalScores: () => settings.scoreTrend,
+      clusterSE: () => settings.intervalMode !== 'recurrent',
+      residualAxis: () => settings.schoenfeld || settings.scaledResiduals,
       ties: () => !m.controls.includes('hazardRatio') || settings.hazardRatio === 'cox',
       weighting: () => key !== 'survival' || colIndices.length >= 3,
       pairSurvival: () => colIndices.length >= 3,
@@ -3367,6 +3369,7 @@ async function openDataLab({
           : meta.controls[k]?.type === 'number'
             ? Number(v)
             : v
+      if (k === 'intervalMode' && v === 'recurrent') settings.clusterSE = true
       if (settings.contrastPlan) ContrastPlan.sync(settings, k)
       if (k === 'categoryLayer' && v === 'rain' && ['aligned','strip'].includes(settings.categoryDots)) settings.categoryDots='auto'
       if (k === 'mapOrder' && v !== 'input') delete settings.levelOrder

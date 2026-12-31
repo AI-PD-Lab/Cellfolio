@@ -2,26 +2,10 @@
 
 import numpy as np
 from scipy import stats
-from core import method, require, series, ci_header
+from core import method, require, series
 from regression import equation, vector, EQUATIONS
-from time_events import hazard_regression
 
-SURV = "Survival"
 SIM = "Simulate & plan"
-
-
-@method(
-    "cox",
-    "Cox proportional hazards",
-    SURV,
-    "cox",
-    "Time, event (0 or 1), optional entry time and/or stratum as selected, then numeric covariates.",
-    ["coxData", "ties", "confidence", "schoenfeld"],
-    3,
-    18,
-)
-def cox(a):
-    hazard_regression(a)
 
 
 @method(

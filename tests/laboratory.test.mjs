@@ -126,6 +126,37 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   })
   assert.deepEqual(power.tables[0].rows[0].slice(0, 3), [34, 34, 40])
   assert.equal(power.plots.length, 2)
+  const intervals = await api.execute('science_catalog', { area: 'analysis', id: 'cox_intervals' })
+  assert.match(intervals.controls.hazardModel.syntax, /A\*B/)
+  const coxData = {
+    headers: ['Subject', 'Start', 'Stop', 'Event', 'Score', 'Group'],
+    rows: Array.from({ length: 64 }, (_, i) => {
+      const stop = 6 + (i % 18),
+        group = i % 3 === 0 ? 'A' : 'B'
+      return [
+        [i, 0, 5, 0, Math.sin(i), group],
+        [i, 5, stop, i % 5 === 1 ? 0 : 1, Math.cos(i), group],
+      ]
+    }).flat(),
+  }
+  const fitted = await api.execute('analyze_data', {
+    method: 'cox_intervals',
+    table: coxData,
+    options: {
+      hazardModel: 'A*B',
+      termCoding: { B: 'A' },
+      phTest: 'time',
+      scaledResiduals: true,
+      eventResiduals: 'predictor',
+      influencePlot: true,
+    },
+  })
+  const hazard = (name) => fitted.tables.find((t) => t.name === name).rows
+  assert.equal(hazard('Cox model').length, 3)
+  assert.equal(hazard('Proportional hazards test').at(-1)[2], 3)
+  assert.equal(hazard('Observation residuals').length, 128)
+  assert.equal(hazard('DFBETA').length, 64)
+  assert.match(fitted.plots[2].title, /Scaled Schoenfeld/)
   const mixed = await api.execute('science_catalog', { area: 'analysis', id: 'mixed_factorial' })
   assert.match(mixed.controls.levelOrder.help, /reference/)
   assert.match(mixed.controls.contrastPlan.help, /terms/)
@@ -217,7 +248,13 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     options: { columns: ['Time', 'Volume', 'ID'], levelOrder: { 0: ['Before'] }, categoryLayer: 'plain' },
   })
   const paths = ScienceData.chart({ plot: portrait.plots[0] }).plot.series.filter((v) => v.shape === 'link')
-  assert.deepEqual(paths.map((s) => s.points.map((p) => p[1])), [[8, 14], [12, 9]])
+  assert.deepEqual(
+    paths.map((s) => s.points.map((p) => p[1])),
+    [
+      [8, 14],
+      [12, 9],
+    ],
+  )
   const selection = await api.execute('science_catalog', { area: 'analysis', id: 'curve_set' })
   assert.equal(Object.keys(selection.equations).length, Object.keys(selection.models).length)
   const curves = await api.execute('analyze_data', {

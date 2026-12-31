@@ -121,6 +121,9 @@
   margin-bottom: 8px;
   font-size: 13px;
 }
+#rgSetup.rg-single .rg-expression {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
 #rgSetup .rg-expression span:first-child {
   text-align: center;
 }

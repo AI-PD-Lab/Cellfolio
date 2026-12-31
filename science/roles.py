@@ -197,4 +197,10 @@ def register(methods):
         delayed="Time|Event 0/1|Entry|Predictor+",
         delayed_strata="Time|Event 0/1|Entry|Stratum|Predictor+",
     )
+    assign(
+        "cox_intervals",
+        "Subject|Start|Stop|Event 0/1|Predictor+",
+        "intervalStrata",
+        **{"true": "Subject|Start|Stop|Event 0/1|Stratum|Predictor+"},
+    )
     assign("pivot_table", "Row|Column|Value")

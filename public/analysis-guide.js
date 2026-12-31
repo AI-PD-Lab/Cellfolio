@@ -371,7 +371,7 @@ const AnalysisGuide = (() => {
       'survive',
       'Time to event with right censoring',
       'Specify how events and censoring are coded. Report time units and numbers at risk. A restricted mean needs a time horizon.',
-      'survival rmst cox aft aft_groups',
+      'survival rmst cox cox_intervals aft aft_groups',
     ],
     [
       'competing',
