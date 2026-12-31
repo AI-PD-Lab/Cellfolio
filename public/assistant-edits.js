@@ -18,6 +18,7 @@ const AssistantEdits = (() => {
     'replaceText',
     'blockStyle',
     'chartStyle',
+    'matchGraphs',
   ]
   const available = [...insert, ...revise]
   const sketch = 'x y w h rot layerName color stroke weight radius noFill dashed tip'
@@ -37,6 +38,7 @@ const AssistantEdits = (() => {
     set: 'values',
     style: 'values',
     chartStyle: 'values preset keepBox',
+    matchGraphs: 'action x y align layout area columns gap margin',
   }
   const chartProps =
     'palette ratio grid font title titleSize subtitle size legend lineColor background barWidth valueColor valueSize'
@@ -70,6 +72,7 @@ const AssistantEdits = (() => {
           (o.trace?.illustration && 'Protein structure') ||
           o.parametric?.type ||
           o.ribbon?.preset ||
+          o.chart?.title ||
           o.chart?.method ||
           o.kind
     return take(label || o.kind, 100)
@@ -161,6 +164,9 @@ const AssistantEdits = (() => {
         item.fields = Object.fromEntries(chartProps.split(' ').map((k) => [k, schema.properties[k]]))
         item.presets = presets
       }
+      if (op === 'matchGraphs')
+        item.details =
+          'Align plotting areas of 2–24 individual scientific graphs. Use none or union for x and y. Choose keep, row, column or grid for layout. Share axes only in comparable units. Use action detach to restore independent limits.'
       if (op === 'group') item.example = { name: 'Panel A' }
       if (op === 'add') {
         item.objectFields = sketch.split(' ')
@@ -285,6 +291,11 @@ const AssistantEdits = (() => {
       }
       if (op === 'set' || op === 'style') only(options.values, properties)
       if (op === 'chartStyle' && options.values) only(options.values, chartProps)
+      if (op === 'matchGraphs')
+        check(
+          ['x', 'y'].every((k) => ['none', 'union'].includes(options[k] ?? 'none')),
+          'Use the graph editor to narrow axis limits.',
+        )
       if ((op === 'align' && options.key != null) || op === 'matchSize') options.key = resolve(options.key)
       if (op === 'connect') {
         options.from = resolve(options.from)

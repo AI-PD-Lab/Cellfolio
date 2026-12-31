@@ -11,9 +11,9 @@ const request = new Request(base + '/api/info')
 const advertised = async (api) =>
   (await api.rpc({ id: 1, method: 'tools/list' })).result.tools.map((t) => t.name)
 
-test('The guide is searchable and groups its 22 core tasks with unique links', () => {
+test('The guide is searchable and groups its core tasks with unique links', () => {
   assert.equal(new Set(G.topics.map((t) => t.id)).size, G.topics.length)
-  assert.ok(G.topics.length >= 22)
+  assert.ok(G.topics.length >= 28)
   assert.equal(G.filter().length, G.topics.length)
   for (const key of Object.keys(G.groups)) assert.ok(G.filter('', key).length >= 1)
   for (const t of G.topics) {

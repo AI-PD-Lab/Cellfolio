@@ -49,6 +49,7 @@ const AssistantReview = (() => {
     groupName: 'Group',
     groups: 'Group',
     chart: 'Graph style',
+    plotGroup: 'Matched axes and layout',
     color: 'Color',
     stroke: 'Outline',
     flip: 'Flip',

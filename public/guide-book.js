@@ -601,6 +601,94 @@ const GuideBook = (() => {
   )
   add(
     'graphs',
+    'paired-data',
+    'Draw paired profiles and grouped distributions',
+    'chart-line',
+    'Show individual measurements, group summaries and matched observations on the same plot.',
+    [
+      [
+        'Identify the unit',
+        'For a paired profile assign the visit or condition, response and subject ID. Add a series column to separate groups. A path belongs to one ID within one series.',
+        'data:paired_values',
+      ],
+      [
+        'Review order and missing data',
+        'Use Category order to arrange visits without sorting the worksheet. Check repeated rows per visit and decide how to show a missing visit. A gap means no value was recorded there.',
+        'data:paired_values',
+      ],
+      [
+        'Compare independent observations',
+        'Use grouped distributions to see the observations beside a box or a density. Choose the summary mark and interval, then label both in your caption.',
+        'data:grouped_values',
+      ],
+      [
+        'Add a continuous color variable',
+        'Assign a third number to Color. Set the color map and limits in Style. Describe what each color and point means.',
+        'data:color_strip',
+      ],
+    ],
+    'Decide what counts as an independent observation before summarizing repeats or computing confidence intervals.',
+    ['data:unpivot', 'data:paired', 'data:before_after', 'matchGraphs'],
+  )
+  add(
+    'graphs',
+    'contrasts',
+    'Plan comparisons across groups and visits',
+    'list-checks',
+    'Name the differences you intend to estimate and decide which comparisons belong in the same family.',
+    [
+      [
+        'Assign the design',
+        'Use the model that represents the data. In a factorial analysis, check factor labels and their order. A paired or repeated design also needs the correct unit of observation.',
+        'data:factorial',
+      ],
+      [
+        'Choose comparisons',
+        'Select planned comparisons. For a difference, put +1 on the mean of interest and −1 on the reference. For a difference of two changes, reverse the second pair of signs.',
+        'data:factorial',
+      ],
+      [
+        'Review uncertainty',
+        'Read the estimated difference, interval and adjusted p value. State which comparisons share a correction. Pointwise intervals apply to individual estimates.',
+        'data:anova',
+      ],
+    ],
+    'Use the original group labels in the comparison plan. Recheck signs, missing combinations and model assumptions whenever the data change.',
+    ['data:anova_long', 'data:summary_anova', 'data:repeated', 'data:mixed'],
+  )
+  add(
+    'graphs',
+    'event-curves',
+    'Plot survival and competing events',
+    'chart-spline',
+    'Start with event definitions and follow-up. Compare observed curves or plot predictions for named profiles.',
+    [
+      [
+        'Show time at risk',
+        'Choose the time column, event indicator and groups. Add a risk table in Style. Choose times of interest in Setup and check how many observations remain at each time.',
+        'data:survival',
+      ],
+      [
+        'Separate first events',
+        'Use distinct codes for competing outcomes and zero for censoring. Select a cause and inspect its cumulative incidence and the comparison across groups.',
+        'data:competing',
+      ],
+      [
+        'Inspect a Cox model',
+        'Check reference levels, ties, residuals and proportional hazards diagnostics. For time-varying predictors use start and stop intervals and a subject ID.',
+        'data:cox',
+      ],
+      [
+        'Compare named profiles',
+        'For a subdistribution model select one event type. Enter predictor values for each profile in their original units. Check the reference profile, interval type and prediction times.',
+        'data:fine_gray',
+      ],
+    ],
+    'A cause-specific hazard, a subdistribution hazard and a cumulative probability answer different questions. Label the quantity and time units on every panel.',
+    ['data:cox_intervals', 'data:rmst', 'data:aft_groups'],
+  )
+  add(
+    'graphs',
     'combine',
     'Combine series and small multiples',
     'panels-top-left',

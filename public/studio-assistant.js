@@ -81,7 +81,7 @@ const StudioAssistant = (() => {
       .find(([name]) => (' ' + value + ' ').includes(' ' + name + ' '))?.[1]
   }
   const nativeToolIds = new Set(
-    'panel:icons panel:layers panel:arrange panel:brushes bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio typeStudio textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
+    'panel:icons panel:layers panel:arrange panel:brushes bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio typeStudio textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
       ' ',
     ),
   )
@@ -93,7 +93,7 @@ const StudioAssistant = (() => {
     )
   }
   const actionWords =
-    /^(?:please\s+)?(?:(?:can|could|would|will) you (?:please )?)?(?:use|align|line up|center|centre|distribute|space|match|arrange|layout|lay out|rotate|turn|flip|mirror|resize|scale|move|shift|nudge|place|adjust|group|connect|join|link|draw|create|insert|add|color|colour|recolor|recolour|set|change|replace|rename|label|make|increase|reduce|decrease|shorten|condense|trim|fix|tighten|stretch|italicize|bold|underline|apply)\b/i
+    /^(?:please\s+)?(?:(?:can|could|would|will) you (?:please )?)?(?:use|align|line up|center|centre|distribute|space|match|unlink|unmatch|detach|share|sync|synchronize|synchronise|arrange|layout|lay out|rotate|turn|flip|mirror|resize|scale|move|shift|nudge|place|adjust|group|connect|join|link|draw|create|insert|add|color|colour|recolor|recolour|set|change|replace|rename|label|make|increase|reduce|decrease|shorten|condense|trim|fix|tighten|stretch|italicize|bold|underline|apply)\b/i
   const shorten =
     /\b(shorten|shorter|condense|compress|succinct|concise|trim|brevity|kürze|kürzen|kürzer)\b/i
   const feedback =
@@ -232,6 +232,22 @@ const StudioAssistant = (() => {
     return audit.issues.filter((o) => ids.has(o.id)).map((o) => ({ ...o, ref: ids.get(o.id) }))
   }
   const guides = [
+    [
+      /\b(?:survival|kaplan meier|cox|fine gray|competing risks?|cumulative incidence|hazards?|risk table|log rank|schoenfeld)\b/,
+      'event-curves',
+    ],
+    [
+      /\b(?:contrasts|planned (?:comparison|comparisons|contrast)|compare (?:means|visits)|comparison family|difference of differences|multiple comparisons)\b/,
+      'contrasts',
+    ],
+    [
+      /\b(?:paired (?:values|plots?|profiles?|data|graphs?|observations)|grouped (?:distributions?|plots?|values|points)|subject paths?|color strips?|category order)\b/,
+      'paired-data',
+    ],
+    [
+      /\b(?:small multiples|combine series|matched graphs|plot (?:areas?|edges?)|match (?:graphs|plots)|(?:shared|match|align|link) (?:x |y )?(?:axes|axis|limits?|ranges?))\b/,
+      'combine',
+    ],
     [
       /\b(?:select|drag|modifier|option click|ctrl|control click|multi select|align|distribute|space evenly|proportions?|aspect ratio|proportional|resize|scaling|stretch|group)\b/,
       'select',
@@ -523,6 +539,74 @@ const StudioAssistant = (() => {
     if (result) return show('the “' + result.name + '” icon', 'icon', { key: result.id, ...box(170) })
     return null
   }
+  function graphPlan(v, list) {
+    const words = basic(v)
+    const area = /\b(?:plot|graph|chart)(?:ting)? (?:frames?|areas?|edges?)\b/.test(words)
+    const axis = /\b(?:axes|axis|[xy] (?:ranges?|scales?|limits?))\b/.test(words)
+    const graph = /\b(?:graphs|plots|charts)\b/.test(words)
+    const share = /\b(?:link|share|shared|same|common|synchroni[sz]e|match|sync)\b/.test(words)
+    if (
+      !(area && /\b(?:align|match|line up)\b/.test(words)) &&
+      !(axis && share) &&
+      !(
+        graph &&
+        /\b(?:match|unlink|unmatch|detach)\b/.test(words) &&
+        !/\b(?:sizes?|widths?|heights?|colors?|colours?|fonts?|styles?|positions?|appearance)\b/.test(words)
+      )
+    )
+      return
+    const charts = list.filter((o) => o.kind === 'chart')
+    if (charts.length < 2 || charts.length > 24)
+      return reply(
+        'Select 2–24 unlocked graphs with X and Y axes. Include all the graphs you want to match and reopen Match graphs to review the set.',
+        ['matchGraphs'],
+      )
+    if (/\b(?:reference|clip|crop|independent|except|only the first|breaks?)\b/.test(words))
+      return reply(
+        'In Match graphs you can choose a reference, adjust each range and review which observations would fall outside the plot.',
+        ['matchGraphs'],
+      )
+    const detach = /\b(?:unlink|unmatch|detach)\b/.test(words)
+    if (detach && /\b(?:data|worksheet|source|points|layers)\b/.test(words)) return
+    const explicit = ['x', 'y'].filter((k) => words.split(' ').includes(k))
+    const both = !explicit.length || /\b(?:both|all axes)\b/.test(words)
+    const shared = axis && share ? (both ? ['x', 'y'] : explicit) : []
+    const layout = /\b(?:row|side by side)\b/.test(words)
+      ? 'row'
+      : /\b(?:column|stacked)\b/.test(words)
+        ? 'column'
+        : /\b(?:grid|columns|rows)\b/.test(words)
+          ? 'grid'
+          : 'keep'
+    const count = words.match(/\b(\d+) columns?\b/)
+    const gap = v.match(/\b(?:gap(?: of)?|spacing(?: of)?)\s+(\d+(?:\.\d+)?)\s*(?:px|pixels?)?\b/i)
+    const options = detach
+      ? { action: 'detach' }
+      : {
+          x: shared.includes('x') ? 'union' : 'none',
+          y: shared.includes('y') ? 'union' : 'none',
+          align: true,
+          layout,
+          ...(layout === 'keep'
+            ? {}
+            : { area: /\b(?:artboard|page|canvas)\b/.test(words) ? 'page' : 'selection' }),
+          ...(count && layout === 'grid' ? { columns: Number(count[1]) } : {}),
+          ...(gap && layout !== 'keep' ? { gap: Number(gap[1]) } : {}),
+        }
+    const message = detach
+      ? 'Restore independent plot edges and ranges. Positions stay the same.'
+      : sentences([
+          'Align the plot edges of ' + charts.length + ' graphs.',
+          shared.length
+            ? 'Share the full ' +
+              shared.map((k) => k.toUpperCase()).join(' and ') +
+              (shared.length > 1 ? ' ranges.' : ' range.') +
+              ' Check that the units agree.'
+            : 'Keep independent axis ranges.',
+          layout === 'keep' ? 'Keep their positions.' : 'Fit a ' + layout + ' to the ' + options.area + '.',
+        ])
+    return proposal(message, [{ op: 'matchGraphs', ids: refs(charts), options }])
+  }
   function changes(E, c, q, env) {
     if (c.omitted)
       return reply(
@@ -538,6 +622,8 @@ const StudioAssistant = (() => {
         )
     const list = targets(c, /\breplace\b/i.test(v) ? 'labels' : v)
     if (!list.length) return idle()
+    const planned = graphPlan(v, list)
+    if (planned) return planned
     const commands = [],
       descriptions = [],
       ids = refs(list)

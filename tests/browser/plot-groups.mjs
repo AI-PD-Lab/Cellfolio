@@ -104,4 +104,32 @@ await inStudio(async ({ page: p, run, click, wait }) => {
 
   await p.keyboard.press('Escape')
   await wait('!$("#lab").open')
+  await run('applyBoard(engine.validate(' + JSON.stringify(fig) + '),["g1","g0","g2"])')
+  let sent = 0
+  await p.route('**/api/assistant', async (route) => {
+    sent++
+    await route.abort()
+  })
+  await run('openPanel("assistant")')
+  const send = async (text) => {
+    await p.locator('#prompt').fill(text)
+    await p.keyboard.press('Enter')
+    await wait('!chatBusy&&messages.length')
+  }
+  await send('Match the selected graphs in a row and share the Y axis')
+  await click('.ar-review')
+  await wait('$("#arPreview1")?.naturalWidth>0')
+  assert.ok(await run('doc.things.every(o=>!o.plotGroup)'))
+  assert.match(await p.locator('#assistantReview').innerText(), /Matched axes and layout/)
+
+  await click('[data-ar=apply]')
+  await wait('!$("#assistantReview")&&doc.things.every(o=>o.plotGroup?.y==="union")')
+  await run('acts.undo()')
+  await wait('doc.things.every(o=>!o.plotGroup)')
+  await send('How can I set category order for paired profiles?')
+  await wait('!!$(".chatGuide")')
+  await click('.chatGuide')
+  await wait('document.body.innerText.includes("Draw paired profiles and grouped distributions")')
+
+  assert.equal(sent, 0)
 })

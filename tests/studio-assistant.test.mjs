@@ -332,3 +332,54 @@ test('the MCP model has no hidden labels, paths, sheets, image pixels or unrevie
   )
   assert.equal(records.size, 1)
 })
+
+test('The local assistant proposes matched graph layouts and offers analysis guides without sending worksheet content', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const matched = E.validate(
+    JSON.parse(await readFile(new URL('../examples/paired-tasks.cellfolio', import.meta.url), 'utf8')),
+  )
+  const graphs = matched.things.filter((o) => o.chart),
+    ids = graphs.map((o) => o.id)
+  const { refs, context } = A.AssistantEdits.context(matched, ids)
+  assert.ok(!context.includes('S01'))
+  const unmatch = ask('Unlink the selected graphs', 'chat', ids, matched)
+  assert.ok(unmatch.after.filter((o) => o.chart).every((o) => !o.plotGroup))
+  const doc = unmatch.review.doc
+  const steps = ask('Match the selected graphs in a row and share the Y axis', 'chat', ids, doc)
+  assert.equal(steps.commands[0].op, 'matchGraphs')
+  assert.equal(steps.commands[0].options.area, 'selection')
+  assert.equal(steps.review.changes.length, 3)
+  assert.ok(
+    steps.after.filter((o) => o.chart).every((o) => o.plotGroup.x === 'none' && o.plotGroup.y === 'union'),
+  )
+  const shared = ask('Link both axes', 'chat', ids, doc)
+  assert.ok(
+    shared.after
+      .filter((o) => o.chart)
+      .every((o) => o.plotGroup.x === 'union' && o.plotGroup.y === 'union'),
+  )
+  assert.equal(ask('Match the plot areas', 'edit', ids, doc).commands[0].options.layout, 'keep')
+  const grid = ask('Match the plots in a grid with two columns and a gap of 15 px', 'chat', ids, doc)
+    .commands[0]
+  assert.equal(grid.options.columns, 2)
+  assert.equal(grid.options.gap, 15)
+  assert.equal(ask('How do I match graphs?', 'chat', ids, doc).review, null)
+  assert.equal(ask('Match graphs to the reference', 'chat', ids, doc).review, null)
+  assert.throws(
+    () =>
+      A.AssistantEdits.plan(
+        E,
+        matched,
+        [{ op: 'matchGraphs', ids: [...refs.keys()], options: { x: 'reference' } }],
+        refs,
+      ),
+    /narrow/,
+  )
+  assert.throws(() => ask('Match plots', 'edit', ids.slice(0, 2), matched), /unselected/)
+  for (const [question, expected] of [
+    ['How can I set category order for paired profiles?', /visit|subject/i],
+    ['Show me an analysis of competing risks', /event|incidence/i],
+    ['Help me choose planned comparisons', /comparison/i],
+  ])
+    assert.match(ask(question, 'chat', ids, doc).text, expected)
+})
