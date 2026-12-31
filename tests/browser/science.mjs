@@ -104,7 +104,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await click('.figureCard')
   await wait('home.hidden')
   const open = async () => {
-    await run('sel=[doc.things[0].id];paint();updateContext()')
+    await run('sel=[doc.sheets?.[0]?.imageResult?.image || doc.things[0].id];paint();updateContext()')
     await click('[data-a=editImageLab]')
     await idle()
     await wait('$("#ilBitmap").naturalWidth>0')
@@ -115,7 +115,8 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   console.log('✓ OME-TIFF, projection, calibrated overlay, persistent project')
   await step('leftView:tools')
   await step('examples')
-  await set('sample', 'spots')
+  const original = await run('JSON.stringify(doc.things[0])')
+  await p.locator('#ilExampleList').selectOption('spots')
   await click('#labOverlay .primary')
   await idle()
   for (const op of ['threshold.compute', 'threshold.apply', 'analyze.particles']) await operation(op)
@@ -133,8 +134,11 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await valid()
   await step('accept')
   await added()
+  assert.equal(await run('doc.things.length'), 3)
+  assert.equal(await run('JSON.stringify(doc.things[0])'), original)
+  assert.equal(await run('doc.sheets[0].imageResult.image'), await run('doc.things[1].id'))
   const values =
-    '[doc.sheets[0].revision,doc.sheets[0].rows[0][1],doc.things[1].chart.link.revision,doc.things[1].chart.plot.series[0].points[0][1]]'
+    '[doc.sheets[0].revision,doc.sheets[0].rows[0][1],doc.things[2].chart.link.revision,doc.things[2].chart.plot.series[0].points[0][1]]'
   const before = await run(values)
   await open()
   await step('leftView:history')
@@ -155,6 +159,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   assert.deepEqual(await run(values), before)
   await run('historyStep(true)')
   assert.deepEqual(await run(values), after)
+  assert.equal(await run('JSON.stringify(doc.things[0])'), original)
   await open()
   await step('linkedResults')
   await field('retainLinks').uncheck()
