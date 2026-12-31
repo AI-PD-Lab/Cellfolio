@@ -44,6 +44,13 @@ const Appearance = (() => {
     path: 'Curve',
     image: 'Image mask',
   }
+  const combinations = {
+    intersect: 'Intersect',
+    add: 'Add',
+    subtract: 'Subtract',
+    xor: 'Exclude overlap',
+    replace: 'Replace',
+  }
   const parts = ['paints', 'effects', 'masks']
   const shape = (o) => ['rect', 'ellipse', 'path'].includes(o?.kind)
   const check = (v, m = 'Check the appearance settings.') => {
@@ -208,7 +215,7 @@ const Appearance = (() => {
   function mask(v) {
     obj(
       v,
-      'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels',
+      'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine',
     )
     const kind = pick(v.kind, Object.keys(masks))
     const result = {
@@ -217,6 +224,7 @@ const Appearance = (() => {
       invert: bool(v.invert ?? false),
       feather: n(v.feather ?? 0, 0, 150),
     }
+    if (v.combine != null) result.combine = pick(v.combine, Object.keys(combinations))
     if (['linear', 'radial'].includes(kind)) {
       Object.assign(result, coords(v))
       if (kind === 'radial' && !v.start) result.start = [0.5, 0.5]
@@ -534,7 +542,7 @@ const Appearance = (() => {
       'x="' + -pad + '" y="' + -pad + '" width="' + (o.w + 2 * pad) + '" height="' + (o.h + 2 * pad) + '"'
     )
   }
-  function fade(o, m, id, content, pad) {
+  function maskDefinition(o, m, id, pad) {
     const bounds = box(o, pad)
     const a = m.invert ? 'white' : 'black',
       b = m.invert ? 'black' : 'white'
@@ -639,7 +647,54 @@ const Appearance = (() => {
       inner +
       (m.opacity < 1 ? '<rect ' + bounds + ' fill="white" opacity="' + (1 - m.opacity) + '"/>' : '') +
       '</mask>'
-    return '<defs>' + def + '</defs><g mask="url(#' + id + ')">' + content + '</g>'
+    return def
+  }
+  // Composite white-on-black coverage in sRGB. Strength interpolates between
+  // the previous mask and the chosen operation. Keeping each original mask as
+  // its own definition also keeps path and gradient edits independent.
+  function masked(o, list, id, body, pad) {
+    const visible = list.map((m, i) => [m, id + '-mask' + i]).filter(([m]) => !m.hidden)
+    if (!visible.length) return body
+    if (visible.every(([m], i) => !i || !m.combine || m.combine === 'intersect')) {
+      for (const [m, token] of visible)
+        body = `<defs>${maskDefinition(o, m, token, pad)}</defs><g mask="url(#${token})">${body}</g>`
+      return body
+    }
+    const bounds = box(o, pad)
+    const rect = (fill, key) => `<rect ${bounds} fill="${fill}"${key ? ' mask="url(#' + key + ')"' : ''}/>`
+    const gray = (key, invert = false) =>
+      rect(invert ? 'white' : 'black') + rect(invert ? 'black' : 'white', key)
+    const [base, first] = visible[0]
+    let defs = maskDefinition(o, base, first, pad),
+      prev = first
+    for (const [v, token] of visible.slice(1)) {
+      if (v.opacity === 0) continue
+      const op = v.combine || 'intersect'
+      const next = token + '-combined'
+      // Intersect darkens the destination where the source mask is absent.
+      defs += maskDefinition(
+        o,
+        { ...v, opacity: 1, invert: op === 'intersect' ? !v.invert : v.invert },
+        token,
+        pad,
+      )
+      let layer
+      if (op === 'replace') layer = gray(token)
+      else if (op === 'xor') layer = `<g mask="url(#${token})">${gray(prev, true)}</g>`
+      else layer = rect(op === 'add' ? 'white' : 'black', token)
+      defs += `<mask id="${next}" maskUnits="userSpaceOnUse" ${bounds} color-interpolation="sRGB">${gray(prev)}<g opacity="${v.opacity}">${layer}</g></mask>`
+      prev = next
+    }
+    return `<defs>${defs}</defs><g mask="url(#${prev})">${body}</g>`
+  }
+  function maskView(o, values, id) {
+    const list = validate({ masks: values }, o).masks || []
+    const rect = `<rect width="${o.w}" height="${o.h}"`
+    return (
+      rect +
+      ' fill="black"/>' +
+      masked(o, list, id, rect + ' fill="white"/>', Math.max(12, ...list.map((v) => v.feather * 3)))
+    )
   }
 
   function padding(a) {
@@ -816,8 +871,7 @@ const Appearance = (() => {
       (o.fs || 0) * 0.6,
       ['strand', 'line', 'leader', 'arrow'].includes(o.kind) ? Math.max(o.h, o.w) : 0,
     )
-    for (const [i, m] of (a.masks || []).entries())
-      if (!m.hidden) target = fade(o, m, id + '-mask' + i, target, pad)
+    if (a.masks) target = masked(o, a.masks, id, target, pad)
     if (a.effects) target = filterStack(o, a.effects, id + '-fx', target, pad)
     return target
   }
@@ -1002,6 +1056,9 @@ const Appearance = (() => {
       lighting:
         'Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. A color overlay accepts blend from blendModes.',
       masks: starter.masks(),
+      combinations,
+      combineMasks:
+        'The first visible mask establishes coverage. Later masks use combine: intersect (default), add, subtract, xor to exclude overlap, or replace. Each strength mixes the result with the previous coverage. For example, a rectangle and an ellipse with combine subtract on the ellipse cut a round hole. Hidden masks are skipped.',
       paints: starter.paints(),
       paintTypes: paints,
       colorFields: FieldPaint.guide(),
@@ -1046,6 +1103,8 @@ const Appearance = (() => {
     effects,
     adjustments: TonalAdjustments,
     masks,
+    combinations,
+    maskView,
     pathMask,
     draw,
     padding,

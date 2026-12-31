@@ -131,6 +131,14 @@ Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. E
 
 Keep a `.cellfolio` project to preserve part edits, geometry and effects. SVG viewers and other editors vary in how they handle filters and blends.
 
+### Combine editable masks
+
+Select a layer and open **Appearance → Masks**. Add a rectangle or ellipse, then drag its center and corner to place it. Add a second mask and choose **Combine with masks below**. **Add** reveals both areas, **Intersect** keeps their common area, **Subtract** cuts a hole and **Exclude overlap** hides the part they share. **Replace** starts again with the new area. Lower the top mask’s opacity to soften its effect.
+
+![Three masks combine two ellipses and a center cutout](images/combine-masks.png)
+
+Use **Show combined mask** while dragging. White reveals the artwork, gray makes it translucent and black hides it. Switch back to **Show artwork** before judging its appearance in the figure. You can mix shape masks with gradients and photos, hide individual masks or reorder them. The first visible mask at the bottom sets the starting area.
+
 ### Adjust displayed colors
 
 Right-click an unlocked layer and choose **Color & appearance → Color adjustments**. Click **Curves**, **Levels** or another adjustment. Changes appear in the Effects list. Use **Original** to compare, drag rows to change the order, then choose **Apply appearance**. Reopen a layer to revise the settings. **Save style** keeps a reusable copy.

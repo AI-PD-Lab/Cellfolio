@@ -229,3 +229,53 @@ test('Blended overlays preserve coverage and lighting can have its own strength'
   assert.match(svg, /flood-opacity="0.9"/)
   assert.equal(ink(E.validate(light)).effects[0].opacity, 0)
 })
+
+test('Editable mask operators combine coverage in order, keep independent strength and skip hidden entries', async () => {
+  const layer = { ...base, things: [base.things[0]] }
+  const first = { kind: 'rect', w: 0.55 }
+  const next = { kind: 'rect', x: 0.3, w: 0.5 }
+  const expected = {
+    intersect: [0, 1, 0, 0],
+    add: [1, 1, 1, 0],
+    subtract: [1, 0, 0, 0],
+    xor: [1, 0, 1, 0],
+    replace: [0, 1, 1, 0],
+  }
+  const check = async (masks, wanted) => {
+    const d = change(layer, set({ masks }))
+    assert.deepEqual(E.validate(d), d)
+    const at = await colors(d)
+    for (const [i, x] of [130, 211, 301, 399].entries())
+      assert.ok(
+        Math.abs(at(x, 139)[3] - 255 * wanted[i]) < 3,
+        JSON.stringify({ masks, x, value: at(x, 139), wanted }),
+      )
+  }
+  for (const [combine, values] of Object.entries(expected)) {
+    await check([first, { ...next, combine }], values)
+    await check(
+      [first, { ...next, combine, opacity: 0.5 }],
+      values.map((v, i) => (v + Number(i < 2)) / 2),
+    )
+    await check([first, { ...next, combine, hidden: true }], [1, 1, 0, 0])
+    await check(
+      [
+        { ...first, hidden: true },
+        { ...next, combine },
+      ],
+      [0, 1, 1, 0],
+    )
+  }
+  await check(
+    [
+      first,
+      { ...next, combine: 'xor' },
+      { kind: 'rect', x: 0.1, w: 0.85, combine: 'subtract', opacity: 0.25 },
+    ],
+    [0.75, 0, 0.75, 0],
+  )
+  await check([first, { ...next, combine: 'subtract', invert: true }], [0, 1, 0, 0])
+  await check([first, { ...next, combine: 'add' }, { ...first, invert: true }], [0, 0, 1, 0])
+  await check([], [1, 1, 1, 1])
+  assert.throws(() => change(layer, set({ masks: [{ ...first, combine: 'skip' }] })))
+})

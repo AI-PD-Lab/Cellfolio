@@ -47,6 +47,17 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await go('compare')
 
   await go('duplicate')
+  await field('v.combine').selectOption('subtract')
+  await go('maskPreview')
+  assert.ok(await run('!!$("#apCoverage")'))
+  await dragHandle('center', -80, 14)
+  await go('compare')
+  assert.ok(await run('!$("#apCoverage")'))
+  await go('compare')
+  await go('maskPreview')
+  assert.ok(await run('!$("#apCoverage")'))
+  await go('undo')
+  await go('undo')
   await go('undo')
   await go('scope:page')
 

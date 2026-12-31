@@ -51,6 +51,7 @@ function appearanceDialog(initial = '', adjust = false) {
     zoom = 1,
     context = 'detail',
     compared = false,
+    maskPreview = false,
     drag = null,
     valid = true
   let colorChanged = false,
@@ -291,6 +292,9 @@ function appearanceDialog(initial = '', adjust = false) {
         ? '<i class="ap-sample" style="background:' + stateColor(v) + '"></i>'
         : ico(icons2[v.kind] || 'sliders-horizontal')) +
       '<span>' +
+      (k === 'masks' && stacks.masks.slice(0, i).some((m) => !m.hidden)
+        ? esc(A.combinations[v.combine || 'intersect']) + ' · '
+        : '') +
       esc(heading(v)) +
       (v.kind === 'stroke' ? ' · ' + round(v.width) + ' px' : '') +
       '</span><small>' +
@@ -551,6 +555,23 @@ function appearanceDialog(initial = '', adjust = false) {
   }
   function maskPanel(v) {
     return (
+      row(
+        b(
+          'maskPreview',
+          maskPreview ? 'image' : 'scan',
+          maskPreview ? 'Show artwork' : 'Show combined mask',
+        ),
+      ) +
+      (stacks.masks.slice(0, at).some((m) => !m.hidden)
+        ? pick(
+            'v.combine',
+            'Combine with masks below',
+            v.combine || 'intersect',
+            Object.entries(A.combinations),
+          )
+        : help(
+            'The bottom visible mask defines the starting area. Add another mask to cut away or reveal more.',
+          )) +
       (v.kind === 'image'
         ? b('replaceMask', 'image', 'Replace image') +
           check('v.alpha', 'Use transparency only', v.alpha) +
@@ -770,7 +791,13 @@ function appearanceDialog(initial = '', adjust = false) {
       }
       if (items.length > 1 && handles) message += ' Handles are shown on the first layer.'
       q('#apHelp').textContent = compared ? message : tones.helpText(v) || message
-      const render = () => shown.map((o) => svgThing(o, false)).join('')
+      const coverage = !compared && maskPreview && mode === 'masks' && v
+      if (coverage)
+        q('#apHelp').textContent = 'White reveals the layer. Black hides it. Gray keeps partial coverage.'
+      const render = () =>
+        coverage
+          ? `<g id="apCoverage" transform="translate(${base.x} ${base.y}) rotate(${base.rot} ${base.w / 2} ${base.h / 2})">${A.maskView(base, stacks.masks, 'ap-coverage')}</g>`
+          : shown.map((o) => svgThing(o, false)).join('')
       svg.style.cursor = (v?.sources && fieldEditor.drawing()) || tones.control(v) ? 'crosshair' : ''
       svg.innerHTML = bg + (drag || activeField ? FieldPaint.draft(render) : render()) + handles
       ui.message(msg())
@@ -1068,6 +1095,11 @@ function appearanceDialog(initial = '', adjust = false) {
     const [key, k, i] = cmd.split(':')
     const v = entry()
     activeField = ''
+    if (key === 'maskPreview') {
+      maskPreview = !maskPreview
+      compared = false
+      return redraw()
+    }
     if (key === 'accept') return apply()
     if (key === 'tone' && v) {
       if (!tones.action(v, k, i)) {
