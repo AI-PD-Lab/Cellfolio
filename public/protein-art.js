@@ -3,7 +3,8 @@
 // retain only their short code and schematic marker geometry.
 // A saved drawing contains short integer polylines in illustration space.
 const ProteinArt = (() => {
-  const C = ProteinComponents
+  const C = ProteinComponents,
+    F = ProteinEnvelope
   const limit = 24 * 1024 * 1024
   const maxSites = 10000
   const maxChains = 256
@@ -16,6 +17,7 @@ const ProteinArt = (() => {
     beads: 'Beads',
     cloud: 'Cloud',
     silhouette: 'Silhouette',
+    envelope: 'Envelope',
   }
   const modes = {
     secondary: 'By structure',
@@ -78,8 +80,13 @@ const ProteinArt = (() => {
     fit: [0.25, 1],
     perspective: [0, 1],
     smooth: [0, 1],
+    cutaway: [0, 1],
+    cutAngle: [-180, 180],
+    softness: [0, 1],
+    lamp: [-180, 180],
+    coreSize: [0.2, 2.4],
   }
-  const choices = { style: styles, mode: modes, palette: palettes }
+  const choices = { style: styles, mode: modes, palette: palettes, envelopeMode: F.modes, core: F.cores }
   const check = (v, m = 'Check the structure illustration.') => {
     if (!v) throw Error(m)
   }
@@ -578,7 +585,15 @@ const ProteinArt = (() => {
     const settings = { ...design },
       keys = d ? new Set(d.chains.map((c) => c.key)) : null
     check(raw && typeof raw === 'object' && !Array.isArray(raw))
-    const validKeys = new Set([...Object.keys(design), 'chains', 'bands', 'components', 'componentLayer'])
+    const validKeys = new Set([
+      ...Object.keys(design),
+      ...Object.keys(ranges),
+      ...Object.keys(choices),
+      'chains',
+      'bands',
+      'components',
+      'componentLayer',
+    ])
     for (const [k, v] of Object.entries(raw)) {
       check(validKeys.has(k), 'Unknown illustration setting ' + k.slice(0, 40) + '.')
       if (k in choices && Object.hasOwn(choices, k)) {
@@ -669,10 +684,12 @@ const ProteinArt = (() => {
       return [(u * cc - t * sc) * scale, (u * sc + t * cc) * scale, h]
     }
   }
-  function project(drawing, raw = {}, retain = true, hitList, componentHits) {
+  function project(drawing, raw = {}, retain = true, hitList, componentHits, preview) {
     const d = validateDrawing(drawing),
       v = style(raw, d)
-    const ribbons = ProteinRibbon.look(v),
+    const envelope = v.style === 'envelope'
+    const core = envelope ? { ...v, style: v.core || 'cartoon', size: v.coreSize ?? 0.72 } : v
+    const ribbons = ProteinRibbon.look(core),
       orient = ribbons ? rotation({ ...v, perspective: 0 }) : null
     const rotate = rotation(v),
       palette = palettes[v.palette]
@@ -689,7 +706,7 @@ const ProteinArt = (() => {
     for (const [index, c] of d.chains.entries()) {
       const opt = overrides.get(c.key) || {}
       if (opt.hidden) continue
-      const frame = ribbons ? ProteinRibbon.trace(c, v, rotate, orient) : null
+      const frame = ribbons ? ProteinRibbon.trace(c, core, rotate, orient) : null
       const points = frame?.points || []
       if (!frame)
         for (let i = 0; i < c.xyz.length; i += 3) points.push(rotate(c.xyz[i], c.xyz[i + 1], c.xyz[i + 2]))
@@ -723,6 +740,7 @@ const ProteinArt = (() => {
           secondary,
           rail,
           scale,
+          ...(envelope ? { radiusScale: (opt.size || 1) * (bands[j]?.size || 1) } : {}),
           points: [p, left, right, q],
           depth,
           t: (j - 0.5) / (points.length - 1),
@@ -742,12 +760,13 @@ const ProteinArt = (() => {
       beads: 1,
       cloud: 2.5,
       silhouette: 2.5,
-    }[v.style]
-    const width = round(clip(nominal * v.size * thickness, 0.15, 15))
+    }[core.style]
+    const width = round(clip(nominal * core.size * thickness, 0.15, 15))
     const details = lines.map((s) => round(clip(s.scale * width, 0.12, 32)))
     const maximum = Math.max(...details)
     const extent = Math.max(
       detail.extent,
+      envelope ? F.radius(lines, xy, v) : 0,
       maximum * ((v.style === 'beads' ? 0.84 : ribbons ? 0.89 : 0.5) + v.edge * 0.5) + 1.4,
     )
     const mag = ((256 - 2 * extent) * v.fit) / xy
@@ -772,6 +791,11 @@ const ProteinArt = (() => {
             : v.mode === 'chain'
               ? palette[g.index % palette.length]
               : tint(palette, v.mode === 'length' ? g.t : f))
+      if (envelope)
+        g.albedo =
+          !g.region && !g.opt.color && ['length', 'depth'].includes(v.mode)
+            ? tint(palette, Math.round((v.mode === 'length' ? g.t : f) * 6) / 6)
+            : color
       if (v.style !== 'silhouette' && v.depth > 0) color = shade(color, (f - 0.5) * v.depth * 1.35)
       if (g.rail && v.light > 0) color = shade(color, g.rail.lighting * v.light * 0.93)
       g.paint = color
@@ -803,6 +827,8 @@ const ProteinArt = (() => {
       widths.push(g.width)
     }
     check(segments.length, 'The current depth window hides the whole drawing.')
+    const visible = lines.filter((g) => g.visible)
+    const cover = envelope ? F.render(visible, segments, mag, v, shade, preview) : null
     return {
       width,
       segments,
@@ -813,12 +839,14 @@ const ProteinArt = (() => {
         edge: v.edge,
         widths,
         ...(ribbons ? { rails } : {}),
+        ...(cover ? { skin: cover.skin } : {}),
         ...detail.place(
           map,
-          lines.filter((g) => g.visible).map((g) => g.depth),
+          visible.map((g) => g.depth),
           a[2],
           b[2],
           componentHits,
+          cover?.above,
         ),
       },
       ...(retain ? { drawing: d, view: v } : {}),
@@ -840,7 +868,8 @@ const ProteinArt = (() => {
         ...C.validateMarks(t.marks, widths.length),
       },
     }
-    if (ProteinRibbon.look(t)) {
+    if (look === 'envelope') result.illustration.skin = F.validate(t.skin)
+    if (ProteinRibbon.look(t) || (look === 'envelope' && t.rails != null)) {
       check(Array.isArray(t.rails) && t.rails.length === widths.length, 'Check the ribbon rails.')
       result.illustration.rails = t.rails.map((row) => {
         if (row === null) return null
@@ -869,6 +898,7 @@ const ProteinArt = (() => {
     // Put the glint across the join after both neighboring pieces are
     // painted. Otherwise round end caps break the highlight into dots.
     const marks = C.paint(trace.illustration, shade)
+    const covered = look === 'envelope' && !trace.illustration.skin.showCore
     const joins = new Map()
     const highlights = []
     if (shiny && light > 0) {
@@ -879,10 +909,14 @@ const ProteinArt = (() => {
     }
     for (const [i, s] of trace.segments.entries()) {
       body += marks[i] || ''
+      if (covered) continue
       const [color, x, y, ...p] = s
       const d = 'M' + x + ' ' + y + 'C' + p.join(' '),
         w = widths[i]
-      if (ProteinRibbon.look(trace.illustration) && trace.illustration.rails?.[i]) {
+      if (
+        (ProteinRibbon.look(trace.illustration) || look === 'envelope') &&
+        trace.illustration.rails?.[i]
+      ) {
         const strip = ProteinRibbon.strip(s, trace.illustration, trace.illustration.rails[i], w, shade)
         body += strip.body
         rim += strip.rim
@@ -929,11 +963,13 @@ const ProteinArt = (() => {
         }
       }
     }
+    const group = (name, art) => (art ? '<g data-name="' + name + '">' + art + '</g>' : '')
+    const layered = look === 'envelope' || trace.illustration.marks?.length
     return (
       '<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">' +
-      rim +
-      body +
-      (marks[trace.segments.length] || '') +
+      (layered ? group(covered ? 'Background markers' : 'Backbone', rim + body) : rim + body) +
+      (look === 'envelope' ? group('Envelope', F.markup(trace.illustration)) : '') +
+      group('Foreground markers', marks[trace.segments.length]) +
       '</g>'
     )
   }
@@ -984,6 +1020,10 @@ const ProteinArt = (() => {
       modes,
       palettes,
       defaults: design,
+      envelopeModes: F.modes,
+      coreStyles: F.cores,
+      envelope:
+        'Set style envelope for an illustrative shell over the backbone. size controls radius. Set envelopeMode shade, solid, levels or outline. cutaway reveals the core from 0 to 1. Rotate the divider with cutAngle in degrees. Set core to cartoon, ribbon or trace. Adjust coreSize, lamp direction in degrees and softness. This view has no surface measurements.',
       componentStyles: C.looks,
       components:
         'Use inspect_protein for the component list. On import, provide components as a list of IDs to include. Only selected groups are retained. Up to 512 groups, 2048 points and 4096 explicit links. Set values.componentLayer to front or depth. Use values.components to replace style overrides with [{id,style?,color?,hidden?,size?}]. Size ranges from 0.2 to 3. No bonds are inferred.',

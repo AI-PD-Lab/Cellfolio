@@ -58,6 +58,7 @@ export const extensions = [
   'public/structure-drawings.js',
   'public/protein-ribbon.js',
   'public/protein-components.js',
+  'public/protein-envelope.js',
   'public/protein-art.js',
   'public/chemistry.js',
   'public/chem-files.js',

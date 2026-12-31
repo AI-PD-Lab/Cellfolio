@@ -15,7 +15,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-103%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [44 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [45 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -38,7 +38,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. In version 3.7 and later, use **Help → Check for Updates** to look for a newer installer.
 
-The rest of this page describes the current source. **Compare graphs**, chat revisions for graph comparisons the signal traces example and synchronized image playback are in development. See the [3.8.0 guide](https://github.com/AI-PD-Lab/Cellfolio/blob/v3.8.0/docs/guide.md) for the installed edition.
+The current source includes **Compare graphs**, synchronized image playback, live corner and stroke controls and [editable protein cutaways](docs/illustration.md#make-a-protein-cutaway). These features and their example projects require the development build. See the [3.8.0 guide](https://github.com/AI-PD-Lab/Cellfolio/blob/v3.8.0/docs/guide.md) for the installed edition.
 
 **Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 
@@ -205,7 +205,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 44 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 45 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
 **[Browse nine editable workbooks](docs/workbooks.md)** to try all 297 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
@@ -238,7 +238,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | Exchange data | CSV, TSV, XLSX and PZFX tables. Inspect the imported values and exclusions. |
 | Exchange artwork | [Open and save layered drawings](docs/illustration.md#layered-drawings) directly. Write `.af` pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
 | Draw molecules | [Sketch atoms and bonds](docs/illustration.md#draw-a-chemical-structure) or open SMILES, MOL, SDF, CDX and CDXML files. Keep chemical layers editable and reuse them as icons. |
-| Illustrate proteins | Rotate [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). [Open saved molecular sessions](docs/illustration.md#open-a-saved-molecular-session). Highlight a range or [style individual ligands, ions and water markers](docs/illustration.md#choose-components-in-a-structure). |
+| Illustrate proteins | Rotate [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). [Open saved molecular sessions](docs/illustration.md#open-a-saved-molecular-session). [Draw a cutaway](docs/illustration.md#make-a-protein-cutaway) or [style individual ligands, ions and water markers](docs/illustration.md#choose-components-in-a-structure). |
 
 File formats preserve different information. Keep the original projects and review imported effects and labels. Read the [compatibility notes](docs/guide.md#file-exchange-and-limits) before exchanging unpublished work.
 

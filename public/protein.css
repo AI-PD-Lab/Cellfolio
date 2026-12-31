@@ -92,7 +92,7 @@
 }
 #pr-looks {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(9, minmax(0, 1fr));
   gap: 6px;
   min-width: 0;
 }
@@ -606,7 +606,7 @@
 }
 @media (max-width: 970px) {
   #pr-looks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   #pr-looks button {
     display: flex;
@@ -916,4 +916,46 @@
 }
 .pr .prComponents .prComponentLimit {
   color: #8f530b;
+}
+
+.prEnvelope {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: #fafaff;
+}
+.prEnvelopeBar,
+.prEnvelopePair {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.prEnvelopePair :is(input, select, label) {
+  min-width: 0;
+}
+.prEnvelopeBar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#dialog .prEnvelopeBar button {
+  min-height: 26px;
+  padding: 5px;
+  font-size: 12px;
+  color: #6044b3;
+}
+#prScene [data-envelope-drag] {
+  pointer-events: all;
+  cursor: ew-resize;
+}
+#prScene.spin:has([data-envelope-drag]) {
+  cursor: grabbing;
+}
+#dialog .prEnvelope .prRange {
+  min-width: 0;
+}
+#dialog .prEnvelope input[type='range'] {
+  width: 100%;
 }

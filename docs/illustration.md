@@ -307,6 +307,21 @@ Open **Icons → My icons → Protein structure** and search the [169 included d
 
 <p align="center"><img src="images/protein.png" width="960" alt="A cartoon of ubiquitin in Cellfolio with a helix highlighted in red and controls for marking a range"></p>
 
+### Make a protein cutaway
+
+Open **Home → Templates → Protein cutaways** or [download the two-page project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/protein-cutaways.cfpack). The first page shows three views of the same drawing. The second uses artificial shapes to demonstrate component styles.
+
+<p align="center"><img src="images/gallery/protein-cutaways.png" width="660" alt="Ubiquitin as a cartoon, a cutaway and a solid envelope, with a legend for helices and sheets"></p>
+
+1. Double-click the center illustration. Choose **Envelope** in the row of drawing styles.
+2. Drag the purple divider or use **Cover**, **Half** or **Reveal**. Set **Cut angle** to bring the opening around to another side. Drag anywhere else on the drawing to turn the model.
+3. Choose shaded, solid colors, depth contours or outline only. **Radius** expands the shell around the paths. **Inside** and **Inside width** control the exposed line, ribbon or cartoon. Change the lighting separately.
+4. Save the editable 3D view to return to the divider later. A fixed view and SVG keep the visible vector paths without the divider. In **Edit parts** you can select the **Backbone** or **Envelope** group for separate edits.
+
+<p align="center"><img src="images/protein-envelope.png" width="960" alt="The diagonal divider and envelope controls for a partial cutaway in Cellfolio"></p>
+
+The envelope is an illustration of the backbone. Its contours show relative depth in the drawing. It has no physical scale and does not report molecular area or volume. For surfaces from calibrated image data, open **3D stack** in Image Lab.
+
 ### Choose components in a structure
 
 Open a PDB, mmCIF or supported session file. **Ligands** appears when the chosen drawing contains extra groups. The bundled backbone drawings omit these records.

@@ -599,21 +599,98 @@ const ProteinUI = (() => {
             (drawing.components.length === 1 ? ' component' : ' components')
           : '')
     }
+    let divider = null
+    function envelopeSettings() {
+      const mode = view.envelopeMode || 'shade'
+      return `<div class="prEnvelope">
+        <div class="prEnvelopePair">
+          ${select('envelopeMode', 'Envelope', ProteinEnvelope.modes, mode)}
+          ${select('core', 'Inside', ProteinEnvelope.cores, view.core || 'cartoon')}
+        </div>
+        <div class="prEnvelopeBar">
+          ${button('reveal:0', 'Cover')}
+          ${button('reveal:0.5', 'Half')}
+          ${button('reveal:1', 'Reveal')}
+        </div>
+        <div class="prEnvelopePair">
+          ${range('cutaway', 'Reveal inside', view.cutaway ?? 0, 0, 1)}
+          ${range('cutAngle', 'Cut angle', view.cutAngle ?? 0, -180, 180, 1, '°')}
+        </div>
+        <div class="prEnvelopePair">
+          ${range('size', 'Radius', view.size, 0.2, 3)}
+          ${range('coreSize', 'Inside width', view.coreSize ?? 0.72, 0.2, 2.4)}
+        </div>
+        ${
+          mode === 'shade'
+            ? `<div class="prEnvelopePair">
+          ${range('lamp', 'Light angle', view.lamp ?? -128, -180, 180, 1, '°')}
+          ${range('light', 'Light', view.light, 0, 1)}
+        </div>`
+            : ''
+        }
+        ${['shade', 'levels'].includes(mode) ? range('softness', 'Softness', view.softness ?? 0.5, 0, 1) : ''}
+        <p>This schematic follows the backbone. Use 3D stack for surfaces from image data.</p>
+      </div>`
+    }
+    function drawDivider() {
+      const parent = scene.querySelector('svg')
+      if (!parent || !divider || tab !== 'look') return
+      const x = divider[0] + (1 - (view.cutaway || 0)) * (divider[1] - divider[0])
+      const group = document.createElementNS('http://www.w3.org/2000/svg', 'g')
+      const [, , nx, ny] = divider
+      const cx = 128 + nx * x,
+        cy = 128 + ny * x
+      let lo = -200,
+        hi = 200
+      for (const [a, d] of [
+        [cx, -ny],
+        [cy, nx],
+      ])
+        if (Math.abs(d) > 1e-8) {
+          const start = (5 - a) / d,
+            end = (251 - a) / d
+          lo = Math.max(lo, Math.min(start, end))
+          hi = Math.min(hi, Math.max(start, end))
+        }
+      const top = Math.max(lo, Math.min(lo + 6, (hi + lo) / 2 - 11))
+      group.setAttribute(
+        'transform',
+        'translate(' + cx + ' ' + cy + ') rotate(' + (view.cutAngle || 0) + ')',
+      )
+      group.setAttribute('data-envelope-drag', '')
+      group.innerHTML =
+        '<path d="M0 ' +
+        lo +
+        'V' +
+        hi +
+        '" stroke="#6747c7" stroke-width="1.25" vector-effect="non-scaling-stroke" stroke-dasharray="4 4"/><path d="M0 ' +
+        lo +
+        'V' +
+        hi +
+        '" stroke="transparent" stroke-width="8"/><g transform="translate(0 ' +
+        (top - 12) +
+        ')"><rect x="-7" y="12" width="14" height="21" rx="6" fill="#6248c5" stroke="white" stroke-width="1"/><path d="M-1.6 18v9M1.6 18v9" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/></g>'
+      parent.appendChild(group)
+    }
     function render() {
       if (frame) cancelAnimationFrame(frame)
       frame = null
       if (!form.isConnected) return
       try {
         hits.length = 0
+        const draft = { quick: !!gesture?.moved }
         const t = P.project(
           drawing,
           previewBand(),
           true,
           tab === 'details' ? hits : undefined,
           tab === 'components' ? hits : undefined,
+          draft,
         )
+        divider = draft.span
         current = t
-        if (gesture?.moved && t.segments.length > 400 && !t.illustration.marks) fastProjection(scene, t)
+        if (gesture?.moved && t.segments.length > 400 && !t.illustration.marks && !t.illustration.skin)
+          fastProjection(scene, t)
         else scene.innerHTML = svg(t)
         q('point').textContent =
           tab === 'details'
@@ -621,6 +698,10 @@ const ProteinUI = (() => {
             : 'Drag to turn · Shift-drag to roll · Scroll to zoom'
         if (tab === 'components' && hits.length)
           q('point').textContent = 'Click a component to edit it · Drag to turn'
+        if (divider && tab === 'look') {
+          drawDivider()
+          q('point').textContent = 'Drag the divider to reveal the inside · Drag elsewhere to turn'
+        }
         focusGroup()
         scene.classList.toggle('prSelect', tab === 'details' || tab === 'components')
         q('error').textContent = ''
@@ -641,6 +722,23 @@ const ProteinUI = (() => {
           // Use the active drawing for small previews, sampling only visible
           // strokes on particularly long paths.
           let trace = current || original
+          if (k === 'envelope') {
+            let art = ''
+            try {
+              const t = trace?.illustration?.skin
+                ? trace
+                : P.project(
+                    drawing,
+                    { ...previewBand(), style: k, core: 'trace', mode: 'one', cutaway: 0, light: 0.65 },
+                    false,
+                    undefined,
+                    undefined,
+                    { quick: true },
+                  )
+              art = svg(t)
+            } catch {}
+            return button('style:' + k, iconKey(k), k === view.style, art)
+          }
           if (
             trace &&
             ['ribbon', 'cartoon'].includes(k) &&
@@ -705,6 +803,7 @@ const ProteinUI = (() => {
           )
           .join('')
         html =
+          (view.style === 'envelope' ? envelopeSettings() : '') +
           select('mode', 'Color', P.modes, view.mode) +
           (view.mode === 'secondary'
             ? '<div class="prSecondary">' +
@@ -722,7 +821,7 @@ const ProteinUI = (() => {
                 : 'No helix or sheet marks in this file. The cartoon shows coils only.') +
               '</p>'
             : '') +
-          range('size', 'Width', view.size, 0.2, 3) +
+          (view.style === 'envelope' ? '' : range('size', 'Width', view.size, 0.2, 3)) +
           (view.style === 'cartoon'
             ? '<div class="prSecondary">' +
               range('helixWidth', 'Helix', view.helixWidth, 0.2, 2.4) +
@@ -892,8 +991,8 @@ const ProteinUI = (() => {
           redraw()
           return
         }
-        if (key === 'mode') {
-          view.mode = el.value
+        if (key === 'mode' || key === 'envelopeMode' || key === 'core') {
+          view[key] = el.value
           redraw()
           return
         }
@@ -933,6 +1032,7 @@ const ProteinUI = (() => {
           return
         }
         if (bandAction(cmd, arg) || componentAction(cmd, arg)) return
+        if (cmd === 'reveal') view.cutaway = Number(arg)
         if (cmd === 'fullDepth') {
           view.far = 0
           view.near = 1
@@ -994,6 +1094,8 @@ const ProteinUI = (() => {
         yaw: view.yaw,
         pitch: view.pitch,
         roll: view.roll,
+        startCut: view.cutaway || 0,
+        cut: e.target.closest?.('[data-envelope-drag]') ? divider : null,
         rolling: e.shiftKey,
       }
       scene.setPointerCapture(e.pointerId)
@@ -1020,7 +1122,15 @@ const ProteinUI = (() => {
       if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 3) return
       p.moved = true
       firstPoint = null
-      if (p.rolling) updateNumber('roll', wrap(p.roll + (e.clientX - p.x) * 0.6))
+      if (p.cut) {
+        const r = scene.getBoundingClientRect()
+        const shift =
+          (256 * ((e.clientX - p.x) * p.cut[2] + (e.clientY - p.y) * p.cut[3])) /
+          Math.min(r.width, r.height)
+        let v = Math.max(0, Math.min(1, p.startCut - shift / (p.cut[1] - p.cut[0])))
+        if (Math.abs(v - 0.5) < 0.018) v = 0.5
+        updateNumber('cutaway', Math.round(v * 100) / 100)
+      } else if (p.rolling) updateNumber('roll', wrap(p.roll + (e.clientX - p.x) * 0.6))
       else {
         updateNumber('yaw', wrap(p.yaw + (e.clientX - p.x) * 0.6))
         updateNumber('pitch', wrap(p.pitch + (e.clientY - p.y) * 0.6))

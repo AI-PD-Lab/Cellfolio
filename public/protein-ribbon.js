@@ -13,7 +13,7 @@ const ProteinRibbon = (() => {
   const perpendicular = (a, d) => unit(diff(a, scale(d, dot(a, d))))
   const fallback = (t) => perpendicular(Math.abs(t[1]) < 0.85 ? [0, 1, 0] : [1, 0, 0], t)
   const fraction = (a, b, t) => add(scale(a, 1 - t), scale(b, t))
-  const round = (v) => Math.round(v * 100) / 100
+  const round = (v) => Math.round(v * 100) / 100 || 0
   const types = { H: 1, E: 2 }
   const look = (v) => v.style === 'ribbon' || v.style === 'cartoon'
   // Preserve explicit breaks. A sheet uses the alternating, lateral component

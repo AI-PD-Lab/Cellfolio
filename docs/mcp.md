@@ -327,6 +327,20 @@ For a cartoon with one highlighted helix, pass these arguments to `import_protei
 
 For a PDB icon already on the page, use the `protein` editor command with `action` set to `update`. The updated layer retains its ID and placement. If individual path edits would be replaced, review the result with `dryRun` and set `resetParts` only when you intend to reset them.
 
+### Draw a schematic envelope
+
+Open `protein-cutaways` with `open_example` to try the controls. In `import_protein` or a `protein` editor command, use the following `values` for a diagonal opening over a ribbon.
+
+```json
+{
+  "style": "envelope", "envelopeMode": "shade", "size": 1,
+  "cutaway": 0.48, "cutAngle": -22, "core": "ribbon", "coreSize": 0.93,
+  "mode": "secondary", "light": 0.64, "lamp": -128, "softness": 0.62
+}
+```
+
+The envelope follows the drawing and carries no surface measurements. `protein_guide` lists the envelope styles and ranges. A cutaway of 0 covers the drawing and 1 reveals it completely. The angle in degrees rotates the divider independently of the camera.
+
 ## Open a saved protein session
 
 Use `inspect_protein` with `file` containing the session filename in `name` and its base64 data in `bytes`. Check the returned `items`, the chosen `item` and the available `states`. Pass the same file to `import_protein` and set `item` to an object's one-based index. Use `model` for the state number, `keepView` for the saved camera angle and `keepColors` to reuse supported chain colors. For an editable preview, use `dryRun` and `preview`. Both file operations run locally. A session input cannot be combined with a PDB accession or an archive lookup. See the [supported formats](session-files.md).

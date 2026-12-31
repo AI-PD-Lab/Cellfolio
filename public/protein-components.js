@@ -320,7 +320,7 @@ const ProteinComponents = (() => {
         })
       })
     }
-    function place(map, depths, lo, hi, hits) {
+    function place(map, depths, lo, hi, hits, behind) {
       if (!items.length) return {}
       const marks = []
       let i = 0
@@ -332,8 +332,17 @@ const ProteinComponents = (() => {
         if (v.componentLayer === 'depth') while (i < depths.length && depths[i] <= depth) i++
         else i = depths.length
         const [x, y] = map(p)
-        if (hits && component) hits.push({ component, x, y, radius })
-        marks.push([i, shape, color, round(radius), x, y, ...(q ? map(q) : [])])
+        const hidden = behind && v.componentLayer === 'depth' && behind(x, y, depth)
+        if (hits && component && !hidden) hits.push({ component, x, y, radius })
+        marks.push([
+          hidden ? Math.min(depths.length - 1, i) : i,
+          shape,
+          color,
+          round(radius),
+          x,
+          y,
+          ...(q ? map(q) : []),
+        ])
       }
       return marks.length ? { marks } : {}
     }
