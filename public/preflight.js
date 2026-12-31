@@ -297,14 +297,19 @@ const Preflight = (() => {
       pal =
         ScienceData.paints[s.palette || (s.theme === 'mono' ? 'slate' : 'orchard')] ||
         ScienceData.paints.orchard
-    return chart.plot.series
-      .slice(0, 30)
-      .map((series, i) => ({
-        name: series.name || 'Series ' + (i + 1),
-        color: s.tones?.[i]?.color || pal[i % pal.length],
-        hidden: s.tones?.[i]?.hidden,
-      }))
-      .filter((c) => !c.hidden && rgb(c.color))
+    // A fitted line, confidence limits, markers and matched paths often
+    // share one paint index. Compare visible legend entries only once.
+    const entries = new Map()
+    for (const [index, series] of chart.plot.series.entries()) {
+      const i = series.paint ?? index
+      const tone = s.tones?.[i]
+      if (tone?.hidden || entries.has(i)) continue
+      const color = tone?.color || pal[i % pal.length]
+      if (rgb(color))
+        entries.set(i, { name: tone?.name || series.name || 'Series ' + (i + 1), color })
+      if (entries.size >= 30) break
+    }
+    return [...entries.values()]
   }
   function similar(pal) {
     const warnings = []

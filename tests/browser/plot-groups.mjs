@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import path from 'node:path'
 import { inStudio } from './harness.mjs'
-await inStudio(async ({ page: p, run, click, wait, temp }) => {
+await inStudio(async ({ page: p, run, click, wait }) => {
   await p.setViewportSize({ width: 1410, height: 875 })
   const graph = (i, name, values, style) => ({
     kind: 'chart',

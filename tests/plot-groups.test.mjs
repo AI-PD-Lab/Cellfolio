@@ -243,3 +243,44 @@ test('MCP can match, inspect, change the original style and detach a graph', asy
   assert.equal((await inspect('g1')).plotGroup, undefined)
   assert.equal((await inspect('g2')).style.yMax, 180000)
 })
+
+test('The paired tasks example updates the shared Y range and linked sample sizes and intervals', async (t) => {
+  const { readFile } = await import('node:fs/promises')
+  const project = JSON.parse(
+    await readFile(new URL('../examples/paired-tasks.cellfolio', import.meta.url), 'utf8'),
+  )
+  const check = (doc, i) => {
+    const sheet = doc.sheets.find((o) => o.id === 'task' + i)
+    const changes = sheet.rows.map(([, x, y]) => y - x)
+    const n = changes.length
+    const mean = changes.reduce((a, b) => a + b) / n
+    const se = Math.sqrt(changes.reduce((a, b) => a + (b - mean) ** 2, 0) / (n * (n - 1)))
+    const critical = { 12: 2.20098516, 13: 2.17881283 }[n]
+    const [difference, , low, high] = doc.sheets.find((o) => o.id === 'stats' + i).rows[0]
+    assert.ok(Math.abs(mean - difference) < 1e-8)
+    assert.ok(Math.abs(low - mean + critical * se) < 1e-6 && Math.abs(high - mean - critical * se) < 1e-6)
+    assert.equal(doc.things.find((o) => o.id === 'count' + i).text, n + ' sites')
+    assert.ok(doc.things.find((o) => o.id === 'summary' + i).text.startsWith(mean.toFixed(1) + ' pp'))
+    assert.ok(!issues(doc).includes('series'))
+  }
+  for (let i = 0; i < 3; i++) check(E.validate(project), i)
+  const { scienceService } = await import('../scripts/science.mjs')
+  const science = scienceService()
+  if (!science) return
+  t.after(() => science.close())
+  const api = service(E, memory(), 'http://127.0.0.1:4173', science)
+  const { id } = await api.execute('import_figure', { project })
+  const copy = await api.execute('edit_worksheet', {
+    id,
+    sheet: 'task0',
+    action: 'paste',
+    at: { row: 12, column: 0 },
+    values: [['S13', 73, 100]],
+  })
+  const updated = (await api.read(copy.id)).doc
+  for (let i = 0; i < 3; i++) check(updated, i)
+  const all = updated.things.filter((o) => o.chart)
+  assert.ok(all.every((o) => o.chart.groupView.limits.yMax >= 100))
+  assert.equal(new Set(all.map((o) => frame(o).join(','))).size, 1)
+  assert.equal((await E.press().publish(updated, { format: 'pdf' })).report.rasterLayers, 0)
+})

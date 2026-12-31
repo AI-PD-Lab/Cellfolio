@@ -1,0 +1,2474 @@
+{
+  "name": "Model accuracy across three visual tasks",
+  "w": 1650,
+  "h": 908,
+  "things": [
+    {
+      "id": "headline",
+      "kind": "text",
+      "x": 56,
+      "y": 34,
+      "w": 1200,
+      "h": 62.1,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1B293F",
+      "text": "Model accuracy across three visual tasks",
+      "fs": 46
+    },
+    {
+      "id": "subtitle",
+      "kind": "text",
+      "x": 56,
+      "y": 104,
+      "w": 1460,
+      "h": 33.75,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#465A71",
+      "text": "Each line connects scores from the same test site before and after model adaptation.",
+      "fs": 25
+    },
+    {
+      "id": "simulated",
+      "kind": "text",
+      "x": 1328,
+      "y": 48,
+      "w": 258,
+      "h": 31.05,
+      "rot": 0,
+      "opacity": 1,
+      "align": "end",
+      "bold": true,
+      "color": "#465A71",
+      "text": "Simulated data",
+      "fs": 23
+    },
+    {
+      "id": "rule",
+      "kind": "rect",
+      "x": 56,
+      "y": 166,
+      "w": 1538,
+      "h": 2,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#D6DFEC"
+    },
+    {
+      "id": "index0",
+      "kind": "text",
+      "x": 56,
+      "y": 183,
+      "w": 42,
+      "h": 48.6,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#5C42BD",
+      "text": "a",
+      "fs": 36
+    },
+    {
+      "id": "title0",
+      "kind": "text",
+      "x": 106,
+      "y": 189,
+      "w": 283,
+      "h": 41.85,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1B293F",
+      "text": "Shape",
+      "fs": 31
+    },
+    {
+      "id": "count0",
+      "kind": "text",
+      "x": 366,
+      "y": 197,
+      "w": 158,
+      "h": 29.700000000000003,
+      "rot": 0,
+      "opacity": 1,
+      "align": "end",
+      "color": "#465A71",
+      "text": "12 sites",
+      "fs": 22,
+      "field": {
+        "mode": "text",
+        "fixed": false,
+        "sheet": "count0",
+        "row": 0,
+        "pattern": "{{N}} sites",
+        "missing": "—"
+      }
+    },
+    {
+      "id": "graph0",
+      "kind": "chart",
+      "x": 56,
+      "y": 245,
+      "w": 480,
+      "h": 480,
+      "rot": 0,
+      "opacity": 1,
+      "layerName": "Shape scores",
+      "chart": {
+        "type": "scientific",
+        "title": "",
+        "style": {
+          "ratio": "square",
+          "grid": "major",
+          "legend": "none",
+          "pairPaint": "series",
+          "title": "",
+          "x": "",
+          "y": "Accuracy (%)",
+          "size": 24,
+          "dot": 6.5,
+          "pairWeight": 2.7,
+          "pairStrength": 0.72,
+          "axisWidth": 1.9,
+          "tones": [
+            {
+              "color": "#5C42BD"
+            }
+          ]
+        },
+        "plot": {
+          "title": "Paired profiles by subject",
+          "x": "Variable",
+          "y": "Value",
+          "series": [
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.08616666666666667,
+                  68
+                ],
+                [
+                  0.9138333333333333,
+                  74
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.07050000000000001,
+                  74
+                ],
+                [
+                  0.9295,
+                  79
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.054833333333333324,
+                  82
+                ],
+                [
+                  0.9451666666666667,
+                  86
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.03916666666666666,
+                  65
+                ],
+                [
+                  0.9608333333333333,
+                  75
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.0235,
+                  71
+                ],
+                [
+                  0.9765,
+                  70
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.007833333333333336,
+                  78
+                ],
+                [
+                  0.9921666666666666,
+                  88
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.007833333333333326,
+                  74
+                ],
+                [
+                  1.0078333333333334,
+                  76
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.0235,
+                  84
+                ],
+                [
+                  1.0235,
+                  85
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.039166666666666676,
+                  70
+                ],
+                [
+                  1.0391666666666666,
+                  77
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.054833333333333324,
+                  76
+                ],
+                [
+                  1.0548333333333333,
+                  78
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.07050000000000001,
+                  71
+                ],
+                [
+                  1.0705,
+                  82
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.08616666666666667,
+                  85
+                ],
+                [
+                  1.0861666666666667,
+                  89
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "points",
+              "points": [
+                [
+                  -0.08616666666666667,
+                  68
+                ],
+                [
+                  -0.07050000000000001,
+                  74
+                ],
+                [
+                  -0.054833333333333324,
+                  82
+                ],
+                [
+                  -0.03916666666666666,
+                  65
+                ],
+                [
+                  -0.0235,
+                  71
+                ],
+                [
+                  -0.007833333333333336,
+                  78
+                ],
+                [
+                  0.007833333333333326,
+                  74
+                ],
+                [
+                  0.0235,
+                  84
+                ],
+                [
+                  0.039166666666666676,
+                  70
+                ],
+                [
+                  0.054833333333333324,
+                  76
+                ],
+                [
+                  0.07050000000000001,
+                  71
+                ],
+                [
+                  0.08616666666666667,
+                  85
+                ],
+                [
+                  0.9138333333333333,
+                  74
+                ],
+                [
+                  0.9295,
+                  79
+                ],
+                [
+                  0.9451666666666667,
+                  86
+                ],
+                [
+                  0.9608333333333333,
+                  75
+                ],
+                [
+                  0.9765,
+                  70
+                ],
+                [
+                  0.9921666666666666,
+                  88
+                ],
+                [
+                  1.0078333333333334,
+                  76
+                ],
+                [
+                  1.0235,
+                  85
+                ],
+                [
+                  1.0391666666666666,
+                  77
+                ],
+                [
+                  1.0548333333333333,
+                  78
+                ],
+                [
+                  1.0705,
+                  82
+                ],
+                [
+                  1.0861666666666667,
+                  89
+                ]
+              ],
+              "paint": 0,
+              "pointRadius": 3.1
+            }
+          ],
+          "categories": [
+            "Baseline",
+            "Adapted"
+          ],
+          "slotWidth": 0.94,
+          "legend": false
+        },
+        "link": {
+          "sheet": "long0",
+          "inputHeaders": [
+            "Site",
+            "Variable",
+            "Value"
+          ],
+          "method": "paired_values",
+          "index": 0,
+          "options": {
+            "columns": [
+              1,
+              2,
+              0
+            ],
+            "subjectRule": "reject",
+            "categoryLayer": "plain",
+            "categoryEstimate": "off",
+            "subjectSpread": 20
+          },
+          "revision": 1,
+          "software": {
+            "numpy": "2.6.0",
+            "scipy": "1.18.1"
+          },
+          "notes": [
+            "Each subject ID is matched only within its series. Each measured subject contributes once per visit. Intervals describe individual visits.",
+            "Mean and 95% CI."
+          ]
+        },
+        "groupView": {
+          "limits": {
+            "yMin": 55,
+            "yMax": 95,
+            "yStep": null,
+            "yTicks": 5
+          },
+          "frame": [
+            88.76,
+            23,
+            498,
+            471
+          ]
+        }
+      },
+      "plotGroup": {
+        "id": "1ee6b2aa-892f-4e00-9d67-32d2a261d1ac",
+        "x": "union",
+        "y": "union",
+        "align": true,
+        "reference": true
+      }
+    },
+    {
+      "id": "summary0",
+      "kind": "text",
+      "x": 102,
+      "y": 739,
+      "w": 448,
+      "h": 39.150000000000006,
+      "rot": 0,
+      "opacity": 1,
+      "bold": true,
+      "color": "#5C42BD",
+      "text": "5.1 pp   (2.6 to 7.5)",
+      "fs": 29,
+      "field": {
+        "mode": "text",
+        "fixed": false,
+        "sheet": "stats0",
+        "row": 0,
+        "pattern": "{{Difference|.1f}} pp   ({{#3|.1f}} to {{#4|.1f}})",
+        "missing": "—"
+      }
+    },
+    {
+      "id": "index1",
+      "kind": "text",
+      "x": 576,
+      "y": 183,
+      "w": 42,
+      "h": 48.6,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#14786F",
+      "text": "b",
+      "fs": 36
+    },
+    {
+      "id": "title1",
+      "kind": "text",
+      "x": 626,
+      "y": 189,
+      "w": 283,
+      "h": 41.85,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1B293F",
+      "text": "Texture",
+      "fs": 31
+    },
+    {
+      "id": "count1",
+      "kind": "text",
+      "x": 886,
+      "y": 197,
+      "w": 158,
+      "h": 29.700000000000003,
+      "rot": 0,
+      "opacity": 1,
+      "align": "end",
+      "color": "#465A71",
+      "text": "12 sites",
+      "fs": 22,
+      "field": {
+        "mode": "text",
+        "fixed": false,
+        "sheet": "count1",
+        "row": 0,
+        "pattern": "{{N}} sites",
+        "missing": "—"
+      }
+    },
+    {
+      "id": "graph1",
+      "kind": "chart",
+      "x": 576,
+      "y": 245,
+      "w": 480,
+      "h": 480,
+      "rot": 0,
+      "opacity": 1,
+      "layerName": "Texture scores",
+      "chart": {
+        "type": "scientific",
+        "title": "",
+        "style": {
+          "ratio": "square",
+          "grid": "major",
+          "legend": "none",
+          "pairPaint": "series",
+          "title": "",
+          "x": "",
+          "y": "",
+          "size": 24,
+          "dot": 6.5,
+          "pairWeight": 2.7,
+          "pairStrength": 0.72,
+          "axisWidth": 1.9,
+          "tones": [
+            {
+              "color": "#14786F"
+            }
+          ]
+        },
+        "plot": {
+          "title": "Paired profiles by subject",
+          "x": "Variable",
+          "y": "Value",
+          "series": [
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.08616666666666667,
+                  78
+                ],
+                [
+                  0.9138333333333333,
+                  81
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.07050000000000001,
+                  85
+                ],
+                [
+                  0.9295,
+                  87
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.054833333333333324,
+                  83
+                ],
+                [
+                  0.9451666666666667,
+                  80
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.03916666666666666,
+                  72
+                ],
+                [
+                  0.9608333333333333,
+                  70
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.0235,
+                  91
+                ],
+                [
+                  0.9765,
+                  89
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.007833333333333336,
+                  73
+                ],
+                [
+                  0.9921666666666666,
+                  79
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.007833333333333326,
+                  83
+                ],
+                [
+                  1.0078333333333334,
+                  89
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.0235,
+                  87
+                ],
+                [
+                  1.0235,
+                  92
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.039166666666666676,
+                  77
+                ],
+                [
+                  1.0391666666666666,
+                  78
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.054833333333333324,
+                  87
+                ],
+                [
+                  1.0548333333333333,
+                  83
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.07050000000000001,
+                  71
+                ],
+                [
+                  1.0705,
+                  69
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.08616666666666667,
+                  80
+                ],
+                [
+                  1.0861666666666667,
+                  85
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "points",
+              "points": [
+                [
+                  -0.08616666666666667,
+                  78
+                ],
+                [
+                  -0.07050000000000001,
+                  85
+                ],
+                [
+                  -0.054833333333333324,
+                  83
+                ],
+                [
+                  -0.03916666666666666,
+                  72
+                ],
+                [
+                  -0.0235,
+                  91
+                ],
+                [
+                  -0.007833333333333336,
+                  73
+                ],
+                [
+                  0.007833333333333326,
+                  83
+                ],
+                [
+                  0.0235,
+                  87
+                ],
+                [
+                  0.039166666666666676,
+                  77
+                ],
+                [
+                  0.054833333333333324,
+                  87
+                ],
+                [
+                  0.07050000000000001,
+                  71
+                ],
+                [
+                  0.08616666666666667,
+                  80
+                ],
+                [
+                  0.9138333333333333,
+                  81
+                ],
+                [
+                  0.9295,
+                  87
+                ],
+                [
+                  0.9451666666666667,
+                  80
+                ],
+                [
+                  0.9608333333333333,
+                  70
+                ],
+                [
+                  0.9765,
+                  89
+                ],
+                [
+                  0.9921666666666666,
+                  79
+                ],
+                [
+                  1.0078333333333334,
+                  89
+                ],
+                [
+                  1.0235,
+                  92
+                ],
+                [
+                  1.0391666666666666,
+                  78
+                ],
+                [
+                  1.0548333333333333,
+                  83
+                ],
+                [
+                  1.0705,
+                  69
+                ],
+                [
+                  1.0861666666666667,
+                  85
+                ]
+              ],
+              "paint": 0,
+              "pointRadius": 3.1
+            }
+          ],
+          "categories": [
+            "Baseline",
+            "Adapted"
+          ],
+          "slotWidth": 0.94,
+          "legend": false
+        },
+        "link": {
+          "sheet": "long1",
+          "inputHeaders": [
+            "Site",
+            "Variable",
+            "Value"
+          ],
+          "method": "paired_values",
+          "index": 0,
+          "options": {
+            "columns": [
+              1,
+              2,
+              0
+            ],
+            "subjectRule": "reject",
+            "categoryLayer": "plain",
+            "categoryEstimate": "off",
+            "subjectSpread": 20
+          },
+          "revision": 1,
+          "software": {
+            "numpy": "2.6.0",
+            "scipy": "1.18.1"
+          },
+          "notes": [
+            "Each subject ID is matched only within its series. Each measured subject contributes once per visit. Intervals describe individual visits.",
+            "Mean and 95% CI."
+          ]
+        },
+        "groupView": {
+          "limits": {
+            "yMin": 55,
+            "yMax": 95,
+            "yStep": null,
+            "yTicks": 5
+          },
+          "frame": [
+            88.76,
+            23,
+            498,
+            471
+          ]
+        }
+      },
+      "plotGroup": {
+        "id": "1ee6b2aa-892f-4e00-9d67-32d2a261d1ac",
+        "x": "union",
+        "y": "union",
+        "align": true,
+        "reference": false
+      }
+    },
+    {
+      "id": "summary1",
+      "kind": "text",
+      "x": 622,
+      "y": 739,
+      "w": 448,
+      "h": 39.150000000000006,
+      "rot": 0,
+      "opacity": 1,
+      "bold": true,
+      "color": "#14786F",
+      "text": "1.3 pp   (-1.1 to 3.6)",
+      "fs": 29,
+      "field": {
+        "mode": "text",
+        "fixed": false,
+        "sheet": "stats1",
+        "row": 0,
+        "pattern": "{{Difference|.1f}} pp   ({{#3|.1f}} to {{#4|.1f}})",
+        "missing": "—"
+      }
+    },
+    {
+      "id": "index2",
+      "kind": "text",
+      "x": 1096,
+      "y": 183,
+      "w": 42,
+      "h": 48.6,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#A23F59",
+      "text": "c",
+      "fs": 36
+    },
+    {
+      "id": "title2",
+      "kind": "text",
+      "x": 1146,
+      "y": 189,
+      "w": 283,
+      "h": 41.85,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "bold": true,
+      "color": "#1B293F",
+      "text": "Orientation",
+      "fs": 31
+    },
+    {
+      "id": "count2",
+      "kind": "text",
+      "x": 1406,
+      "y": 197,
+      "w": 158,
+      "h": 29.700000000000003,
+      "rot": 0,
+      "opacity": 1,
+      "align": "end",
+      "color": "#465A71",
+      "text": "12 sites",
+      "fs": 22,
+      "field": {
+        "mode": "text",
+        "fixed": false,
+        "sheet": "count2",
+        "row": 0,
+        "pattern": "{{N}} sites",
+        "missing": "—"
+      }
+    },
+    {
+      "id": "graph2",
+      "kind": "chart",
+      "x": 1096,
+      "y": 245,
+      "w": 480,
+      "h": 480,
+      "rot": 0,
+      "opacity": 1,
+      "layerName": "Orientation scores",
+      "chart": {
+        "type": "scientific",
+        "title": "",
+        "style": {
+          "ratio": "square",
+          "grid": "major",
+          "legend": "none",
+          "pairPaint": "series",
+          "title": "",
+          "x": "",
+          "y": "",
+          "size": 24,
+          "dot": 6.5,
+          "pairWeight": 2.7,
+          "pairStrength": 0.72,
+          "axisWidth": 1.9,
+          "tones": [
+            {
+              "color": "#A23F59"
+            }
+          ]
+        },
+        "plot": {
+          "title": "Paired profiles by subject",
+          "x": "Variable",
+          "y": "Value",
+          "series": [
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.08616666666666667,
+                  62
+                ],
+                [
+                  0.9138333333333333,
+                  76
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.07050000000000001,
+                  75
+                ],
+                [
+                  0.9295,
+                  82
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.054833333333333324,
+                  72
+                ],
+                [
+                  0.9451666666666667,
+                  77
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.03916666666666666,
+                  71
+                ],
+                [
+                  0.9608333333333333,
+                  80
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.0235,
+                  69
+                ],
+                [
+                  0.9765,
+                  82
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  -0.007833333333333336,
+                  70
+                ],
+                [
+                  0.9921666666666666,
+                  79
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.007833333333333326,
+                  64
+                ],
+                [
+                  1.0078333333333334,
+                  72
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.0235,
+                  80
+                ],
+                [
+                  1.0235,
+                  85
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.039166666666666676,
+                  73
+                ],
+                [
+                  1.0391666666666666,
+                  74
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.054833333333333324,
+                  66
+                ],
+                [
+                  1.0548333333333333,
+                  67
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.07050000000000001,
+                  61
+                ],
+                [
+                  1.0705,
+                  64
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "link",
+              "points": [
+                [
+                  0.08616666666666667,
+                  77
+                ],
+                [
+                  1.0861666666666667,
+                  83
+                ]
+              ],
+              "paint": 0
+            },
+            {
+              "name": "Value",
+              "shape": "points",
+              "points": [
+                [
+                  -0.08616666666666667,
+                  62
+                ],
+                [
+                  -0.07050000000000001,
+                  75
+                ],
+                [
+                  -0.054833333333333324,
+                  72
+                ],
+                [
+                  -0.03916666666666666,
+                  71
+                ],
+                [
+                  -0.0235,
+                  69
+                ],
+                [
+                  -0.007833333333333336,
+                  70
+                ],
+                [
+                  0.007833333333333326,
+                  64
+                ],
+                [
+                  0.0235,
+                  80
+                ],
+                [
+                  0.039166666666666676,
+                  73
+                ],
+                [
+                  0.054833333333333324,
+                  66
+                ],
+                [
+                  0.07050000000000001,
+                  61
+                ],
+                [
+                  0.08616666666666667,
+                  77
+                ],
+                [
+                  0.9138333333333333,
+                  76
+                ],
+                [
+                  0.9295,
+                  82
+                ],
+                [
+                  0.9451666666666667,
+                  77
+                ],
+                [
+                  0.9608333333333333,
+                  80
+                ],
+                [
+                  0.9765,
+                  82
+                ],
+                [
+                  0.9921666666666666,
+                  79
+                ],
+                [
+                  1.0078333333333334,
+                  72
+                ],
+                [
+                  1.0235,
+                  85
+                ],
+                [
+                  1.0391666666666666,
+                  74
+                ],
+                [
+                  1.0548333333333333,
+                  67
+                ],
+                [
+                  1.0705,
+                  64
+                ],
+                [
+                  1.0861666666666667,
+                  83
+                ]
+              ],
+              "paint": 0,
+              "pointRadius": 3.1
+            }
+          ],
+          "categories": [
+            "Baseline",
+            "Adapted"
+          ],
+          "slotWidth": 0.94,
+          "legend": false
+        },
+        "link": {
+          "sheet": "long2",
+          "inputHeaders": [
+            "Site",
+            "Variable",
+            "Value"
+          ],
+          "method": "paired_values",
+          "index": 0,
+          "options": {
+            "columns": [
+              1,
+              2,
+              0
+            ],
+            "subjectRule": "reject",
+            "categoryLayer": "plain",
+            "categoryEstimate": "off",
+            "subjectSpread": 20
+          },
+          "revision": 1,
+          "software": {
+            "numpy": "2.6.0",
+            "scipy": "1.18.1"
+          },
+          "notes": [
+            "Each subject ID is matched only within its series. Each measured subject contributes once per visit. Intervals describe individual visits.",
+            "Mean and 95% CI."
+          ]
+        },
+        "groupView": {
+          "limits": {
+            "yMin": 55,
+            "yMax": 95,
+            "yStep": null,
+            "yTicks": 5
+          },
+          "frame": [
+            88.76,
+            23,
+            498,
+            471
+          ]
+        }
+      },
+      "plotGroup": {
+        "id": "1ee6b2aa-892f-4e00-9d67-32d2a261d1ac",
+        "x": "union",
+        "y": "union",
+        "align": true,
+        "reference": false
+      }
+    },
+    {
+      "id": "summary2",
+      "kind": "text",
+      "x": 1142,
+      "y": 739,
+      "w": 448,
+      "h": 39.150000000000006,
+      "rot": 0,
+      "opacity": 1,
+      "bold": true,
+      "color": "#A23F59",
+      "text": "6.8 pp   (4.1 to 9.4)",
+      "fs": 29,
+      "field": {
+        "mode": "text",
+        "fixed": false,
+        "sheet": "stats2",
+        "row": 0,
+        "pattern": "{{Difference|.1f}} pp   ({{#3|.1f}} to {{#4|.1f}})",
+        "missing": "—"
+      }
+    },
+    {
+      "id": "end-rule",
+      "kind": "rect",
+      "x": 56,
+      "y": 800,
+      "w": 1538,
+      "h": 2,
+      "rot": 0,
+      "opacity": 1,
+      "color": "#D6DFEC"
+    },
+    {
+      "id": "explain",
+      "kind": "text",
+      "x": 56,
+      "y": 818,
+      "w": 1545,
+      "h": 29.700000000000003,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#465A71",
+      "text": "Values below each graph give the mean paired change in percentage points (pp) and its 95% confidence interval.",
+      "fs": 22
+    },
+    {
+      "id": "method",
+      "kind": "text",
+      "x": 56,
+      "y": 852,
+      "w": 1545,
+      "h": 29.700000000000003,
+      "rot": 0,
+      "opacity": 1,
+      "align": "start",
+      "color": "#465A71",
+      "text": "Each interval uses a paired t test for one task. Positive values indicate higher accuracy after adaptation.",
+      "fs": 22
+    }
+  ],
+  "sheets": [
+    {
+      "name": "Shape scores",
+      "headers": [
+        "Site",
+        "Baseline",
+        "Adapted"
+      ],
+      "rows": [
+        [
+          "S01",
+          68,
+          74
+        ],
+        [
+          "S02",
+          74,
+          79
+        ],
+        [
+          "S03",
+          82,
+          86
+        ],
+        [
+          "S04",
+          65,
+          75
+        ],
+        [
+          "S05",
+          71,
+          70
+        ],
+        [
+          "S06",
+          78,
+          88
+        ],
+        [
+          "S07",
+          74,
+          76
+        ],
+        [
+          "S08",
+          84,
+          85
+        ],
+        [
+          "S09",
+          70,
+          77
+        ],
+        [
+          "S10",
+          76,
+          78
+        ],
+        [
+          "S11",
+          71,
+          82
+        ],
+        [
+          "S12",
+          85,
+          89
+        ]
+      ],
+      "id": "task0",
+      "revision": 1,
+      "example": true
+    },
+    {
+      "name": "Shape pairs",
+      "headers": [
+        "Site",
+        "Variable",
+        "Value"
+      ],
+      "rows": [
+        [
+          "S01",
+          "Baseline",
+          68
+        ],
+        [
+          "S01",
+          "Adapted",
+          74
+        ],
+        [
+          "S02",
+          "Baseline",
+          74
+        ],
+        [
+          "S02",
+          "Adapted",
+          79
+        ],
+        [
+          "S03",
+          "Baseline",
+          82
+        ],
+        [
+          "S03",
+          "Adapted",
+          86
+        ],
+        [
+          "S04",
+          "Baseline",
+          65
+        ],
+        [
+          "S04",
+          "Adapted",
+          75
+        ],
+        [
+          "S05",
+          "Baseline",
+          71
+        ],
+        [
+          "S05",
+          "Adapted",
+          70
+        ],
+        [
+          "S06",
+          "Baseline",
+          78
+        ],
+        [
+          "S06",
+          "Adapted",
+          88
+        ],
+        [
+          "S07",
+          "Baseline",
+          74
+        ],
+        [
+          "S07",
+          "Adapted",
+          76
+        ],
+        [
+          "S08",
+          "Baseline",
+          84
+        ],
+        [
+          "S08",
+          "Adapted",
+          85
+        ],
+        [
+          "S09",
+          "Baseline",
+          70
+        ],
+        [
+          "S09",
+          "Adapted",
+          77
+        ],
+        [
+          "S10",
+          "Baseline",
+          76
+        ],
+        [
+          "S10",
+          "Adapted",
+          78
+        ],
+        [
+          "S11",
+          "Baseline",
+          71
+        ],
+        [
+          "S11",
+          "Adapted",
+          82
+        ],
+        [
+          "S12",
+          "Baseline",
+          85
+        ],
+        [
+          "S12",
+          "Adapted",
+          89
+        ]
+      ],
+      "id": "long0",
+      "revision": 1,
+      "origin": "Make data long",
+      "source": {
+        "sheet": "task0",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "unpivot",
+        "index": 0,
+        "options": {
+          "columns": [
+            0,
+            1,
+            2
+          ],
+          "unpivotKeys": 1
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Shape difference",
+      "headers": [
+        "Difference",
+        "SE",
+        "95% CI low",
+        "95% CI high",
+        "t",
+        "df",
+        "p",
+        "Cohen dz"
+      ],
+      "rows": [
+        [
+          5.083333333333333,
+          1.1109532716172954,
+          2.6381416689484105,
+          7.528524997718256,
+          4.575649996451386,
+          11,
+          0.0007959844835789539,
+          1.320876378584359
+        ]
+      ],
+      "id": "stats0",
+      "revision": 1,
+      "origin": "Paired t test",
+      "source": {
+        "sheet": "task0",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "paired",
+        "index": 1,
+        "options": {
+          "columns": [
+            2,
+            1
+          ]
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Shape summary",
+      "headers": [
+        "Group",
+        "N",
+        "Mean",
+        "SD",
+        "SEM",
+        "Median"
+      ],
+      "rows": [
+        [
+          "Adapted",
+          12,
+          79.91666666666667,
+          6.0371325724196,
+          1.7427700579099572,
+          78.5
+        ],
+        [
+          "Baseline",
+          12,
+          74.83333333333333,
+          6.379417661273613,
+          1.8415792520046868,
+          74
+        ]
+      ],
+      "id": "count0",
+      "revision": 1,
+      "origin": "Paired t test",
+      "source": {
+        "sheet": "task0",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "paired",
+        "index": 0,
+        "options": {
+          "columns": [
+            2,
+            1
+          ]
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Texture scores",
+      "headers": [
+        "Site",
+        "Baseline",
+        "Adapted"
+      ],
+      "rows": [
+        [
+          "S01",
+          78,
+          81
+        ],
+        [
+          "S02",
+          85,
+          87
+        ],
+        [
+          "S03",
+          83,
+          80
+        ],
+        [
+          "S04",
+          72,
+          70
+        ],
+        [
+          "S05",
+          91,
+          89
+        ],
+        [
+          "S06",
+          73,
+          79
+        ],
+        [
+          "S07",
+          83,
+          89
+        ],
+        [
+          "S08",
+          87,
+          92
+        ],
+        [
+          "S09",
+          77,
+          78
+        ],
+        [
+          "S10",
+          87,
+          83
+        ],
+        [
+          "S11",
+          71,
+          69
+        ],
+        [
+          "S12",
+          80,
+          85
+        ]
+      ],
+      "id": "task1",
+      "revision": 1,
+      "example": true
+    },
+    {
+      "name": "Texture pairs",
+      "headers": [
+        "Site",
+        "Variable",
+        "Value"
+      ],
+      "rows": [
+        [
+          "S01",
+          "Baseline",
+          78
+        ],
+        [
+          "S01",
+          "Adapted",
+          81
+        ],
+        [
+          "S02",
+          "Baseline",
+          85
+        ],
+        [
+          "S02",
+          "Adapted",
+          87
+        ],
+        [
+          "S03",
+          "Baseline",
+          83
+        ],
+        [
+          "S03",
+          "Adapted",
+          80
+        ],
+        [
+          "S04",
+          "Baseline",
+          72
+        ],
+        [
+          "S04",
+          "Adapted",
+          70
+        ],
+        [
+          "S05",
+          "Baseline",
+          91
+        ],
+        [
+          "S05",
+          "Adapted",
+          89
+        ],
+        [
+          "S06",
+          "Baseline",
+          73
+        ],
+        [
+          "S06",
+          "Adapted",
+          79
+        ],
+        [
+          "S07",
+          "Baseline",
+          83
+        ],
+        [
+          "S07",
+          "Adapted",
+          89
+        ],
+        [
+          "S08",
+          "Baseline",
+          87
+        ],
+        [
+          "S08",
+          "Adapted",
+          92
+        ],
+        [
+          "S09",
+          "Baseline",
+          77
+        ],
+        [
+          "S09",
+          "Adapted",
+          78
+        ],
+        [
+          "S10",
+          "Baseline",
+          87
+        ],
+        [
+          "S10",
+          "Adapted",
+          83
+        ],
+        [
+          "S11",
+          "Baseline",
+          71
+        ],
+        [
+          "S11",
+          "Adapted",
+          69
+        ],
+        [
+          "S12",
+          "Baseline",
+          80
+        ],
+        [
+          "S12",
+          "Adapted",
+          85
+        ]
+      ],
+      "id": "long1",
+      "revision": 1,
+      "origin": "Make data long",
+      "source": {
+        "sheet": "task1",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "unpivot",
+        "index": 0,
+        "options": {
+          "columns": [
+            0,
+            1,
+            2
+          ],
+          "unpivotKeys": 1
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Texture difference",
+      "headers": [
+        "Difference",
+        "SE",
+        "95% CI low",
+        "95% CI high",
+        "t",
+        "df",
+        "p",
+        "Cohen dz"
+      ],
+      "rows": [
+        [
+          1.25,
+          1.0809998177893492,
+          -1.1292645570161226,
+          3.6292645570161226,
+          1.1563369201636473,
+          11,
+          0.27203982372011504,
+          0.33380571606519227
+        ]
+      ],
+      "id": "stats1",
+      "revision": 1,
+      "origin": "Paired t test",
+      "source": {
+        "sheet": "task1",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "paired",
+        "index": 1,
+        "options": {
+          "columns": [
+            2,
+            1
+          ]
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Texture summary",
+      "headers": [
+        "Group",
+        "N",
+        "Mean",
+        "SD",
+        "SEM",
+        "Median"
+      ],
+      "rows": [
+        [
+          "Adapted",
+          12,
+          81.83333333333333,
+          7.234178138070234,
+          2.088327347690278,
+          82
+        ],
+        [
+          "Baseline",
+          12,
+          80.58333333333333,
+          6.501165396692467,
+          1.876724795913338,
+          81.5
+        ]
+      ],
+      "id": "count1",
+      "revision": 1,
+      "origin": "Paired t test",
+      "source": {
+        "sheet": "task1",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "paired",
+        "index": 0,
+        "options": {
+          "columns": [
+            2,
+            1
+          ]
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Orientation scores",
+      "headers": [
+        "Site",
+        "Baseline",
+        "Adapted"
+      ],
+      "rows": [
+        [
+          "S01",
+          62,
+          76
+        ],
+        [
+          "S02",
+          75,
+          82
+        ],
+        [
+          "S03",
+          72,
+          77
+        ],
+        [
+          "S04",
+          71,
+          80
+        ],
+        [
+          "S05",
+          69,
+          82
+        ],
+        [
+          "S06",
+          70,
+          79
+        ],
+        [
+          "S07",
+          64,
+          72
+        ],
+        [
+          "S08",
+          80,
+          85
+        ],
+        [
+          "S09",
+          73,
+          74
+        ],
+        [
+          "S10",
+          66,
+          67
+        ],
+        [
+          "S11",
+          61,
+          64
+        ],
+        [
+          "S12",
+          77,
+          83
+        ]
+      ],
+      "id": "task2",
+      "revision": 1,
+      "example": true
+    },
+    {
+      "name": "Orientation pairs",
+      "headers": [
+        "Site",
+        "Variable",
+        "Value"
+      ],
+      "rows": [
+        [
+          "S01",
+          "Baseline",
+          62
+        ],
+        [
+          "S01",
+          "Adapted",
+          76
+        ],
+        [
+          "S02",
+          "Baseline",
+          75
+        ],
+        [
+          "S02",
+          "Adapted",
+          82
+        ],
+        [
+          "S03",
+          "Baseline",
+          72
+        ],
+        [
+          "S03",
+          "Adapted",
+          77
+        ],
+        [
+          "S04",
+          "Baseline",
+          71
+        ],
+        [
+          "S04",
+          "Adapted",
+          80
+        ],
+        [
+          "S05",
+          "Baseline",
+          69
+        ],
+        [
+          "S05",
+          "Adapted",
+          82
+        ],
+        [
+          "S06",
+          "Baseline",
+          70
+        ],
+        [
+          "S06",
+          "Adapted",
+          79
+        ],
+        [
+          "S07",
+          "Baseline",
+          64
+        ],
+        [
+          "S07",
+          "Adapted",
+          72
+        ],
+        [
+          "S08",
+          "Baseline",
+          80
+        ],
+        [
+          "S08",
+          "Adapted",
+          85
+        ],
+        [
+          "S09",
+          "Baseline",
+          73
+        ],
+        [
+          "S09",
+          "Adapted",
+          74
+        ],
+        [
+          "S10",
+          "Baseline",
+          66
+        ],
+        [
+          "S10",
+          "Adapted",
+          67
+        ],
+        [
+          "S11",
+          "Baseline",
+          61
+        ],
+        [
+          "S11",
+          "Adapted",
+          64
+        ],
+        [
+          "S12",
+          "Baseline",
+          77
+        ],
+        [
+          "S12",
+          "Adapted",
+          83
+        ]
+      ],
+      "id": "long2",
+      "revision": 1,
+      "origin": "Make data long",
+      "source": {
+        "sheet": "task2",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "unpivot",
+        "index": 0,
+        "options": {
+          "columns": [
+            0,
+            1,
+            2
+          ],
+          "unpivotKeys": 1
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Orientation difference",
+      "headers": [
+        "Difference",
+        "SE",
+        "95% CI low",
+        "95% CI high",
+        "t",
+        "df",
+        "p",
+        "Cohen dz"
+      ],
+      "rows": [
+        [
+          6.75,
+          1.2005364962331961,
+          4.107636987642325,
+          9.392363012357675,
+          5.622486297733392,
+          11,
+          0.000155028920167218,
+          1.623071988755678
+        ]
+      ],
+      "id": "stats2",
+      "revision": 1,
+      "origin": "Paired t test",
+      "source": {
+        "sheet": "task2",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "paired",
+        "index": 1,
+        "options": {
+          "columns": [
+            2,
+            1
+          ]
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    },
+    {
+      "name": "Orientation summary",
+      "headers": [
+        "Group",
+        "N",
+        "Mean",
+        "SD",
+        "SEM",
+        "Median"
+      ],
+      "rows": [
+        [
+          "Adapted",
+          12,
+          76.75,
+          6.510481060287606,
+          1.879413996355505,
+          78
+        ],
+        [
+          "Baseline",
+          12,
+          70,
+          5.9237580209617855,
+          1.710041644008246,
+          70.5
+        ]
+      ],
+      "id": "count2",
+      "revision": 1,
+      "origin": "Paired t test",
+      "source": {
+        "sheet": "task2",
+        "inputHeaders": [
+          "Site",
+          "Baseline",
+          "Adapted"
+        ],
+        "method": "paired",
+        "index": 0,
+        "options": {
+          "columns": [
+            2,
+            1
+          ]
+        },
+        "revision": 1,
+        "software": {
+          "numpy": "2.6.0",
+          "scipy": "1.18.1"
+        }
+      },
+      "example": true
+    }
+  ],
+  "printWidth": 213
+}
