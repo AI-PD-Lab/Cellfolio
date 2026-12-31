@@ -82,7 +82,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   assert.match(await it('path').innerText(), /Test path/)
   await click('.lab-pop [data-cmd=dismiss]')
   await step('discard')
-  await choose('load_model', 'Import TrackMate')
+  await choose('load_model', 'Import track model')
   const [chooser] = await Promise.all([p.waitForEvent('filechooser'), step('trackXML')])
   await chooser.setFiles(await file.path())
   await wait('document.querySelector(".it-action").textContent.includes("model loaded")')

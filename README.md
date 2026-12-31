@@ -11,7 +11,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 ![Version](https://img.shields.io/badge/version-3.5.0-6947dc)
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
-[![Image tools](https://img.shields.io/badge/image%20tools-426-b24a79)](docs/reference/images.md)
+[![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-97%20tools-5144aa)](docs/mcp.md)
 
 [Start here](#quick-start) · [Gallery](#gallery) · [Examples](#editable-examples) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
@@ -24,7 +24,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 ## Quick start
 
-**The full desktop app works offline.** Cellfolio includes its own graph and image tools, chemical sketcher, protein library, Affinity file reader and writer, and an on-device assistant. Open a file or start with an example. Retrieving a new accession from the public archive and sending a copy to another app are optional.
+**The full desktop app works offline.** Cellfolio includes its own graph and image tools, chemical sketcher, protein library, layered drawing import and export, and an on-device assistant. Open a file or start with an example. Retrieving a new accession from the public archive and sending a copy to another app are optional.
 
 **Already have Cellfolio?** Choose **Home → Open file** and open the [paired cells example](examples/cell-pair.cellfolio). Double-click a cell to adjust the illustration or double-click the plot to see the series. In the science edition, open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
 
@@ -90,7 +90,7 @@ Open [Paired tasks](examples/paired-tasks.cellfolio) and edit one score in the S
 
 ### Compare models and report uncertainty
 
-Paste a table, open an Excel workbook or import Prism XML. Use **Help me choose** to explore suitable methods and check the variables. Compare candidate equations, constrain parameters, inspect residuals and calculate derived quantities. Keep estimates, uncertainty intervals and plots linked to the worksheet.
+Paste a table, open a workbook or import a `.pzfx` table. Use **Help me choose** to explore suitable methods and check the variables. Compare candidate equations, constrain parameters, inspect residuals and calculate derived quantities. Keep estimates, uncertainty intervals and plots linked to the worksheet.
 
 <p align="center"><img src="docs/images/curve-ranking.png" width="930" alt="Comparison of five candidate curves fitted to synthetic observations, with validation settings"></p>
 
@@ -107,7 +107,7 @@ The [data catalog](docs/reference/data.md) includes 89 graph methods, 171 analys
 
 ### Inspect stacks, volumes and trajectories
 
-Review slices and channels, calibrate an image, segment objects, edit tracks and measure regions. Image Lab includes the [Lumen processing library](science/lumen/UPSTREAM.md) and 30 built-in [ImageJ-style tools](tests/fixtures/README.md). All 426 operations run inside Cellfolio without installing another imaging program. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
+Review slices and channels, calibrate an image, segment objects, edit tracks and measure regions. Image Lab includes the [Lumen processing library](science/lumen/UPSTREAM.md) and 30 [built-in filters and measurements](tests/fixtures/README.md). All 431 operations run inside Cellfolio without installing another imaging program. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
 
 <p align="center"><img src="docs/images/volume.png" width="930" alt="Two-channel synthetic bead volume with rotation, density and clipping controls"></p>
 
@@ -176,18 +176,18 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Package a complete project | [Resource manager](docs/guide.md#manage-resources-and-collect-a-project) shows print resolution, copies and measurements. Collect a `.cfpack` with all worksheets, retained images and optional artwork files. Open it directly in Cellfolio. |
 | Retain full editability | Open a `.cellfolio` file directly. [Save](docs/guide.md#open-and-save-a-project-file) updates that file. **Save copy** keeps a separate version in Projects. |
 | Publish artwork | Export SVG, PNG, PDF, artboards or named slices. Proof print size and inspect the actual file. |
-| Edit a slide deck | Import selected PowerPoint slides. Export PPTX with native tables and optional editable charts for compatible series. |
+| Edit a slide deck | Import selected slides from a `.pptx` file. Export presentations with native tables and optional editable charts for compatible series. |
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
-| Exchange data | CSV, TSV, Excel and Prism `.pzfx` tables. Inspect the imported values and exclusions. |
-| Exchange artwork | [Open and save Affinity drawings](docs/illustration.md#affinity-projects) directly. Write .af pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
+| Exchange data | CSV, TSV, XLSX and PZFX tables. Inspect the imported values and exclusions. |
+| Exchange artwork | [Open and save layered drawings](docs/illustration.md#layered-drawings) directly. Write `.af` pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
 | Draw molecules | [Sketch atoms and bonds](docs/illustration.md#draw-a-chemical-structure) or open SMILES, MOL, SDF, CDX and CDXML files. Keep chemical layers editable and reuse them as icons. |
-| Illustrate proteins | Rotate [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). [Open PyMOL and ChimeraX sessions](docs/illustration.md#open-a-saved-molecular-session). Highlight helices or select a range. |
+| Illustrate proteins | Rotate [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). [Open saved molecular sessions](docs/illustration.md#open-a-saved-molecular-session). Highlight helices or select a range. |
 
 File formats preserve different information. Keep the original projects and review imported effects and labels. Read the [compatibility notes](docs/guide.md#file-exchange-and-limits) before exchanging unpublished work.
 
 ## Connect an assistant
 
-**In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. Connections to Codex or Claude Code are optional. [Try these examples](docs/mcp.md#in-app-assistant).
+**In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. You can connect another assistant if you prefer. [Try these examples](docs/mcp.md#in-app-assistant).
 
 **The project MCP server** works with saved copies. The full desktop science build exposes 97 tools. One of them, `edit_figure`, supports 93 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
@@ -195,7 +195,7 @@ File formats preserve different information. Keep the original projects and revi
 
 ## Artwork and credits
 
-The 6,546 included icons come from five collections. Cellfolio contains no BioRender artwork. The [catalog](public/data.js) records credits for imported drawings.
+The 6,546 included icons come from five collections. The [catalog](public/data.js) records credits for imported drawings.
 
 | Collection | Icons | Origin |
 | --- | ---: | --- |

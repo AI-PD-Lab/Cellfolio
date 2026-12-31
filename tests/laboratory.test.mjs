@@ -381,6 +381,15 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   const fiji = await api.execute('science_catalog', { area: 'images', id: 'fiji.projection' })
   assert.equal(fiji.command.source, 'Cellfolio')
   assert.equal(fiji.command.family, 'ImageJ')
+  const compact = await api.execute('science_catalog', { area: 'images', id: 'classic.projection' })
+  assert.equal(compact.command.id, 'classic.projection')
+  assert.deepEqual(compact.command.params, fiji.command.params)
+  const projected = await api.execute('process_image', {
+    sources: [{ sample: 'stack' }],
+    recipe: { steps: [{ op: compact.command.id }] },
+    returnPreview: false,
+  })
+  assert.equal(projected.history[0].op, fiji.command.id)
   assert.equal(images.fiji.builtIn, true)
   assert.equal(Boolean(fiji.command.unavailable), !images.fiji.available)
   const restoration = await api.execute('science_catalog', { area: 'images', id: 'restore.detail' })

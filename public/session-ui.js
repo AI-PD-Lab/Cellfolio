@@ -5,7 +5,7 @@ const SessionUI = (() => {
   function open(file) {
     if (file.size > 32 * 1024 * 1024 || !file.size) return toast('Choose a saved session up to 32 MB.')
     if (dialog.open) dialog.close()
-    const primary = /\.cxs(?:\.gz)?$/i.test(file.name) ? 'ChimeraX' : 'PyMOL'
+    const primary = file.name.replace(/\.gz$/i, '').split('.').pop().toUpperCase()
     modal(
       'Open ' + primary + ' session',
       `
@@ -21,7 +21,7 @@ const SessionUI = (() => {
         </div>
       </section>
       <section>
-        <div class="ss-heading"><strong id="ssTitle">${esc(file.name)}</strong><span id="ssType">${primary}</span></div>
+        <div class="ss-heading"><strong id="ssTitle">${esc(file.name)}</strong><span id="ssType">${esc(primary)}</span></div>
         <div id="ssPreview" aria-label="Selected protein preview" role="img"></div>
         <div id="ssMessage" role="status">Reading locally…</div>
       </section>

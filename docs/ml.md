@@ -21,7 +21,7 @@ Apply a style to selected rectangles, all unlocked model boxes in the figure or 
 
 ![Solid color preview with a switch for one custom color](images/ml-solid-settings.png)
 
-Open the [solid U-Net example](../examples/solid-blocks.cellfolio) to see distinct colors for encoding, the bottleneck and decoding. Use **Layout → Affinity projects** to continue editing in Affinity.
+Open the [solid U-Net example](../examples/solid-blocks.cellfolio) to see distinct colors for encoding, the bottleneck and decoding. To reuse the artwork in another document, select the blocks and save a [layered drawing](illustration.md#layered-drawings).
 
 ## Plot your own values
 

@@ -45,8 +45,8 @@ try {
     'inspect_text_wrap',
     'inspect_pdf',
     'import_pdf',
-    'inspect_affinity',
-    'import_affinity',
+    'inspect_af',
+    'import_af',
     'organize_figures',
     'edit_figure',
     'run_workflow',
@@ -75,9 +75,9 @@ try {
       'base64',
     ),
   }
-  const drawing = await call('inspect_affinity', { file: afFile })
+  const drawing = await call('inspect_af', { file: afFile })
   assert.equal(drawing.pages.length, 1)
-  const afPreview = await call('import_affinity', { file: afFile, dryRun: true })
+  const afPreview = await call('import_af', { file: afFile, dryRun: true })
   assert.equal(afPreview.pages[0].counts.path, 7)
   const proposed = await call('assist_figure', {
     question: 'Draft Image → Encoder → Classifier',

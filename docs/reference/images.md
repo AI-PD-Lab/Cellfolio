@@ -2,7 +2,7 @@
 
 # Image operations and layer effects
 
-The Image Lab catalog has 426 operations and 104 layer effects. Use `science_catalog` for accepted parameters. Source identifies the implementation. All operations are built in. The fiji.* identifiers preserve compatibility with earlier recipes. The layer list covers non-destructive adjustments and filters.
+The Image Lab catalog has 431 operations and 104 layer effects. Use `science_catalog` for accepted parameters. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.
 
 Generated from the Cellfolio 3.5.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -53,6 +53,16 @@ Generated from the Cellfolio 3.5.0 catalogs by [reference.mjs](../../scripts/ref
 | Gels ▸ Plot Lanes | `analyze.gel_plot_lanes` | Lumen |
 | Gels ▸ Select Lane | `analyze.gel_select_lane` | Lumen |
 
+## Analyze/Line scans (5)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Compare saved line profiles | `scan.compare` | Cellfolio |
+| Measure kymograph paths | `scan.kinetics` | Cellfolio |
+| Make a kymograph image | `scan.map` | Cellfolio |
+| Line profiles by channel | `scan.profile` | Cellfolio |
+| Straighten a calibrated strip | `scan.straighten` | Cellfolio |
+
 ## Analyze/Manual measurements (2)
 
 | Operation | ID | Source |
@@ -78,6 +88,61 @@ Generated from the Cellfolio 3.5.0 catalogs by [reference.mjs](../../scripts/ref
 | Directionality | `analyze.directionality` | Lumen |
 | Analyze Line Graph | `analyze.line_graph` | Lumen |
 | Grid | `overlay.grid` | Lumen |
+
+## Classic/Filters (11)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Enhance local contrast | `classic.clahe` | Cellfolio |
+| Edges, sharpen or smooth | `classic.edge` | Cellfolio |
+| Histogram equalization | `classic.equalize` | Cellfolio |
+| Gaussian blur | `classic.gaussian` | Cellfolio |
+| Convolve with a kernel | `classic.kernel` | Cellfolio |
+| Enhance contrast | `classic.normalize` | Cellfolio |
+| Remove outliers | `classic.outliers` | Cellfolio |
+| Rank filters | `classic.rank` | Cellfolio |
+| Subtract background | `classic.rolling_ball` | Cellfolio |
+| Top-hat filter | `classic.top_hat` | Cellfolio |
+| Unsharp mask | `classic.unsharp` | Cellfolio |
+
+## Classic/Measurement (2)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Measure selection | `classic.measure` | Cellfolio |
+| Analyze particles | `classic.particles` | Cellfolio |
+
+## Classic/Scale-space features (5)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Gaussian derivatives | `classic.derivative` | Cellfolio |
+| Gradient magnitude | `classic.edges` | Cellfolio |
+| Hessian eigenvalues | `classic.hessian` | Cellfolio |
+| Laplacian of Gaussian | `classic.laplacian` | Cellfolio |
+| Structure tensor | `classic.structure` | Cellfolio |
+
+## Classic/Threshold and masks (9)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Auto threshold | `classic.auto_threshold` | Cellfolio |
+| Euclidean distance map | `classic.edm` | Cellfolio |
+| Auto Local Threshold | `classic.local` | Cellfolio |
+| Find maxima | `classic.maxima` | Cellfolio |
+| Binary morphology | `classic.morphology` | Cellfolio |
+| Binary outline | `classic.outline` | Cellfolio |
+| Skeletonize | `classic.skeleton` | Cellfolio |
+| Ultimate eroded points | `classic.ultimate` | Cellfolio |
+| Watershed | `classic.watershed` | Cellfolio |
+
+## Classic/Z stacks (3)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Gaussian blur 3D | `classic.gaussian3d` | Cellfolio |
+| Z projection | `classic.projection` | Cellfolio |
+| 3D filters | `classic.rank3d` | Cellfolio |
 
 ## Edit (10)
 
@@ -288,61 +353,6 @@ Generated from the Cellfolio 3.5.0 catalogs by [reference.mjs](../../scripts/ref
 | RGB Color | `type.rgb` | Lumen |
 | RGB Stack | `type.rgb_stack` | Lumen |
 | Stack to RGB (slices as R, G, B) | `type.slices_to_rgb` | Lumen |
-
-## ImageJ/Filters (11)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Enhance local contrast | `fiji.clahe` | Cellfolio |
-| Edges, sharpen or smooth | `fiji.edge` | Cellfolio |
-| Histogram equalization | `fiji.equalize` | Cellfolio |
-| Gaussian blur | `fiji.gaussian` | Cellfolio |
-| Convolve with a kernel | `fiji.kernel` | Cellfolio |
-| Enhance contrast | `fiji.normalize` | Cellfolio |
-| Remove outliers | `fiji.outliers` | Cellfolio |
-| Rank filters | `fiji.rank` | Cellfolio |
-| Subtract background | `fiji.rolling_ball` | Cellfolio |
-| Top-hat filter | `fiji.top_hat` | Cellfolio |
-| Unsharp mask | `fiji.unsharp` | Cellfolio |
-
-## ImageJ/Measurement (2)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Measure selection | `fiji.measure` | Cellfolio |
-| Analyze particles | `fiji.particles` | Cellfolio |
-
-## ImageJ/Scale-space features (5)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Gaussian derivatives | `fiji.derivative` | Cellfolio |
-| Gradient magnitude | `fiji.edges` | Cellfolio |
-| Hessian eigenvalues | `fiji.hessian` | Cellfolio |
-| Laplacian of Gaussian | `fiji.laplacian` | Cellfolio |
-| Structure tensor | `fiji.structure` | Cellfolio |
-
-## ImageJ/Threshold and masks (9)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Auto threshold | `fiji.auto_threshold` | Cellfolio |
-| Euclidean distance map | `fiji.edm` | Cellfolio |
-| Auto Local Threshold | `fiji.local` | Cellfolio |
-| Find maxima | `fiji.maxima` | Cellfolio |
-| Binary morphology | `fiji.morphology` | Cellfolio |
-| Binary outline | `fiji.outline` | Cellfolio |
-| Skeletonize | `fiji.skeleton` | Cellfolio |
-| Ultimate eroded points | `fiji.ultimate` | Cellfolio |
-| Watershed | `fiji.watershed` | Cellfolio |
-
-## ImageJ/Z stacks (3)
-
-| Operation | ID | Source |
-| --- | --- | --- |
-| Gaussian blur 3D | `fiji.gaussian3d` | Cellfolio |
-| Z projection | `fiji.projection` | Cellfolio |
-| 3D filters | `fiji.rank3d` | Cellfolio |
 
 ## Light/HDR (2)
 
@@ -645,7 +655,7 @@ Generated from the Cellfolio 3.5.0 catalogs by [reference.mjs](../../scripts/ref
 | Operation | ID | Source |
 | --- | --- | --- |
 | Edit trajectories | `tracking.edit_model` | Cellfolio |
-| Import TrackMate XML | `tracking.load_model` | Cellfolio |
+| Import track model XML | `tracking.load_model` | Cellfolio |
 | Mean squared displacement | `tracking.motion` | Cellfolio |
 | Plot trajectories | `tracking.profiles` | Cellfolio |
 

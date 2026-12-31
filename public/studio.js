@@ -1390,7 +1390,7 @@ const acts = {
       group('Import & edit', [
         btn('openPdf', 'file-input', 'Import PDF…'),
         btn('openSlides', 'presentation', 'Import PowerPoint…'),
-        btn('affinity', 'layers-3', 'Affinity projects…'),
+        btn('affinity', 'layers-3', 'Layered drawings…'),
         btn('chemistry', 'flask-conical', 'Chemical structure…'),
         btn('dataLab', 'chart-spline', 'Data & graphs'),
         btn('pasteData', 'clipboard-paste', 'Paste data…'),

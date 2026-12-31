@@ -376,6 +376,9 @@ export function service(engine, store, origin, science = null) {
     return meta
   }
   async function execute(name, args = {}) {
+    // Earlier integrations can keep calling their saved tool names.
+    if (name === 'inspect_affinity') name = 'inspect_af'
+    if (name === 'import_affinity') name = 'import_af'
     const definition = tools.find((t) => t.name === name)
     ensure(definition, 'Unknown tool')
     ensure(

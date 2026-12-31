@@ -161,9 +161,9 @@ Select the artwork for each panel and group it. In **Layout → Figure panels**,
 | **Rename layer** | Right-click an object to give it a name without changing the text on the canvas. |
 | **Export selection** | Right-click a panel or group and save that part of the figure with a small margin. |
 
-## Affinity projects
+## Layered drawings
 
-Open an Affinity document from the project gallery, or choose **Layout → Affinity projects → Open an Affinity document**. Cellfolio reads `.af`, `.afdesign`, `.afphoto` and `.afpub` files up to 48 MiB directly. It does not open linked files or contact an external application.
+Choose **Home → Open file** and select a drawing. Cellfolio reads `.af`, `.afdesign`, `.afphoto` and `.afpub` files up to 48 MiB directly. It does not open linked files or contact an external application.
 
 1. Choose **Editable layers** and select pages. Enter `3, 1–2` to change their order. Choose whether to separate facing pages and artboards. Include hidden layers only if you intend to keep them in the copy.
 2. Select a page to see the converted artwork. **Original** shows the file's saved thumbnail, when present. It can show a different page. **Details** lists substitutions and omissions. **Preview image** imports just the low-resolution thumbnail.
@@ -174,13 +174,13 @@ Keep the original file. The reader recovers supported curves, multiple fills and
 
 ### Save a native drawing
 
-Choose **Export → Affinity document · .af**, or open **Affinity projects → Save an Affinity document**. Select the artboards you want to send. The preview shows the source page. The layer report and file size describe the actual file that **Save .af** will download.
+Choose **Export** and select the `.af` format. Select the artboards you want to send. The preview shows the source page. The layer report and file size describe the actual file that **Save .af** will download.
 
 - **Editable layers** keeps named groups, editable labels, curves, rectangles, ellipses, gradients and pixel layers. Ordinary frame text can be edited line by line. Use **Outline advanced text** to retain its exact glyph shapes. Curved type and complex decorations can also become outlines.
 - **Image scale** controls the resolution of images and effects that need rendering. The report lists any extra pixel layers. **One image per page** flattens everything to preserve the rendered layout.
 - **Include hidden layers** is off by default. Keep it off when sharing a figure. Clipping masks can be removed in another editor, revealing the artwork outside the mask. Choose flattened pages for a view-only rendering. Use **Credits** to save an attribution file. The document also includes artwork credits in its description.
 
-The writer targets Affinity 3 drawings. It exports plots, icons and brushes as artwork. Keep your Cellfolio project for the underlying data, image history, brush parameters, links and reusable components. For older editors, choose layered SVG, PSD or OpenRaster. Verify fonts, clipping and effects before publishing. The paired-cell example was opened, edited and saved with Affinity 3.2.2, then reopened in Cellfolio. Complex documents and other versions may differ.
+The writer creates version 3 `.af` drawings. It exports plots, icons and brushes as artwork. Keep your Cellfolio project for the underlying data, image history, brush parameters, links and reusable components. For older editors, choose layered SVG, PSD or OpenRaster. Verify fonts, clipping and effects before publishing. The paired-cell example retained its drawing elements after a title edit and a second import. Results can vary with the file version and layer effects.
 
 ## Artwork and projects
 
@@ -271,26 +271,26 @@ Open **Icons → My icons → Protein structure** and search the [169 included d
 
 ### Open a saved molecular session
 
-Drop a saved PyMOL or ChimeraX session onto your figure, choose **File → Open** or use **Icons → My icons → Protein structure → Open file**. The file opens in Cellfolio even if the viewer is closed or uninstalled.
+Drop a saved molecular session onto your figure, choose **File → Open** or use **Icons → My icons → Protein structure → Open file**. The file opens in Cellfolio even if the viewer is closed or uninstalled.
 
-<p align="center"><img src="images/saved-session.png" width="960" alt="A saved PyMOL drawing in Cellfolio with a two-state protein, a hidden object and a named selection"></p>
+<p align="center"><img src="images/saved-session.png" width="960" alt="A saved drawing in Cellfolio with a two-state protein, a hidden object and a named selection"></p>
 
-1. Choose an object or a saved PyMOL selection. **All visible objects** preserves the relative placement of displayed structures. If a drawing has several states, choose one.
-2. **Use saved camera angle** starts the icon at the orientation of the saved view. Turn it off to use the model axes. **Use saved chain colors** is available for uniform ChimeraX ribbon colors and custom PyMOL colors stored in the file.
+1. Choose an object or a saved selection. **All visible objects** preserves the relative placement of displayed structures. If a drawing has several states, choose one.
+2. **Use saved camera angle** starts the icon at the orientation of the saved view. Turn it off to use the model axes. **Use saved chain colors** is available for uniform ribbon colors in CXS files and custom chain colors in PSE files stored in the file.
 3. Choose **Style drawing**. Edit the angle, chains, ranges and palette as for any other protein. Saving the icon keeps a simplified drawing of the included chains. Closing the session picker discards the original records.
 
-The reader accepts PyMOL `.pse`, `.pze`, `.psw` and `.pzw` sessions and version 3 ChimeraX `.cxs` files. Files can be up to 32 MB, or 96 MB after expansion. Use a PDB or mmCIF file if the session contains unsupported records. Only connected Cα traces and available secondary structure marks are drawn. Camera zoom, viewer-specific materials, ligands, maps, surfaces and movie timelines do not transfer. [Reader details](session-files.md) explain format compatibility.
+The reader accepts `.pse`, `.pze`, `.psw` and `.pzw` sessions and version 3 `.cxs` files. Files can be up to 32 MB, or 96 MB after expansion. Use a PDB or mmCIF file if the session contains unsupported records. Only connected Cα traces and available secondary structure marks are drawn. Camera zoom, viewer-specific materials, ligands, maps, surfaces and movie timelines do not transfer. [Reader details](session-files.md) explain format compatibility.
 
-### Import an open ChemDraw or PyMOL view
+### Import an open drawing or molecular view
 
 To copy an existing session, expand **Icons → My icons → Import an open session** in the desktop app. These optional commands use the [local app connectors](../desktop/README.md#local-app-imports).
 
-- **ChemDraw** lets you choose an open drawing. Use **Entire drawing** for a complete scheme or **Selection** for the selected structure.
-- **PyMOL → Current view** captures the full scene in the current orientation with a transparent background. **Protein icon** reads coordinates for the chosen object or selection and opens the Cα styling controls.
+- For a chemical scheme, choose the open drawing. Use **Entire drawing** for a complete scheme or **Selection** for the selected structure.
+- For a protein scene, **Current view** captures the full scene in the current orientation with a transparent background. **Protein icon** reads coordinates for the chosen object or selection and opens the Cα styling controls.
 
 Preview a snapshot, then add it to the figure, save it to **My icons** or choose **Restyle**. Snapshots are PNGs. Import again after changing the source document.
 
-**Manual transfer** is also available under **Protein structures → Import an open session**. Select whole residues in the molecular viewer. In Cellfolio, choose **Manual** for PyMOL or **ChimeraX** and copy the generated command. Run it in the viewer's command line. Cellfolio reads the selected coordinates from a temporary local file and opens the styling preview. PyMOL uses the selection named `sele` in state 1. ChimeraX exports the current selection. The viewer's camera and surface rendering do not transfer.
+**Manual transfer** is also available under **Protein structures → Import an open session**. Select whole residues in the molecular viewer. In Cellfolio, choose the matching transfer option and copy the generated command. Run it in the viewer's command line. Cellfolio reads the selected coordinates from a temporary local file and opens the styling preview. Check whether the generated command uses the named selection `sele` in state 1 or the current selection. The viewer's camera and surface rendering do not transfer.
 
 ## Editing
 

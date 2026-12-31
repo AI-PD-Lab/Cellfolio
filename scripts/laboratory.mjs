@@ -23,7 +23,7 @@ export const worksheet = obj(
 const prismLayout = {
   prismType: {
     enum: ['auto', 'columns', 'xy', 'grouped', 'survival', 'contingency', 'nested', 'parts', 'variables'],
-    description: 'Choose the Prism data table design. XY and survival use the first numeric column for X.',
+    description: 'Choose the PZFX data table design. XY and survival use the first numeric column for X.',
   },
   replicates: {
     type: 'integer',
@@ -157,7 +157,7 @@ const palette = {
     bytes: {
       type: 'string',
       maxLength: 90000,
-      description: 'Base64 ImageJ LUT (64 KiB max). Supply instead of colors, positions and mode.',
+      description: 'Base64 LUT (64 KiB max). Supply instead of colors, positions and mode.',
     },
   }),
   description:
@@ -490,7 +490,7 @@ export const laboratoryTools = [
   ),
   def(
     'read_worksheet',
-    'Read pasted text or Excel and Prism workbook data. Use listOnly for a sheet inventory, sheet for one table, all or indices for several. Excluded XML cells are blank by default. Check modern Prism exclusions. No macros or graphs run.',
+    'Read pasted text, XLS, XLSX or PZFX tables or compressed data projects. Use listOnly for a sheet inventory, sheet for one table, all or indices for several. Excluded XML cells are blank by default. Check exclusions after importing a compressed project. No macros or graphs run.',
     {
       format: { enum: ['csv', 'tsv', 'semicolon', 'auto', 'xlsx', 'xls', 'pzfx', 'prism', 'prismt'] },
       sheet: index,
@@ -503,7 +503,7 @@ export const laboratoryTools = [
       layout: {
         enum: ['wide', 'long'],
         description:
-          'Long Prism layout gives a row per nonempty measurement with replicate and source row.',
+          'Long table layout gives a row per nonempty measurement with replicate and source row.',
       },
       text: { type: 'string' },
       bytes: optionalText('Base64 workbook bytes.'),
@@ -512,7 +512,7 @@ export const laboratoryTools = [
   ),
   def(
     'write_workbook',
-    'Return Excel XLSX or Prism PZFX data tables as an embedded resource. Prism layouts can be set for each table. Result values are exported as data.',
+    'Return XLSX or PZFX tables as an embedded resource. PZFX layouts can be set for each table. Result values are exported as data.',
     {
       format: { enum: ['xlsx', 'pzfx'] },
       tables: list(
@@ -542,7 +542,7 @@ export const laboratoryTools = [
   ),
   def(
     'read_regions',
-    'Read an ImageJ or Fiji .roi file or ROI Manager ZIP. Optionally provide image shape for bounds and legacy stack positions. Use returned regions as recipe.rois, or in one processing step.',
+    'Read a .roi file or a ZIP of saved regions. Optionally provide image shape for bounds and legacy stack positions. Use returned regions as recipe.rois, or in one processing step.',
     {
       name: optionalText('Original filename.'),
       bytes: optionalText('Base64 region file, up to 4 MB.'),
@@ -598,10 +598,10 @@ export const laboratoryTools = [
   ),
   def(
     'inspect_slides',
-    'Read slide numbers, names and visibility from a local PowerPoint file without opening Office or importing layers. Use import_slides to place specific slides on artboards.',
+    'Read slide numbers, names and visibility from a local PPTX file without importing layers. Use import_slides to place specific slides on artboards.',
     {
       name: optionalText('Original filename ending in .pptx'),
-      bytes: optionalText('Base64 PowerPoint presentation up to 64 MiB'),
+      bytes: optionalText('Base64 PPTX presentation up to 64 MiB'),
     },
     ['name', 'bytes'],
   ),
@@ -616,19 +616,19 @@ export const laboratoryTools = [
   ),
   def(
     'image_macro',
-    'Translate ImageJ recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). Translation only. No scripts or files run. Pass the resulting recipe to process_image, batch_images or edit_image.',
+    'Translate .ijm recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). Translation only. No scripts or files run. Pass the resulting recipe to process_image, batch_images or edit_image.',
     {
       source: {
         type: 'string',
         minLength: 1,
         maxLength: 65536,
         description:
-          'Recorded ImageJ commands with optional numeric and text constants or bounded integer for loops.',
+          'Recorded .ijm commands with optional numeric and text constants or bounded integer for loops.',
       },
       preferFiji: {
         type: 'boolean',
         description:
-          'Choose the built-in ImageJ-style filters for matching commands. Both modes run within Cellfolio.',
+          'Choose the built-in classic filters for matching commands. Both modes run within Cellfolio.',
       },
       recipe,
       query: { type: 'string', maxLength: 120 },
@@ -679,13 +679,13 @@ export const laboratoryTools = [
   ),
   def(
     'image_palette',
-    'Create, inspect, import or export a channel color map. Specify one named LUT or a palette. Returns editable stops, the 256 sampled colors and a Fiji .lut file. Put the palette in recipe.display.channels[i].palette using single or composite display.',
+    'Create, inspect, import or export a channel color map. Specify one named LUT or a palette. Returns editable stops, the 256 sampled colors and a .lut file. Put the palette in recipe.display.channels[i].palette using single or composite display.',
     { lut: optionalText('Built-in color map name from science_catalog.'), palette },
     [],
   ),
   def(
     'process_image',
-    'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for settings. All filters, including fiji.* recipe IDs, run inside Cellfolio. ImageJ-style results may differ from other implementations.',
+    'Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for settings. All filters run inside Cellfolio. Check numerical results before reusing a validated workflow.',
     {
       sources: list(sourceImage, 12),
       recipe,
@@ -786,7 +786,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'psd and ora export the current display plane, including visible layers and masks. Layer files can reveal covered content. Backdrop-dependent edits are rasterized. counter_xml exports Fiji Cell Counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports TrackMate XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. exr and hdr export the current Z/T plane in linear light before display edits. Input floats retain their values, unsigned RGB uses inverse sRGB, unsigned gray is normalized as linear. EXR preserves more precision and transparency. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'psd and ora export the current display plane, including visible layers and masks. Layer files can reveal covered content. Backdrop-dependent edits are rasterized. counter_xml exports counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports model XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. exr and hdr export the current Z/T plane in linear light before display edits. Input floats retain their values, unsigned RGB uses inverse sRGB, unsigned gray is normalized as linear. EXR preserves more precision and transparency. tiff exports OME-TIFF. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],
@@ -931,11 +931,11 @@ export async function scienceCall(service, name, args) {
       catalog = await service.run(images ? 'image_catalog' : 'catalog')
     const all = images ? catalog.commands : catalog.methods
     if (args.id) {
-      const command = all.find((m) => m.id === args.id)
+      const command = all.find((m) => m.id === args.id || (images && m.shortId === args.id))
       if (!command) throw Error('Unknown command. Search without an id for a list.')
       if (images)
         return {
-          command,
+          command: command.id === args.id ? command : { ...command, id: args.id },
           scopes: catalog.scopes,
           fiji: catalog.fiji,
           luts: catalog.luts,
@@ -980,12 +980,18 @@ export async function scienceCall(service, name, args) {
       }
     }
     const category = (m) => m.category || m.section
+    const requestedCategory =
+      images && typeof args.category === 'string'
+        ? args.category.replace(/^ImageJ\//, 'Classic/')
+        : args.category
     const categories = [...new Set(all.map(category))].map((name) => ({
       name,
       count: all.filter((m) => category(m) === name).length,
     }))
     const matches = ScienceData.findTools(
-      args.category ? all.filter((m) => category(m) === args.category || m.section === args.category) : all,
+      requestedCategory
+        ? all.filter((m) => category(m) === requestedCategory || m.section === requestedCategory)
+        : all,
       args.query || '',
     )
     const { offset = 0, limit = 40 } = args

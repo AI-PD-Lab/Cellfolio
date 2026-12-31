@@ -1,14 +1,14 @@
-# Affinity document support
+# Layered document support
 
-The app and local server read the checked-in `reader.wasm` through a short-lived worker. No Rust toolchain, Affinity application, local socket or network access is needed for document import. Only a fixed module compiled as part of Cellfolio is instantiated. It has no imports. The worker accepts file bytes and returns plain drawing data. It does not open linked paths.
+The app and local server read the checked-in `reader.wasm` through a short-lived worker. The reader works offline in the packaged app. Only a fixed module compiled as part of Cellfolio is instantiated. It has no imports. The worker accepts file bytes and returns plain drawing data. It does not open linked paths.
 
 The parser is [craft-affinity at a9f0f45](https://github.com/storytold/craft-libs/tree/a9f0f456cd478e366efe76f9fd9a57e9f5e23efc/crates/affinity), used under its MIT license. The [notices](NOTICES.txt) accompany the component. See the [synthetic test inputs](../../tests/fixtures/affinity/README.md). Cellfolio applies [a small source patch](cellfolio.patch) to retain multiple fills and strokes, separate hidden paints, pattern images, gradient transparency, editable shape settings, additional layer effects, column counts, shaped frames and curved baselines. The reader also retains spread names and bounded Cellfolio artwork credits.
 
 ## Writing
 
-`write.mjs` rebuilds an Affinity 3 drawing directly from validated artwork. `vector.mjs` converts regenerated drawing geometry using the existing Paper.js engine and the bundled XML parser. It evaluates no active markup and resolves only local fragment IDs. `drawing.mjs` encodes a new RGB8 document with spread, layer, text, mask and pixel records. `encode.mjs` writes the version 12 container and a color thumbnail using built-in compression and checksums. The writer uses the MIT-licensed reader and CC0 examples as format references. No Affinity process, template file, script exchange or installed font editor is required.
+`write.mjs` rebuilds a version 3 `.af` drawing directly from validated artwork. `vector.mjs` converts regenerated drawing geometry using the existing Paper.js engine and the bundled XML parser. It evaluates no active markup and resolves only local fragment IDs. `drawing.mjs` encodes a new RGB8 document with spread, layer, text, mask and pixel records. `encode.mjs` writes the version 12 container and a color thumbnail using built-in compression and checksums. The writer uses the MIT-licensed reader and CC0 examples as format references. Cellfolio writes the document directly.
 
-`tests/affinity-export.test.mjs` checks seven scientific figures, layer fidelity, metadata, pixels, MCP and the desktop endpoint. A separate application check used Affinity 3.2.2 on macOS. A standard two-page drawing opened with separate text, vector, group and image layers. The cell-pair figure returned with 235 drawing elements after shifting its title by one pixel and saving. The regenerated geometry is an interchange representation. The source project and its editable data remain separate.
+`tests/affinity-export.test.mjs` checks seven scientific figures, layer fidelity, metadata, pixels, MCP and the desktop endpoint. A separate interoperability check used files from version 3.2.2 on macOS. A standard two-page drawing opened with separate text, vector, group and image layers. The cell-pair figure returned with 235 drawing elements after shifting its title by one pixel and saving. The regenerated geometry is an interchange representation. The source project and its editable data remain separate.
 
 ## Rebuild only
 

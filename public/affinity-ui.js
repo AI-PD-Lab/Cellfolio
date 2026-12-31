@@ -16,18 +16,18 @@ function affinityDialog(figure, nativeFile) {
     ico('chevron-right') +
     '</button>'
   modal(
-    'Affinity projects',
+    'Layered drawings',
     '<div class="af-launch">' +
       item(
         'read',
         'file-input',
-        'Open an Affinity document',
+        'Open a layered drawing',
         'Choose pages and editable layers from .af, .afdesign, .afphoto or .afpub files.',
       ) +
       item(
         'write',
         'file-output',
-        'Save an Affinity document',
+        'Save a layered drawing',
         'Write an .af file with editable layers, shapes, text and pages.',
       ) +
       item(
@@ -95,7 +95,7 @@ async function importAffinityFile(file) {
     '</label>'
   if (dialog.open) dialog.close()
   modal(
-    'Open Affinity document',
+    'Open a layered drawing',
     '<div class="pd-import af-import">' +
       '<section class="pd-pages"><div class="pd-line"><b id="af-pages">Pages</b><div class="pd-switch">' +
       button('all', 'All') +
@@ -560,7 +560,7 @@ function affinitySaveDialog(figure, initial = {}) {
     ico('chevron-' + dir) +
     '</button>'
   modal(
-    'Save an Affinity document',
+    'Save a layered drawing',
     '<div class="aw-body"><section class="aw-left">' +
       '<div class="aw-nav"><b id="aw-title"></b><span id="aw-step"></span>' +
       arrow('prev', 'left', 'Previous page') +

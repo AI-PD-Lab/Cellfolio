@@ -39,11 +39,11 @@ On Windows, the default virtual environment executable is `science\.venv\Scripts
 | `CELLFOLIO_DIR`, `PORT` | Local Project directory and loopback port. Defaults are `.figures/` and `4173`. |
 | `CELLFOLIO_WITH_SCIENCE` | Desktop packaging. Set to `1` to require a frozen runtime on the matching host or `0` to omit it. |
 
-The packaged desktop process discovers the bundled worker under its own Resources directory. It does not need the development virtual environment. A science build includes Lumen's core under its [noncommercial license and notice](../docs/credits.md#optional-science-components).
+The packaged desktop process discovers the bundled worker under its own Resources directory. It does not need the development virtual environment. A science build includes Lumen's core under its [noncommercial license and notice](../docs/credits.md#science-components).
 
-## Built-in ImageJ tools
+## Built-in image processing
 
-The Image Lab worker includes the image algorithms and the recording translator. All 30 earlier `fiji.*` commands now use [in-process implementations](../science/ij_runtime.py). The application does not search for Fiji, load third-party plugins or start Java for a recipe. The [compatibility checks](../tests/fixtures/README.md) run offline. Results can differ from other software, especially on nearly equal gradients.
+The Image Lab worker includes the image algorithms and the recording translator. All 30 legacy image commands now use [in-process implementations](../science/ij_runtime.py). Recipes run in the bundled engine. The [compatibility checks](../tests/fixtures/README.md) run offline. Results can differ from other software, especially on nearly equal gradients.
 
 ## Test and rebuild references
 
@@ -56,9 +56,9 @@ node scripts/reference.mjs --check
 npm run build
 ```
 
-Two optional external file interoperability checks use `IJ_JAR` pointing to a local ImageJ 1.x jar. Omit it for an entirely self-contained test of the image engine. To regenerate the [catalogs](../docs/reference/mcp.md) after changing the registries or version, run `node scripts/reference.mjs` with the science environment configured.
+Two optional external file interoperability checks use `IJ_JAR` pointing to a local 1.x reference archive. Omit it for an entirely self-contained test of the image engine. To regenerate the [catalogs](../docs/reference/mcp.md) after changing the registries or version, run `node scripts/reference.mjs` with the science environment configured.
 
-The browser checks use Chrome, `playwright-core` and a working local engine. The harness launches a loopback server and a disposable project directory for each scenario.
+The browser checks use a compatible browser, `playwright-core` and a working local engine. The harness launches a loopback server and a disposable project directory for each scenario.
 
 ```sh
 npm install --no-save --package-lock=false playwright-core
@@ -130,15 +130,15 @@ The icon packs are checked in. Rebuilding them is optional. For the structural i
 
 ## On-device chat and additional artwork
 
-Build the Apple silicon version on a Mac with Xcode 26 or later for the Foundation Models helper. The packager compiles desktop/Assistant.swift and includes it in Contents/Resources. Sign the helper and the app after packaging. Other hosts omit this optional connection. The packaged smoke test runs the included model when available. Set `CELLFOLIO_LOCAL_MODEL_TEST=1` for the extra Apple Intelligence check.
+Build the Apple silicon version on a Mac with Xcode 26 or later for the Foundation Models helper. The packager compiles desktop/Assistant.swift and includes it in Contents/Resources. Sign the helper and the app after packaging. Other hosts omit this optional connection. The packaged smoke test runs the included model when available. Set `CELLFOLIO_LOCAL_MODEL_TEST=1` for the optional system model check.
 
 The checked-in library is sufficient to build. To append missing icons, run node scripts/expand-art.mjs with the extracted healthicons 3.1.0 public/icons directory and Bioicons static/icons directory. The importer keeps existing keys, filters sources, checks rendered artwork, then writes new packs. Review new authors and license fields before distribution. Run `node scripts/check-frames.mjs` to audit SVG bounds, then add `--write` to store corrected frames in the catalog. The original source packs stay intact.
 
 ## Protein import and connected chat
 
-The standard desktop smoke test uses a temporary profile. Set `CELLFOLIO_CONNECTED_TEST=1` for the optional online check. It fetches the public PDB entry 1UBQ and, if a Codex installation is detected, submits a synthetic figure title to verify that the read-only MCP tool works. This check can use the signed-in account's quota. The regular test does not send an online assistant request.
+The standard desktop smoke test uses a temporary profile. Set `CELLFOLIO_CONNECTED_TEST=1` for the optional online check. It fetches the public PDB entry 1UBQ and, if a compatible client is detected, submits a synthetic figure title to verify that the read-only MCP tool works. This check can use the signed-in account's quota. The regular test does not send an online assistant request.
 
-The in-app assistant starts on this device. Optional connections are discovered only on explicit request. When you select a connected Codex or Claude Code client, it uses that client’s own account. The figure tool is launched for that request only. Its temporary folder contains a text summary and is removed when the client finishes.
+The in-app assistant starts on this device. Optional connections are discovered only on explicit request. A connected client uses its own account. The figure tool is launched for that request only. Its temporary folder contains a text summary and is removed when the client finishes.
 
 ## Reactome artwork
 
@@ -146,21 +146,16 @@ The 2,569 Reactome icons are already included. To check a new upstream snapshot,
 
 ## Local app imports
 
-The [chemical editor](../docs/illustration.md#draw-a-chemical-structure) reads chemical files directly. The protein editor reads local coordinates and [saved PyMOL and ChimeraX sessions](../docs/session-files.md) directly. Both are built into Cellfolio. To copy an existing view from a running session, expand **Icons → My icons → Import an open session**. Only this optional transfer uses the corresponding local server.
+The [chemical editor](../docs/illustration.md#draw-a-chemical-structure) reads chemical files directly. The protein editor reads local coordinates and [saved molecular sessions](../docs/session-files.md) directly. Both are built into Cellfolio. To copy an existing view from a running session, expand **Icons → My icons → Import an open session**. Only this optional transfer uses the corresponding local server.
 
-| Import | Requirements | Optional executable override |
-| --- | --- | --- |
-| **ChemDraw snapshot** | ChemDraw and `chemdraw-mcp` with desktop automation. Allow automation if macOS asks. | `CELLFOLIO_CHEMDRAW_MCP` |
-| **PyMOL snapshot or selection** | `pymol-mcp` and a PyMOL session with its mol-mcp bridge running | `CELLFOLIO_PYMOL_MCP` |
-
-Set an override to the absolute path of the executable before starting Cellfolio. Otherwise the app searches its PATH, the user's `.local/bin`, Homebrew, `/usr/local/bin` and the local virtual environments under `~/Coding/mol-mcp` and `~/Coding/chemdraw-mcp`. Restart after changing connector paths.
+For a chemical snapshot, enable desktop automation only for the chosen connection. Molecular snapshots and coordinate selections use a live session bridge. The [connector code](live.cjs) lists discovery paths and optional executable overrides. Set any overrides before starting the app.
 
 Choose **Refresh** to list newly opened drawings or sessions. **Current view** requests a transparent ray-traced PNG with a 1,600-pixel long edge. **Protein icon** uses the current state of a named object or selection. PNG capture preserves the rendered appearance. Use the original application to edit bonds or change a camera angle and import the updated view. Cellfolio removes its temporary transfer files after each request.
 
-The ordinary smoke test skips both connectors. To exercise both against local apps, open a test drawing and a PyMOL scene, then set `CELLFOLIO_IMPORT_TEST=1` and `CELLFOLIO_TEST_CHEM_ID` to the drawing's window ID when running the desktop smoke test. This renders the test drawing and the default connected scene.
+The ordinary smoke test skips both connectors. To exercise both against local apps, open a test drawing and a molecular scene, then set `CELLFOLIO_IMPORT_TEST=1` and `CELLFOLIO_TEST_CHEM_ID` to the drawing's window ID when running the desktop smoke test. This renders the test drawing and the default connected scene.
 
-## Affinity exchange
+## Layered file exchange
 
-Use **Layout → Affinity projects** or open the file from the gallery. The built-in, offline reader handles local documents directly. It does not launch Affinity or require scripts, network access or a separately installed toolchain. See [page selection and import limits](../docs/illustration.md#affinity-projects) and [reader sources and notices](../scripts/affinity/README.md).
+Open a layered `.af` drawing from the gallery. The built-in reader handles local documents offline. See [page selection and import limits](../docs/illustration.md#layered-drawings) and the [component notices](../docs/credits.md).
 
-The desktop MCP server offers `inspect_affinity` and `import_affinity`. Both accept the filename and local file bytes. Inspect pages before import and request a dry run to review the result. No linked file paths are resolved.
+The desktop MCP server offers `inspect_af` and `import_af`. Both accept the filename and local file bytes. Inspect pages before import and request a dry run to review the result. No linked file paths are resolved.

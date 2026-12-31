@@ -95,6 +95,21 @@ test('README, artwork sources and documented tool lists describe the checked-in 
     assert.ok(main.includes(' | ' + g.length.toLocaleString('en-US') + ' |'))
 })
 
+test('Published guides describe workflows and file types without unrelated product references', () => {
+  const product =
+    /\b(?:biorender|prism|photoshop|illustrator|figma|affinity|imagej|fiji|powerpoint|chemdraw|pymol|chimerax|inkscape|claude|codex|excel|trackmate|graphpad|ollama)\b/i
+  for (const file of [
+    'README.md',
+    'desktop/README.md',
+    ...readdirSync(path.join(root, 'docs'), { recursive: true })
+      .filter((s) => s.endsWith('.md'))
+      .map((s) => path.join('docs', s)),
+  ]) {
+    const md = read(file)
+    assert.doesNotMatch(md, product, file)
+  }
+})
+
 const json = Array.from(read('docs/mcp.md').matchAll(/\x60{3}json\n(.*?)\n\x60{3}/gs), (m) =>
   JSON.parse(m[1]),
 )

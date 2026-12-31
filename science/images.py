@@ -161,6 +161,7 @@ def image_catalog():
         commands[-1]["source"] = "Cellfolio" if op.func.__module__ in LOCAL else "Lumen"
         if d["id"] in fiji_ops.ADAPTERS:
             commands[-1].update(fiji_ops.describe(d["id"]))
+            commands[-1]["shortId"] = "classic." + d["id"].partition(".")[2]
         if d["id"] in ("pixels.formula", "pixels.channel"):
             import pixel_formula
 
@@ -773,6 +774,8 @@ def run_step(session, step, index, ops, output, active_roi):
     if not bool_value(step.get("enabled", True), "Enabled"):
         return active_roi
     key = step.get("op")
+    if isinstance(key, str) and key.startswith("classic."):
+        key = "fiji." + key.partition(".")[2]
     require(isinstance(key, str) and key in ops, "Choose an operation from Image Lab.")
     op = ops[key]
     roi = configure(session, step, active_roi)

@@ -188,7 +188,7 @@ const GuideBook = (() => {
       ],
       [
         'Illustrate a protein',
-        'Search the included drawings by PDB code, open a coordinate file or choose an object from a saved PyMOL or ChimeraX session. Drag to rotate and use Ranges to highlight part of a chain.',
+        'Search the included drawings by PDB code, open a coordinate file or choose an object from a PSE or CXS session. Drag to rotate and use Ranges to highlight part of a chain.',
         'proteinIcon',
       ],
       [
@@ -451,7 +451,7 @@ const GuideBook = (() => {
         'presentFigure',
       ],
     ],
-    'Enable Keep links and navigation for PDF or PowerPoint. This includes external addresses. Only destinations on the exported pages are kept.',
+    'Enable Keep links and navigation for PDF or PPTX. This includes external addresses. Only destinations on the exported pages are kept.',
     ['artboards', 'preflight', 'export'],
   )
   add(
@@ -715,7 +715,7 @@ const GuideBook = (() => {
         'preflight',
       ],
     ],
-    'Native editable PowerPoint charts export plotted values to a workbook. Use vector output to preserve specialized plot marks.',
+    'Editable PPTX charts export plotted values to a workbook. Use vector output to preserve specialized plot marks.',
     ['data:xy', 'data:heatmap', 'data:raincloud', 'data:forest'],
   )
   add(
@@ -798,7 +798,7 @@ const GuideBook = (() => {
         'lab:volume',
       ],
     ],
-    'ImageJ tools run inside Cellfolio. When comparing with older projects, check masks and measurements after replaying a recipe.',
+    'Image tools run inside Cellfolio. When comparing with older projects, check masks and measurements after replaying a recipe.',
     ['image:analyze.stack_histogram', 'lab:tracks', 'lab:markObjects'],
   )
   add(
@@ -843,7 +843,7 @@ const GuideBook = (() => {
   add(
     'work',
     'exchange',
-    'Exchange PDF, PowerPoint and Affinity files',
+    'Exchange PDF, PPTX and layered drawings',
     'file-input',
     'Choose whether to prioritize appearance or editability. Check the imported result against the original.',
     [
@@ -858,8 +858,8 @@ const GuideBook = (() => {
         'openSlides',
       ],
       [
-        'Open an Affinity document',
-        'Read .af, .afdesign, .afphoto or .afpub directly. Review layers and preview pages. Choose Save an Affinity document for editable curves, labels and images. Keep a Cellfolio copy for chart data and brush settings.',
+        'Open a layered drawing',
+        'Read .af, .afdesign, .afphoto or .afpub directly. Review layers and preview pages. Export as .af for editable curves, labels and images. Keep a Cellfolio copy for chart data and brush settings.',
         'affinity',
       ],
       [

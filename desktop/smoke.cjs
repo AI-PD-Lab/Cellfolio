@@ -13,7 +13,7 @@ module.exports = async function audit(win) {
     if(!Array.isArray(groups.folders))throw Error('Missing project organizer')
     const info=await GuideUI.inventory()
     if(!info.tools.includes('learn_cellfolio')||info.commands.length<94)throw Error('Missing tool guide')
-    if(!info.tools.includes('inspect_affinity')||!info.tools.includes('import_affinity')||typeof affinityDialog!=='function')throw Error('Missing built-in Affinity reader')
+    if(!info.tools.includes('inspect_af')||!info.tools.includes('import_af')||typeof affinityDialog!=='function')throw Error('Missing built-in Affinity reader')
     if(!['chemical_guide','inspect_chemical','draw_chemical','export_chemical'].every(key=>info.tools.includes(key)))throw Error('Missing local chemistry tools')
     const counts={tools:info.tools.length}
     if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){

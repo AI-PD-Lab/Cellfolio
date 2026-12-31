@@ -53,7 +53,7 @@ Open the [five-page illustrated guide](../examples/linked-report.cellfolio). **F
 3. **Mark artwork.** Under **Headings**, select a layer in the preview or choose its name. Mark titles, figures, tables, equations, notes, index terms and bookmarks. Leave the display title empty to use a layer's text or name. Explicit reading orders come first. Other entries follow their position from top to bottom and left to right.
 4. **Refer to a figure.** Under **Links & references**, attach a destination to artwork or insert a cross-reference. The generated text follows a page or layer as its number, label or position changes. Double-clicking ordinary text and rewriting it directly detaches a data field.
 5. **Make a list.** Under **Contents**, select a collection. Include this page if its entries should appear. Use **Frame and range** for a start entry, limit and frame size. To continue after 20 entries, add a second frame starting at 21. Double-click an existing list to edit its style.
-6. **Check and share.** Choose **Apply to figure** to commit the staged edits as one undo step. **Proof** flags unresolved references, truncated labels and overflowing lists. Check every page. For PDF or PowerPoint, enable **Keep links and navigation** to include clickable destinations. A PDF also includes printed page labels and heading bookmarks. A slide link goes to the target slide. Links to omitted pages are skipped.
+6. **Check and share.** Choose **Apply to figure** to commit the staged edits as one undo step. **Proof** flags unresolved references, truncated labels and overflowing lists. Check every page. For PDF or PPTX, enable **Keep links and navigation** to include clickable destinations. A PDF also includes printed page labels and heading bookmarks. A slide link goes to the target slide. Links to omitted pages are skipped.
 
 External links can store a web address, DOI or email address. Present shows a copyable address and never opens it. Interactive exports include these addresses. A saved project and a PDF with the complete project attached always include the original link data.
 
@@ -122,7 +122,7 @@ The [data catalog](reference/data.md) lists the available methods, equation gall
 
 ## Image Lab
 
-The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 426 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 66 Cellfolio operations, including 30 ImageJ-style tools. The **Layers** editor has its own set of adjustment and filter layers.
+The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 431 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 71 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
 
 | To do this | In Image Lab |
 | --- | --- |
@@ -135,7 +135,7 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 | Make a presentation copy | Use reversible layers and masks. Keep raw images and the processing record separately. Clearly distinguish illustrative editing from quantitative results. |
 | Replay a workflow | Review the steps, regions and scale. Batch processing applies a common recipe to compatible sources. Inspect individual failures and results. |
 
-The ImageJ macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. Choose **ImageJ tools** to use the built-in ImageJ-style filters for compatible commands. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
+The `.ijm` macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
 
@@ -155,12 +155,12 @@ Keep the original file and check the returned figure visually.
 | `.cellfolio` | Retains the editable project, worksheets, drawing settings, comments and stored sources. Local personal libraries, installed fonts and external applications remain separate. |
 | SVG | Layered drawing exchange. Editable import supports a subset of paths, shapes, text and styling. Complex gradients, filters, masks and text can change or rasterize. |
 | PDF | Export vector pages. The local science import can preview, crop and import selected pages with different balances of editability and appearance. Missing fonts, transparency groups and complex vector content can require an image fallback. The optional complete project attachment is for trusted recipients. |
-| PowerPoint | Import and export PPTX. Basic shapes, text, lines and compatible tables remain editable. Optional native charts include an embedded workbook of plotted values. Complex charts can use a picture. Check substitutions, slide size, effects and chart notes. |
-| Excel and Prism | Read supported data tables from `.xls`, `.xlsx`, `.pzfx`, `.prism` and `.prismt`. Write `.xlsx` and `.pzfx` tables. Check exclusions, replicates and cached formula values. Macros, proprietary analyses, graphs and complete project layouts do not transfer. |
+| Slide decks | Import and export PPTX. Basic shapes, text, lines and compatible tables remain editable. Optional native charts include an embedded workbook of plotted values. Complex charts can use a picture. Check substitutions, slide size, effects and chart notes. |
+| Worksheets | Read `.xls`, `.xlsx` and `.pzfx` tables or extract supported tables from a compressed data project. Write `.xlsx` and `.pzfx` tables. Check exclusions, replicates and cached formula values. Macros, proprietary analyses, graphs and complete project layouts do not transfer. |
 | PSD and OpenRaster | Exchange independently positioned pixel layers. Masks may be applied to pixels, and unsupported text, adjustments or groups may be rendered. Layers can reveal material obscured by other layers. |
-| Affinity | [Open Affinity files or save a layered .af drawing](illustration.md#affinity-projects) locally. Check pages and layer counts before saving. |
+| Layered drawings | [Open and save layered `.af` files](illustration.md#layered-drawings) locally. Check pages and layer counts before saving. |
 | Chemical drawings | Open [Chemical structure](illustration.md#draw-a-chemical-structure) to sketch atoms and bonds or read SMILES, MOL, SDF, CDX or CDXML files. |
-| Protein drawings | Open [Protein structure](illustration.md#turn-a-structure-into-a-protein-icon) for a local PDB or mmCIF file or [open a saved PyMOL or ChimeraX session](illustration.md#open-a-saved-molecular-session). The desktop edition also offers optional [open-session transfers](../desktop/README.md#local-app-imports). |
+| Protein drawings | Open [Protein structure](illustration.md#turn-a-structure-into-a-protein-icon) for a local PDB or mmCIF file or [open a saved molecular session](illustration.md#open-a-saved-molecular-session). The desktop edition also offers optional [open-session transfers](../desktop/README.md#local-app-imports). |
 | Image and print output | Use ordinary PNG for on-screen viewing. Set print width and resolution for publication raster output. Scientific exports and print copies have different bit depths, metadata and channel behavior. Inspect the exported file. |
 
 **Optional exchange.** In the desktop app, use **Export** in Image Lab or **Export data** in Data & graphs, then **Share with another app**. This command checks for installed apps and lets you send or retrieve a separate working copy. Opening local files, editing them and exporting from either window work entirely in Cellfolio.

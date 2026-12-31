@@ -39,8 +39,9 @@ const GuideUI = (() => {
       info.methods = data.value?.methods.map(({ id, title, section }) => ({ id, title, section })) || null
       const im = images.value
       info.images =
-        im?.commands.map(({ id, name, category, source, unavailable }) => ({
+        im?.commands.map(({ id, shortId, name, category, source, unavailable }) => ({
           id,
+          shortId,
           name,
           category,
           source,
@@ -48,7 +49,7 @@ const GuideUI = (() => {
         })) || null
       info.effects = im?.layers?.effects.map(({ id, name, section }) => ({ id, name, section })) || null
       info.lumen = im?.version || null
-      info.fiji = im?.fiji?.available ? im.fiji.version : null
+      info.classic = im?.fiji?.available ? im.fiji.version : null
     }
     return info
   }
@@ -317,7 +318,7 @@ const GuideUI = (() => {
         ? [
             info.engine ? 'Science ' + info.engine : 'Science offline',
             info.lumen ? 'Image Lab built in' : 'Images offline',
-            info.fiji ? 'ImageJ tools ' + info.fiji : '',
+            info.classic ? 'Built-in filters ' + info.classic : '',
           ].join(' · ')
         : 'For local statistics and Image Lab, open the desktop science edition.'
       const sets = [
@@ -329,7 +330,7 @@ const GuideUI = (() => {
           info.images?.map((v) => [
             v.name,
             v.category + ' · ' + v.source + (!v.available ? ' · unavailable' : ''),
-            v.id,
+            v.shortId || v.id,
             v.available ? 'image:' + v.id : null,
           ]),
         ],
@@ -474,7 +475,14 @@ const GuideUI = (() => {
       }
       if (cg === 'export' && info)
         return download(
-          JSON.stringify(info, null, 2),
+          JSON.stringify(
+            {
+              ...info,
+              images: info.images?.map(({ id, shortId, ...row }) => ({ ...row, id: shortId || id })),
+            },
+            null,
+            2,
+          ),
           'application/json',
           'json',
           'Cellfolio ' + info.version + ' tools',

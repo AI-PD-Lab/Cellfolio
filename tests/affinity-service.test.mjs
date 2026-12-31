@@ -20,14 +20,15 @@ test('Local MCP reads and edits native Affinity documents without a science serv
   const store = memory(),
     api = service(E, store, base)
   const tools = (await api.rpc({ id: 1, method: 'tools/list' })).result.tools
-  for (const name of ['inspect_affinity', 'import_affinity']) assert.ok(tools.some((t) => t.name === name))
-  const info = await api.execute('inspect_affinity', { file })
+  for (const name of ['inspect_af', 'import_af']) assert.ok(tools.some((t) => t.name === name))
+  const info = await api.execute('inspect_af', { file })
+  assert.deepEqual(await api.execute('inspect_affinity', { file }), info)
   assert.equal(info.pages.length, 3)
   assert.ok(info.previewSize.width > 0)
   assert.ok(!info.preview)
   const inspected = await rpc(api, 'inspect_affinity', { file, preview: true })
   assert.ok(inspected.result.content.some((c) => c.type === 'image'))
-  const dry = await api.execute('import_affinity', { file, pages: [1], preview: true, dryRun: true })
+  const dry = await api.execute('import_af', { file, pages: [1], preview: true, dryRun: true })
   assert.ok(dry.dryRun && !dry.id && dry.preview.startsWith('data:image/png;base64,'))
   assert.equal(dry.pages.length, 1)
   const added = await api.execute('import_affinity', { file, pages: [2], name: 'Baseline' })
@@ -83,6 +84,6 @@ test('Renderer endpoint accepts only local post requests with bytes and sends no
   assert.equal((await post({ file: { ...file, path: '/etc/hosts' } })).status, 400)
   const cloud = { ...E, readAffinity: undefined }
   const tools = (await service(cloud, memory(), base).rpc({ id: 1, method: 'tools/list' })).result.tools
-  assert.ok(!tools.some((v) => v.name === 'import_affinity'))
+  assert.ok(!tools.some((v) => ['import_affinity', 'import_af'].includes(v.name)))
   assert.equal((await post({ file }, base, 'application/json', cloud)).status, 503)
 })

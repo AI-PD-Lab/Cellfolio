@@ -352,7 +352,7 @@ function withExchange(science, bridge, service, authorize) {
   const definition = {
     name: 'desktop_exchange',
     description:
-      'Exchange copies with desktop applications. info lists installed apps and transfers. list shows open Lumen images. send exports a saved image (id and object), or selected sheets for Prism. receive adds one Lumen image or a sent copy to a new project or a child revision of id. Cellfolio asks before reading live data or opening another app. Use inspect_figure for IDs.',
+      'Exchange copies with desktop applications. info lists installed apps and transfers. list shows open Lumen images. send exports a saved image (id and object), or selected worksheets as a copy. receive adds one Lumen image or a sent copy to a new project or a child revision of id. Cellfolio asks before reading live data or opening another app. Use inspect_figure for IDs.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
@@ -369,7 +369,7 @@ function withExchange(science, bridge, service, authorize) {
         format: {
           type: 'string',
           enum: Object.keys(suffix),
-          description: 'Fiji and Lumen default to imagej (hyperstack), photo uses png, prism uses pzfx.',
+          description: 'Image tools use hyperstacks, photo tools use PNG and worksheet tools use PZFX.',
         },
         id: prop('Source project to send, or optional destination to extend.'),
         board: prop('Artboard ID for selected image or import.'),

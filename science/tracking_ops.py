@@ -238,7 +238,7 @@ def parse_model(text, img, only_filtered, units):
 
 @op(
     "tracking.load_model",
-    "Import TrackMate XML",
+    "Import track model XML",
     CATEGORY,
     kind="analysis",
     roi_aware=False,

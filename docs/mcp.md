@@ -25,7 +25,7 @@ Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs t
 | “Rotate each object 15 degrees then align their tops” | Both transformations in a single undo step |
 | “Shorten my figure labels to 6 words” | A suggested rewrite for up to six labels from the included model |
 | “Add a 24 base pair DNA brush” | An editable paired strand |
-| “How do I import a ChemDraw file?” | A step from the guide and a button to open the chemical editor |
+| “How do I import a CDXML file?” | A step from the guide and a button to open the chemical editor |
 | “Draft Input → Encoder → Classifier” | A new figure with your exact stage labels |
 
 - **Chat** recognizes figure commands and questions about tools. A request to change the page opens a proposal for review. The language model can also suggest titles or captions.
@@ -36,13 +36,13 @@ The built-in model can make mistakes. Check generated text, stage names, compari
 
 ### Optional connections
 
-Use **Find optional connections** only when you want to use another assistant. Choose an available client to start a separate chat. Codex and Claude Code use their own signed-in accounts. The in-app connection lasts for the request and does not require the project server.
+Use **Find optional connections** only when you want to use another assistant. Choose an available client to start a separate chat. Connected clients use their own signed-in accounts. The in-app connection lasts for the request and does not require the project server.
 
 The connected session exposes a single read-only tool called `current_figure`. It can provide a text summary and tool lookups. Object references in editing proposals are scoped to that request. The app validates proposals against a restricted set of 25 editing operations. The tool cannot save or enumerate projects. A receipt indicates when the client used it.
 
 **Information sent.** The provider can receive your message, recent conversation and figure metadata. Ordinary chat can include the figure name, dimensions and up to 40 visible object labels and positions. Edit proposals can include up to 80 visible layers, selected attributes and diagram labels within the text budget. Cellfolio omits raw worksheet cells, image pixels and molecular coordinates from this tool. Text on the page may itself contain sensitive information. The selected provider's usage and data policies apply.
 
-Apple Intelligence and local Ollama models can appear under optional connections. They support chat and drafting. Cellfolio’s own editing tools remain available by switching back to **Cellfolio**.
+Some optional connections support only chat and drafting. Cellfolio’s own editing tools remain available by switching back to **Cellfolio**.
 
 ## Connect a project collection
 
@@ -50,11 +50,7 @@ Save a copy to **Projects** first. An active draft and an MCP snapshot have sepa
 
 ### Desktop on macOS
 
-Use the installed executable as a stdio server with the single argument `--mcp`. For the Codex CLI, run the following command.
-
-```sh
-codex mcp add cellfolio-desktop -- /Applications/Cellfolio.app/Contents/MacOS/Cellfolio --mcp
-```
+Use the installed executable as a stdio server with the single argument `--mcp`.
 
 For a client supporting a JSON configuration, add this entry to its MCP server settings. Adapt the executable path to your installation.
 
@@ -73,11 +69,7 @@ For a client supporting a JSON configuration, add this entry to its MCP server s
 
 Use the [local stdio entry point](../scripts/stdio.mjs) from the repository. The web app and MCP client each start their own process. They share the saved collection on disk. Keep `npm start` running to open the links returned by the browser server.
 
-```sh
-codex mcp add cellfolio-local -- node "$PWD/scripts/stdio.mjs"
-```
-
-Alternatively, configure a local stdio server in Claude or another MCP client with the absolute path to `node` as the executable and the absolute path to `scripts/stdio.mjs` as its argument. If you set `CELLFOLIO_DIR`, `PORT` or `CELLFOLIO_PYTHON`, pass the same values to the editor and server. Restart the client after configuration.
+Configure a local stdio server in the MCP client with the absolute path to `node` as the executable and the absolute path to `scripts/stdio.mjs` as its argument. If you set `CELLFOLIO_DIR`, `PORT` or `CELLFOLIO_PYTHON`, pass the same values to the editor and server. Restart the client after configuration.
 
 ## Preview changes on a saved figure
 
@@ -224,10 +216,10 @@ Use `inspect_figure` with `publication: true` to check the section numbers, visi
 
 The local project server and desktop app can read `.af`, `.afdesign`, `.afphoto` and `.afpub` files. Supply `file` as a name and base64-encoded bytes. The file stays local to the server.
 
-- `inspect_affinity` lists source pages, layer counts, bounds, master pages and reader warnings. Use `preview: true` to include a saved thumbnail when available.
-- `import_affinity` creates editable artwork. Try `pages: [2, 1]`, `dryRun: true` and `preview: true` to see the converted result without saving. Check `notes` for omitted layers and font substitutions. Select `mode: "preview"` only for a thumbnail.
+- `inspect_af` lists source pages, layer counts, bounds, master pages and reader warnings. Use `preview: true` to include a saved thumbnail when available.
+- `import_af` creates editable artwork. Try `pages: [2, 1]`, `dryRun: true` and `preview: true` to see the converted result without saving. Check `notes` for omitted layers and font substitutions. Select `mode: "preview"` only for a thumbnail.
 - Omit `id` for a new figure. With an existing `id`, use `target: "add"` to append artboards or `target: "group"` for one page. The source project stays intact.
-- Use `export_figure` with `format: "af"` for a native Affinity 3 drawing. The local writer returns an MCP resource, `pages`, `totals`, `credits` and `notes`. Choose `boards` in page order, or select a single `board` and optionally a `group` or `selection` of layer IDs. Choose `ratio` from 0.25 to 4 for pixel layers. `outlineType: true` converts advanced labels to curves. `flatten: true` renders one image per page.
+- Use `export_figure` with `format: "af"` for a layered version 3 `.af` drawing. The local writer returns an MCP resource, `pages`, `totals`, `credits` and `notes`. Choose `boards` in page order, or select a single `board` and optionally a `group` or `selection` of layer IDs. Choose `ratio` from 0.25 to 4 for pixel layers. `outlineType: true` converts advanced labels to curves. `flatten: true` renders one image per page.
 - Review `totals.rendered` for layers that required pixel conversion. `includeHidden` is off by default. Only enable it for editable full artboards intended to include that material. Vector clipping can leave the artwork outside the mask recoverable. Source tables and brush parameters stay in Cellfolio.
 
 ## Draw a chemical structure

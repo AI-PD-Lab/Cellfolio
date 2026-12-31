@@ -20,12 +20,15 @@ The **Bio icons** and **ML icons** tabs classify the same library by use. Their 
 
 - Vector geometry uses [Paper.js](../public/paper-license.txt) and [Clipper](../public/clipper-license.txt).
 - Equations use [MathJax, New Computer Modern glyphs and mhchemParser](../public/equation-notices.txt). The [worker build](../scripts/vendor-equations.mjs) bundles the selected modules for offline use.
+- Chemical editing and structure layout use [OpenChemLib](../public/openchemlib-license.txt). The [build inputs](../scripts/vendor-chem.mjs) describe the included files.
+- The [layered drawing reader](https://github.com/storytold/craft-libs/tree/a9f0f456cd478e366efe76f9fd9a57e9f5e23efc) uses code from the ArtCraft team under the MIT license. The reader and its notices ship with Cellfolio.
+- The optional [on-device language model](../desktop/README.md#build-the-on-device-assistant) uses Qwen3 0.6B weights and llama.cpp. Their licenses and notices accompany the packaged model.
 - Tracing uses [ImageTracerJS](../public/imagetracer.js).
 - Type and interface assets include [Inter](../public/inter-license.txt), [DejaVu](../public/DejaVu-licence.txt) and [Lucide](../public/lucide-license.txt).
 - The bundled [export and compression notices](../public/press-licenses.txt) cover components used in the offline editor. [vendor.mjs](../scripts/vendor.mjs) records the build inputs.
 - Desktop packaging uses Electron. The source and build dependencies are listed in [package-lock.json](../package-lock.json).
 
-## Optional science components
+## Science components
 
 The local science engine uses [Lumen](https://github.com/Jetzu/Lumen) 0.1.1. A [pinned subset of the processing library](../science/lumen/UPSTREAM.md) is part of the Cellfolio source. The packaged science edition includes the core and its notices. The Lumen user interface, assistant and personal plugins are separate.
 
@@ -35,7 +38,7 @@ The local science engine uses [Lumen](https://github.com/Jetzu/Lumen) 0.1.1. A [
 
 The [science requirements](../science/requirements.txt) list the Python packages used for this build. The [build script](../science/freeze.py) collects distribution notices under `science/Notices/` in the app resources. That folder includes `Components.txt`, the Lumen license, Python notices and bundled third-party notices, including PDFium components. Preserve the relevant license files when distributing a build.
 
-Cellfolio includes its own [ImageJ-style operations](../tests/fixtures/README.md), using the embedded numeric library alongside local implementations of adaptive filters and scale-space measurements. No Java installation, ImageJ jar or Fiji plugin is shipped or required. See the [ImageJ documentation](https://imagej.net/ij/) for the original workflows.
+Cellfolio implements [adaptive filters and scale-space measurements](../tests/fixtures/README.md) with its embedded numeric library. The compatibility tests use synthetic images and saved reference results.
 
 ## Examples
 

@@ -222,7 +222,7 @@ def add(
     @op(
         code,
         name,
-        "ImageJ/" + group,
+        "Classic/" + group,
         kind="analysis" if result == "table" else "image",
         description=description,
         params=schema,

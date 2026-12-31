@@ -1812,8 +1812,9 @@ async function openImageLab({
   }
   function choose(key, at = -1) {
     if (!baseResult) return
-    const op = commands.get(key)
+    const op = commands.get(key) || meta.commands.find((v) => v.shortId && v.shortId === key)
     if (!op) throw Error('Choose a supported image command.')
+    key = op.id
     if (op.unavailable) throw Error(op.unavailable)
     if (trial) discard()
     editing = at
@@ -1971,6 +1972,12 @@ async function openImageLab({
     return process({ steps }, { reveal: 'image', reset: true })
   }
   async function open(incoming, plan = { steps: [] }, append = false) {
+    if (plan.steps?.some((step) => step.op?.startsWith('classic.'))) {
+      plan = clone(plan)
+      for (const step of plan.steps)
+        if (step.op?.startsWith('classic.'))
+          step.op = meta.commands.find((op) => op.shortId === step.op)?.id || step.op
+    }
     if (incoming.length > 12) throw Error('Choose up to 12 sources.')
     if (trial) discard()
     let originals = sources

@@ -211,7 +211,7 @@ async function setup() {
           { label: 'New Figure', accelerator: 'CmdOrCtrl+N', click: act('new') },
           { label: 'Open Project…', accelerator: 'CmdOrCtrl+O', click: act('open') },
           ...(isMac ? [{role:'recentDocuments',submenu:[{role:'clearRecentDocuments'}]}] : []),
-          { label: 'Affinity Projects…', click: act('affinity') },
+          { label: 'Layered Drawings…', click: act('affinity') },
           { type: 'separator' },
           { label: 'Save Project', accelerator: 'CmdOrCtrl+S', click: act('project') },
           { label: 'Save Project As…', accelerator: 'CmdOrCtrl+Alt+S', click: act('projectAs') },

@@ -71,7 +71,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ? {
         file: record(
           {
-            name: text('Saved PyMOL PSE/PZE or ChimeraX CXS filename.'),
+            name: text('Saved PSE, PZE, PSW, PZW or CXS filename.'),
             bytes: text('Local file as base64, up to 32 MB.'),
           },
           ['name', 'bytes'],
@@ -335,7 +335,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     make(
       'inspect_protein',
       'Inspect a protein layer, an included drawing or PDB or mmCIF text.' +
-        (engine.readSession ? ' Supply a local PyMOL or ChimeraX file for a list of objects, selections and states.' : '') +
+        (engine.readSession ? ' Supply a local PSE or CXS session for a list of objects, selections and states.' : '') +
         ' Returns counts and chain names without coordinates.',
       {
         ...sessionFields,
@@ -350,7 +350,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     make(
       'import_protein',
       'Place a bundled drawing or retrieve a public entry by accession.' +
-        (engine.readSession ? ' Or open a saved PyMOL or ChimeraX file offline and choose an item and model.' : '') +
+        (engine.readSession ? ' Or open a saved PSE or CXS session offline and choose an item and model.' : '') +
         ' Auto tries the library first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect chains with inspectOnly. Save an editable view or fixed projection as a new revision.',
       {
         ...base,
@@ -711,8 +711,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'export_figure',
-      (engine.writeAffinity ? 'Use af for a native layered Affinity 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. ' : '') +
-      'For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or Prism PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PowerPoint and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PowerPoint set editableCharts true to include editable native charts and an Excel workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
+      (engine.writeAffinity ? 'Use af for a layered version 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. ' : '') +
+      'For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PPTX and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PPTX set editableCharts true to include editable native charts and an XLSX workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
         board,
@@ -726,12 +726,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
               ratio: number,
               flatten: bool,
               editableCharts: bool,
-              interactive: simple('boolean','Opt in to hyperlinks on whole PDF or PowerPoint pages, including external addresses. Adds PDF page labels and heading bookmarks. Links to omitted pages are skipped.'),
+              interactive: simple('boolean','Opt in to hyperlinks on whole PDF or PPTX pages, including external addresses. Adds PDF page labels and heading bookmarks. Links to omitted pages are skipped.'),
               embedProject: simple('boolean','PDF only. Explicit opt-in for all artboards. Attaches the complete project including sheets, review comments, hidden layers and image sources, even with flatten. Omit for publication.'),
             }
           : {}),
         format: oneOf(...available),
-        ...(engine.writeAffinity ? {outlineType:simple('boolean','Affinity .af only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','Affinity .af only. Include hidden layers in editable mode. Off by default.')} : {}),
+        ...(engine.writeAffinity ? {outlineType:simple('boolean','For .af files only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','For .af files only. Include hidden layers in editable mode. Off by default.')} : {}),
         ...(science
           ? {
               layerMode:oneOf('auto','objects','groups'),
@@ -824,8 +824,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const afSource = {
       file: record(
         {
-          name: text('Affinity filename including .af, .afdesign, .afphoto or .afpub.'),
-          bytes: text('Local Affinity document as base64, up to 48 MiB.'),
+          name: text('Layered drawing filename including .af, .afdesign, .afphoto or .afpub.'),
+          bytes: text('Local layered document as base64, up to 48 MiB.'),
         },
         ['name', 'bytes'],
       ),
@@ -841,8 +841,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     tools.push(
       make(
-        'inspect_affinity',
-        'List document pages, dimensions, layers and reader warnings before converting an Affinity document. Works offline. No linked files are opened and no project is saved.',
+        'inspect_af',
+        'List document pages, dimensions, layers and reader warnings before converting a layered .af document. Works offline. No linked files are opened and no project is saved.',
         {
           ...afSource,
           preview: simple('boolean', 'Include the embedded preview image if available.'),
@@ -850,8 +850,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ['file'],
       ),
       make(
-        'import_affinity',
-        'Read a local Affinity drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_affinity for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project.',
+        'import_af',
+        'Read a local .af, .afdesign, .afphoto or .afpub drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_af for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project.',
         {
           ...afSource,
           pages: array({ type: 'integer', minimum: 1 }, 64),
@@ -942,7 +942,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'import_slides',
-        'Convert selected PowerPoint slides to a new editable project with one artboard per slide. Use 1-based slide numbers in order, or omit to import all visible slides. Set includeHidden to include hidden slides and master false to omit master and layout graphics. Review notes for font, picture and chart changes. No linked content is fetched.',
+        'Convert selected PPTX slides to a new editable project with one artboard per slide. Use 1-based slide numbers in order, or omit to import all visible slides. Set includeHidden to include hidden slides and master false to omit master and layout graphics. Review notes for font, picture and chart changes. No linked content is fetched.',
         {
           file: record(precise('inspect_slides'), ['name', 'bytes']),
           slides: array({ type: 'integer', minimum: 1 }, 64),
@@ -2332,9 +2332,9 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ['png', 'svg', 'credits','psd','ora','af'].includes(type),
         'Selection export supports SVG, PNG, PSD, OpenRaster, Affinity and credits.',
       )
-    check(!a.editableCharts || type === 'pptx' && !a.flatten,'Use editableCharts with non-flattened PowerPoint output.')
+    check(!a.editableCharts || type === 'pptx' && !a.flatten,'Use editableCharts with non-flattened PPTX output.')
     check(type==='package'||a.previews==null&&a.artwork==null,'Use previews and artwork with a package only.')
-    check(!a.interactive || ['pdf','pptx'].includes(type),'Use interactive for PDF and PowerPoint only.')
+    check(!a.interactive || ['pdf','pptx'].includes(type),'Use interactive for PDF and PPTX only.')
     check(!a.embedProject||type==='pdf','Use embedProject for PDF only.')
     check(!(a.includeHidden||a.outlineType) || type === 'af', 'Use includeHidden and outlineType with an editable Affinity export.')
     const collection = ['pdf', 'pptx', 'zip', 'af'].includes(type)
@@ -2344,7 +2344,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     } else {
       check(
         !a.boards && !a.slices && !a.assets && !a.ratio && !a.flatten,
-        'Use collection export settings for PDF, PowerPoint or ZIP.',
+        'Use collection export settings for PDF, PPTX or ZIP.',
       )
     }
     if (!collection && (a.slice || a.bleed))
@@ -2394,7 +2394,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const out = await science.run('workbook', { ...a.workbook, format: type, tables })
       return { ...file(type, out.mimeType, out.bytes, true), sheets: out.sheets, notes: out.notes }
     }
-    check(!a.workbook && !a.sheets, 'Choose Excel XLSX or Prism PZFX to export a workbook.')
+    check(!a.workbook && !a.sheets, 'Choose Excel XLSX or PZFX to export a workbook.')
     const graphics = engine.graphics()
     if (collection) {
       const worker = engine.press()
@@ -3157,9 +3157,9 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'organize_figures') return shelf.organize(a)
     if (name === 'manage_figure') return manage(a.id, a)
     if (name === 'export_figure') return exportFigure(a)
-    if (name === 'inspect_affinity' || name === 'import_affinity') {
+    if (name === 'inspect_af' || name === 'import_af') {
       const af = editor.AffinityDocuments
-      const inspectOnly = name === 'inspect_affinity'
+      const inspectOnly = name === 'inspect_af'
       const target = a.target || (a.id ? 'add' : 'new')
       if (!inspectOnly) {
         check(
@@ -3246,7 +3246,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       return finish(doc, a, { selection, format: 'pdf', pages: converted.pages, notes: converted.notes })
     }
     if (name === 'import_slides') {
-      check(a.file?.bytes, 'Provide a PowerPoint presentation as base64.')
+      check(a.file?.bytes, 'Provide a PPTX presentation as base64.')
       const { file, slides, master, includeHidden } = a
       const answer = await science.run('slide_document', { file, slides, master, includeHidden })
       const converted = editor.SlideDocuments.project(answer, a.name || file.name)

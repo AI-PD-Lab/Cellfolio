@@ -39,7 +39,7 @@ const ToolIndex = (() => {
       ['openPdf','Import PDF','pages original place crop editable paths labels .pdf','import_pdf'],
       [
         'openSlides',
-        'Import PowerPoint',
+        'Import PPTX slides',
         'presentation slide deck .pptx editable figures Office artboards',
         'import_slides',
       ],
@@ -111,7 +111,7 @@ const ToolIndex = (() => {
         'ICC soft proof CMYK gamut TIFF ink plates',
         'print_figure',
       ],
-      ['affinity', 'Affinity projects', 'SVG layered vector af afdesign afpub afphoto import export', 'import_affinity'],
+      ['affinity', 'Layered drawings', 'Affinity SVG layered vector af afdesign afpub afphoto import export', 'import_af'],
       ['panel:assistant', 'Assistant chat', 'Codex Claude edit request help'],
       ['panel:projects', 'Saved projects', 'files all project figures', 'list_figures'],
       ['allTemplates', 'Figure templates', 'layout gallery builder pathway', 'list_templates'],
