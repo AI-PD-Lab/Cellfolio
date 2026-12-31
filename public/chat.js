@@ -233,8 +233,8 @@ async function sendChat(prompt, skill = '') {
     if (r.review || Array.isArray(r.commands))
       messages.push({ ...AssistantReview.receive(r, state), skill: 'edit', source })
     else if (r.draft || Array.isArray(r.stages)) messages.push(draftMessage(makePlan(r, prompt), source))
-    else if (typeof r.text === 'string')
-      messages.push({
+    else if (typeof r.text === 'string') {
+      const message = {
         text: r.text,
         skill: intent.skill,
         source,
@@ -245,8 +245,12 @@ async function sendChat(prompt, skill = '') {
         lab: r.lab,
         labOptions: r.settings,
         ...(r.lab === 'data' ? { sheetId } : {}),
-      })
-    else throw Error('Try rephrasing your request.')
+      }
+      const auto = r.lab === 'data' && r.assignment && (await ChatData.prepare(message, r.assignment))
+      if (key !== chatKey || task.signal.aborted) return
+      messages.push(message)
+      if (auto) ChatData.preview(message)
+    } else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey && !task.signal.aborted) messages.push({ text: err.message })
   } finally {
@@ -272,6 +276,7 @@ function cancelChat() {
   $('#prompt')?.focus()
 }
 function resetChat(state) {
+  ChatData.cancel()
   chatKey++
   chatTask?.abort()
   chatTask = undefined
@@ -326,6 +331,7 @@ async function renderChatDraft(el, plan) {
   }
 }
 function updateChatScope() {
+  ChatData.sync()
   const scope = $('#chatScope')
   const from = $('#chatTag .selectionPlan')
   if (from) from.hidden = sel.length < 2
@@ -471,7 +477,8 @@ function chatPanel(p) {
       if (m === messages.at(-1) && !m.placed) line('Ask for a different layout, palette, step or icon.')
     }
     if (local || m.actions?.length || m.topic) {
-      if (m.lab === 'data') {
+      if (m.data) ChatData.show(bubble, m)
+      else if (m.lab === 'data') {
         const sheets = doc.sheets || []
         if (!sheets.length) line('An example opens first. Paste your data or import a table there.')
         else {
@@ -502,7 +509,7 @@ function chatPanel(p) {
           const open = button('Open ' + tool.title, () =>
             ToolFinder.launch(
               id,
-              m.lab === 'data' ? { sheetId: m.sheetId, options: m.labOptions?.[id] } : undefined,
+              m.lab === 'data' ? { sheetId: m.sheetId, options: ChatData.options(m, id) } : undefined,
             ),
           )
           if (m.lab === 'image' && /^(?:image|effect):/.test(id)) {

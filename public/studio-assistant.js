@@ -294,7 +294,8 @@ const StudioAssistant = (() => {
       basic(s)
         .replace(/\bt ?tests?\b/g, 't test')
         .replace(/\bplots?\b/g, 'plot')
-    const phrase = norm(task.raw)
+    const assignment = image ? null : AssistantData.parse(task.raw)
+    const phrase = norm(assignment?.subject || task.raw)
     const q = phrase
       .replace(
         /^(?:(?:please|(?:can|could|would) you|i need|i want|i d like|i would like|me|an?|the|do|use|give|run|make|apply|perform|conduct|carry out|create|generate|compute|show|build|fit|draw|prepare|calculate|open|extract|add|give me|try|new|simple)\s+)+/,
@@ -311,17 +312,21 @@ const StudioAssistant = (() => {
       )
       .replace(/^(?:an?|the)\b\s*/, '')
       .trim()
-    const exact = tools.find(
-      (t) =>
-        norm(t.id) === phrase ||
-        norm(t.title) === phrase ||
-        norm(t.title) === q ||
-        t.id.slice(t.id.indexOf(':') + 1) ===
-          task.raw
-            .toLowerCase()
-            .trim()
-            .replace(/^classic\./, 'fiji.'),
-    )
+    const literal =
+      !image && tools.find((t) => t.id === task.raw.toLowerCase() || norm(t.title) === norm(task.raw))
+    const exact =
+      literal ||
+      tools.find(
+        (t) =>
+          norm(t.id) === phrase ||
+          norm(t.title) === phrase ||
+          norm(t.title) === q ||
+          t.id.slice(t.id.indexOf(':') + 1) ===
+            task.raw
+              .toLowerCase()
+              .trim()
+              .replace(/^classic\./, 'fiji.'),
+      )
     const suggestions = []
     function offer(id) {
       const o = tools.find((r) => r.id === id)
@@ -430,7 +435,7 @@ const StudioAssistant = (() => {
       suggestions.length === 1 ? note : '',
       image
         ? 'Review the source and settings in Image Lab before applying.'
-        : 'Check the worksheet and column assignments in Data Lab before adding the result.',
+        : 'Review the inputs here or open Data Lab for more settings.',
     ])
     const settings = {}
     if (actions.includes('data:correlation')) {
@@ -448,7 +453,11 @@ const StudioAssistant = (() => {
     }
     if (actions.includes('data:pie') && /\b(?:pie|piechart|donut)\b/.test(phrase))
       settings['data:pie'] = { donut: phrase.includes('donut') }
-    return { ...reply(text, actions), lab: image ? 'image' : 'data', settings }
+    if (literal && assignment) {
+      assignment.fields = ''
+      assignment.sheetName = ''
+    }
+    return { ...reply(text, actions), lab: image ? 'image' : 'data', settings, assignment }
   }
   function help(E, question, rows) {
     const q = basic(question)

@@ -4070,7 +4070,7 @@ async function openDataLab({
       useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), { origin }), {
         columns: initialOptions.columns,
       })
-    else if (source()) useSheet(source(), { add: false, edit: false })
+    else if (source()) useSheet(source(), { add: false, edit: false, columns: initialOptions.columns })
     else await example()
     if (valid() && view === 'graph') drawViews()
     if (valid() && initialFile) await ui.event(readData, initialFile)

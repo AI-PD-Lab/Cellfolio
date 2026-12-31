@@ -2299,6 +2299,7 @@ function createAuthoring(engine, library) {
     AssistantEdits,
     StudioAssistant,
     ExampleShelf,
+    AssistantData,
     ToolIndex,
     WorkspaceLayout,
     ColorStyle,

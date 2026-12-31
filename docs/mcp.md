@@ -28,8 +28,8 @@ Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs t
 | “Shorten my figure labels to 6 words” | A suggested rewrite for up to six labels from the included model |
 | “Add a 24 base pair DNA brush” | An editable paired strand |
 | “How do I import a CDXML file?” | A step from the guide and a button to open the chemical editor |
-| “Plot a scatterplot” | Pick a worksheet and open the graph with points only. |
-| “Run a paired t test” | Check the two matched columns and settings in Data Lab. |
+| “Plot Signal vs Time” | Preview a scatterplot with Time on X and Signal on Y. |
+| “Run a paired t test on After and Before” | Check the matched observations in each row. The displayed difference is After minus Before. |
 | “Make a kymograph of my stack” | Open the path and trace editor for the selected image. |
 | “Draft Input → Encoder → Classifier” | A new figure with your exact stage labels |
 
@@ -51,6 +51,16 @@ Use **Revise in chat** under any preview to make another version from that point
 **Plot data**, **Analyze data** and **Work on an image** find built-in methods on this device. Choose the worksheet in chat or select an image before opening a tool. For an image tool, the chat shows which image **Open** will use. Select a different image on the canvas to change it. With no suitable selection, **Open** starts with a demo image. **Sample** opens a simulated image with the tool already applied. Adding the sample leaves your original in place. Without data, Data Lab starts with a labeled example. Confirm the variables, sample type and settings before adding the output. The assistant does not infer a study design or report a statistic from a prompt.
 
 <p align="center"><img src="images/assistant-data.png" width="1040" alt="A graph of paired changes in a simulated worksheet. The next chat message offers to open a paired t test with that worksheet selected."></p>
+
+### Preview a result in chat
+
+Use worksheet headings in the question. “Plot a histogram of Area” selects one measurement. “Plot Signal vs Time on sheet Trial” uses the **Trial** worksheet. Put a heading such as “Dose and time” in quotation marks so Cellfolio can distinguish one heading from a list. You can also use positions, as in “Run a paired t test on columns B and C”.
+
+Check the assignments in chat. If several worksheets match, choose one. You can swap columns by choosing an already assigned input. Small, named requests for common plots and tests preview automatically. Otherwise use **Preview here**. With no worksheet, try **Preview sample here** for simulated inputs. Study planning tools open in Data Lab to review the design.
+
+Use **Result** to compare the graph with its tables and read any **Calculation notes**. Choose **Insert graph** or **Insert table**, then **Choose another result** for the same analysis. Each insertion is a single undo step. Both results read from the same worksheet. Double-click either to review all the settings. A changed worksheet requires another preview before insertion.
+
+<p align="center"><img src="images/chat-result.png" width="1040" alt="The paired test for 14 simulated scores in chat, together with a graph of the same observations"></p>
 
 The [editable workbooks](workbooks.md) include a chat shortcut for each graph, analysis and data preparation method. Double-click a result in a workbook to inspect that exact example.
 
@@ -121,6 +131,7 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 
 - Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `example`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
 - Search `example_gallery` for `{"query":"raincloud"}`. Pass its gallery ID as `id` to see every page and method in that workbook. To preview the linked chart on page 18, call `open_example` with `{"example":"workbooks/choosing-a-graph","method":"data:raincloud","preview":true}`. It returns the board and selected layer ID. Set `dryRun` to false to save a new project. The installed example stays unchanged.
+- For a saved project, ask `assist_figure` to “Plot a histogram of Area” with its `id`, a `sheet` ID and `preview` set to true. For multiple input columns you can specify `inputColumns` in method order. Inspect the heading and role of each input in `tools[].inputs`. When the worksheet, method and inputs are clear, the response includes a page preview, any result table excerpt and `tools[].analyze` with the exact `analyze_figure` arguments. The excerpt includes up to six rows and twelve columns. Calculations use the whole input, and only the explicit save call writes a revision.
 - For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. For an image tool, the `example` field includes the tool name and arguments to request a simulated input. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. These lookups do not send worksheet values or pixels to the assistant.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
 - For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. The diagram command places a compact alternative on an existing page.

@@ -269,6 +269,13 @@ const AssistantSkills = (() => {
     if (!key && previous && repeat.test(q)) key = previous
     if (!key && ExampleShelf.request(q) != null) key = 'example'
     if (!key) key = labIntent(q)
+    if (!key && !/\b(?:never|avoid|don['’]t|not|instead of|except|unless)\b/i.test(q)) {
+      const parsed = AssistantData.parse(q)
+      if (parsed.fields || parsed.sheetName) {
+        const intent = labIntent(parsed.subject)
+        if (intent === 'plot' || intent === 'stats') key = intent
+      }
+    }
     if (!key) {
       const base = plain(q)
       const tail = q.replace(start, '')

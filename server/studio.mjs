@@ -149,6 +149,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       {
         ...base,
         ids: array(layerId, 80),
+        sheet: text('Worksheet ID in this saved project for a graph or statistical request. Omit to use a named sheet, the selected chart or the single worksheet.'),
+        inputColumns: array(text('Exact column heading in its intended method order.'),256),
         question: text('A short task or question, for example “Align and space the selected layers”.'),
         skill: {
           ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
@@ -177,7 +179,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             'Revise the figure object from an earlier assist_figure response. Example request “Swap steps 1 and 2”. The original figure and project remain unchanged.',
         },
         mode: oneOf('chat', 'edit', 'draft'),
-        preview: simple('boolean', 'Include the proposed page as a PNG when changes are available.'),
+        preview: simple('boolean', 'Include the example or proposed page as a PNG. For graph or statistical requests with an unambiguous worksheet and method, compute a local preview and a bounded result excerpt.'),
         useModel: simple(
           'boolean',
           'Allow the built-in language model for writing and drafts. Set false for deterministic tools only.',
@@ -2678,6 +2680,106 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   // A proposal is a read operation. Commands use real IDs only after passing
   // the same restricted edit review as the in-app assistant. No write path or
   // external provider is reachable here.
+  async function suggestAnalysis(a, doc, task, r, result) {
+    const source = a.ids?.length === 1 && doc.things.find((o) => o.id === a.ids[0])
+    const selected = source?.chart?.link?.sheet || source?.table?.link?.sheet || source?.field?.sheet
+    const sheets = doc.sheets || []
+    const binding = editor.AssistantData
+    const requested = binding.lookup(sheets, r.assignment)
+    const sheet = a.sheet
+      ? lookup(doc, a.sheet)
+      : r.assignment.sheetName
+        ? requested
+        : selected
+          ? lookup(doc, selected)
+          : sheets.length === 1
+            ? sheets[0]
+            : null
+    if (r.assignment.sheetName && (!requested || requested.id !== sheet?.id)) {
+      result.next =
+        'The named worksheet is missing, ambiguous or different from the sheet argument. Check the name and ID.'
+      return
+    }
+    if (!sheet) {
+      result.next =
+        'Choose a worksheet with sheet or select its linked graph in ids. Inspect worksheets with inspect_figure.'
+      return
+    }
+    const catalog = await science.run('catalog')
+    const candidates = result.tools.filter((row) => row.id.startsWith('data:'))
+    if (!candidates.length) return
+    const manual = a.inputColumns?.map((name) => sheet.headers.indexOf(name))
+    if (a.inputColumns)
+      check(
+        manual.length && manual.every((v) => v >= 0) && new Set(manual).size === manual.length,
+        'Choose distinct, exact headings from this worksheet.',
+      )
+    for (const row of candidates) {
+      const plan = binding.plan(catalog, row.id.slice(5), sheet, r.assignment, row.options, manual)
+      if(!plan.issue && !plan.explicit && sheet.headers.length>1)
+        plan.issue='Confirm the input order by passing inputColumns with the exact headings. The columns below are suggestions only.'
+      if(manual && r.assignment.fields) {
+        const requested=binding.requested(sheet,r.assignment)
+        if(requested?.length && (requested.length!==manual.length || requested.some((i,k)=>i!==manual[k])))
+          plan.issue='The column headings or their order differ between the question and inputColumns. Check both.'
+      }
+      row.inputs = {
+        sheet: sheet.id,
+        name: sheet.name,
+        rows: plan.rows,
+        revision: plan.revision,
+        columns: plan.columns,
+        ...(plan.issue ? { issue: plan.issue } : {}),
+      }
+      if (plan.issue) continue
+      row.analyze = {
+        name: 'analyze_figure',
+        arguments: {
+          id: a.id,
+          board: B.active(doc),
+          method: plan.id,
+          sheet: sheet.id,
+          options: plan.options,
+          dryRun: true,
+        },
+      }
+    }
+    if (candidates.length !== 1) {
+      result.next =
+        'Choose a method, review its column assignments, then use its analyze_figure arguments with dryRun true.'
+      return
+    }
+    const item = candidates[0]
+    if (!item.analyze) {
+      result.next = item.inputs.issue
+      return
+    }
+    result.next =
+      'Check the inputs. Use the suggested analyze_figure call with dryRun true to preview. Change dryRun to false only to save a revision.'
+    if (!a.preview) return
+    const args = item.analyze.arguments
+    const response = await analyze({ method: args.method, table: W.contents(sheet), options: args.options })
+    const { items, first, firstTable } = binding.outputs(response, task.skill)
+    check(first, 'No chart or table returned. Review the method and settings.')
+    const { kind, index } = first
+    args.outputs = [{ kind, index }]
+    args.pair = false
+    const chart = S.linked(sheet, response, index, kind, args.options)
+    D.render(chart)
+    const layer = editor.insertChart(doc, chart)
+    doc.things.push(layer)
+    result.analysis = {
+      method: response.method,
+      title: response.title,
+      notes: response.notes,
+      columns: response.columns,
+      rows: response.rows,
+      outputs: items,
+      shown: first,
+      ...(firstTable ? { table: binding.excerpt(response.tables[firstTable.index]) } : {}),
+    }
+    result.preview = (await finish(doc, { preview: true, dryRun: true })).preview
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
     check(!a.board || a.id, 'Provide a saved project for a specific board.')
@@ -2712,6 +2814,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       request.previousFigure = f
     }
     const task = editor.StudioAssistant.route(request)
+    if(a.sheet!=null||a.inputColumns!=null){
+      check(science&&a.id&&['plot','stats'].includes(task.skill),'Use sheet or inputColumns for graph and analysis requests with a saved figure.')
+      if (a.sheet!=null) lookup(doc,a.sheet)
+    }
     const env = { refs, doc }
     const modelAvailable = !!engine.localAI?.available()
     const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
@@ -2793,6 +2899,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ? 'Review the method and input roles with science_catalog. Use analyze_data for supplied data or analyze_figure with a saved worksheet and dryRun true to preview the result.'
           : 'Use image_example to try a simulated source, or inspect the operation with science_catalog. Review the source and settings before process_image or an edit_image preview with dryRun true.'
     }
+    if (science && a.id && r.lab==='data' && r.assignment && result.tools?.length)
+      await suggestAnalysis(a,doc,task,r,result)
     let commands = r.commands
     if (r.stages) {
       check(

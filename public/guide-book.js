@@ -947,7 +947,7 @@ const GuideBook = (() => {
       ],
       [
         'Choose a scientific method',
-        'Ask “Plot a scatterplot”, “Run a paired t test” or “Make a kymograph of my stack”. Choose a worksheet in chat or select an image. Check the input and settings in the editor before adding the output. Each shortcut applies to one message.',
+        'Try “Plot Signal vs Time” or “Run a paired t test on Before and After”. Verify the worksheet and columns. Preview a result and choose Insert graph or Insert table. For a simulated example, ask “Show me an example of a paired t test”.',
         'panel:assistant',
       ],
       [

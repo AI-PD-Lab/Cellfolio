@@ -104,6 +104,8 @@ export const extensions = [
   'public/assistant-edits.js',
   'public/example-data.js',
   'public/example-shelf.js',
+  'public/variables.js',
+  'public/assistant-data.js',
   'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',
