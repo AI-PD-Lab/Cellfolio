@@ -303,6 +303,20 @@ impl Convert {
             }
             result["drawing"] = json!({"type":format!("{class:?}"),"bounds":bounds,"matrix":world.0,"values":values});
         }
+        if let Some((filename, dimensions, transform, linked)) = &n.placement {
+            if matches!(n.kind, Image(_) | Unsupported) {
+                result["assetName"] = json!(filename);
+                if *linked {
+                    result["assetLinked"] = json!(true);
+                }
+                if let Some([width, height]) = dimensions {
+                    if result["image"].is_null() {
+                        result["kind"] = json!("image");
+                        result["slot"] = json!({"width":width,"height":height,"matrix":transform.0});
+                    }
+                }
+            }
+        }
         if n.columns > 1 {
             result["columns"] = json!(n.columns);
             result["gutter"] = json!(n.gutter);

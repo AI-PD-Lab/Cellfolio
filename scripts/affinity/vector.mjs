@@ -449,6 +449,7 @@ function textLayer(el, s, ctx) {
   return { type: 'text', ...runs[0], text, runs, width, align, matrix: move(num(a.x), num(a.y) + shift) }
 }
 function tint(item, value, ctx) {
+  if (item.type === 'image') raster('image filter')
   const key = value.match(/^url\(\s*#([^)]+)\s*\)(.*)$/)
   const filter = key ? ctx.defs.get(key[1]) : null
   const parts = filter ? children(filter) : []
@@ -481,6 +482,56 @@ function tint(item, value, ctx) {
   }
 }
 
+// The generated vector clip and its owner share page coordinates. This
+// also keeps an imported crop editable on later saves of a placed image.
+export function vectorMask(o, m, scope) {
+  if (
+    !['ellipse', 'rect', 'path'].includes(m.kind) ||
+    m.invert ||
+    m.feather ||
+    m.opacity !== 1 ||
+    o.skew ||
+    o.plane
+  )
+    return
+  const w = o.w * m.w,
+    h = o.h * m.h
+  const props =
+    m.kind === 'ellipse'
+      ? { cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2 }
+      : m.kind === 'rect'
+        ? { width: w, height: h, rx: m.radius * Math.min(w, h) }
+        : { d: m.d }
+  const mask = shape(m.kind, props, { scope, segments: 170000 })
+  if (!mask) return
+  const matrix = transform(
+    'translate(' +
+      o.x +
+      ' ' +
+      o.y +
+      ') rotate(' +
+      (o.rot || 0) +
+      ' ' +
+      o.w / 2 +
+      ' ' +
+      o.h / 2 +
+      ') ' +
+      'translate(' +
+      m.x * o.w +
+      ' ' +
+      m.y * o.h +
+      ') rotate(' +
+      m.angle +
+      ' ' +
+      w / 2 +
+      ' ' +
+      h / 2 +
+      ')' +
+      (m.kind === 'path' ? ' scale(' + w + ' ' + h + ') matrix(' + m.matrix.join(' ') + ')' : ''),
+  )
+  if (!nonSingular(matrix)) return
+  return { ...mask, matrix, evenOdd: !!m.evenOdd, fill: [1, 1, 1, 1], name: m.name || 'Clip' }
+}
 function group(layers) {
   return !layers.length ? null : layers.length === 1 ? layers[0] : { type: 'group', children: layers }
 }
@@ -538,8 +589,19 @@ function readNode(el, parent, ctx, depth = 0) {
     ctx.active.delete(target)
     matrix = compose(matrix, move(num(a.x), num(a.y)))
   } else if (kind === 'text') item = textLayer(el, s, ctx)
-  else if (kind === 'image') raster('image')
-  else {
+  else if (kind === 'image') {
+    // Match a single original from a validated image layer. The surrounding
+    // SVG supplies all transforms and the actual crop or frame geometry.
+    const picture = ctx.picture
+    if (!picture || href(el) !== '#placed-bitmap' || a.preserveAspectRatio !== 'none' || a.filter)
+      raster('image')
+    const { width, height } = picture
+    const sx = num(a.width) / width,
+      sy = num(a.height) / height
+    if (!(sx > 0 && sy > 0)) raster('invalid image dimensions')
+    item = { type: 'image', ...picture, matrix: [sx, 0, num(a.x), 0, sy, num(a.y)] }
+    ctx.picture = null
+  } else {
     const path = shape(kind, a, ctx)
     if (!path) return null
     const paint = appearance(s, ctx, path.bounds)
@@ -577,7 +639,7 @@ function readNode(el, parent, ctx, depth = 0) {
   if (item.type === 'text' && !item.name) item.name = item.text.slice(0, 70)
   return item
 }
-export function readVector(xml, DOMParser, scope, width, height) {
+export function readVector(xml, DOMParser, scope, width, height, picture) {
   if (xml.length > 6 * 1024 ** 2 || /<!DOCTYPE|<!ENTITY/i.test(xml)) raster('dense artwork')
   const parser = new DOMParser({ onError: () => raster('unsupported markup') })
   const svg = parser.parseFromString(xml, 'image/svg+xml').documentElement
@@ -588,6 +650,7 @@ export function readVector(xml, DOMParser, scope, width, height) {
     height,
     defs: new Map(),
     active: new Set(),
+    picture,
     nodes: 40000,
     segments: 170000,
     css: false,
@@ -600,7 +663,9 @@ export function readVector(xml, DOMParser, scope, width, height) {
     if (ref) ctx.defs.set(ref, node)
     if (tag(node) === 'style') ctx.css = true
   }
-  return readNode(svg, {}, ctx)
+  const result = readNode(svg, {}, ctx)
+  if (ctx.picture) raster('missing image placement')
+  return result
 }
 
 // A native column frame keeps all its author-entered paragraph breaks.

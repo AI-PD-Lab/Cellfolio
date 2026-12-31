@@ -1,7 +1,7 @@
 // Convert validated project content into editable Affinity layers. Objects
 // requiring unsupported effects are rendered one at a time by Cellfolio.
 import { encodeDocument } from './drawing.mjs'
-import { blend, PixelLayer, readVector, rgba, frameText } from './vector.mjs'
+import { blend, PixelLayer, readVector, rgba, frameText, vectorMask } from './vector.mjs'
 const check = (condition, why) => {
   if (!condition) throw Error(why)
 }
@@ -38,7 +38,10 @@ function summarize(item, c, budget) {
   budget.points -= item.paths?.reduce((a, p) => a + p.curves.length, 0) || 0
   budget.runs -= (item.runs?.length || 0) + (item.frame?.paragraphs.length || 0)
   if (item.children) for (const child of item.children) summarize(child, c, budget)
-  if (item.mask) c.masks++
+  if (item.mask) {
+    c.masks++
+    budget.points -= item.mask.paths?.reduce((a, p) => a + p.curves.length, 0) || 0
+  }
   check(
     budget.layers >= 0 && budget.points >= 0 && budget.runs >= 0,
     'There are too many vector elements. Select fewer artboards or choose a single image per page.',
@@ -64,6 +67,7 @@ function validate(settings) {
           'padding',
           'outlineType',
           'textMode',
+          'embedImages',
         ].includes(k),
       ),
     'Choose supported Affinity export options.',
@@ -72,7 +76,7 @@ function validate(settings) {
   check(Number.isFinite(ratio) && ratio >= 0.25 && ratio <= 4, 'Choose a pixel scale between 0.25× and 4×.')
   check(!board || !boards, 'Choose a single artboard or a list of artboards.')
   check(!slices || ['none', 'only', 'also'].includes(slices), 'Choose pages, slices or both.')
-  for (const k of ['bleed', 'flatten', 'transparent', 'includeHidden', 'outlineType'])
+  for (const k of ['bleed', 'flatten', 'transparent', 'includeHidden', 'outlineType', 'embedImages'])
     check(settings[k] == null || typeof settings[k] === 'boolean', 'Choose true or false for ' + k + '.')
   const textMode = settings.textMode ?? (settings.outlineType ? 'outlines' : 'frames')
   check(
@@ -80,6 +84,7 @@ function validate(settings) {
     'Choose editable frames, individual lines or outlines.',
   )
   check(!settings.outlineType || textMode === 'outlines', 'Choose a single mode for advanced text.')
+  check(!settings.embedImages || !settings.flatten, 'Full source pictures require editable layers.')
   check(!settings.includeHidden || !settings.flatten, 'Hidden layers need editable export.')
   check(
     !settings.includeHidden || (!settings.slice && (!slices || slices === 'none')),
@@ -219,6 +224,52 @@ function extractEffects(copy, layer, ctx) {
     blend: blend(v.blend),
   }))
 }
+function sourceImage(copy, ctx) {
+  if (
+    !ctx.options.embedImages ||
+    copy.kind !== 'image' ||
+    copy.key ||
+    copy.vector ||
+    copy.trace ||
+    copy.imageLab ||
+    copy.chemical ||
+    copy.hue ||
+    copy.parts ||
+    copy.plane ||
+    copy.skew ||
+    copy.appearance ||
+    copy.scaleBar ||
+    copy.clipDrawing ||
+    copy.inset ||
+    !/^data:image\/(?:jpeg|png);base64,/.test(copy.src)
+  )
+    return
+  const [width, height] = ctx.editor.Preflight.header(copy.src) || []
+  if (
+    !width ||
+    !height ||
+    width > 16384 ||
+    height > 16384 ||
+    width * height > 16e6 ||
+    copy.src.length > 16 * 1024 ** 2 ||
+    width * height > ctx.budget.pixels ||
+    copy.src.length > ctx.budget.images
+  )
+    return
+  let original = ctx.imageFiles.get(copy.src)
+  if (!original) {
+    const payload = copy.src.slice(copy.src.indexOf(',') + 1)
+    original = Buffer.from(payload, 'base64')
+    if (original.toString('base64') !== payload) return
+    ctx.imageFiles.set(copy.src, original)
+  }
+  const supplied = (copy.resource?.name || copy.iconName || '').split(/[\\/:]/).at(-1)
+  const fileName =
+    supplied && /^[^?#\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]{1,180}$/.test(supplied)
+      ? supplied
+      : undefined
+  return { width, height, original, fileName }
+}
 async function object(page, o, ctx) {
   const { renderer, press, editor, DOMParser, options } = ctx
   const name = nameOf(o, ctx.names)
@@ -235,9 +286,27 @@ async function object(page, o, ctx) {
   if (o.blur) layer.blur = o.blur
   if (o.shadow) layer.shadow = { ...o.shadow, color: rgba(o.shadow.color) }
   extractEffects(copy, layer, ctx)
-  let data
+  let data, clip
+  const masks = copy.appearance?.masks?.filter((m) => !m.hidden)
+  if (
+    masks?.length === 1 &&
+    !copy.appearance.effects?.length &&
+    (!copy.src || (sourceImage({ ...copy, appearance: undefined }, ctx) && !copy.appearance.paints?.length))
+  ) {
+    try {
+      clip = vectorMask(copy, masks[0], editor.PathStudio.scope())
+    } catch (e) {
+      if (!(e instanceof PixelLayer)) throw e
+    }
+    if (clip) {
+      const { masks, ...remaining } = copy.appearance
+      if (Object.keys(remaining).length) copy.appearance = remaining
+      else delete copy.appearance
+    }
+  }
   try {
-    if (o.src && !o.vector && !o.trace) throw new PixelLayer('image')
+    const picture = sourceImage(copy, ctx)
+    if (o.src && !o.vector && !o.trace && !picture) throw new PixelLayer('image')
     if (o.typeset && options.textMode !== 'outlines')
       data = frameText(copy, editor.TypeLayout, options.textMode)
     if (data?.frame) {
@@ -255,7 +324,14 @@ async function object(page, o, ctx) {
       if (o.typeset) note(ctx, 'Decorated, outlined or curved type is preserved as vector shapes.')
       const s = await renderer.svg({ w: page.w, h: page.h, things: [copy] }, true)
       try {
-        data = readVector(press.vectors(s), DOMParser, editor.PathStudio.scope(), page.w, page.h)
+        const svg = picture ? s.replace(copy.src, '#placed-bitmap') : s
+        data = readVector(press.vectors(svg), DOMParser, editor.PathStudio.scope(), page.w, page.h, picture)
+        if (picture) {
+          ctx.embeddedImages++
+          ctx.budget.pixels -= picture.width * picture.height
+          ctx.budget.images -= copy.src.length
+          note(ctx, 'Whole pictures are embedded, including pixels outside crops and any file metadata.')
+        }
       } catch (e) {
         if (e instanceof PixelLayer) throw e
         throw new PixelLayer('complex drawing')
@@ -263,6 +339,8 @@ async function object(page, o, ctx) {
     }
   } catch (e) {
     if (!(e instanceof PixelLayer)) throw e
+    if (options.embedImages && o.src && !o.vector && !o.trace)
+      note(ctx, 'Some edited or unsupported pictures use rendered pixels at the chosen image scale.')
     const area = press.layer(page, copy)
     if (!area) {
       note(ctx, name + ' is outside the artboard.')
@@ -287,6 +365,7 @@ async function object(page, o, ctx) {
     }
   }
   if (!data) return
+  if (clip) data = { type: 'group', children: [data], mask: clip }
   if (layer.adjustments?.length) {
     ctx.liveAdjustments += layer.adjustments.length
     note(ctx, 'Review live color adjustments after opening. Interpolation, clipping and colors may differ.')
@@ -397,7 +476,9 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       liveAdjustments: 0,
       textFrames: 0,
       lineFrames: 0,
-      budget: { pixels: 18e6, layers: 24000, points: 400000, runs: 10000 },
+      imageFiles: new Map(),
+      embeddedImages: 0,
+      budget: { images: 23e6, pixels: 18e6, layers: 24000, points: 400000, runs: 10000 },
       notes: new Set(),
       credits: new Set(),
       pages: [],
@@ -442,6 +523,7 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         liveEffects: ctx.liveEffects,
         liveAdjustments: ctx.liveAdjustments,
         textFrames: ctx.textFrames,
+        embeddedImages: ctx.embeddedImages,
         lineFrames: ctx.lineFrames,
         dpi: resolution,
         credits,

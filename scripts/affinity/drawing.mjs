@@ -317,6 +317,7 @@ function base(layer = {}, children) {
     ['SrBx', 0x26, zero],
     ['SrPB', 0x26, zero],
     str('Desc', layer.name),
+    layer.fileName && str('IRFN', layer.fileName),
     ref('TagC', null),
     bool('Visi', layer.visible !== false),
     ['Opac', 9, layer.opacity ?? 1],
@@ -374,7 +375,13 @@ function makeLayer(layer, ctx) {
     layer = { ...layer, attached }
   }
   if (layer.type === 'text') return lettering(layer, ctx)
-  if (layer.type === 'image') return raster(layer, layer.width, layer.height, tileImage(layer, ctx))
+  if (layer.type === 'image')
+    return raster(
+      layer,
+      layer.width,
+      layer.height,
+      layer.original ? sourceBitmap(layer, ctx) : tileImage(layer, ctx),
+    )
   if (layer.type === 'path') {
     const paths = layer.paths
     const data = [
@@ -481,7 +488,7 @@ function raster(layer, w, h, bitm, selection = false, adjustment = false) {
     ...base(layer),
     ref('Bitm', bitm),
     ['BitR', 0x17, selection ? Array(4).fill(-2147483647) : [0, 0, w, h]],
-    ['BitI', 0x17, adjustment ? Array(4).fill(-2147483647) : [0, 0, w, h]],
+    ['BitI', 0x17, adjustment || layer.original ? Array(4).fill(-2147483647) : [0, 0, w, h]],
     int('CMsk', 31),
     en('ProT'),
     ref('Unpr', null),
@@ -775,7 +782,7 @@ export function encodeDocument({ pages, dpi = 96, title = '', thumbnail, credits
       escaped +
       '</rdf:li></rdf:Alt></dc:description></rdf:Description></rdf:RDF></x:xmpmeta>'
     : ''
-  const ctx = { entries: [], png: exportSettings(), xmp, controlTiles: 0 }
+  const ctx = { entries: [], originals: new Map(), png: exportSettings(), xmp, controlTiles: 0 }
   const data = encodeDrawing(drawing(pages, ctx, dpi))
   return archive({ data, entries: ctx.entries, title, thumbnail, pages: pages.length })
 }
@@ -810,6 +817,41 @@ function reduce(width, height, pixels) {
       }
     }
   return [w, h, out]
+}
+// A source-backed RGB bitmap holds a whole image. Only the user's explicit
+// export choice supplies original bytes. No external URL, path or bookmark.
+function sourceBitmap({ width, height, original }, ctx) {
+  let key = ctx.originals.get(original)
+  if (!key) {
+    key =
+      'c/' +
+      String(ctx.originals.size + 1)
+        .split('')
+        .reverse()
+        .join('')
+    const data = encodeDrawing(
+      [
+        bool('Link', false),
+        ['Size', 4, original.length],
+        ['Data', 0x2d, original],
+        ref('DSrc', shared('00DS', [], [['DSrc', 0]])),
+        int('TifO', 1),
+      ],
+      'Blck',
+    )
+    ctx.entries.push([key, data])
+    ctx.originals.set(original, key)
+  }
+  return shared('DyBm', [
+    en('Frmt', 0),
+    int('BmpW', width),
+    int('BmpH', height),
+    ['Bckg', 0x33, [0x44617461, key]],
+    bool('DelA', true),
+    en('MipM', 4),
+    int('LInf'),
+    int('TInf'),
+  ])
 }
 function tileImage({ width: w, height: h, pixels }, ctx) {
   if (

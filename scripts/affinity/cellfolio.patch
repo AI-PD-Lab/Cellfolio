@@ -66,7 +66,7 @@
 +    Blur { radius: f64, opacity: f64 },
 +    InnerGlow { radius: f64, opacity: f64, color: crate::paint::Color },
      DropShadow {
-@@ -437,3 +439,23 @@
+@@ -437,3 +439,24 @@
  #[derive(Debug, Clone, PartialEq)]
 +pub struct Adjustment {
 +    pub tag:Tag,
@@ -84,27 +84,36 @@
 +    pub paint_order: Vec<u16>,
 +    pub pattern_fills: Vec<(usize, Image, Affine, u16)>,
 +    pub drawing: Option<(Tag, [f64;4], Affine, Vec<(Tag,f64)>)>,
++    pub placement: Option<(String,Option<[f64;2]>,Affine,bool)>,
 +    pub columns: usize,
 +    pub gutter: f64,
 +    pub first_path: Option<(Path, f64, f64, bool)> ,
 +    pub fill_opacity: f64,
 +    pub transparency: Option<Paint>,
      pub class: Tag,
-@@ -457,2 +479,3 @@
+@@ -457,2 +480,3 @@
  pub struct Spread {
 +    pub name: String,
      /// Spread bounds in document pixels (the canvas, or the union of the artboards).
-@@ -469,2 +492,3 @@
+@@ -469,2 +493,3 @@
  pub struct Document {
 +    pub cellfolio_credits: Option<String>,
      /// Pixels per inch: all geometry is in document pixels at this resolution.
 --- a/crates/affinity/src/model/read.rs
 +++ b/crates/affinity/src/model/read.rs
-@@ -204,2 +204,3 @@
+@@ -131,2 +131,3 @@
+     pending: Option<Vec<Node>>,
++    pub(crate) source_label: Option<(String,bool)>,
+     /// The master spreads, in the order of [`Document::masters`].
+@@ -153,2 +154,3 @@
+             pending: None,
++            source_label: None,
+             master_ids: Vec::new(),
+@@ -204,2 +206,3 @@
                  None => masters.push(Spread {
 +                    name: String::new(),
                      bounds: Rect { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 },
-@@ -218,3 +219,9 @@
+@@ -218,3 +221,9 @@
          let warnings = std::mem::take(&mut self.warnings).into_iter().map(|(w, n)| if n > 1 { format!("{w} ({n}×)") } else { w }).collect();
 -        Ok(Document { dpi: self.dpi, spreads, masters, saved_by, warnings, cmyk_profile })
 +        // Surface only the bounded, explicitly labelled attribution string.
@@ -115,13 +124,21 @@
 +            .map(|(value,_)| value.chars().take(32000).collect::<String>().replace("&lt;","<").replace("&gt;",">").replace("&amp;","&"));
 +        Ok(Document { dpi: self.dpi, spreads, masters, saved_by, warnings, cmyk_profile, cellfolio_credits })
      }
-@@ -244,3 +251,4 @@
+@@ -244,3 +253,4 @@
          }
 -        Ok(Some(Spread { bounds, pages, transparent, nodes }))
 +        let name = s.str(spread, b"Desc").unwrap_or_default().chars().take(100).collect();
 +        Ok(Some(Spread { name, bounds, pages, transparent, nodes }))
      }
-@@ -338,3 +346,63 @@
+@@ -315,2 +325,3 @@
+         };
++        self.source_label = None;
+         let kind = if !world.is_finite() {
+@@ -323,2 +334,3 @@
+         let embedded = self.pending.take();
++        let source_label = self.source_label.take();
+         // A compound's children are its operands, already merged into its outline.
+@@ -338,3 +350,92 @@
          self.active.remove(&id);
 -        let mut node = Node { class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
 +        let fill_opacity = s.f64(id, b"FOpc").unwrap_or(1.0).clamp(0.0, 1.0);
@@ -184,33 +201,62 @@
 +            }
 +        }
 +        let adjustments=self.adjustments(id,class)?;
-+        let mut node = Node { adjustments,drawing,pattern_fills,columns,gutter,first_path,paint_order, fill_opacity, transparency, class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
++        // Keep only a display filename. File strings are untrusted metadata:
++        // no relative directory, URL, platform bookmark or device path leaves this reader.
++        let mut placement = None;
++        if world.is_finite() && matches!(&class.0.to_be_bytes(), b"ImgN" | b"Rstr" | b"EmbN") {
++            let filename = s.str(id,b"IRFN").filter(|p| !p.is_empty())
++                .or_else(|| s.obj(id,b"RPth").and_then(|p| s.str(p,b"Path")))
++                .or_else(|| source_label.as_ref().map(|(p,_)|p.as_str()))
++                .filter(|p| p.len()<=4096)
++                .and_then(|p| p.split(['?', '#']).next())
++                .and_then(|p| p.rsplit(['/', '\\', ':']).next())
++                .map(str::trim).filter(|p| !p.is_empty() && *p!="." && *p!=".." && p.encode_utf16().count()<=180
++                    && !p.chars().any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')));
++            if let Some(filename)=filename.filter(|p| p.chars().count()<=self.budget.name_chars){
++                self.budget.name_chars-=filename.chars().count();
++                let mut transform=world;
++                let dimensions=s.obj(id,b"Bitm").and_then(|b|{
++                    if &class.0.to_be_bytes()==b"EmbN" {
++                        let [x0,y0,x1,y1]=s.floats::<4>(b,b"ChBB")?;
++                        let (w,h)=(x1-x0,y1-y0);
++                        transform=Affine([1.,0.,0.,1.,-w/2.,-h/2.]).then(world);
++                        Some([w,h])
++                    } else {
++                        Some([s.int(b,b"BmpW")? as f64,s.int(b,b"BmpH")? as f64])
++                    }
++                }).filter(|d| d.iter().all(|n| *n>0. && *n<1e8));
++                let linked=source_label.as_ref().is_some_and(|(_,v)|*v);
++                placement=Some((filename.to_owned(),dimensions,transform,linked));
++            }
++        }
++        let mut node = Node { placement,adjustments,drawing,pattern_fills,columns,gutter,first_path,paint_order, fill_opacity, transparency, class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
          // Gradient overlays are laid out over the node's bounds, also while it is hidden.
-@@ -348,2 +416,3 @@
+@@ -348,2 +449,3 @@
          Ok(match &class.0.to_be_bytes() {
 +            _ if Self::adjustment_tag(class) => Kind::Unsupported,
              b"Scop" => Kind::Layer,
-@@ -372,3 +441,3 @@
+@@ -372,3 +474,3 @@
              },
 -            b"TxtA" | b"TxtF" | b"TxtC" => match crate::text::read(self, id, world) {
 +            b"TxtA" | b"TxtF" | b"TxtC" | b"CPTx" | b"TxtS" => match crate::text::read(self, id, world) {
                  Some(t) => Kind::Text(t),
-@@ -455,2 +524,3 @@
+@@ -455,2 +557,3 @@
                  (Some(b"InnS"), Some(color)) => out.push(Effect::InnerShadow { color, opacity, radius: len(b"Radi"), distance: len(b"Offs"), angle }),
 +                (Some(b"InnG"), Some(color)) => out.push(Effect::InnerGlow { color, opacity, radius: len(b"Radi") }),
                  (Some(b"OutG"), Some(color)) => out.push(Effect::OuterGlow { color, opacity, radius: len(b"Radi") }),
-@@ -461,3 +531,4 @@
+@@ -461,3 +564,4 @@
                  (Some(b"Strk"), _) => self.warn("gradient outline effects (left out)"),
 -                (Some(b"BevE" | b"EmbE"), _) => {
 +                (Some(b"BevE" | b"EmbE" | b"PhgB"), _) => {
 +                    if s.is(e,b"PhgB") { self.warn("3D lighting (approximated by bevel)"); }
                      // No radius, no bevel (as Affinity draws it).
-@@ -498,3 +569,3 @@
+@@ -498,3 +602,3 @@
                  (Some(b"ColO"), None) => self.warn("colour overlay effects that could not be read (left out)"),
 -                (Some(b"Gaus"), _) => self.warn("blur effects (left out)"),
 +                (Some(b"Gaus"), _) => out.push(Effect::Blur { opacity, radius: len(b"Radi") }),
                  _ => self.warn("layer effects of other kinds (left out)"),
-@@ -502,32 +573,83 @@
+@@ -502,32 +606,83 @@
          }
 -        for a in self.objs(id, b"AdCh") {
 -            if let Some(effect) = self.attached_recolor(a) {
@@ -322,7 +368,7 @@
 +        Ok(out)
 +    }
      fn effect_blend(&mut self, e: ObjId) -> Blend {
-@@ -567,4 +689,4 @@
+@@ -567,4 +722,4 @@
                  }
 -            } else if class == Tag::of(b"RcRA") {
 -                // Handled in `effects` as a colour overlay.
@@ -365,3 +411,18 @@
          Node {
 +            adjustments: Vec::new(),
              class: crate::stream::Tag::of(b"ShpN"),
+--- a/crates/affinity/src/raster.rs
++++ b/crates/affinity/src/raster.rs
+@@ -50,2 +50,6 @@
+         }
++    }
++    // A reference without a bitmap cannot safely be displayed as transparent pixels.
++    if !has_tiles && (s.field(bitmap,b"Bckg").is_some() || s.field(id,b"IRFN").is_some() || s.is(id,b"ImgN")) {
++        return Ok(None);
+     }
+@@ -299,2 +303,5 @@
+     let s = stream::parse_from(r.archive.src(), &bytes, r.archive.limits())?;
++    let linked=s.bool(s.root,b"Link").unwrap_or(false);
++    let name=s.obj(s.root,b"DSrc").and_then(|d| s.str(d,b"Filn")).filter(|v| v.len()<=4096).unwrap_or_default();
++    r.source_label=Some((name.to_owned(),linked));
+     let root = s.objects.into_iter().nth(s.root).ok_or(Error::Malformed("embedded image"))?;

@@ -267,11 +267,11 @@ class Stream extends Bytes {
     this.u8(0)
   }
 }
-export function encodeDrawing(fields) {
+export function encodeDrawing(fields, root = 'Pers') {
   const s = new Stream()
   s.add([0, 255, 75, 83])
   s.u16(2)
-  s.tag('Pers')
+  s.tag(root)
   s.u16(1)
   s.u32(31)
   s.fields(fields)

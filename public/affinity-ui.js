@@ -122,6 +122,7 @@ async function importAffinityFile(file) {
       tick('boards', 'Separate artboards', true) +
       '<label>Master content<select id="af-masters"><option value="locked">Locked groups</option><option value="editable">Editable groups</option><option value="omit">Omit</option></select></label>' +
       tick('masterPages', 'Add separate masters') +
+      button('links', 'Relink images', 'link') +
       '</div><div id="af-source"><b id="af-file"></b><small id="af-about"></small></div>' +
       button('replace', 'Choose another file', 'folder-open') +
       '</section></div>' +
@@ -143,6 +144,7 @@ async function importAffinityFile(file) {
     info,
     answer,
     selected = [],
+    replacements = {},
     active = 1,
     kind = 'editable',
     original = false,
@@ -156,6 +158,7 @@ async function importAffinityFile(file) {
   }
   const opts = () => ({
     mode: kind,
+    ...(kind === 'editable' ? replacements : {}),
     pages: selected,
     includeHidden: $a('hidden').checked,
     splitSpreads: $a('split').checked,
@@ -193,6 +196,20 @@ async function importAffinityFile(file) {
     $a('layers').setAttribute('aria-pressed', String(!flat))
     $a('preview').setAttribute('aria-pressed', String(flat))
     $a('edit').hidden = flat || !info
+    const assets = answer?.assets || []
+    const changed = assets.reduce((s, o) => s + o.relinked, 0)
+    const missing = assets.reduce((s, o) => s + o.missing, 0)
+    $a('links').hidden = flat || !assets.length
+    $a('links').disabled = writing || !assets.length
+    $a('links').textContent =
+      'Relink images' +
+      (missing
+        ? ' · ' + missing + ' missing'
+        : changed
+          ? ' · ' + changed + ' replaced'
+          : assets.length
+            ? ' (' + assets.length + ')'
+            : '')
     $a('original').disabled = !info?.preview || flat
     $a('result').disabled = !info || flat
     $a('original').setAttribute('aria-pressed', String(original))
@@ -270,12 +287,13 @@ async function importAffinityFile(file) {
       const art = Artboards.choose(project, current.id)
       await loadDoc(art)
       if (!alive() || ticket !== seq) return
-      const { path = 0, image = 0, text = 0, table = 0, adjustment = 0 } = current.counts
+      const { path = 0, image = 0, missing = 0, text = 0, table = 0, adjustment = 0 } = current.counts
       $a('count').textContent =
         [
           [path, 'curve'],
           [text, 'text frame'],
           [image, 'image'],
+          [missing, 'empty frame'],
           [table, 'table'],
           [adjustment, 'adjustment'],
         ]
@@ -458,6 +476,19 @@ async function importAffinityFile(file) {
     original = true
     select(selected)
   })
+  click('links', () => {
+    if (!answer?.assets?.length) return
+    const base = Object.hasOwn(replacements, 'resources')
+      ? AffinityDocuments.convert(data, file.name, { ...opts(), resources: [] }).assets
+      : answer.assets
+    relinkDrawingImages(base, replacements, (next) => {
+      const check = AffinityDocuments.convert(data, file.name, { ...opts(), ...next })
+      engine.validate(check.project)
+      replacements = next
+      original = false
+      build()
+    })
+  })
   click('replace', () => pickVector('.af,.afdesign,.afphoto,.afpub', (next) => importAffinityFile(next)))
   for (const key of ['split', 'boards', 'masterPages']) $a(key).onchange = pages
   for (const key of ['masters', 'hidden']) $a(key).onchange = schedule
@@ -595,6 +626,10 @@ function affinitySaveDialog(figure, initial = {}) {
       '<label class="aw-res">Image scale<select id="aw-ratio"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>' +
       tick('transparent', 'Transparent paper') +
       tick('hidden', 'Include hidden layers') +
+      (B.items(figure).some((o) => o.kind === 'image' && o.src && !o.imageLab && !o.vector && !o.trace)
+        ? tick('embed', 'Embed full pictures') +
+          '<small id="aw-source-note" hidden>Includes cropped areas, source filenames and file metadata for supported PNG and JPEG pictures.</small>'
+        : '') +
       (B.items(figure).some((o) => o.typeset)
         ? '<label class="aw-res">Advanced text<select id="aw-text"><option value="frames">Keep frames</option><option value="lines">Separate lines</option><option value="outlines">Outlines</option></select></label>'
         : '') +
@@ -672,6 +707,7 @@ function affinitySaveDialog(figure, initial = {}) {
     flatten: flat,
     transparent: el('transparent').checked,
     includeHidden: el('hidden').checked,
+    embedImages: !!el('embed')?.checked && !flat,
     textMode: flat ? undefined : el('text')?.value,
     bleed: !!el('bleed')?.checked,
   })
@@ -712,6 +748,7 @@ function affinitySaveDialog(figure, initial = {}) {
           (data.report.textFrames ? ' (' + count(data.report.textFrames, 'text frame') + ')' : '') +
           ' · ' +
           count(t.images, 'image') +
+          (data.report.embeddedImages ? ' (' + count(data.report.embeddedImages, 'original') + ')' : '') +
           (data.report.liveEffects ? ' · ' + count(data.report.liveEffects, 'live effect') : '') +
           (data.report.liveAdjustments ? ' · ' + count(data.report.liveAdjustments, 'adjustment') : '')
       el('credits').disabled = !credits
@@ -748,6 +785,11 @@ function affinitySaveDialog(figure, initial = {}) {
     el('editable').setAttribute('aria-pressed', String(!flat))
     el('flat').setAttribute('aria-pressed', String(flat))
     if (el('text')) el('text').disabled = flat
+    if (el('embed')) {
+      el('embed').disabled = flat
+      if (flat) el('embed').checked = false
+      el('source-note').hidden = !el('embed').checked
+    }
     el('hidden').disabled = flat
     if (flat) el('hidden').checked = false
     el('help').textContent = flat
@@ -765,7 +807,7 @@ function affinitySaveDialog(figure, initial = {}) {
     showPreview()
     if (selected.size) timer = setTimeout(prepare, 160)
   }
-  for (const key of ['ratio', 'hidden', 'transparent', 'bleed', 'text'])
+  for (const key of ['ratio', 'hidden', 'transparent', 'bleed', 'text', 'embed'])
     if (el(key)) el(key).onchange = refresh
   el('flat').onclick = () => {
     flat = true
@@ -810,4 +852,183 @@ function affinitySaveDialog(figure, initial = {}) {
     status('Layered drawing prepared.')
   }
   refresh()
+}
+// Relinking is opt-in. Work from files picked in this dialog, discard the
+// local path and stage any replacements until the import preview is accepted.
+function relinkDrawingImages(assets, current, apply) {
+  const panel = document.createElement('dialog')
+  panel.className = 'af-notes-dialog af-links'
+  panel.setAttribute('aria-label', 'Relink images')
+  const key = AffinityDocuments.assetKey
+  const refs = new Map(assets.map((o) => [key(o.name), o]))
+  let draft = new Map(
+    (current.resources || []).filter((o) => refs.has(key(o.name))).map((o) => [key(o.name), o]),
+  )
+  let busy = false,
+    only = null,
+    limit = 60
+  const initial =
+    current.relink ||
+    (assets.some((a) => a.missing) ? 'missing' : assets.some((a) => a.cached) ? 'linked' : 'all')
+  panel.innerHTML = `<header><h2>Relink images</h2><button aria-label="Close" type="button" data-af-close>${ico('x')}</button></header>
+   <p>Choose pictures to embed in this copy. A matching name can update several placements. The original drawing stays unchanged.</p>
+   <div class="af-link-row">
+     <label>Replace<select id="af-scope">
+       <option value="missing">Missing only</option><option value="linked">Missing or linked</option>
+       <option value="all">All matching placements</option>
+     </select></label>
+     <button id="af-match" class="border" type="button">${ico('files')} Match filenames</button>
+     <input id="af-match-files" type="file" accept=".jpg,.jpeg,.png,.webp" multiple hidden>
+   </div>
+   <input type="search" id="af-asset-search" aria-label="Find an image" placeholder="Find an image by name" hidden>
+   <div id="af-asset-list"></div>
+   <div id="af-asset-status" role="status"></div>
+   <footer><button class="border" type="button" data-af-close>Cancel</button>
+     <button type="button" id="af-apply-files" class="primary">Update preview</button></footer>`
+  const el = (id) => panel.querySelector('#af-' + id)
+  const list = el('asset-list'),
+    status = el('asset-status'),
+    files = el('match-files'),
+    scope = el('scope'),
+    search = el('asset-search')
+  scope.value = initial
+  search.hidden = assets.length < 7
+  const count = (o) =>
+    scope.value === 'all' ? o.uses : scope.value === 'linked' ? o.missing + o.cached : o.missing
+  const message = (s, err = false) => {
+    status.textContent = s
+    status.classList.toggle('error', err)
+  }
+  function render() {
+    const filter = key(search.value.trim())
+    const matches = assets.map((o, i) => [o, i]).filter(([o]) => key(o.name).includes(filter))
+    list.innerHTML =
+      matches
+        .slice(0, limit)
+        .map(([o, i]) => {
+          const picked = draft.get(key(o.name)),
+            enabled = count(o)
+          const details = [
+            o.missing && o.missing + ' missing',
+            o.cached && o.cached + ' cached',
+            o.embedded && o.embedded + ' embedded',
+            o.relinked && o.relinked + ' replaced',
+          ]
+            .filter(Boolean)
+            .join(' · ')
+          return `<article class="${picked && enabled ? 'active' : ''}">${picked ? '<img alt="" src="' + picked.src + '">' : '<span>' + ico(o.missing ? 'image-off' : 'image') + '</span>'}
+       <div><b title="${esc(o.name)}">${esc(o.name)}</b><small>${esc(details)}</small>
+        ${picked ? '<small>' + esc(picked.local || 'Chosen file') + (enabled ? '' : ' · Outside scope') + '</small>' : ''}</div>
+       <button type="button" class="border" data-af-pick="${i}" aria-label="Choose a file for ${esc(o.name)}" ${!enabled ? 'disabled' : ''}>${picked ? 'Change' : 'Choose'}</button>
+       ${picked ? '<button type="button" data-af-remove="' + i + '" aria-label="Remove replacement for ' + esc(o.name) + '">' + ico('x') + '</button>' : ''}</article>`
+        })
+        .join('') || '<p>No matching images</p>'
+    if (matches.length > limit)
+      list.innerHTML += '<button type="button" class="border" data-af-more>Show more</button>'
+    const uses = assets.reduce((sum, o) => sum + (draft.has(key(o.name)) ? count(o) : 0), 0)
+    el('match').disabled = !assets.some(count)
+    el('apply-files').disabled = !uses && !current.resources?.length
+    message(
+      uses
+        ? 'Update ' + uses + (uses === 1 ? ' placement' : ' placements') + ' on the selected pages.'
+        : 'Choose PNG, JPEG or WebP files. Each name must be unique.',
+    )
+    icons()
+  }
+  const pickedFiles = (map) =>
+    [...map.values()].filter((o) => count(refs.get(key(o.name)))).map(({ name, src }) => ({ name, src }))
+  function choose(i) {
+    if (busy) return
+    only = i
+    files.multiple = i == null
+    files.value = ''
+    files.click()
+  }
+  el('match').onclick = () => choose(null)
+  files.onchange = async () => {
+    const chosen = [...files.files]
+    if (!chosen.length || busy) return
+    busy = true
+    const saved = only
+    try {
+      if (chosen.length > 48) throw Error('Choose up to 48 files at once.')
+      const next = new Map(draft)
+      const seen = new Set()
+      scope.disabled = true
+      search.disabled = true
+      el('match').disabled = true
+      let total = 0
+      message('Checking pictures…')
+      el('apply-files').disabled = true
+      for (const file of chosen) {
+        const id = key(saved == null ? file.name : assets[saved].name)
+        const entry = refs.get(id)
+        if (!entry || !count(entry)) continue
+        if (seen.has(id)) throw Error('Choose only one replacement for ' + entry.name + '.')
+        seen.add(id)
+        const mime = /\.png$/i.test(file.name)
+          ? 'png'
+          : /\.jpe?g$/i.test(file.name)
+            ? 'jpeg'
+            : /\.webp$/i.test(file.name)
+              ? 'webp'
+              : ''
+        if (!mime || file.size > 12 * 1024 ** 2)
+          throw Error('Choose a PNG, JPEG or WebP file up to 12 MiB.')
+        if ((total += file.size) > 24 * 1024 ** 2)
+          throw Error('Choose at most 24 MiB of pictures at a time.')
+        const src = 'data:image/' + mime + ';base64,' + (await LabUI.fileBytes(file))
+        if (!panel.open) return
+        next.set(id, { name: entry.name, src, local: file.name })
+      }
+      AffinityDocuments.prepareImages([...next.values()].map(({ name, src }) => ({ name, src })))
+      if (!seen.size)
+        throw Error('No matching names. Choose an individual replacement or change the scope.')
+      draft = next
+      render()
+      if (seen.size !== chosen.length)
+        message('Matched ' + seen.size + ' of ' + chosen.length + ' files. Check the names and scope.')
+    } catch (e) {
+      render()
+      message(e.message, true)
+    } finally {
+      busy = false
+      scope.disabled = false
+      search.disabled = false
+    }
+  }
+  list.onclick = (e) => {
+    if (busy) return
+    const b = e.target.closest('button')
+    if (!b) return
+    if (b.hasAttribute('data-af-more')) {
+      limit += 60
+      render()
+    }
+    if (b.dataset.afPick != null) choose(+b.dataset.afPick)
+    if (b.dataset.afRemove != null) {
+      draft.delete(key(assets[+b.dataset.afRemove].name))
+      render()
+    }
+  }
+  el('apply-files').onclick = () => {
+    if (busy) return
+    try {
+      apply({ resources: pickedFiles(draft), relink: scope.value })
+      panel.close()
+    } catch (e) {
+      message(e.message, true)
+    }
+  }
+  panel.onkeydown = (e) => e.stopPropagation()
+  panel.onclose = () => panel.remove()
+  for (const b of panel.querySelectorAll('[data-af-close]')) b.onclick = () => panel.close()
+  scope.onchange = render
+  search.oninput = () => {
+    limit = 60
+    render()
+  }
+  document.body.append(panel)
+  render()
+  panel.showModal()
 }

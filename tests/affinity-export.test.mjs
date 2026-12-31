@@ -7,6 +7,8 @@ import { service, handle } from '../server/api.mjs'
 import { readVector } from '../scripts/affinity/vector.mjs'
 import { DOMParser } from '@xmldom/xmldom'
 
+import { pictureFile } from './affinity-input.mjs'
+
 const A = E.author.AffinityDocuments
 const example = (key) =>
   E.validate(JSON.parse(readFileSync(new URL('../examples/' + key + '.cellfolio', import.meta.url))))
@@ -492,4 +494,131 @@ test('Keep full visible paragraphs, never encode hidden overflow in a frame', as
   assert.equal(outline.report.textFrames, 0)
   assert.equal(outline.report.totals.labels, 0)
   assert.ok(outline.report.totals.curves > 0)
+})
+
+test('Named source files are inert, relink by scope, and keep an empty frame at the missing placement', async () => {
+  const { data, file, src } = await pictureFile()
+  const store = fileStore(),
+    run = service(E, store, origin).execute
+  const raw = await read(data)
+  const summary = await run('inspect_af', { file })
+  assert.ok(!JSON.stringify(raw).includes('private'))
+  assert.ok(!JSON.stringify(summary).includes('private'))
+  const [example, target] = summary.assets
+  assert.equal(example.name, 'Example.png')
+  assert.equal(target.uses, 2)
+  assert.equal(target.missing, 1)
+  assert.equal(target.embedded, 1)
+  assert.equal(target.relinked, 0)
+  const open = async (opts) => {
+    const result = await run('import_af', { file, dryRun: false, ...opts })
+    const { doc } = await store.read(result.id)
+    assert.ok(!JSON.stringify(doc).includes('private'))
+    return { ...result, doc }
+  }
+  const original = await open({})
+  const blank = original.doc.things[1]
+  assert.equal(blank.kind, 'rect')
+  assert.equal(blank.resource.name, 'Test.png')
+  assert.equal(blank.picture.fit, 'contain')
+  assert.equal(blank.src, undefined)
+  assert.equal(original.pages[0].counts.missing, 1)
+  const resources = [{ name: 'TEST.png', src }]
+  const edited = await open({ resources })
+  assert.equal(edited.assets[1].relinked, 1)
+  assert.equal(edited.assets[1].embedded, 1)
+  const replacement = edited.doc.things[1]
+  assert.equal(replacement.kind, 'image')
+  assert.equal(replacement.src, src)
+  assert.equal(replacement.picture.fit, 'contain')
+  for (const k of ['x', 'y', 'w', 'h', 'rot']) assert.equal(blank[k], replacement[k])
+  assert.ok(edited.notes.some((n) => n.includes('different proportions')))
+  const linked = await open({ resources, relink: 'linked' })
+  assert.equal(linked.assets[1].relinked, 1)
+  const replaced = await open({ resources, relink: 'all' })
+  assert.equal(replaced.assets[1].relinked, 2)
+  const other = await open({ resources: [{ name: 'Other.png', src }] })
+  assert.equal(other.assets[1].missing, 1)
+  assert.ok(other.notes.some((n) => n.includes('did not match')))
+  for (const invalid of [
+    [{ name: '../Test.png', src }],
+    [{ name: 'Test.png', src: 'https://example.test/forbidden.png' }],
+    [{ name: 'Test.png', src: src.replace('/png', '/jpeg') }],
+    [{ name: 'Test.png', src: src.slice(0, -1) }],
+    [{ name: 'Test.png', src: 'data:image/png;base64,aGVsbG8=' }],
+    [{ name: 'Test.png', src, other: 1 }],
+    [...resources, { name: 'test.png', src }],
+  ]) {
+    await assert.rejects(run('import_af', { file, resources: invalid }))
+  }
+  await assert.rejects(run('import_af', { file, resources, mode: 'preview' }))
+  await assert.rejects(run('import_af', { file, resources, relink: 'other' }))
+  const copy = structuredClone(raw)
+  copy.spreads[0].nodes[2].assetLinked = true
+  assert.equal(A.convert(copy, 'Fields', { resources, relink: 'linked' }).assets[1].relinked, 2)
+  assert.equal(A.convert(copy, 'Fields', { resources }).assets[1].cached, 1)
+})
+
+test('Keeping original pictures is explicit and preserves bytes and editable vector crops over two writes', async () => {
+  const { src, buffer } = await pictureFile()
+  const o = {
+    id: 'img',
+    kind: 'image',
+    layerName: 'Panel A',
+    resource: { name: 'Cell field.png' },
+    src,
+    x: 34,
+    y: 40,
+    w: 176,
+    h: 156,
+    rot: 23,
+    flip: true,
+    crop: { shape: 'oval', x: 0, y: 0.07, w: 0.75, h: 0.88 },
+  }
+  const second = {
+    ...o,
+    id: 'img2',
+    x: 248,
+    rot: 0,
+    flip: false,
+    crop: undefined,
+    picture: { shape: 'round', fit: 'cover', zoom: 1.04 },
+  }
+  const original = E.validate({ ...simple, things: [o, second] })
+  const safe = await E.writeAffinity(original)
+  assert.equal(safe.report.embeddedImages, 0)
+  assert.ok(!safe.data.includes(buffer))
+  await assert.rejects(E.writeAffinity(original, { embedImages: true, flatten: true }), /editable/)
+  await assert.rejects(E.writeAffinity(original, { embedImages: 'true' }))
+  const g = E.graphics()
+  const expected = await g.pixels(original, 480, true)
+  let doc = original
+  for (let iteration = 0; iteration < 2; iteration++) {
+    const { report, data } = await E.writeAffinity(doc, { embedImages: true })
+    assert.equal(report.embeddedImages, 2)
+    assert.equal(report.totals.images, 2)
+    assert.ok(report.totals.masks >= 2)
+    assert.ok(report.notes.some((n) => n.includes('metadata')))
+    const result = A.convert(await read(data), 'Returned')
+    assert.equal(result.assets.length, 1)
+    assert.equal(result.assets[0].name, 'Cell field.png')
+    assert.equal(result.assets[0].embedded, 2)
+    doc = E.validate(result.project)
+    assert.equal(doc.things.length, 2)
+    for (const image of doc.things) {
+      assert.equal(image.src, src)
+      assert.equal(image.resource.name, 'Cell field.png')
+      assert.ok(image.appearance.masks.length)
+    }
+    const actual = await g.pixels(doc, 480, true)
+    let sum = 0
+    assert.equal(actual.pixels.length, expected.pixels.length)
+    for (let i = 0; i < actual.pixels.length; i++) sum += Math.abs(expected.pixels[i] - actual.pixels[i])
+    assert.ok(sum / actual.pixels.length < 0.05)
+  }
+  const run = service(E, fileStore(), origin).execute
+  const { id } = await run('import_figure', { project: original })
+  const report = await run('export_figure', { id, format: 'af', embedImages: true })
+  assert.equal(report.embeddedImages, 2)
+  await assert.rejects(run('export_figure', { id, format: 'png', embedImages: true }))
 })

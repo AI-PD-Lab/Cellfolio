@@ -282,9 +282,15 @@ Choose **Home → Open file** and select a drawing. Cellfolio reads `.af`, `.afd
 3. Choose **New figure** or **Add as artboards**. With one page selected, **Place on this artboard** adds it as a group. Master content starts locked. You can omit it, unlock the copies or import the master pages separately.
 4. Open **Layers** to select a group or individual object. Inspect the stops, strokes, masks and effects in **Appearance**. For a photo mask, use its brightness or transparency channel. A linear or radial fade can have up to 20 visibility stops.
 
+Choose **Relink images** to review named pictures on the selected pages. A missing picture with known bounds appears as an empty frame. A linked picture can have a stored preview. Choose **Missing only**, **Missing or linked** or **All matching placements**. **Match filenames** ignores folders and letter case. Use **Choose** on a row to pick a different filename. Check the placement count, especially when two folders used the same filename. **Update preview** shows the result before you import. You can reopen this dialog and remove a replacement.
+
+![A replacement for one missing picture alongside two embedded pictures](images/relink-images.png)
+
+Cellfolio stores the chosen pictures inside the new figure. It never follows a link or watches an external folder. Choose up to 48 PNG, JPEG or WebP files, each up to 12 MiB and 16 million pixels, with a combined limit of 24 MiB. A different aspect ratio fits inside the original frame. You can change the fit in **Picture frame** or replace a file later in **Resources**.
+
 Select **Color adjustments** to revise an imported curve, levels, brightness and contrast, hue and saturation, six-color black and white, inversion, recoloring or selective color. A correction above several layers becomes a separate control on each affected layer. Check overlaps and colors against **Original**. Masked adjustments and unsupported blend modes are skipped and listed in **Details**.
 
-Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Linked resources, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. For dense documents, import fewer pages or use a saved preview.
+Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Pictures without names or placement information, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. For dense documents, import fewer pages or use a saved preview.
 
 ### Save a native drawing
 
@@ -296,6 +302,7 @@ Choose **Export** and select the `.af` format. Select the artboards you want to 
 
 - **Editable adjustments** retain supported color corrections at the start of the effect stack. Keep corrections below shadows and outlines in the list. Smooth curves become natural cubic splines through the same points. Check the report for any rendered layers.
 - **Live effects** keep shadows, glows, outlines, color overlays, blur, bevels and embossing editable. Select the layer and open **Appearance** to change their order and strength. Give highlights their own strength or blend a colored overlay with the drawing. The export report counts live effects. When an effect uses spread or a stack includes unsupported settings, Cellfolio renders the stack together on its own layer. Check lighting, blur edges and stacking after reopening.
+- **Embed full pictures** is off by default. Turn it on to retain supported PNG and JPEG files at their original resolution with editable crop masks. These files include pixels outside the crop, source filenames and file metadata. Check the original picture count in the report. Unsupported edits and images processed in Image Lab use rendered pixels. For sensitive pictures, keep this option off and choose **One image per page**.
 - **Image scale** controls the resolution of images and effects that need rendering. The report lists any extra pixel layers. **One image per page** flattens everything to preserve the rendered layout.
 - **Include hidden layers** is off by default. Keep it off when sharing a figure. Clipping masks can be removed in another editor, revealing the artwork outside the mask. Choose flattened pages for a view-only rendering. Use **Credits** to save an attribution file. The document also includes artwork credits in its description.
 

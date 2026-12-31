@@ -949,7 +949,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             }
           : {}),
         format: oneOf(...available),
-        ...(engine.writeAffinity ? {textMode:oneOf('frames','lines','outlines'),outlineType:simple('boolean','For .af files only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','For .af files only. Include hidden layers in editable mode. Off by default.')} : {}),
+        ...(engine.writeAffinity ? {embedImages:simple('boolean','Opt in to full PNG/JPEG files in editable .af output, including file metadata and cropped-away pixels. Defaults to false.'),textMode:oneOf('frames','lines','outlines'),outlineType:simple('boolean','For .af files only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','For .af files only. Include hidden layers in editable mode. Off by default.')} : {}),
         ...(science
           ? {
               ...(engine.graphics?.png?{fps:{type:'integer',minimum:1,maximum:30},repeat:bool,videoQuality:oneOf('compact','standard','high'),videoFrame:oneOf('page','wide','classic','square','portrait'),videoFit:oneOf('fit','crop'),videoPosition:{type:'number',minimum:0,maximum:100}}:{}),
@@ -1073,6 +1073,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         'Read a local .af, .afdesign, .afphoto or .afpub drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_af for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project.',
         {
           ...afSource,
+          resources: array({type:'object',additionalProperties:false,required:['name','src'],properties:{name:text('Filename from inspect_af, without a path.'),src:text('PNG, JPEG or WebP data URI.')}},48),
+          relink: oneOf('missing','linked','all'),
           pages: array({ type: 'integer', minimum: 1 }, 64),
           mode: oneOf('editable', 'preview'),
           includeHidden: bool,
@@ -3108,7 +3110,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     check(type==='package'||a.previews==null&&a.artwork==null,'Use previews and artwork with a package only.')
     check(!a.interactive || ['pdf','pptx'].includes(type),'Use interactive for PDF and PPTX only.')
     check(!a.embedProject||type==='pdf','Use embedProject for PDF only.')
-    check(!(a.includeHidden||a.outlineType||a.textMode!=null) || type === 'af', 'Use includeHidden, textMode and outlineType with layered drawing exports.')
+    check(!(a.includeHidden||a.outlineType||a.textMode!=null||a.embedImages) || type === 'af', 'Use embedImages, includeHidden, textMode and outlineType with layered drawing exports.')
     const collection = ['pdf', 'pptx', 'zip', 'af'].includes(type)
     if (collection) {
       check((!a.selection || type === 'af') && !a.object && !a.sheet, 'For page collections use boards and slices.')
@@ -3157,8 +3159,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       check(engine.writeAffinity, 'Use the local Cellfolio app for Affinity export.')
       check(!a.includeSources && !a.workbook && !a.sheets && !a.assets && !a.layerMode && !a.width,
         'Use ratio for image resolution. Embedded workbooks and source images are unavailable in Affinity export.')
-      const {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType, textMode} = a
-      const out = await engine.writeAffinity(original, {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType, textMode})
+      const {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType, textMode, embedImages} = a
+      const out = await engine.writeAffinity(original, {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType, textMode, embedImages})
       return {...file(type, out.mimeType, out.data.toString('base64'), true), ...out.report}
     }
     if (['xlsx', 'pzfx'].includes(type)) {
@@ -4944,7 +4946,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           'Placement coordinates apply to group only.',
         )
         check(
-          a.mode !== 'preview' || (!a.pages && !a.masterPages && !a.includeHidden && !a.masters),
+          a.mode !== 'preview' || (!a.pages && !a.masterPages && !a.includeHidden && !a.masters && !a.resources && !a.relink),
           'Preview mode places the saved thumbnail only. Omit pages, masters and layer settings.',
         )
       }
@@ -4967,6 +4969,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         selection,
         format: 'affinity',
         pages: converted.pages,
+        assets: converted.assets,
         notes: converted.notes,
       })
     }

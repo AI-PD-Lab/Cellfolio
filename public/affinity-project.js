@@ -615,17 +615,113 @@ const AffinityDocuments = (() => {
     }
     return o
   }
-  function imageLayer(image, view, notes) {
-    if (!image) return
-    const axes = basis(image.matrix, view, notes)
-    const [cx, cy] = view.point(...mapPoint(image.matrix, image.width / 2, image.height / 2))
-    return place(
-      { kind: 'image', src: imgSrc(image), w: image.width * axes.sx, h: image.height * axes.sy },
-      cx,
-      cy,
-      axes,
-      notes,
+  // Keys are display names. Never resolve a file name or fetch an address.
+  function assetName(n) {
+    if (n.kind !== 'image') return ''
+    const v = n.assetName || (/\.(?:png|jpe?g|bmp|webp|gif|tif{1,2})$/i.test(n.name || '') ? n.name : '')
+    if (!v || typeof v !== 'string') return ''
+    const leaf = v
+      .split(/[?#]/)[0]
+      .split(/[\\/:]/)
+      .at(-1)
+      .trim()
+    return leaf.length <= 180 &&
+      leaf !== '.' &&
+      leaf !== '..' &&
+      !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(leaf)
+      ? leaf
+      : ''
+  }
+  const assetKey = (name) => name.normalize('NFC').toLowerCase()
+  function prepareImages(files = [], policy = 'missing') {
+    check(
+      ['missing', 'linked', 'all'].includes(policy),
+      'Choose missing images, linked images or every matching placement.',
     )
+    check(Array.isArray(files) && files.length <= 48, 'Choose up to 48 files at once.')
+    const replacements = new Map()
+    let bytes = 0
+    for (const entry of files) {
+      check(
+        entry && typeof entry === 'object' && Object.keys(entry).every((k) => ['name', 'src'].includes(k)),
+        'Supply a filename and an embedded image.',
+      )
+      const { name, src } = entry
+      check(
+        typeof name === 'string' && name && name === assetName({ kind: 'image', assetName: name }),
+        'Use the source filename without any folder path.',
+      )
+      const key = assetKey(name)
+      check(!replacements.has(key), 'Choose just one file for ' + name + '.')
+      const header = typeof src === 'string' && /^data:image\/(jpeg|png|webp);base64,/.exec(src)
+      const content = header && src.slice(header[0].length)
+      check(
+        content &&
+          content.length % 4 === 0 &&
+          content.length <= 16 * 1024 ** 2 &&
+          (bytes += content.length) <= 32 * 1024 ** 2 &&
+          /^[A-Za-z0-9+/]+={0,2}$/.test(content),
+        'Use embedded PNG, JPEG or WebP pictures up to 12 MiB each and 24 MiB in total.',
+      )
+      const prefix = atob(content.slice(0, 24))
+      const valid =
+        header[1] === 'jpeg'
+          ? prefix.startsWith('\xff\xd8\xff')
+          : header[1] === 'png'
+            ? prefix.startsWith('\x89PNG\r\n\x1a\n')
+            : prefix.startsWith('RIFF') && prefix.slice(8, 12) === 'WEBP'
+      check(valid, 'Check the format of ' + name + '. The file contents do not match the image type.')
+      const [w, h] = Preflight.header(src) || []
+      check(
+        w && h && w <= 16384 && h <= 16384 && w * h <= 16000000,
+        'Check the format of ' + name + ' or resize to at most 16 million pixels.',
+      )
+      replacements.set(key, { src, w, h })
+    }
+    return { replacements, policy }
+  }
+  function placement(n, images, view, notes) {
+    const ref = assetName(n)
+    const source = n.image || n.slot
+    if (!source || !(source.width > 0 && source.height > 0)) return
+    const { policy, replacements } = images
+    const replacement =
+      ref && (!n.image || policy === 'all' || (policy === 'linked' && n.assetLinked))
+        ? replacements.get(assetKey(ref))
+        : null
+    if (!ref && !n.image) return
+    const axes = basis(source.matrix, view, notes)
+    const [cx, cy] = view.point(...mapPoint(source.matrix, source.width / 2, source.height / 2))
+    const result = { w: source.width * axes.sx, h: source.height * axes.sy }
+    if (ref) result.resource = { name: ref }
+    let state
+    if (replacement) {
+      state = 'relinked'
+      result.kind = 'image'
+      result.src = replacement.src
+      if (Math.abs((replacement.w * source.height) / (replacement.h * source.width) - 1) > 0.01) {
+        result.picture = { shape: 'rect', fit: 'contain' }
+        notes.add(
+          'A replacement has different proportions. The whole image fits inside the original frame.',
+        )
+      }
+      notes.add('Chosen images are embedded in this copy. Check their position and proportions.')
+    } else if (n.image) {
+      result.kind = 'image'
+      result.src = imgSrc(n.image)
+      if (ref) state = n.assetLinked ? 'cached' : 'embedded'
+      if (n.assetLinked)
+        notes.add('Some linked images use the stored preview. Choose replacements to update them.')
+    } else {
+      state = 'missing'
+      result.kind = 'rect'
+      result.noFill = true
+      result.picture = { shape: 'rect', fit: 'contain' }
+      notes.add(
+        'Unavailable images remain as empty picture frames. Use Relink images or choose replacements in Resources.',
+      )
+    }
+    return { object: place(result, cx, cy, axes, notes), state, name: ref }
   }
   function fontFor(r) {
     const name = (r.font || r.fallback || '').toLowerCase()
@@ -1031,6 +1127,10 @@ const AffinityDocuments = (() => {
   }
   function warnings(raw) {
     const labels = [
+      [
+        'an embedded image file that could not be read',
+        'Some source files are unavailable. Review their stored previews or replacements.',
+      ],
       ['paragraph leading of an unknown kind', 'Some paragraphs use automatic line spacing.'],
       ['text fields such as page numbers', 'Automatic text fields, including page numbers, were omitted.'],
       ['text whose story could not be read', 'Some text frames could not be read. Check master pages.'],
@@ -1044,13 +1144,30 @@ const AffinityDocuments = (() => {
     ]
     return (raw.warnings || []).map((t) => labels.find(([key]) => t.startsWith(key))?.[1] || t)
   }
+  function assetList() {
+    const items = new Map()
+    return {
+      add(name, state) {
+        if (!name || !state) return
+        const key = assetKey(name)
+        const entry = items.get(key) || { name, uses: 0, missing: 0, cached: 0, embedded: 0, relinked: 0 }
+        entry.uses++
+        entry[state]++
+        items.set(key, entry)
+      },
+      values: () => [...items.values()],
+    }
+  }
   function overview(raw, options = {}) {
+    const assets = assetList()
     const count = (ns, counts, hidden = false) => {
       for (const n of ns) {
         const off = hidden || n.visible === false
         counts[n.kind] = (counts[n.kind] || 0) + 1
         if (n.kind !== 'adjustment' && n.adjustments?.length)
           counts.adjustment = (counts.adjustment || 0) + n.adjustments.length
+        if (!off || options.includeHidden)
+          assets.add(assetName(n), n.image ? (n.assetLinked ? 'cached' : 'embedded') : 'missing')
         if (off) counts.hidden = (counts.hidden || 0) + 1
         if (n.children) count(n.children, counts, off)
       }
@@ -1070,6 +1187,7 @@ const AffinityDocuments = (() => {
       preview: raw.preview ? { width: raw.preview.width, height: raw.preview.height } : null,
       pages,
       notes: warnings(raw),
+      assets: assets.values(),
     }
   }
   function makePage(item, raw, options, notes, budget) {
@@ -1106,8 +1224,8 @@ const AffinityDocuments = (() => {
       )
       o.id = uid()
       o.layerName = label(
-        n.name,
-        o.kind === 'text' ? label(o.text, 'Text') : layerNames[n.kind] || 'Object',
+        n.kind === 'image' && /[/\\]/.test(n.name || '') && o.resource?.name ? o.resource.name : n.name,
+        o.kind === 'text' ? label(o.text, 'Text') : o.resource?.name || layerNames[n.kind] || 'Object',
       )
       if (state.opacity * (o.opacity ?? 1) < 1) o.opacity = state.opacity * (o.opacity ?? 1)
       if (state.blend !== 'normal') o.blend = state.blend
@@ -1158,6 +1276,7 @@ const AffinityDocuments = (() => {
       )
       things.push(o)
       note(o.kind)
+      return true
     }
     const clip = (path, evenOdd = false) => ({
       path,
@@ -1240,8 +1359,13 @@ const AffinityDocuments = (() => {
         if (!hasChildren || base.strokes?.length || base.fills?.some(Boolean))
           insert(shape(base, view, notes), n, state)
       } else if (n.kind === 'text') insert(textLayer(n, view, notes), n, state)
-      else if (n.kind === 'image') insert(imageLayer(n.image, view, notes), n, state)
-      else if (n.kind === 'table') insert(tableLayer(n, view, notes), n, state)
+      else if (n.kind === 'image') {
+        const image = placement(n, budget.images, view, notes)
+        if (image && insert(image.object, n, state)) {
+          budget.assets.add(image.name, image.state)
+          if (['relinked', 'missing', 'cached'].includes(image.state)) note(image.state)
+        }
+      } else if (n.kind === 'table') insert(tableLayer(n, view, notes), n, state)
       else if (n.kind === 'unknown') {
         note('unsupported')
         notes.add('Some source objects could not be represented. Compare with the saved preview.')
@@ -1294,14 +1418,26 @@ const AffinityDocuments = (() => {
       'Choose up to 64 different page numbers from the document.',
     )
     const pages = [],
-      budget = { clips: 18000000, bytes: 24000000 }
+      budget = {
+        clips: 18000000,
+        bytes: 24000000,
+        images: prepareImages(preview ? [] : options.resources, options.relink),
+        assets: assetList(),
+      }
     const [first, ...rest] = numbers.map((number) => {
       const { page, counts } = makePage(sources[number - 1], raw, options, notes, budget)
       pages.push({ number, name: page.name, id: page.id, counts, layers: page.things.length })
       return page
     })
     const { id, name: firstName, ...body } = first
+    const assets = budget.assets.values()
+    const applied = assets.filter((o) => o.relinked).length
+    if (budget.images.replacements.size > applied)
+      notes.add(
+        'Some chosen images did not match a selected placement. Check the names and replacement scope.',
+      )
     return {
+      assets,
       project: {
         name: label(String(name || '').replace(/\.(af|afdesign|afphoto|afpub)$/i, ''), 'Affinity figure'),
         ...body,
@@ -1313,5 +1449,5 @@ const AffinityDocuments = (() => {
       pages,
     }
   }
-  return { overview, convert, place: PdfDocuments.place }
+  return { overview, convert, prepareImages, assetKey, place: PdfDocuments.place }
 })()
