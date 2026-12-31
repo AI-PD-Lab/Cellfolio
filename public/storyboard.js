@@ -8,7 +8,7 @@ const Storyboard = (() => {
   const orders = ['smart', 'reading', 'horizontal', 'vertical', 'stack', 'selection', 'first', 'layers']
   const modes = ['reveal', 'isolate', 'focus', 'draw', 'enter', 'exit']
   const poseFields = ['dx', 'dy', 'scale', 'angle', 'opacity', 'drawTo']
-  const fields = ['name', 'holdMs', 'transition', 'transitionMs', 'ease']
+  const fields = ['name', 'holdMs', 'transition', 'transitionMs', 'ease', 'direction', 'travel']
   const valid = (ok, why) => {
     if (!ok) throw Error(why)
   }
@@ -55,7 +55,9 @@ const Storyboard = (() => {
       holdMs: num(v.holdMs ?? 1200, 50, 60000, 'Hold time (ms)', true),
       transition: choice(v.transition ?? 'fade', transitions),
       transitionMs: num(v.transitionMs ?? 400, 0, 5000, 'Transition time (ms)', true),
-      ease: choice(v.ease ?? 'smooth', ['smooth', 'linear']),
+      ease: choice(v.ease ?? 'smooth', ['smooth', 'linear', 'in', 'out', 'sine']),
+      ...(v.direction == null ? {} : { direction: num(v.direction, -360, 360, 'Slide direction') }),
+      ...(v.travel == null || v.travel === 0 ? {} : { travel: num(v.travel, 0, 50000, 'Slide travel') }),
     }
   }
   const neutral = { dx: 0, dy: 0, scale: 1, angle: 0, opacity: 1, drawTo: 1 }
@@ -564,6 +566,8 @@ const Storyboard = (() => {
         omitted: s.layers.length - active.length,
         transition: s.transition,
         ease: s.ease,
+        ...(s.direction != null ? { direction: s.direction } : {}),
+        ...(s.travel ? { travel: s.travel } : {}),
       }
     })
     return { durationMs: time, steps, unused: [...shown.keys()].filter((id) => !used.has(id)) }
@@ -574,10 +578,27 @@ const Storyboard = (() => {
     const layers = new Set(s.layers)
     return (id) => (layers.has(id) ? { ...neutral, ...map.get(id) } : null)
   }
-  function entry(a, kind, o, reverse) {
+  function easing(ease, t) {
+    if (t === 0 || t === 1) return t
+    if (ease === 'in') return t * t
+    if (ease === 'out') return t * (2 - t)
+    if (ease === 'sine') return (1 - Math.cos(t * Math.PI)) / 2
+    return ease === 'smooth' ? t * t * (3 - 2 * t) : t
+  }
+  function entry(a, step, o, reverse) {
+    const kind = step.transition
     if (kind === 'draw' && drawable(o)) return { ...a, drawTo: 0 }
     const v = { ...a, opacity: 0 }
-    if (kind === 'slide') v.dx += (reverse ? -1 : 1) * Math.min(96, Math.max(14, 0.56 * o.w))
+    if (kind === 'slide') {
+      const rad = ((step.direction ?? 180) * Math.PI) / 180
+      const x = Math.cos(rad),
+        y = Math.sin(rad)
+      const length =
+        (reverse ? 1 : -1) *
+        (step.travel || Math.min(96, Math.max(14, 0.56 * Math.hypot(x * o.w, y * o.h))))
+      if (Math.abs(x) > 1e-10) v.dx += length * x
+      if (Math.abs(y) > 1e-10) v.dy += length * y
+    }
     if (kind === 'rise') v.dy += (reverse ? -1 : 1) * Math.min(72, Math.max(12, 0.4 * o.h))
     if (kind === 'zoom') v.scale *= 0.7
     return v
@@ -600,7 +621,7 @@ const Storyboard = (() => {
       index > 0 && s.transition !== 'cut' && s.transitionMs > 0 && progress < 1
         ? motion(steps[index - 1])
         : null
-    const t = s.ease === 'smooth' ? progress * progress * (3 - 2 * progress) : progress
+    const t = easing(s.ease, progress)
     const seen = new Set()
     let moved = false
     const layers = d.things.map((o) => {
@@ -609,9 +630,7 @@ const Storyboard = (() => {
       const z = { ...o }
       if (o.route) z.route = structuredClone(o.route)
       if (!visible(o) || (!a && !b)) return z
-      const p = from
-        ? interpolate(a || entry(b, s.transition, o, false), b || entry(a, s.transition, o, true), t)
-        : b
+      const p = from ? interpolate(a || entry(b, s, o, false), b || entry(a, s, o, true), t) : b
       if (!p || p.opacity <= 0) return z
       if (p.drawTo < 1 && drawable(o)) {
         if (!p.drawTo && !o.chart) return z
@@ -751,7 +770,8 @@ const Storyboard = (() => {
         'Choose mode draw for two steps that trace selected lines, unfilled outlines, ink and pattern brushes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
         'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',
-        'Set name, holdMs (50–60000), transition, transitionMs (0–5000) and ease (smooth or linear). Transition into the first step is skipped.',
+        'Set name, holdMs (50–60000), transition, transitionMs (0–5000) and ease (smooth, linear, in, out or sine). Transition into the first step is skipped.',
+        'On slide transitions direction is the clockwise angle of movement in degrees (right 0, down 90, left 180, up 270). Travel is the distance in page pixels. Use travel 0 for automatic distance and direction null to restore leftward movement.',
         'Pose changes layer offsets dx and dy in page units, rotation angle in degrees around each center, scale (0.05–10) and opacity (0–1) relative to the original. Reset removes poses. Moving linked objects moves their connectors.',
         'Select returns step layers, remove deletes one step, clear deletes all steps. The source drawing is unchanged.',
       ],

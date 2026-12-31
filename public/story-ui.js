@@ -458,7 +458,8 @@ const StoryUI = (() => {
             ),
           )
           .join('')}</div>
-        ${s.transition === 'cut' ? '' : line(number('duration', 'Duration (s)', s.transitionMs / 1000, 0, 5, 0.05), select('ease', 'Speed', { smooth: 'Smooth', linear: 'Linear' }, s.ease))}
+        ${s.transition === 'cut' ? '' : line(number('duration', 'Duration (s)', s.transitionMs / 1000, 0, 5, 0.05), select('ease', 'Speed', { smooth: 'Smooth', linear: 'Linear', in: 'Ease in', out: 'Ease out', sine: 'Sine' }, s.ease))}
+        ${s.transition === 'slide' ? line(number('direction', 'Direction (°)', s.direction ?? 180, -360, 360, 1), number('travel', 'Travel (px)', s.travel || 0, 0, 50000, 1)) + tip('Move right at 0°, down at 90°, left at 180° or up at 270°. Travel of 0 sets the distance automatically.') : ''}
         ${s.transition === 'draw' ? tip('New brush strokes, lines and graph marks draw in order. Other artwork fades in.') : ''}
         ${at === 0 ? tip('The first step opens immediately. Its transition plays if you move it later.') : ''}
         ${line(button('preview', 'play', 'Preview', 'border'), button('timing', 'copy-check', 'Apply to all', 'border'))}
@@ -899,8 +900,16 @@ const StoryUI = (() => {
         }
         if (k.startsWith('fx-')) edit('update', { transition: k.slice(3) })
         if (k === 'timing') {
-          const { holdMs, transition, transitionMs, ease } = step()
-          edit('update', { all: true, holdMs, transition, transitionMs, ease })
+          const { holdMs, transition, transitionMs, ease, direction, travel } = step()
+          edit('update', {
+            all: true,
+            holdMs,
+            transition,
+            transitionMs,
+            ease,
+            direction: direction ?? null,
+            travel: travel || 0,
+          })
           status('Timing and transition applied to all steps.')
         }
         if (k === 'includeAll')

@@ -249,3 +249,37 @@ test('Selections enter or exit as a unit and a new pair can follow the existing 
     /60 steps/,
   )
 })
+
+test('Slide distance, direction and timing match the request across preview and replay', () => {
+  const item = demo.things.find((o) => o.kind === 'icon'),
+    id = [item.id]
+  for (const [q, dx, dy, alpha] of [
+    ['Slide in the selection from the left over 2 seconds', -40, 0, 0.5],
+    ['Slide in the selection from the top', 0, -40, 0.5],
+    ['Slide in the selection at 45° with ease out', -20 / Math.sqrt(2), -20 / Math.sqrt(2), 0.75],
+    ['Slide out the selected layers to the left with ease in', -20, 0, 0.75],
+    ['Slide in the selected layers at -90° with sine easing', 0, 40, 0.5],
+  ]) {
+    const prompt = q + ' by 80 pixels'
+    assert.equal(route(prompt), 'present')
+    const p = proposal(prompt, null, id)
+    const actual = A.edit(demo, p.commands).doc
+    const mid = S.frame(actual, 1, 0.5).things.find((o) => o.id === item.id)
+    assert.ok(Math.abs(mid.x - item.x - dx) < 0.001, prompt)
+    assert.ok(Math.abs(mid.y - item.y - dy) < 0.001, prompt)
+    assert.ok(Math.abs(mid.opacity - alpha) < 0.001, prompt)
+    assert.equal(S.info(actual).steps[1].travel, 80)
+    assert.deepEqual(recipe(p.page), recipe(actual))
+  }
+  const p = proposal('Slide in the selection at 45° by 80 pixels', null, id)
+  const clear = { op: 'storyboard', options: { action: 'update', all: true, travel: 0, direction: null } }
+  assert.ok(
+    A.edit(demo, [...p.commands, clear]).doc.storyboard.every(
+      (s) => s.travel == null && s.direction == null,
+    ),
+  )
+  for (const invalid of [{ travel: -1 }, { direction: 380 }, { travel: 50001 }, { ease: 'cubic' }])
+    assert.throws(() =>
+      A.edit(demo, [...p.commands, { ...clear, options: { ...clear.options, ...invalid } }]),
+    )
+})

@@ -46,6 +46,7 @@ const AssistantStory = (() => {
   const command =
     /^(?:i want|i need|make|convert|turn|reveal|present|play|preview|start|show|animate|use|give|set|put|hold|change|switch|duplicate|rename|name|call|label|add|move|remove|delete|include|exclude|hide|draw|scale|resize|rotate|reset|restore|build|create|generate|fade|slide|arrange|split|highlight|isolate|increase|reduce|slow|speed|shorten|lengthen|extend|cut|pause|zoom|bring|reorder|swap|repeat|replace|restart|rebuild|separate)\b/
   function selectionEffect(s) {
+    s = s.replace(/\bease[- ](?:in(?: and out)?|out)\b/g, '')
     if (
       !selected.test(s) ||
       numbered.test(s) ||
@@ -148,7 +149,7 @@ const AssistantStory = (() => {
             ? 'rise'
             : /\b(?:zoom(?: in)?|zooming)\b/.test(s)
               ? 'zoom'
-              : /\b(?:slide in|slide transition|sliding|slide from (?:the )?(?:left|side)|transition to slide)\b/.test(
+              : /\b(?:slide in|slide transition|sliding|slide from (?:the )?(?:left|right|top|bottom|side)|transition to slide)\b/.test(
                     s,
                   )
                 ? 'slide'
@@ -157,8 +158,22 @@ const AssistantStory = (() => {
       timing.transition = 'draw'
     else if (transition) timing.transition = transition
     else if (/^slide\b/.test(s) && selectionEffect(s)) timing.transition = 'slide'
+    if (timing.transition === 'slide') {
+      const direction = s.match(/\b(from|to|towards?)(?: the)? (left|right|top|bottom|up|down)\b/)
+      const angle = s.match(/\b(?:angle(?: of)?|at)\s*(-?\d+(?:\.\d+)?)\s*(?:deg(?:rees?)?|°)/)
+      const length = s.match(/\b(\d+(?:\.\d+)?)\s*(?:px|pixels?)\b/)
+      if (direction) {
+        const degrees = { left: 180, right: 0, top: 270, bottom: 90, up: 270, down: 90 }
+        timing.direction = (degrees[direction[2]] + (direction[1] === 'from' ? 180 : 0)) % 360
+      }
+      if (angle) timing.direction = +angle[1]
+      if (length) timing.travel = +length[1]
+    }
     if (/\blinear(?:ly)?\b/.test(s)) timing.ease = 'linear'
-    else if (/\b(?:smooth(?:ly)?|ease in)\b/.test(s)) timing.ease = 'smooth'
+    else if (/\b(?:smooth(?:ly)?|ease in (?:and )?out)\b/.test(s)) timing.ease = 'smooth'
+    else if (/\b(?:ease[- ]in|slow start|start slow(?:ly)?)\b/.test(s)) timing.ease = 'in'
+    else if (/\b(?:ease[- ]out|slow finish|finish slow(?:ly)?)\b/.test(s)) timing.ease = 'out'
+    else if (/\bsine\b/.test(s)) timing.ease = 'sine'
     for (const m of s.matchAll(timePattern)) {
       const val = words.includes(m[1]) ? numberOf(m[1]) : Number(m[1])
       const ms = Math.round(val * (m[2].startsWith('m') ? 1 : 1000))
@@ -335,7 +350,7 @@ const AssistantStory = (() => {
       sort = order(s)
     let mode = frameMode(s)
     const selection = selected.test(s) || ['first', 'selection'].includes(sort)
-    const moving = motion(s)
+    const moving = timing.transition === 'slide' && selectionEffect(s) ? {} : motion(s)
     const pose = Object.keys(moving).length > 0
     const swap =
       /\bswap (?:steps?|slides?|frames?) (\d+) (?:and|with) (?:step |slide |frame )?(\d+)\b/.exec(s)
