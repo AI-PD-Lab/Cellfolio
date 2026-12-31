@@ -255,8 +255,7 @@ const AxisUI = (() => {
       .map(([key, title]) => check(key + 'OnlyTicks', 'Only custom ticks on ' + title))
       .join('')
     return (
-      section('Second Y axis', secondControls, right, 'otherAxis') +
-      gaps +
+      (p.raster ? '' : section('Second Y axis', secondControls, right, 'otherAxis') + gaps) +
       section(
         'Tick labels',
         (!p.categories?.length ? '<h4>X axis</h4>' + format('x') : '') +

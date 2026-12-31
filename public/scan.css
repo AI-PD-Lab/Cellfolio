@@ -424,3 +424,29 @@
     margin-right: 30px;
   }
 }
+#lab :is(.il-graph, #dlPreview):has(.scanValue) {
+  position: relative;
+}
+#lab .scanValue {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: #242a40;
+  color: #fff;
+  padding: 6px 12px;
+  border-radius: 7px;
+  max-width: 95%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Use the nearest sample in browser previews as in flat exports. */
+svg image[image-rendering='optimizeSpeed'] {
+  image-rendering: pixelated;
+}

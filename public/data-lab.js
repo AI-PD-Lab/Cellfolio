@@ -596,7 +596,7 @@ function plotAppearance(c) {
   else
     p.series.forEach((a) => {
       if (
-        !['link', 'censor', 'pairR', 'pairHist', 'profileLimits'].includes(a.shape) &&
+        !['link', 'censor', 'pairR', 'pairHist', 'profileLimits', 'raster'].includes(a.shape) &&
         !series.has(a.paint)
       )
         series.set(a.paint, a.name)
@@ -741,7 +741,7 @@ function plotAppearance(c) {
         ' axis</h4>' +
         (cats
           ? ''
-          : select(k + 'Scale', 'Scale', AxisUI.scales, 'linear') +
+          : (p.raster ? '' : select(k + 'Scale', 'Scale', AxisUI.scales, 'linear')) +
             both(num(k + 'Min', 'Minimum', ''), num(k + 'Max', 'Maximum', '')) +
             both(
               num(k + 'Ticks', 'Target ticks', k === 'x' ? 6 : 5, 2, 30, 1),
@@ -1087,6 +1087,20 @@ function plotAppearance(c) {
           true,
         )
       : '') +
+    (p.raster
+      ? section(
+          'Intensity map',
+          txt('rampTitle', 'Scale title', p.series[0].name) +
+            DisplayUI.spectrum({ both, check, num, picker, select }, s.heat || p.raster.ramp) +
+            check('scanPixels', 'Show individual pixels') +
+            (p.series.length > 1 ? check('scanOutline', 'Outline traces', true) : '') +
+            help(
+              p.raster.width + ' distances × ' + p.raster.height +
+              ' planes. Adjust the visible range without changing the trace measurements.',
+            ),
+          true,
+        )
+      : '') +
     (p.series.some((k) => ['heatPoints', 'heatBubble'].includes(k.shape))
       ? section(
           'Color scale',
@@ -1099,7 +1113,7 @@ function plotAppearance(c) {
         )
       : '') +
     (distribution ? section('Distribution', distribution, true) : '') +
-    section('Series', lines) +
+    (lines ? section('Series', lines) : '') +
     section('Titles and text', labels) +
     (pie
       ? ''
@@ -1126,9 +1140,9 @@ function plotAppearance(c) {
           series,
           swatches,
         }) +
-        section('Bars and intervals', decorations) +
+        (p.raster ? '' : section('Bars and intervals', decorations)) +
         LabelUI.controls(c, { section, both, field, b, help, txt, select, num, check, picker }) +
-        section('Comparison brackets', brackets)) +
+        (p.raster ? '' : section('Comparison brackets', brackets))) +
     section('Numbers', numbers) +
     section('Page', appearance) +
     reset
@@ -2979,6 +2993,7 @@ async function openDataLab({
       box.innerHTML = ScientificDrawing.svg(value, audit)
       lastAudit = audit
       labelTool.update(audit)
+      if (value.plot?.raster) ScanCanvas.monitor(box, value)
       const note = q('#dlInspector .dl-gap-note')
       if (note && audit.axes) note.innerHTML = help(AxisUI.gapNote(audit.axes.inBreaks))
       const rotate = SpecialPlots.kind(value.plot?.series[0]?.shape) === 'orthographic'

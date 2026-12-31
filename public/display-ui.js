@@ -16,6 +16,10 @@ const DisplayUI = (() => {
           ['icefire', 'Ice and fire'],
           ['magma', 'Magma'],
           ['cividis', 'Cividis'],
+          ['night', 'Night'],
+          ['ember', 'Ember'],
+          ['mono', 'Dark to white'],
+          ['negative', 'White to dark'],
         ],
         key,
       ) +

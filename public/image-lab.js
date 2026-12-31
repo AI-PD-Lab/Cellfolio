@@ -1084,6 +1084,7 @@ async function openImageLab({
         '</div><div class="il-graph">' +
         ScientificDrawing.svg(chart) +
         '</div>'
+      if (chart.plot?.raster) ScanCanvas.monitor(wrap.querySelector('.il-graph'), chart)
     } else if (result?.tables.length) {
       tableIndex = Math.min(result.tables.length - 1, tableIndex)
       const t = result.tables[tableIndex],

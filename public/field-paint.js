@@ -578,18 +578,25 @@ const FieldPaint = (() => {
     view.setUint32(part.length - 4, crc ^ 0xffffffff)
     return part
   }
-  function png(rgba) {
-    const n = Math.sqrt(rgba.length / 4),
-      stride = 4 * n
+  function png(rgba, width = Math.sqrt(rgba.length / 4), height = width) {
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width < 1 ||
+      height < 1 ||
+      width * height * 4 !== rgba.length
+    )
+      throw Error('Check raster image dimensions.')
+    const stride = 4 * width
     const header = new Uint8Array(13),
       view = new DataView(header.buffer)
-    view.setUint32(0, n)
-    view.setUint32(4, n)
+    view.setUint32(0, width)
+    view.setUint32(4, height)
     header[8] = 8
     header[9] = 6
-    const rows = new Uint8Array(n * (stride + 1))
+    const rows = new Uint8Array(height * (stride + 1))
     let offset = 0
-    for (let y = 0; y < n; y++) {
+    for (let y = 0; y < height; y++) {
       rows[offset++] = 1
       for (let x = 0; x < stride; x++) {
         const k = y * stride + x
@@ -701,6 +708,7 @@ const FieldPaint = (() => {
     rampAt,
     gradientStops,
     pattern,
+    png,
     pixels,
     draft,
     guide,

@@ -168,6 +168,37 @@ class Paths(unittest.TestCase):
         np.testing.assert_allclose(b["tables"][0]["rows"][0][6:10], [0, 42, 0, 3.5])
         np.testing.assert_allclose(b["plots"][0]["series"][0]["points"], [[4, -5.25], [8, 2.625], [12, 2.625]])
 
+    def test_kymograph_plot_preserves_grid_and_sample_centers(self):
+        raw = np.arange(6 * 7 * 8, dtype=np.float32).reshape(6, 7, 8)
+        raw[1, 3, 2] = np.nan
+        p = dict(
+            view="Kymograph",
+            first=2,
+            every=2,
+            ramp="Ember",
+            stretch=False,
+            traces=[dict(name="A", anchors=[[1, 0], [5, 1]])],
+        )
+        settings = dict(
+            calibration=dict(frame_interval=2, time_unit="s", unit="nm", pixel_width=2, pixel_height=2)
+        )
+        out = job("kinetics", straight(), source(raw, "TYX"), p, settings, includeScan=True)
+        graph = out["plots"][0]
+        self.assertEqual(graph["bounds"], [-1, 15, 0, 12])
+        self.assertEqual(graph["series"][0]["points"], [[-1, 0], [15, 12]])
+        self.assertEqual(graph["series"][1]["points"], [[0, 2], [7, 6], [14, 10]])
+        self.assertTrue(graph["invertY"])
+        raster = graph["raster"]
+        self.assertEqual((raster["width"], raster["height"], raster["ramp"]), (8, 3, "ember"))
+        grid = np.frombuffer(base64.b64decode(raster["values"]), dtype="<f4").reshape(3, 8)
+        np.testing.assert_array_equal(grid, matrix(out))
+        np.testing.assert_array_equal(grid, raw[1::2, 3])
+        self.assertEqual(graph["domain"], [float(np.nanmin(grid)), float(np.nanmax(grid))])
+        constant = job("kinetics", straight(), source(np.ones_like(raw), "TYX"), dict(view="Kymograph"))
+        self.assertEqual(len(constant["plots"][0]["series"]), 1)
+        self.assertLess(constant["plots"][0]["domain"][0], 1)
+        self.assertGreater(constant["plots"][0]["domain"][1], 1)
+
     def test_flat_field_and_dark_refinement(self):
         x = np.arange(60)
         true = np.linspace(7.5, 41.5, 8)

@@ -2,6 +2,10 @@
 // never run an analysis. Offline viewers render stored numerical outputs.
 const MatrixPlots = (() => {
   const palettes = {
+    night: ['#0e132b', '#243071', '#135e9b', '#098994', '#47cbb3', '#fee992', '#fffdee'],
+    ember: ['#140f29', '#432668', '#913764', '#d35d49', '#f8a329', '#ffdd75', '#fffff7'],
+    mono: ['#070a12', '#ffffff'],
+    negative: ['#ffffff', '#070a12'],
     diverge: ['#255FAD', '#F7F9FC', '#C94650'],
     sequential: ['#EEF7FF', '#7DC6DF', '#183D85'],
     viridis: ['#440154', '#3B518B', '#20908C', '#60C95F', '#FDE725'],

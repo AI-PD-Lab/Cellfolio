@@ -162,7 +162,7 @@ const LineScan = (() => {
         <section>
           <h4>Output</h4>
           ${select('output', 'Apply as', [])}
-          <div data-slkind="series">${select('view', 'Graph', ['Distance', 'Displacement', 'Signed rate', 'Intensity'])}
+          <div data-slkind="series">${select('view', 'Graph', ['Distance', 'Displacement', 'Signed rate', 'Intensity', 'Kymograph'])}
            ${toggle('matrix', 'Include intensity table')}${toggle('transpose', 'Time or depth on horizontal axis')}</div>
           ${toggle('allPlanes', 'Straighten the whole stack')}
           <p id="slResult"></p>
@@ -231,7 +231,7 @@ const LineScan = (() => {
     const items = () => key()?.items || []
     const current = () => items()[key()?.selected]
     const active = () => current()?.anchors[key().active]
-    const opt = { ramp: 'Night', stretch: true }
+    const opt = { ramp: a.ramp || 'Night', stretch: a.stretch ?? true }
     let root, submit, fail, scan, texture, sourceImage, sourceView, chartView, mapView
     let row = 0,
       col = null,
@@ -304,7 +304,9 @@ const LineScan = (() => {
           Object.assign(params, {
             search,
             regularity,
-            view,
+            view: preview && view === 'Kymograph' ? 'Distance' : view,
+            ramp: opt.ramp,
+            stretch: opt.stretch,
             matrix: !preview && matrix,
             traces: structuredClone(items),
           })
@@ -437,7 +439,17 @@ const LineScan = (() => {
         : [['scan.profile', 'Measurements & graph']]
       choices('output', [...list, ['scan.straighten', 'Straightened image']], s.output)
       fieldShow('channels', !isSeries || strip || isMap)
-      fieldShow('view', s.output === 'scan.kinetics' && items().length)
+      choices(
+        'view',
+        items().length
+          ? ['Distance', 'Displacement', 'Signed rate', 'Intensity', 'Kymograph']
+          : [
+              ['Distance', 'Mean intensity'],
+              ['Kymograph', 'Kymograph'],
+            ],
+        s.view,
+      )
+      fieldShow('view', s.output === 'scan.kinetics')
       fieldShow('matrix', s.output === 'scan.kinetics')
       fieldShow('transpose', isMap)
       fieldShow('allPlanes', strip && (shape.t > 1 || shape.z > 1))
@@ -449,9 +461,11 @@ const LineScan = (() => {
               : 'Create a float image with calibrated coordinates.') +
             (items().length ? ' Select measurements to save traces.' : '')
           : isSeries
-            ? items().length
-              ? 'Keep the plot, summary and per-plane measurements.'
-              : 'Plot the mean along the path for every row.'
+            ? s.view === 'Kymograph'
+              ? 'Keep trace paths, editable axes and a color scale with the intensity map.'
+              : items().length
+                ? 'Keep the plot, summary and per-plane measurements.'
+                : 'Plot the mean along the path for every row.'
             : 'Plot each channel against distance along the path.'
       if (isSeries) {
         choices(
@@ -879,6 +893,7 @@ const LineScan = (() => {
       if (k === 'remove')
         return change(() => {
           items().splice(key().selected, 1)
+          if (!items().length && s.view !== 'Kymograph') s.view = 'Distance'
           key().selected = Math.max(0, key().selected - 1)
           key().active = 0
         })

@@ -151,6 +151,10 @@ From an empty selection, press ⌘ K or Ctrl K and open **Line profiles and moti
 4. Choose **Measurements & graph** and apply. Inspect the trace summary, individual measurements and curves. Velocity is signed from A to B along the path. **Reverse** swaps A and B while retaining anchor locations. A depth scan reports spatial ratios. Display contrast and map colors do not change the measured intensities.
 5. From a graph or a table, **Edit scan** returns to the latest scan. Use **Steps** to edit earlier measurements. **Kymograph image** creates a new image and a coordinate table, while **Straightened image** resamples the strip along the path. Choose measurements to keep trace anchors with the image.
 
+To place the map itself, choose **Measurements & graph** and set **Graph** to **Kymograph**. Hover to read distance, time or depth, and the sampled intensity. Place the graph, then double-click it to adjust the intensity scale, trace outline and axes. The color key and trace paths remain separate from the sampled pixels in a vector export. Changing the scan in Image Lab refreshes a linked graph.
+
+An editable map stores all the sampled intensities, even outside the displayed axis and color limits. To share only the visible result, export a flat PNG.
+
 ## Layout and proof
 
 Use **Artboards** for several pages or output sizes. Place other figures as editable groups, apply a master page to repeated elements or use a worksheet to fill page-specific fields. Use linked text frames for captions and **Pin to text** for icons that follow a word. Review wrap contours and the last linked frame for overflow.

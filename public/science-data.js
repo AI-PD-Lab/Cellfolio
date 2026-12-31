@@ -38,6 +38,7 @@ const ScienceData = (() => {
   }
   const shapes = {
     ...(typeof SpecialPlots !== 'undefined' ? SpecialPlots.shapes : {}),
+    raster: 2,
     link: 2,
     line: 2,
     points: 2,
@@ -481,6 +482,42 @@ const ScienceData = (() => {
           ),
         'Check the heatmap labels.',
       )
+    if (value.raster != null || series.some((v) => v.shape === 'raster')) {
+      const field = value.raster
+      valid(
+        series[0].shape === 'raster' &&
+          series[0].points.length === 2 &&
+          series.slice(1).every((v) => ['line', 'points', 'linepoints', 'dash'].includes(v.shape)) &&
+          !value.categories &&
+          !value.facets &&
+          !value.dual &&
+          out.bounds?.every((v) => numeric(v)) &&
+          out.domain,
+        'Choose a calibrated intensity map and optional traces.',
+      )
+      const [x0, x1, y0, y1] = out.bounds,
+        [a, b] = series[0].points
+      valid(
+        x0 < x1 && y0 < y1 && x0 === a[0] && x1 === b[0] && y0 === a[1] && y1 === b[1],
+        'The map must cover its calibrated coordinate range.',
+      )
+      valid(
+        isObject(field) &&
+          whole(field.width, 2, 8192) &&
+          whole(field.height, 2, 4096) &&
+          field.width * field.height <= 1000000 &&
+          typeof field.values === 'string' &&
+          field.values.length === 4 * Math.ceil((field.width * field.height * 4) / 3) &&
+          /^[A-Za-z0-9+/]+={0,2}$/.test(field.values) &&
+          atob(field.values).length === field.width * field.height * 4,
+        'Use a float32 intensity map of at most one million samples.',
+      )
+      valid(
+        ['night', 'ember', 'mono', 'negative'].includes(field.ramp),
+        'Choose a starting palette for the map.',
+      )
+      out.raster = { width: field.width, height: field.height, ramp: field.ramp, values: field.values }
+    }
     if (value.gridMeta != null)
       out.gridMeta = PositionMaps.validate(value.gridMeta, out, { valid, whole, strings, text, isObject })
     if (value.facets != null) {
@@ -526,7 +563,7 @@ const ScienceData = (() => {
     testAlphabet: ['lower', 'upper'],
     testOrder: ['forward', 'reverse'],
     theme: ['paper', 'clean', 'classic', 'dark', 'mono'],
-    heat: ['diverge', 'sequential', 'viridis', 'fire', 'gray', 'icefire', 'magma', 'cividis'],
+    heat: ['diverge', 'sequential', 'viridis', 'fire', 'gray', 'icefire', 'magma', 'cividis', 'night', 'ember', 'mono', 'negative'],
     matrixView: ['mixed', 'tiles', 'text', 'dots'],
     triangle: ['full', 'lower', 'upper'],
     stripes: ['none', 'rows', 'columns', 'rules'],
@@ -626,6 +663,8 @@ const ScienceData = (() => {
     'heatValues',
     'showN',
     'colorKey',
+    'scanPixels',
+    'scanOutline',
     'clockwise',
     'scaleLabels',
     'reverseRamp',
@@ -1519,6 +1558,7 @@ const ScienceData = (() => {
     valid(isObject(c) && !!c.plot !== !!c.table, 'Choose one graph or table.')
     const d = c.plot ? { plot: plot(c.plot) } : { table: table(c.table) }
     const s = style(c.style)
+    if (d.plot?.raster && s.grid == null) s.grid = 'none'
     if (d.plot?.colors && !s.tones && !s.palette) s.tones = d.plot.colors.map((color) => ({ color }))
     if (d.plot?.dual && s.secondAxis == null) s.secondAxis = 'series'
     const result = {

@@ -76,10 +76,10 @@ const ScanCanvas = (() => {
   }
   // Quantile stretch is only for viewing a map. All readings use the original float samples.
   const ramps = {
-    Night: ['#0e132b', '#243071', '#135e9b', '#098994', '#47cbb3', '#fee992', '#fffdee'],
-    Ember: ['#140f29', '#432668', '#913764', '#d35d49', '#f8a329', '#ffdd75', '#fffff7'],
-    Gray: ['#070a12', '#ffffff'],
-    Invert: ['#ffffff', '#070a12'],
+    Night: MatrixPlots.palettes.night,
+    Ember: MatrixPlots.palettes.ember,
+    Gray: MatrixPlots.palettes.mono,
+    Invert: MatrixPlots.palettes.negative,
   }
   function raster(scan, style, stretch) {
     const { data, samples, rows } = scan
@@ -358,5 +358,59 @@ const ScanCanvas = (() => {
       })
     return { ...a, hit }
   }
-  return { decode, raster, source, chart, map, ramps, palette, num, bound }
+  function monitor(box, chart) {
+    const p = chart?.plot
+    if (!p?.raster) return
+    const image = box.querySelector('svg image'),
+      svg = image?.ownerSVGElement
+    if (!image || !svg) return
+    const tip = document.createElement('output')
+    tip.className = 'scanValue'
+    tip.hidden = true
+    box.append(tip)
+    const { values, width, height } = p.raster
+    const [x0, x1, y0, y1] = p.bounds
+    const frame = image.closest('g[clip-path]')?.previousElementSibling?.querySelector('clipPath rect')
+    const point = svg.createSVGPoint()
+    let data
+    svg.addEventListener('pointermove', (e) => {
+      const ctm = image.getScreenCTM()
+      if (!ctm) return
+      point.x = e.clientX
+      point.y = e.clientY
+      if (frame) {
+        const m = image.parentNode.getScreenCTM()
+        if (m) {
+          const loc = point.matrixTransform(m.inverse())
+          if (!frame.isPointInFill(loc)) {
+            tip.hidden = true
+            return
+          }
+        }
+      }
+      const { x, y } = point.matrixTransform(ctm.inverse())
+      if (x < 0 || x >= 1 || y < 0 || y >= 1 || !Number.isFinite(x + y)) {
+        tip.hidden = true
+        return
+      }
+      if (!data) {
+        const bin = atob(values),
+          bytes = new Uint8Array(bin.length)
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+        data = new DataView(bytes.buffer)
+      }
+      const i = Math.floor(x * width),
+        j = Math.floor(y * height)
+      const dx = x0 + ((x1 - x0) * (i + 0.5)) / width,
+        dy = y0 + ((y1 - y0) * (j + 0.5)) / height
+      tip.textContent = [
+        (chart.style?.x ?? p.x) + ' ' + num(dx, 5),
+        (chart.style?.y ?? p.y) + ' ' + num(dy, 5),
+        'Intensity ' + num(data.getFloat32((j * width + i) * 4, true), 6),
+      ].join('   ·   ')
+      tip.hidden = false
+    })
+    svg.addEventListener('pointerleave', () => (tip.hidden = true))
+  }
+  return { monitor, decode, raster, source, chart, map, ramps, palette, num, bound }
 })()

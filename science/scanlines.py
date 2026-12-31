@@ -37,6 +37,7 @@ SCAN_FIELDS = dict(
     grid="Along-path sampling uses equal calibrated intervals including both ends. The default pitch is the smaller pixel dimension. Transverse samples are one pitch apart. Zero width follows the ROI. Rotating a line also rotates its sampling band.",
     edges="Exclude samples outside the image and nonfinite intensities. Interpolation holds the boundary value to the pixel edge. Missing data are null in tables. Standard deviation is the population value across each band.",
     motion="traces is an array of up to 24 named paths. Each anchors list contains [absolute zero-based frame or slice index, fraction of path length] pairs in increasing frame order. Fractions are 0–1 in scan direction. Use mode Manual, Bright or Dark. Guided tracking holds all anchors fixed. Inspect results visually before interpreting slopes.",
+    chart="Choose view Kymograph to keep pixel values on a plot with editable calibrated axes and vector traces. Up to 1,000,000 samples. Use ramp and stretch for the initial palette and contrast. The first series defines the extent of the matrix at pixel edges.",
     matrix="includeScan returns the last scan in scan.values, a base64 little-endian float32 array with shape [number of planes, samples] in row-major order. Missing entries are NaN. scan.centers maps columns back to original X and Y in pixels.",
     example={
         "op": "scan.kinetics",
@@ -289,7 +290,7 @@ def public_scan(record):
     roi_aware=False,
     requires_roi="line",
     params=[channel(), *basic()],
-    keywords=["Fiji", "profile plot", "curve", "line scan", "multichannel", "intensity", "width"],
+    keywords=["profile plot", "curve", "line scan", "multichannel", "intensity", "width"],
 )
 def profile(ctx, channels, **options):
     """Sample a line or polyline at equal physical distances. Compare channels with one position table, using calibrated normal offsets across the band."""
@@ -335,7 +336,7 @@ def profile(ctx, channels, **options):
         choice("normalize", "Intensity", ["Raw", "Range 0–1", "Subtract start"]),
         *basic(),
     ],
-    keywords=["Fiji", "ROI manager", "multi plot", "profile plot", "curves", "line widths"],
+    keywords=["ROI manager", "multi plot", "profile plot", "curves", "line widths"],
 )
 def compare(ctx, indices, distance, normalize, **options):
     """Plot saved lines on the current plane in physical units or as a fraction of each line's length. Each line uses its own path and name."""
@@ -437,7 +438,7 @@ def sample_row(data, idx):
 
 
 MODES = ["Manual", "Bright", "Dark"]
-VIEWS = ["Distance", "Displacement", "Signed rate", "Intensity"]
+VIEWS = ["Distance", "Displacement", "Signed rate", "Intensity", "Kymograph"]
 COLORS = ["#6845c2", "#087f81", "#bc4865", "#1c62b4", "#bf6c09", "#47702e", "#8d5b97", "#326574"]
 
 
@@ -679,6 +680,51 @@ def analyze_tracks(grid, values, ids, coord, unit, label, params):
     return tracks, plot, report, summary_fields
 
 
+def map_graph(grid, values, coord, label, tracks, ramp, stretch, channel):
+    """Preserve the quantitative grid behind editable, calibrated vector axes."""
+    require(values.size <= 1_000_000, "Use a wider step or fewer frames for a graph up to a million samples.")
+    values = np.asarray(values, dtype="<f4")
+    selected = values[np.isfinite(values)]
+    require(len(selected), "No finite values are available for this map.")
+    low, high = map(float, (selected.min(), selected.max()))
+    if stretch:
+        # Match the interactive preview. Never alter the stored values.
+        flat = values.ravel()
+        picks = flat[:: max(1, len(flat) // 30000)]
+        picks = np.sort(picks[np.isfinite(picks)])
+        if len(picks):
+            a, b = map(float, (picks[int(len(picks) * 0.008)], picks[int(len(picks) * 0.998)]))
+            if b > a:
+                low, high = a, b
+    if low == high:
+        margin = max(1, abs(low)) * 0.01
+        low -= margin
+        high += margin
+    dy = (coord[1] - coord[0]) / 2
+    dx = grid.step / 2
+    xlo, xhi, ylo, yhi = -dx, grid.length + dx, coord[0] - dy, coord[-1] + dy
+    curves = [series("Intensity", "raster", [xlo, xhi], [ylo, yhi])]
+    for t in tracks:
+        curves.append(series(t["name"], "line", np.asarray(t["columns"]) * grid.step, coord[t["rows"]]))
+    return dict(
+        title="Kymograph · " + channel,
+        x=f"Distance ({grid.unit})",
+        y=label,
+        series=curves,
+        invertY=True,
+        bounds=[xlo, xhi, ylo, yhi],
+        domain=[low, high],
+        legend=len(tracks) > 1,
+        colors=["#182C4D", *[t["color"] for t in tracks]],
+        raster=dict(
+            width=grid.n,
+            height=len(coord),
+            values=base64.b64encode(values.tobytes()).decode("ascii"),
+            ramp={"Night": "night", "Ember": "ember", "Gray": "mono", "Invert": "negative"}[ramp],
+        ),
+    )
+
+
 def scan_info(img, axis, first, last, every, options, c):
     ids, coord, unit, label = time_points(img, axis, first, last, every)
     grid = PathGrid(img, options.pop("roi"), **options)
@@ -714,6 +760,8 @@ def scan_info(img, axis, first, last, every, options, c):
             "regularity", "Continuity", 1, 0, 20, help="Higher values favor smaller changes from your guide."
         ),
         choice("view", "Plot traces as", VIEWS),
+        choice("ramp", "Map palette", ["Night", "Ember", "Gray", "Invert"]),
+        check("stretch", "Stretch map contrast", True),
         check(
             "matrix",
             "Include intensity table",
@@ -721,8 +769,6 @@ def scan_info(img, axis, first, last, every, options, c):
         ),
     ],
     keywords=[
-        "Fiji",
-        "TrackMate",
         "kymograph",
         "kymo",
         "space time",
@@ -734,14 +780,20 @@ def scan_info(img, axis, first, last, every, options, c):
         "slope",
     ],
 )
-def kinetics(ctx, axis, first, last, every, traces, search, regularity, view, matrix, **options):
+def kinetics(ctx, axis, first, last, every, traces, search, regularity, view, matrix, ramp, stretch, **options):
     """Measure intensity along a line over time or depth. Draw manual paths or guide bright and dark feature tracking. Time slopes are signed velocities along the path. Depth slopes compare two spatial axes."""
     img = ctx.img
     c = img.display.c
     grid, ids, coord, unit, label, values = scan_info(
         img, axis, first, last, every, {**options, "roi": ctx.roi}, c
     )
-    params = dict(axis=axis, traces=traces, search=search, regularity=regularity, view=view)
+    params = dict(
+        axis=axis,
+        traces=traces,
+        search=search,
+        regularity=regularity,
+        view="Distance" if view == "Kymograph" else view,
+    )
     tracks, plot, tables, summary_fields = analyze_tracks(grid, values, ids, coord, unit, label, params)
     rows = []
     for i, y in enumerate(values):
@@ -767,6 +819,8 @@ def kinetics(ctx, axis, first, last, every, traces, search, regularity, view, ma
         rows,
     )
     tables[table["name"]] = table
+    if view == "Kymograph":
+        plot = map_graph(grid, values, coord, label, tracks, ramp, stretch, channel_label(img, c))
     if not plot:
         plot = plot_segments(
             table["name"],
@@ -818,7 +872,6 @@ def kinetics(ctx, axis, first, last, every, traces, search, regularity, view, ma
     requires_roi="line",
     params=[channel(), *along(), *basic(), check("transpose", "Put time or Z on the horizontal axis")],
     keywords=[
-        "Fiji",
         "space time",
         "motion",
         "line scan",
@@ -885,7 +938,7 @@ def make_map(ctx, channels, axis, first, last, every, transpose, **options):
     roi_aware=False,
     requires_roi="line",
     params=[channel(), *basic(strip=True), choice("planes", "Planes", ["Current", "Whole stack"])],
-    keywords=["Fiji", "ImageJ", "reslice", "resample", "curve", "straighten", "strip", "kymograph"],
+    keywords=["reslice", "resample", "curve", "straighten", "strip", "kymograph"],
 )
 def straighten(ctx, channels, planes, **options):
     """Resample an image or hyperstack on an equally spaced path grid. The new image uses calibrated sampling across and along the selection. Samples beyond the source are missing."""

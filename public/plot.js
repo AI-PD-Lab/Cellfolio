@@ -848,6 +848,63 @@ const ScientificDrawing = (() => {
       r = Math.max(minimum, r * 0.84)
     }
   }
+  // Paint calibrated pixels under trace paths. Only generated PNGs can be
+  // embedded. No SVG, image bytes, paths or URLs are accepted from the project.
+  const scanTiles = new Map()
+  function scanTile(field, ramp) {
+    const { values, width, height } = field
+    const signature = [
+      width,
+      height,
+      ramp.min,
+      ramp.max,
+      ...Array.from({ length: 16 }, (_, i) => ramp.at(i / 15)),
+    ].join(':')
+    const cached = scanTiles.get(values)
+    if (cached?.signature === signature) return cached.url
+    const binary = atob(values)
+    const raw = new Uint8Array(binary.length)
+    for (let i = 0; i < raw.length; i++) raw[i] = binary.charCodeAt(i)
+    const nums = new DataView(raw.buffer)
+    const table = new Uint8ClampedArray(256 * 4)
+    for (let i = 0; i < 256; i++) {
+      const hex = ramp.at(i / 255)
+      for (let j = 0; j < 3; j++) table[i * 4 + j] = parseInt(hex.slice(1 + j * 2, 3 + j * 2), 16)
+      table[i * 4 + 3] = 255
+    }
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    for (let i = 0; i < width * height; i++) {
+      const v = nums.getFloat32(i * 4, true)
+      if (!Number.isFinite(v)) continue
+      const k = Math.round(ramp.fraction(v) * 255) * 4
+      pixels[4 * i] = table[k]
+      pixels[4 * i + 1] = table[k + 1]
+      pixels[4 * i + 2] = table[k + 2]
+      pixels[4 * i + 3] = 255
+    }
+    const url = FieldPaint.png(pixels, width, height)
+    if (scanTiles.size >= 4) scanTiles.delete(scanTiles.keys().next().value)
+    scanTiles.set(values, { url, signature })
+    return url
+  }
+  function paintScan(g, p, ramp, point) {
+    const [x0, x1, y0, y1] = p.bounds
+    const [x, y] = point(x0, y0),
+      a = point(x1, y0),
+      b = point(x0, y1)
+    const matrix = [a[0] - x, a[1] - y, b[0] - x, b[1] - y, x, y]
+    if (!matrix.every((v) => Number.isFinite(v) && Math.abs(v) < 1e8))
+      throw Error('Use a wider axis range on this intensity map.')
+    g.add(
+      '<image width="1" height="1" preserveAspectRatio="none" transform="matrix(' +
+        matrix.map(fmt).join(' ') +
+        ')" href="' +
+        scanTile(p.raster, ramp) +
+        '"' +
+        (g.s.scanPixels ? ' image-rendering="optimizeSpeed"' : '') +
+        '/>',
+    )
+  }
   function cartesian(c, g) {
     const {
       s,
@@ -873,6 +930,13 @@ const ScientificDrawing = (() => {
     const p = c.plot,
       cats = p.categories || [],
       horizontal = s.horizontal ?? p.horizontal ?? false
+    if (
+      p.raster &&
+      (s.axisBreaks?.length ||
+        [s.xScale, s.yScale].some((key) => key && key !== 'linear') ||
+        s.secondAxis === 'series')
+    )
+      throw Error('Use continuous linear axes to align pixels with the trace coordinates.')
     const xTitle = s.x ?? p.x,
       yTitle = s.y ?? p.y
     const groups = p.series
@@ -882,7 +946,7 @@ const ScientificDrawing = (() => {
         name: tone(a.paint).name || a.name,
         rawIndex: i,
       }))
-      .filter((a) => !a.hidden)
+      .filter((a) => a.shape === 'raster' || !a.hidden)
     if (!groups.length) throw Error('Leave at least one series visible.')
     const legendItems = [],
       seen = new Set()
@@ -907,7 +971,7 @@ const ScientificDrawing = (() => {
       const extentY = secondary ? Y2 : Y
       const mode = secondary ? s.rightScale : s.yScale
       if (
-        !['link', 'censor', 'heatPoints', 'heatBubble'].includes(shape) &&
+        !['link', 'censor', 'heatPoints', 'heatBubble', 'raster'].includes(shape) &&
         !a.continueSeries &&
         !seen.has(a.name)
       ) {
@@ -962,7 +1026,7 @@ const ScientificDrawing = (() => {
         extentY.push(y)
         return pt
       })
-      layers.push({ ...a, points: data })
+      if (shape !== 'raster') layers.push({ ...a, points: data })
     }
     const minMax = (v) =>
       v.reduce(([lo, hi], x) => [Math.min(lo, x), Math.max(hi, x)], [Infinity, -Infinity])
@@ -1064,7 +1128,7 @@ const ScientificDrawing = (() => {
     const chartLeg = legend(c, g, legendItems)
     const mapped = groups.filter((v) => ['heatPoints', 'heatBubble'].includes(v.shape))
     const colorValues = mapped.flatMap((group) => group.points.map((p) => p.at(-1)))
-    const ramp = mapped.length
+    const ramp = p.raster ? MatrixPlots.scale(g, { clamp, mix, format }, p.domain, p.raster.ramp) : mapped.length
       ? MatrixPlots.scale(
           g,
           { clamp, mix, format },
@@ -1082,7 +1146,7 @@ const ScientificDrawing = (() => {
       const available = chartLeg.bottom - chartLeg.top - 2 * fs
       const topY = chartLeg.top + fs
       const barHeight = colorKey ? Math.min(205, available * (areaKey ? 0.51 : 1)) : 0
-      if (colorKey) ramp.legend(x, topY, barHeight, keyWidth, s.rampTitle ?? mapped[0].name)
+      if (colorKey) ramp.legend(x, topY, barHeight, keyWidth, s.rampTitle ?? (p.raster ? p.series[0].name : mapped[0].name))
       if (areaKey) {
         const name =
           s.areaTitle ?? (p.rowLabels?.[0] || (bubbles.shape === 'heatBubble' ? 'Area' : bubbles.name))
@@ -1290,6 +1354,26 @@ const ScientificDrawing = (() => {
         frame: [L, T, R, B],
         panels: panes.map((v) => [v.left, v.top, v.right, v.bottom]),
       }
+    }
+    if (p.raster) {
+      const clip = 'cfmap' + ++serial
+      add(
+        '<defs><clipPath id="' +
+          clip +
+          '"><rect x="' +
+          fmt(L) +
+          '" y="' +
+          fmt(T) +
+          '" width="' +
+          fmt(R - L) +
+          '" height="' +
+          fmt(B - T) +
+          '"/></clipPath></defs><g clip-path="url(#' +
+          clip +
+          ')">',
+      )
+      paintScan(g, p, ramp, coord)
+      add('</g>')
     }
     const grid = s.grid ?? (g.classic || s.theme === 'clean' ? 'none' : 'major')
     const gridDash = grid === 'dotted' ? 'dot' : 'solid'
@@ -1566,7 +1650,11 @@ const ScientificDrawing = (() => {
         }
         if (shape === 'area')
           later.push(() => path(pathLine(px, shape, horizontal), col, weight, 'none', pattern))
-        else if (isLine) path(pathLine(px, shape, horizontal), col, weight, 'none', pattern)
+        else if (isLine) {
+          const curve = pathLine(px, shape, horizontal)
+          if (p.raster && s.scanOutline !== false) path(curve, shade(col), weight + 2, 'none', pattern)
+          path(curve, col, weight, 'none', pattern)
+        }
         if (shape === 'hist' && histogramCount > 1) {
           const stairs = points.flatMap(([x, y, a, b]) => [coord(a, y), coord(b, y)])
           stairs.unshift(swap(Xpos(points[0][2]), atBase))
