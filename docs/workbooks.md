@@ -2,7 +2,7 @@
 
 # Editable workbooks
 
-These nine figures cover every data method, image operation and layer effect in Cellfolio 3.6. Each uses simulated data. Download one workbook and choose **Home → Open file**. Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
+These nine figures cover every data method, image operation and layer effect in Cellfolio 3.6. Each uses simulated data. Download one `.cfpack` file and choose **Home → Open file**. Save a `.cellfolio` copy to keep changes. [See previews of all nine workbooks](gallery.md#data-and-graphs). Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
 
 For a short example that combines both collections, [measure simulated spots and plot their areas in one conversation](one-chat.md).
 
@@ -12,11 +12,11 @@ For a short example that combines both collections, [measure simulated spots and
 
 | Download | Examples | Pages | What to explore |
 | --- | ---: | ---: | --- |
-| [Choosing a graph](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/choosing-a-graph.cellfolio) | 89 | 49 | Paired values, distributions, maps, intervals, flows and 3D views |
-| [Planning and preparing data](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/planning-and-data.cellfolio) | 57 | 30 | Study size, simulation, reshaping and summaries |
-| [Comparing groups](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/group-comparisons.cellfolio) | 55 | 30 | Differences, contrasts, counts and pooled estimates |
-| [Models and outcomes](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/models-and-outcomes.cellfolio) | 54 | 29 | Regression, survival, agreement and model performance |
-| [Patterns and time series](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/patterns-and-series.cellfolio) | 42 | 24 | Signals, clusters, predictions and dimension reduction |
+| [Choosing a graph](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack) | 89 | 49 | Paired values, distributions, maps, intervals, flows and 3D views |
+| [Planning and preparing data](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/planning-and-data.cfpack) | 57 | 30 | Study size, simulation, reshaping and summaries |
+| [Comparing groups](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/group-comparisons.cfpack) | 55 | 30 | Differences, contrasts, counts and pooled estimates |
+| [Models and outcomes](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/models-and-outcomes.cfpack) | 54 | 29 | Regression, survival, agreement and model performance |
+| [Patterns and time series](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/patterns-and-series.cfpack) | 42 | 24 | Signals, clusters, predictions and dimension reduction |
 
 **Change a value.** In *Choosing a graph*, double-click the raincloud plot on page 1. Set the first value under Reference to 17 and apply the change. The plot in Distributions updates from the same worksheet. Choose **Undo** to restore both copies. Each other method uses a separate worksheet.
 
@@ -30,10 +30,10 @@ For a short example that combines both collections, [measure simulated spots and
 
 | Download | Examples | Pages | What to explore |
 | --- | ---: | ---: | --- |
-| [Light and color](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/light-and-color.cellfolio) | 123 | 15 | Channels, contrast, restoration, filters and pixel calculations |
-| [Geometry and measurements](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/geometry-and-measurements.cellfolio) | 130 | 15 | Regions, overlays, measurements and line scans |
-| [Labels and trajectories](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/labels-and-trajectories.cellfolio) | 178 | 18 | Segmentation, stacks, alignment and tracking |
-| [Layer effects](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/layer-effects.cellfolio) | 104 | 12 | Grading, optics, texture, shadows and relief |
+| [Light and color](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/light-and-color.cfpack) | 123 | 15 | Channels, contrast, restoration, filters and pixel calculations |
+| [Geometry and measurements](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack) | 130 | 15 | Regions, overlays, measurements and line scans |
+| [Labels and trajectories](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/labels-and-trajectories.cfpack) | 178 | 18 | Segmentation, stacks, alignment and tracking |
+| [Layer effects](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/layer-effects.cfpack) | 104 | 12 | Grading, optics, texture, shadows and relief |
 
 **Follow a moving signal.** On page 14 of *Geometry and measurements*, double-click the kymograph image. Open **Steps**, edit the last step and open the line scan. Move an anchor, preview the map and update the step. Choose **Place copy** to keep both versions.
 

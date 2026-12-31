@@ -49,6 +49,8 @@ The Image Lab worker includes the image algorithms and the recording translator.
 
 ## Test and rebuild references
 
+After editing an example in `examples/`, run `node scripts/example-catalog.mjs` to refresh the [gallery](../docs/gallery.md), preview files and downloadable project packages. The gallery test opens each package and compares the embedded project with its editable source.
+
 The main test suite includes drawing, project storage, file import and export, editor operations, connected tool schemas, guide links and workflow examples. Tests requiring local dependencies can be skipped when those dependencies are absent. Run the science suite in the configured environment. The full scientific checks can take several minutes.
 
 ```sh

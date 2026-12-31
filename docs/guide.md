@@ -1,4 +1,4 @@
-[Cellfolio](../README.md) · [Download and install](install.md) · [Illustration and layout](illustration.md) · [ML diagrams](ml.md) · [Connected assistants](mcp.md)
+[Cellfolio](../README.md) · [Download and install](install.md) · [Editable examples](gallery.md) · [Illustration and layout](illustration.md) · [ML diagrams](ml.md) · [Connected assistants](mcp.md)
 
 # Working in Cellfolio
 
@@ -10,7 +10,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Try a complete figure
 
-Open the [paired cells project](../examples/cell-pair.cellfolio). This example contains generated images and illustrative numbers. It has no experimental observations. Move the panels, restyle the graph and export the result. The desktop app can also rerun the measurements.
+Open the [paired cells project](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). This example contains generated images and illustrative numbers. It has no experimental observations. Move the panels, restyle the graph and export the result. The desktop app can also rerun the measurements.
 
 1. **Inspect the source.** Select the image strip in panel c and open **Image Lab**. The project embeds a 26-frame, 8-bit TIFF with two simulated objects. Use the time slider to inspect frame 11. The two circular outlines mark the measurement regions.
 2. **Read the measurements.** Under **Steps**, inspect both **Measure Stack** operations. Each measures one fixed region over time. **Results** includes a row for each of the 52 measurements, with the region label, frame number and mean pixel value.
@@ -36,7 +36,7 @@ Select layers and copy them into another open figure. Cellfolio places an indepe
 
 ## Assemble a figure
 
-Try the [editable panel example](../examples/paired-panels.cellfolio) in **Layout → Assemble figure**. The first two panels share a row. The sequence below spans both columns. The example uses simulated measurements.
+Try the [editable panel example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) in **Layout → Assemble figure**. The first two panels share a row. The sequence below spans both columns. The example uses simulated measurements.
 
 1. Choose **New layout** to start a new figure. Select a project, an open tab, an artboard or the current selection. The folder button accepts project files, SVG, layered PSD and OpenRaster, or an image. You can also drop files on the layout window. **Add panel** adds the chosen artwork. **Replace panel** keeps the selected position.
 2. Drag the thumbnails to reorder them. Select one to change its title, label, column span, row span, size and position. The layout buttons set an even grid, a wide or tall first panel, a column or a row.
@@ -46,7 +46,7 @@ Try the [editable panel example](../examples/paired-panels.cellfolio) in **Layou
 
 ## Publish a linked report
 
-Open the [five-page illustrated guide](../examples/linked-report.cellfolio). **File → Present figure** runs inside Cellfolio. Click **DNA brush styles** in the contents to jump to the drawing. Use the arrow keys to advance and Backspace to return. Press Escape to leave the presentation. The page list, link outlines and full screen controls are at the top.
+Open the [five-page illustrated guide](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/linked-report.cfpack). **File → Present figure** runs inside Cellfolio. Click **DNA brush styles** in the contents to jump to the drawing. Use the arrow keys to advance and Backspace to return. Press Escape to leave the presentation. The page list, link outlines and full screen controls are at the top.
 
 <p align="center"><img src="images/pages-and-references.png" width="930" alt="Five artboards, a preview of the illustrated cover and controls for a live contents list"></p>
 
@@ -95,7 +95,7 @@ Framing does not change the source samples or measurements. A calibrated bar fol
 
 ## Typeset equations
 
-Choose **Text → Equation**. The gallery includes 24 expressions from statistics, machine learning, mathematics and life sciences. The [attention example](../examples/attention-equation.cellfolio) shows how the formula and model components fit together.
+Choose **Text → Equation**. The gallery includes 24 expressions from statistics, machine learning, mathematics and life sciences. The [attention example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/attention-equation.cfpack) shows how the formula and model components fit together.
 
 - Choose **Display** for standalone notation or **Inline** for compact limits. Enter TeX without delimiters, paste a formula, or select a gallery entry to replace the expression. Select part of the source before clicking a symbol to wrap the selection. Use the Style tab for bold, roman, calligraphic and blackboard lettering.
 - Use the Structure tab for fractions, aligned steps, matrices and cases. For chemical notation type `\ce{H2O <=> H+ + OH-}`. The bundled renderer handles mathematical expressions. It excludes document commands, custom macros and external files. Unknown commands and unsupported glyphs show a message.
@@ -108,7 +108,7 @@ The project stores both the source text and numerical outlines. Opening or expor
 
 **Quick charts** use the compact table formats in the [illustration guide](illustration.md#scientific-graphs). **Combine series** draws multiple series from one or more worksheets. Choose the source, X and Y fields, series style and missing-value handling for each. Filter by group or split into separate series. The read-only indicator means the table has a source such as a measurement or formula.
 
-Open **Data & graphs** in the desktop app. The [graph walkthrough](graphs.md) shows how to arrange paired panels, plan comparisons and display conditional event curves. To try the linked example, open [Paired tasks](../examples/paired-tasks.cellfolio).
+Open **Data & graphs** in the desktop app. The [graph walkthrough](graphs.md) shows how to arrange paired panels, plan comparisons and display conditional event curves. To try the linked example, open [Paired tasks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack).
 
 1. Paste a rectangle with column names, import a workbook or open a method's example. Verify the header, decimal separator, excluded values, data types and row count.
 2. Use **Help me choose** or browse by question. Choose the design that matches the independent sampling units, pairing or repeated measurements. Check the assigned variables. Method suggestions cannot establish the design from the data alone.
@@ -161,7 +161,7 @@ For an image of a scan or polar transform, double-click the image and open **Dis
 
 To place the map itself, choose **Measurements & graph** and set **Graph** to **Kymograph**. Hover to read distance, time or depth, and the sampled intensity. Place the graph, then double-click it to adjust the intensity scale, trace outline and axes. The color key and trace paths remain separate from the sampled pixels in a vector export. Changing the scan in Image Lab refreshes a linked graph.
 
-In [Motion along a path](../examples/motion-along-a-path.cellfolio), the two signals move in opposite directions. Open the strip in Image Lab, open **Plots** and choose either graph. Use **Edit scan** to drag an endpoint along its row, then apply the change and return to the figure. The velocity label reads the net velocity from the corresponding summary sheet. Check that the other channel did not change.
+In [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack), the two signals move in opposite directions. Open the strip in Image Lab, open **Plots** and choose either graph. Use **Edit scan** to drag an endpoint along its row, then apply the change and return to the figure. The velocity label reads the net velocity from the corresponding summary sheet. Check that the other channel did not change.
 
 An editable map stores all the sampled intensities, even outside the displayed axis and color limits. To share only the visible result, export a flat PNG.
 

@@ -17,6 +17,8 @@ Download from the [Cellfolio release page](https://github.com/Jetzu/Cellfolio/re
 
 ### Mac
 
+For all included tools, use macOS 14 or later on Apple silicon and macOS 15 or later on Intel. The built-in analysis libraries target macOS 14. The Intel camera file decoder targets macOS 15.
+
 In the Apple menu, open **About This Mac**. If the **Chip** name begins with Apple M, get [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg). If **Processor** says Intel, get [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg).
 
 1. Open the downloaded `.dmg`.
@@ -25,7 +27,7 @@ In the Apple menu, open **About This Mac**. If the **Chip** name begins with App
 
 ### Windows
 
-Use the [Windows installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) on a PC with an x64 processor. Look under **Settings → System → About → System type** to check. This release has no native Windows ARM build.
+Use the [Windows installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) on a PC with an x64 processor. The installer requires Windows 10 build 19041 or later. Look under **Settings → System → About → System type** to check. This release has no native Windows ARM build.
 
 1. Open `Cellfolio-Windows-x64.exe` from Downloads.
 2. Follow the prompts. You can add a desktop shortcut. The default installation is for your account.
@@ -56,7 +58,9 @@ Use the installer from this repository and check its filename. If a security ale
 
 ## Try a figure
 
-Download [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/motion-along-a-path.cellfolio) and choose **Home → Open file**. Double-click the three-frame strip, open **Plots** in Image Lab and choose **Edit scan**. The [walkthrough](guide.md#line-profiles-and-motion) explains the simulated measurements.
+[Choose a project by preview](gallery.md). Open the downloaded `.cfpack` directly in Cellfolio. Save a `.cellfolio` copy to keep changes without altering the package.
+
+Download [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) and choose **Home → Open file**. Double-click the three-frame strip, open **Plots** in Image Lab and choose **Edit scan**. The [walkthrough](guide.md#line-profiles-and-motion) explains the simulated measurements.
 
 For a new diagram, type **Build a figure showing Input → Encoder → Classifier** into chat. Follow up with **Make it a cycle**. Review the preview before inserting it. You can ask a question in the same conversation.
 

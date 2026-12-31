@@ -9,7 +9,10 @@ test('Each workbook links to a valid page and uses its own example worksheets or
   const dir = join(root, 'examples', 'workbooks')
   const guide = readFileSync(join(root, 'docs', 'workbooks.md'), 'utf8')
   const files = readdirSync(dir).filter((v) => v.endsWith('.cellfolio'))
-  const targets = Array.from(guide.matchAll(/\/examples\/workbooks\/([\w-]+\.cellfolio)\)/g), (m) => m[1])
+  const targets = Array.from(
+    guide.matchAll(/\/downloads\/workbooks\/([\w-]+)\.cfpack\)/g),
+    (m) => m[1] + '.cellfolio',
+  )
   assert.equal(files.length, 9)
   assert.deepEqual(files.sort(), targets.sort())
   const catalog = []

@@ -1,0 +1,177 @@
+// Refresh gallery.md, its thumbnails and the files linked from the user guides.
+// Run with node scripts/example-catalog.mjs after changing an example project.
+import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join, dirname, sep } from 'node:path'
+import { unzipSync, zipSync } from 'fflate'
+import assert from 'node:assert/strict'
+import { engine as E, Artboards, root } from './common.mjs'
+
+const sections = [
+  [
+    'Start with measurements',
+    [
+      [
+        'measuring-simulated-spots',
+        'Measuring simulated spots',
+        'Change a threshold and watch eight histogram bars update.',
+      ],
+      ['motion-along-a-path', 'Motion along a path', 'Follow two signals moving in opposite directions.'],
+      ['cell-pair', 'Fluorescence in paired cells', 'Move a measurement region to update its trace.'],
+      ['paired-tasks', 'Paired scores', 'Change a score to update the paired differences and intervals.'],
+    ],
+  ],
+  [
+    'Biological illustration',
+    [
+      ['circulating-cells', 'Circulating cells', 'Adjust a cell on a path or cut the vessel wall.'],
+      ['dna-brushes', 'DNA brushes', 'Change one strand and leave the other intact.'],
+      ['antibody-parts', 'Antibody formats', 'Recolor a single domain across eight designs.'],
+      ['icon-parts', 'T cell and antibody', 'Select an illustration and edit its parts.'],
+      ['vesicle', 'Lipid vesicle', 'Move a path node to reshape a membrane.'],
+      ['figure-assembly', 'Combining artwork and graphs', 'Reposition a label or edit a graph in place.'],
+    ],
+  ],
+  [
+    'Pages and panels',
+    [
+      ['linked-report', 'Drawing molecular structures', 'Follow the contents page to an editable drawing.'],
+      ['paired-panels', 'Paired cell panels', 'Reflow the panels and keep the worksheet linked.'],
+    ],
+  ],
+  [
+    'Model diagrams',
+    [
+      ['ml/ml-training', 'Model development', 'Follow the data through training and evaluation.'],
+      ['ml/model-metrics', 'Model evaluation', 'Inspect the simulated inputs behind the plots.'],
+      ['ml/unet', 'U-Net', 'Follow skip connections between resolutions.'],
+      ['solid-blocks', 'U-Net with solid blocks', 'Edit the solid colors and the size of each block.'],
+      ['ml/cnn', 'Image classification', 'Compare feature maps between layers.'],
+      ['ml/residual', 'Residual block', 'Move a layer and inspect the shortcut.'],
+      ['ml/autoencoder', 'Autoencoder', 'Edit the size of the latent representation.'],
+      ['ml/diffusion', 'Diffusion and denoising', 'Inspect the sequence of noise levels.'],
+      ['ml/transformer', 'Transformer encoder', 'Follow the attention and feed-forward paths.'],
+      ['ml/vit', 'Vision transformer', 'Trace patches from an image to a token sequence.'],
+      ['ml/dot-attention', 'Scaled dot-product attention', 'Inspect each operation from scores to output.'],
+      [
+        'attention-equation',
+        'Attention with an equation',
+        'Double-click the equation to edit the notation.',
+      ],
+      ['ml/gnn', 'Graph classification', 'Trace node features into a graph representation.'],
+      ['ml/protein-ml', 'Protein representations', 'Follow a sequence into the learned representation.'],
+      ['ml/clip', 'Image and text encoders', 'Compare the paths into a shared representation.'],
+      ['ml/rag', 'Retrieval and generation', 'Follow a query through retrieval into an answer.'],
+      ['ml/moe', 'Mixture of experts', 'Follow the router to the expert layers.'],
+      ['ml/lora', 'Low-rank adaptation', 'Compare the frozen and trainable paths.'],
+    ],
+  ],
+  [
+    'Data and graphs',
+    [
+      ['workbooks/choosing-a-graph', 'Choosing a graph', 'Compare 89 plots and edit their worksheets.'],
+      [
+        'workbooks/planning-and-data',
+        'Planning and preparing data',
+        'Explore study size, simulation and data preparation.',
+      ],
+      [
+        'workbooks/group-comparisons',
+        'Comparing groups',
+        'Inspect the inputs behind estimates and contrasts.',
+      ],
+      ['workbooks/models-and-outcomes', 'Models and outcomes', 'Explore model fits and survival curves.'],
+      [
+        'workbooks/patterns-and-series',
+        'Patterns and time series',
+        'Compare clustering, signal and prediction methods.',
+      ],
+    ],
+  ],
+  [
+    'Images and layers',
+    [
+      ['workbooks/light-and-color', 'Light and color', 'Change contrast, color channels and filters.'],
+      [
+        'workbooks/geometry-and-measurements',
+        'Geometry and measurements',
+        'Move a line scan or change a region.',
+      ],
+      [
+        'workbooks/labels-and-trajectories',
+        'Labels and trajectories',
+        'Explore segmentation, alignment and tracking.',
+      ],
+      ['workbooks/layer-effects', 'Layer effects', 'Change the direction and length of a shadow.'],
+    ],
+  ],
+]
+
+const requested = sections.flatMap(([, items]) => items.map(([name]) => name))
+const existing = readdirSync(join(root, 'examples'), { recursive: true })
+  .filter((name) => name.endsWith('.cellfolio'))
+  .map((name) => name.slice(0, -10).split(sep).join('/'))
+  .sort()
+assert.deepEqual(requested.slice().sort(), existing)
+const gallery = [
+  '[Cellfolio](../README.md) · [Get the app](install.md) · [One chat walkthrough](one-chat.md) · [Workbook guide](workbooks.md) · [Credits](credits.md)',
+  '',
+  '# Editable figures',
+  '',
+  'Choose a preview to download a project. Open the **.cfpack** file directly in Cellfolio with **Home → Open file**. Save a **.cellfolio** copy to keep your changes. The original package stays intact.',
+  '',
+  'Each of these ' +
+    requested.length +
+    ' projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.',
+  '',
+  sections
+    .map(([title]) => '[' + title + '](#' + title.toLowerCase().replaceAll(' ', '-') + ')')
+    .join(' · '),
+]
+const thumbnailPage = {
+  'workbooks/light-and-color': 3,
+  'workbooks/geometry-and-measurements': 14,
+  'workbooks/labels-and-trajectories': 16,
+  'workbooks/layer-effects': 12,
+}
+const renderer = E.graphics()
+function save(file, content) {
+  const full = join(root, 'docs', file)
+  mkdirSync(dirname(full), { recursive: true })
+  writeFileSync(full, content)
+}
+const packageTool = E.author.ProjectPackage
+for (const [label, items] of sections) {
+  gallery.push('', '## ' + label, '', '<table>')
+  for (const [index, [name, title, help]] of items.entries()) {
+    const doc = E.validate(JSON.parse(readFileSync(join(root, 'examples', name + '.cellfolio'), 'utf8')))
+    const result = await packageTool.collect(doc, E.author, renderer, {
+      includeSources: true,
+      artwork: false,
+      previews: false,
+    })
+    // Keep the native package contents and ordering, with reproducible file dates.
+    const files = unzipSync(result.data)
+    const data = zipSync(files, { level: 6, mtime: new Date(2000, 0, 1) })
+    assert.deepEqual(packageTool.read(data), JSON.parse(JSON.stringify(doc)))
+    save('downloads/' + name + '.cfpack', data)
+    const examplePage = thumbnailPage[name] || 1
+    const page = Artboards.page(doc, Artboards.records(doc)[examplePage - 1].id)
+    const png = await renderer.png(page, { width: 660 })
+    const path = 'images/gallery/' + name + '.png'
+    save(path, Buffer.from(png.bytes, 'base64'))
+    const link = 'https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/' + name + '.cfpack'
+    const pages = result.report.pages > 1 ? ' · ' + result.report.pages + ' pages' : ''
+    const unit =
+      data.length >= 1000000
+        ? (data.length / 1000000).toFixed(1) + ' MB'
+        : Math.ceil(data.length / 1000) + ' KB'
+    if (index % 2 === 0) gallery.push('  <tr>')
+    gallery.push(
+      `    <td width="50%" valign="top"><a href="${link}"><img width="430" src="${path}" alt="Download ${title}"><br><b>${title}</b></a>${pages} · ${unit}<br>${examplePage > 1 ? 'Page ' + examplePage + ' · ' : ''}${help}</td>`,
+    )
+    if (index % 2 === 1 || index === items.length - 1) gallery.push('  </tr>')
+  }
+  gallery.push('</table>')
+}
+save('gallery.md', gallery.join('\n') + '\n')
+console.log('Prepared', existing.length, 'editable examples.')

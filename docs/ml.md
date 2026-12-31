@@ -4,14 +4,14 @@ Open **Icons** and select **ML icons** at the top. Switch back to **Bio icons** 
 
 ## Build a figure
 
-1. Choose **Templates** in the ML library. For a branched architecture, try [U-Net](../examples/ml/unet.cellfolio), [LoRA](../examples/ml/lora.cellfolio), [mixture of experts](../examples/ml/moe.cellfolio) or [a residual block](../examples/ml/residual.cellfolio). Open a downloaded example with **File → Open project**.
+1. Choose **Templates** in the ML library. For a branched architecture, try [U-Net](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/unet.cfpack), [LoRA](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/lora.cfpack), [mixture of experts](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/moe.cfpack) or [a residual block](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/residual.cfpack). Open a downloaded example with **File → Open project**.
 2. Select a stage and ungroup it to edit individual shapes and text. With **Block**, enter a label, dimensions and a stack depth of 1–8. Type any name you need. Use **Network** for 2–8 fully connected layers of 1–12 nodes each. The edges follow neurons when you move them after ungrouping.
-3. For an attention diagram, start with [scaled dot-product attention](../examples/ml/dot-attention.cellfolio). Follow the values along the lower path. Replace the optional mask with a causal or padding mask from the library. To show how attention fits into a model, open the [Transformer encoder](../examples/ml/transformer.cellfolio) or [Vision Transformer](../examples/ml/vit.cellfolio).
+3. For an attention diagram, start with [scaled dot-product attention](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/dot-attention.cfpack). Follow the values along the lower path. Replace the optional mask with a causal or padding mask from the library. To show how attention fits into a model, open the [Transformer encoder](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/transformer.cfpack) or [Vision Transformer](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/vit.cfpack).
 4. **Save project file** keeps the elements editable. Export SVG for a manuscript or PNG for a slide. These schematics use illustrative dimensions and omit implementation details. Check the arrows, tensor sizes and parameter labels against your own model.
 
 ![Model block editor with an output projection, a dimension label and three stacked layers](images/ml-block.png)
 
-Other examples cover [image and text encoders](../examples/ml/clip.cellfolio), [diffusion](../examples/ml/diffusion.cellfolio), [CNNs](../examples/ml/cnn.cellfolio), [autoencoders](../examples/ml/autoencoder.cellfolio), [graph networks](../examples/ml/gnn.cellfolio), [protein representations](../examples/ml/protein-ml.cellfolio), [retrieval](../examples/ml/rag.cellfolio) and [model development](../examples/ml/ml-training.cellfolio).
+Other examples cover [image and text encoders](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/clip.cfpack), [diffusion](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/diffusion.cfpack), [CNNs](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/cnn.cfpack), [autoencoders](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/autoencoder.cfpack), [graph networks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/gnn.cfpack), [protein representations](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/protein-ml.cfpack), [retrieval](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/rag.cfpack) and [model development](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/ml-training.cfpack).
 
 ## Choose a block style
 
@@ -21,11 +21,11 @@ Apply a style to selected rectangles, all unlocked model boxes in the figure or 
 
 ![Solid color preview with a switch for one custom color](images/ml-solid-settings.png)
 
-Open the [solid U-Net example](../examples/solid-blocks.cellfolio) to see distinct colors for encoding, the bottleneck and decoding. To reuse the artwork in another document, select the blocks and save a [layered drawing](illustration.md#layered-drawings).
+Open the [solid U-Net example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack) to see distinct colors for encoding, the bottleneck and decoding. To reuse the artwork in another document, select the blocks and save a [layered drawing](illustration.md#layered-drawings).
 
 ## Plot your own values
 
-The [evaluation example](../examples/ml/model-metrics.cellfolio) uses synthetic data. Right-click a chart and choose **Edit chart data**. Paste a table with a header row or load a simple CSV or TSV file under 150 KB. Use a decimal point and avoid embedded delimiters in labels. Data is stored with the figure.
+The [evaluation example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/model-metrics.cfpack) uses synthetic data. Right-click a chart and choose **Edit chart data**. Paste a table with a header row or load a simple CSV or TSV file under 150 KB. Use a decimal point and avoid embedded delimiters in labels. Data is stored with the figure.
 
 | Chart | First column | Numeric columns | Rows |
 | --- | --- | --- | --- |

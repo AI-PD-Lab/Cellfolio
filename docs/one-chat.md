@@ -1,8 +1,8 @@
-[Cellfolio](../README.md) · [Get the app](install.md) · [Assistant](mcp.md) · [More examples](workbooks.md)
+[Cellfolio](../README.md) · [Get the app](install.md) · [Assistant](mcp.md) · [More examples](gallery.md)
 
 # From an image to a figure in one chat
 
-[Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/measuring-simulated-spots.cellfolio) and choose **Home → Open file**. The image contains 30 simulated spots. Its analysis measures the area of each connected object in the mask. The histogram reads those measurements from a linked worksheet.
+[Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack) and open the `.cfpack` with **Home → Open file**. The image contains 30 simulated spots. Its analysis measures the area of each connected object in the mask. The histogram reads those measurements from a linked worksheet.
 
 <p align="center"><img src="images/one-chat.png" width="1040" alt="The assistant checks the layout of a four-step diagram above the binary mask and a histogram of the areas of 30 simulated spots."></p>
 
