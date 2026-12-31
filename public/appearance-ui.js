@@ -455,7 +455,15 @@ function appearanceDialog(initial = '') {
   function effectPanel(v) {
     let html = ''
     if (v.color) html += hex('v.color', v.light ? 'Shade' : 'Color', v.color)
-    if (v.light) html += hex('v.light', 'Highlight', v.light)
+    if (v.light)
+      html +=
+        hex('v.light', 'Highlight', v.light) +
+        check('v.separateLight', 'Independent highlight strength', v.lightOpacity != null) +
+        (v.lightOpacity != null
+          ? range('v.lightOpacity', 'Highlight (%)', round(v.lightOpacity * 100))
+          : '')
+    if (v.kind === 'color')
+      html += pick('v.blend', 'Blend with artwork', v.blend || 'normal', choices(A.modes))
     if (v.x != null)
       html += both(num('v.x', 'Offset X (px)', v.x, -500, 500), num('v.y', 'Offset Y (px)', v.y, -500, 500))
     if (v.blur != null) html += range('v.blur', 'Blur (px)', v.blur, 0, 120, 0.25)
@@ -578,7 +586,11 @@ function appearanceDialog(initial = '') {
             b('reset', 'rotate-ccw', 'Reset'),
         ) +
         f('v.name', 'Name', v.name || '', 'text', { maxlength: 80, placeholder: titles2[v.kind] }) +
-        range('v.opacity', mode === 'masks' ? 'Mask strength (%)' : 'Opacity (%)', round(v.opacity * 100)) +
+        range(
+          'v.opacity',
+          mode === 'masks' ? 'Mask strength (%)' : v.lightOpacity != null ? 'Shade (%)' : 'Opacity (%)',
+          round(v.opacity * 100),
+        ) +
         (mode === 'paints' ? paintPanel(v) : mode === 'masks' ? maskPanel(v) : effectPanel(v))
       go('raise').disabled = at === list().length - 1
       go('lower').disabled = at === 0
@@ -887,7 +899,11 @@ function appearanceDialog(initial = '') {
       syncStops(v)
     } else if (scope === 'v') {
       if (axis != null) v[name][Number(axis)] = val / 100
-      else if (name === 'type') {
+      else if (name === 'separateLight') {
+        if (val) v.lightOpacity = v.opacity
+        else delete v.lightOpacity
+        rebuild = true
+      } else if (name === 'type') {
         fieldEditor.reset()
         const next = { ...v, type: val }
         if (
@@ -904,7 +920,11 @@ function appearanceDialog(initial = '') {
         stopIndex = 0
         rebuild = true
       } else {
-        if (name === 'opacity' || (mode === 'masks' && ['x', 'y', 'w', 'h', 'radius'].includes(name)))
+        if (
+          name === 'opacity' ||
+          name === 'lightOpacity' ||
+          (mode === 'masks' && ['x', 'y', 'w', 'h', 'radius'].includes(name))
+        )
           val /= 100
         if (name === 'color' && v.primary) {
           if (v.kind === 'fill') colorChanged = true

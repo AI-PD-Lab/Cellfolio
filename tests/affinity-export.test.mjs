@@ -232,3 +232,88 @@ test('Local MCP and the desktop endpoint return the same native format and rejec
     assert.throws(() => readVector(bad, DOMParser, scope, 60, 60))
   }
 })
+
+test('Keep editable shadows, glows, outlines, overlays and lighting in order through a second export', async () => {
+  const effects = [
+    { kind: 'shadow', x: 10, y: -7 },
+    { kind: 'glow', blur: 4.1 },
+    { kind: 'innerGlow' },
+    { kind: 'innerShadow', y: 7 },
+    { kind: 'outline', width: 3.3, side: 'inside' },
+    { kind: 'blur' },
+    { kind: 'color', blend: 'multiply' },
+    { kind: 'bevel', depth: 6, lightOpacity: 0.9, angle: 21 },
+    { kind: 'emboss', light: '#673bd1', angle: -19 },
+  ].map((e) => ({ ...e, name: e.kind, color: '#d09832', opacity: 0.67 }))
+  let doc = E.validate({
+    name: 'Trial',
+    w: 880,
+    h: 560,
+    things: [
+      ...[...effects, null].map((e, i) => ({
+        id: 's' + i,
+        kind: 'ellipse',
+        layerName: 'Layer' + i,
+        x: 35 + (i % 5) * 168,
+        y: 45 + Math.floor(i / 5) * 218,
+        w: 114,
+        h: 123,
+        color: '#71b7bd',
+        appearance: { effects: e ? [e] : effects.slice(0, 4) },
+      })),
+      {
+        ...simple.things[2],
+        y: 498,
+        layerName: 'Caption',
+        appearance: {
+          effects: [effects[0], { ...effects[1], hidden: true }, { ...effects[2], opacity: 0 }],
+        },
+      },
+    ],
+  })
+  for (let round = 0; round < 2; round++) {
+    const { data, report } = await E.writeAffinity(doc)
+    assert.equal(report.liveEffects, 14)
+    assert.equal(report.totals.images, 0)
+    assert.equal(report.totals.labels, 1)
+    const source = await read(data)
+    assert.deepEqual(source.warnings, [])
+    doc = E.validate(A.convert(source, 'back.af').project)
+    const layer = (i) => doc.things.find((o) => o.layerName === 'Layer' + i).appearance.effects
+    for (const [i, e] of effects.entries()) {
+      const [v] = layer(i)
+      assert.equal(v.kind, e.kind)
+      assert.ok(Math.abs(v.opacity - e.opacity) < 1e-6)
+      if (e.kind !== 'blur') assert.equal(v.color.toLowerCase(), e.color)
+      for (const k of ['angle', 'x', 'y', 'width', 'blur', 'lightOpacity', 'depth'])
+        if (e[k] != null) assert.ok(Math.abs(v[k] - e[k]) < 1e-6, e.kind + ' ' + k)
+      if (e.blend) assert.equal(v.blend, e.blend)
+      if (e.light) assert.equal(v.light.toLowerCase(), e.light)
+      if (e.side) assert.equal(v.side, e.side)
+    }
+    assert.deepEqual(
+      layer(9).map((v) => v.kind),
+      ['shadow', 'glow', 'innerGlow', 'innerShadow'],
+    )
+    assert.equal(doc.things.find((o) => o.kind === 'text').appearance.effects.length, 1)
+  }
+})
+test('Keep a mixed stack together, count toolbar effects only on exported layers and honor flatten', async () => {
+  const doc = E.validate({
+    ...simple,
+    things: [
+      {
+        ...simple.things[0],
+        appearance: { effects: [{ kind: 'glow' }, { kind: 'shadow', spread: 5 }, { kind: 'bevel' }] },
+      },
+      simple.things[1],
+    ],
+  })
+  const { report, data } = await E.writeAffinity(doc)
+  assert.equal(report.liveEffects, 1)
+  assert.equal(report.totals.rendered, 1)
+  assert.ok(report.notes.some((n) => n.includes('effect stack')))
+  const next = E.validate(A.convert(await read(data), 'back.af').project)
+  assert.ok(next.things.some((o) => o.kind === 'image' && !o.appearance?.effects?.length))
+  assert.equal((await E.writeAffinity(doc, { flatten: true })).report.liveEffects, 0)
+})

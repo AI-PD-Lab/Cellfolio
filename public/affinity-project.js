@@ -251,14 +251,15 @@ const AffinityDocuments = (() => {
       case 'bevel':
         e.kind = v.inner ? 'bevel' : 'emboss'
         e.light = ink(v.light, notes).color
+        if (v.lightAlpha != null) e.lightOpacity = clamp(v.lightAlpha * ink(v.light, notes).opacity)
         e.angle = ((v.angle * 180) / Math.PI) % 360
         e.blur = px(v.size / 2)
         e.depth = px(v.depth, 0.1)
         break
       case 'overlay':
-        if (v.paint?.stops || v.blend !== 'Normal')
-          notes.add('Layer overlays use a solid color in Normal mode.')
+        if (v.paint?.stops) notes.add('Some gradient overlays use a solid color.')
         e.kind = 'color'
+        e.blend = blend(v.blend, notes)
         break
       default:
         notes.add('An unsupported layer effect was omitted.')

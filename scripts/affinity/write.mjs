@@ -144,6 +144,40 @@ function pushItem(layers, groups, folders, item, ctx) {
   groups.splice(i)
   container.push(item)
 }
+const supportedEffects = new Set([
+  'shadow',
+  'innerShadow',
+  'glow',
+  'innerGlow',
+  'outline',
+  'blur',
+  'color',
+  'bevel',
+  'emboss',
+])
+function extractEffects(copy, layer, ctx) {
+  if (!copy.appearance?.effects?.length) return
+  const active = copy.appearance.effects.filter((v) => !v.hidden && (v.opacity > 0 || v.lightOpacity > 0))
+  if (
+    active.length + Number(!!layer.shadow) + Number(!!layer.blur) > 16 ||
+    active.some(
+      (v) => !supportedEffects.has(v.kind) || v.spread || (['bevel', 'emboss'].includes(v.kind) && !v.blur),
+    )
+  ) {
+    note(ctx, 'An effect stack contains unsupported settings and keeps its rendered appearance.')
+    return
+  }
+  const { effects, ...appearance } = copy.appearance
+  if (Object.keys(appearance).length) copy.appearance = appearance
+  else delete copy.appearance
+  if (!active.length) return
+  layer.liveEffects = active.map((v) => ({
+    ...v,
+    ...(v.color ? { color: rgba(v.color) } : {}),
+    ...(v.light ? { light: rgba(v.light) } : {}),
+    blend: blend(v.blend),
+  }))
+}
 async function object(page, o, ctx) {
   const { renderer, press, editor, DOMParser, options } = ctx
   const name = nameOf(o, ctx.names)
@@ -159,6 +193,7 @@ async function object(page, o, ctx) {
   }
   if (o.blur) layer.blur = o.blur
   if (o.shadow) layer.shadow = { ...o.shadow, color: rgba(o.shadow.color) }
+  extractEffects(copy, layer, ctx)
   let data
   try {
     if (o.src && !o.vector && !o.trace) throw new PixelLayer('image')
@@ -188,7 +223,7 @@ async function object(page, o, ctx) {
       o.key ||
       o.crop ||
       o.picture ||
-      o.appearance ||
+      copy.appearance ||
       o.vector ||
       o.trace ||
       o.inset ||
@@ -200,6 +235,14 @@ async function object(page, o, ctx) {
     }
   }
   if (!data) return
+  const live = (layer.liveEffects?.length || 0) + Number(!!layer.blur) + Number(!!layer.shadow)
+  if (live) {
+    ctx.liveEffects += live
+    note(
+      ctx,
+      'Check native layer effects after opening. Lighting, softness and compositing order can vary.',
+    )
+  }
   if (data.blend && layer.blend) data = { type: 'group', children: [data] }
   return {
     ...data,
@@ -294,6 +337,7 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       names,
       signal,
       end: Date.now() + 90000,
+      liveEffects: 0,
       budget: { pixels: 18e6, layers: 24000, points: 400000, runs: 10000 },
       notes: new Set(),
       credits: new Set(),
@@ -333,7 +377,14 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
     return {
       data,
       mimeType,
-      report: { pages: ctx.pages, totals, dpi: resolution, credits, notes: [...ctx.notes] },
+      report: {
+        pages: ctx.pages,
+        totals,
+        liveEffects: ctx.liveEffects,
+        dpi: resolution,
+        credits,
+        notes: [...ctx.notes],
+      },
     }
   } finally {
     active = false

@@ -707,7 +707,8 @@ function affinitySaveDialog(figure, initial = {}) {
           ' · ' +
           count(t.labels, 'label') +
           ' · ' +
-          count(t.images, 'image')
+          count(t.images, 'image') +
+          (data.report.liveEffects ? ' · ' + count(data.report.liveEffects, 'live effect') : '')
       el('credits').disabled = !credits
       el('notes').textContent = notes.length
         ? notes.join('\n')

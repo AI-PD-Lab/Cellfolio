@@ -208,3 +208,24 @@ test('Image masks keep the original pixels, support luminance, alpha and inversi
   ])
     assert.throws(() => setMask({ src }))
 })
+
+test('Blended overlays preserve coverage and lighting can have its own strength', async () => {
+  const subject = E.validate({
+    ...source,
+    things: [{ ...source.things[0], color: '#80c040', opacity: 0.5 }],
+  })
+  const tint = (blend) => change(subject, set({ effects: [{ kind: 'color', color: '#808080', blend }] }))
+  const pixel = await colors(tint('multiply'))
+  const solid = await colors(tint('normal'))
+  const original = await colors(subject)
+  assert.deepEqual(pixel(5, 5), original(5, 5))
+  assert.ok(pixel(108, 105)[0] < solid(108, 105)[0])
+  assert.ok(pixel(108, 105)[1] < original(108, 105)[1])
+  assert.equal(pixel(108, 105)[3], original(108, 105)[3])
+  assert.throws(() => tint('nonsense'))
+  assert.throws(() => A.effect({ kind: 'emboss', lightOpacity: -0.1 }))
+  const light = change(subject, set({ effects: [{ kind: 'bevel', opacity: 0, lightOpacity: 0.9 }] }))
+  const svg = await E.graphics().svg(light, true)
+  assert.match(svg, /flood-opacity="0.9"/)
+  assert.equal(ink(E.validate(light)).effects[0].opacity, 0)
+})

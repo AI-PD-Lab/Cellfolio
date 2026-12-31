@@ -107,33 +107,87 @@ function paint(layer = {}) {
     refs('LIFl', [fill(layer.stroke || black)]),
   ]
 }
-function effects({ blur, shadow }) {
-  const fx = (type, radius, opacity, values) =>
-    shared(
-      type,
-      [
-        bool('Enab', true),
-        en('BlnM'),
-        num('Opac', opacity),
-        bool('SclO', false),
-        num('Radi', radius),
-        ...values,
-      ],
-      [['FilE', 0]],
-    )
-  const list = []
-  if (blur) list.push(fx('Gaus', 2 * blur, 1, [bool('PrAl', false)]))
-  if (shadow)
-    list.push(
-      fx('Shad', 2 * shadow.blur, shadow.opacity, [
-        num('Offs', Math.hypot(shadow.x, shadow.y)),
-        num('Angl', Math.atan2(shadow.y, -shadow.x)),
-        num('Comp', 1),
-        bool('Knck', true),
-        ref('Colr', color(shadow.color)),
-      ]),
-    )
-  return list
+// Keep a contiguous stack on the native layer. Partial conversion of two
+// interleaved stacks would change the order in which the user applied them.
+function effects({ blur, shadow, liveEffects = [] }) {
+  const values = [...liveEffects]
+  if (blur) values.push({ kind: 'blur', blur, opacity: 1 })
+  if (shadow) values.push({ kind: 'shadow', ...shadow })
+  return values.map((v) => {
+    const f = (type, extra, lighting = false) =>
+      shared(
+        type,
+        [
+          bool('Enab', true),
+          en('BlnM', v.blend ?? 0),
+          num('Opac', v.lightOpacity ?? v.opacity),
+          bool('SclO', false),
+          ...extra,
+        ],
+        lighting
+          ? [
+              ['LigE', 0],
+              ['FilE', 0],
+            ]
+          : [['FilE', 0]],
+      )
+    const radius = num('Radi', 2 * (v.blur || 0))
+    switch (v.kind) {
+      case 'blur':
+        return f('Gaus', [radius, bool('PrAl', false)])
+      case 'color':
+        return f('ColO', [ref('Colr', color(v.color))])
+      case 'innerShadow':
+      case 'shadow':
+        return f(v.kind === 'shadow' ? 'Shad' : 'InnS', [
+          radius,
+          num('Offs', Math.hypot(v.x, v.y)),
+          num('Angl', Math.atan2(v.y, -v.x)),
+          num('Comp', 1),
+          v.kind === 'shadow' && bool('Knck', true),
+          ref('Colr', color(v.color)),
+        ])
+      case 'glow':
+      case 'innerGlow':
+        return f(v.kind === 'glow' ? 'OutG' : 'InnG', [
+          radius,
+          v.kind === 'innerGlow' && bool('Cntr', false),
+          num('Comp', 0.5),
+          ref('Colr', color(v.color)),
+        ])
+      case 'outline':
+        return f('Strk', [
+          num('Radi', v.width),
+          en('Alig', ['outside', 'inside', 'center'].indexOf(v.side)),
+          en('Ftyp', 0),
+          ref('Colr', color(v.color)),
+          ref('GrFl', null),
+        ])
+      case 'bevel':
+      case 'emboss':
+        return f(
+          'BevE',
+          [
+            num('Dept', v.depth),
+            radius,
+            bool('Disr', true),
+            num('Sftn'),
+            ref('Prof', null),
+            en('Beve', v.kind === 'bevel' ? 0 : 3),
+            num('Azim', (v.angle * Math.PI) / 180),
+            num('Elev', Math.PI / 4),
+            bool('Invt', false),
+            en('ShBM', 0),
+            num('ShOp', v.opacity),
+            ref('ShCl', color(v.color)),
+            ref('HiCl', color(v.light)),
+          ],
+          true,
+        )
+      default:
+        throw Error('Unsupported layer effect.')
+    }
+  })
 }
 function base(layer = {}, children) {
   return [

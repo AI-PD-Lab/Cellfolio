@@ -163,7 +163,10 @@ const Appearance = (() => {
     return result
   }
   function effect(v) {
-    obj(v, 'kind name hidden color light opacity blur spread x y width side angle depth amount')
+    obj(
+      v,
+      'kind name hidden color light opacity blur spread x y width side angle depth amount lightOpacity blend',
+    )
     const kind = pick(v.kind, Object.keys(effects))
     const result = { kind, ...shared(v) }
     if (['hue', 'saturation', 'contrast', 'brightness'].includes(kind))
@@ -188,9 +191,11 @@ const Appearance = (() => {
     }
     if (['bevel', 'emboss'].includes(kind)) {
       result.light = color(v.light ?? '#ffffff')
+      if (v.lightOpacity != null) result.lightOpacity = n(v.lightOpacity)
       result.depth = n(v.depth ?? 3, 0.1, 120)
       result.angle = n(v.angle ?? 45, -360, 360)
     }
+    if (kind === 'color' && v.blend != null && v.blend !== 'normal') result.blend = pick(v.blend, modes)
     return result
   }
   function mask(v) {
@@ -646,7 +651,7 @@ const Appearance = (() => {
     return Math.ceil(v)
   }
   function filterStack(o, effects, id, body, pad) {
-    const chain = effects.filter((v) => !v.hidden && v.opacity > 0)
+    const chain = effects.filter((v) => !v.hidden && (v.opacity > 0 || v.lightOpacity > 0))
     if (!chain.length) return body
     const code = []
     let input = 'SourceGraphic',
@@ -732,7 +737,17 @@ const Appearance = (() => {
         )
       } else {
         const a = alpha(input)
-        if (k === 'color') input = mix(tint(a, e.color, 1), e.opacity)
+        if (k === 'color' && e.blend && e.blend !== 'normal') {
+          // Blend unassociated colors, then reapply the exact source coverage.
+          const opaque = emit(
+            'feComponentTransfer',
+            'in="' + input + '"',
+            '<feFuncA type="linear" slope="0" intercept="1"/>',
+          )
+          const fill = emit('feFlood', 'flood-color="' + e.color + '"')
+          const overlay = emit('feBlend', 'in="' + fill + '" in2="' + opaque + '" mode="' + e.blend + '"')
+          input = mix(comp(overlay, a, 'in'), e.opacity)
+        } else if (k === 'color') input = mix(tint(a, e.color, 1), e.opacity)
         else if (k === 'outline') {
           const r = k === 'outline' && e.side === 'center' ? e.width * 0.5 : e.width
           const halo =
@@ -747,11 +762,17 @@ const Appearance = (() => {
             y = e.depth * Math.sin((e.angle * Math.PI) / 180)
           const light = inner(a, x, y, e.blur),
             dark = inner(a, -x, -y, e.blur)
-          input = comp(tint(light, e.light, e.opacity), comp(tint(dark, e.color, e.opacity), input))
+          input = comp(
+            tint(light, e.light, e.lightOpacity ?? e.opacity),
+            comp(tint(dark, e.color, e.opacity), input),
+          )
           if (k === 'emboss') {
             const l = comp(offset(smooth(a, e.blur), -x, -y), a, 'out')
             const d = comp(offset(smooth(a, e.blur), x, y), a, 'out')
-            input = comp(input, comp(tint(l, e.light, e.opacity), tint(d, e.color, e.opacity)))
+            input = comp(
+              input,
+              comp(tint(l, e.light, e.lightOpacity ?? e.opacity), tint(d, e.color, e.opacity)),
+            )
           }
         } else if (k === 'innerShadow' || k === 'innerGlow') {
           const v = inner(a, e.x || 0, e.y || 0, e.blur, e.spread)
@@ -969,6 +990,8 @@ const Appearance = (() => {
       usage:
         'An object can have up to 16 paints on vector shapes, 8 masks on any layer, then 16 effects. Stacks are back to front. Individual entries may have name, hidden and opacity 0–1. Use action set with values {paints, masks, effects} for a full replacement, or add/update/duplicate/move/remove/clear on a section. Indices start at 0. A primary paint tracks the toolbar color and stroke weight. Removing all paints makes the shape invisible. Clearing the paints section restores native formatting. For a fitted path snapshot, use shapeMask with from and optional hideSource.',
       effects: starter.effects(),
+      lighting:
+        'Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. A color overlay accepts blend from blendModes.',
       masks: starter.masks(),
       paints: starter.paints(),
       paintTypes: paints,
