@@ -143,6 +143,91 @@ const ChatData = (() => {
     }
     return false
   }
+  function quickSettings(m, t, params, box) {
+    const d = m.data
+    const spec = d.catalog.methods.find((method) => method.id === d.id)
+    const keys = (spec?.controls || []).filter((key) =>
+      [
+        'mark',
+        'error',
+        'confidence',
+        'showData',
+        'bins',
+        'binMode',
+        'barMode',
+        'donut',
+        'alternative',
+        'correlation',
+      ].includes(key),
+    )
+    if (!keys.length) return
+    const id = 'data:' + d.id
+    const panel = node('details', 'cd-settings')
+    const body = node('div', 'cd-fields')
+    panel.open = d.expandedInputs === true
+    panel.ontoggle = () => {
+      if (panel.isConnected) d.expandedInputs = panel.open
+    }
+    const names = []
+    for (const key of keys) {
+      const def = d.catalog.controls[key]
+      const v = params.options[key] ?? def.default
+      const update = (next) => {
+        if (v === next) return
+        d.expandedInputs = true
+        if (!params.issue) d.manual = params.options.columns
+        m.labOptions = { ...m.labOptions, [id]: { ...m.labOptions?.[id], [key]: next } }
+        clear(m)
+        paint(m)
+      }
+      if (def.type === 'select' || def.type === 'check') {
+        const choices =
+          def.type === 'check'
+            ? [
+                [true, 'Yes'],
+                [false, 'No'],
+              ]
+            : def.choices
+        if (def.type !== 'check') names.push(choices.find(([k]) => k === v)?.[1])
+        body.append(
+          pick('cd-param', def.label, choices, v, (x) => update(def.type === 'check' ? x === 'true' : x)),
+        )
+      } else if (def.type === 'number') {
+        const f = key === 'confidence' ? 100 : 1
+        const title = key === 'confidence' ? 'Confidence (%)' : def.label
+        const label = node('label', 'cd-param')
+        const input = node('input', '')
+        input.type = 'number'
+        input.step = String(def.step || 'any')
+        input.min = String(def.min * f)
+        input.max = String(def.max * f)
+        input.required = true
+        input.setAttribute('aria-label', title)
+        input.value = String(Number((v * f).toPrecision(9)))
+        names.push(key === 'bins' ? (v === 0 ? 'Auto bins' : v + ' bins') : input.value + '%')
+        input.onchange = () => {
+          if (!input.checkValidity()) {
+            input.reportValidity()
+            input.value = String(Number((v * f).toPrecision(9)))
+            return
+          }
+          update(Number(input.value) / f)
+        }
+        input.onkeydown = (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault()
+            e.stopPropagation()
+            input.blur()
+          }
+        }
+        label.append(node('span', '', title), input)
+        body.append(label)
+      }
+    }
+    const label = names.filter(Boolean).join(' · ')
+    panel.append(node('summary', '', label || 'Graph settings'), body)
+    box.append(panel)
+  }
   function inputs(m, t, params, box) {
     const d = m.data
     const cols = params.options.columns
@@ -235,6 +320,7 @@ const ChatData = (() => {
           'Each row is one pair. Difference = ' + t.headers[cols[0]] + ' − ' + t.headers[cols[1]] + '.',
         ),
       )
+    quickSettings(m, t, params, box)
     if (params.issue) box.append(node('small', 'cd-warn', params.issue))
   }
   const short = (v) =>
@@ -315,13 +401,7 @@ const ChatData = (() => {
     try {
       chart = makeChart(m, t, params)
       if (chart.plot) {
-        const [w, h] = ScienceData.sizes(chart)
-        const art = engine.item('chart', 0, 0, w, h, { chart })
-        const image = node('img', 'cd-plot')
-        image.alt = chart.title || d.output.title
-        image.src =
-          'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgDoc({ w, h, things: [art] }))
-        box.append(image)
+        box.append(ChatPlot.picture(chart))
       } else box.append(table(r.tables[d.output.index]))
     } catch (error) {
       box.append(node('small', 'cd-warn', error.message))
@@ -354,6 +434,7 @@ const ChatData = (() => {
     repeat.setAttribute('aria-label', repeat.title)
     row.append(insert, repeat)
     box.append(row)
+    if (chart.plot) box.append(ChatPlot.tip(m, chart))
     if (box.isConnected) icons()
   }
   function paint(m) {
@@ -381,6 +462,7 @@ const ChatData = (() => {
     const sheets = doc.sheets || []
     // Undo of an insertion also removes its new worksheet. The local input
     // is still available in this message. Redo must reuse the restored sheet.
+    if (d.sample && sheets.some((s) => s.id === d.sample.id)) d.origin = d.sample
     if (d.origin && d.origin.id === m.sheetId) {
       d.sample = sheets.some((s) => s.id === d.origin.id) ? null : d.origin
       if (!d.origin.example) d.attachment = d.sample
@@ -589,5 +671,22 @@ const ChatData = (() => {
         paint(m)
     }
   }
-  return { prepare, show, preview, options, cancel, sync, launch, table }
+  function draft(m) {
+    const t = sheetFor(m),
+      d = m.data
+    if (
+      !t ||
+      !d.result ||
+      d.pending ||
+      d.receipt ||
+      d.output?.kind !== 'plot' ||
+      d.stamp !== descriptor(m, t) ||
+      d.input !== JSON.stringify(Worksheets.contents(t))
+    )
+      throw Error('The worksheet or page changed. Preview the graph again.')
+    const params = plan(m, t)
+    if (params.issue) throw Error(params.issue)
+    return { chart: makeChart(m, t, params), sheet: t, sample: d.sample }
+  }
+  return { prepare, show, preview, options, cancel, sync, launch, table, draft }
 })()

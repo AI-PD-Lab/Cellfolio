@@ -84,6 +84,22 @@ To distinguish tools with the same name, specify a full ID. For example, `/image
 
 The built-in model can make mistakes. Check generated text, stage names, comparisons and figures before using them. Layout checks use bounded layer metadata. The model cannot see the contents of an image. The browser and lighter builds keep layout, editing, exact drafts and guide lookup without generative writing.
 
+### Revise a graph in chat
+
+Start with a graph preview or select one graph on the canvas. Click the preview to enlarge it. Open the settings below the columns to change the drawing style, bins or error bars when the method supports them. You can also ask for changes in the same conversation.
+
+| Request | What to check |
+| --- | --- |
+| “Use lines and points. Make the first series teal.” | Check the series name and its color. Repeated marks sharing one color stay together. |
+| “Swap the axes” | A two-column XY graph swaps the worksheet roles, labels and numeric limits. Check the order shown in chat. |
+| “Plot a histogram of Area with 12 bins” followed by “Switch to percent” | Check the Y label and the bin count. Each bar now shows the percentage of observations in its bin. |
+| “Label the X axis ‘Time (min)’ and move the legend to the top” | The numbers stay unchanged. A new label does not convert the units. |
+| “Use SEM error bars” | Confirm that the graph shows the mean and standard error. This setting is available on graphs with a summary control. |
+
+**Revise in chat** returns to a particular preview. **Update graph** keeps its layer and position. **Insert copy** creates another graph linked to the same observations. A changed worksheet requires another preview. Appearance edits keep all the plotted values. Calculation changes use the linked worksheet and affect the selected output only.
+
+<p align="center"><img src="images/chat-graph.png" width="1040" alt="The current two-series plot on the page and its proposed title, axis labels, legend and grid in chat"></p>
+
 ### Compare an image in chat
 
 Select an unlocked image, or attach a PNG, JPEG, WebP, BMP, GIF, TIFF, STK or LSM file with the paperclip. You can paste a copied image directly into the message. For other image types and files over 36 MiB, use **Image Lab → Open**. Check the sample type, channels, number of planes and calibration before interpreting measurements.
@@ -162,6 +178,7 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 - Search `example_gallery` for `{"query":"raincloud"}`. Pass its gallery ID as `id` to see every page and method in that workbook. To preview the linked chart on page 18, call `open_example` with `{"example":"workbooks/choosing-a-graph","method":"data:raincloud","preview":true}`. It returns the board and selected layer ID. Set `dryRun` to false to save a new project. The installed example stays unchanged.
 - For a saved project, ask `assist_figure` to “Plot a histogram of Area” with its `id`, a `sheet` ID and `preview` set to true. For multiple input columns you can specify `inputColumns` in method order. Inspect the heading and role of each input in `tools[].inputs`. When the worksheet, method and inputs are clear, the response includes a page preview, any result table excerpt and `tools[].analyze` with the exact `analyze_figure` arguments. The excerpt includes up to six rows and twelve columns. Calculations use the whole input, and only the explicit save call writes a revision.
 - For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. For an image tool, the `example` field includes the tool name and arguments to request a simulated input. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. A basic tool lookup omits worksheet values and image pixels.
+- To revise a graph, provide the project `id`, a single graph layer in `ids` and `preview: true`. Try “Make the first series teal and hide the grid” or “Use 12 bins and show density” for a linked histogram. Check `graph.inputs`, `graph.recalculate` and the page preview. The returned `edit` calls `edit_figure` for appearance or `analyze_figure` for a new calculation on the same worksheet. Both use `dryRun: true`. Changing this to false saves a new revision. Swapping axes requires a two-column XY graph.
 - To try an image operation, use `assist_figure` with `{"question":"Analyze particles with minimum size 20","imageSample":true,"preview":true}`. This uses a simulated image with its preparation steps. For a saved image, replace `imageSample` with the project `id` and one image layer in `ids`. The operation uses the current processing history. Set `imageOptions` to an object of simple parameter values from `science_catalog`, such as `{"sigma":1.5}` for Gaussian blur. Set `imageScope` to `plane`, `slice`, `channel` or `stack` for operations that accept a scope. For a compatible filter and a final block of measurement steps, `imageBeforeMeasurements` set to true recalculates those results on the filtered pixels. The default order leaves the earlier measurements intact.
 - A requested preview returns pixels and a bounded measurement excerpt to the calling client. Review `tools[].inputs` and `tools[].edit`. The suggested `edit_image` call defaults to a separate copy and a dry run. Set `measurements` to worksheet indices and `profiles` to graph indices if needed. Review the page before changing `dryRun` to false.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.

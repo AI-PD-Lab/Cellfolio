@@ -165,3 +165,121 @@
   font-size: 11.5px;
   color: #525470;
 }
+
+#chatPane .cd-analysis .cp-enlarge {
+  position: relative;
+  display: block;
+  padding: 0;
+  background: white;
+  cursor: zoom-in;
+  border-radius: 8px;
+}
+#chatPane .cp-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  opacity: 0;
+  background: white;
+  color: var(--purple, #5946c9);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  width: 25px;
+  height: 25px;
+}
+#chatPane .cp-open svg {
+  width: 15px;
+  height: 15px;
+}
+#chatPane .cp-enlarge:hover .cp-open,
+#chatPane .cp-enlarge:focus-visible .cp-open {
+  opacity: 1;
+}
+#chatPane .cp-target {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chatPane .cp-summary {
+  white-space: pre-line;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #555975;
+  overflow-wrap: anywhere;
+}
+#chatPane .cp-revise {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+#chatPane .cp-revise small {
+  font-size: 11px;
+}
+#chatPane .cp-revise .cd-link {
+  color: #5642cc;
+}
+#chatPane .cp-analysis .cd-buttons:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cp-large {
+  width: min(980px, 82vw);
+  max-width: 100%;
+  margin: auto;
+}
+dialog:has(.cp-large) {
+  width: fit-content;
+  max-width: 95vw;
+}
+.cp-large .cd-plot {
+  display: block;
+  width: 100%;
+  max-height: 73vh;
+  object-fit: contain;
+}
+.cp-large p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #535573;
+  overflow-wrap: anywhere;
+}
+
+#chatPane .cd-settings {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fafaff;
+}
+#chatPane .cd-settings summary {
+  color: #454363;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+#chatPane .cd-settings .cd-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 3px 8px 8px;
+}
+#chatPane .cd-settings .cd-param {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+  font-size: 11px;
+  line-height: 1.35;
+}
+#chatPane .cd-settings input,
+#chatPane .cd-settings select {
+  height: 29px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 6px;
+  font-size: 11.5px;
+  background: white;
+}

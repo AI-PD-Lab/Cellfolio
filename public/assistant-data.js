@@ -23,6 +23,10 @@ const AssistantData = (() => {
       fields = '',
       sheetName = '',
       reversed = false
+    const histogram =
+      /\bhistograms?\b/i.test(unquote(subject)) &&
+      unquote(subject).match(/\s+(?:with|using|in|into) (\d{1,5}|automatic) (?:equal )?bins?$/i)
+    if (histogram) subject = subject.slice(0, histogram.index)
     const sheet = unquote(subject).match(
       /\s+(?:on|in|from|using)\s+(?:(?:the|my)\s+)?(?:worksheet|sheet)\s+(?:(?:named|called)\s+)?/i,
     )
@@ -71,7 +75,13 @@ const AssistantData = (() => {
     }
     const relation = rel.exec(unquote(fields))
     if (relation && /\b(?:scatter|scatterplot|line|xy|linear regression)\b/i.test(subject)) reversed = true
-    return { subject, fields, sheetName, reversed }
+    return {
+      subject,
+      fields,
+      sheetName,
+      reversed,
+      ...(histogram ? { bins: Number(histogram[1]) || 0 } : {}),
+    }
   }
   function lookup(sheets, parsed) {
     if (!parsed.sheetName) return null
@@ -139,7 +149,13 @@ const AssistantData = (() => {
       new Set(cols).size === cols.length &&
       cols.every((i) => Number.isSafeInteger(i) && i >= 0 && i < sheet.headers.length)
     let issue = ''
-    if (method.settingsOnly) issue = 'Review the design and settings in Data Lab.'
+    if (
+      id === 'hist' &&
+      settings.bins != null &&
+      (!Number.isInteger(settings.bins) || settings.bins < 0 || settings.bins > 500)
+    )
+      issue = 'Use 1 to 500 bins, or 0 for automatic bins.'
+    else if (method.settingsOnly) issue = 'Review the design and settings in Data Lab.'
     else if (!Worksheets.contents(sheet).rows.length) issue = 'This worksheet has no observations.'
     else if (max < method.min) issue = 'Choose a worksheet with at least ' + method.min + ' columns.'
     else if (!valid)

@@ -204,6 +204,11 @@ async function sendChat(prompt, skill = '') {
   const state = AssistantReview.capture()
   const origin = sel.length === 1 ? one() : null
   const sheetId = origin?.chart?.link?.sheet || origin?.table?.link?.sheet || origin?.field?.sheet
+  const graph =
+    !attachment &&
+    !chosen?.plan &&
+    (!requested || ['plot', 'edit'].includes(requested)) &&
+    ChatPlot.request(prompt, last, origin, chosen)
   const previous = messages
     .filter((m) => !m.localOnly)
     .slice(-6)
@@ -223,11 +228,19 @@ async function sendChat(prompt, skill = '') {
         ? attachment.choice.title
         : prompt,
     shortcut: requested,
-    localOnly: !!attachment,
+    localOnly: !!attachment || !!graph || !!chosen?.plotEdit || !!chosen?.data,
     attachmentName: attachment?.sheet?.name || attachment?.name,
   })
   refreshChat()
   try {
+    if (!graph && (chosen?.plotEdit || chosen?.data)) {
+      messages.push({
+        text: 'Try a graph change such as “Make the first series teal”, “Hide the grid” or “Label the X axis Time”.',
+        localOnly: true,
+      })
+      chatRevision = messages.indexOf(chosen)
+      return
+    }
     // A guide answer can sit between a draft and a follow-up. A placed draft
     // or an edit proposal ends that implicit context. Explicit revisions make
     // new previews, even when the source version has already been inserted.
@@ -252,6 +265,14 @@ async function sendChat(prompt, skill = '') {
         }
         return
       }
+    }
+    if (graph) {
+      const proposed = await ChatPlot.prepare(graph, task.signal)
+      if (proposed && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.plotEdit).slice(0, -5)) delete m.plotEdit
+        messages.push(proposed)
+      }
+      return
     }
     const r = await chatResult(provider, intent, state, previous, task.signal)
     if (key !== chatKey || task.signal.aborted || !r) return
@@ -289,7 +310,7 @@ async function sendChat(prompt, skill = '') {
     } else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey && !task.signal.aborted)
-      messages.push({ text: err.message, localOnly: !!attachment })
+      messages.push({ text: err.message, localOnly: !!attachment || !!graph })
   } finally {
     if (chatTask === task) {
       chatBusy = false
@@ -371,6 +392,7 @@ async function renderChatDraft(el, plan) {
 }
 function updateChatScope() {
   ChatData.sync()
+  ChatPlot.sync()
   ChatImage.sync()
   DraftPreview.sync()
   const scope = $('#chatScope')
@@ -390,7 +412,9 @@ function updateChatScope() {
   if (scope)
     scope.textContent =
       chatRevision >= 0
-        ? 'Draft only'
+        ? messages[chatRevision]?.plan
+          ? 'Draft only'
+          : 'Graph preview'
         : chatSkill === 'build'
           ? 'New draft'
           : sel.length
@@ -511,6 +535,7 @@ function chatPanel(p) {
       )
     if (m.receipt) line(m.receipt)
     if (m.examples) ExampleUI.chat(bubble, m)
+    if (m.plotEdit) ChatPlot.show(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length
       if (ready) {
@@ -599,7 +624,17 @@ function chatPanel(p) {
     menu = $('#chatChoices')
   const skill = AssistantSkills.skills.find((s) => s.id === chatSkill)
   const revision = messages[chatRevision]?.plan
-  if (revision) {
+  if (ChatPlot.pending(messages[chatRevision])) {
+    tag.hidden = false
+    tag.innerHTML =
+      '<button type="button" class="selectedSkill" aria-label="Stop revising graph">' +
+      ico('chart-line') +
+      '<span>Revise graph</span>' +
+      ico('x') +
+      '</button>'
+    tag.querySelector('.selectedSkill').onclick = () => selectChatSkill('')
+    input.placeholder = 'Change a label, color, axis or setting…'
+  } else if (revision) {
     tag.hidden = false
     tag.innerHTML =
       '<button type="button" class="selectedSkill" aria-label="Stop revising draft">' +

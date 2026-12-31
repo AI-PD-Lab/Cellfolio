@@ -30,6 +30,8 @@ Create a blank 1200 × 790 px figure. In **Artboards**, set **Print · mm** to 1
 3. In **Style**, set the title to *Area distribution*, the X title to *Area (µm²)* and the Y title to *Number of spots*. The example uses the Meadow palette, type size 22 and title size 27.
 4. Choose **Add graph**. With the new graph selected, ask **“Resize to 656 px wide and move to (460, 348)”**.
 
+To do this part entirely in chat, ask **“Plot a histogram of Area on sheet Measurements with 8 bins”**. When the graph appears, ask **“Set the title to ‘Area distribution’ and label the X axis ‘Area (µm²)’”**. Click the preview to enlarge it. **Insert graph** adds the graph and keeps the link to the measurements. Select it and ask **“Make the first series teal”**. **Update graph** preserves its position, while **Insert copy** adds a second graph linked to the same observations.
+
 ### Add a diagram and labels
 
 1. Ask **“Build Image input → Segmentation mask → Data table → Histogram”**. This uses the same skill as **Skills → Build a figure**.

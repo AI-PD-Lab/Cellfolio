@@ -464,6 +464,8 @@ const StudioAssistant = (() => {
       const match = /\b(pearson|spearman|kendall)\b/.exec(phrase)
       if (match) settings['data:correlation'] = { correlation: match[1] }
     }
+    if (actions.includes('data:hist') && assignment?.bins != null)
+      settings['data:hist'] = { bins: assignment.bins }
     if (actions.includes('data:xy')) {
       if (/\b(?:scatter|scatterplot|point plot)\b/.test(phrase)) settings['data:xy'] = { mark: 'points' }
       else if (/\bline (?:plot|graph|chart)\b/.test(phrase)) settings['data:xy'] = { mark: 'line' }
@@ -1416,6 +1418,12 @@ const StudioAssistant = (() => {
     fallback,
     draftIcon,
     route,
+    plotColor: (key) =>
+      Object.hasOwn(colors, key)
+        ? colors[key]
+        : /^#(?:[\da-f]{3}|[\da-f]{6})$/.test(key)
+          ? ink(key)
+          : undefined,
     skills: AssistantSkills.skills,
     appearance: AssistantSkills.appearance,
   }

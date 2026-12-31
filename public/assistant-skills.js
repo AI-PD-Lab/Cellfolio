@@ -164,7 +164,7 @@ const AssistantSkills = (() => {
       const m = messages[i]
       if (m.me) continue
       if (m.plan) return m.placed ? null : m
-      if (m.proposal || m.receipt || m.skill === 'edit') return null
+      if (m.proposal || m.receipt || m.skill === 'edit' || m.data || m.image || m.plotEdit) return null
     }
     return null
   }

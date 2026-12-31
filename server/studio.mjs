@@ -145,7 +145,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
@@ -2089,10 +2089,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           layer = resolve(d, target.target)
           check(!layer.locked && layer.kind === 'chart', 'Select an unlocked chart or results table.')
           check(!box.id || box.id === layer.id, 'Keep the existing chart ID when updating a layer.')
-          const [w, h] = S.sizes(c)
-          const same =
-            layer.chart.type === 'scientific' && S.sizes(layer.chart)[0] / S.sizes(layer.chart)[1] === w / h
-          Object.assign(layer, { chart: c }, same ? {} : { h: (layer.w * h) / w }, box)
+          if (layer.chart.type === 'scientific') Object.assign(layer, editor.PlotRevision.replace(layer, c), box)
+          else {
+            const [w, h] = S.sizes(c)
+            Object.assign(layer, { chart: c, h: (layer.w * h) / w }, box)
+          }
         } else {
           layer = editor.insertChart(d, c, box)
           d.things.push(layer)
@@ -2882,6 +2883,44 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     result.preview = outcome.preview
     if (outcome.tables.length) result.image.table = editor.AssistantData.excerpt(outcome.tables[0])
   }
+  async function reviseGraph(a, doc, result, layer, steps) {
+    check(!layer.locked, 'Unlock this graph before revising it.')
+    const chart = layer.chart
+    const sheet = chart.link ? lookup(doc, chart.link.sheet) : null
+    const changing = steps.some((s) => s.settings || s.swap)
+    check(!changing || science, 'Use the desktop edition for recalculation.')
+    const revision = editor.PlotRevision
+    const catalog = changing ? await science.run('catalog') : null
+    const plan = revision.plan(chart, steps, sheet, catalog)
+    const edit = revision.command(a.id, layer, B.active(doc), plan)
+    const response = {
+      ...result,
+      skill: 'plot',
+      text: plan.notes.join('\n'),
+      graph: {
+        layer: layer.id,
+        title: chart.title,
+        ...(sheet
+          ? { sheet: sheet.id, revision: sheet.revision, inputs: plan.columns, method: plan.method }
+          : {}),
+        recalculate: plan.changing,
+      },
+      edit,
+      next: 'Review the graph and input order. The returned call uses dryRun true. Set it to false only to save a new revision.',
+    }
+    if (changing) {
+      if (a.preview) {
+        const output = await analysis({ ...edit.arguments, preview: true })
+        response.preview = output.preview
+        response.analysis = output.analysis
+      }
+    } else {
+      const proposed = editor.edit(doc, edit.arguments.commands)
+      if (a.preview)
+        response.preview = (await finish(proposed.doc, { dryRun: true, preview: true })).preview
+    }
+    return response
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
     check(!a.board || a.id, 'Provide a saved project for a specific board.')
@@ -2935,6 +2974,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const modelAvailable = !!engine.localAI?.available()
     const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
     if (task.skill) result.skill = task.skill
+    if (a.id && ids.length === 1 && !a.previousFigure && !a.placement &&
+        !a.sheet && !a.inputColumns && !a.imageOptions && a.imageSample == null && !a.imageScope &&
+        a.imageBeforeMeasurements == null && a.mode !== 'draft' &&
+        (!a.skill || ['plot','edit'].includes(a.skill))) {
+      const layer = resolve(doc, ids[0])
+      const steps = layer.chart?.plot && editor.PlotRevision.intent(task.raw)
+      if (steps) return reviseGraph(a, doc, result, layer, steps)
+    }
     let r = editor.StudioAssistant.suggest(engine, request, env)
     if (
       science &&

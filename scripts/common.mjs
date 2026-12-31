@@ -108,6 +108,7 @@ export const extensions = [
   'public/assistant-data.js',
   'public/assistant-image.js',
   'public/draft-placement.js',
+  'public/plot-revision.js',
   'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',
