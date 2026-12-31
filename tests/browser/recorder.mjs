@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import path from 'node:path'
+import { readFileSync } from 'node:fs'
 import { inStudio } from './harness.mjs'
 await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await run('openImageLab()')
@@ -88,6 +88,44 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await step('leftView:history')
   await step('imageRecorder')
   await ready()
+  await cmd('choice').selectOption({ label: 'Adjustable measurement rows' })
+  await ready()
+  const control = (k) => p.locator('[data-parameter][aria-label="' + k + '"]')
+  const oldSize = p.viewportSize()
+  for (const [width, height] of [
+    [1480, 960],
+    [1030, 740],
+    [735, 660],
+  ]) {
+    await p.setViewportSize({ width, height })
+    const column = await p.locator('.ijm-reference').boundingBox()
+    const main = await p.locator('.ijm-main').boundingBox()
+    const button = await p.locator('.lab-pop [type=submit]').boundingBox()
+    assert.ok(column.x + column.width <= main.x)
+    assert.ok(button.y + button.height <= height)
+  }
+  await p.setViewportSize(oldSize)
+  await control('Shape').selectOption('Rectangle')
+  await control('Keep regions').uncheck()
+  await control('Window count').press('ArrowRight')
+  await ready()
+  assert.match(await cmd('status').textContent(), /6 editable steps/)
+  assert.match(await cmd('preview').innerText(), /Rectangle · 64 × 64 px at 8, 118/)
+  const [chosen] = await Promise.all([p.waitForEvent('download'), press('resolved')])
+  const text = readFileSync(await chosen.path(), 'utf8')
+  assert.match(text, /makeRectangle\(8, 118, 64, 64\)/)
+  assert.doesNotMatch(text, /Dialog|roiManager/)
+  await cmd('entry').selectOption('1')
+  await ready()
+  await control('Plane spacing').fill('0')
+  await wait('document.querySelector(".ijm-issue")')
+  assert.ok(await p.locator('.lab-pop [type=submit]').isDisabled())
+  await control('Plane spacing').fill('3')
+  await ready()
+  await cmd('entry').selectOption('0')
+  await ready()
+  await press('showLibrary')
+  await press('showInputs')
   await cmd('source').fill('makeRectangle(40,40,120,100);run("Crop");')
   await ready()
   await submit()

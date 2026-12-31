@@ -165,6 +165,10 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 
 **Fit a recording to an image.** In Image Lab open the history, choose **ImageJ recordings → Examples → Fit regions to the image** and review the four measurement windows. **After my steps** reads the current result. **Replace my steps** reads the first input. The preview identifies the dimensions it used. Applying a recording creates editable steps with fixed coordinates. Translate again for another size or calibration. If you crop or change the axes in the recording, read dimensions before the change or start a new recording on the result.
 
+**Choose inputs without editing text.** Open **Examples → Adjustable measurement rows**. On the **Inputs** tab, choose **Measure a row**, change the window count and select a shape. Clear **Keep regions** if you only need the results table. **Save chosen steps** writes the displayed choices as fixed commands. **Save .ijm** keeps the original text, including the other recording and the default settings.
+
+![Recording inputs for four measurement regions and the list of translated steps](images/recording-inputs.png)
+
 The `.ijm` macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.

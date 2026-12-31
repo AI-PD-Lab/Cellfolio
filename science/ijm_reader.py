@@ -12,12 +12,13 @@ import math
 import re
 from core import require, integer
 from ijm_frame import QUERIES, SCALARS
+from ijm_inputs import Inputs, PROMPTS, GETTERS
 
 MAX_TEXT = 65536
 TOKEN = re.compile(
     r"""(?P<space>\s+|//[^\n]*|/\*[\s\S]*?\*/)|(?P<num>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)|"""
     r"""(?P<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(?P<name>[A-Za-z_][A-Za-z0-9_]*)|"""
-    r"""(?P<op><=|>=|\+\+|--|\+=|-=|[-+*/%<>=(),;{}.\[\]])"""
+    r"""(?P<op><=|>=|==|!=|!|&&|\|\||\+\+|--|\+=|-=|[-+*/%<>=(),;{}.\[\]])"""
 )
 
 
@@ -108,8 +109,30 @@ def constant(key, args):
         raise ValueError(f"Check the numeric inputs for {key}.") from None
 
 
+def flag(v):
+    require(isinstance(v, (bool, float, int)), "Compare values or use a checkbox for the condition.")
+    return bool(v)
+
+
+def compare(a, b, op):
+    if op in ("&&", "||"):
+        left, right = flag(a), flag(b)
+        return left and right if op == "&&" else left or right
+    require(
+        isinstance(a, str)
+        and isinstance(b, str)
+        or isinstance(a, (bool, int, float))
+        and isinstance(b, (bool, int, float)),
+        "Compare two numbers or two strings.",
+    )
+    return {"==": a == b, "!=": a != b, ">": a > b, "<": a < b, ">=": a >= b, "<=": a <= b}[op]
+
+
 class Reader:
-    def __init__(self, source, frame=None):
+    def __init__(self, source, frame=None, form=None, entry=0):
+        self.entries = []
+        self.entry = integer(entry, "recording", 0, 63)
+        self.form = form or Inputs(None)
         self.frame = frame
         self.items = tokens(source)
         self.at = 0
@@ -205,13 +228,17 @@ class Reader:
             self.take("(")
             v = self.value(depth + 1)
             self.take(")")
+        elif self.next == "!":
+            self.take("!")
+            v = not flag(self.value(depth + 1, 7))
         elif self.next in ("+", "-"):
             sign = -1 if self.take() == "-" else 1
-            v = sign * number(self.value(depth + 1, 3))
+            v = sign * number(self.value(depth + 1, 7))
         else:
             token = self.items[self.at][0]
+            line = self.line
             key = self.take()
-            if key in ("Math", "Stack", "Array") and self.next == ".":
+            if key in ("Math", "Stack", "Array", "Dialog") and self.next == ".":
                 self.take(".")
                 key += "." + self.take(kind="name")
             if token == "string":
@@ -220,6 +247,8 @@ class Reader:
                 v = number(float(key))
             elif key in ("true", "false"):
                 v = key == "true"
+            elif key in PROMPTS or key in GETTERS:
+                v = self.form.value(key, self.args(depth + 1), line)
             elif key in ("newArray", "Array.getSequence"):
                 v = self.array(key, depth)
             elif key == "PI":
@@ -245,11 +274,27 @@ class Reader:
             self.take("length")
             require(isinstance(v, list), "Use .length on an array.")
             v = len(v)
-        levels = {"+": 1, "-": 1, "*": 2, "/": 2, "%": 2}
+        levels = {
+            "||": 1,
+            "&&": 2,
+            "==": 3,
+            "!=": 3,
+            "<": 4,
+            "<=": 4,
+            ">": 4,
+            ">=": 4,
+            "+": 5,
+            "-": 5,
+            "*": 6,
+            "/": 6,
+            "%": 6,
+        }
         while levels.get(self.next, 0) > level:
             op = self.take()
             other = self.value(depth + 1, levels[op])
-            if op == "+" and (isinstance(v, str) or isinstance(other, str)):
+            if levels[op] <= 4:
+                v = compare(v, other, op)
+            elif op == "+" and (isinstance(v, str) or isinstance(other, str)):
                 v = stringify(v) + stringify(other)
                 require(len(v) <= 16384, "Use shorter command options.")
             else:
@@ -265,6 +310,62 @@ class Reader:
                     }[op]()
                 )
         return v
+
+    def block(self):
+        self.take("{")
+        level = 1
+        while level:
+            token = self.take()
+            if token == "{":
+                level += 1
+            if token == "}":
+                level -= 1
+
+    def choose(self):
+        # A macro file can hold separate named recordings. Index only braces
+        # and names until the chosen recording is known.
+        if self.next != "macro":
+            require(self.entry == 0, "Choose an existing recording.")
+            return
+        ranges = []
+        while self.next:
+            line = self.line
+            self.take("macro")
+            name = literal(self.take(kind="string"))
+            require(name.strip() and len(name) <= 150, "Use a short recording name.")
+            start = self.at + 1
+            self.block()
+            ranges.append((start, self.at - 1))
+            self.entries.append({"name": name, "line": line})
+            require(len(ranges) <= 64, "Use at most 64 named recordings in a file.")
+            if self.next == ";":
+                self.take(";")
+        require(self.entry < len(ranges), "Choose an existing recording.")
+        start, end = ranges[self.entry]
+        self.title = self.entries[self.entry]["name"]
+        self.items = self.items[start:end] + [("end", "", self.items[end][2])]
+        self.at = 0
+
+    def condition(self, line, depth):
+        self.take("(")
+        branch = flag(self.value())
+        self.take(")")
+        require(len(self.form.branches) < 240, "Use fewer choices in repeated blocks.")
+        self.form.branches.append({"line": line, "then": branch})
+        if branch:
+            self.take("{")
+            self.statements(depth + 1)
+            self.take("}")
+        else:
+            self.block()
+        if self.next == "else":
+            self.take("else")
+            if branch:
+                self.block()
+            else:
+                self.take("{")
+                self.statements(depth + 1)
+                self.take("}")
 
     def repeat(self, depth):
         self.take("(")
@@ -305,13 +406,19 @@ class Reader:
         return stringify(self.vars[key])
 
     def statements(self, depth):
-        require(depth <= 3, "Use at most three nested repetitions.")
+        require(
+            depth <= 6 and len(self.names) <= 3,
+            "Use at most three nested repetitions and six levels of blocks.",
+        )
         while self.next and self.next != "}":
             if self.next == ";":
                 self.take(";")
                 continue
             line = self.line
             name = self.take(kind="name")
+            if name == "if":
+                self.condition(line, depth)
+                continue
             if name == "for":
                 self.repeat(depth)
                 continue
@@ -339,6 +446,11 @@ class Reader:
                 if self.next == ".":
                     self.take(".")
                     name += "." + self.take(kind="name")
+                if name.startswith("Dialog."):
+                    self.form.statement(name, self.args(array=True), line)
+                    if self.next and self.next != "}":
+                        self.take(";")
+                    continue
                 if name in QUERIES:
                     self.output(name)
                     if self.next and self.next != "}":
@@ -369,17 +481,10 @@ class Reader:
 
     def read(self):
         try:
-            if self.next == "macro":
-                self.take("macro")
-                self.title = literal(self.take(kind="string"))[:150]
-                self.take("{")
-                self.statements(0)
-                self.take("}")
-                if self.next == ";":
-                    self.take(";")
-            else:
-                self.statements(0)
-            require(self.next == "", "Import one recording at a time.")
+            self.choose()
+            self.statements(0)
+            require(self.next == "", "Check the closing braces.")
+            self.form.finish()
             require(self.calls, "Paste one or more ImageJ commands.")
         except ValueError as exc:
             raise ValueError(f"Line {self.line}. {exc}") from None

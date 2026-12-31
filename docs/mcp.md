@@ -636,6 +636,16 @@ Use `image_macro` with `source` to translate recorded commands into a recipe. Fo
 
 Check `bindings`, `notes` and `recipe.steps` before passing the recipe to `process_image` or `edit_image`. The example measures a 200 × 150 rectangle centered on the current plane. Stack positions in the recording start at 1. In the recipe they start at 0. Arrays start at 0 in both. The translator supports explicit arrays, simple arithmetic and bounded loops with integer strides. Each translated recipe can contain up to 80 steps. Translate again when dimensions, channel positions, display settings or calibration change.
 
+For a file containing several named recordings, pass `review: true` and inspect `entries`. Use the zero-based `entry` index to choose one. Review `fields`, then pass an `inputs` object keyed by each field’s `key`. The output includes the choices taken in braced conditionals. An `issue` leaves the recipe unavailable until you correct the settings or choose a supported recording.
+
+```json
+{
+  "source": "n=getNumber(\"Count\", 2); for (i=0;i<n;i++) { makeOval(10+30*i,20,20,20); run(\"Measure\"); }",
+  "inputs": {"Count": 4},
+  "review": true
+}
+```
+
 ## Adjust colors on a figure layer
 
 Use `editor_guide` with `command: "appearance"` to see display adjustments, sample curves and ranges. Call `inspect_figure` with `histogram: {"layer":"signal","before":0,"trim":0.005,"bins":true}` for the layer before its first effect. Omit `before` to see final colors. The result contains approximate isolated display statistics and suggested levels on RGB luminance and each color channel. A uniform channel has no suggested range. Trimming applies to each tail separately.

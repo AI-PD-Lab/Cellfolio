@@ -237,6 +237,100 @@ class Exchange(unittest.TestCase):
             ijm.job({"source": "setMinAndMax(1,10);", "image": {"rgb": True}})
         self.assertFalse(ijm.record({"display": {"channels": [{"lut": "Red"}]}})["complete"])
 
+    def test_select_a_named_recording_and_change_its_settings(self):
+        image = {"shape": dict(x=400, y=300, c=2, z=9, t=1)}
+        source = ijm.BOUND_EXAMPLES[0]["text"]
+        default = ijm.job(dict(source=source, image=image))
+        self.assertEqual(len(default["entries"]), 2)
+        self.assertEqual(len(default["recipe"]["steps"]), 9)
+        self.assertEqual(default["name"], "Measure a row")
+        self.assertEqual([x["type"] for x in default["fields"]], ["number", "choice", "boolean"])
+        self.assertEqual(default["recipe"]["steps"][0]["roi"]["type"], "oval")
+        inputs = {"Window count": 5, "Shape": "Rectangle", "Keep regions": False}
+        revised = ijm.job(dict(source=source, image=image, inputs=inputs))
+        self.assertEqual(len(revised["recipe"]["steps"]), 6)
+        self.assertEqual(revised["recipe"]["steps"][0]["roi"], dict(x=8, y=118, w=64, h=64, type="rect"))
+        self.assertTrue(all(not b["then"] for b in revised["branches"]))
+        selected = ijm.job(dict(source=source, image=image, entry=1, inputs={"Plane spacing": 4}))
+        self.assertEqual(len(selected["steps"]), 5)
+        self.assertEqual(selected["recipe"]["steps"][-1]["position"], dict(c=0, z=8, t=0))
+        self.assertGreater(selected["steps"][0]["line"], selected["entries"][1]["line"])
+        for item in (default, revised, selected):
+            out = ijm.record(item["recipe"])
+            self.assertTrue(out["complete"], out)
+            self.assertEqual(ijm.read(out["text"])["recipe"], item["recipe"])
+
+    def test_control_types_and_conditions(self):
+        text = """
+        Dialog.create("Grid");
+        Dialog.addNumber("Size", 2, 1, 4, "px");
+        Dialog.addString("Prefix", "A");
+        Dialog.addCheckboxGroup(1,2,newArray("Short", "Long"),newArray(true,false));
+        Dialog.addRadioButtonGroup("Side", newArray("left","right"),1,2,"left");
+        Dialog.addChoice("Band",newArray("green","red"),"red");
+        Dialog.show();
+        band=Dialog.getChoiceIndex();
+        side=Dialog.getRadioButton();
+        label=Dialog.getString();
+        length=Dialog.getNumber();
+        a=Dialog.getCheckbox();
+        b=Dialog.getCheckbox();
+        more=getBoolean("Extra");
+        word=getString("Suffix", "test");
+        if (a && !b && length>1 && side=="left" && band==1) {
+          run("Median...", "radius=&length");
+        } else { run("Invert"); }
+        if (more || (length>=5 && label!="A")) {run("Measure");}
+        """
+        r = ijm.read(text)
+        self.assertEqual(r["steps"][0]["op"], "filters.median")
+        self.assertEqual(len(r["steps"]), 1)
+        self.assertEqual(r["fields"][0]["unit"], "px")
+        r = ijm.read(text, inputs={"Short": False, "Extra": True, "Side": "right", "Band": "green"})
+        self.assertEqual([v["op"] for v in r["steps"]], ["edit.invert", "analyze.measure"])
+        r = ijm.read(
+            'x=getNumber("Length",1); y=getNumber("Length",2); makeRectangle(x,y,10,10);',
+            inputs={"Length": 4, "Length ·": 7},
+        )
+        self.assertEqual(r["recipe"]["roi"]["y"], 7)
+        self.assertEqual(r["recipe"]["roi"]["x"], 4)
+
+    def test_a_recorder_issue_never_returns_a_partial_recipe(self):
+        source = ijm.BOUND_EXAMPLES[0]["text"]
+        for item in [
+            {"inputs": {"Window count": 17}},
+            {"inputs": {"Shape": "Square"}},
+            {"entry": 2},
+            {"inputs": {"missing": 33}},
+            {"inputs": {"Keep regions": "y"}},
+            {"entry": 1, "inputs": {"Plane spacing": 0}},
+        ]:
+            with self.subTest(item=item):
+                trial = ijm.job(dict(source=source, image={"shape": {"x": 200, "y": 100}}, review=True, **item))
+                self.assertIn("issue", trial)
+                self.assertNotIn("recipe", trial)
+                self.assertEqual(len(trial["entries"]), 2)
+                with self.assertRaises(ValueError):
+                    ijm.job(dict(source=source, image={"shape": {"x": 200, "y": 100}}, **item))
+        for bad in [
+            'Dialog.create("X");Dialog.addFile("File","path");Dialog.show();run("Invert");',
+            'Dialog.create("X");Dialog.addHelp("url");Dialog.show();run("Measure");',
+            'if(getBoolean("Open")){run("Measure");}else{open("file");}',
+            'if (true) {run("Measure");} else {',
+            'x=Dialog.getNumber();run("Measure");',
+            'macro "A"{run("Invert");} run("Measure");',
+            'run("Measure"); x=getString("Value","a"); run(x);',
+            'x=getNumber("Test",1);' * 33 + 'run("Measure");',
+            'macro "A" {run("Measure");}' * 65,
+        ]:
+            with self.subTest(bad=bad[:60]), self.assertRaises(ValueError):
+                ijm.job(dict(source=bad))
+        file = 'macro "Unsupported" {open("file");}\nmacro "Independent" {run("Measure");}'
+        r = ijm.job(dict(source=file, review=True))
+        self.assertNotIn("recipe", r)
+        self.assertEqual(len(r["entries"]), 2)
+        self.assertEqual(ijm.job(dict(source=file, entry=1))["steps"][0]["line"], 2)
+
     def test_blocked(self):
         for bad in (
             'open("test.tif");',

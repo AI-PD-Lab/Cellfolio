@@ -9,6 +9,7 @@ from core import clean, finite, integer, require
 import images
 from ijm_reader import Reader, stringify
 from ijm_frame import Frame, apply_setting
+from ijm_inputs import Inputs
 from ijm_map import entries, checks, quoted, native_record, translate, format_run, NOISE, native
 
 EXAMPLES = [
@@ -52,6 +53,42 @@ run("Measure");""",
     ),
 ]
 BOUND_EXAMPLES = [
+    dict(
+        name="Adjustable measurement rows",
+        text="""macro "Measure a row" {
+    Dialog.create("Regions");
+    Dialog.addSlider("Window count", 1, 12, 4);
+    Dialog.addChoice("Shape", newArray("Oval", "Rectangle"));
+    Dialog.addCheckbox("Keep regions", true);
+    Dialog.show();
+    n = round(Dialog.getNumber());
+    shape = Dialog.getChoice();
+    keep = Dialog.getCheckbox();
+
+    getDimensions(w, h, c, z, t);
+    size = maxOf(1, floor(minOf(w/n, h) * 0.8));
+    for (i=0; i<n; i++) {
+        x = floor((i+0.5)*w/n-size/2);
+        y = floor((h-size)/2);
+        if (shape=="Oval") {
+            makeOval(x, y, size, size);
+        } else {
+            makeRectangle(x, y, size, size);
+        }
+        if (keep) { roiManager("Add"); }
+        run("Measure");
+    }
+    run("Select None");
+}
+
+macro "Measure every nth plane" {
+    stride = getNumber("Plane spacing", 2);
+    for (i=1; i<=nSlices; i+=stride) {
+        setSlice(i);
+        run("Measure");
+    }
+}""",
+    ),
     dict(
         name="Fit regions to the image",
         text="""// Fit four equal windows to the open image
@@ -179,7 +216,7 @@ def describe(q):
             "center = getWidth() / 2;",
         ],
         snippets=SNIPPETS,
-        syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one named macro, and fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. Up to 80 steps. No scripts, files, plugin loading or code execution.",
+        syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one or more named macros, simple local inputs and braced if/else choices. Select one macro by zero-based entry and pass inputs by key. Use fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. Up to 80 steps. No scripts, files, plugin loading or code execution.",
         limits="Commands translate to Cellfolio settings. Compare the results before reusing a recording on research data. Scope, display defaults and plugin versions can affect output.",
     )
 
@@ -283,10 +320,22 @@ def convert(name, args, ops, records, pending, notes, prefer):
         raise ValueError(f"“{name[:60]}” is outside the supported recorder format.")
 
 
-def read(source, prefer=False, image=None):
+def read(source, prefer=False, image=None, entry=0, inputs=None, review=False):
     ops, records = tables()
     frame = Frame(image, records)
-    reader = Reader(source, frame)
+    form = Inputs(inputs)
+    reader = Reader(source, frame, form, entry)
+    try:
+        result = translate_recording(reader, frame, records, ops, prefer)
+    except ValueError as exc:
+        if not review:
+            raise
+        result = {"issue": str(exc)[:350]}
+    result.update(entry=reader.entry, entries=reader.entries, fields=form.fields, branches=form.branches)
+    return result
+
+
+def translate_recording(reader, frame, records, ops, prefer):
     notes = frame.notes
     pending = {}
     steps = []
@@ -311,6 +360,10 @@ def read(source, prefer=False, image=None):
                 )
         except (ValueError, TypeError, KeyError, OverflowError, IndexError) as e:
             raise ValueError(f"Line {line}. {str(e)[:280]}") from None
+    if len(reader.entries) > 1:
+        notes.append(f"Only “{reader.title}” is included from this file.")
+    if reader.form.branches:
+        notes.append("The preview includes only the steps chosen by the current inputs.")
     if frame.bound:
         notes.append(
             "Fixed at translation from the selected image or earlier settings: "
@@ -546,14 +599,26 @@ def record(recipe):
 
 
 def job(body):
-    images.fields(body, {"source", "recipe", "preferFiji", "query", "image"})
-    require("image" not in body or "source" in body, "Read metadata with a recording.")
+    images.fields(body, {"source", "recipe", "preferFiji", "query", "image", "entry", "inputs", "review"})
+    require(
+        not set(body).intersection({"image", "entry", "inputs", "review"}) or "source" in body,
+        "Read metadata and inputs with a recording.",
+    )
     q = body.get("query", "")
     require(isinstance(q, str) and len(q) <= 120, "Provide a short search term.")
     prefer = images.bool_value(body.get("preferFiji", False), "Prefer ImageJ tools")
     if "source" in body:
         require("recipe" not in body and not q, "Choose a recording or a recipe.")
-        return clean(read(body["source"], prefer, body.get("image")))
+        return clean(
+            read(
+                body["source"],
+                prefer,
+                body.get("image"),
+                body.get("entry", 0),
+                body.get("inputs"),
+                images.bool_value(body.get("review", False), "review"),
+            )
+        )
     if "recipe" in body:
         require(not q, "Use query only to browse recorder commands.")
         return clean(record(body["recipe"]))

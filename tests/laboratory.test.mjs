@@ -534,6 +534,16 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     (await api.execute('image_macro', { recipe: JSON.parse(recording.content[0].text).recipe })).complete,
     true,
   )
+  const prompts = await api.execute('image_macro', {
+    source:
+      'macro "First" { run("Invert"); } macro "Second" {n=getNumber("Count",1); for(i=0;i<n;i++){run("Measure");}}',
+    entry: 1,
+    inputs: { Count: 3 },
+    review: true,
+  })
+  assert.equal(prompts.entries[1].name, 'Second')
+  assert.equal(prompts.fields[0].value, 3)
+  assert.equal(prompts.recipe.steps.length, 3)
   const external = await talk('image_macro', { source: 'run("Open...", "open=outside.tif");' })
   assert.ok(external.isError)
   const native = await talk('process_image', {

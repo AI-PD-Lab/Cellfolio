@@ -652,6 +652,24 @@ export const laboratoryTools = [
         description:
           'Recorded .ijm commands with optional numeric and text constants or bounded integer for loops.',
       },
+      entry: {
+        ...index,
+        maximum: 63,
+        description: 'Choose one named recording by zero-based index. Default 0.',
+      },
+      inputs: {
+        type: 'object',
+        additionalProperties: {
+          anyOf: [{ type: 'number' }, { type: 'string', maxLength: 512 }, { type: 'boolean' }],
+        },
+        description:
+          'Optional overrides by fields[].key. Leave empty to preview defaults. Only local number, text, choice and checkbox fields can be translated.',
+      },
+      review: {
+        type: 'boolean',
+        description:
+          'Return available entries, fields and an issue if a recording or choice needs revision. An issue never includes an applicable recipe.',
+      },
       image: {
         type: 'object',
         description:

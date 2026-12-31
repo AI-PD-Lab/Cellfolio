@@ -8,6 +8,8 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     cls +
     '" data-ijm="' +
     id +
+    '" aria-label="' +
+    esc(label) +
     '" title="' +
     esc(label) +
     '">' +
@@ -16,11 +18,11 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     esc(label) +
     '</span></button>'
   const panel =
-    '<div class="ijm-editor"><section class="ijm-library"><h4>Insert a command</h4>' +
+    '<div class="ijm-editor"><div class="ijm-reference"><div class="ijm-tabs" data-ijm="tabs" hidden><button type="button" data-ijm="showInputs">Inputs</button><button type="button" data-ijm="showLibrary">Commands</button></div><section class="lab-scroll ijm-inputs" data-ijm="inputBox" hidden><label class="lab-field" data-ijm="variants" hidden><span>Recording</span><select data-ijm="entry" aria-label="Choose a recording"></select></label><div data-ijm="controls"></div><button type="button" data-ijm="defaults">Restore defaults</button><div class="lab-quiet">These settings come from the recording. Only the displayed steps will be applied.</div><button type="button" data-ijm="resolved" class="border">Save chosen steps</button></section><section class="ijm-library" data-ijm="library"><h4>Insert a command</h4>' +
     '<label class="lab-search">' +
     ico('search') +
     '<input type="search" aria-label="Find ImageJ commands" placeholder="Search commands…" data-ijm="search"></label>' +
-    '<div class="lab-scroll" data-ijm="list"></div></section><section class="ijm-main">' +
+    '<div class="lab-scroll" data-ijm="list"></div></section></div><section class="ijm-main">' +
     '<div class="lab-row lab-wrap">' +
     btn('open', 'folder-open', 'Open .ijm', 'border') +
     '<input type="file" accept=".ijm,.txt" data-ijm="upload" hidden>' +
@@ -71,9 +73,120 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     form = root.closest('form'),
     error = form.querySelector('p.lab-error'),
     submit = form.querySelector('button[type=submit]')
+  let entry = 0,
+    inputs = Object.create(null),
+    descriptors = [],
+    signature = '',
+    isLibrary = true
+  function navigate(show) {
+    isLibrary = show
+    field('inputBox').hidden = show
+    field('library').hidden = !show
+    field('showInputs').setAttribute('aria-pressed', String(!show))
+    field('showLibrary').setAttribute('aria-pressed', String(show))
+  }
+  function forget() {
+    entry = 0
+    inputs = Object.create(null)
+    descriptors = []
+    signature = ''
+    field('tabs').hidden = true
+    field('controls').replaceChildren()
+    navigate(true)
+  }
+  function control(d, i) {
+    const attrs = `data-parameter="${i}" aria-label="${esc(d.label)}" autocomplete="off"`
+    const name = esc(d.label) + (d.unit ? ' (' + esc(d.unit) + ')' : '')
+    const value = esc(String(d.value))
+    if (d.type === 'boolean')
+      return `<label class="lab-check"><input type="checkbox" ${attrs} ${d.value ? 'checked' : ''}><span>${name}</span></label>`
+    let content
+    if (d.options) {
+      content =
+        `<select ${attrs}>` +
+        d.options
+          .map((x) => `<option value="${esc(x)}" ${x === d.value ? 'selected' : ''}>${esc(x)}</option>`)
+          .join('') +
+        '</select>'
+    } else if (d.type === 'number' && d.min != null) {
+      content = `<div class="ijm-control"><input type="range" min="${d.min}" max="${d.max}" step="${[d.min, d.max, d.default].every(Number.isInteger) ? 1 : 'any'}" value="${value}" ${attrs}><output>${value}</output></div>`
+    } else
+      content = `<input type="${d.type === 'number' ? 'number' : 'text'}" ${d.type === 'number' ? 'step="any"' : 'maxlength="512"'} value="${value}" ${attrs}>`
+    return `<label class="lab-field"><span>${name}</span>${content}</label>`
+  }
+  function configure(value) {
+    const { entries = [], fields = [], issue } = value
+    const focused = field('tabs').hidden
+    field('tabs').hidden = entries.length <= 1 && !fields.length
+    field('variants').hidden = entries.length <= 1
+    field('defaults').hidden = !fields.length
+    field('entry').innerHTML = entries
+      .map((u, i) => `<option value="${i}">${esc(u.name)}</option>`)
+      .join('')
+    field('entry').value = String(entry)
+    const key = JSON.stringify(fields.map(({ value, ...s }) => s))
+    if (key !== signature) {
+      const old = field('inputBox').scrollTop
+      let previous
+      field('controls').innerHTML = fields
+        .map((d, i) => {
+          const title = d.group && d.group !== previous ? `<h4>${esc(d.group)}</h4>` : ''
+          previous = d.group
+          return title + control(d, i)
+        })
+        .join('')
+      field('inputBox').scrollTop = old
+      signature = key
+    }
+    descriptors = fields
+    navigate(field('tabs').hidden || (!focused && isLibrary))
+    const known = new Set(fields.map((d) => d.key))
+    const extra = Object.keys(inputs).filter((key) => !known.has(key))
+    if (issue?.includes('missing from this recording') && extra.length) {
+      for (const key of extra) delete inputs[key]
+      update(0)
+      return false
+    }
+    return true
+  }
+  field('showInputs').onclick = () => navigate(false)
+  field('showLibrary').onclick = () => navigate(true)
+  field('defaults').onclick = () => {
+    inputs = Object.create(null)
+    signature = ''
+    update(0)
+  }
+  field('controls').oninput = (e) => {
+    const d = descriptors[e.target.dataset.parameter]
+    if (!d) return
+    const input = e.target
+    const v = d.type === 'boolean' ? input.checked : d.type === 'number' ? input.valueAsNumber : input.value
+    if (input.type === 'range') input.nextElementSibling.value = String(v)
+    inputs[d.key] = v
+    update(d.type === 'boolean' || d.options ? 0 : 170)
+  }
+  field('entry').onchange = (e) => {
+    entry = Number(e.target.value)
+    inputs = Object.create(null)
+    signature = ''
+    update(0)
+  }
+  field('resolved').onclick = async () => {
+    if (!converted) return
+    const target = converted
+    const data = await send({ recipe: target.recipe }).catch((e) => ({ issues: [{ message: e.message }] }))
+    if (!alive() || target !== converted) return
+    if (!data.complete) {
+      error.textContent =
+        data.issues?.[0]?.message || 'Save the editable recipe from Image Lab to keep all settings.'
+      return
+    }
+    download(data.text, 'text/plain;charset=utf-8', 'ijm', name + ' chosen steps')
+  }
   const alive = () => root.isConnected && ui.alive()
   const status = (msg, valid = false) => {
     field('status').textContent = msg
+    field('resolved').disabled = !valid
     submit.disabled = !valid
     field('copy').disabled = field('save').disabled = !valid
   }
@@ -92,6 +205,35 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     icons()
   }
   const notes = (messages) => messages.map((v) => '<div class="ijm-note">' + esc(v) + '</div>').join('')
+  const describeStep = ({ roi: r, position, params }) => {
+    const f = (n) => Math.round(n * 100) / 100
+    const values = []
+    if (position)
+      values.push(
+        Object.entries(position)
+          .map(([k, v]) => k.toUpperCase() + ' ' + (v + 1))
+          .join('  '),
+      )
+    if (r?.w && r?.h)
+      values.push(
+        (r.type === 'oval' ? 'Oval' : 'Rectangle') +
+          ' · ' +
+          f(r.w) +
+          ' × ' +
+          f(r.h) +
+          ' px at ' +
+          f(r.x) +
+          ', ' +
+          f(r.y),
+      )
+    else if (r?.type) values.push(r.type)
+    for (const [k, v] of Object.entries(params || {})) {
+      if (values.length >= 3) break
+      if (typeof v === 'number' || (typeof v === 'string' && v.length && v.length <= 40))
+        values.push(k.replaceAll('_', ' ') + ' ' + v)
+    }
+    return values.length ? '<em>' + esc(values.join(' · ')) + '</em>' : ''
+  }
   const lineCount = () => {
     const lines = area.value.split('\n').length
     field('lines').textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n')
@@ -120,8 +262,16 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
           channels: display.channels.slice(0, 96).map(({ min, max, visible }) => ({ min, max, visible })),
         },
       }
-      const value = await send({ source: area.value, preferFiji: field('native').checked, image })
-      if (!alive() || ticket !== serial) return
+      const value = await send({
+        source: area.value,
+        preferFiji: field('native').checked,
+        image,
+        inputs,
+        entry,
+        review: true,
+      })
+      if (!alive() || ticket !== serial || !configure(value)) return
+      if (value.issue) return failure(value.issue)
       if (value.steps.length + (current && field('mode').value === 'append' ? recipe.steps.length : 0) > 80)
         throw Error('Use up to 80 steps. Replace the current steps or shorten this recording.')
       const missing = value.steps
@@ -143,6 +293,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
               (i + 1) +
               '</b><span>' +
               esc(s.name) +
+              describeStep(value.recipe.steps[i]) +
               '</span><small>' +
               esc(s.engine) +
               (s.scope === 'plane' ? ' · Plane' : '') +
@@ -187,6 +338,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     timer = setTimeout(() => check(ticket), delay)
   }
   const set = (text, replace = false, notes = []) => {
+    forget()
     warnings = notes
     field('mode').value = replace ? 'replace' : 'append'
     area.value = text
@@ -271,6 +423,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     }
   }
   area.oninput = () => {
+    forget()
     warnings = []
     update()
   }
@@ -278,6 +431,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
   area.onkeydown = (e) => {
     if (e.key === 'Tab' && !e.shiftKey && e.altKey) {
       e.preventDefault()
+      forget()
       area.setRangeText('    ', area.selectionStart, area.selectionEnd, 'end')
       update()
     }
@@ -318,6 +472,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     if (!button) return
     area.focus()
     if (button.dataset.add) {
+      forget()
       const before = area.value.slice(0, area.selectionStart),
         after = area.value.slice(area.selectionEnd)
       area.setRangeText(
