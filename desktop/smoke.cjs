@@ -69,7 +69,7 @@ module.exports = async function audit(win) {
     document.querySelector('#myTemplates').click()
     const shelf = engine.author.ExampleShelf
     const examples = shelf.search(engine)
-    if(examples.total!==50||document.querySelectorAll('#cards .figureCard').length!==examples.total)throw Error('Missing built-in examples')
+    if(examples.total!==51||document.querySelectorAll('#cards .figureCard').length!==examples.total)throw Error('Missing built-in examples')
     for(const entry of shelf.files()){
       const response=await fetch(entry.url)
       if(!response.ok)throw Error('Missing file '+entry.url)

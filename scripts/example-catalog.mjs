@@ -45,6 +45,7 @@ const sections = [
       ['ml/ml-training', 'Model development', 'Follow the data through training and evaluation.'],
       ['ml/model-metrics', 'Model evaluation', 'Inspect the simulated inputs behind the plots.'],
       ['ml/learning-curves', 'Learning curves', 'Reveal the workflow and draw two graphs from one worksheet.'],
+      ['ml/gradient-descent', 'Gradient descent', 'Follow the weight along a loss curve and reveal the update history.'],
       ['ml/unet', 'U-Net', 'Follow skip connections between resolutions.'],
       ['solid-blocks', 'U-Net with solid blocks', 'Edit the solid colors and the size of each block.'],
       ['ml/cnn', 'Image classification', 'Compare feature maps between layers.'],

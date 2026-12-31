@@ -10,9 +10,9 @@ const open = (params) => shelf.open(E, params, E.readExample)
 
 test('Gallery coverage includes each project and template exactly once, with a working method index', async () => {
   const results = all()
-  assert.equal(results.total, 50)
-  assert.equal(new Set(results.items.map((i) => i.id)).size, 50)
-  assert.equal(shelf.files().length, 82)
+  assert.equal(results.total, 51)
+  assert.equal(new Set(results.items.map((i) => i.id)).size, 51)
+  assert.equal(shelf.files().length, 84)
   const ids = new Set(results.items.map((i) => i.id.replace(/^ml\//, '')))
   for (const t of E.templates) assert.ok(ids.has(t.id), t.id)
   const seen = new Set()
@@ -69,7 +69,7 @@ test('Common names, ambiguous terms, collections, pagination and independently o
   const first = shelf.search(E, { group: 'models', limit: 12 })
   assert.equal(first.nextOffset, 12)
   const rest = shelf.search(E, { group: 'models', offset: first.nextOffset })
-  assert.equal(first.items.length + rest.items.length, 19)
+  assert.equal(first.items.length + rest.items.length, 20)
   assert.ok(!rest.nextOffset)
   assert.equal(shelf.search(E, { query: 'U-Net', group: 'biology' }).total, 0)
   assert.equal(shelf.search(E, { query: 'dna brushes' }).items[0].id, 'dna-brushes')
@@ -180,7 +180,7 @@ test('MCP returns a read-only preview and only saves a named, independent exampl
 
 test('The presentation examples keep their six steps, layer links and data in editable copies', async () => {
   const S = E.author.Storyboard
-  const examples = ['cell-detail', 'ml/learning-curves']
+  const examples = ['cell-detail', 'ml/learning-curves', 'ml/gradient-descent']
   const result = shelf.search(E, { query: 'animation' })
   for (const example of examples) {
     assert.ok(
@@ -210,6 +210,14 @@ test('The presentation examples keep their six steps, layer links and data in ed
         'nucleus',
         'detail',
       ])
+    } else if (example === 'ml/gradient-descent') {
+      for (const [i, f] of frames.entries()) {
+        const marker = f.things.find((o) => o.id === 'iterate')
+        const weight = -4 * Math.pow(0.6, i)
+        assert.ok(Math.abs((marker.x + marker.w / 2 - 113) / 115 - 4.4 - weight) < 1e-5)
+        assert.ok(Math.abs((617 - marker.y - marker.h / 2) / 51 - (weight * weight) / 2) < 1e-5)
+        assert.equal(S.content(f).filter((o) => o.id.startsWith('cell')).length, 3 * (i + 1))
+      }
     } else {
       const data = doc.things.filter((o) => o.chart)
       assert.equal(data.length, 2)

@@ -19,6 +19,7 @@ const ExampleShelf = (() => {
   }
   const keywords = {
     'cell-detail': 'animated animation presentation six steps animal cell membrane DNA strands phospholipid bilayer channel protein nucleus bases',
+    'ml/gradient-descent': 'animated animation presentation six steps motion path moving marker machine learning quadratic loss optimization learning rate weights',
     'ml/learning-curves': 'animated animation presentation six steps machine learning model training validation epochs accuracy loss curves graphs classifier',
     'cell-pair': 'microscopy cells fluorescence traces regions time series timelapse roi',
     'measuring-simulated-spots': 'chat histogram thresholding particles particle count mask regions',
@@ -151,7 +152,7 @@ const ExampleShelf = (() => {
     return records
   }
   function search(engine, a = {}) {
-    const { id, group, method, query = '', limit = 48, offset = 0 } = a
+    const { id, group, method, query = '', limit = 60, offset = 0 } = a
     check(typeof query === 'string' && query.length <= 300, 'Search with up to 300 characters.')
     check(group == null || Object.hasOwn(groups, group), 'Choose a collection from the example gallery.')
     check(

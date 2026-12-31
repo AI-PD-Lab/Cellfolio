@@ -16,6 +16,7 @@ const ExampleIndex = [
   {"id":"ml/ml-training","title":"Model development","help":"Follow the data through training and evaluation.","group":"Model diagrams","name":"Model development","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"ml/model-metrics","title":"Model evaluation","help":"Inspect the simulated inputs behind the plots.","group":"Model diagrams","name":"Model evaluation · example data","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"ml/learning-curves","title":"Learning curves","help":"Reveal the workflow and draw two graphs from one worksheet.","group":"Model diagrams","name":"Image classification • simulated model history","preview":1,"pages":[["board-1","Artboard 1"]]},
+  {"id":"ml/gradient-descent","title":"Gradient descent","help":"Follow the weight along a loss curve and reveal the update history.","group":"Model diagrams","name":"Gradient descent","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"ml/unet","title":"U-Net","help":"Follow skip connections between resolutions.","group":"Model diagrams","name":"U-Net segmentation","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"solid-blocks","title":"U-Net with solid blocks","help":"Edit the solid colors and the size of each block.","group":"Model diagrams","name":"U-Net segmentation","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"ml/cnn","title":"Image classification","help":"Compare feature maps between layers.","group":"Model diagrams","name":"Image classification","preview":1,"pages":[["board-1","Artboard 1"]]},
