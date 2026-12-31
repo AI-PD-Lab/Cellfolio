@@ -1159,6 +1159,7 @@ const StudioAssistant = (() => {
     if (request.previousFigure) return AssistantSkills.revisionRequest(request.previousFigure, task.raw)
     if (mode === 'draft' && AssistantSkills.selectionRequest(task.raw))
       return AssistantSkills.fromSelection(task.raw, c)
+    if (task.skill === 'example') return ExampleShelf.suggest(E, task.raw)
     if (task.catalog) return labReply(E, task, env.rows)
     if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && guideWords.test(q.replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, ' ')))

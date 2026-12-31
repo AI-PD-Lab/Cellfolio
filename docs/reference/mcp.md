@@ -2,19 +2,19 @@
 
 # Connected tools
 
-The full desktop server lists 98 tools and 94 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 100 tools and 94 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
-Generated from the Cellfolio 3.6.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.7.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (72)
+## Core tools (74)
 
 | Name | Purpose |
 | --- | --- |
 | `assemble_panels` | Build a new editable multi-panel figure from up to 36 saved artboards or selections, or reflow an existing assembly. For new layouts omit id and provide panels with source IDs. Set includeData to copy editable sources. For reflow set id, omit panels to keep order or pass every group id once. inspect_figure reports panelLayout. fitHeight trims extra height. |
 | `asset_guide` | Learn what saved artwork contains and how to exchange a kit or reuse a selection. |
-| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
+| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
 | `browse_brushes` | Find editable biological brush presets. Provide a preset name to retrieve its complete track and marker recipe. |
 | `browse_icons` | Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution. |
 | `browse_shapes` | List adjustable geometry, arrow, laboratory and flowchart shapes and their value ranges. Use shape in edit_figure to insert or update one. |
@@ -27,6 +27,7 @@ Generated from the Cellfolio 3.6.0 catalogs by [reference.mjs](../../scripts/ref
 | `draw_chemical` | Place a chemical structure in a new or saved figure. Pass object to update one molecular layer. Omit text, bytes and chemical to restyle or lay out that layer. Writes a child revision unless dryRun is true. |
 | `edit_figure` | Apply an ordered batch of editor commands to a copy of a project, template or new page. Omit ids to keep the selection. Use editor_guide for options. Use dryRun to check without saving. |
 | `editor_guide` | Discover this installation’s figure commands, object types, styles, export formats and specialist tools. Ask for a command or kind for details. |
+| `example_gallery` | Search the included projects, templates and worked methods by name or full method ID. Includes the best matching pages and editable layer IDs. Provide an id to list all pages of that item. Use open_example to preview or save a private copy. |
 | `export_assets` | Return an editable artwork kit. May contain original data saved with these assets. |
 | `export_chemical` | Export an editable chemical layer as a structure file or a standalone SVG drawing. No other application is needed. |
 | `export_figure` | Use af for a layered version 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PPTX and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PPTX set editableCharts true to include editable native charts and an XLSX workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file. |
@@ -68,6 +69,7 @@ Generated from the Cellfolio 3.6.0 catalogs by [reference.mjs](../../scripts/ref
 | `manage_asset` | Rename, move, tag or favorite an asset with update. Duplicate, trash or restore saved artwork without changing earlier insertions. |
 | `manage_figure` | Rename, duplicate, move a saved project to Trash or restore it in the current library. Trash is reversible. Only duplicate creates a separate copy. |
 | `manage_project_folder` | Create, update or remove a project folder. Use parent null for top level. Removing a folder moves contained items and subfolders to its parent without deleting any project. Optionally require the revision returned by list_project_folders. |
+| `open_example` | Open a fresh copy of a built-in project. Omit dryRun or use true to inspect without saving. Set dryRun false to save a new independent project, optionally named. Pass a method ID to open its page and identify the editable example layer. Page numbers start at 1. |
 | `organize_figures` | Move up to 500 saved projects, mark favorites or edit private labels. Specify folder null to unfile. Omit a field to preserve it. tags replaces all labels, addTags and removeTags change only the named labels. No changes to drawing content. |
 | `palette_file` | Discover, generate, inspect or exchange sRGB palettes. Omit fields for formats, harmonies and methods. Returns swatches for the palette command in edit_figure. ASE, ACO, GPL, JSON, CSS and hex text are supported. |
 | `place_asset` | Place an independent editable copy in a new revision or project. Set center x,y and optional scale or artworkWidth, clockwise angle and fit within page. Set symbol to start a symbol. |

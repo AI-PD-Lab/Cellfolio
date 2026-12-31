@@ -65,7 +65,7 @@ const GuideBook = (() => {
     [
       [
         'Choose a starting point',
-        'Open a template from Home or go to File and start a blank figure. A template opens as a new draft.',
+        'Open Home → Templates to search diagrams, examples or methods. Try “raincloud” and open the matching page. Each example starts a new draft. You can also use File to start a blank figure.',
         'allTemplates',
       ],
       [

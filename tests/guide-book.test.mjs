@@ -35,7 +35,7 @@ test('Reading instructions requires no saved project, local files or computation
   const learn = (args) => api.execute('learn_cellfolio', args)
   assert.ok((await learn({ group: 'work' })).topics.every((t) => t.group === 'work'))
   const basic = await learn({ topic: 'first' })
-  assert.deepEqual(basic.steps[0].open.mcp, { name: 'list_templates' })
+  assert.deepEqual(basic.steps[0].open.mcp, { name: 'example_gallery' })
   assert.ok(basic.steps.every((s) => !s.open || s.open.name !== s.tool))
   assert.ok((await learn({ shortcuts: true })).shortcuts.some((s) => s.key === 'Mod+K'))
   await assert.rejects(learn({ topic: 'missing' }), /topic/)

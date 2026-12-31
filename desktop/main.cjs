@@ -189,12 +189,13 @@ async function setup() {
         })
         return handle(req, engine, store, base, science)
       }
+      const example = engine.author.ExampleShelf.file(name)
       if (
         request.method !== 'GET' ||
-        !/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|ttf|txt|png)|icons\/\d+\.bin)$/.test(name)
+        !example && !/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|ttf|txt|png)|icons\/\d+\.bin)$/.test(name)
       )
         return new Response('Not found', { status: 404 })
-      const bytes = await fs.readFile(path.join(__dirname, '..', 'public', name))
+      const bytes = await fs.readFile(path.join(__dirname, '..', example || 'public' + name))
       const type =
         {
           js: 'application/javascript',
@@ -204,6 +205,7 @@ async function setup() {
           ttf: 'font/ttf',
           txt: 'text/plain',
           png: 'image/png',
+          cellfolio: 'application/json',
         }[name.split('.').pop()] || 'application/octet-stream'
       return new Response(bytes, {
         headers: {

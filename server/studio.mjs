@@ -118,8 +118,34 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       },
     ),
     make(
+      'example_gallery',
+      'Search the included projects, templates and worked methods by name or full method ID. Includes the best matching pages and editable layer IDs. Provide an id to list all pages of that item. Use open_example to preview or save a private copy.',
+      {
+        query: text('Words or method ID, for example raincloud or image:analyze.particles.'),
+        method: text('Exact data:, image: or effect: method ID.'),
+        id: text('Restrict to a gallery ID and list its pages.'),
+        group: oneOf(...Object.keys(editor.ExampleShelf.groups)),
+        offset: index,
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+      },
+    ),
+    make(
+      'open_example',
+      'Open a fresh copy of a built-in project. Omit dryRun or use true to inspect without saving. Set dryRun false to save a new independent project, optionally named. Pass a method ID to open its page and identify the editable example layer. Page numbers start at 1.',
+      {
+        example: text('Gallery ID returned by example_gallery.'),
+        method: text('Matching full method ID from the gallery.'),
+        page: { type: 'integer', minimum: 1 },
+        name,
+        dryRun: bool,
+        preview: bool,
+      },
+      ['example'],
+      'write',
+    ),
+    make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
@@ -2724,6 +2750,26 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         .slice(0, n)
     if (r.text) result.text = label(r.text, 3500)
     if (r.topic) result.topic = r.topic
+    if (r.examples) {
+      result.examples = r.examples.map((item) => ({
+        ...item,
+        open: {
+          name: 'open_example',
+          arguments: {
+            example: item.id,
+            ...(item.matches?.length ? { method: item.matches[0].method } : {}),
+            dryRun: true,
+          },
+        },
+      }))
+      result.next = 'Search example_gallery for additional matches. Use open_example to preview a copy, then dryRun false to save a project.'
+      if (a.preview && result.examples.length) {
+        const first = result.examples[0].open.arguments
+        const {doc, source} = await editor.ExampleShelf.open(engine, first, engine.readExample)
+        result.preview = (await finish(doc, {...first, preview:true})).preview
+        result.previewExample = source
+      }
+    }
     if (r.actions?.length) {
       const available = new Set([...baseTools, ...tools, ...(science?.tools || [])].map((t) => t.name))
       const catalog = env.rows || editor.toolRows()
@@ -2867,6 +2913,19 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'review_threads') return editor.Review.list((await read(a.id)).doc, a)
     if (name === 'figure_history') return history(a)
     if (name === 'compare_figures') return compareVersions(a)
+    if (name === 'example_gallery')
+      return { groups: editor.ExampleShelf.groups, ...editor.ExampleShelf.search(engine, a) }
+    if (name === 'open_example') {
+      const { doc, source } = await editor.ExampleShelf.open(engine, a, engine.readExample)
+      if (a.name != null) {
+        check(a.name.trim() && a.name.length <= 100, 'Name the new figure with 1–100 characters.')
+        doc.name = a.name.trim()
+      }
+      return finish(doc, { ...a, dryRun: a.dryRun !== false }, {
+        example: source,
+        selection: source.object ? [source.object] : [],
+      })
+    }
     if (name === 'assist_figure') return assistFigure(a)
     if (name === 'learn_cellfolio') return workspaceGuide(a, true)
     if (name === 'workspace_guide') return workspaceGuide(a)

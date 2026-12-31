@@ -102,6 +102,8 @@ export const extensions = [
   'public/review.js',
   'public/versions.js',
   'public/assistant-edits.js',
+  'public/example-data.js',
+  'public/example-shelf.js',
   'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',
@@ -164,6 +166,11 @@ export const library = catalog.map(({ id, name, category, mlTopic, tags, author,
 }))
 export const engine = createEngine(library)
 engine.author = createAuthoring(engine, library)
+engine.readExample = async (id) => {
+  const file = engine.author.ExampleShelf.file('/examples/' + id + '.cellfolio')
+  if (!file) throw Error('Unknown example.')
+  return JSON.parse(await fs.promises.readFile(root + file, 'utf8'))
+}
 engine.localAI = localAI
 engine.readAffinity = readAffinity
 engine.readSession = readSession

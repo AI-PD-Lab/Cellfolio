@@ -24,7 +24,7 @@ await inStudio(async ({ page: p, run, click, wait }) => {
     await wait('!$("#lab").open')
   }
   await click('#chatSkills')
-  assert.equal(await p.locator('#chatChoices button').count(), 7)
+  assert.equal(await p.locator('#chatChoices button').count(), 8)
 
   await click('[data-skill=plot]')
   await message('A scatterplot')

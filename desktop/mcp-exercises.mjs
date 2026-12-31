@@ -34,6 +34,19 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
   ]) {
     await run(name)
   }
+  const catalog = await run('example_gallery', { query: 'raincloud' })
+  const hit = catalog.items[0].matches[0]
+  assert.equal(hit.method, 'data:raincloud')
+  const example = await run('open_example', {
+    example: catalog.items[0].id,
+    method: hit.method,
+    preview: true,
+  })
+  assert.equal(example.dryRun, true)
+  assert.equal(example.board, hit.board)
+  assert.deepEqual(example.selection, [hit.object])
+  const guidance = await run('assist_figure', { question: 'Show me an example of a paired t test' })
+  assert.equal(guidance.examples[0].open.arguments.method, 'data:paired')
   await run('search_icons', { query: 'cell', limit: 4 })
   await run('browse_icons', { library: 'ml', limit: 5 })
   await run('get_figure', { id: source.id })

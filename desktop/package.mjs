@@ -47,6 +47,10 @@ try {
   ]) {
     await fs.cp(path.join(root, entry), path.join(dir, entry), { recursive: true })
   }
+  const { engine } = await import('../scripts/common.mjs')
+  for (const { path: file } of engine.author.ExampleShelf.files()) {
+    await fs.cp(path.join(root, file), path.join(dir, file))
+  }
   await fs.writeFile(
     path.join(dir, 'package.json'),
     JSON.stringify({

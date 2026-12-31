@@ -46,6 +46,8 @@ To start with artwork you already placed, select two to eight icons or text labe
 
 Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
 
+**Find examples** opens an editable project in a new tab. Ask “Show me an example of a paired t test” or enter `/example image:analyze.particles`. Click **Open copy** to select the result in context. The nine workbooks use simulated inputs. Ask for the method without the word “example” to work with your own inputs.
+
 **Plot data**, **Analyze data** and **Work on an image** find built-in methods on this device. Choose the worksheet in chat or select an image before opening a tool. For an image tool, the chat shows which image **Open** will use. Select a different image on the canvas to change it. With no suitable selection, **Open** starts with a demo image. **Sample** opens a simulated image with the tool already applied. Adding the sample leaves your original in place. Without data, Data Lab starts with a labeled example. Confirm the variables, sample type and settings before adding the output. The assistant does not infer a study design or report a statistic from a prompt.
 
 <p align="center"><img src="images/assistant-data.png" width="1040" alt="A graph of paired changes in a simulated worksheet. The next chat message offers to open a paired t test with that worksheet selected."></p>
@@ -117,7 +119,8 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 }
 ```
 
-- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
+- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `example`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
+- Search `example_gallery` for `{"query":"raincloud"}`. Pass its gallery ID as `id` to see every page and method in that workbook. To preview the linked chart on page 18, call `open_example` with `{"example":"workbooks/choosing-a-graph","method":"data:raincloud","preview":true}`. It returns the board and selected layer ID. Set `dryRun` to false to save a new project. The installed example stays unchanged.
 - For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. For an image tool, the `example` field includes the tool name and arguments to request a simulated input. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. These lookups do not send worksheet values or pixels to the assistant.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
 - For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. The diagram command places a compact alternative on an existing page.
@@ -155,7 +158,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 72 tools, the local science engine adds 25 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 74 tools, the local science engine adds 25 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |

@@ -73,6 +73,7 @@ async function chatResult(provider, intent, state, previous, signal) {
   const local = provider.id === 'built-in'
   const nativeTools =
     local ||
+    intent.skill === 'example' ||
     intent.catalog ||
     (intent.skill === 'build' && AssistantSkills.selectionRequest(intent.raw)) ||
     (intent.skill === 'edit' && !provider.connected) ||
@@ -239,6 +240,8 @@ async function sendChat(prompt, skill = '') {
         source,
         actions: r.actions,
         topic: r.topic,
+        examples: r.examples,
+        exampleQuery: r.exampleQuery,
         lab: r.lab,
         labOptions: r.settings,
         ...(r.lab === 'data' ? { sheetId } : {}),
@@ -453,6 +456,7 @@ function chatPanel(p) {
         'ar-review',
       )
     if (m.receipt) line(m.receipt)
+    if (m.examples) ExampleUI.chat(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length
       if (ready) {
@@ -511,6 +515,10 @@ function chatPanel(p) {
             bubble.append(group)
           }
         }
+      }
+      if (m.lab) {
+        const methods = (m.actions || []).filter((id) => /^(?:data|image|effect):/.test(id))
+        if (methods.length === 1) ExampleUI.worked(bubble, methods[0])
       }
       if (m.topic && GuideBook.topics.some((t) => t.id === m.topic))
         button('Read the guide', () => GuideUI.open('read', m.topic), 'chatGuide')

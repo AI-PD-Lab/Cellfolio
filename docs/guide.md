@@ -8,6 +8,16 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 [Browse nine editable workbooks](workbooks.md) to compare plots, inspect statistical results or try an image effect. Each example includes simulated data or a saved image recipe.
 
+## Find a worked example
+
+Open **Home → Templates**. Filter by subject or search across all 48 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+
+<p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
+
+You can do this in chat too. Ask “Show me an example of a paired t test” and choose **Open copy**. For a particular tool, enter its full ID, for example `/example image:analyze.particles`.
+
+<p align="center"><img src="images/gallery-chat.png" width="1040" alt="An editable raincloud plot with a matched paired test in the assistant"></p>
+
 ## Try a complete figure
 
 Open the [paired cells project](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). This example contains generated images and illustrative numbers. It has no experimental observations. Move the panels, restyle the graph and export the result. The desktop app can also rerun the measurements.

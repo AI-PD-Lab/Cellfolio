@@ -12,7 +12,14 @@ export default {
         if (!response.ok) throw Error('Cannot open this icon pack.')
         return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()
       }
-      const local = { ...engine, graphics: () => (graphics ??= cloudGraphics(fetchPack)) }
+      const readExample = async (id) => {
+        const path = '/examples/' + id + '.cellfolio'
+        if (!env.ASSETS || !engine.author.ExampleShelf.file(path)) throw Error('Unknown example.')
+        const result = await env.ASSETS.fetch(new Request(new URL(path, url)))
+        if (!result.ok) throw Error('Example unavailable.')
+        return result.json()
+      }
+      const local = { ...engine, readExample, graphics: () => (graphics ??= cloudGraphics(fetchPack)) }
       return handle(
         request,
         local,

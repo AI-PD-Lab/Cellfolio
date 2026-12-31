@@ -39,6 +39,13 @@ const AssistantSkills = (() => {
         example: 'Gaussian blur',
       },
       {
+        id: 'example',
+        icon: 'book-open',
+        name: 'Find examples',
+        description: 'Open an editable copy',
+        example: 'Raincloud plot',
+      },
+      {
         id: 'check',
         icon: 'scan-eye',
         name: 'Check the layout',
@@ -74,7 +81,7 @@ const AssistantSkills = (() => {
     /^(?:please )?(?:try again|again|one more(?: time)?|redo that|another (?:one|version|attempt)|try another(?: one| version)?)[.?!]?$/i
   function split(message) {
     const s = String(message ?? '').trim()
-    const hit = /^\/(build|edit|check|find|plot|stats|image)(?:\s+|$)/i.exec(s)
+    const hit = /^\/(build|edit|check|find|plot|stats|image|example)(?:\s+|$)/i.exec(s)
     return hit ? { skill: hit[1].toLowerCase(), text: s.slice(hit[0].length).trim() } : { text: s }
   }
   // Match a request to *read* the current selection, never an instruction
@@ -260,6 +267,7 @@ const AssistantSkills = (() => {
     if (input.skill && skill && input.skill !== skill) throw Error('Use one shortcut per message.')
     let key = forced
     if (!key && previous && repeat.test(q)) key = previous
+    if (!key && ExampleShelf.request(q) != null) key = 'example'
     if (!key) key = labIntent(q)
     if (!key) {
       const base = plain(q)

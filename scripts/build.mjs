@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { root, read, library, layout, extensions, headlessPaths, drawingSource } from './common.mjs'
+import { root, read, engine, library, layout, extensions, headlessPaths, drawingSource } from './common.mjs'
 const staticFiles = {}
 for (const name of fs.readdirSync(root + 'public')) {
   if (name === 'icons') continue
@@ -21,6 +21,8 @@ for (const name of fs.readdirSync(root + 'public')) {
 }
 fs.mkdirSync(root + 'dist/server', { recursive: true })
 fs.cpSync(root + 'public/icons', root + 'dist/client/icons', { recursive: true })
+for (const { url, path } of engine.author.ExampleShelf.files())
+  fs.cpSync(root + path, root + 'dist/client' + url)
 const manifest = root + '.openai/hosting.json'
 if (fs.existsSync(manifest)) {
   fs.mkdirSync(root + 'dist/.openai', { recursive: true })

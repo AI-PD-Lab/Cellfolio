@@ -63,6 +63,20 @@ module.exports = async function audit(win) {
     if(!exportSvg(figure).includes('rcsb.org/structure/1UBQ'))throw Error('No structure credit')
     await showHome()
     if(!document.querySelector('#cards .figureCard')||!document.querySelector('.starters'))throw Error('Missing gallery')
+    document.querySelector('#myTemplates').click()
+    const shelf = engine.author.ExampleShelf
+    const examples = shelf.search(engine)
+    if(examples.total!==48||document.querySelectorAll('#cards .figureCard').length!==examples.total)throw Error('Missing built-in examples')
+    for(const entry of shelf.files()){
+      const response=await fetch(entry.url)
+      if(!response.ok)throw Error('Missing file '+entry.url)
+      if(entry.url.endsWith('.png')) {
+        const png=new DataView(await response.arrayBuffer())
+        if(png.getUint32(0)!==0x89504e47||png.getUint32(16)!==660)throw Error('Missing example preview')
+      } else if(!(await response.json()).things)throw Error('Invalid project in the gallery')
+    }
+    counts.examples=examples.total
+    homeMode='figures'
     closeHome()
     panel='icons';panelUI()
     if(document.querySelector('[data-collection]'))throw Error('Unexpected default shortcut')
@@ -84,6 +98,9 @@ module.exports = async function audit(win) {
     providers=offline;modelId='built-in';panel='assistant';panelUI()
     await sendChat('Add a 24 base pair DNA brush')
     if(!messages.at(-1)?.proposal?.count||!document.querySelector('.ar-review'))throw Error('Missing built-in editing proposal '+messages.at(-1)?.text)
+    resetChat()
+    await sendChat('Show me a worked example of a raincloud plot')
+    if(!document.querySelector('.ex-chat')||messages.at(-1)?.examples?.[0]?.matches?.[0]?.method!=='data:raincloud')throw Error('Chat gallery lookup failed')
     resetChat()
     await sendChat('Draft DNA → RNA → protein')
     if(messages.at(-1)?.plan?.steps.length!==3||document.querySelector('#chatMode'))throw Error('Built-in draft failed')

@@ -58,9 +58,9 @@ Use the installer from this repository and check its filename. If a security ale
 
 ## Try a figure
 
-[Choose a project by preview](gallery.md). Open the downloaded `.cfpack` directly in Cellfolio. Save a `.cellfolio` copy to keep changes without altering the package.
+Open **Home → Templates**. The gallery works offline and each project opens in a new draft. You can also [download a separate copy](gallery.md) and open the `.cfpack` directly in Cellfolio.
 
-Download [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) and choose **Home → Open file**. Double-click the three-frame strip, open **Plots** in Image Lab and choose **Edit scan**. The [walkthrough](guide.md#line-profiles-and-motion) explains the simulated measurements.
+Search for **Motion along a path** in Templates and open its preview. Double-click the three-frame strip, open **Plots** in Image Lab and choose **Edit scan**. The [walkthrough](guide.md#line-profiles-and-motion) explains the simulated measurements.
 
 For a new diagram, type **Build a figure showing Input → Encoder → Classifier** into chat. Follow up with **Make it a cycle**. Review the preview before inserting it. You can ask a question in the same conversation.
 
