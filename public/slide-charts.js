@@ -220,6 +220,11 @@ const SlideCharts = (() => {
         marker: t.marker || s.symbol || (s.theme === 'mono' ? ScienceData.markers[id % 6] : 'circle'),
         weight: t.weight ?? s.weight ?? 2.3,
         pattern: t.pattern || s.pattern || 'solid',
+        errorPattern: t.errorPattern || s.errorPattern,
+        errorSide: t.errorSide || s.errorSide || 'both',
+        xErrorSide: t.xErrorSide || s.xErrorSide || 'both',
+        errorWeight: t.errorWeight ?? s.errorWeight,
+        errorColor: t.errorColor || s.errorColor,
         name: t.name,
       }
     }
@@ -424,12 +429,19 @@ const SlideCharts = (() => {
       return tag(
         'errBars',
         value('errDir', horizontal && direction === 'y' ? 'x' : direction) +
-          value('errBarType', 'both') +
+          value('errBarType', direction === 'x' ? q.style.xErrorSide : q.style.errorSide) +
           value('errValType', 'cust') +
-          value('noEndCap', s.errors === 'lines' ? 1 : 0) +
+          value('noEndCap', s.errors === 'lines' || s.caps === 0 ? 1 : 0) +
           ref('plus', b) +
           ref('minus', a) +
-          tag('spPr', line(q.style.color, 1.3)),
+          tag(
+            'spPr',
+            line(
+              q.style.errorColor || (q.shape === 'barerror' ? ink : q.style.color),
+              q.style.errorWeight ?? Math.min(q.style.weight, 2.1),
+              q.style.errorPattern,
+            ),
+          ),
       )
     }
     let previousX = null

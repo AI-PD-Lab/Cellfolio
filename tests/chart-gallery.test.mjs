@@ -352,3 +352,49 @@ test('Clustered categories retain their hit labels and value positions for both 
   }
   assert.throws(() => S.plot({ ...plot, slotWidth: 8 }), /within the category/)
 })
+
+test('Error strokes respect the displayed directions without changing either limit', () => {
+  const data = [
+    [4, 5, 1, 7, 2, 8],
+    [5, 4, 1, 7, 3, 6],
+  ]
+  const plot = { series: [series('xyerror', data)] }
+  for (const horizontal of [false, true])
+    for (const invertY of [true, false]) {
+      const style = {
+        horizontal,
+        invertY,
+        xErrorSide: 'minus',
+        errorWeight: 2.4,
+        errorColor: '#991233',
+        tones: [{ errorPattern: 'dash', errorColor: '#541938', errorSide: 'plus' }],
+      }
+      const chart = panel(plot, style)
+      const trace = []
+      D.render(chart, (e) => trace.push(e))
+      const drawn = trace.filter((v) => v.stroke === '#541938')
+      assert.equal(drawn.length, 8)
+      assert.equal(drawn.filter((e) => e.pattern === 'dash').length, 4)
+      assert.ok(drawn.every((e) => e.sw === 2.4))
+      const full = D.svg(panel(plot, { ...style, xErrorSide: 'both', tones: [{ errorSide: 'both' }] }))
+      assert.equal((full.match(/stroke="#991233"/g) || []).length, 12)
+      assert.deepEqual(chart.plot.series[0].points, data)
+    }
+  const transfer = S.matchStyle(
+    { errorSide: 'plus', tones: [{ errorSide: 'minus' }] },
+    { errorSide: 'minus', tones: [{ errorColor: '#01452f', errorSide: 'plus' }] },
+  )
+  assert.equal(transfer.tones[0].errorColor, '#01452f')
+  assert.equal(transfer.tones[0].errorSide, 'minus')
+  assert.equal(transfer.errorSide, 'plus')
+  const beyond = {
+    series: [
+      series('error', [
+        [1, 1, -1, 3],
+        [2, 2, 0, 4],
+      ]),
+    ],
+  }
+  assert.throws(() => D.svg(panel(beyond, { yScale: 'log' })), /positive|log/i)
+  assert.doesNotMatch(D.svg(panel(beyond, { yScale: 'log', errorSide: 'plus' })), /NaN|Infinity|undefined/)
+})

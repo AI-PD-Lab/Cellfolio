@@ -386,6 +386,11 @@ const ScientificDrawing = (() => {
         dot: t.dot ?? s.dot ?? pointRadius ?? 4.1,
         marker: t.marker || s.symbol || (mono ? ScienceData.markers[id % 6] : 'circle'),
         pattern: t.pattern || s.pattern || 'solid',
+        errorPattern: t.errorPattern || s.errorPattern || 'solid',
+        errorSide: t.errorSide || s.errorSide || 'both',
+        xErrorSide: t.xErrorSide || s.xErrorSide || 'both',
+        errorColor: t.errorColor || s.errorColor,
+        errorWeight: t.errorWeight ?? s.errorWeight,
         weight: t.weight ?? weight,
       }
     }
@@ -914,15 +919,19 @@ const ScientificDrawing = (() => {
           extentY.push(h)
         }
         if (shape === 'xyerror' && s.errors !== 'none') {
-          X.push(l, h)
-          extentY.push(pt[4], pt[5])
+          if (a.xErrorSide !== 'plus') X.push(l)
+          if (a.xErrorSide !== 'minus') X.push(h)
+          if (a.errorSide !== 'plus') extentY.push(pt[4])
+          if (a.errorSide !== 'minus') extentY.push(pt[5])
         }
         if (shape === 'candle' || shape === 'fan') extentY.push(...pt.slice(2))
         if (shape === 'floating' || shape === 'stackArea') extentY.push(l)
         if (shape === 'hist') X.push(l, h)
         if (shape === 'box') extentY.push(...pt.slice(2))
-        if (['error', 'barerror', 'cap', 'band', 'lineerror'].includes(shape) && s.errors !== 'none')
-          extentY.push(l, h)
+        if (['error', 'barerror', 'cap', 'band', 'lineerror'].includes(shape) && s.errors !== 'none') {
+          if (shape === 'band' || a.errorSide !== 'plus') extentY.push(l)
+          if (shape === 'band' || a.errorSide !== 'minus') extentY.push(h)
+        }
         if (['bar', 'barerror', 'hist', 'stem', 'area', 'stack'].includes(shape)) {
           if (!['log', 'log2', 'logit'].includes(mode) || (base > 0 && (mode !== 'logit' || base < 1))) {
             extentY.push(base)
@@ -1336,12 +1345,18 @@ const ScientificDrawing = (() => {
         return r - Math.floor(r) - 0.5
       }
       const caps = s.caps ?? (p.slotWidth ? Math.min(6, groupWidth * 0.26) : 6)
-      function whisker(x, lo, hi, col, thick, width = caps) {
-        if (s.errors === 'none') return
-        along(x, lo, x, hi, col, thick)
-        if (s.errors === 'lines' || width === 0 || lo === hi) return
-        along(x - width, lo, x + width, lo, col, thick)
-        along(x - width, hi, x + width, hi, col, thick)
+      function whisker(a, x, lo, hi, color, thick, side = 'both', width = caps, across = false) {
+        if (s.errors === 'none' || lo === hi) return
+        const stroke = a.errorColor || color
+        const pen = a.errorWeight ?? thick
+        if (across) along(lo, x, hi, x, stroke, pen, a.errorPattern)
+        else along(x, lo, x, hi, stroke, pen, a.errorPattern)
+        if (s.errors === 'lines' || !width) return
+        const cap = (v) => across
+          ? along(v, x - width, v, x + width, stroke, pen)
+          : along(x - width, v, x + width, v, stroke, pen)
+        if (side !== 'plus') cap(lo)
+        if (side !== 'minus') cap(hi)
       }
       const areaFirst = (v) =>
         [
@@ -1456,8 +1471,9 @@ const ScientificDrawing = (() => {
           continue
         }
         if (shape === 'link') {
-          const ink = p.slotWidth ? mix(col, bg, 0.68) : mix(mute, bg, 0.51)
-          path(pathLine(px, 'line', horizontal), ink, Math.max(0.7, weight * 0.58))
+          const seriesColor = s.pairPaint ? s.pairPaint === 'series' : !!p.slotWidth
+          const ink = mix(seriesColor ? col : mute, bg, 1 - (s.pairStrength ?? (seriesColor ? 0.32 : 0.49)))
+          path(pathLine(px, 'line', horizontal), ink, s.pairWeight ?? Math.max(0.7, weight * 0.58), 'none', s.pairPattern)
           continue
         }
         const isLine = [
@@ -1557,12 +1573,12 @@ const ScientificDrawing = (() => {
           if (shape === 'rugBottom') along(u, v, u, v + (horizontal ? 8 : -8), tint, Math.min(1.4, weight))
           if (shape === 'xyerror') {
             if (s.errors !== 'none') {
-              const ex1 = Xpos(l),
-                ex2 = Xpos(m)
-              along(ex1, v, ex2, v, tint, thickness)
-              if (s.errors !== 'lines')
-                for (const q of [ex1, ex2]) along(q, v - caps, q, v + caps, tint, thickness)
-              whisker(at, Ypos(low), Ypos(high), tint, thickness)
+              const ex1 = a.xErrorSide === 'plus' ? at : Xpos(l)
+              const ex2 = a.xErrorSide === 'minus' ? at : Xpos(m)
+              whisker(a, v, ex1, ex2, tint, thickness, a.xErrorSide, caps, true)
+              const lo = a.errorSide === 'plus' ? v : Ypos(low)
+              const hi = a.errorSide === 'minus' ? v : Ypos(high)
+              whisker(a, at, lo, hi, tint, thickness, a.errorSide)
             }
             marker(...point, dot, a.marker, tint, s.hollow)
           }
@@ -1637,10 +1653,10 @@ const ScientificDrawing = (() => {
           if (shape === 'stem') along(at, atBase, at, v, tint, weight)
           if (['error', 'cap', 'barerror', 'lineerror'].includes(shape)) {
             const stroke = shape === 'cap' || shape === 'barerror' ? ink : tint
-            const from = Ypos(l),
-              to = Ypos(m)
+            const from = a.errorSide === 'plus' || s.errors === 'none' ? v : Ypos(l)
+            const to = a.errorSide === 'minus' || s.errors === 'none' ? v : Ypos(m)
             later.push(() => {
-              whisker(at, from, to, stroke, thickness)
+              whisker(a, at, from, to, stroke, thickness, a.errorSide)
               if (shape === 'cap')
                 along(
                   at - Math.min(17, barWidth * 0.31),
@@ -1658,7 +1674,7 @@ const ScientificDrawing = (() => {
           }
           if (shape === 'box') {
             const breadth = barWidth * (s.whiskerWidth ?? (a.narrow ? 0.235 : 0.84))
-            whisker(u, Ypos(low), Ypos(high), edge, thickness, breadth * 0.24)
+            whisker(a, u, Ypos(low), Ypos(high), edge, thickness, 'both', breadth * 0.24)
             slab(
               u - breadth / 2,
               Ypos(l),

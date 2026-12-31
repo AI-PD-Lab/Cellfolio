@@ -187,9 +187,11 @@ def interval_lengths(node, coordinates):
             above = below = fixed
         else:
             above = below = abs(center) * fixed / 100
-        if side == "plus":
+        # A directional display can carry both underlying custom lengths.
+        # Keep a supplied, hidden limit so "both" can be restored in the editor.
+        if side == "plus" and (mode != "cust" or below is None or below < 0):
             below = 0
-        if side == "minus":
+        if side == "minus" and (mode != "cust" or above is None or above < 0):
             above = 0
         if above is None or below is None or min(above, below) < 0:
             return
@@ -200,7 +202,7 @@ def interval_lengths(node, coordinates):
     return results
 
 
-def error_columns(slide, series, shape, data, indices, category):
+def error_columns(slide, series, shape, data, indices, category, tone, end_caps):
     nodes = series.findall("{*}errBars")
     if not nodes:
         return shape
@@ -212,6 +214,21 @@ def error_columns(slide, series, shape, data, indices, category):
         if direction not in ("x", "y"):
             continue
         axis = 0 if direction == "x" else 1
+        side = attr(find(node, "errBarType"), "val", "both")
+        if side in ("plus", "minus"):
+            tone["xErrorSide" if axis == 0 else "errorSide"] = side
+        dash = attr(find(node, "spPr/ln/prstDash"), "val")
+        if dash:
+            tone["errorPattern"] = (
+                "solid" if dash == "solid" else "dot" if dash in ("sysDot", "dot") else "dash"
+            )
+        ink = paint(slide, [find(node, "spPr/ln")])
+        if ink:
+            tone["errorColor"] = ink[0]
+        width = chart_number(attr(find(node, "spPr/ln"), "w"))
+        if width and width > 0:
+            tone["errorWeight"] = width * slide.zoom
+        end_caps.append(not flag(attr(find(node, "noEndCap"), "val"), False))
         result[direction] = interval_lengths(node, [(i, v[axis]) for i, v in zip(indices, data)])
     mapped = {"line": "lineerror", "linepoints": "lineerror", "points": "error", "bar": "barerror"}.get(shape)
     if "x" in result:
@@ -285,6 +302,7 @@ def import_chart(slide, root, box):
     }
     categories = {}
     tones = []
+    end_caps = []
     axes = {
         attr(find(v, "axId"), "val"): v
         for v in plot
@@ -405,7 +423,7 @@ def import_chart(slide, root, box):
                         pie_tones.append({})
                     pie_tones[int(at)] = {"color": color[0]}
             if not percent:
-                typ = error_columns(slide, series, typ, data, indices, category)
+                typ = error_columns(slide, series, typ, data, indices, category, tones[-1], end_caps)
             chart["series"].append({"name": name, "shape": typ, "points": data, "paint": n})
         added = chart["series"][first_series:]
         if percent and shape == "stack" and any(p[1] < 0 for s in added for p in s["points"]):
@@ -468,6 +486,16 @@ def import_chart(slide, root, box):
     )
     ratios = {"landscape": 1.6, "classic": 4 / 3, "wide": 2, "square": 1, "portrait": 475 / 600, "strip": 8 / 3}
     closest = min(ratios, key=lambda k: abs(ratios[k] - box["w"] / max(0.01, box["h"])))
+    nominal = {"landscape": 640, "classic": 600, "wide": 800, "square": 520, "portrait": 475, "strip": 800}
+    for tone in tones:
+        if "errorWeight" in tone:
+            tone["errorWeight"] = round(
+                clamp(tone["errorWeight"] * nominal[closest] / max(0.01, box["w"]), 0.1, 10), 4
+            )
+    if end_caps and not any(end_caps):
+        style["errors"] = "lines"
+    elif end_caps and not all(end_caps):
+        slide.warn("This chart mixes capped and plain error bars. Review the shared cap setting.")
     return dict(
         **box, kind="chart", chart={"type": "scientific", "plot": chart, "style": {**style, "ratio": closest}}
     )

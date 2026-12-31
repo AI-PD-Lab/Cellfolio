@@ -284,3 +284,34 @@ test('MCP can send a native deck back through slide import and recover intervals
   assert.equal(restored.things[2].chart.style.xScale, 'log')
   assert.equal(restored.things[2].chart.style.yScale, 'log2')
 })
+
+test('Directional, dashed X and Y error bars preserve both cached extents and their appearance', async (t) => {
+  const science = scienceService()
+  if (!science) return t.skip('Requires the local slide importer')
+  t.after(() => science.close())
+  const sample = make(xy.plot.series, {
+    errors: 'lines',
+    errorPattern: 'dot',
+    errorColor: '#235198',
+    tones: [{ errorSide: 'plus', xErrorSide: 'minus', errorWeight: 2.4 }],
+  })
+  const { data } = await E.press().publish(doc(sample), { format: 'pptx', editableCharts: true })
+  const chart = cxml(unzipSync(data))
+  assert.match(chart, /errBarType val="plus"/)
+  assert.match(chart, /errBarType val="minus"/)
+  assert.equal((chart.match(/prstDash val="sysDot"/g) || []).length, 2)
+  assert.equal((chart.match(/noEndCap val="1"/g) || []).length, 2)
+  const input = await science.run('slide_document', {
+    file: { name: 'Errors.pptx', bytes: Buffer.from(data).toString('base64') },
+  })
+  const restored = E.validate(E.author.SlideDocuments.project(input, 'Errors.pptx').project)
+  const c = restored.things[0].chart
+  assert.deepEqual(c.plot.series[0].points, xy.plot.series[0].points)
+  assert.equal(c.style.errors, 'lines')
+  const t0 = c.style.tones[0]
+  assert.equal(t0.errorColor.toLowerCase(), '#235198')
+  assert.equal(t0.errorPattern, 'dot')
+  assert.equal(t0.errorSide, 'plus')
+  assert.equal(t0.xErrorSide, 'minus')
+  assert.ok(Math.abs(t0.errorWeight - 2.4) < 0.02, JSON.stringify(t0))
+})

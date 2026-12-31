@@ -514,6 +514,11 @@ const ScienceData = (() => {
     heading: ['dark', 'light', 'plain'],
     pattern: ['solid', 'dash', 'dot'],
     errors: ['caps', 'lines', 'none'],
+    errorSide: ['both', 'plus', 'minus'],
+    xErrorSide: ['both', 'plus', 'minus'],
+    errorPattern: ['solid', 'dash', 'dot'],
+    pairPattern: ['solid', 'dash', 'dot'],
+    pairPaint: ['neutral', 'series'],
     tileShape: ['square', 'soft', 'circle'],
     spokeGrid: ['polygon', 'round'],
     spaceColor: ['value', 'series'],
@@ -544,6 +549,7 @@ const ScienceData = (() => {
     'facetFill',
     'facetInk',
     'testColor',
+    'errorColor',
     'valueColor',
     'rightColor',
     'leftColor',
@@ -653,6 +659,9 @@ const ScienceData = (() => {
     dot: [0.25, 18],
     barWidth: [0.1, 1],
     caps: [0, 24],
+    errorWeight: [0.1, 10],
+    pairWeight: [0.1, 10],
+    pairStrength: [0, 1],
     axisWidth: [0.1, 7],
     jitter: [0, 0.9],
     swarmWidth: [0.1, 1],
@@ -875,6 +884,13 @@ const ScienceData = (() => {
       'swarmGap',
       'barWidth',
       'caps',
+      'errorPattern',
+      'errorWeight',
+      'errorColor',
+      'pairStrength',
+      'pairPaint',
+      'pairWeight',
+      'pairPattern',
       'jitter',
       'groupPoint',
       'axisWidth',
@@ -963,7 +979,7 @@ const ScienceData = (() => {
     const allowed = scales ? [...sharedFields, ...scaleFields] : sharedFields
     const copy = Object.fromEntries(Object.entries(checked).filter(([k]) => allowed.includes(k)))
     if (checked.tones)
-      copy.tones = checked.tones.map(({ name, hidden, axis, ...v }) =>
+      copy.tones = checked.tones.map(({ name, hidden, axis, errorSide, xErrorSide, ...v }) =>
         scales && axis ? { ...v, axis } : v,
       )
     return copy
@@ -976,10 +992,12 @@ const ScienceData = (() => {
     if (copySeries && (tones || next.tones)) {
       const amount = Math.max(tones?.length || 0, next.tones?.length || 0)
       next.tones = Array.from({ length: amount }, (_, i) => {
-        const { name, hidden, axis } = next.tones?.[i] || {}
+        const { name, hidden, axis, errorSide, xErrorSide } = next.tones?.[i] || {}
         return {
           ...tones?.[i],
           ...(!copyScales && axis ? { axis } : {}),
+          ...(errorSide ? { errorSide } : {}),
+          ...(xErrorSide ? { xErrorSide } : {}),
           ...(name != null ? { name } : {}),
           ...(hidden != null ? { hidden } : {}),
         }
@@ -1026,6 +1044,11 @@ const ScienceData = (() => {
         weight: fields.weight,
         dot: fields.dot,
         pattern: fields.pattern,
+        errorSide: fields.errorSide,
+        xErrorSide: fields.xErrorSide,
+        errorPattern: fields.errorPattern,
+        errorWeight: fields.errorWeight,
+        errorColor: fields.errorColor,
       }),
     )
     const anchor = { axis: choiceField(['x', 'y', 'right']), value: rangeField(), label: labelField(100) }
@@ -1251,7 +1274,7 @@ const ScienceData = (() => {
         ? { schema: objectField(Object.fromEntries(match.map((k) => [k, schema.properties[k]]))) }
         : {}),
       usage:
-        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Annotations use x and y values. Set series and point indices to follow that plotted point on recalculation, with content value, pair, name, summary, detail or text. Position labels in local pixels with dx and dy. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Use options.facet.by in analyze_figure for grouped panels on supported methods. facetColumns controls wrapping, facetScales shares the numeric axes globally, freely, or within grid columns for X and grid rows for Y. Panel comparisons use the correction in options.facet.adjust. Choose settings appropriate to the chart type.',
+        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Use errorSide and xErrorSide (both, plus, minus) to display one or both parts of an interval without changing the source. errorWeight, errorPattern and errorColor format the whiskers. Tone fields override the chart. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Annotations use x and y values. Set series and point indices to follow that plotted point on recalculation, with content value, pair, name, summary, detail or text. Position labels in local pixels with dx and dy. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Use options.facet.by in analyze_figure for grouped panels on supported methods. facetColumns controls wrapping, facetScales shares the numeric axes globally, freely, or within grid columns for X and grid rows for Y. Panel comparisons use the correction in options.facet.adjust. Choose settings appropriate to the chart type.',
       examples,
     }
   }
@@ -1281,6 +1304,10 @@ const ScienceData = (() => {
         if (!isObject(v)) return {}
         const tone = {}
         if (color(v.color)) tone.color = v.color
+        if (color(v.errorColor)) tone.errorColor = v.errorColor
+        if (numeric(v.errorWeight, 0.1, 10)) tone.errorWeight = v.errorWeight
+        for (const k of ['errorSide','xErrorSide','errorPattern'])
+          if (styleChoices[k].includes(v[k])) tone[k] = v[k]
         if (typeof v.name === 'string') tone.name = text(v.name, 100)
         if (markers.includes(v.marker)) tone.marker = v.marker
         if (['solid', 'dash', 'dot'].includes(v.pattern)) tone.pattern = v.pattern

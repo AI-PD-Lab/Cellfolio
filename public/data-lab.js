@@ -601,6 +601,10 @@ function plotAppearance(c) {
       )
         series.set(a.paint, a.name)
     })
+  const errorSides = [['both', 'Both'], ['plus', 'Above only'], ['minus', 'Below only']]
+  const xErrorSides = [['both', 'Both'], ['plus', 'Higher only'], ['minus', 'Lower only']]
+  const errorTypes = ['error', 'cap', 'barerror', 'lineerror', 'xyerror']
+  const errorLines = [['solid', 'Solid'], ['dash', 'Dashed'], ['dot', 'Dotted']]
   function lineStyle(i, name) {
     const t = s.tones?.[i] || {}
     const prop = (k, label, type, v, opt = {}) => field('tone.' + i + '.' + k, label, t[k] ?? v, type, opt)
@@ -634,6 +638,21 @@ function plotAppearance(c) {
       prop('name', 'Label', 'text', name, { maxlength: 100 }) +
       prop('color', 'Color', 'color', swatches[i % swatches.length]) +
       detail +
+      (p.series.some((v) => v.paint === i && [...errorTypes, 'box'].includes(v.shape))
+        ? '<h4>Error bars</h4>' +
+          both(
+            prop('errorPattern', 'Stroke', 'select', '', { choices: [['', 'Chart'], ...errorLines] }),
+            prop('errorWeight', 'Width', 'number', '', { min: 0.1, max: 10, step: 'any', placeholder: 'Auto' }),
+          ) +
+          prop('errorColor', 'Color', 'color', s.errorColor || t.color || swatches[i % swatches.length]) +
+          (p.series.some((v) => v.paint === i && errorTypes.includes(v.shape))
+            ? prop('errorSide', 'Y interval', 'select', '', { choices: [['', 'Chart'], ...errorSides] })
+            : '') +
+          (p.series.some((v) => v.paint === i && v.shape === 'xyerror')
+            ? prop('xErrorSide', 'X interval', 'select', '', { choices: [['', 'Chart'], ...xErrorSides] })
+            : '') +
+          b('resetError:' + i, 'rotate-ccw', 'Use chart settings', '', 'lab-link')
+        : '') +
       prop('hidden', 'Hide this series', 'check', false) +
       '</div></details>'
     )
@@ -768,7 +787,18 @@ function plotAppearance(c) {
           0.02,
         )
       : '') +
-    (has('nested') ? num('groupPoint', 'Replicate dot size', 0.6, 0.08, 1.5, 0.04) : '')
+    (has('nested') ? num('groupPoint', 'Replicate dot size', 0.6, 0.08, 1.5, 0.04) : '') +
+    (has('link')
+      ? '<h4>Paired lines</h4>' +
+        both(
+          select('pairPaint', 'Color', [['series', 'By series'], ['neutral', 'Neutral']], p.slotWidth ? 'series' : 'neutral'),
+          select('pairPattern', 'Stroke', errorLines, 'solid'),
+        ) +
+        both(
+          num('pairWeight', 'Line width', '', 0.1, 10),
+          num('pairStrength', 'Strength', p.slotWidth ? 0.32 : 0.49, 0, 1, 0.01),
+        )
+      : '')
   const decorations =
     both(
       select(
@@ -783,6 +813,13 @@ function plotAppearance(c) {
       ),
       num('caps', 'Cap size', 6, 0, 24),
     ) +
+    (has(...errorTypes, 'box')
+      ? both(select('errorPattern', 'Stroke', errorLines, 'solid'), num('errorWeight', 'Width', '', 0.1, 10)) +
+        picker('errorColor', 'Interval color', s.ink || '#202d46') +
+        (has(...errorTypes) ? select('errorSide', 'Y interval', errorSides, 'both') : '') +
+        (has('xyerror') ? select('xErrorSide', 'X interval', xErrorSides, 'both') : '') +
+        b('resetError:chart', 'rotate-ccw', 'Default intervals', '', 'lab-link')
+      : '') +
     both(num('barWidth', 'Bar width', 0.66, 0.1, 1, 0.05), num('jitter', 'Jitter', 0.42, 0, 0.9, 0.03)) +
     num('band', 'Ribbon color strength', 0.18, 0, 1, 0.01) +
     check('zeroLine', 'Reference line at zero')
@@ -3153,7 +3190,7 @@ async function openDataLab({
       const entries = (style[slot] ??= [])
       while (entries.length <= +a) entries.push({})
       entries[a] ??= {}
-      if (v == null) delete entries[a][k]
+      if (v == null || (where === 'tone' && v === '')) delete entries[a][k]
       else entries[a][k] = k === 'a' || k === 'b' ? Number(v) : v
     }
     changed = true
@@ -3438,6 +3475,20 @@ async function openDataLab({
         },
         'table-2',
       )
+    }
+    if (action === 'resetError') {
+      const row = arg === 'chart' ? style : style.tones?.[+arg]
+      if (!row) return
+      for (const k of ['errorPattern', 'errorColor', 'errorWeight', 'errorSide', 'xErrorSide'])
+        delete row[k]
+      if (arg === 'chart') {
+        delete row.errors
+        delete row.caps
+      }
+      changed = true
+      preview()
+      drawInspector()
+      return
     }
     if (action === 'categoryShape') {
       const field = q('[data-bind="option.categoryLayer"]')

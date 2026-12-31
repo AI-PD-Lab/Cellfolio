@@ -408,6 +408,7 @@ const SeriesEditor = (() => {
             select('tone:pattern', 'Line style', tone.pattern || 'solid', list(['solid', 'dash', 'dot'])) +
             (!s.summary || s.summary === 'raw' ? chooseColumn(s, 'label', 'Point labels', 'None') : ''),
         ) +
+        (interval || s.shape === 'xyerror' ? errorFields(tone, s.shape) : '') +
         splitPanel(s, t)
       )
     }
@@ -445,6 +446,19 @@ const SeriesEditor = (() => {
             ? help('Point labels attached to the original series will be removed.')
             : ''),
         false,
+      )
+    }
+    function errorFields(tone, shape) {
+      const sides = { both: 'Both', plus: 'Higher only', minus: 'Lower only' }
+      return note(
+        'Error bars',
+        row(
+          select('tone:errorPattern', 'Stroke', tone.errorPattern || style.errorPattern || 'solid', list(['solid', 'dash', 'dot'])),
+          num('tone:errorWeight', 'Width', tone.errorWeight ?? style.errorWeight ?? 1.8, 0.1, 10),
+        ) +
+          field('tone:errorColor', 'Color', tone.errorColor || style.errorColor || color(index), 'color') +
+          select('tone:errorSide', 'Y interval', tone.errorSide || style.errorSide || 'both', sides) +
+          (shape === 'xyerror' ? select('tone:xErrorSide', 'X interval', tone.xErrorSide || style.xErrorSide || 'both', sides) : '')
       )
     }
     function colorField() {
