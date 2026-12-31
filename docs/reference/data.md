@@ -2,9 +2,9 @@
 
 # Graphs, statistics and worksheets
 
-Browse 292 data methods. Each row gives the ID used by `analysis_example` and `analyze_data`. Use `analysis_guide` when choosing a method. The input notes describe example layouts. Check the assumptions for your design before interpreting a result.
+Browse 297 data methods. Each row gives the ID used by `analysis_example` and `analyze_data`. Use `analysis_guide` when choosing a method. The input notes describe example layouts. Check the assumptions for your design before interpreting a result.
 
-Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.5.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
@@ -63,7 +63,7 @@ Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/ref
 | Resample X and Y | `resample_xy` | Use one numeric X column and one or more measurements. Interpolate onto a shared linear or log grid within observed ranges. |
 | Dates and elapsed time | `date_values` | Convert the first column to dates or numeric time values. Timezone offsets are converted to UTC. The other columns pass through unchanged. |
 
-## Make a graph (86)
+## Make a graph (89)
 
 | Method | ID | Input or scope |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/ref
 | Quantile comparison | `qq` | Compare two numeric columns using their sample quantiles. |
 | Beeswarm plot | `beeswarm` | One numeric column per group. Leave missing observations blank. |
 | Raincloud plot | `raincloud` | One numeric column per group. Leave missing observations blank. |
-| Categorical plot from long data | `long_groups` | Category and numeric observation, one row per observation. Groups keep their order of appearance. |
+| Categorical plot from long data | `long_groups` | Category and numeric observation, one row per observation. Choose a category order or keep order of appearance. |
 | Density curves | `density_plot` | One numeric column per group. Leave missing observations blank. |
 | Ridgeline plot | `ridge` | One numeric column per group. Leave missing observations blank. |
 | Histogram with shared bins | `hist` | One numeric column per group. Leave missing observations blank. |
@@ -153,6 +153,9 @@ Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/ref
 | Well plate · position list | `plate_map` | Choose address and value (A1 or A01), or change the location format for row, column and value. Missing wells stay empty. |
 | Weighted forest plot | `forest` | Label, estimate, lower and upper confidence limits, then optional nonnegative weight. Enter absolute limits. Mark the final row as a supplied summary if needed. |
 | Plot a function | `function` | Write an expression in x, using * for multiplication. Parameter values follow the names in first-use order. The worksheet supplies no inputs. |
+| Strip plot by continuous color | `color_strip` | Category, response, and numeric color value. Set the color map and limits under Style. |
+| Paired profiles by subject | `paired_values` | Visit, response, subject ID, then an optional series. Subject paths follow category order, independent of worksheet row order. |
+| Grouped distributions | `grouped_values` | Category, response, then an optional series. Layer bars, boxes or violins with individual values and summaries. |
 
 ## Analysis of variance (20)
 
@@ -199,7 +202,7 @@ Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/ref
 | Yuen’s trimmed t test | `trimmed_t` | Two independent columns. Specify the fraction to trim from each tail. Variance estimates use Winsorized observations. |
 | Variance and SD ratios | `variance_ratio` | Independent normally distributed samples. Compare the variance of A divided by that of B. |
 | t test from summary data | `summary_t` | Rows are samples. Enter mean, SD or SEM and sample size. An optional first column can identify each sample. A paired test also needs the within-pair correlation. |
-| Two groups from long data | `t_long` | Group then response. For matched designs, add a third subject ID column. The first observed group is A. |
+| Two groups from long data | `t_long` | Group then response. For matched designs, add a third subject ID column. The first listed group is A. Change category order to choose it. |
 
 ## Counts &amp; proportions (13)
 
@@ -253,19 +256,6 @@ Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/ref
 | Poisson regression | `poisson` | Predictor columns, optional exposure, then integer counts. Each row is an independent observation. |
 | Ordinal regression | `ordinal` | Predictors then an ordered response coded as ascending integers. The model estimates common slopes and separate thresholds. |
 | Compare candidate curves | `curve_set` | X and one response Y. Optional column 3 gives measurement SD. Fit 2–10 candidate models to the same observations and choose a shared validation split. |
-
-## Survival (8)
-
-| Method | ID | Input or scope |
-| --- | --- | --- |
-| Kaplan–Meier &amp; log-rank | `survival` | Time, event (1) or right-censored (0), then up to six grouping factors. Every observed combination defines a curve. |
-| Restricted mean survival time | `rmst` | Time, event (1) or right-censored (0), then up to six grouping factors. Every observed combination defines a curve. Choose an upper limit observed in all groups. |
-| Competing risks | `competing` | Time, event code (0 right censored, 1–12 distinct events) and up to six grouping factors. |
-| Cox proportional hazards | `cox` | Time, event (0 or 1), optional entry time and/or stratum as selected, then numeric covariates. |
-| Interval-censored regression | `aft_interval` | Lower and upper time limits. Enter equal positive times for an exact observation, zero as lower for left censoring or a blank upper for right censoring. Optional entry times and quantitative predictors follow. |
-| Parametric survival by group | `aft_groups` | Time, event (1) or censoring (0), then grouping factors. Fit a separate time scale per group and a common distribution shape. |
-| Accelerated failure time | `aft` | Positive time, event (1) or right-censored (0), optional entry time and quantitative predictors. Estimates time ratios. |
-| Interval-censored survival | `turnbull` | Lower and upper time limits. Enter equal positive times for an exact observation, zero as lower for left censoring or a blank upper for right censoring. Estimate nonparametric survival without assigning midpoint event times. |
 
 ## Simulate &amp; plan (17)
 
@@ -365,6 +355,21 @@ Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/ref
 | Analysis of similarities | `anosim` | Group, optional block, then measurements. A distance matrix instead uses N input rows with N distance columns in the same order. Compare ranks of within- and between-group distances. |
 | PERMANOVA | `permanova` | Group, optional block, then measurements. A distance matrix instead uses N input rows with N distance columns in the same order. Test differences among groups with a pseudo-F statistic. |
 | Mantel matrix correlation | `mantel` | Two sets of measurements side by side for the same observations. For matrix input place two complete square distance matrices side by side. Optional block labels come first. |
+
+## Survival (10)
+
+| Method | ID | Input or scope |
+| --- | --- | --- |
+| Kaplan–Meier &amp; log-rank | `survival` | Time, event (1) or right-censored (0), then up to six grouping factors. Every observed combination defines a curve. |
+| Restricted mean survival time | `rmst` | Time, event (1) or right-censored (0), then up to six grouping factors. Every observed combination defines a curve. Choose an upper limit observed in all groups. |
+| Competing risks | `competing` | Time, event code (0 censored, 1–12 distinct events), optional stratum for Gray’s test, then grouping factors. Estimate and compare cumulative incidence. |
+| Interval-censored regression | `aft_interval` | Lower and upper time limits. Enter equal positive times for an exact observation, zero as lower for left censoring or a blank upper for right censoring. Optional entry times and quantitative predictors follow. |
+| Parametric survival by group | `aft_groups` | Time, event (1) or censoring (0), then grouping factors. Fit a separate time scale per group and a common distribution shape. |
+| Accelerated failure time | `aft` | Positive time, event (1) or right-censored (0), optional entry time and quantitative predictors. Estimates time ratios. |
+| Interval-censored survival | `turnbull` | Lower and upper time limits. Enter equal positive times for an exact observation, zero as lower for left censoring or a blank upper for right censoring. Estimate nonparametric survival without assigning midpoint event times. |
+| Cox regression with updated predictors | `cox_intervals` | Subject, start, stop, event at stop (0 or 1), optional stratum, then current predictors. Use one row per non-overlapping interval. Risk includes the stop time only at a shared boundary. |
+| Cox proportional hazards | `cox` | Time, event (0 or 1), optional entry or stratum, then predictors. Use reference categories, interactions and diagnostics to examine time dependence. |
+| Fine–Gray competing risks regression | `fine_gray` | Use one row per subject. Time, event code (0 censored, 1–12 first event), optional censoring group, then predictors. Choose one event to model cumulative incidence. |
 
 ## Agreement &amp; accuracy (9)
 

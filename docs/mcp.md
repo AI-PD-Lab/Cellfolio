@@ -20,6 +20,8 @@ Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs t
 | “What am I editing?” | The current selection, labels and sizes |
 | “Check the layout” | Publication checks, overlapping text boxes and uneven spacing |
 | “Align and space the selected layers” | Before and after views of the changes |
+| “Match the selected graphs in a row and share the Y axis” | Plot alignment, shared limits and a side-by-side preview |
+| “How do I plot competing risks?” | A local guide with a link to the model editor |
 | “Rotate each object 15 degrees then align their tops” | Both transformations in a single undo step |
 | “Shorten my figure labels to 6 words” | A suggested rewrite for up to six labels from the included model |
 | “Add a 24 base pair DNA brush” | An editable paired strand |
@@ -187,6 +189,30 @@ Use `inspect_resources` with the project ID. The results list placements, repeat
 Ask `editor_guide` for `command: "resource"`. Under `edit_figure`, use the `resource` command with active-page IDs or `options.placements` across several pages. The actions are `describe`, `fit`, `resolution` and `replace`. Use `allCopies: true` only after reviewing hidden and customized placements. A measured image requires an explicit `detach: true` for replacement. Prior readings become independent data.
 
 For a complete working package, use `export_figure` with `format: "package"` and `includeSources: true`. Omit page filters. Set `previews` or `artwork` to false to skip the corresponding reference copies. The ZIP resource includes the full project, all sheets, original data, comments and hidden artwork. Pass its base64 body to `import_figure` as `package` to open a new copy. No external files are accessed.
+
+## Match graphs and check their data
+
+Import the [paired task project](../examples/paired-tasks.cellfolio) with `import_figure`. Use the returned project ID with `inspect_chart` and set `object` to `graph0`. The `style` property holds the individual graph settings. The `axes` property describes the rendered axes. The optional `plotGroup` holds the reference, members, shared limits, frame and any warning.
+
+To match eligible graphs on the same artboard, send the following to `edit_figure` with the actual project and layer IDs.
+
+```json
+{
+  "id": "PROJECT_ID",
+  "dryRun": true,
+  "commands": [
+    {
+      "op": "matchGraphs",
+      "ids": ["graph0", "graph1", "graph2"],
+      "options": { "x": "none", "y": "union", "align": true, "layout": "keep" }
+    }
+  ]
+}
+```
+
+Set `dryRun` to false to save the revision. Use the returned ID for the next operation. The `none` setting leaves an axis independent. The `union` setting spans all individual ranges. With `reference`, specify a graph from the same selection and review `preflight_figure` for narrower limits. To restore the original axes, pass `{"action":"detach"}` in the same command’s options. Use `chartStyle` to set `bandMode`, `bandEvery`, `errorSide`, `pairWeight` and other display settings. These controls preserve the source data.
+
+The [analysis catalog](reference/data.md) includes `grouped_values`, `paired_values`, `color_strip`, `cox_intervals` and `fine_gray`. Use `science_catalog` for exact control names, labels and allowed settings. For categorical data, `levelOrder` uses zero-based positions in the assigned input list. The `contrastPlan` and `eventProfiles` settings use exact predictor or group names. See `learn_cellfolio` with topic `paired-data`, `contrasts` or `event-curves` for the same instructions that open in the app.
 
 ## Work with linked pages
 

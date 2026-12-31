@@ -2,9 +2,9 @@
 
 # Connected tools
 
-The full desktop server lists 97 tools and 93 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 97 tools and 94 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
-Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.5.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
@@ -172,6 +172,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `layers` | Manage named and nested groups, visibility, locks, tags, and stacking order. |
 | `lock` | Lock or unlock selected layers. |
 | `master` | Share artwork on other artboards as linked master layouts. Edit the source board normally. Use inspect_figure for masters, placement groups and destinations. |
+| `matchGraphs` | Match 2–24 scientific graphs on this artboard. action is match or detach. align (default true) aligns plot interiors. Set x and y to none, union or reference for live ranges. Choose reference by layer ID, default first selected. Check units. Reference limits can clip points. layout is keep, grid, row or column in the selected order. area is page or selection. Set margin and gap in page pixels, columns for grid, ratio reference, landscape, classic, wide, square, portrait or strip. copy none, chart or series optionally copies appearance once. Detach restores independent scales and keeps positions. |
 | `matchSize` | Match width, height or both to a key object. |
 | `mergeRecords` | Create new artboards from worksheet records. For grid, repeat selected layers inside the page. Omit ids or set ids:[] to repeat the whole page. The template is kept. |
 | `module` | Build a grouped ML module. tone 0–5, depth 1–12, style.mode paper, soft, solid, bold or bare. |

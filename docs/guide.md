@@ -106,7 +106,7 @@ The project stores both the source text and numerical outlines. Opening or expor
 
 **Quick charts** use the compact table formats in the [illustration guide](illustration.md#scientific-graphs). **Combine series** draws multiple series from one or more worksheets. Choose the source, X and Y fields, series style and missing-value handling for each. Filter by group or split into separate series. The read-only indicator means the table has a source such as a measurement or formula.
 
-For statistical work, open **Data & graphs** in the science edition.
+Open **Data & graphs** in the desktop app. The [graph walkthrough](graphs.md) shows how to arrange paired panels, plan comparisons and display conditional event curves. To try the linked example, open [Paired tasks](../examples/paired-tasks.cellfolio).
 
 1. Paste a rectangle with column names, import a workbook or open a method's example. Verify the header, decimal separator, excluded values, data types and row count.
 2. Use **Help me choose** or browse by question. Choose the design that matches the independent sampling units, pairing or repeated measurements. Check the assigned variables. Method suggestions cannot establish the design from the data alone.

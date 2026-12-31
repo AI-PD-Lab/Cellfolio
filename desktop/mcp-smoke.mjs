@@ -184,6 +184,24 @@ try {
   const table = await call('analysis_example', { method: 'welch' })
   const fit = await call('analyze_data', { method: 'welch', table })
   assert.ok(fit.tables.length)
+  const taskData = JSON.parse(
+    readFileSync(new URL('../examples/paired-tasks.cellfolio', import.meta.url), 'utf8'),
+  )
+  const task = await call('import_figure', { project: taskData })
+  const revised = await call('edit_worksheet', {
+    id: task.id,
+    action: 'paste',
+    sheet: 'task0',
+    at: { row: 0, column: 2 },
+    values: [[100]],
+  })
+  const aligned = await call('inspect_chart', { id: revised.id, object: 'graph1' })
+  assert.equal(aligned.plotGroup.members.length, 3)
+  assert.ok(aligned.axes.y.limits[1] >= 100)
+  assert.ok(revised.updated.some((v) => v.id === 'stats0'))
+  const modelData = await call('analysis_example', { method: 'fine_gray' })
+  const model = await call('analyze_data', { method: 'fine_gray', table: modelData })
+  assert.ok(model.tables.length > 1)
   const fiji = !!images.fiji?.builtIn
   assert.ok(fiji, 'Missing the built-in ImageJ tools')
   const steps = [{ op: 'fiji.projection' }, { op: 'fiji.measure' }]
@@ -201,6 +219,7 @@ try {
       repeats: pattern.total,
       reflected: copies.sequences[0].steps.length,
       methods: plots.total,
+      aligned: aligned.plotGroup.members.length,
       imageTools: images.total,
       placed: placed.selection.length,
       tables: fit.tables.length,

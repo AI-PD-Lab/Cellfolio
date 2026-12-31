@@ -8,9 +8,9 @@
 
 Cellfolio is a local scientific illustration and analysis workspace. Draw biological mechanisms and model architectures, work with microscopy stacks, fit curves and lay out a paper or a slide deck. Keep the source, measurements and figure together so you can revise a panel without rebuilding it.
 
-![Version](https://img.shields.io/badge/version-3.4.0-6947dc)
+![Version](https://img.shields.io/badge/version-3.5.0-6947dc)
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
-[![Data methods](https://img.shields.io/badge/data%20methods-292-286ab1)](docs/reference/data.md)
+[![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-426-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-97%20tools-5144aa)](docs/mcp.md)
 
@@ -38,7 +38,7 @@ npm start
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173). The standard editor includes the artwork, quick charts, vector tools, templates and project gallery. The [science setup](desktop/README.md#local-science-engine) adds local statistical analysis, Image Lab and extended file import. The [desktop build](desktop/README.md) adds connected chat and app exchange.
 
-Use **⌘ K** or **Ctrl K** to find a tool, pin a favorite or assign a shortcut. **Guide** opens 22 task walkthroughs. **Installed tools** shows which calculations, filters and connected commands are available on this computer.
+Use **⌘ K** or **Ctrl K** to find a tool, pin a favorite or assign a shortcut. **Guide** opens 28 task walkthroughs. **Installed tools** shows which calculations, filters and connected commands are available on this computer.
 
 ## Gallery
 
@@ -80,6 +80,14 @@ Draw a membrane or a DNA strand, then bend or cut it anywhere along its path. En
 
 [Illustration and layout guide](docs/illustration.md) · [Shape, brush and illustration presets](docs/reference/artwork.md)
 
+### Keep a figure linked to its data
+
+Open [Paired tasks](examples/paired-tasks.cellfolio) and edit one score in the Shape worksheet. The graph, estimate and confidence interval update together. The plots share their vertical range, even when a legend or longer axis labels take up more room. Choose **Match graphs** to change the link or arrange a row, column or grid.
+
+<p align="center"><img src="docs/images/paired-tasks.png" width="930" alt="An editable three-panel figure of simulated paired scores, with sample sizes and intervals linked to the source data"></p>
+
+[Try the worksheet edit](docs/graphs.md) · [Plan comparisons](docs/graphs.md#plan-comparisons) · [Plot survival and competing events](docs/graphs.md#study-time-to-an-event)
+
 ### Compare models and report uncertainty
 
 Paste a table, open an Excel workbook or import Prism XML. Use **Help me choose** to explore suitable methods and check the variables. Compare candidate equations, constrain parameters, inspect residuals and calculate derived quantities. Keep estimates, uncertainty intervals and plots linked to the worksheet.
@@ -95,7 +103,7 @@ Paste a table, open an Excel workbook or import Prism XML. Use **Help me choose*
 
 </details>
 
-The [data catalog](docs/reference/data.md) includes 86 graph methods, 169 analysis methods and 37 transformation, simulation and planning tools. Check the study design, exclusions, model assumptions and fit diagnostics before interpreting an output.
+The [data catalog](docs/reference/data.md) includes 89 graph methods, 171 analysis methods and 37 transformation, simulation and planning tools. Check the study design, exclusions, model assumptions and fit diagnostics before interpreting an output.
 
 ### Inspect stacks, volumes and trajectories
 
@@ -151,6 +159,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Example | What to try |
 | --- | --- |
 | [Paired cells](examples/cell-pair.cellfolio) | Follow an image measurement through the worksheet to a line graph. |
+| [Paired tasks](examples/paired-tasks.cellfolio) | Edit the simulated scores to update paired changes, confidence intervals, site counts and common axes. |
 | [Linked report](examples/linked-report.cellfolio) | Follow the contents to an editable drawing. Move a page and watch the references update. |
 | [Editable panel grid](examples/paired-panels.cellfolio) | Reflow three panels or export each panel separately while keeping the measurements linked. |
 | [Multi-panel figure](examples/figure-assembly.cellfolio) | Change a panel, label and chart without flattening the figure. |
