@@ -2,6 +2,7 @@
 const ExampleIndex = [
   {"id":"measuring-simulated-spots","title":"Measuring simulated spots","help":"Change a threshold and watch eight histogram bars update.","group":"Start with measurements","name":"Measuring simulated spots","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"signal-panels","title":"Compare signal traces","help":"Explore four linked views of the same simulated worksheet.","group":"Start with measurements","name":"Four views of simulated signals","preview":1,"pages":[["board-1","Artboard 1"]]},
+  {"id":"fit-results","title":"Compare fitted curves","help":"Inspect predictions, residuals and tests linked to one simulated time course.","group":"Start with measurements","name":"Compare fitted curves","preview":1,"pages":[["prediction","Fit and prediction"],["diagnostics","Exponential fit"],["tables","Model comparisons"]]},
   {"id":"follow-motion","title":"Follow moving signals","help":"Play 45 time points alongside two position graphs with a shared marker.","group":"Start with measurements","name":"Follow moving signals","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"motion-along-a-path","title":"Motion along a path","help":"Follow two signals moving in opposite directions.","group":"Start with measurements","name":"Motion along a path","preview":1,"pages":[["board-1","Artboard 1"]]},
   {"id":"cell-pair","title":"Fluorescence in paired cells","help":"Move a measurement region to update its trace.","group":"Start with measurements","name":"Fluorescence in paired cells","preview":1,"pages":[["board-1","Artboard 1"]]},

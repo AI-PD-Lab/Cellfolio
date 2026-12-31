@@ -539,6 +539,33 @@ Request `science_catalog` with `area: "analysis"` and `id: "curve_set"` to inspe
 
 The example checks the third input model even if its rank changes. Use zero for a unique leader. Check **Diagnostic model**, **Nested curve tests** and **Curve test details** before interpreting the plots. Skipped tests return blank statistics and p values. The [comparison guide](graphs.md#compare-candidate-curves) explains the test conditions.
 
+## Arrange results
+
+Use `analyze_figure` with `dryRun: true` to see the available sets under `analysis.collections`. The available sets depend on the analysis and its settings. This example makes a page with four residual plots on simulated data.
+
+```json
+{
+  "method": "curve_set",
+  "example": true,
+  "options": { "fitChecks": "all", "reviewCurve": 3, "curvePairs": "all" },
+  "layout": {
+    "collection": "diagnostics",
+    "arrangement": "feature",
+    "preset": "journal",
+    "labels": "lower",
+    "frames": true,
+    "slices": true,
+    "animate": true
+  },
+  "preview": true,
+  "dryRun": true
+}
+```
+
+For a custom page, omit `collection` and supply one to twelve `outputs` in display order. Each takes a `kind` of `plot` or `table`, a zero-based `index`, and optional `style` and `preset`. Choose `grid`, `feature`, `banner`, `row` or `stack`. A grid accepts up to eight columns. Use `gap`, `margin`, `size`, `color` and `start` to adjust spacing and labels.
+
+The preview returns the panel bounds, layer IDs, sheet, destination, and warnings for partial tables. Set `dryRun` to false after review. Use the saved IDs for later edits. Omit `layout` for direct placement, separate worksheets or updates to an existing layer.
+
 ## Match graphs and check their data
 
 Import the [paired task project](../examples/paired-tasks.cellfolio) with `import_figure`. Use the returned project ID with `inspect_chart` and set `object` to `graph0`. The `style` property holds the individual graph settings. The `axes` property describes the rendered axes. The optional `plotGroup` holds the reference, members, shared limits, frame and any warning.

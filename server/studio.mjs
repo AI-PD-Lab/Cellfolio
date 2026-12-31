@@ -1209,7 +1209,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'analyze_figure',
-        'Run an analysis or graph on an existing sheet, new table or synthetic example. For settingsOnly methods omit all three. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods and facet options for grouped graph panels.',
+        'Run an analysis or graph on an existing sheet, new table or synthetic example. For settingsOnly methods omit all three. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods and facet options for grouped graph panels. Add layout to assemble up to twelve new linked plots and tables. Use outputs in order or select a layout.collection returned in analysis.collections. Omit layout for individual placements or updates.',
         {
           ...base,
           method: text('Analysis ID'),
@@ -1223,6 +1223,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
               'Pair one new graph with the linked measurement image. Defaults on when the image is alone on the page.',
           },
           title: text('Name for a new input sheet'),
+          layout: record({
+            ...explorerLayout.properties,
+            arrangement: oneOf('grid', 'feature', 'banner', 'row', 'stack'),
+            columns: { type: 'integer', minimum: 1, maximum: 8 },
+            start: { type: 'integer', minimum: 1, maximum: 999 },
+            color: text('Panel letter color in #RRGGBB.'),
+            size: number,
+            collection: text('An ID from analysis.collections. Omit outputs when choosing a collection.'),
+          }),
           outputs: array(
             record(
               {
@@ -2399,69 +2408,100 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         )
     const options = a.options || {}
     const result = await analyze({ method: a.method, table: W.contents(input), options })
-    const outputs = a.outputs ?? [{ kind: result.plots.length ? 'plot' : 'table' }]
-    check(outputs.length, 'Choose an output, or run analyze_data for results without a project.')
+    const helper = editor.ResultPages
+    const available = helper.list(result)
+    const collections = helper.collections(result).map(({ ids, ...item }) => ({
+      ...item,
+      outputs: ids.map((id) => {
+        const { kind, index } = available.find((item) => item.id === id)
+        return { kind, index }
+      }),
+    }))
+    let next = d,
+      added = {}
     const placed = []
-    for (const target of outputs) {
-      const { kind, index = 0, style, box = {}, link = true } = target
-      const entry = (kind === 'plot' ? result.plots : result.tables)[index]
-      check(entry, 'No ' + kind + ' at index ' + index + '.')
-      if (kind === 'worksheet') {
-        check(
-          !target.target && !target.box && !target.style && !target.preset && !target.replaceStyle,
-          'Table worksheets have no canvas position or style.',
-        )
-        const record = W.fromResult(result, index, input, options, uid())
-        if (!link) delete record.source
-        if (target.title) record.name = checkedName(target.title)
-        d.sheets.push(record)
-        placed.push({ kind, sheet: record.id, index })
-      } else {
-        const prior = target.target ? resolve(d, target.target).chart : null
-        const baseStyle =
-          prior?.type === 'scientific' &&
-          prior.link?.method === a.method &&
-          prior.link.index === index &&
-          !!prior.plot === (kind === 'plot')
-            ? prior.style
-            : {}
-        const nextStyle = S.styleChange(baseStyle, {
-          preset: target.preset,
-          replace: target.replaceStyle,
-          values: style,
-        })
-        const c = S.linked(input, result, index, kind, options, nextStyle)
-        if (!link) delete c.link
-        D.render(c)
-        let layer
-        if (target.target) {
-          layer = resolve(d, target.target)
-          check(!layer.locked && layer.kind === 'chart', 'Select an unlocked chart or results table.')
-          check(!box.id || box.id === layer.id, 'Keep the existing chart ID when updating a layer.')
-          if (layer.chart.type === 'scientific') Object.assign(layer, editor.PlotRevision.replace(layer, c), box)
-          else {
-            const [w, h] = S.sizes(c)
-            Object.assign(layer, { chart: c, h: (layer.w * h) / w }, box)
-          }
+    if (a.layout) {
+      check(!a.pair, 'Choose a result page or a paired image.')
+      const { collection, ...settings } = a.layout
+      check(!a.outputs || collection == null, 'Choose either a collection or explicit result panels.')
+      const choice =
+        !a.outputs && (collection == null ? collections[0] : collections.find((v) => v.id === collection))
+      check(a.outputs || choice, 'Select an available collection or supply outputs in order.')
+      const out = helper.build(engine, d, input, result, options, a.outputs ?? choice.outputs, {
+        ...(choice ? { arrangement: choice.arrangement } : {}),
+        ...settings,
+      })
+      const { doc, outputs, ...rest } = out
+      next = doc
+      added = rest
+      placed.push(...outputs)
+    } else {
+      const outputs = a.outputs ?? [{ kind: result.plots.length ? 'plot' : 'table' }]
+      check(outputs.length, 'Choose an output, or run analyze_data for results without a project.')
+      for (const target of outputs) {
+        const { kind, index = 0, style, box = {}, link = true } = target
+        const entry = (kind === 'plot' ? result.plots : result.tables)[index]
+        check(entry, 'No ' + kind + ' at index ' + index + '.')
+        if (kind === 'worksheet') {
+          check(
+            !target.target && !target.box && !target.style && !target.preset && !target.replaceStyle,
+            'Table worksheets have no canvas position or style.',
+          )
+          const record = W.fromResult(result, index, input, options, uid())
+          if (!link) delete record.source
+          if (target.title) record.name = checkedName(target.title)
+          d.sheets.push(record)
+          placed.push({ kind, sheet: record.id, index })
         } else {
-          layer = editor.insertChart(d, c, box)
-          d.things.push(layer)
+          const prior = target.target ? resolve(d, target.target).chart : null
+          const baseStyle =
+            prior?.type === 'scientific' &&
+            prior.link?.method === a.method &&
+            prior.link.index === index &&
+            !!prior.plot === (kind === 'plot')
+              ? prior.style
+              : {}
+          const nextStyle = S.styleChange(baseStyle, {
+            preset: target.preset,
+            replace: target.replaceStyle,
+            values: style,
+          })
+          const c = S.linked(input, result, index, kind, options, nextStyle)
+          if (!link) delete c.link
+          D.render(c)
+          let layer
+          if (target.target) {
+            layer = resolve(d, target.target)
+            check(!layer.locked && layer.kind === 'chart', 'Select an unlocked chart or results table.')
+            check(!box.id || box.id === layer.id, 'Keep the existing chart ID when updating a layer.')
+            if (layer.chart.type === 'scientific')
+              Object.assign(layer, editor.PlotRevision.replace(layer, c), box)
+            else {
+              const [w, h] = S.sizes(c)
+              Object.assign(layer, { chart: c, h: (layer.w * h) / w }, box)
+            }
+          } else {
+            layer = editor.insertChart(d, c, box)
+            d.things.push(layer)
+          }
+          if (
+            input.imageResult &&
+            outputs.length === 1 &&
+            !target.target &&
+            !target.box &&
+            (a.pair ?? d.things.length === 2)
+          )
+            Object.assign(d, S.pairedPanels(d, input.imageResult.image, layer.id))
+          placed.push({ kind, object: layer.id, index })
         }
-        if (
-          input.imageResult &&
-          outputs.length === 1 &&
-          !target.target &&
-          !target.box &&
-          (a.pair ?? d.things.length === 2)
-        )
-          Object.assign(d, S.pairedPanels(d, input.imageResult.image, layer.id))
-        placed.push({ kind, object: layer.id, index })
       }
     }
-    return finish(d, a, {
+    return finish(next, a, {
+      ...added,
       sheet: input.id,
       outputs: placed,
       analysis: {
+        collections,
         method: a.method,
         title: result.title,
         ...(result.panels ? { panels: result.panels } : {}),

@@ -4,7 +4,7 @@
 
 Open **Graphs → Data & graphs** to work on a worksheet and its linked plots. All calculations, graph rendering and export run in the full desktop app.
 
-[Edit the example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Compare candidate curves](#compare-candidate-curves) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
+[Edit the example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Compare candidate curves](#compare-candidate-curves) · [Arrange results](#arrange-results) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
 
 <p align="center"><img src="images/paired-tasks.png" width="1030" alt="Three paired plots with a shared vertical range. Each panel includes a linked sample size and a confidence interval."></p>
 
@@ -95,6 +95,22 @@ Open **Analyze → Compare candidate curves** and load the example. Choose two t
 The example compares a line, a quadratic and an exponential decay. Setting the quadratic coefficient to zero gives the line. The exponential cannot be compared to either polynomial by that restriction. The two skipped tests still count toward the Holm adjustment, with p set to one for adjustment only. **Pairwise model support** compares scores within each pair for AIC, AICc and BIC. Its relative weights depend on the pair and criterion.
 
 An extra sum of squares F test estimates residual variance from the larger model. With known independent measurement SDs and absolute uncertainty enabled, Cellfolio compares the change in weighted sum of squares to a chi-squared distribution. Nonlinear reference distributions are approximate. Check independence, measurement errors, identifiable parameters and convergence before reporting a test. [Try the same comparison through MCP](mcp.md#compare-candidate-curves).
+
+## Arrange results
+
+Open [Compare fitted curves](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/fit-results.cfpack) from **Home → Open file** or find the same example under **Home → Templates**. Its three artboards share one simulated time course. The first page compares predictions, the second checks an exponential fit and the third collects estimates and tests.
+
+1. Open a graph or table in **Data & graphs** and choose **Arrange results** above the preview. The button appears when an analysis has at least two outputs.
+2. Choose a starting set or clear the selection. Search the available plots and tables. Select up to twelve items and use the arrows to change their order.
+3. Pick **Grid**, **Focus**, **Wide top**, **Row** or **Stack**. The first item receives the larger area in Focus or the top position in Wide top. Choose a style, letters and spacing on the right.
+4. Use the sliders button beside a selected result to edit its title, graph shape or visible table range. A note below the preview identifies partial tables. Open **Results** in the analysis to inspect all values.
+5. Choose **Place panels**. A page with existing artwork stays intact. The new page has linked layers you can edit individually or rearrange in **Panel studio**. Choose **Export areas** to save individual panel bounds or **Reveal in order** to make a presentation.
+
+<p align="center"><img src="images/arrange-results.png" width="1000" alt="Selecting three plots and a nested model comparison table to place on the same page"></p>
+
+<p align="center"><img src="images/result-focus.png" width="1000" alt="A fitted-versus-observed plot alongside three smaller residual panels with separate frames and controls"></p>
+
+Changing the worksheet updates linked panels across artboards. Each graph keeps its own analysis settings, so changing one graph's equation leaves the others as they were. A uniquely named result follows changes in output order. If it disappears or becomes ambiguous, Cellfolio stops the update so you can review that panel. [Arrange results through MCP](mcp.md#arrange-results).
 
 ## Study time to an event
 

@@ -157,6 +157,7 @@ const ScienceData = (() => {
       ...(value.inputHeaders ? { inputHeaders: strings(value.inputHeaders, 256, 120) } : {}),
       method: value.method,
       index: value.index ?? 0,
+      ...(typeof value.outputName === 'string' && value.outputName ? { outputName: text(value.outputName, 160) } : {}),
       options,
       revision: whole(value.revision, 1, 1e9) ? value.revision : 1,
       ...(value.software ? { software: plain(value.software, 60) } : {}),

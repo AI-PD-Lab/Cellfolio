@@ -620,14 +620,25 @@ const Worksheets = (() => {
       }
       try {
         const [upstream, result, options] = await run(link)
+        const kind = o.chart.table ? 'table' : 'plot'
+        let position = link.index
+        if (link.outputName) {
+          // A conditional diagnostic or an optional test may disappear. Never
+          // silently substitute the next result into an existing panel.
+          const names = result[kind + 's'].map((v) => o.chart.table ? v.name : v.title)
+          position = names.indexOf(link.outputName)
+          check(position >= 0 && position === names.lastIndexOf(link.outputName),
+            'Check the linked result “' + link.outputName + '”. It is missing or ambiguous after recalculation.')
+        }
         const chart = ScienceData.linked(
           upstream,
           result,
-          link.index,
-          o.chart.table ? 'table' : 'plot',
+          position,
+          kind,
           options,
           o.chart.style,
         )
+        if (link.outputName) chart.link.outputName = link.outputName
         ScientificDrawing.render(chart)
         let size = {}
         if (chart.plot?.facets && o.chart.plot?.facets) {

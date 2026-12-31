@@ -2885,6 +2885,9 @@ async function openDataLab({
       (kind === 'table'
         ? b('makeSheet', 'sheet', 'Use as data', 'Create a linked worksheet from this table')
         : '') +
+      (!workflow && !frozen && result.tables.length + result.plots.length > 1
+        ? b('resultPage', 'layout-grid', 'Arrange results', 'Place several linked graphs and tables on one page')
+        : '') +
       b('style', 'palette', 'Style', 'Change appearance', side === 'style' ? 'is-on' : '') +
       b('svg', 'download', '', 'Download graph or table as SVG') +
       b(
@@ -3264,7 +3267,7 @@ async function openDataLab({
     if (view === 'results') view = 'split'
     drawViews()
   }
-  async function commit(only = false) {
+  async function commit(only = false, page = null) {
     if (publishing) return
     if (!valid()) throw Error('This project has changed. Close this window and reopen the graph.')
     if (!only && !value) throw Error('Wait for a valid result before placing it.')
@@ -3280,11 +3283,21 @@ async function openDataLab({
         const refreshed = await Worksheets.refresh(
           next,
           (payload) => request('analyze', payload, ui.events.signal),
-          { skip: target && !only ? [target.id] : [] },
+          { skip: target && !only && !page ? [target.id] : [] },
         )
         if (!valid() || revision !== runNumber)
           throw Error('The worksheet changed. Check the preview and try again.')
         next = refreshed.doc
+      }
+      if (page) {
+        const input = next.sheets.find((t) => t.id === currentId)
+        if (!input || input.revision !== page.revision || result !== page.result)
+          throw Error('The worksheet changed. Check the preview and try again.')
+        const out = ResultPages.build(engine, next, input, result, inputOptions(), page.outputs, page.layout)
+        if (!valid() || revision !== runNumber) throw Error('Check the current preview and try again.')
+        LabUI.accept(out.doc, out.selection)
+        if (out.destination === 'board') fit()
+        return true
       }
       if (!only) {
         let final = value
@@ -3299,6 +3312,7 @@ async function openDataLab({
             final = ScienceData.linked(upstream, r, ordinal, kind, inputOptions(), style)
           }
         }
+        if (link?.outputName && !frozen && final.link) ResultPages.pin(final, result, kind, ordinal)
         const [cw, ch] = ScienceData.sizes(final)
         if (target) {
           const [oldW, oldH] = ScienceData.sizes(target.chart)
@@ -3728,6 +3742,13 @@ async function openDataLab({
       style = {}
       preview(true)
       return
+    }
+    if (action === 'resultPage' && !workflow && !frozen) {
+      if (!value || !result || publishing) throw Error('Wait for a valid result before arranging panels.')
+      const shown = result, revision = source().revision
+      return ResultPageUI.open(ui, {
+        original: workspace(), sheet: source(), result, settings: inputOptions(), kind, index: ordinal, style,
+      }, (outputs, layout) => commit(false, { result: shown, revision, outputs, layout }))
     }
     if (action === 'svg')
       return download(ScientificDrawing.svg(value), 'image/svg+xml', 'svg', value.title || doc.name)
