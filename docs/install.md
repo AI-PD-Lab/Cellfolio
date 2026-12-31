@@ -60,6 +60,8 @@ Download [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads
 
 For a new diagram, type **Build a figure showing Input → Encoder → Classifier** into chat. Follow up with **Make it a cycle**. Review the preview before inserting it. You can ask a question in the same conversation.
 
+To connect a separate client to saved projects, use **Help → Copy MCP Settings**. See [setup and permissions](mcp.md#desktop). The in-app assistant needs no setup.
+
 ## Update or remove
 
 Save your work, keep a separate copy of important `.cellfolio` files and quit Cellfolio before updating. Install the new version in the same place. On a Mac choose **Replace** when prompted. On Windows and Linux use the same package family as before.

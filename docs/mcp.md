@@ -59,7 +59,9 @@ Save a copy to **Projects** first. An active draft and an MCP snapshot have sepa
 
 ### Desktop
 
-Register a local stdio server. Set the argument to `--mcp` on each platform. Use the full path to the executable from your installation.
+Choose **Help → Copy MCP Settings** in the installed app. Select **Copy JSON** or **Copy TOML** and paste the corresponding entry into the MCP settings of a client you trust. Merge the entry with any existing servers. Cellfolio calculates the executable path for you, including custom installation folders. Copying these details makes no connection and changes no client files.
+
+If the client has a setup form, choose **Copy path** and paste it into the command field. Register a local stdio server. Set the argument to `--mcp` on each platform. Use the full path to the executable from your installation.
 
 | Platform | Default executable |
 | --- | --- |

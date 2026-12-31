@@ -287,6 +287,22 @@ async function setup() {
           { label: 'Cellfolio Guide', click: act('help') },
           { label: 'Shortcuts', click: act('shortcuts') },
           { label: 'Installed Tools', click: act('installed') },
+          ...(app.isPackaged
+            ? [
+                {
+                  id: 'mcp-settings',
+                  label: 'Copy MCP Settings…',
+                  click: () =>
+                    require('./mcp-settings.cjs').prompt({
+                      parent: win,
+                      dialog,
+                      clipboard: require('electron').clipboard,
+                      executable: process.execPath,
+                      available: (file) => fs.stat(file).then((s) => s.isFile(), () => false),
+                    }),
+                },
+              ]
+            : []),
           { label: 'Artwork Credits', click: act('credits') },
           ...(!isMac ? [{ role: 'about' }] : []),
         ],

@@ -40,6 +40,7 @@ try {
     'desktop/live.cjs',
     'desktop/connected.cjs',
     'desktop/figure-context.cjs',
+    'desktop/mcp-settings.cjs',
     'desktop/smoke.cjs',
     'desktop/smoke.pze',
     'desktop/app.png',
