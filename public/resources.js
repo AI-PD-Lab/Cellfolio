@@ -91,13 +91,18 @@ const FigureResources = (() => {
   const formatBytes = (n) =>
     n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'
   function bytes(o) {
-    return countBytes(o.src) + (o.imageLab?.sources || []).reduce((n, s) => n + countBytes(s.bytes), 0)
+    return (
+      (o.motif?.things || []).reduce((n, t) => n + countBytes(t.src), 0) +
+      countBytes(o.src) +
+      (o.imageLab?.sources || []).reduce((n, s) => n + countBytes(s.bytes), 0)
+    )
   }
   function displayName(o, lib) {
     const src = o.imageLab?.sources?.[0]
     return (
       o.resource?.name ||
       o.iconName ||
+      o.motif?.name ||
       src?.name ||
       src?.sample ||
       lib?.label ||
@@ -139,6 +144,7 @@ const FigureResources = (() => {
     // instructions. A common filename alone never groups two measurements.
     return (o, type) => {
       if (type === 'empty') return 'empty-' + o.id
+      if (o.motif) return type + '-motif-' + index(JSON.stringify(o.motif.things))
       if (o.key) return type + '-' + o.key
       if (o.chemical || o.trace || o.vector)
         return type + '-' + index(JSON.stringify(o.chemical || o.trace || o.vector))

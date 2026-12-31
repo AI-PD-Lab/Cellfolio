@@ -226,7 +226,8 @@ const ToolIndex = (() => {
         'brushEdit',
         'brush',
       ],
-      ['repeatIcon', 'Use icon as a brush', 'pattern along path', 'brush', 'icon'],
+      ['repeatIcon', 'Make pattern brush', 'repeat artwork images icons path scatter', 'patternBrush', 'any'],
+      ['patternStudio','Pattern studio','cycle scatter taper size repeated icons brush individual','patternBrush'],
     ],
     style: [
       [

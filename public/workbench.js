@@ -509,13 +509,14 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1 && FigureResources.kind(one()) ? [['resources','folder-open','Manage resource…']] : []),
         ...(sel.length === 1 && PictureFrames.supported(one()) ? [['pictureFrame', 'frame', 'Picture frame…']] : []),
         ...(sel.length === 1 && !one().picture && ['image', 'icon'].includes(one().kind) ? [['crop', 'crop', 'Crop…']] : []),
-        ...(sel.length === 1 && one().kind === 'icon'
-          ? [['repeatIcon', 'paintbrush', 'Use as brush']]
+        ...(BrushPattern.canRepeat(current())
+          ? [['repeatIcon', 'paintbrush', 'Make pattern brush…']]
           : []),
         ...(sel.length === 1 && canExpand(one())
           ? [['expandDiagram', 'ungroup', 'Expand to editable layers…']]
           : []),
         ...(sel.length===1&&PathStudio.shape(one())?[['bioPath','paintbrush','Brush along curve…']]:[]),
+        ...(sel.length===1&&PatternUI.isPattern(one())?[['patternStudio','sliders-horizontal','Pattern studio…']]:[]),
         ...(sel.length===1&&one().kind==='strand'&&!one().duplex?[['bioBrush','sliders-horizontal','Brush studio…']]:[]),
         ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush'],['cutBrush','scissors','Cut & trim brush…']] : []),
         ...(sel.length===1 ? one().contents ? [['pageContents','list-ordered','Edit contents…']] :

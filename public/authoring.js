@@ -52,7 +52,7 @@ function createAuthoring(engine, library) {
     equation: 'color equation',
     contents: 'contents',
     chart: 'chart',
-    strand: 'key points unit spacing offset smooth follow closed hue duplex parts partSets inkMap ribbon tangents placements',
+    strand: 'key points unit spacing offset smooth follow closed hue duplex parts partSets inkMap ribbon tangents placements motif repeats',
     arrow: 'color weight dashed rx ry from to bend tip route',
     leader: 'color weight dashed rx ry from to bend tip route',
     line: 'color weight dashed rx ry from to bend tip brush spacing controls route',
@@ -346,6 +346,7 @@ function createAuthoring(engine, library) {
       'Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices.',
     ],
     dnaStyle: ['values', 'Adjust the duplex settings on selected DNA brushes. For custom letters set sequence and sites together. Set sequence to null to use a schematic. Twist supports turns and phase in turns.'],
+    patternBrush: [BrushPattern.args, 'Repeat selected artwork or library icons along a curve. Edit the placement, variation, scale or angle of each repeat, then extract the motif or release individual layers.'],
     brushEdit: [
       'action at to index side delta link',
       'Cut, open or trim a brush at a distance fraction. Add and remove anchors or edit cubic control handles. Use inspect_brush for the current curve.',
@@ -381,6 +382,7 @@ function createAuthoring(engine, library) {
     paste: { mode: 'table', sheet: 'visits', name: 'Visits', text: 'Day\tCount\n1\t4\n2\t7', header: true },
     review: { action: 'add', x: 140, y: 180, text: 'Check the label alignment.' },
     illustration: {action:'insert',preset:'bio_antibody',values:{left:31,right:58},look:'shaded'},
+    patternBrush: { action:'insert',key:'flat_ery',form:'wave',values:{count:11,start:.5,end:.6,jitter:.16,scatter:.23,turn:25,seed:42} },
     brushEdit: { action: 'cut', at: 0.5 },
     bioBrush: { action: 'insert', preset: 'fluid', form: 'bend', unit: 55 },
     typeset: {
@@ -537,6 +539,7 @@ function createAuthoring(engine, library) {
         ...(command === 'curve' ? PathStudio.guide() : {}),
         ...(command === 'shape' ? Parametric.guide() : {}),
         ...(command === 'illustration' ? { illustration: BioDesign.guide() } : {}),
+        ...(command === 'patternBrush' ? BrushPattern.guide() : {}),
         ...(command === 'brushEdit' ? BrushPath.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
@@ -1694,6 +1697,10 @@ function createAuthoring(engine, library) {
       }
       if (op === 'illustration' && (!a.action || a.action === 'insert'))
         return add([BioDesign.create(d, a, put)])
+      if(op==='patternBrush' && (!a.action || a.action==='insert')){
+        const sources=a.sources?resolve(a.sources):a.key==null?resolve(ids??selected):null
+        return add([BrushPattern.create(d,a,libraryIndex,put,sources,a.from?key(a.from):null)])
+      }
       if (op === 'bioBrush' && (!a.action || a.action === 'insert'))
         return add([BioBrush.create(d, a, put, a.from ? key(a.from) : null)])
       if (op === 'shape' && (!a.action || a.action === 'insert')) return add([Parametric.insert(d, a, put)])
@@ -1885,6 +1892,7 @@ function createAuthoring(engine, library) {
         }
         return items.map((o) => BioDesign.update(o, a))
       }
+      if(op==='patternBrush')return BrushPattern.apply(d,items,a,libraryIndex,a.sources?resolve(a.sources):null)
       if (op === 'brushEdit') return BrushPath.apply(d,items,a,libraryIndex)
       if (op === 'bioBrush') return BioBrush.apply(d, items, a)
       if (op === 'releaseChart') return ChartLayers.apply(d, items, a)
@@ -2066,7 +2074,9 @@ function createAuthoring(engine, library) {
           } else if (op === 'brushPath') {
             check(o.kind === 'strand', 'Choose a repeating brush.')
             if(a.points)delete o.tangents
+            if(a.key!=null)delete o.motif
             if(a.key!=null||a.spacing!=null)delete o.placements
+            if(a.spacing!=null && o.repeats)o.repeats.count=0
             if (a.key != null && a.key !== o.key) {
               delete o.parts
               delete o.partSets

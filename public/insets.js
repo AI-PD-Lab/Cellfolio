@@ -165,7 +165,9 @@ const Insets = (() => {
     TilePaint.artwork(
       FigureTables.artwork(
         Diagrams.artwork(
-          LayerClips.artwork(things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o])),
+          LayerClips.artwork(
+            things.flatMap((o) => o.insetDrawing?.layers || o.inset?.frozen || [o]),
+          ).flatMap((o) => o.motif?.things || [o]),
         ),
       ),
     )

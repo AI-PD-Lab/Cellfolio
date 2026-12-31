@@ -1606,6 +1606,8 @@ const BioBrush = (() => {
     if (!original) {
       o.key = 'unit_bilayer'
       delete o.placements
+      delete o.repeats
+      delete o.motif
       delete o.parts
       delete o.partSets
       delete o.inkMap

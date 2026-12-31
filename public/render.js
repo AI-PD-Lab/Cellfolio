@@ -643,9 +643,13 @@ function drawDuplex(o, edit) {
 function drawStrand(o, edit) {
   if(o.ribbon)return BioBrush.draw(o,edit)
   if (o.duplex) return drawDuplex(o, edit)
-  const { stamps, w, h, trace } = strandGeometry(o),
+  const { stamps, w, h, trace, choices } = strandGeometry(o),
     token = 'stamp' + ++shapeSerial
-  const img =
+  const img = o.motif ? choices.map((box,i)=>{
+    const factor=o.unit/Math.max(box.w,box.h)
+    const draw=box.things.map(v=>svgThing(v,false)).join('')
+    return '<g id="'+token+'-'+i+'">'+group('scale('+factor+') translate('+(-box.x-box.w/2)+' '+(-box.y-box.h/2)+')',draw)+'</g>'
+  }).join('') :
     '<image id="' +
     token +
     '" x="' +
@@ -663,7 +667,7 @@ function drawStrand(o, edit) {
     .map(
       (p) =>
         '<use href="#' +
-        token +
+        token + (o.motif?'-'+p.variant:'') +
         '" transform="translate(' +
         p.x +
         ' ' +
@@ -982,8 +986,8 @@ function svgThing(o, edit) {
   if (o.vector && !o.parts)
     b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', vectorDrawing(o.vector))
   if (o.trace && !o.parts) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
-  if (o.flip && (o.key || o.src || o.trace)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
-  if (o.flipY && (o.key || o.src || o.trace)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
+  if (o.flip && (o.key || o.src || o.trace || o.vector)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
+  if (o.flipY && (o.key || o.src || o.trace || o.vector)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.crop) b = cropDrawing(b, o)
   if (o.table) b = FigureTables.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
   if (o.diagram) b = Diagrams.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
@@ -1084,6 +1088,7 @@ function svgThing(o, edit) {
     uri:partURI,
     size:key=>[byId[key]?.w||1,byId[key]?.h||1],
   })
+  if (o.flipY && ['text','equation','rect','ellipse'].includes(o.kind)) b=group('translate(0 '+h+') scale(1 -1)',b)
   if (o.scaleBar) b += ScaleMarks.draw(o)
   if (o.resource?.description) b='<title>'+esc(o.resource.description)+'</title>'+b
   const hit =
@@ -1184,12 +1189,13 @@ function credit(o) {
   )
 }
 function credits(figure = doc) {
+  const sources=figure.things.some((o) => o.inset || o.clips || o.diagram || o.table || o.motif || o.appearance?.paints) ? Insets.artwork(Insets.bind(figure.things)) : figure.things
   return (
     [
       ...(figure.importCredit ? [figure.importCredit] : []),
-      ...new Set(figure.things.filter(o=>o.resource).map(o=>FigureResources.attribution(o)).filter(Boolean)),
+      ...new Set([...figure.things,...sources].filter(o=>o.resource).map(o=>FigureResources.attribution(o)).filter(Boolean)),
       ...new Set(
-        (figure.things.some((o) => o.inset || o.clips || o.diagram || o.table || o.appearance?.paints) ? Insets.artwork(Insets.bind(figure.things)) : figure.things)
+        sources
           .filter((o) => o.key || o.iconName)
           .map((o) =>
             o.key

@@ -480,9 +480,18 @@ function createEngine(library) {
         }
       }
       if (o.kind === 'strand') {
+        if(o.motif!=null){
+          requireValue(!o.duplex&&!o.ribbon&&o.key==null,'Use one source for this brush.')
+          a.motif=BrushPattern.validate(o.motif,validatePage)
+        }
+        if(o.repeats!=null){
+          requireValue(!o.duplex&&!o.ribbon,'Use repeat settings with pattern brushes.')
+          a.repeats=BrushPattern.settings(o.repeats)
+        }
         if(o.placements!=null){
           requireValue(!o.duplex&&!o.ribbon,'Use fixed repeats only with a pattern brush.')
           a.placements=BrushPattern.placements(o.placements)
+          requireValue(a.placements.every(m=>m.variant<(a.motif&&a.repeats&&a.repeats.order!=='together'?a.motif.things.length:1)),'Choose a source variant in this pattern.')
         }
         if(o.ribbon!=null){
           requireValue(!o.duplex && o.key==='unit_bilayer','Choose one biological brush.')
@@ -519,7 +528,7 @@ function createEngine(library) {
       else if (o.kind === 'diagram') a.diagram = Diagrams.validate(o.diagram,index)
       else if (o.kind === 'inset') a.inset = Insets.validate(o.inset, validatePage)
       else if (o.kind === 'chart') a.chart = chartData(o.chart)
-      else if (o.kind === 'icon' || o.kind === 'strand') {
+      else if (o.kind === 'icon' || (o.kind === 'strand'&&!a.motif)) {
         requireValue(index.has(o.key), 'Missing library icon')
         a.key = o.key
         if(o.illustration!=null) {

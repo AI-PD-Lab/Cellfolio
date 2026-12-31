@@ -42,6 +42,7 @@ const BrushGallery = (() => {
     }
   }
   function use(o) {
+    BrushPattern.reset(brushDefaults)
     Object.assign(brushDefaults, {
       key: 'unit_bilayer',
       unit: o.unit,

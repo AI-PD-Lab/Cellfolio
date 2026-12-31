@@ -344,8 +344,8 @@ function paint() {
       (sel.length === 1 && !o.picture && ['icon', 'image'].includes(o.kind)
         ? btn('crop', 'crop', 'Crop', 'Crop or mask artwork', 'toolCaption')
         : '') +
-      (sel.length === 1 && o.kind === 'icon'
-        ? btn('repeatIcon', 'paintbrush', 'Brush', 'Repeat this icon on a path', 'toolCaption')
+      (BrushPattern.canRepeat(current())
+        ? btn('repeatIcon', 'paintbrush', 'Brush', 'Make a pattern brush from this artwork', 'toolCaption')
         : '') +
       (sel.length===1&&o.ribbon?btn('bioBrush','sliders-horizontal','Layers','Edit layers and individual markers','toolCaption'):'')+
       (sel.length === 1 && o.kind === 'strand'
@@ -391,6 +391,7 @@ function paint() {
   WorkspaceUI.overflow($('#options'))
 }
 function selectionName(o) {
+  if(sel.length===1&&o.motif)return o.layerName||o.motif.name
   if(sel.length===1&&o.ribbon)return o.layerName||BrushGallery.name(o)
   if (sel.length === 1 && o.duplex)
     return o.layerName || (o.duplex.single ? 'Single strand' : 'DNA · ' + o.duplex.sites + ' sites')
@@ -957,6 +958,7 @@ stage.onpointerdown = (e) => {
         else if (BioDesignUI.isSymbol(one())) acts.editIllustration()
         else if(one().ribbon)acts.bioBrush()
         else if (one().duplex) acts.editBrush()
+        else if (PatternUI.isPattern(one())) acts.patternStudio()
         else if (one().parametric) acts.editShape()
         else if (InkStudio.shape(one())) InkUI.open('width')
         else if (one().construction) acts.pathStudio()

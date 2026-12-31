@@ -35,9 +35,10 @@ function brushPanel() {
   const target = activeBrush(),
     prefs = target || brushDefaults
   const old = el.scrollTop
-  const list = patterns.some((a) => a[0] === prefs.key)
-    ? patterns
-    : [[prefs.key, nameOf(byId[prefs.key])], ...patterns]
+  const list =
+    prefs.motif || patterns.some((a) => a[0] === prefs.key)
+      ? patterns
+      : [[prefs.key, nameOf(byId[prefs.key])], ...patterns]
   const range = (key, name, min, max, step, unit = '') =>
     '<label class="brushRange">' +
     name +
@@ -101,6 +102,7 @@ function brushPanel() {
         prefs.ribbon.pins.length +
         ' markers</p>'
       : '') +
+    PatternUI.panelBlock(prefs, button) +
     BrushPathUI.prefix(target, button) +
     '<div class="brushModes">' +
     [
@@ -120,9 +122,9 @@ function brushPanel() {
           : 'Drag blue points to reshape. Click a white dot to add a point. Option-click a blue point to remove it.'
       : 'Drag on the canvas to draw. Select any library icon and choose Brush to repeat it along a path.') +
     '</p>' +
-    (prefs.ribbon ? '' : dnaTiles(prefs)) +
+    (prefs.ribbon || prefs.motif ? '' : dnaTiles(prefs)) +
     dnaControls(prefs) +
-    (prefs.duplex || prefs.ribbon
+    (prefs.duplex || prefs.ribbon || prefs.motif
       ? ''
       : '<h3>Pattern</h3><div class="patternList">' +
         list
@@ -170,10 +172,12 @@ function brushPanel() {
       : '') +
     '</div>' +
     (target
-      ? (prefs.duplex || prefs.ribbon ? '' : button('split', 'Separate into icons', 'ungroup')) +
+      ? (prefs.duplex || prefs.ribbon
+          ? ''
+          : button('split', prefs.motif ? 'Separate into layers' : 'Separate into icons', 'ungroup')) +
         button('new', 'Draw another', 'plus')
       : '') +
-    (prefs.duplex || prefs.ribbon ? button('regular', 'Other brushes', 'paintbrush') : '')
+    (prefs.duplex || prefs.ribbon || prefs.motif ? button('regular', 'Other brushes', 'paintbrush') : '')
   const modify = (fn) => {
     if (target) change(() => fn(target))
     else {
@@ -190,13 +194,15 @@ function brushPanel() {
     if (BrushPathUI.command(target, b)) return
     if (b.dataset.bbQuick) return BrushGallery.open(target, null, b.dataset.bbQuick)
     const k = b.dataset.brushAction
+    if (k === 'patternStudio') return PatternUI.open(target)
+    if (k === 'repeat') return PatternUI.editFromSelection()
     if (b.dataset.duplex)
       return modify((o) => {
         const style = dnaStyle(b.dataset.duplex)
         if (!o.duplex) o.unit = 60
         else Object.assign(style, { ...o.duplex, look: style.look, single: style.single })
         if (o.layerName?.startsWith('DNA ·')) delete o.layerName
-        delete o.placements
+        BrushPattern.reset(o)
         o.key = 'unit_dna'
         o.duplex = style
         o.parts = undefined
@@ -208,6 +214,7 @@ function brushPanel() {
       return modify((o) => {
         o.duplex = undefined
         o.ribbon = undefined
+        BrushPattern.reset(o)
         o.key = 'unit_bilayer'
         delete o.parts
         delete o.partSets
@@ -222,7 +229,7 @@ function brushPanel() {
     if (b.dataset.pattern) {
       modify((o) => {
         o.duplex = undefined
-        delete o.placements
+        BrushPattern.reset(o)
         o.key = b.dataset.pattern
         o.parts = undefined
         delete o.partSets
@@ -233,16 +240,7 @@ function brushPanel() {
     }
     if (k === 'split') return splitBrush(target)
     if (['new', 'line', 'curve', 'ring', 'pen'].includes(k)) {
-      if (target)
-        for (const key of Object.keys(brushDefaults))
-          brushDefaults[key] =
-            target[key] != null
-              ? clone(target[key])
-              : key === 'parts' || key === 'duplex' || key === 'ribbon'
-                ? undefined
-                : key === 'flipY'
-                  ? false
-                  : 0
+      if (target) PatternUI.style(target)
       if (k !== 'new') brushForm = k
       tool('strand')
       return
@@ -259,7 +257,10 @@ function brushPanel() {
       snapshot()
       e.target.dataset.started = '1'
     }
-    if (k === 'spacing') delete prefs.placements
+    if (k === 'spacing') {
+      delete prefs.placements
+      if (prefs.repeats) prefs.repeats.count = 0
+    }
     prefs[k] = +e.target.value
     e.target.previousElementSibling.textContent =
       round(prefs[k]) + { unit: ' px', spacing: '×', offset: '°' }[k]
@@ -274,6 +275,7 @@ function brushPanel() {
 }
 function startBrush(key) {
   if (key) {
+    BrushPattern.reset(brushDefaults)
     brushDefaults.ribbon = undefined
     brushDefaults.duplex = undefined
     brushDefaults.key = key
@@ -285,7 +287,6 @@ function startBrush(key) {
   tool('strand')
 }
 acts.brushTool = () => startBrush()
-acts.repeatIcon = () => startBrush(one().key)
 acts.editBrush = () => openPanel('brushes')
 function worldPoint(o, x, y) {
   const a = (o.rot * Math.PI) / 180,
@@ -316,21 +317,7 @@ function makeStrand(points, style) {
   }
 }
 function splitBrush(o) {
-  const { w, h, stamps } = strandGeometry(o)
-  if (doc.things.length + stamps.length - 1 > 1500)
-    return toast('Too many icons. Increase spacing or shorten the brush.')
-  const items = stamps.map((s) => ({
-    ...pic(o.key, ...worldPoint(o, s.x, s.y), w, h, o.rot + s.angle),
-    hue: o.hue,
-    parts: o.parts ? clone(o.parts) : undefined,
-    flipY: o.flipY,
-    opacity: o.opacity,
-  }))
-  change(() => {
-    doc.things.splice(doc.things.indexOf(o), 1, ...items)
-    sel = items.map((o) => o.id)
-  })
-  toast('Separated into ' + items.length + ' editable icons. Undo restores the brush.')
+  PatternUI.command('release')
 }
 function brushHandles(o) {
   const geometry = strandGeometry(o),
@@ -405,7 +392,11 @@ function beginStroke(e) {
       added: anchor === 'mid',
     }
   } else {
-    strokeGesture = { start, points: [start], style: { ...brushDefaults, closed: brushForm === 'ring' } }
+    strokeGesture = {
+      start,
+      points: [start],
+      style: { ...clone(brushDefaults), closed: brushForm === 'ring' },
+    }
   }
   stage.setPointerCapture(e.pointerId)
 }

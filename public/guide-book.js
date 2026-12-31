@@ -257,7 +257,7 @@ const GuideBook = (() => {
       ],
       [
         'Show base pairs',
-        'In Brushes choose a paired DNA style. Adjust the visible range for each strand independently, then check the overhang in the preview.',
+        'Choose a DNA style. Enter the displayed letters for strand A or leave the field blank for a schematic. Trim either end of each strand using the square handles.',
         'panel:brushes',
       ],
       [
