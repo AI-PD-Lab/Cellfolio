@@ -904,6 +904,32 @@ def run_step(session, step, index, ops, output, active_roi, *, scan_number=0):
     return roi
 
 
+def resolve_recording(recording, source):
+    import ijm
+
+    fields(recording, {"source", "entry", "inputs", "preferFiji", "measure"})
+    require("source" in recording, "Give the recording text.")
+    # Bind only display and dimensional metadata. Do not copy raw data,
+    # user labels or other, unselected macro definitions into the report.
+    desc = {k: source[k] for k in ("shape", "display", "calibration", "rgb")}
+    desc["display"] = {**desc["display"], "channels": desc["display"]["channels"][:96]}
+    spec = {k: recording[k] for k in ("source", "entry", "inputs", "preferFiji") if k in recording}
+    read = ijm.job({**spec, "image": desc})
+    recipe = read["recipe"]
+    if bool_value(recording.get("measure", False), "Measure"):
+        extra = {k: v for k, v in recipe.items() if k != "steps"}
+        recipe = {"steps": [*recipe["steps"], {**extra, "op": "analyze.measure"}]}
+    require(len(recipe["steps"]) <= 80, "Leave one free step for the final measurement.")
+    require(
+        len(json.dumps(recipe, ensure_ascii=False).encode()) <= 4000000,
+        "The translated recording is too large.",
+    )
+    summary = {k: read[k] for k in ("name", "entry", "bindings")}
+    summary["recipe"] = recipe
+    summary["lines"] = [v["line"] for v in read["steps"]]
+    return summary, read["notes"]
+
+
 @display_luts.scoped
 def image_job(body):
     fields(
@@ -911,6 +937,8 @@ def image_job(body):
         {
             "sources",
             "recipe",
+            "recording",
+            "checkRecording",
             "maxSide",
             "export",
             "thresholdPreview",
@@ -959,6 +987,9 @@ def image_job(body):
         sum(len(i.get("bytes", "")) for i in sources) <= MAX_BATCH_BYTES * 4 // 3 + 2000,
         "The combined input exceeds 64 MiB.",
     )
+    require("recording" not in body or "recipe" not in body, "Give a recording or a fixed recipe, not both.")
+    preview_steps = bool_value(body.get("checkRecording", False), "Check recording")
+    require(not preview_steps or "recording" in body, "Give a recording to check its steps.")
     recipe = body.get("recipe", {})
     fields(
         recipe,
@@ -1061,6 +1092,16 @@ def image_job(body):
             "Choose fewer or smaller layered images.",
         )
         output["sources"].append({**brief(img), **meta})
+    if "recording" in body:
+        details, notes = resolve_recording(body["recording"], output["sources"][0])
+        output["recording"] = details
+        output["notes"].extend(notes)
+        if preview_steps:
+            output["images"] = [brief(im) for im in session.images.values()]
+            output["image"] = 0
+            return clean(output)
+        recipe = details["recipe"]
+        steps = recipe["steps"]
     active_roi = None
     output["_includeScan"] = bool_value(body.get("includeScan", False), "Include scan")
     scan_number = 0

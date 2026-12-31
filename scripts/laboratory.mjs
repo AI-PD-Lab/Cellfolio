@@ -5,6 +5,29 @@ import { ScienceData, ImageBatch, AnalysisGuide, engine } from './common.mjs'
 const type = (type, description) => ({ type, description })
 const optionalText = (description) => type('string', description)
 const index = { type: 'integer', minimum: 0 }
+const recording = {
+  type: 'object',
+  description:
+    'Translate a reviewed .ijm recording separately for the first image in each input set. Supply instead of recipe. Use image_macro to inspect entries and inputs. Set checkRecording true to preview the resolved steps without processing.',
+  properties: {
+    source: { type: 'string', minLength: 1, maxLength: 65536 },
+    entry: { ...index, maximum: 63 },
+    inputs: {
+      type: 'object',
+      additionalProperties: {
+        anyOf: [{ type: 'number' }, { type: 'string', maxLength: 512 }, { type: 'boolean' }],
+      },
+    },
+    preferFiji: { type: 'boolean' },
+    measure: { type: 'boolean', description: 'Append a final measurement to each resolved recipe.' },
+  },
+  additionalProperties: false,
+  required: ['source'],
+}
+const checkRecording = type(
+  'boolean',
+  'Resolve recording using input metadata without applying its operations. Ignore file export settings during this check.',
+)
 const obj = (properties, required = []) => ({
   type: 'object',
   properties,
@@ -593,6 +616,8 @@ export const laboratoryTools = [
         200,
       ),
       recipe,
+      recording,
+      checkRecording,
       measure: {
         type: 'boolean',
         description: 'Append a final measurement of the selection or current plane.',
@@ -745,6 +770,8 @@ export const laboratoryTools = [
     {
       sources: list(sourceImage, 12),
       recipe,
+      recording,
+      checkRecording,
       probe: pointList,
       thumbnails: {
         ...list({ anyOf: [index, obj({ image: index, t: index, z: index })] }, 24),
@@ -1090,7 +1117,7 @@ export async function scienceCall(service, name, args) {
     return result
   }
   if (name === 'batch_images') {
-    for (const k of ['measure', 'includeArchive', 'includeTables', 'continueOnError'])
+    for (const k of ['measure', 'includeArchive', 'includeTables', 'continueOnError','checkRecording'])
       if (args[k] !== undefined && typeof args[k] !== 'boolean')
         throw Error('Use true or false for ' + k + '.')
     const codec = args.includeArchive || (args.assets && args.assets !== 'none') ? engine.press() : null

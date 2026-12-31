@@ -1,6 +1,39 @@
+function recordedStepInfo({ roi: r, position, params, display, calibration, regionIndex }) {
+  const f = (n) => Math.round(n * 100) / 100
+  const values = []
+  if (position)
+    values.push(
+      Object.entries(position)
+        .map(([k, v]) => k.toUpperCase() + ' ' + (v + 1))
+        .join('  '),
+    )
+  if (r?.w && r?.h)
+    values.push(
+      (r.type === 'oval' ? 'Oval' : 'Rectangle') +
+        ' · ' +
+        f(r.w) +
+        ' × ' +
+        f(r.h) +
+        ' px at ' +
+        f(r.x) +
+        ', ' +
+        f(r.y),
+    )
+  else if (r?.type) values.push(r.type)
+  if (regionIndex != null) values.push('Region ' + (regionIndex + 1))
+  for (const [i, c] of (display?.channels || []).entries())
+    if (c.max != null && c.min != null) values.push('C ' + (i + 1) + ' · ' + c.min + '–' + c.max)
+  if (calibration?.pixel_width) values.push(f(calibration.pixel_width) + ' ' + calibration.unit + '/px')
+  for (const [k, v] of Object.entries(params || {})) {
+    if (values.length >= 3) break
+    if (typeof v === 'number' || (typeof v === 'string' && v.length && v.length <= 40))
+      values.push(k.replaceAll('_', ' ') + ' ' + v)
+  }
+  return values.length ? '<em>' + esc(values.join(' · ')) + '</em>' : ''
+}
 // ImageJ recordings are translated to the same reviewed steps as the tool list.
 // Code typed here is never forwarded to an interpreter or to Fiji.
-function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
+function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch }) {
   const send = (input) => LabUI.request('image_macro', input, ui.events.signal)
   const current = recipe.steps.length > 0
   const btn = (id, icon, label, cls = '') =>
@@ -21,7 +54,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     '<div class="ijm-editor"><div class="ijm-reference"><div class="ijm-tabs" data-ijm="tabs" hidden><button type="button" data-ijm="showInputs">Inputs</button><button type="button" data-ijm="showLibrary">Commands</button></div><section class="lab-scroll ijm-inputs" data-ijm="inputBox" hidden><label class="lab-field" data-ijm="variants" hidden><span>Recording</span><select data-ijm="entry" aria-label="Choose a recording"></select></label><div data-ijm="controls"></div><button type="button" data-ijm="defaults">Restore defaults</button><div class="lab-quiet">These settings come from the recording. Only the displayed steps will be applied.</div><button type="button" data-ijm="resolved" class="border">Save chosen steps</button></section><section class="ijm-library" data-ijm="library"><h4>Insert a command</h4>' +
     '<label class="lab-search">' +
     ico('search') +
-    '<input type="search" aria-label="Find ImageJ commands" placeholder="Search commands…" data-ijm="search"></label>' +
+    '<input type="search" aria-label="Find recorded commands" placeholder="Search commands…" data-ijm="search"></label>' +
     '<div class="lab-scroll" data-ijm="list"></div></section></div><section class="ijm-main">' +
     '<div class="lab-row lab-wrap">' +
     btn('open', 'folder-open', 'Open .ijm', 'border') +
@@ -31,7 +64,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     '<div class="spacer"></div>' +
     btn('copy', 'copy', 'Copy') +
     btn('save', 'download', 'Save .ijm', 'border') +
-    '</div><div class="ijm-code"><div aria-hidden="true" data-ijm="lines"></div><textarea data-ijm="source" placeholder="Paste an ImageJ recording here, or choose an example." aria-label="ImageJ macro text" spellcheck="false" wrap="off" maxlength="65536" autocapitalize="off" autocomplete="off"></textarea></div>' +
+    '</div><div class="ijm-code"><div aria-hidden="true" data-ijm="lines"></div><textarea data-ijm="source" placeholder="Paste a recording here, or choose an example." aria-label=".ijm macro text" spellcheck="false" wrap="off" maxlength="65536" autocapitalize="off" autocomplete="off"></textarea></div>' +
     '<div class="lab-row lab-wrap ijm-summary"><strong data-ijm="status" role="status">Reading recorder commands…</strong><div class="spacer"></div>' +
     '<label class="lab-check" title="' +
     'Use built-in ImageJ-style filters when an equivalent is available. Both choices run in Cellfolio.' +
@@ -40,7 +73,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     (current ? '' : 'hidden') +
     '><option value="append">After my steps</option><option value="replace">Replace my steps</option></select></div>' +
     '<div class="ijm-preview lab-scroll" data-ijm="preview"></div>' +
-    '<div class="lab-quiet">Review the translation before applying. Scope and plugin settings can differ from ImageJ. Use Batch for multiple images.</div>' +
+    '<div class="lab-quiet">Check the translated steps and their scope before applying. Use Batch to fit a recording to multiple images.</div>' +
     '</section></div>'
   let guide,
     converted,
@@ -49,7 +82,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     warnings = [],
     applying = false
   ui.overlay(
-    'ImageJ recordings',
+    'Recordings',
     panel,
     'Apply steps',
     async () => {
@@ -183,9 +216,26 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     }
     download(data.text, 'text/plain;charset=utf-8', 'ijm', name + ' chosen steps')
   }
+  const batchAction = document.createElement('button')
+  batchAction.type = 'button'
+  batchAction.className = 'border'
+  batchAction.style.marginRight = 'auto'
+  batchAction.dataset.ijm = 'batch'
+  batchAction.innerHTML = ico('files') + 'Fit to batch'
+  batchAction.title = 'Resolve the recording separately for each original input'
+  batchAction.onclick = () => {
+    if (!converted) return
+    batch({
+      recording: { source: area.value, entry, inputs: { ...inputs }, preferFiji: field('native').checked },
+      sample: converted.recipe,
+      title: converted.name || 'Recorded steps',
+    })
+  }
+  submit.parentElement.prepend(batchAction)
   const alive = () => root.isConnected && ui.alive()
   const status = (msg, valid = false) => {
     field('status').textContent = msg
+    batchAction.disabled = !valid
     field('resolved').disabled = !valid
     submit.disabled = !valid
     field('copy').disabled = field('save').disabled = !valid
@@ -205,35 +255,6 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
     icons()
   }
   const notes = (messages) => messages.map((v) => '<div class="ijm-note">' + esc(v) + '</div>').join('')
-  const describeStep = ({ roi: r, position, params }) => {
-    const f = (n) => Math.round(n * 100) / 100
-    const values = []
-    if (position)
-      values.push(
-        Object.entries(position)
-          .map(([k, v]) => k.toUpperCase() + ' ' + (v + 1))
-          .join('  '),
-      )
-    if (r?.w && r?.h)
-      values.push(
-        (r.type === 'oval' ? 'Oval' : 'Rectangle') +
-          ' · ' +
-          f(r.w) +
-          ' × ' +
-          f(r.h) +
-          ' px at ' +
-          f(r.x) +
-          ', ' +
-          f(r.y),
-      )
-    else if (r?.type) values.push(r.type)
-    for (const [k, v] of Object.entries(params || {})) {
-      if (values.length >= 3) break
-      if (typeof v === 'number' || (typeof v === 'string' && v.length && v.length <= 40))
-        values.push(k.replaceAll('_', ' ') + ' ' + v)
-    }
-    return values.length ? '<em>' + esc(values.join(' · ')) + '</em>' : ''
-  }
   const lineCount = () => {
     const lines = area.value.split('\n').length
     field('lines').textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n')
@@ -293,7 +314,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
               (i + 1) +
               '</b><span>' +
               esc(s.name) +
-              describeStep(value.recipe.steps[i]) +
+              recordedStepInfo(value.recipe.steps[i]) +
               '</span><small>' +
               esc(s.engine) +
               (s.scope === 'plane' ? ' · Plane' : '') +

@@ -1,10 +1,10 @@
 // File access always originates from the user's picker or the open project.
-function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement }) {
+function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement, adaptive }) {
   const { button: b, field: f, help, request } = LabUI
   const files = meta.formats.map((k) => '.' + k).join(',')
   const active = doc.things.filter((o) => o.kind === 'image' && (o.imageLab || o.src))
   const jobs = []
-  const steps = recipe.steps.filter((s) => s.enabled !== false)
+  const steps = (adaptive?.sample || recipe).steps.filter((s) => s.enabled !== false)
   const names = new Map(meta.commands.map((op) => [op.id, op.name]))
   const hasMeasurements = steps.some((s) => /^(analyze|regions|tracking|morpho)\./.test(s.op))
   let busy = false,
@@ -24,12 +24,15 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
       esc(files) +
       '"></div>' +
       '<div class="il-jobs"></div><div class="il-progress" aria-live="polite"></div></div>' +
-      '<div class="il-plan"><h4>Current recipe</h4>' +
-      (steps.length
-        ? '<ol>' + steps.map((s) => '<li>' + esc(names.get(s.op) || s.op) + '</li>').join('') + '</ol>'
-        : help(
-            'The current display settings apply to each image. Add processing steps in Image Lab first if needed.',
-          )) +
+      '<div class="il-plan">' +
+      (adaptive
+        ? '<h4>' + esc(adaptive.title) + '</h4><div data-preflight></div><div data-plan></div>'
+        : '<h4>Current recipe</h4>' +
+          (steps.length
+            ? '<ol>' + steps.map((s) => '<li>' + esc(names.get(s.op) || s.op) + '</li>').join('') + '</ol>'
+            : help(
+                'The current display settings apply to each image. Add processing steps in Image Lab first if needed.',
+              ))) +
       f('batchAsset', 'Include in ZIP', 'png', 'select', {
         choices: [
           ['png', 'PNG views'],
@@ -42,9 +45,12 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
       f('batchMeasure', 'Measure the final selection or plane', !hasMeasurements, 'check') +
       f('batchContinue', 'Continue if a file fails', true, 'check') +
       help(
-        'Every ZIP includes a run log, the recipe and any measurements. A source must match the recipe’s channels and dimensions.',
+        adaptive
+          ? 'Uses the original inputs. Check the steps for each file before running. The ZIP includes a separate recipe per result.'
+          : 'Every ZIP includes a run log, the recipe and any measurements. A source must match the recipe’s channels and dimensions.',
       ) +
       '<div class="lab-row lab-wrap">' +
+      (adaptive ? b('checkFiles', 'list-checks', 'Check steps', '', 'border') : '') +
       b('standard', 'play', 'Run batch', '', 'primary') +
       b('halt', 'square', 'Stop', '', 'border', 'hidden') +
       '</div>' +
@@ -72,11 +78,22 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
     q('[data-cmd=halt]').hidden = !active
     q('[data-cmd=halt]').disabled = !active
     q('[data-cmd=standard]').hidden = active
-    q('[data-cmd=standard]').disabled = !jobs.length
+    q('[data-cmd=standard]').disabled = !jobs.length || (!!adaptive && !response?.completed)
+    if (adaptive) {
+      q('[data-cmd=checkFiles]').hidden = active
+      q('[data-cmd=checkFiles]').disabled = !jobs.length
+    }
     q('[data-cmd=empty]').disabled = !jobs.length
   }
   function forget() {
     response = null
+    if (adaptive) {
+      q('[data-preflight]').replaceChildren()
+      q('[data-plan]').innerHTML = help(
+        'The recording adjusts to each image’s dimensions, channels and calibration.',
+      )
+      q('[data-cmd=standard]').disabled = true
+    }
     err.textContent = ''
     out.innerHTML = ''
     out.hidden = true
@@ -156,7 +173,48 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
     if (row.status === 'Running' && target.offsetTop > main.offsetHeight)
       main.scrollTop = Math.max(0, target.offsetTop - main.clientHeight * 0.65)
   }
-  async function run() {
+  function showPlan(id) {
+    const row = response?.report[Number(id)]
+    if (!row) return
+    const plan = row.recording?.recipe
+    const list = q('[data-plan]')
+    if (!plan) {
+      list.textContent = row.error || 'No steps.'
+      return
+    }
+    const size = row.image.shape
+    const dims = size.x + ' × ' + size.y + ' px · ' + size.c + ' C × ' + size.z + ' Z × ' + size.t + ' T'
+    list.innerHTML =
+      help(dims) +
+      '<ol>' +
+      plan.steps
+        .map((s) => {
+          const details = recordedStepInfo(s)
+          return '<li>' + esc(names.get(s.op) || s.op) + details + '</li>'
+        })
+        .join('') +
+      '</ol>'
+    if (!plan.steps.length) list.innerHTML += help('Image settings only.')
+    const state = recordedStepInfo(plan)
+    if (state) list.innerHTML += state
+  }
+  function review(data) {
+    const rows = data.report
+    progress.innerHTML = '<span>' + data.completed + ' checked · ' + data.failed + ' failed</span>'
+    q('[data-preflight]').innerHTML =
+      '<label class="lab-field"><span>Review steps for</span><select data-view-plan>' +
+      rows
+        .map((r, i) => '<option value="' + i + '">' + esc(i + 1 + ' · ' + r.label) + '</option>')
+        .join('') +
+      '</select></label>'
+    q('[data-view-plan]').onchange = (e) => showPlan(e.target.value)
+    showPlan(0)
+    out.innerHTML = help(
+      'These steps were fitted to each input. Check the sizes and selected channels. No operations have run yet.',
+    )
+    out.hidden = false
+  }
+  async function run(checkRecording = false) {
     if (!jobs.length || busy) return
     forget()
     state(true)
@@ -165,7 +223,7 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
       const data = await ImageBatch.run(
         {
           jobs,
-          recipe,
+          ...(adaptive ? { recording: adaptive.recording, checkRecording } : { recipe }),
           assets: get('batchAsset').value,
           measure: get('batchMeasure').checked,
           continueOnError: get('batchContinue').checked,
@@ -196,6 +254,15 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
             .slice(0, 2)
             .map((r) => r.label + ' · ' + r.error)
             .join(' / ') + (errors.length > 2 ? ' · More failures in the run log.' : '')
+      if (checkRecording) {
+        review(data)
+        return
+      }
+      if (adaptive && data.completed) {
+        q('[data-plan]').innerHTML = help(
+          'Each completed image has a recipe in the Steps folder in the ZIP.',
+        )
+      }
       if (data.completed) {
         out.innerHTML =
           b(
@@ -249,6 +316,7 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
   }
   root.addEventListener('input', (e) => {
     e.stopPropagation()
+    if (e.target.matches('[data-view-plan]')) return
     if (e.target.dataset.index != null) jobs[+e.target.dataset.index].group = e.target.value
     if (e.target !== choose && e.target !== get('placeBatchImage')) forget()
   })
@@ -284,6 +352,7 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
         jobs.splice(+arg, 1)
         list()
       }
+      if (cmd === 'checkFiles') await run(true)
       if (cmd === 'standard') await run()
       if (cmd === 'zip' && response)
         download(response.archive, 'application/zip', 'zip', doc.name + ' batch')

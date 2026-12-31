@@ -65,10 +65,11 @@ const ImageBatch = (() => {
         rows: log,
       }),
     )
-    archive.put(
-      'Recipe.cfrecipe',
-      JSON.stringify({ format: 'cellfolio.image.v1', engine: result.engine, recipe }, null, 2),
-    )
+    if (recipe)
+      archive.put(
+        'Recipe.cfrecipe',
+        JSON.stringify({ format: 'cellfolio.image.v1', engine: result.engine, recipe }, null, 2),
+      )
     archive.put(
       'Processing report.json',
       JSON.stringify({ version: 1, engine: result.engine, report: result.report }, null, 2),
@@ -78,7 +79,20 @@ const ImageBatch = (() => {
     return archive.finish()
   }
   async function run(spec, { load, process, codec, progress = () => {}, signal }) {
-    const { jobs, assets = 'none', includeArchive = assets !== 'none', continueOnError = true } = spec
+    const { jobs, recording, checkRecording = false, continueOnError = true } = spec
+    const assets = checkRecording ? 'none' : (spec.assets ?? 'none')
+    const includeArchive = !checkRecording && (spec.includeArchive ?? assets !== 'none')
+    if (recording != null) {
+      check(
+        typeof recording === 'object' &&
+          typeof recording.source === 'string' &&
+          recording.source.trim() &&
+          recording.source.length <= 65536,
+        'Supply an image recording of up to 64 KiB.',
+      )
+      check(spec.recipe == null, 'Choose a recording or a fixed recipe.')
+    }
+    check(!checkRecording || recording, 'Choose a recording to check.')
     check(Array.isArray(jobs) && jobs.length && jobs.length <= 200, 'Choose between 1 and 200 input sets.')
     check(
       ['none', 'png', 'tiff', 'rois', 'frames'].includes(assets),
@@ -86,7 +100,11 @@ const ImageBatch = (() => {
     )
     check(assets === 'none' || includeArchive, 'Enable ZIP export to return processed files.')
     check(!includeArchive || codec, 'The export library is unavailable.')
-    const recipe = spec.measure ? measure(spec.recipe || {}) : spec.recipe || {}
+    const recipe = recording ? null : spec.measure ? measure(spec.recipe || {}) : spec.recipe || {}
+    const settings = recording
+      ? { recording: { ...recording, measure: spec.measure ?? recording.measure ?? false }, checkRecording }
+      : { recipe }
+    let planSize = 0
     const merged = new Map(),
       files = []
     let cells = 0,
@@ -112,7 +130,7 @@ const ImageBatch = (() => {
         check(Array.isArray(sources) && sources.length, 'Choose one or more files per job.')
         response = await process({
           sources,
-          recipe,
+          ...settings,
           returnPreview: assets === 'png',
           includeRegions: false,
           thresholdPreview: false,
@@ -143,7 +161,23 @@ const ImageBatch = (() => {
         shape,
         dtype,
       }))
-      row.status = 'Complete'
+      row.status = checkRecording ? 'Checked' : 'Complete'
+      if (recording) {
+        check(response.recording?.recipe, 'The processor did not return the resolved steps.')
+        const { recipe: plan, ...summary } = response.recording
+        row.recording = { ...summary, count: plan.steps.length }
+        const file = JSON.stringify({ format: 'cellfolio.image.v1', engine: result.engine, recipe: plan })
+        planSize += file.length
+        check(
+          planSize <= 12e6,
+          'The expanded recordings exceed 12 million characters. Choose fewer images.',
+        )
+        if (checkRecording) row.recording.recipe = plan
+        else if (includeArchive) {
+          row.stepsFile = 'Steps/' + base(i, label) + '.cfrecipe'
+          files.push({ filename: row.stepsFile, bytes: file })
+        }
+      }
       row.tables = response.tables.map((t) => ({ name: t.name, rows: t.rows.length }))
       const seen = new Map()
       for (const t of response.tables) {

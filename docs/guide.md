@@ -163,11 +163,15 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 | Make a presentation copy | Use reversible layers and masks. Keep raw images and the processing record separately. Clearly distinguish illustrative editing from quantitative results. |
 | Replay a workflow | Review the steps, regions and scale. Batch processing applies a common recipe to compatible sources. Inspect individual failures and results. |
 
-**Fit a recording to an image.** In Image Lab open the history, choose **ImageJ recordings → Examples → Fit regions to the image** and review the four measurement windows. **After my steps** reads the current result. **Replace my steps** reads the first input. The preview identifies the dimensions it used. Applying a recording creates editable steps with fixed coordinates. Translate again for another size or calibration. If you crop or change the axes in the recording, read dimensions before the change or start a new recording on the result.
+**Fit a recording to an image.** In Image Lab open **Steps**, choose **Recordings → Examples → Fit regions to the image** and review the four measurement windows. **After my steps** reads the current result. **Replace my steps** reads the first input. The preview identifies the dimensions it used. Applying a recording creates editable steps with fixed coordinates. Translate again for another size or calibration. If you crop or change the axes in the recording, read dimensions before the change or start a new recording on the result.
 
 **Choose inputs without editing text.** Open **Examples → Adjustable measurement rows**. On the **Inputs** tab, choose **Measure a row**, change the window count and select a shape. Clear **Keep regions** if you only need the results table. **Save chosen steps** writes the displayed choices as fixed commands. **Save .ijm** keeps the original text, including the other recording and the default settings.
 
 ![Recording inputs for four measurement regions and the list of translated steps](images/recording-inputs.png)
+
+**Fit one recording to several images.** Choose **Fit to batch** and add files or open sources. **Check steps** reads the first input in each set and calculates the steps for that set. It starts from the original inputs, even when your open image already has edits. Use **Review steps for** to check the window size and coordinates for each file before you choose **Run batch**. Each successful result has its own recipe in the ZIP’s **Steps** folder. **Open tables** adds the measurements to your figure.
+
+![Different input sizes with a reviewed list of measurement windows](images/recording-batch.png)
 
 The `.ijm` macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
 

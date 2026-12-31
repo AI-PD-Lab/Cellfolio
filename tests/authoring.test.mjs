@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { unzipSync, strFromU8 } from 'fflate'
 import assert from 'node:assert/strict'
 import { engine as E } from '../scripts/common.mjs'
 import { service } from '../server/api.mjs'
@@ -540,6 +541,55 @@ test(
     assert.equal(doc.sheets[0].rows[0][1], 'Original')
     assert.equal(doc.things.length, 1)
     assert.ok(doc.sheets[0].example)
+    const recording = {
+      source:
+        'macro "Windows" {n=getNumber("Count",3);for(i=0;i<n;i++){makeRectangle(i*getWidth()/n,0,floor(getWidth()/n),getHeight());run("Measure");} } macro "Second" {run("Invert");}',
+      inputs: { Count: 4 },
+    }
+    const sets = [jobs[0], bad, { label: 'Motion', sources: [{ sample: 'motion' }] }]
+    const adaptive = { jobs: sets, recording, includeArchive: true }
+    const preview = await execute('batch_images', { ...adaptive, checkRecording: true })
+    assert.equal(preview.completed, 2)
+    assert.equal(preview.failed, 1)
+    assert.equal(preview.tables.length, 0)
+    assert.ok(!preview.resource)
+    assert.equal(preview.report[0].recording.recipe.steps[0].roi.w, 100)
+    assert.equal(preview.report[2].recording.recipe.steps[0].roi.w, 72)
+    const mixed = await execute('batch_images', adaptive)
+    assert.equal(
+      mixed.tables.reduce((size, t) => size + t.rows.length, 0),
+      8,
+    )
+    const zip = unzipSync(Buffer.from(mixed.resource.blob, 'base64'))
+    assert.ok(!zip['Recipe.cfrecipe'])
+    assert.equal(Object.keys(zip).filter((k) => k.endsWith('.cfrecipe')).length, 2)
+    const planned = JSON.parse(strFromU8(zip[mixed.report[2].stepsFile]))
+    assert.deepEqual(planned.recipe, preview.report[2].recording.recipe)
+    assert.ok(!strFromU8(zip['Processing report.json']).includes('Second'))
+    const saved = await execute('edit_image', { sources, recording, measurements: [0] })
+    const link = { id: saved.id, object: saved.object }
+    assert.deepEqual(
+      (await read(link.id)).doc.things[0].imageLab.recipe,
+      preview.report[0].recording.recipe,
+    )
+    assert.ok(!JSON.stringify((await read(link.id)).doc).includes('getNumber'))
+    const pre = await execute('read_image', {
+      ...link,
+      recording: { ...recording, entry: 1, inputs: {} },
+      checkRecording: true,
+    })
+    assert.equal(pre.history.length, 0)
+    assert.equal(pre.recording.recipe.steps[0].op, 'edit.invert')
+    await assert.rejects(execute('edit_image', { ...link, recording, recipe: { steps: [] } }))
+    const project = await execute('batch_figure', {
+      id: saved.id,
+      jobs: [{ object: saved.object }, { sources }],
+      recording,
+    })
+    assert.equal(project.outputs[0].rows, 8)
+    await assert.rejects(execute('batch_images', { jobs, recording, recipe: { steps: [] } }))
+    await assert.rejects(execute('process_image', { sources, recording, recipe: { steps: [] } }))
+    await assert.rejects(execute('process_image', { sources, recording: { source: 'open("external");' } }))
     const none = await execute('batch_images', { jobs: [bad] })
     assert.equal(none.completed, 0)
     assert.equal(none.tables.length, 0)

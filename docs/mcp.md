@@ -646,6 +646,21 @@ For a file containing several named recordings, pass `review: true` and inspect 
 }
 ```
 
+Use `recording` instead of `recipe` on `process_image`, `read_image`, `edit_image`, `batch_images` or `batch_figure` to fit those steps to the first original input of each set. On the read tools, pass `checkRecording: true` to translate without processing. In the following `batch_images` call, inspect each `report[].recording.recipe` and check for errors. Repeat with `checkRecording: false` and `includeArchive: true` to get tables, a report and a separate resolved recipe for each successful input. A saved image stores its resolved recipe. Unselected recordings and original script text are omitted.
+
+```json
+{
+  "jobs": [
+    {"sources": [{"sample": "spots"}]},
+    {"sources": [{"sample": "motion"}]}
+  ],
+  "recording": {
+    "source": "w=getWidth(); h=getHeight(); makeRectangle(w/4,h/4,w/2,h/2); run(\"Measure\");"
+  },
+  "checkRecording": true
+}
+```
+
 ## Adjust colors on a figure layer
 
 Use `editor_guide` with `command: "appearance"` to see display adjustments, sample curves and ranges. Call `inspect_figure` with `histogram: {"layer":"signal","before":0,"trim":0.005,"bins":true}` for the layer before its first effect. Omit `before` to see final colors. The result contains approximate isolated display statistics and suggested levels on RGB luminance and each color channel. A uniform channel has no suggested range. Trimming applies to each tail separately.

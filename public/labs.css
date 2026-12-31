@@ -1849,6 +1849,30 @@
   font-weight: 625;
   color: var(--subtle);
 }
+#lab .il-plan [data-plan] em {
+  color: var(--subtle);
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+}
+#lab .il-plan [data-plan] ol {
+  margin-top: 6px;
+  max-height: 165px;
+}
+#lab .il-plan [data-plan] li + li {
+  margin-top: 5px;
+}
+#lab .il-plan [data-plan] {
+  overflow-wrap: anywhere;
+}
+#lab .il-plan [data-preflight] label {
+  margin-bottom: 0;
+}
+#lab .il-plan:has([data-preflight]) .lab-row button {
+  font-size: 12px;
+  padding-inline: 8px;
+}
+#lab .il-jobs .job-checked output,
 #lab .il-jobs .job-complete output {
   color: #087964;
 }

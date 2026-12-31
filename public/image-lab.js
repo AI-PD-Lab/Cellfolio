@@ -766,8 +766,8 @@ async function openImageLab({
         ? b(
             'imageRecorder',
             'file-code-2',
-            'ImageJ recordings',
-            'Import and record ImageJ commands',
+            'Recordings',
+            'Import or save .ijm recordings',
             'border lab-link',
           )
         : '') +
@@ -846,7 +846,7 @@ async function openImageLab({
       b(
         'imageRecorder',
         'file-code-2',
-        'ImageJ recordings',
+        'Recordings',
         'Convert ImageJ macros or export recorded steps',
         'lab-link',
       ) +
@@ -2838,6 +2838,7 @@ async function openImageLab({
     imageRecorder(ui, {
       meta,
       recipe,
+      batch,
       imageAt: (append) => (append ? stored() : baseResult.sources[0]),
       name: name(),
       initial,
@@ -2884,10 +2885,11 @@ async function openImageLab({
       },
     })
   }
-  function batch() {
+  function batch(adaptive) {
     if (!baseResult || busy || trial || showOriginal)
       throw Error('Apply tools and return to the processed view first.')
     batchDialog(ui, {
+      adaptive,
       recipe,
       sources,
       meta,

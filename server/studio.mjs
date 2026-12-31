@@ -1310,6 +1310,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             200,
           ),
           recipe: image.recipe,
+          recording: image.recording,
           measure: bool,
           continueOnError: bool,
           dryRun: bool,
@@ -1386,6 +1387,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           develop: image.sources.items.properties.develop,
           sourceIndex: index,
           recipe: image.recipe,
+          recording: image.recording,
           imageSteps,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
@@ -1429,6 +1431,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           develop: image.sources.items.properties.develop,
           sourceIndex: index,
           recipe: image.recipe,
+          recording: image.recording,
           imageSteps,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
@@ -1438,6 +1441,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             description: 'Replace display tone settings. Use false to return to channel levels.',
           },
           probe: image.probe,
+          checkRecording: image.checkRecording,
           thumbnails: image.thumbnails,
           includeTracks: image.includeTracks,
           includeScan: image.includeScan,
@@ -2642,10 +2646,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         sources,
       }
     })
+    check(!(a.recipe && a.recording), 'Choose one recording or one fixed recipe.')
     const { report, tables, example, completed, failed } = await science.execute('batch_images', {
       jobs,
-      recipe: a.recipe || {},
-      measure: a.measure ?? true,
+      ...(a.recording ? { recording: a.recording } : { recipe: a.recipe || {} }),
+      measure: a.measure ?? a.recording?.measure ?? !a.recording,
       continueOnError: a.continueOnError ?? false,
     })
     check(completed && tables.length, 'No measurements to add. Check inputs or enable measure.')
@@ -2830,6 +2835,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const source = setupImage(d, a)
     const { target, sources } = source
     let { recipe } = source
+    if (a.recording)
+      check(
+        !prepared &&
+          ['recipe', 'imageSteps', 'append', 'layers', 'hideBase', 'tone', 'develop', 'sourceIndex'].every(
+            (key) => a[key] == null,
+          ),
+        'A recording starts with original inputs. Use it separately from recipe changes or development settings.',
+      )
     if (a.imageSteps) {
       check(
         ['recipe', 'append', 'layers', 'hideBase', 'tone', 'develop', 'sourceIndex'].every(
@@ -2844,7 +2857,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const { maxSide, probe, includeRegions, returnPreview, thresholdPreview } = a
       return science.run('image', {
         sources,
-        recipe,
+        ...(a.recording ? { recording: a.recording } : { recipe }),
+        checkRecording: a.checkRecording,
         probe,
         maxSide,
         includeRegions,
@@ -2882,11 +2896,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       prepared ??
       (await science.run('image', {
         sources,
-        recipe,
+        ...(a.recording ? { recording: a.recording } : { recipe }),
         export: 'png',
         probe: a.probe,
         includeRegions: false,
       }))
+    if (a.recording) recipe = result.recording.recipe
     const active = result.images[result.image],
       w = result.volume?.size?.[0] ?? result.sequence?.size?.[0] ?? active.shape.x,
       h = result.volume?.size?.[1] ?? result.sequence?.size?.[1] ?? active.shape.y
@@ -2983,6 +2998,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         name: active.name,
         shape: active.shape,
         unit: active.calibration.unit,
+        ...(result.recording ? { recording: result.recording } : {}),
         history: result.history,
         notes: result.notes,
         engine: result.engine,
