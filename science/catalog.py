@@ -38,6 +38,7 @@ import comparisons  # noqa: F401
 import survival  # noqa: F401
 import hazard
 import subdistribution
+import event_profiles
 import time_events  # noqa: F401
 import generalized  # noqa: F401
 import validation  # noqa: F401
@@ -385,6 +386,7 @@ association.register(CONTROLS, ALIASES, select, number, check, vector)
 simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 curve_selection.register(CONTROLS, ALIASES, select, number, check)
 curve_readings.register(CONTROLS, ALIASES, METHODS)
+event_profiles.register(CONTROLS, METHODS, ALIASES, select, check, vector)
 roles.register(METHODS)
 category_order.register(CONTROLS, METHODS)
 contrast_plans.register(CONTROLS, METHODS, select, number)

@@ -83,6 +83,18 @@ class Risk:
             np.add.at(diff, self.left, -v)
         return np.cumsum(diff[:0:-1], axis=0)[::-1]
 
+    def denominator_derivative(self, weights):
+        """Derivative of each risk denominator with respect to case weights.
+
+        Compute a few event times at a time for robust profile intervals.
+        """
+
+        def block(start, stop):
+            j = np.arange(start, stop)[:, None]
+            return ((j >= self.left) & (j < self.end)) * weights
+
+        return block
+
     def by_failure(self, v):
         return np.add.reduceat(v, self.offset, axis=0)
 
@@ -722,6 +734,11 @@ def fit(a):
     )
     wald(a, design, beta, errors)
     design.report_coding(a)
+    from event_profiles import profile_curves
+
+    profile_curves(
+        a, design, center, scale, beta, errors, parts, levels, subject, start, sandwich if robust else None
+    )
     a.note(
         "Hazard ratios describe one step in each fitted design column, holding other columns fixed. Check interactions before interpreting a main effect. "
         + ties.title()

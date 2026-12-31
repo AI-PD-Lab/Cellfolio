@@ -2384,10 +2384,14 @@ async function openDataLab({
       pairSurvival: () => colIndices.length >= 3,
       scoreTrend: () => colIndices.length >= 3,
       hazardRatio: () => colIndices.length >= 3,
+      eventBands: () => false,
+      profileCompare: () => false,
+      profileTimes: () => false,
       contrastPlan: () => planned,
       contrastInference: () => hasContrasts,
       contrastDraws: () => joint,
       adjust: () =>
+        !m.controls.includes('eventProfiles') &&
         (!hasContrasts || settings.contrastInference === 'pointwise') &&
         (key !== 'roc' || colIndices.length > 2) &&
         (key !== 'competing' || settings.cifCompare !== 'none' || settings.grayTest !== 'none') &&
@@ -2510,6 +2514,7 @@ async function openDataLab({
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
         if (ctl.type === 'levelOrder') return ''
+        if (ctl.type === 'eventProfiles') return EventProfiles.entry(settings)
         if (ctl.type === 'contrastPlan') return ContrastPlan.entry(settings)
         if (k === 'categoryLayer') {
           const shapes = { bars: 'meanbar', plain: 'dotplot', box: 'boxplot', violin: 'violin', rain: 'raincloud' }
@@ -3568,6 +3573,19 @@ async function openDataLab({
       field.value = arg
       return ui.field(field.dataset.bind, field, 'change')
     }
+    if (action === 'eventProfiles')
+      return EventProfiles.open(ui, lookup(), settings, meta, source(), colIndices, (updates) => {
+        Object.assign(settings, updates)
+        changed = true
+        tablePage = tableIndex = 0
+        drawInspector()
+        const stamp = runNumber + 1
+        schedule(0)?.then(() => {
+          if (!ui.alive() || stamp !== runNumber || !result || workflow) return
+          const i = result.plots.findIndex((p) => / by profile( · |$)/.test(p.title))
+          if (i !== -1 && (kind !== 'plot' || ordinal !== i)) showOutput('plot', i)
+        })
+      })
     if (action === 'comparisonPlan') return editComparisons()
     if (action === 'pickVariables' || action === 'orderLevels')
       return VariablePicker.open(ui, lookup(), settings, source(), colIndices, action === 'orderLevels', (cols, order) => {

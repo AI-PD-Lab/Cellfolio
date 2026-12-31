@@ -24,13 +24,14 @@ const RegressionUI = (() => {
       }
       const levels = [...values]
       const factor = text || Object.hasOwn(coding, key)
-      return { key, title: input.headers[col], count, text, factor, levels, ref: coding[key] ?? null }
+      return { key, col, title: input.headers[col], count, text, factor, levels, ref: coding[key] ?? null }
     })
   function field(m, k, ctl, settings, idx, input) {
     const single = singleModel(m)
     if (!single && m.design !== 'regressionModels') return null
     const subset = m.id === 'best_subsets'
     if (k === 'termMandatory' || k === 'termModels' || k === 'hazardModel') return ''
+    if (!['termCoding', 'termFocal', 'termBy'].includes(k)) return null
     const { button: b, help, field: f } = LabUI
     const v = settings[k] ?? ctl.default
     const rows = subjects(input, predictors(m, idx, settings), settings.termCoding)
@@ -362,5 +363,7 @@ const RegressionUI = (() => {
     left()
     right()
   }
-  return { field, open }
+  const columns = (m, idx, options, input) =>
+    subjects(input, predictors(m, idx, options), options.termCoding)
+  return { field, open, columns }
 })()

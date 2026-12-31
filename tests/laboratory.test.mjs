@@ -167,8 +167,27 @@ test('The same private worker handles editor requests and local MCP', enabled, a
         .filter((r) => r[1] === 5)
         .map(([id, , t, d, x, g]) => [t, d === 0 ? 0 : 1 + (id % 2), g, x]),
     },
-    options: { targetCause: 2, censorGroups: true, riskWeights: true, causeSpecific: true },
+    options: {
+      targetCause: 2,
+      censorGroups: true,
+      riskWeights: true,
+      causeSpecific: true,
+      eventBands: true,
+      profileTimes: [1, 6, 12, 25],
+      eventProfiles: {
+        fields: ['Score'],
+        rows: [
+          { name: 'Low', values: [-0.5] },
+          { name: 'High', values: [0.5] },
+        ],
+      },
+    },
   })
+  assert.match(sub.controls.eventProfiles.help, /fields/)
+  assert.equal(competing.tables.find((t) => t.name === 'Profile readings').rows.length, 8)
+  const curvesByProfile = competing.plots.find((p) => p.title === 'Cumulative incidence by profile')
+  assert.equal(curvesByProfile.series[0].shape, 'band')
+  assert.ok(ScientificDrawing.svg(ScienceData.chart({ plot: curvesByProfile })).includes('High'))
   assert.equal(competing.tables[0].name, 'Fine–Gray model')
   assert.equal(competing.plots[0].series.length, 2)
   assert.equal(competing.plots.find((p) => p.title === 'Estimated censoring survival').series.length, 2)

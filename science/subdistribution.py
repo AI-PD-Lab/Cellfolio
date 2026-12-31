@@ -112,6 +112,35 @@ class FineGray(Risk):
                 result[group.comp] += group.exposure(by_time)
         return result
 
+    def denominator_derivative(self, weights):
+        ordinary = super().denominator_derivative(weights)
+        cached = []
+        for group in self.curves.values():
+            if not len(group.comp):
+                continue
+            eta = weights[group.comp] / group.gobs
+            # Sum the weight at exits of prior competitors at each censoring time.
+            prior = np.r_[0.0, np.cumsum(eta)][group.included]
+            available = group.n - group.count
+            jumps = np.divide(prior, available, out=np.zeros_like(prior), where=available > 0)
+            sums = np.r_[0.0, np.cumsum(jumps * group.count / group.n)]
+            upto = np.searchsorted(group.times, self.grid)
+            cached.append((group, eta, jumps, sums, upto))
+
+        def block(start, stop):
+            out = ordinary(start, stop)
+            for g, eta, jumps, sums, upto in cached:
+                count = upto[start:stop, None]
+                survival = g.g[start:stop, None]
+                out[:, g.comp] += survival * eta * (np.arange(start, stop)[:, None] >= g.left)
+                if len(g.censored):
+                    # Derivative of G(t-)/G(T-) with respect to case mass.
+                    out[:, g.ids] += survival * sums[np.minimum(count, g.through)]
+                    out[:, g.censored] -= survival * jumps[g.at] * (g.at < count)
+            return out
+
+        return block
+
     def correction(self, weight, ip):
         result = np.zeros_like(self.x)
         moment = self.by_failure(ip)
@@ -345,6 +374,11 @@ def fit(a):
         True,
         unit,
         detail["expected"],
+    )
+    from event_profiles import profile_curves
+
+    profile_curves(
+        a, design, center, scale, b, cov, [(np.arange(len(t)), fg, detail)], ["All"], ids, influence=delta
     )
     a.note(
         f"Event {target} is the target. Positive alternative codes represent competing first events. Code 0 means right censoring. A subdistribution hazard ratio is not a ratio of probabilities."

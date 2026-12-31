@@ -1,0 +1,184 @@
+#lab .lab-pop:has(#epPanel) {
+  width: min(812px, 100%);
+  min-width: 0;
+}
+#epPanel {
+  font-size: 13px;
+  line-height: 1.45;
+  min-width: 0;
+}
+#epPanel [hidden] {
+  display: none;
+}
+#epPanel :is(.ep-tools, .ep-bar, .ep-actions, .ep-tools label, .ep-bands) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#epPanel .ep-tools {
+  margin: 14px 0 6px;
+  flex-wrap: wrap;
+}
+#epPanel .ep-tools label {
+  font-weight: 600;
+  min-width: 0;
+}
+#epPanel select,
+#epPanel input:not([type='checkbox']) {
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  font-size: 13px;
+}
+#epPanel .ep-tools select {
+  width: auto;
+  max-width: 230px;
+  font-weight: 450;
+}
+#epPanel .ep-hint {
+  margin: 4px 0 12px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+#epPanel .ep-table {
+  max-height: min(37vh, 325px);
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+}
+#epPanel table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  text-align: left;
+}
+#epPanel table :is(td, th) {
+  padding: 6px;
+  vertical-align: middle;
+  min-width: 128px;
+}
+#epPanel thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f7f6fc;
+  color: #443969;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  box-shadow: 0 1px var(--rule);
+}
+#epPanel thead small {
+  display: block;
+  color: var(--subtle);
+  font-weight: 400;
+  font-size: 11px;
+  margin-top: 1px;
+}
+#epPanel table :is(td, th):first-child {
+  min-width: 152px;
+  padding-left: 9px;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+#epPanel table :is(td, th):last-child {
+  width: 1%;
+  min-width: 105px;
+  position: sticky;
+  right: 0;
+  z-index: 1;
+}
+#epPanel table thead :is(th:first-child, th:last-child) {
+  z-index: 3;
+}
+#epPanel table tbody :is(td, th) {
+  background: white;
+  font-weight: 400;
+  border-bottom: 1px solid var(--rule);
+}
+#epPanel table tbody tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+#epPanel .ep-actions {
+  gap: 4px;
+  justify-content: flex-end;
+}
+#epPanel .ep-actions button,
+.ep-actions span {
+  width: 28px;
+  height: 29px;
+  min-width: 0;
+  padding: 0;
+  justify-content: center;
+  text-align: center;
+  border-color: transparent;
+}
+#epPanel .ep-actions span {
+  color: var(--purple);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 29px;
+}
+#epPanel .ep-actions button:hover {
+  background: #f2effb;
+}
+#epPanel .ep-bar {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--subtle);
+  margin: 7px 0 13px;
+}
+#epPanel .ep-bar button {
+  border-color: transparent;
+  height: 28px;
+  font-size: 12px;
+  color: var(--subtle);
+}
+#epPanel .ep-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: end;
+  margin-top: 13px;
+}
+#epPanel .ep-options label {
+  min-width: 0;
+  line-height: 1.5;
+  font-weight: 550;
+}
+#epPanel .ep-options :is(select, input:not([type='checkbox'])) {
+  display: block;
+  margin-top: 3px;
+  font-weight: 400;
+}
+#epPanel .ep-bands {
+  height: 34px;
+}
+#epPanel .ep-warn {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fdf4db;
+  color: #76501a;
+}
+#epPanel #epEmpty {
+  margin: 12px;
+  text-align: center;
+  color: var(--subtle);
+}
+@media (max-width: 650px) {
+  #epPanel .ep-options {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  #epPanel table tbody :is(td, th):is(:first-child, :last-child) {
+    position: static;
+  }
+  #epPanel table thead th:is(:first-child, :last-child) {
+    left: auto;
+    right: auto;
+  }
+  #epPanel .ep-tools select {
+    max-width: 158px;
+  }
+}
