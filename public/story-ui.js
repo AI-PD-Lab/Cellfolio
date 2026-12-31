@@ -41,7 +41,8 @@ const StoryUI = (() => {
   function open(options = {}) {
     if ($('#storyEditor')) return
     const base = doc,
-      start = activeDraft
+      start = activeDraft,
+      revision = saveIteration
     const d = Artboards.page(doc)
     const objects = S.content(d)
     if (!objects.length) return toast('Add some visible artwork to this page first.')
@@ -59,7 +60,7 @@ const StoryUI = (() => {
       plan,
       at = 0,
       time = 0,
-      tab = 'step',
+      tab = options.export ? 'export' : 'step',
       picks = new Set(),
       lastPick = '',
       lastFrame,
@@ -95,7 +96,7 @@ const StoryUI = (() => {
       fieldNode = (k) => q('[data-field="' + k + '"]'),
       btn = (k) => q('[data-st="' + k + '"]')
     const out = {
-      format: 'gif',
+      format: Object.hasOwn(formats, options.format) ? options.format : list().length > 1 ? 'gif' : 'pdf',
       width: Math.min(1000, Math.round(d.w)),
       fps: 12,
       repeat: true,
@@ -173,7 +174,7 @@ const StoryUI = (() => {
       }
     }
     function save() {
-      if (doc !== base || activeDraft !== start)
+      if (doc !== base || activeDraft !== start || saveIteration !== revision)
         return status('The active figure changed. Reopen Figure steps.', true)
       try {
         const safe = steps && S.validate(steps, doc.things)
@@ -183,6 +184,7 @@ const StoryUI = (() => {
             else delete doc.storyboard
           })
         root.close()
+        options.applied?.(safe)
         toast(safe ? 'Figure steps applied. Undo restores the previous version.' : 'Steps cleared.')
       } catch (e) {
         fail(e)
@@ -353,14 +355,15 @@ const StoryUI = (() => {
       if (playing) return pause()
       if (!step()) return
       if (time >= plan.durationMs) time = 0
-      const first = performance.now() - time
+      const startTime = time,
+        first = performance.now() - time
       playing = true
       playingIcon()
       selection()
       range = ''
       function next(now) {
         if (!playing || !root.open) return
-        seekTo(Math.min(now - first, until))
+        seekTo(Math.min(Math.max(now - first, startTime), until))
         if (time >= until) return pause()
         animationId = requestAnimationFrame(next)
       }
@@ -368,12 +371,23 @@ const StoryUI = (() => {
     }
     function go(i) {
       if (!list()[i]) return
+      const point = plan.steps[i]
+      const animate =
+        player &&
+        i === at + 1 &&
+        point.atMs > point.startMs &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
       pause()
-      at = i
       range = ''
       picks.clear()
-      renderStep()
-      form()
+      if (animate) {
+        seekTo(point.startMs)
+        play(point.atMs)
+      } else {
+        at = i
+        renderStep()
+        form()
+      }
     }
     function setPlayer(on) {
       pause()
@@ -446,7 +460,7 @@ const StoryUI = (() => {
       return `<div class="stSub">Auto steps</div>
        ${select('scope', 'Start with', { page: 'Entire artboard', ...(selected.length ? { selection: 'Selected layers · ' + selected.length } : {}) }, auto.scope)}
        ${select('mode', 'Display', { reveal: 'Reveal in sequence', isolate: 'One group at a time', focus: 'Highlight each group' }, auto.mode)}
-       ${select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order' } : {}) }, auto.order)}
+       ${select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', layers: 'Every layer', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order', first: 'Selection first, then page' } : {}) }, auto.order)}
        ${select('count', 'Number of steps', Object.fromEntries([['auto', 'Automatic · ' + maximum], ...Array.from({ length: Math.max(0, maximum - 1) }, (_, i) => ['n' + (i + 1), String(i + 1)])]), auto.count && auto.count < maximum ? 'n' + auto.count : 'auto')}
        ${tip('This replaces the current steps in the preview. Undo any time before applying.')}
        ${button('build', 'wand-sparkles', 'Build ' + (auto.count || maximum) + ' ' + ((auto.count || maximum) === 1 ? 'step' : 'steps'), 'primary wide')}
@@ -710,7 +724,8 @@ const StoryUI = (() => {
         if (tab === 'auto') {
           auto[k] = k === 'count' ? (v === 'auto' ? 0 : Number(v.slice(1))) : v
           if (k === 'order' || k === 'scope') auto.count = 0
-          if (k === 'scope' && v === 'page' && auto.order === 'selection') auto.order = 'smart'
+          if (k === 'scope' && v === 'page' && ['selection', 'first'].includes(auto.order))
+            auto.order = 'smart'
           form()
           return
         }
@@ -963,7 +978,10 @@ const StoryUI = (() => {
         ? ''
         : list().length + ' proposed steps. Review the sequence, then apply to keep it.',
     )
-    if (options.present) setPlayer(true)
+    if (options.present) {
+      setPlayer(true)
+      if (options.autoplay) play()
+    }
   }
   return { open }
 })()

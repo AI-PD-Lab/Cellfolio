@@ -151,13 +151,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Use present for slides and animation, with previousSteps for follow-up timing and motion. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
         sheet: text('Worksheet ID in this saved project for a graph or statistical request. Omit to use a named sheet, the selected chart or the single worksheet.'),
         inputColumns: array(text('Exact column heading in its intended method order.'), 256),
         imageTable:{...index,description:'With previousImage and a plot or statistics request, use this zero-based measurement table index. Omit only when the headings match one table.'},
+        previousSteps:{
+          ...record({project:id,board,step:{type:'integer',minimum:1,maximum:editor.Storyboard.maxSteps},commands:array(record({op:oneOf('storyboard'),ids:array(layerId,1500),options:obj},['op','ids','options']),editor.AssistantStory.limit)},['project','board','step','commands']),
+          description:'Pass stepPlan from an earlier slide or animation preview to adjust timing, visibility or movement on the same page. Only numbered storyboard edits are accepted.'
+        },
         previousImage:{
           ...record({sample:bool,project:id,board,object:layerId,steps:imageSteps},['sample','steps']),
           description:'Pass back imagePlan from a prior preview. Add an image operation, change the last setting or graph and analyze a measurement column. The plan holds tool names and settings, never pixel data.',
@@ -3322,8 +3326,75 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       imageBeforeMeasurements: a.imageBeforeMeasurements ?? next.beforeMeasurements,
     }
   }
+  async function proposeSteps(a, doc, result, task) {
+    check(a.id, 'Provide a saved figure to preview presentation steps.')
+    const { AssistantStory: H, Storyboard: S } = editor
+    const proposed = H.prepare(B.page(doc), a.ids || [], task.raw, a.previousSteps)
+    const { info, step, commands, page } = proposed
+    const steps = info.steps.map(({ id, ...s }) => s)
+    const reply = {
+      ...result,
+      text:
+        proposed.change +
+        '. ' +
+        steps.length +
+        (steps.length === 1 ? ' step' : ' steps') +
+        ' · ' +
+        +(info.durationMs / 1000).toFixed(2) +
+        ' s',
+      storyboard: { durationMs: info.durationMs, steps, selected: step, unused: info.unused.length },
+      stepPlan: { project: a.id, board: result.board, step, commands },
+      ...(commands.length
+        ? {
+            edit: {
+              name: 'edit_figure',
+              arguments: { id: a.id, board: result.board, commands, dryRun: true },
+            },
+          }
+        : {}),
+      next: commands.length
+        ? 'Review these numbered steps, then set dryRun to false on edit_figure to save a new revision. For revisions to the preview, pass stepPlan as previousSteps.'
+        : 'The saved steps are unchanged. Pass stepPlan as previousSteps to prepare a revision.',
+    }
+    if (a.preview) {
+      check(engine.graphics?.png, 'Use a desktop installation for a PNG preview.')
+      const frame = S.frame(page, step - 1)
+      const width = Math.max(1, Math.min(Math.round(frame.w), 1000, Math.floor((1500 * frame.w) / frame.h)))
+      const rendered = await engine.graphics().png(frame, { width })
+      reply.preview = 'data:image/png;base64,' + rendered.bytes
+    }
+    return reply
+  }
+  function continueSteps(a) {
+    const { project, board, step, commands } = a.previousSteps
+    check(
+      typeof project === 'string' &&
+        project &&
+        typeof board === 'string' &&
+        board &&
+        Number.isInteger(step) &&
+        step > 0 &&
+        step <= editor.Storyboard.maxSteps &&
+        Array.isArray(commands),
+      'Use stepPlan from a presentation preview.',
+    )
+    check(
+      (a.id == null || a.id === project) && (a.board == null || a.board === board),
+      'Continue the steps on the original project and artboard.',
+    )
+    check(
+      (!a.skill || a.skill === 'present') &&
+        (!a.mode || a.mode === 'chat') &&
+        !a.previousFigure &&
+        !a.previousImage &&
+        !a.placement,
+      'Keep a presentation preview separate from image or diagram previews.',
+    )
+    return { ...a, id: project, board, skill: 'present' }
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    if(a.previousSteps!=null)a=continueSteps(a)
     if (a.previousImage) a = await continueImage(a)
     else check(a.imageTable == null, 'Pass previousImage to choose a measurement table.')
     check(!a.board || a.id, 'Provide a saved project for a specific board.')
@@ -3377,6 +3448,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const modelAvailable = !!engine.localAI?.available()
     const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
     if (task.skill) result.skill = task.skill
+    if(task.skill==='present')return proposeSteps(a,doc,result,task)
     if (
       a.id &&
       ids.length === 1 &&

@@ -5,7 +5,7 @@ const Storyboard = (() => {
   const maxSteps = 60,
     maxLayers = 1500
   const transitions = ['cut', 'fade', 'rise', 'slide', 'zoom']
-  const orders = ['smart', 'reading', 'horizontal', 'vertical', 'stack', 'selection']
+  const orders = ['smart', 'reading', 'horizontal', 'vertical', 'stack', 'selection', 'first', 'layers']
   const modes = ['reveal', 'isolate', 'focus']
   const poseFields = ['dx', 'dy', 'scale', 'angle', 'opacity']
   const fields = ['name', 'holdMs', 'transition', 'transitionMs', 'ease']
@@ -224,6 +224,7 @@ const Storyboard = (() => {
   function unitsFor(items, order) {
     const g = createGeometry()
     if (order === 'smart') return smart(items, g)
+    if (order === 'layers') return { units: items.map((o) => ({ ...g.bounds(o), items: [o] })), fixed: [] }
     let units = g.units(items)
     if (order === 'selection') {
       const index = new Map(items.map((o, i) => [o.id, i]))
@@ -239,14 +240,26 @@ const Storyboard = (() => {
     const selected = new Set(items.map((o) => o.id))
     const all = content(d)
     const eligible = new Set(all.map((o) => o.id))
-    const chosen = items.length
-      ? order === 'selection'
-        ? items.filter((o) => eligible.has(o.id))
-        : all.filter((o) => selected.has(o.id))
-      : all
+    if (order === 'first')
+      valid(
+        items.some((o) => eligible.has(o.id)),
+        'Select the objects to show first.',
+      )
+    const chosen =
+      items.length && order !== 'first'
+        ? order === 'selection'
+          ? items.filter((o) => eligible.has(o.id))
+          : all.filter((o) => selected.has(o.id))
+        : all
     valid(chosen.length, 'Choose visible layers on this page first.')
-    const { units, fixed } = unitsFor(chosen, order)
-    const backdrop = items.length ? all.filter((o) => !selected.has(o.id)) : []
+    const { units, fixed } = unitsFor(chosen, order === 'first' ? 'reading' : order)
+    if (order === 'first') {
+      const starts = (u) => u.items.some((o) => selected.has(o.id))
+      const first = units.filter(starts),
+        others = units.filter((u) => !starts(u))
+      units.splice(0, units.length, { items: first.flatMap((u) => u.items) }, ...others)
+    }
+    const backdrop = items.length && order !== 'first' ? all.filter((o) => !selected.has(o.id)) : []
     backdrop.push(...fixed)
     valid(units.length, 'Choose some artwork to reveal.')
     const count =
@@ -608,7 +621,7 @@ const Storyboard = (() => {
       maxSteps,
       instructions: [
         'Use build to replace the storyboard on the active page. With a selection, other visible layers form a common background. The default smart order keeps workflow icons with their labels.',
-        'Choose reveal, isolate or focus. Optionally request a smaller count. To specify an exact layer order, pass order selection with IDs or aliases in that order.',
+        'Choose reveal, isolate or focus. Optionally request a smaller count. To specify an exact layer order, pass order selection with IDs or aliases in that order. Use first to introduce the selected groups before the rest of the page, or layers for each layer separately.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
         'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',
         'Set name, holdMs (50–60000), transition, transitionMs (0–5000) and ease (smooth or linear). Transition into the first step is skipped.',

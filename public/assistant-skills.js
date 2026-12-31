@@ -46,6 +46,13 @@ const AssistantSkills = (() => {
         example: 'Raincloud plot',
       },
       {
+        id: 'present',
+        icon: 'clapperboard',
+        name: 'Figure steps',
+        description: 'Reveal layers and make slides',
+        example: 'Reveal this figure in steps',
+      },
+      {
         id: 'check',
         icon: 'scan-eye',
         name: 'Check the layout',
@@ -81,7 +88,7 @@ const AssistantSkills = (() => {
     /^(?:please )?(?:try again|again|one more(?: time)?|redo that|another (?:one|version|attempt)|try another(?: one| version)?)[.?!]?$/i
   function split(message) {
     const s = String(message ?? '').trim()
-    const hit = /^\/(build|edit|check|find|plot|stats|image|example)(?:\s+|$)/i.exec(s)
+    const hit = /^\/(build|edit|check|find|plot|stats|image|example|present)(?:\s+|$)/i.exec(s)
     return hit ? { skill: hit[1].toLowerCase(), text: s.slice(hit[0].length).trim() } : { text: s }
   }
   // Match a request to *read* the current selection, never an instruction
@@ -164,7 +171,16 @@ const AssistantSkills = (() => {
       const m = messages[i]
       if (m.me) continue
       if (m.plan) return m.placed ? null : m
-      if (m.proposal || m.receipt || m.skill === 'edit' || m.data || m.image || m.plotEdit || m.iconDraft)
+      if (
+        m.proposal ||
+        m.receipt ||
+        m.skill === 'edit' ||
+        m.data ||
+        m.image ||
+        m.plotEdit ||
+        m.iconDraft ||
+        m.story
+      )
         return null
     }
     return null
@@ -278,6 +294,7 @@ const AssistantSkills = (() => {
     let key = forced
     if (!key && previous && repeat.test(q)) key = previous
     if (!key && ExampleShelf.request(q) != null) key = 'example'
+    if (!key && AssistantStory.intent(q, previous === 'present')) key = 'present'
     if (!key) key = labIntent(q)
     if (!key && !/\b(?:never|avoid|don['’]t|not|instead of|except|unless)\b/i.test(q)) {
       const parsed = AssistantData.parse(q)

@@ -189,6 +189,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   const recent = chosen || AssistantSkills.latest(messages)
   const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
   const attachment = chatAttachment
+  const story = !attachment && !continueFrom && !measured && ChatStory.request(intent, last, chosen)
   if (
     attachment &&
     !(attachment.type === 'image' ? intent.skill === 'image' : ['plot', 'stats'].includes(intent.skill))
@@ -249,6 +250,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     shortcut: requested,
     localOnly:
       !!attachment ||
+      !!story ||
       !!reading ||
       !!continuing ||
       !!iconRequest ||
@@ -259,6 +261,13 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   })
   refreshChat()
   try {
+    if (story) {
+      const proposed = ChatStory.answer(story)
+      for (const m of messages.filter((m) => m.story).slice(0, -3)) delete m.story
+      messages.push(proposed)
+      if (proposed.story.present) ChatStory.review(proposed, true)
+      return
+    }
     if (continuing) {
       const answer = await ChatImage.continuePreview(continuing, task.signal)
       if (answer && key === chatKey && !task.signal.aborted) {
@@ -369,7 +378,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     if (key === chatKey && !task.signal.aborted)
       messages.push({
         text: err.message,
-        localOnly: !!attachment || !!reading || !!continuing || !!iconRequest || !!graph,
+        localOnly: !!attachment || !!reading || !!continuing || !!iconRequest || !!graph || !!story,
       })
   } finally {
     if (chatTask === task) {
@@ -453,6 +462,8 @@ async function renderChatDraft(el, plan) {
 function updateChatScope() {
   ChatData.sync()
   ChatPlot.sync()
+  // finish() advances the page revision after repainting the selection.
+  queueMicrotask(ChatStory.sync)
   ChatIcon.sync()
   ChatImage.sync()
   DraftPreview.sync()
@@ -598,6 +609,7 @@ function chatPanel(p) {
     if (m.examples) ExampleUI.chat(bubble, m)
     if (m.plotEdit) ChatPlot.show(bubble, m)
     if (m.iconDraft) ChatIcon.show(bubble, m)
+    if (m.story) ChatStory.draw(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length
       if (ready) {
@@ -719,8 +731,16 @@ function chatPanel(p) {
       `<button type="button" class="selectedSkill" title="Remove skill" aria-label="Remove ${skill.name}">${ico(skill.icon)}${esc(skill.name)}${ico('x')}</button>` +
       (chatSkill === 'build' ? '<button type="button" class="manualPlan">Manual</button>' : '')
     tag.querySelector('.selectedSkill').onclick = () => selectChatSkill('')
+    if (chatSkill === 'present') {
+      const manual = document.createElement('button')
+      manual.type = 'button'
+      manual.className = 'manualPlan'
+      manual.textContent = 'Open editor'
+      manual.onclick = () => acts.figureSteps()
+      tag.append(manual)
+    }
     const manual = tag.querySelector('.manualPlan')
-    if (manual) manual.onclick = () => builder()
+    if (manual && chatSkill === 'build') manual.onclick = () => builder()
     if (chatSkill === 'build') {
       const from = document.createElement('button')
       from.type = 'button'

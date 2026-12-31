@@ -1,0 +1,442 @@
+// Presentation proposals are bounded lists of storyboard operations. They
+// read only the user's latest words and explicit layer IDs, never layer text.
+// Replaying the same numbered edits works across chat, MCP and edit_figure.
+const AssistantStory = (() => {
+  const S = Storyboard
+  const limit = 80
+  const words =
+    'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(
+      ' ',
+    )
+  const ordinal =
+    'zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth'.split(' ')
+  const noun = '(?:step|slide|frame)'
+  const count = '(?:\\d+|' + words.join('|') + ')'
+  const numberOf = (s) => (/^\d+$/.test(s) ? Number(s) : words.indexOf(s))
+  const clean = (s) =>
+    String(s || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .replace(
+        /^(?:(?:please|(?:can|could|would|will) you(?: please)?|i(?:'d| would) like (?:you )?to)\s+)+/i,
+        '',
+      )
+  const plain = (s) =>
+    clean(s)
+      .replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, ' ')
+      .toLowerCase()
+      .replace(/,(\d)/g, '.$1')
+  const selected = /\b(selection|selected|these (?:objects|items|layers|icons)|my picks)\b/
+  const protect = /\b(?:not|never|avoid|don['’]t|except|unless|without changing|instead of)\b/
+  const inquiry =
+    /^(?:how (?:to|do|can|should|would)|what|when|who|why|where|explain|which|find|can i|is there|show me how|tell me|help me (?:with|understand))\b/
+  const deck =
+    /\b(?:slide ?show|slide deck|story ?board|presentation|figure steps|slides|animated (?:gif|png|webp)|animation|transitions?)\b/
+  const ord = '(?:' + ordinal.slice(1).join('|') + '|last|final|\\d+(?:st|nd|rd|th))'
+  const numbered = new RegExp(
+    '\\b(?:' + noun + '\\s*(?:number\\s+|#)?(' + count + ')|(' + ord + ')\\s+' + noun + ')\\b',
+  )
+  const numberSlides = new RegExp('\\b(' + count + ')[- ](?:presentation )?(?:slides?|frames?|steps?)\\b')
+  const timingWords =
+    /\b(?:hold|duration|pace|pause|time|timing|slower|faster|longer|shorter|quicker|slow|speed|smooth|linear|cut|delay|instant|zoom|fades?|fading|cross[- ]?fade|rise|slide in|ease)\b|\d\s*(?:ms|s|sec(?:ond)?s?)\b/
+  const review =
+    /^(?:let me |show me |start |play |preview |review |present |run )?(?:(?:my|this|the|our|these|current) )?(?:(?:figure|presentation) )?(?:animation|slides|slide ?show|steps|presentation|story ?board)\s*[.?!]?$/
+  const opening = /^(?:present|play|preview)(?: it| this| these| the figure| my figure)?[.!?]?$/
+  const present = /^(?:present|play|run|start (?:the )?slide ?show)\b/
+  const command =
+    /^(?:i want|i need|make|convert|turn|reveal|present|play|preview|start|show|animate|use|give|set|put|hold|change|switch|duplicate|rename|name|call|label|add|move|remove|delete|include|exclude|hide|scale|resize|rotate|reset|restore|build|create|generate|fade|slide|arrange|split|highlight|isolate|increase|reduce|slow|speed|shorten|lengthen|extend|cut|pause|zoom|bring|reorder|swap|repeat|replace|restart|rebuild|separate)\b/
+  function intent(value, context = false) {
+    const s = plain(value)
+    if (!s || protect.test(s) || inquiry.test(s) || s.length > 1600 || /→|⇒|⟶|--?>|=>/.test(s)) return false
+    if (
+      /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these )?(?:chart|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
+        s,
+      )
+    )
+      return true
+    if (
+      /^(?:reveal|show|bring in)\b.*(?:\b(?:steps|one by one|one at a time|in sequence|in order|gradually|sequentially|left[- ]to[- ]right|top[- ]to[- ]bottom|layer by layer|stages)\b|\bselected\b.+\bfirst\b)/.test(
+        s,
+      )
+    )
+      return true
+    if (/^(?:reveal|animate) (?:it|this|this figure|the figure|the layers|my figure)[.!?]?$/.test(s))
+      return true
+    if (
+      command.test(s) &&
+      deck.test(s) &&
+      !/\b(?:text|label|title|caption|icon|brush|axis) (?:saying|called|reading|to|named|with)\b/.test(s)
+    )
+      return true
+    if (/\b(?:slide|frame) (?:for|per) (?:each |every )?(?:group|layer|object|step)\b/.test(s)) return true
+    if (
+      numbered.test(s) &&
+      timingWords.test(s) &&
+      !/\b(?:workflow|draft|pathway|label|icon|diagram|flowchart)\b/.test(s)
+    )
+      return true
+    if (
+      command.test(s) &&
+      /\b(?:between (?:the )?steps|(?:every|each|all) steps?)\b/.test(s) &&
+      timingWords.test(s)
+    )
+      return true
+    if (command.test(s) && numbered.test(s) && selected.test(s)) return true
+    if (!context) return false
+    return (
+      opening.test(s) ||
+      review.test(s) ||
+      (command.test(s) &&
+        (numbered.test(s) ||
+          numberSlides.test(s) ||
+          /\bsteps\b/.test(s) ||
+          (timingWords.test(s) &&
+            !/\b(?:color|colour|font|text|axis|graph|plot|image|brush|icon|to fit|labels?)\b/.test(s)))) ||
+      /^(?:a (?:bit|little) )?(?:slower|faster|longer|shorter|quicker|fade|slide in|rise|zoom in|cut|linear|smooth|\d+(?:\.\d+)?\s*(?:ms|s|sec(?:ond)?s?))(?: each)?[.!?]?$/.test(
+        s,
+      )
+    )
+  }
+
+  const check = (ok, message) => {
+    if (!ok) throw Error(message)
+  }
+  function number(s, n, fallback) {
+    const m = numbered.exec(s)
+    if (!m) return fallback
+    const raw = m[1] || m[2]
+    const v =
+      raw === 'last' || raw === 'final'
+        ? n
+        : /^\d/.test(raw)
+          ? parseInt(raw, 10)
+          : m[1]
+            ? numberOf(raw)
+            : ordinal.indexOf(raw)
+    check(v > 0 && v <= n, 'Choose a step from 1 to ' + n + '.')
+    return v
+  }
+
+  const timePattern = new RegExp(
+    '(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+|' +
+      words.slice(1).join('|') +
+      '))\\s*[- ]?\\s*(milliseconds?|ms|seconds?|secs?|s)\\b',
+    'g',
+  )
+  function clock(s) {
+    const timing = {}
+    const transition =
+      /\b(?:no transitions?|without (?:a |any )?transitions?|no animation|cuts?|instant(?:ly)?)\b/.test(s)
+        ? 'cut'
+        : /\b(?:cross[- ]?fade|fade[sd]?|fading|dissolve)\b/.test(s)
+          ? 'fade'
+          : /\b(?:rise|rising|float up|slide up)\b/.test(s)
+            ? 'rise'
+            : /\b(?:zoom(?: in)?|zooming)\b/.test(s)
+              ? 'zoom'
+              : /\b(?:slide in|slide transition|sliding|slide from (?:the )?(?:left|side)|transition to slide)\b/.test(
+                    s,
+                  )
+                ? 'slide'
+                : null
+    if (transition) timing.transition = transition
+    if (/\blinear(?:ly)?\b/.test(s)) timing.ease = 'linear'
+    else if (/\b(?:smooth(?:ly)?|ease in)\b/.test(s)) timing.ease = 'smooth'
+    for (const m of s.matchAll(timePattern)) {
+      const val = words.includes(m[1]) ? numberOf(m[1]) : Number(m[1])
+      const ms = Math.round(val * (m[2].startsWith('m') ? 1 : 1000))
+      const l = s.slice(0, m.index),
+        r = s.slice(m.index + m[0].length)
+      const fx =
+        /\b(?:transitions?|cross[- ]?fade|fade|dissolve|rise|slide in|zoom|fading)(?:\s+(?:in|over|last|for|to|at|time|of|duration|take|be|times|set|should|takes|is)){0,4}\s*$/.test(
+          l,
+        ) ||
+        /^\s+(?:of )?(?:transition|fade|cross[- ]?fade|rise|zoom|slide in|slide transition|dissolve)\b/.test(
+          r,
+        )
+      const key = fx ? 'transitionMs' : 'holdMs'
+      check(timing[key] == null, 'Set one hold time and one transition time per request.')
+      timing[key] = ms
+    }
+    return timing
+  }
+  function frameMode(s) {
+    if (/\b(?:highlight|emphasize|emphasise|dim the rest|focus|spotlight)\b/.test(s)) return 'focus'
+    if (
+      /\b(?:one (?:group|layer|object) at a time|in isolation|only (?:the )?(?:new|current)|isolate(?:d)?|separate (?:groups?|objects?)|(?:one |a )?(?:slide|frame) (?:per|for (?:each|every)))\b/.test(
+        s,
+      )
+    )
+      return 'isolate'
+    return 'reveal'
+  }
+  function order(s) {
+    if (selected.test(s) && /\bfirst\b/.test(s)) return 'first'
+    if (/\b(?:selection order|order (?:of selection|i (?:selected|picked|clicked)))\b/.test(s))
+      return 'selection'
+    if (
+      /\b(?:layer by layer|per layer|each layer|every layer|individual layers|one layer at a time)\b/.test(
+        s,
+      )
+    )
+      return 'layers'
+    if (/\bleft[- ]to[- ]right\b/.test(s)) return 'horizontal'
+    if (/\btop[- ]to[- ]bottom\b/.test(s)) return 'vertical'
+    if (/\b(?:layer order|bottom (?:layer )?first|stacking order)\b/.test(s)) return 'stack'
+    if (/\b(?:reading order|per group|each group|by group|every group|one group at a time)\b/.test(s))
+      return 'reading'
+    return 'smart'
+  }
+
+  // Replay can change only step membership, timing and layer poses. It cannot
+  // invoke other operations, parameter aliases, models or image decoders.
+  function replay(source, commands) {
+    check(
+      Array.isArray(commands) && commands.length <= limit,
+      'Use up to ' + limit + ' changes in a presentation preview.',
+    )
+    const page = { ...source }
+    const visible = new Map(S.content(source).map((o) => [o.id, o]))
+    for (const c of commands) {
+      check(
+        c &&
+          c.op === 'storyboard' &&
+          Object.keys(c).every((k) => ['op', 'ids', 'options'].includes(k)) &&
+          [
+            'build',
+            'add',
+            'duplicate',
+            'update',
+            'include',
+            'exclude',
+            'only',
+            'reset',
+            'pose',
+            'reorder',
+            'remove',
+          ].includes(c.options?.action) &&
+          Array.isArray(c.ids) &&
+          c.ids.length <= 1500 &&
+          new Set(c.ids).size === c.ids.length &&
+          c.ids.every((id) => visible.has(id)),
+        'Keep the original presentation commands and visible layers.',
+      )
+      S.edit(
+        page,
+        c.ids.map((id) => visible.get(id)),
+        c.options,
+      )
+      check(page.storyboard?.length, 'Keep at least one step in a preview.')
+    }
+    return page
+  }
+  function changeTime(s, old) {
+    const percent = /(\d+(?:\.\d+)?)\s*%/.exec(s)
+    const factor = percent ? Number(percent[1]) / 100 : /\b(?:little|bit|slightly)\b/.test(s) ? 0.1 : 0.25
+    const direction = /\b(?:slow(?:er)?|longer|extend|lengthen|increase)\b/.test(s)
+      ? 1
+      : /\b(?:faster|quicker|speed up|shorter|reduce|shorten)\b/.test(s)
+        ? -1
+        : 0
+    const scale = /\b(?:twice as long|double|twice as slow)\b/.test(s)
+      ? 2
+      : /\b(?:half as long|half the time|halve|twice as fast)\b/.test(s)
+        ? 0.5
+        : 1 + direction * factor
+    if (scale === 1) return null
+    const k = /\btransition/.test(s) ? 'transitionMs' : 'holdMs'
+    return { [k]: Math.round(old[k] * scale) }
+  }
+  function motion(s) {
+    const pose = {}
+    let m
+    if (
+      (m = /\b(left|right|up|down) (?:by )?(\d+(?:\.\d+)?)\s*(?:px|pixels?)?\b/.exec(s)) ||
+      ((m = /\b(\d+(?:\.\d+)?)\s*(?:px|pixels?)?\s*(?:to the )?(left|right|up|down)\b/.exec(s)) &&
+        (m = [m[0], m[2], m[1]]))
+    ) {
+      pose[['left', 'right'].includes(m[1]) ? 'dx' : 'dy'] = Number(m[2]) * (/left|up/.test(m[1]) ? -1 : 1)
+    }
+    if ((m = /\b(?:turn|rotate|tilt|angle)\b[^0-9-]{0,40}(-?\d+(?:\.\d+)?)\s*(?:deg(?:rees?)?|°)/.exec(s)))
+      pose.angle = +m[1] * (/\b(?:counter|anti)[- ]?clockwise\b/.test(s) ? -1 : 1)
+    if ((m = /(-?\d+(?:\.\d+)?)\s*%/.exec(s))) {
+      if (/\b(?:opacity|opaque)\b/.test(s)) pose.opacity = Number(m[1]) / 100
+      else if (/\b(?:scale|resize|size)\b/.test(s)) pose.scale = Number(m[1]) / 100
+    }
+    return pose
+  }
+  function prepare(source, ids, question, previous = null) {
+    const s = plain(question),
+      q = clean(question)
+    check(
+      !protect.test(s) && !inquiry.test(s) && q.length <= 1600,
+      'Try “Reveal this figure in steps” or “Hold step 2 for 3 seconds”.',
+    )
+    check(S.content(source).length, 'Place artwork on this page before making slides.')
+    let commands = previous?.commands ?? []
+    let page = replay(source, commands)
+    const apply = (options, ids = []) => {
+      const op = { op: 'storyboard', ids: [...ids], options }
+      if (options.action === 'build') commands = []
+      check(commands.length < limit, 'Apply this preview before making more changes.')
+      commands = [...commands, op]
+      page = replay(page, [op])
+    }
+    const n = page.storyboard?.length || 0
+    let index = previous?.step ?? 1
+    if (n)
+      check(Number.isInteger(index) && index > 0 && index <= n, 'Choose a step in the same presentation.')
+    const selectedIds = () => {
+      check(ids?.length, 'Select the layers on the page first.')
+      return ids
+    }
+    const target = numbered.test(s)
+    const match = numberSlides.exec(s)
+    const desired =
+      match &&
+      !/\b(?:per|for|before|after|each)\b/.test(
+        s
+          .slice(match.index + match[0].length)
+          .trim()
+          .split(' ')[0],
+      )
+        ? numberOf(match[1])
+        : undefined
+    const timing = clock(s),
+      mode = frameMode(s),
+      sort = order(s)
+    const selection = selected.test(s) || ['first', 'selection'].includes(sort)
+    const moving = motion(s)
+    const pose = Object.keys(moving).length > 0
+    const swap =
+      /\bswap (?:steps?|slides?|frames?) (\d+) (?:and|with) (?:step |slide |frame )?(\d+)\b/.exec(s)
+    const movingTo =
+      /\b(?:move|put|place|bring)\b.*?\b(before|after|to position|to the (?:start|end)|to)\s*(?:(?:step|slide|frame) )?(\d+)?\b/.exec(
+        s,
+      )
+    const creating =
+      (!target &&
+        !swap &&
+        !pose &&
+        (desired != null ||
+          sort !== 'smart' ||
+          mode !== 'reveal' ||
+          /^(?:animate|reveal|rebuild|restart|split)\b/.test(s) ||
+          /\b(?:new (?:presentation|slides|sequence)|into (?:a |an )?(?:presentation|slides|animation|steps|slide deck))\b/.test(
+            s,
+          ))) ||
+      (!n &&
+        !target &&
+        !swap &&
+        (intent(q) ||
+          /^(?:\d+(?: steps?)?|auto|steps|reveal|slides|presentation|animate|build|start|new|show|play|present|preview|storyboard|create)\b/.test(
+            s,
+          )))
+    const changedTime = Object.keys(timing).length
+    const reading =
+      present.test(s) ||
+      review.test(s) ||
+      opening.test(s) ||
+      /^(?:show|preview|review)\b.*\b(?:step|frame|slide) \d+/.test(s)
+    let change = ''
+    if (creating) {
+      const amount = desired ?? (/^\d+$/.test(s) ? Number(s) : undefined)
+      const opts = { action: 'build', order: sort, mode, ...timing }
+      if (amount != null) opts.count = amount
+      const chosen = selection ? selectedIds() : []
+      apply(opts, chosen)
+      index = 1
+      change =
+        mode === 'focus'
+          ? 'Highlight one group at a time'
+          : mode === 'isolate'
+            ? 'Separate groups'
+            : 'Reveal in sequence'
+      if (selection) change += sort === 'first' ? ' · selection first' : ' · other layers stay visible'
+    } else {
+      check(n, 'Start with “Reveal this figure in steps”, then change an individual step.')
+      const step = number(s, n, index)
+      const opts = target ? { step } : { all: true }
+      index = step
+      if (swap) {
+        const [i, j] = [+swap[1], +swap[2]].sort((a, b) => a - b)
+        check(i > 0 && i !== j && j <= n, 'Choose two different steps in the preview.')
+        apply({ action: 'reorder', step: j, at: i - 1 })
+        if (j > i + 1) apply({ action: 'reorder', step: i + 1, at: j - 1 })
+        index = i
+        change = 'Swapped steps ' + i + ' and ' + j
+      } else if (target && movingTo && !selection && !pose) {
+        const [, where, to] = movingTo
+        const destination = where === 'to the start' ? 1 : where === 'to the end' ? n : Number(to)
+        check(
+          Number.isInteger(destination) && destination > 0 && destination <= n,
+          'Choose a position from 1 to ' + n + '.',
+        )
+        const at = ['before', 'after'].includes(where)
+          ? destination - 1 + (where === 'after' ? 1 : 0) - (step < destination ? 1 : 0)
+          : destination - 1
+        apply({ action: 'reorder', step, at })
+        index = at + 1
+        change = 'Moved step ' + step + ' to ' + index
+      } else if (target && /^(?:rename|name|call|label)\b/.test(s)) {
+        const match = q.match(/["“‘](.+)["”’]\s*[.!?]?$/) || q.match(/(?:\bto\s+|\bas\s+|:\s*)(.+)$/i)
+        check(match, 'Put the new step name in quotation marks.')
+        apply({ action: 'update', step, name: match[1].trim() })
+        change = 'Renamed step ' + step
+      } else if (selection && (target || /\b(?:all|every|each) (?:step|frame|slide)s?\b/.test(s))) {
+        const action = pose
+          ? 'pose'
+          : /^(?:hide|exclude|remove)\b/.test(s)
+            ? 'exclude'
+            : /^(?:reset|restore)\b/.test(s)
+              ? 'reset'
+              : /\bonly\b/.test(s)
+                ? 'only'
+                : /^(?:show|include|add|reveal|put)\b/.test(s)
+                  ? 'include'
+                  : null
+        check(
+          action && !(action === 'only' && !target),
+          'Choose a step and ask to show, hide or move the selected layers.',
+        )
+        apply({ action, ...opts, ...moving }, selectedIds())
+        change = 'Updated selected layers in ' + (target ? 'step ' + step : 'all steps')
+      } else if (target && /^(?:delete|remove)\b/.test(s)) {
+        check(n > 1, 'Keep at least one step. Use Clear steps in the editor to remove them all.')
+        apply({ action: 'remove', step })
+        change = 'Removed step ' + step
+        index = Math.min(step, n - 1)
+      } else if (/^(?:duplicate|copy|repeat)\b/.test(s) && target) {
+        apply({ action: 'duplicate', step, ...timing })
+        index = step + 1
+        change = 'Copied step ' + step
+      } else if (pose) {
+        check(
+          target || /\b(?:every|all) (?:steps?|slides?)\b/.test(s),
+          'Choose a step for the selected layers, for example “Move the selection right 30 px in step 2”.',
+        )
+        apply({ action: 'pose', ...opts, ...moving }, selectedIds())
+        change = 'Changed the position or appearance of the selection'
+      } else if (changedTime) {
+        apply({ action: 'update', ...opts, ...timing })
+        change = 'Updated ' + (target ? 'step ' + step : 'all steps')
+      } else if (changeTime(s, page.storyboard[step - 1])) {
+        const next = page.storyboard.map((old, i) => ({ step: i + 1, ...changeTime(s, old) }))
+        for (const row of next) if (!target || row.step === step) apply({ action: 'update', ...row })
+        change = 'Changed timing for ' + (target ? 'step ' + step : 'each step')
+      } else if (!reading) {
+        throw Error('Try “Make 4 slides”, “Use a fade between steps” or “Hold step 2 for 3 seconds”.')
+      }
+    }
+    const info = S.info(page)
+    return {
+      page,
+      commands,
+      step: index,
+      present: present.test(s),
+      info,
+      change: change || 'Preview the current presentation',
+    }
+  }
+  return { limit, intent, prepare, replay }
+})()

@@ -2314,6 +2314,7 @@ function createAuthoring(engine, library) {
     ExampleShelf,
     AssistantData,
     AssistantImage,
+    AssistantStory,
     ImageSequence,
     Storyboard,
     DraftPlacement,

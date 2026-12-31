@@ -114,6 +114,7 @@ export const extensions = [
   'public/draft-placement.js',
   'public/plot-revision.js',
   'public/icon-trace.js',
+  'public/assistant-story.js',
   'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',

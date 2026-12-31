@@ -152,12 +152,22 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
     },
   })
   const id = shapes.id
-  const story = await run('edit_figure', {
+  const reveal = await run('assist_figure', {
     id,
-    commands: [{ op: 'storyboard', ids: ['a', 'b'], options: { action: 'build', transition: 'cut' } }],
+    ids: ['a', 'b'],
+    question: 'Animate the selected layers in two steps',
   })
+  assert.equal(reveal.skill, 'present')
+  assert.equal(reveal.storyboard.steps.length, 2)
+  const hold = await run('assist_figure', {
+    previousSteps: reveal.stepPlan,
+    question: 'Hold step 2 for 3 seconds',
+  })
+  assert.equal(hold.edit.arguments.dryRun, true)
+  const story = await run(hold.edit.name, { ...hold.edit.arguments, dryRun: false })
   const playback = await run('inspect_figure', { id: story.id, storyboard: true, step: 2 })
   assert.equal(playback.storyboard.selected.layers.length, 4)
+  assert.equal(playback.storyboard.selected.holdMs, 3000)
   assert.equal(
     (await run('export_figure', { id: story.id, format: 'apng', width: 248 }, true)).mimeType,
     'image/apng',
