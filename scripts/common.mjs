@@ -129,6 +129,7 @@ export const extensions = [
   'public/assistant-data.js',
   'public/data-explorer.js',
   'public/result-pages.js',
+  'public/workbook-projects.js',
   'public/assistant-image.js',
   'public/image-sequence.js',
   'public/draft-placement.js',

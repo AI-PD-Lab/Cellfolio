@@ -503,6 +503,26 @@ Ask `editor_guide` for `command: "resource"`. Under `edit_figure`, use the `reso
 
 For a complete working package, use `export_figure` with `format: "package"` and `includeSources: true`. Omit page filters. Set `previews` or `artwork` to false to skip the corresponding reference copies. The ZIP resource includes the full project, all sheets, original data, comments and hidden artwork. Pass its base64 body to `import_figure` as `package` to open a new copy. No external files are accessed.
 
+## Rebuild a workbook project
+
+Use `read_worksheet` with the compressed workbook bytes, `listOnly` and `includeResults` both true. The returned `project` lists graphs, analyses and layouts in file order. All indices are zero-based. Each input names a sheet index and the data set positions within that sheet. Request `records` with analysis indices to inspect the stored settings and results. The `limited` flag marks shortened records. A calculated result and a saved record are separate objects.
+
+For `edit_worksheet`, supply `action` as `import` and pass the same format and bytes in `file`. Put the desired indices in `project`. Select one layout or up to twelve individual panels. Use `analyses` for fresh calculations and `records` for saved values. Each analysis normally adds two panels. Use `output` to choose just `graph` or `table`. Here is an example of the `project` field.
+
+```json
+{
+  "layout": 0,
+  "analyses": [0],
+  "records": [0],
+  "output": "table",
+  "error": "sd",
+  "points": true,
+  "arrange": { "destination": "board", "labels": "lower", "preset": "paper" }
+}
+```
+
+Project recovery previews by default. Use `preview` for an image and inspect the returned `project` entries for the chosen options, output names and any numeric checks. Review warnings before setting `dryRun` to false. The saved project includes the source tables and any intermediate reshaping steps. Saved result worksheets keep their original values. The [graph guide](graphs.md#rebuild-a-figure-from-a-workbook) covers the review controls and limits.
+
 ## Assemble several graphs from one worksheet
 
 Use `explore_worksheet` with a saved figure ID and a worksheet ID. Omit `sheet` when the figure has one worksheet. A new `table` can replace `sheet`. Omit `views` to see the profile, warnings and compatible view IDs. No hypothesis tests run during the comparison.

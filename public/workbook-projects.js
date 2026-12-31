@@ -1,0 +1,650 @@
+// Read-only project review. Only explicit native recipes may calculate values.
+// Everything else, including a stored fit or equation, is ordinary worksheet data.
+const WorkbookProjects = (() => {
+  const check = (v, m) => {
+    if (!v) throw Error(m)
+  }
+  const clean = (s, n = 120) =>
+    String(s ?? '')
+      .replace(/[\x00-\x1f]/g, ' ')
+      .trim()
+      .slice(0, n)
+  const unique = (s) => Array.from(new Set(s))
+  const methods = [
+    'welch',
+    'student',
+    'paired',
+    'mann_whitney',
+    'wilcoxon',
+    'anova',
+    'factorial',
+    'normality',
+    'auc',
+    'survival',
+  ]
+  const formats = {
+    y_sd: 'sd',
+    y_se: 'se',
+    y_cv: 'cv',
+    y_sd_n: 'sdn',
+    y_se_n: 'sen',
+    y_cv_n: 'cvn',
+    y_plus_minus: 'distances',
+    y_high_low: 'distances',
+  }
+  const raw = ['', 'y_single', 'y_replicates']
+  const recordName = (v) => clean('Saved · ' + v.title)
+  function listed(source, list, label, limit = 24) {
+    check(
+      Array.isArray(list) &&
+        list.length <= limit &&
+        list.every((i) => Number.isInteger(i) && i >= 0 && i < source.length) &&
+        unique(list).length === list.length,
+      'Choose up to ' + limit + ' distinct ' + label + ' by their zero-based indices.',
+    )
+    return list
+  }
+  function available(report, item, analysis = false) {
+    if (!item || item.unresolved)
+      return 'Some data links are missing. Include saved result sheets when inspecting the project.'
+    if (!item.inputs.length || item.inputs.some((v) => !v.sets.length))
+      return 'No recorded data column links.'
+    if (item.inputs.some((v) => !report.details[v.sheet])) return 'Missing source worksheet.'
+    if (analysis) {
+      if (item.inputs.length !== 1 || report.details[item.inputs[0].sheet]?.result)
+        return 'Recalculation needs a single original worksheet.'
+      if (!methods.includes(item.proposal?.method))
+        return 'Review the saved settings and values. This model cannot be repeated automatically.'
+      if (item.status && item.status !== 'VALID')
+        return 'Review the recorded calculation error in the original file.'
+    }
+    return ''
+  }
+  function plan(report, choice = {}) {
+    const p = report?.project
+    check(p && Array.isArray(report.details), 'Choose a compressed workbook project.')
+    check(
+      choice &&
+        typeof choice === 'object' &&
+        !Array.isArray(choice) &&
+        Object.keys(choice).every((k) =>
+          [
+            'layout',
+            'graphs',
+            'analyses',
+            'records',
+            'sheets',
+            'output',
+            'error',
+            'points',
+            'mark',
+            'arrange',
+          ].includes(k),
+        ),
+      'Check the project recovery options.',
+    )
+    const {
+      layout,
+      graphs = [],
+      analyses = [],
+      records = [],
+      sheets = [],
+      output = 'both',
+      error = 'sd',
+      points = true,
+      mark = 'linepoints',
+      arrange = {},
+    } = choice
+    check(
+      ['both', 'graph', 'table'].includes(output),
+      'Choose a graph, table or both for a new calculation.',
+    )
+    check(
+      ['sd', 'sem', 'ci', 'iqr', 'none'].includes(error) && typeof points === 'boolean',
+      'Choose how to display replicates.',
+    )
+    check(
+      ['points', 'linepoints', 'line', 'step', 'smooth'].includes(mark),
+      'Choose a drawing style for XY observations.',
+    )
+    listed(p.graphs, graphs, 'graphs', 12)
+    listed(p.analyses, analyses, 'analyses', 12)
+    listed(p.analyses, records, 'records')
+    listed(report.details, sheets, 'worksheets', 120)
+    const keep = [...sheets]
+    let ids = [...graphs],
+      name = 'Recovered results'
+    if (layout != null) {
+      listed(p.layouts, [layout], 'layouts')
+      const page = p.layouts[layout]
+      check(
+        page.graphs.length && page.graphs.every(Number.isInteger),
+        'A layout link is missing. Choose individual graphs.',
+      )
+      ids = unique([...page.graphs, ...ids])
+      name = clean(page.title, 90)
+    }
+    const count = ids.length + analyses.length * (output === 'both' ? 2 : 1)
+    check(count <= 12, 'Choose up to twelve panels. Each analysis can contribute a graph and table.')
+    for (const [entries, values, isAnalysis] of [
+      [p.graphs, ids, false],
+      [p.analyses, analyses, true],
+    ]) {
+      for (const i of values) {
+        const v = entries[i],
+          why = available(report, v, isAnalysis)
+        check(!why, (v?.title || 'Missing item') + ' · ' + why)
+        keep.push(...v.inputs.map((o) => o.sheet))
+      }
+    }
+    for (const i of records)
+      check(p.analyses[i].records, 'No saved record for ' + p.analyses[i].title + '.')
+    check(keep.length + records.length, 'Choose at least one graph, analysis, saved record or sheet.')
+    const indices = unique(keep)
+    check(indices.length + records.length <= 120, 'Select fewer worksheets and records.')
+    if (count) ResultPages.shape(arrange, count)
+    const collect = unique([...records, ...analyses])
+    check(collect.length <= 24, 'Choose up to 24 different records and analyses.')
+    const request = {
+      includeResults: true,
+      records: collect,
+      layout: 'wide',
+      ...(indices.length ? { indices } : { listOnly: true }),
+    }
+    return {
+      name,
+      graphs: ids,
+      analyses,
+      records,
+      sheets: indices,
+      output,
+      mark,
+      error,
+      points,
+      request,
+      arrange,
+      count,
+    }
+  }
+
+  // A match is local to the individual numeric field. Do not equate complete
+  // analyses because a rounded p value, an F statistic or one curve agreed.
+  function compare(v, result) {
+    const pairs = v.record?.results ?? [],
+      values = new Map()
+    for (const [path, x] of pairs) values.set(path, values.has(path) ? null : x)
+    const out = []
+    function add(field, path, t, r, h) {
+      const old = values.get(path)
+      const table = result.tables[t]
+      const value = table?.rows[r]?.[table.headers.indexOf(h)]
+      if (!Number.isFinite(old) || !Number.isFinite(value)) return
+      const delta = value - old,
+        tolerance = 1e-8 * Math.max(Math.abs(old), Math.abs(value), Number.MIN_VALUE)
+      out.push({
+        field,
+        saved: old,
+        calculated: value,
+        difference: delta,
+        agrees: Math.abs(delta) <= tolerance,
+      })
+    }
+    if (result.method === 'welch') {
+      const prefix = 'welchTTestModel / welchTTest / '
+      add('Difference', 'welchTTestModel / differenceOfMeans / difference', 1, 0, 'Difference')
+      add('t', prefix + 't', 1, 0, 't')
+      add('df', prefix + 'df', 1, 0, 'df')
+      add('p', prefix + 'pValue / value', 1, 0, 'p')
+    }
+    if (['anova', 'factorial'].includes(result.method)) {
+      const two = result.method === 'factorial'
+      for (const [r, term] of (two
+        ? ['rowFactor', 'colFactor', 'rowFactorVsColFactor']
+        : ['colFactor']
+      ).entries()) {
+        const pref = 'ordinaryAnovaModel / anovaTable / ' + term + ' / fTest / '
+        const title = two ? ['Row', 'Group', 'Interaction'][r] + ' · ' : ''
+        add(title + 'F', pref + 'f', two ? 0 : 1, r, 'F')
+        add(title + 'p', pref + 'pValue / value', two ? 0 : 1, r, 'p')
+      }
+    }
+    if (result.method === 'normality') {
+      for (const [i, row] of result.tables[0].rows.entries())
+        if (row[2] === 'Shapiro–Wilk') {
+          const base = 'samples / ' + row[0] + ' / value / normalityModel / shapiroWilkTest / '
+          add(row[0] + ' · W', base + 'W', 0, i, 'Statistic')
+          add(row[0] + ' · p', base + 'pValue / value', 0, i, 'p')
+        }
+    }
+    if (result.method === 'auc') {
+      for (const [i, row] of result.tables[0].rows.entries())
+        add(
+          row[0] + ' · Net area',
+          'samples / ' + row[0] + ' / value / summary / totalArea',
+          0,
+          i,
+          'Net area',
+        )
+    }
+    if (result.method === 'survival') {
+      const i = result.tables.findIndex((t) => t.name === 'Log-rank')
+      add('Log-rank χ²', 'curveComparison / logrankMantelCoxTest / chiSquared', i, 0, 'Chi-square')
+      add('Log-rank p', 'curveComparison / logrankMantelCoxTest / pValue / value', i, 0, 'p')
+    }
+    return out
+  }
+  function dataMap(sheets, report, item) {
+    return item.inputs.map(({ sheet: index, sets }) => {
+      const meta = report.details[index],
+        sheet = sheets.get(index),
+        map = meta?.mapping
+      check(sheet && map, 'Check the column order and select wide data for “' + meta?.name + '”.')
+      const picked = sets.map((i) => map.sets.find((c) => c.index === i))
+      check(
+        picked.every(Boolean) && unique(picked).length === picked.length,
+        'Some selected columns in “' + meta.name + '” could not be mapped.',
+      )
+      const types = unique(picked.map((c) => c.storage ?? map.format))
+      const widths = unique(picked.map((c) => c.columns.length))
+      check(
+        widths.length === 1 && types.length === 1,
+        'Select a data set with consistent subcolumns in “' + meta.name + '”.',
+      )
+      const x = map.x?.length === 1 ? map.x[0] : null,
+        row = map.row?.length === 1 ? map.row[0] : null
+      return {
+        sheet,
+        index,
+        meta,
+        fields: picked,
+        ys: picked.flatMap((c) => c.columns),
+        x,
+        row,
+        width: widths[0],
+        format: types[0],
+      }
+    })
+  }
+  function checksForSeries(d) {
+    check(d.x != null, 'A single X column is required in “' + d.sheet.name + '”.')
+    check(
+      raw.includes(d.format) || Object.hasOwn(formats, d.format),
+      'Check the summary format in “' + d.sheet.name + '”.',
+    )
+  }
+  function checkedStyle(preset, values) {
+    return ScienceData.styleChange({}, { preset: preset ?? 'paper', values: { fill: 'solid', ...values } })
+  }
+
+  async function prepare(report, choice, calculate, origin = 'Imported project') {
+    const q = plan(report, choice),
+      p = report.project,
+      sheets = new Map(),
+      outputs = [],
+      items = [],
+      warnings = [],
+      added = [],
+      reshaped = new Map()
+    const byIndex = new Map(report.tables?.map((t) => [t.index, t]))
+    const add = (t) => {
+      added.push(t)
+      return t
+    }
+    const run = async (sheet, method, options) => {
+      const data = await calculate({ method, options, table: Worksheets.contents(sheet) })
+      check(data?.method === method, 'Check the calculation for ' + sheet.name + '.')
+      return data
+    }
+    for (const i of q.sheets) {
+      const t = byIndex.get(i),
+        m = report.details[i]
+      check(t, 'Read the selected source sheets together first.')
+      const label = m.result ? clean('Saved · ' + t.name.replace(/^saved · /i, '')) : t.name
+      const sheet = add(
+        Worksheets.asSheet(t, label, crypto.randomUUID(), {
+          origin: clean((m.result ? 'Saved snapshot · ' : '') + origin, 200),
+        }),
+      )
+      sheets.set(i, sheet)
+      for (const n of t.notes || []) warnings.push(t.name + ' · ' + n)
+    }
+    for (const i of q.records) {
+      const v = p.analyses[i],
+        record = v.record
+      check(record, 'Read the selected settings and results first.')
+      const rows = [
+        ...record.settings.map((r) => ['Setting', ...r]),
+        ...record.results.map((r) => ['Saved result', ...r]),
+      ]
+      check(rows.length, 'No saved values for ' + v.title + '.')
+      let value = recordName(v)
+      if (record.limited) {
+        value = clean('Partial · ' + value)
+        warnings.push(
+          'The saved record for ' + v.title + ' was shortened. See the original for the full list.',
+        )
+      }
+      const sheet = add(
+        Worksheets.asSheet({ headers: ['Section', 'Field', 'Value'], rows }, value, crypto.randomUUID(), {
+          origin: clean('Saved snapshot · ' + origin, 200),
+        }),
+      )
+      items.push({
+        record: i,
+        title: v.title,
+        sheet: sheet.id,
+        kind: 'snapshot',
+        fields: rows.length,
+        limited: record.limited,
+      })
+    }
+    async function long(d, role) {
+      const event = role === 'events',
+        x = event || role === 'xy' ? d.x : d.row
+      check(
+        x != null && raw.includes(d.format) && (!event || d.width === 1),
+        'Check the first column and observation groups in ' + d.sheet.name + '.',
+      )
+      const options = { reshape: event ? 'events' : 'blocks', seriesWidth: d.width, columns: [x, ...d.ys] }
+      const key = d.sheet.id + JSON.stringify(options)
+      if (reshaped.has(key)) return reshaped.get(key)
+      const result = await run(d.sheet, 'reshape', options)
+      const derived = Worksheets.fromResult(result, 0, d.sheet, options, crypto.randomUUID())
+      derived.name = clean(d.sheet.name + ' · ' + (event ? 'Events' : 'Observations'))
+      reshaped.set(key, add(derived))
+      return derived
+    }
+    async function nativeOutput(request, info, preference, analysis = null) {
+      const { sheet, method, options } = request,
+        r = await run(sheet, method, options)
+      const results = analysis ? compare(analysis, r) : []
+      const index = preferred(r)
+      const snapshot = info.snapshot
+      const title = clean(info.title)
+      const detail = {
+        ...info,
+        sheet: sheet.id,
+        method,
+        options,
+        checks: results,
+        notes: r.notes || [],
+        outputNames: [],
+      }
+      if (results.some((n) => !n.agrees))
+        warnings.push('Check differences between saved and recalculated values for ' + title + '.')
+      for (const kind of preference === 'both'
+        ? ['plot', 'table']
+        : [preference === 'table' ? 'table' : 'plot']) {
+        const at = kind === 'table' ? index : 0
+        const entry = r[kind + 's'][at]
+        check(
+          entry,
+          'No ' + kind + ' available for ' + title + '. Review the worksheet or choose a different output.',
+        )
+        const values = { title: kind === 'table' ? clean(entry.name) : title }
+        if (kind === 'table')
+          Object.assign(values, {
+            rowCount: Math.min(entry.rows.length, 12),
+            colCount: Math.min(entry.headers.length, 10),
+          })
+        if (snapshot) values.subtitle = 'Saved result · independent of the source observations'
+        else if (analysis) values.subtitle = clean('Recalculated · ' + (kind === 'table' ? title : r.title))
+        else if (method === 'replicates') values.subtitle = clean(entry.title)
+        const style = checkedStyle(q.arrange.preset, values)
+        const chart = ResultPages.pin(ScienceData.linked(sheet, r, at, kind, options, style), r, kind, at)
+        outputs.push({ kind, index: at, chart })
+        detail.outputNames.push(entry.name || entry.title)
+      }
+      items.push(detail)
+    }
+    for (const i of q.graphs) {
+      const item = p.graphs[i],
+        data = dataMap(sheets, report, item),
+        snapshot = data.some((v) => v.meta.result)
+      const info = { graph: i, title: item.title, snapshot }
+      if (data.length === 1) {
+        const d = data[0],
+          { sheet, ys, x, format, width, meta } = d
+        let spec
+        if (meta.kind === 'survival') {
+          const source = await long(d, 'events')
+          spec = { sheet: source, method: 'survival', options: { columns: [0, 1, 2], censorTicks: true } }
+          warnings.push(item.title + ' · Rebuilt using the event codes 1 = event and 0 = censored.')
+        } else if (meta.kind === 'grouped') {
+          const source = await long(d, 'categories')
+          spec = {
+            sheet: source,
+            method: 'grouped_values',
+            options: {
+              columns: [0, 2, 1],
+              categoryLayer: 'plain',
+              categoryEstimate: 'dot',
+              error: q.error,
+              categoryDots: q.points ? 'auto' : 'hide',
+            },
+          }
+        } else if (['column', 'columns'].includes(meta.kind) && width === 1 && raw.includes(format)) {
+          spec = {
+            sheet,
+            method: q.points ? 'dotplot' : 'meanbar',
+            options: { columns: ys, error: q.error, ...(q.points ? {} : { showData: false }) },
+          }
+        } else {
+          checksForSeries(d)
+          if (width > 1)
+            spec = {
+              sheet,
+              method: 'replicates',
+              options: {
+                columns: [x, ...ys],
+                seriesData: formats[format] ?? 'raw',
+                seriesWidth: width,
+                seriesPoints: q.points,
+                error: q.error,
+                connect: q.mark !== 'points',
+              },
+            }
+          else {
+            check(raw.includes(format), 'Check the number of columns per summary.')
+            if (snapshot) {
+              const step = /survival proportions/i.test(meta.view || '')
+              const lines = d.fields.map((c) => ({
+                name: c.name,
+                sheet: sheet.id,
+                x,
+                y: c.columns[0],
+                shape: step ? 'step' : 'line',
+                missing: 'skip',
+              }))
+              const style = checkedStyle(q.arrange.preset, {
+                title: item.title,
+                subtitle: 'Saved result · independent of the source observations',
+              })
+              const { chart } = SeriesGraph.compile(
+                { sheets: added },
+                { x: sheet.headers[x], y: meta.view || 'Value', title: item.title, series: lines },
+                style,
+              )
+              outputs.push({ kind: 'plot', index: 0, chart })
+              items.push({ ...info, method: 'series', sheets: [sheet.id] })
+              continue
+            }
+            spec = { sheet, method: 'xy', options: { columns: [x, ...ys], mark: q.mark } }
+          }
+        }
+        await nativeOutput(spec, info, 'graph')
+        continue
+      }
+      const series = []
+      for (const d of data) {
+        checksForSeries(d)
+        const { x, sheet, meta } = d
+        if (d.width === 1 && raw.includes(d.format)) {
+          for (const c of d.fields) {
+            series.push({
+              sheet: sheet.id,
+              x,
+              y: c.columns[0],
+              name: clean((meta.result ? 'Saved · ' : '') + c.name),
+              shape: meta.result ? 'line' : q.mark,
+              missing: 'gap',
+            })
+          }
+        } else if (raw.includes(d.format)) {
+          const obs = await long(d, 'xy')
+          const names = unique(obs.rows.map((r) => r[1]))
+          check(names.length === d.fields.length, 'Select groups with observations for the overlay.')
+          for (const label of names) {
+            const show = {
+              sheet: obs.id,
+              x: 0,
+              y: 2,
+              name: label,
+              where: [{ column: 1, test: 'is', value: label }],
+            }
+            check(q.error !== 'ci', 'Choose SD, SEM, IQR or mean only for a mixed graph.')
+            const interval = q.error !== 'none'
+            series.push({
+              ...show,
+              shape: interval ? (q.mark === 'points' ? 'error' : 'lineerror') : q.mark,
+              summary: interval ? q.error : 'mean',
+            })
+            if (q.points) series.push({ ...show, name: clean(label + ' · values'), shape: 'points' })
+          }
+        } else {
+          check(
+            ['sd', 'se', 'sdn', 'sen'].includes(formats[d.format]),
+            'Use separate panels for asymmetric errors and point overlays.',
+          )
+          for (const c of d.fields)
+            series.push({
+              sheet: sheet.id,
+              x,
+              y: c.columns[0],
+              spread: c.columns[1],
+              name: c.name,
+              shape: q.mark === 'points' ? 'error' : 'lineerror',
+              missing: 'gap',
+            })
+        }
+      }
+      const style = checkedStyle(q.arrange.preset, {
+        title: item.title,
+        legend: 'bottom',
+        ...(snapshot ? { subtitle: 'Saved curves stay fixed when the measurements change' } : {}),
+      })
+      // Use a single hue for the individual observations, summary and
+      // stored trace of a named series. A dash identifies a saved trace.
+      const palette = ScienceData.paints[style.palette || (style.theme === 'mono' ? 'slate' : 'orchard')]
+      const roles = new Map()
+      style.tones = series.map((v) => {
+        const stored = data.some((d) => d.sheet.id === v.sheet && d.meta.result)
+        const label = v.name.replace(stored ? /^Saved · / : / · values$/, '')
+        if (!roles.has(label)) roles.set(label, roles.size)
+        const k = roles.get(label),
+          color = (k === 0 && style.accent) || palette[k % palette.length]
+        return {
+          color,
+          ...(stored
+            ? { pattern: 'dash', weight: 2.6 }
+            : v.name.endsWith(' · values')
+              ? { dot: 2, marker: 'circle' }
+              : { dot: 4 }),
+        }
+      })
+      const { chart } = SeriesGraph.compile(
+        { sheets: added },
+        { x: data[0].sheet.headers[data[0].x], y: 'Response', title: item.title, series },
+        style,
+      )
+      outputs.push({ kind: 'plot', index: 0, chart })
+      items.push({ ...info, method: 'series', sheets: unique(series.map((s) => s.sheet)) })
+    }
+    for (const i of q.analyses) {
+      const v = p.analyses[i],
+        d = dataMap(sheets, report, v)[0],
+        r = v.proposal
+      const { method, scope } = r
+      check(
+        methods.includes(method) && raw.includes(d.format),
+        'Select original observations for ' + v.title + '.',
+      )
+      let sheet = d.sheet,
+        columns = [...d.ys]
+      if (method === 'factorial' || method === 'survival') {
+        sheet = await long(d, method === 'survival' ? 'events' : 'categories')
+        columns = [0, 1, 2]
+      } else {
+        check(d.width === 1, 'Select single columns of measurements for ' + v.title + '.')
+        if (method === 'auc') {
+          checksForSeries(d)
+          columns.unshift(d.x)
+        } else {
+          check(['column', 'columns'].includes(d.meta.kind), 'Select a column design for ' + v.title + '.')
+        }
+        if (r.reverse) columns.reverse()
+      }
+      await nativeOutput(
+        { sheet, method, options: { ...r.options, columns } },
+        { analysis: i, title: v.title, scope },
+        q.output,
+        v,
+      )
+    }
+    check(q.count === outputs.length, 'Review the panel count.')
+    ScienceData.sheets(added)
+    return { sheets: added, outputs, items, warnings: unique(warnings), name: q.name, arrange: q.arrange }
+  }
+  function preferred(r) {
+    if (
+      ['welch', 'student', 'paired', 'anova', 'mann_whitney', 'wilcoxon'].includes(r.method) &&
+      r.tables.length > 1
+    )
+      return 1
+    if (r.method === 'survival' && r.tables[1]?.name === 'Log-rank') return 1
+    return 0
+  }
+  function place(engine, original, view, preview = false) {
+    const used = new Set((original.sheets || []).map((s) => s.name))
+    const additions = view.sheets.map((s) => {
+      let name = s.name,
+        i = 1
+      while (used.has(name)) name = s.name.slice(0, 108) + ' (' + ++i + ')'
+      used.add(name)
+      return { ...s, name }
+    })
+    const doc = {
+      ...original,
+      sheets: ScienceData.sheets([...(original.sheets || []), ...additions]),
+    }
+    if (!view.outputs.length) return { doc: engine.validate(doc), selection: [], outputs: [], warnings: [] }
+    const layout = { ...view.arrange }
+    let page = doc
+    if (layout.destination === 'fit') {
+      check(
+        DataExplorer.canUsePage(doc),
+        'Use a new artboard to preserve existing artwork and export areas.',
+      )
+      const { width, height } = ResultPages.shape(layout, view.outputs.length)
+      layout.destination = 'page'
+      page = engine.author.edit(doc, [{ op: 'canvas', options: { width, height, scale: false } }]).doc
+    }
+    return ResultPages.place(
+      engine,
+      page,
+      view.name,
+      view.outputs,
+      layout,
+      preview,
+      (target, index, { arrangement, spanX, spanY }) => {
+        const chart = structuredClone(target.chart)
+        if (!index && target.kind === 'plot' && view.outputs.length > 1) {
+          if (arrangement === 'feature') chart.style.ratio = spanY === 1 ? 'strip' : 'square'
+          if (arrangement === 'banner') chart.style.ratio = spanX >= 2 ? 'strip' : 'wide'
+        }
+        return { ...target, chart }
+      },
+    )
+  }
+  return Object.freeze({ available, plan, compare, prepare, place })
+})()

@@ -1,0 +1,342 @@
+#lab #wbRecover.wp-entry {
+  width: 100%;
+  height: auto;
+  min-height: 62px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #d6cbfb;
+  border-radius: 12px;
+  background: #f6f3ff;
+  color: #583ad3;
+  text-align: left;
+  justify-content: flex-start;
+  margin: 11px 0 3px;
+}
+#lab #wbRecover:hover {
+  background: #eee8ff;
+}
+#wbRecover span {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+#wbRecover small {
+  color: #625e7a;
+  font-size: 12px;
+}
+#lab .lab-pop:has(#wpReview) {
+  width: min(1330px, 100%);
+  height: min(830px, 100%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#lab .lab-pop:has(#wpReview) .lab-pop-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+#wpReview {
+  display: grid;
+  grid-template-columns: minmax(245px, 24%) minmax(0, 1fr) 196px;
+  min-height: 0;
+  gap: 18px;
+  line-height: 1.35;
+}
+#wpReview > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 12px;
+}
+#wpReview .wp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+#wpReview .wp-row > strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lab #wpReview .wp-link {
+  padding: 0 2px;
+  background: none;
+  color: #5739cb;
+  font-size: 12px;
+  height: auto;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+#wpReview .wp-tabs {
+  display: flex;
+  gap: 3px;
+  background: #f0f1f8;
+  padding: 4px;
+  border-radius: 11px;
+}
+#wpReview #wpPicker .wp-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#lab #wpReview .wp-tabs button {
+  font-size: 12px;
+  font-weight: 600;
+  background: none;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  min-height: 27px;
+  height: auto;
+  line-height: 1.25;
+  color: #5a6077;
+}
+#lab #wpReview .wp-tabs button[aria-pressed='true'] {
+  background: white;
+  color: #5c3ad4;
+  box-shadow: 0 1px 3px #dce0f4;
+}
+#lab #wpReview .wp-tabs button span:not(:empty) {
+  font-size: 11px;
+  min-width: 17px;
+  border-radius: 6px;
+  background: #e5ddff;
+  color: #5432c6;
+  padding: 1px 3px;
+}
+#wpReview .wp-tabs button span:empty {
+  display: none;
+}
+#wpReview .wp-field {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--subtle);
+  font-weight: 550;
+}
+#lab #wpReview select,
+#lab #wpReview input[type='search'] {
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  background-color: #fff;
+  font-size: 12px;
+}
+#wpList {
+  overflow: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 3px 4px 0;
+}
+#wpReview .wp-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 11px;
+  border: 1px solid #e3e5ee;
+  border-radius: 11px;
+  cursor: pointer;
+  background: #fff;
+}
+#wpReview .wp-item input {
+  margin: 2px 0 0;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: #6244dc;
+}
+#wpReview .wp-item:has(input:checked) {
+  background: #f5f2ff;
+  border-color: #cfc2fb;
+}
+#wpReview .wp-item:has(input:focus-visible) {
+  outline: 2px solid #6c4cde;
+  outline-offset: -2px;
+}
+#wpReview .wp-item:hover:not(.wp-unlinked) {
+  border-color: #a998ea;
+}
+#wpReview .wp-item span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: 4px;
+}
+#wpReview .wp-item b {
+  font-weight: 650;
+  font-size: 13px;
+}
+#wpReview .wp-item small,
+#wpHint,
+#wpTotal,
+#wpNotice,
+#wpReview .wp-doc p {
+  font-size: 12px;
+  line-height: 1.46;
+  color: #606780;
+}
+#wpReview .wp-unlinked {
+  background: #f8f9fb;
+  color: #6b7188;
+  cursor: default;
+}
+#wpReview .wp-unlinked small {
+  color: #85581e;
+}
+#wpPaper {
+  background: #f1f3f8;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid #e5e7ee;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px;
+  text-align: center;
+  color: #596077;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#wpPaper img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #cdd1e0);
+}
+#wpPaper:has(.wp-doc) {
+  padding: 0;
+  background: #fff;
+}
+#wpPaper .wp-doc {
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  overflow: auto;
+  padding: 16px;
+  font-size: 12px;
+  color: #30374b;
+}
+#wpPaper h4 {
+  font-size: 14px;
+  margin: 6px 0 10px;
+}
+#wpPaper summary {
+  padding: 9px 5px;
+  color: #5435ca;
+  font-weight: 600;
+  cursor: pointer;
+}
+#wpPaper .wp-doc section + section {
+  margin-top: 14px;
+  border-top: 1px solid #e2e4ef;
+  padding-top: 10px;
+}
+#wpPaper .wp-doc details {
+  margin: 3px 0;
+  border-radius: 7px;
+  background: #f6f7fc;
+  padding: 3px 8px;
+  overflow-wrap: anywhere;
+}
+#wpPaper table {
+  border-collapse: collapse;
+  min-width: 100%;
+  text-align: left;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  background: white;
+}
+#wpPaper th,
+#wpPaper td {
+  padding: 6px 8px;
+  border: 1px solid #eaebf2;
+  max-width: 320px;
+}
+#wpPaper th {
+  color: #565d75;
+  background: #f0f2f8;
+}
+#wpPaper td {
+  overflow-wrap: anywhere;
+}
+#wpPaper .wp-doc details {
+  overflow: auto;
+}
+#wpNotice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  max-height: 90px;
+  overflow: auto;
+}
+#wpNotice .lucide {
+  width: 16px;
+  height: 16px;
+}
+#wpNotice.warn {
+  color: #845615;
+}
+#wpTotal {
+  text-align: right;
+}
+#wpOptions {
+  overflow: auto;
+  padding: 1px 2px 6px;
+}
+#wpOptions strong:not(:first-child) {
+  margin-top: 6px;
+  padding-top: 13px;
+  border-top: 1px solid #e3e6ee;
+}
+#lab #wpOptions .lab-check {
+  margin: 0;
+  gap: 8px;
+  font-size: 12px;
+}
+#wpOptions input {
+  accent-color: #6244dc;
+}
+@media (max-width: 1030px) {
+  #wpReview {
+    grid-template-columns: minmax(218px, 29%) minmax(0, 1fr) 161px;
+    gap: 12px;
+  }
+  #wpCentre > .wp-row {
+    flex-wrap: wrap;
+  }
+  #lab #wpReview .wp-tabs button {
+    font-size: 11px;
+    padding: 0 4px;
+  }
+}
+@media (max-width: 825px) {
+  #lab #wpReview {
+    grid-template-columns: 1fr;
+    grid-template-rows: 390px 420px auto;
+    overflow: auto;
+  }
+  #wpOptions {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    overflow: visible;
+  }
+  #wpOptions strong {
+    grid-column: 1/-1;
+  }
+  #lab .lab-pop:has(#wpReview) {
+    padding: 13px;
+  }
+}

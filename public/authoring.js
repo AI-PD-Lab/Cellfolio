@@ -2323,6 +2323,7 @@ function createAuthoring(engine, library) {
     ExampleShelf,
     AssistantData,
     DataExplorer,
+    WorkbookProjects,
     ResultPages,
     AssistantImage,
     AssistantStory,

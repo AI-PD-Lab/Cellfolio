@@ -470,7 +470,7 @@ def modern(raw, stack, payload):
                 arrays[j].append(None)
         if excluded:
             extra.append(
-                f"{excluded} marked value(s) "
+                f"{excluded} marked value{'s' if excluded != 1 else ''} "
                 + ("included." if params.get("includeExcluded") else "left blank.")
             )
         if not spec.get("uncertain") and (params.get("layout") != "long" or summary or not any(design)):

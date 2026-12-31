@@ -3261,19 +3261,46 @@ async function openDataLab({
     const name = file.name.replace(/\.[^.]+$/, '')
     ui.message('Reading ' + file.name + '…', false, true)
     if (WorkbookUI.formats.test(file.name)) {
-      return WorkbookUI.open(ui, file, (items) => {
-        const remaining = sheets.filter((t) => !(t.id === currentId && scratch.has(t.id)))
-        ScienceData.sheets([...remaining, ...items])
-        loadId++
-        useSheet(items[0])
-        for (const extra of items.slice(1)) {
-          extra.name = newName(extra.name)
-          sheets.push(extra)
-        }
-        if (view === 'results') view = 'split'
-        drawSheetBar()
-        drawViews()
-      })
+      return WorkbookUI.open(
+        ui,
+        file,
+        (items) => {
+          const remaining = sheets.filter((t) => !(t.id === currentId && scratch.has(t.id)))
+          ScienceData.sheets([...remaining, ...items])
+          loadId++
+          useSheet(items[0])
+          for (const extra of items.slice(1)) {
+            extra.name = newName(extra.name)
+            sheets.push(extra)
+          }
+          if (view === 'results') view = 'split'
+          drawSheetBar()
+          drawViews()
+        },
+        target || workflow
+          ? null
+          : {
+              original: { ...doc, sheets: sheets.filter((t) => !scratch.has(t.id)) },
+              calculate: calculateStep,
+              async place(prepared, visible) {
+                if (!valid()) throw Error('The active figure changed. Reopen this project.')
+                const { doc: base } = await Worksheets.refresh(this.original, calculateStep)
+                if (!visible()) return false
+                if (!valid()) throw Error('Check the current figure before importing.')
+                const result = WorkbookProjects.place(engine, base, prepared)
+                LabUI.accept(result.doc, result.selection)
+                if (result.destination === 'board' || prepared.arrange.destination === 'fit') fit()
+                const count = (n, term) => n + ' ' + term + (n === 1 ? '' : 's')
+                toast(
+                  'Added ' +
+                    count(prepared.sheets.length, 'worksheet') +
+                    (prepared.outputs.length ? ' and ' + count(prepared.outputs.length, 'panel') : '') +
+                    '.',
+                )
+                return true
+              },
+            },
+      )
     } else {
       const text = await file.text()
       const grid = Worksheets.parse(text, /\.tsv$/i.test(file.name) ? '\t' : null)

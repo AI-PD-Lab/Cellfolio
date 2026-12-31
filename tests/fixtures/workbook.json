@@ -235,8 +235,17 @@
       "status": {
         "error": "VALID"
       },
-      "differenceOfMeans": {
-        "difference": 2.75
+      "welchTTestModel": {
+        "differenceOfMeans": {
+          "difference": 2.75
+        },
+        "welchTTest": {
+          "t": 2.569046515733026,
+          "df": 5.584615384615386,
+          "pValue": {
+            "value": 0.04522464605965956
+          }
+        }
       }
     }
   },
@@ -372,5 +381,23 @@
       "second",
       "third"
     ]
+  },
+  "analyses/area/results.json": {
+    "content": {
+      "samples": {
+        "8a5ee26a-906f-4294-9a19-faef8acefc8e": {
+          "id": {
+            "col": {
+              "title": "Rate"
+            }
+          },
+          "value": {
+            "summary": {
+              "totalArea": 19.5
+            }
+          }
+        }
+      }
+    }
   }
 }

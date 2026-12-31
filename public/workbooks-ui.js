@@ -25,7 +25,7 @@ const WorkbookUI = (() => {
         .join(' · '),
     ) +
     '</small></span></label>'
-  async function open(ui, file, add) {
+  async function open(ui, file, add, recovery) {
     const { query: q, all } = ui
     const format = file.name.split('.').pop().toLowerCase()
     const bytes = await fileBytes(file)
@@ -35,6 +35,9 @@ const WorkbookUI = (() => {
     const initial = await get({ listOnly: true, includeResults: modern })
     if (!ui.alive()) return
     const sheets = initial.details
+    const project = recovery && initial.project
+    const hasFigure =
+      project && (project.graphs.length || project.analyses.length || project.layouts.length)
     const first = Math.max(
       0,
       sheets.findIndex((t) => !t.hidden && !t.result && t.rows !== 0),
@@ -45,6 +48,7 @@ const WorkbookUI = (() => {
       '<div class="lab-row"><strong class="wb-name">' +
         esc(file.name) +
         '</strong><div class="spacer"></div><button type="button" class="border" id="wbToggle">Select all</button></div>' +
+        (hasFigure ? WorkbookReview.entry(project) : '') +
         '<div class="wb-choices lab-scroll">' +
         sheets.map((t, i) => item(t, i, i === first)).join('') +
         '</div>' +
@@ -84,6 +88,16 @@ const WorkbookUI = (() => {
       'folder-open',
     )
     const picker = q('#wbToggle')
+    if (hasFigure)
+      q('#wbRecover').onclick = () =>
+        WorkbookReview.open(ui, {
+          initial,
+          get,
+          file,
+          recovery,
+          excluded: bind('wbExcluded', ui).checked,
+          back: () => open(ui, file, add, recovery),
+        })
     const update = () => {
       const n = all('.wb-which:checked').length
       picker.innerText = n === sheets.length ? 'Clear all' : 'Select all'

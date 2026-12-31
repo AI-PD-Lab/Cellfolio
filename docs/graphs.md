@@ -45,6 +45,23 @@ Open [Compare signal traces](https://github.com/Jetzu/Cellfolio/raw/refs/heads/m
 
 A grouped mean with standard deviation is available when every observed group and X combination has at least two measurements. Repeated readings need not be independent. Check the sampling design before making inferences or reporting uncertainty.
 
+## Rebuild a figure from a workbook
+
+Open a compressed data project in **Data & graphs → Import**. Choose **Rebuild figure** to see how its worksheets, calculations, graphs and layouts fit together. For a table on its own, keep the worksheet picker open. The project reader uses the embedded descriptors and values. It never runs file commands.
+
+1. Choose a recorded layout or individual **Graphs**. Each entry identifies its inputs. Entries without data links stay unavailable. Cellfolio uses its own drawing styles, panel sizes and positions.
+2. Check which columns represent raw observations and which contain summaries. Graphs can use adjacent replicates, stored error bars, grouped observations and time series. A saved fitted curve appears as a separate trace. It stays fixed if the input values change.
+3. Choose **Recalculate** to run a supported method on the original observations. Review the input order, model assumptions and settings. Available choices depend on the recorded design. They include two-sided comparisons, one-way and two-way ANOVA, column normality tests, fixed-baseline trapezoid areas and time-to-event estimates.
+4. Open **Check values** to compare recognized statistics with the stored numbers. The check uses full precision and a relative tolerance of 10⁻⁸. Agreement applies only to the fields shown. Review the test family, exclusions, sample sizes, intervals and measurement units separately.
+5. Under **Saved results**, keep the settings and values as an independent worksheet. Use **Sheets** for any extra data. **Sources** previews the selections and import notes. Original equations remain plain text.
+6. Choose a drawing style, adjust the layout and place the selection. A blank page can resize to the panels. Existing artwork stays on its own page. Double-click a linked graph to change how it draws the data.
+
+<p align="center"><img src="images/rebuild-project.png" width="930" alt="Three panels recovered from simulated data. The first includes a saved reference curve, means and individual observations."></p>
+
+[Open this editable example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/rebuilt-signals.cfpack). Change the value for a replicate under **Signal over time**. The first panel redraws the observations and their summaries while the green dashed reference stays fixed. The workbook contains simulated values.
+
+<p align="center"><img src="images/check-values.png" width="930" alt="Saved and recalculated values for an independent comparison and an area calculation, with input order and method notes."></p>
+
 ## Plot grouped measurements and error bars
 
 Use **Data & graphs → XY replicates** for several series on a shared X axis. Put X first and keep each group’s columns together. For six Y columns containing two groups of three observations, set **Columns per group** to **3**. Choose the summary and turn on **Show individual observations** to see how much each point varies. Blank groups break the line. When only one observation is available, the point has no estimated error bar.

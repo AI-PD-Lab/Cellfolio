@@ -263,7 +263,7 @@ def native(kind, p, r):
     if kind == "TWO_WAY_ANOVA" and design == "ORDINARY_ANOVA":
         return dict(
             method="factorial",
-            options={},
+            options={"contrastSet": "none", "modelTerms": "all", "ssType": 2},
             shape="factorial",
             scope="Independent observations with interaction. Check sums of squares and balance. Post tests stay in the saved results.",
         )

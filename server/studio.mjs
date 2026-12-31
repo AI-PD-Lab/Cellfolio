@@ -1177,11 +1177,27 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       make('import_layered_figure','Import a PSD or ORA into a new Cellfolio figure with independently movable pixel layers. Masks are applied to layer transparency. For measurements or mask controls, use inspect_layered_file with edit_image.',{file:record(precise('inspect_layered_file'),['name','bytes']), name, preview:bool,dryRun:bool},['file'],'write'),
       make(
         'edit_worksheet',
-        'Import text or workbook data using file with action import. Use formulas with expression to add or edit in-table calculated columns. Use freeze to keep their values or removeFormulas to remove the columns. Use revise on a calculated sheet to change method, input, index or options. Options replace the old settings when given. Use repeat with an input sheet to copy its entire calculation chain onto another data source, matching by column heading or byPosition. Returns a revision only after all calculations succeed.',
+        'Import text or workbook data using file with action import. Add project to rebuild selected graphs and analyses or keep saved records. Get zero-based indices from read_worksheet with listOnly and includeResults. Project recovery is a dry run unless dryRun is false. Use formulas with expression to add or edit in-table calculated columns. Use freeze to keep their values or removeFormulas to remove the columns. Use revise on a calculated sheet to change method, input, index or options. Options replace the old settings when given. Use repeat with an input sheet to copy its entire calculation chain onto another data source, matching by column heading or byPosition. Returns a revision only after all calculations succeed.',
         {
           ...base,
           sheet,
           file: record(precise('read_worksheet'), ['format']),
+          project: record({
+            layout: simple('integer', 'Index of a saved layout. Rebuilds its linked graphs.'),
+            graphs: array(index, 12),
+            analyses: array(index, 12),
+            records: array(index, 24),
+            sheets: array(index, 120),
+            output: oneOf('graph', 'table', 'both'),
+            error: oneOf('sd', 'sem', 'ci', 'iqr', 'none'),
+            points: bool,
+            mark: oneOf('points', 'linepoints', 'line', 'step', 'smooth'),
+            arrange: record({
+              ...resultLayout.properties,
+              destination: oneOf('page', 'board', 'fit'),
+            }),
+          }),
+          preview: bool,
           action: oneOf(
             'create',
             'import',
@@ -2176,6 +2192,40 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       action = a.action
     d.sheets ||= []
     let sheet = a.sheet ? lookup(d, a.sheet) : null
+    if (a.project != null) {
+      check(
+        action === 'import' && ['prism', 'prismt'].includes(a.file?.format) && !a.sheet && !a.title,
+        'To recover a project, choose import with a compressed project file. Omit sheet and title.',
+      )
+      check(
+        Object.keys(a.file).every((k) =>
+          ['format', 'bytes', 'includeResults', 'includeExcluded'].includes(k),
+        ) && a.file.includeResults !== false,
+        'Use project to select worksheets and outputs. Include saved views when reading data links.',
+      )
+      const p = editor.WorkbookProjects
+      const inventory = await science.run('import', { ...a.file, listOnly: true, includeResults: true })
+      const selection = p.plan(inventory, a.project)
+      const result = await science.run('import', { ...a.file, ...selection.request })
+      const prepared = await p.prepare(result, a.project, analyze)
+      const placed = p.place(engine, d, prepared)
+      const imported = placed.doc.sheets.slice(-prepared.sheets.length).map((t) => ({
+        sheet: t.id,
+        name: t.name,
+        ...(t.source ? { from: t.source.sheet } : {}),
+      }))
+      return finish(
+        placed.doc,
+        { ...a, dryRun: a.dryRun !== false },
+        {
+          sheet: imported[0].sheet,
+          imported,
+          project: prepared.items,
+          outputs: placed.outputs,
+          notes: [...new Set([...result.notes, ...prepared.warnings, ...placed.warnings])],
+        },
+      )
+    }
     if (action === 'import') {
       check(
         !a.sheet && a.file && !a.file.listOnly,

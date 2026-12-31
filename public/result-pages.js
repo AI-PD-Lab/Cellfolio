@@ -143,6 +143,56 @@ const ResultPages = (() => {
     return chart
   }
   function build(engine, original, sheet, result, options, outputs, layout = {}, preview = false) {
+    check(
+      original.sheets?.find((t) => t.id === sheet.id) === sheet,
+      'Refresh the worksheet before building the page.',
+    )
+    return place(
+      engine,
+      original,
+      result.title || sheet.name,
+      outputs,
+      layout,
+      preview,
+      (target, i, { arrangement, spanX, spanY }) => {
+        check(
+          target &&
+            ['plot', 'table'].includes(target.kind) &&
+            !target.target &&
+            !target.box &&
+            !target.title &&
+            !target.replaceStyle &&
+            target.link !== false,
+          'Result pages use new linked plots and tables. Omit target, box, title and replaceStyle.',
+        )
+        const { kind, index = 0 } = target
+        const entry = result[kind + 's'][index]
+        check(
+          entry && Number.isInteger(index) && index >= 0,
+          'Check the ' + kind + ' index for panel ' + (i + 1) + '.',
+        )
+        const defaults = { fill: 'solid' }
+        if (!i && kind === 'plot' && !entry.facets) {
+          if (arrangement === 'banner' && outputs.length > 1) defaults.ratio = spanX >= 2 ? 'strip' : 'wide'
+          if (arrangement === 'feature' && spanY === 3) defaults.ratio = 'square'
+          if (arrangement === 'feature' && spanY === 1 && outputs.length > 1) defaults.ratio = 'strip'
+        }
+        const style = ScienceData.styleChange(
+          {},
+          { preset: target.preset ?? layout.preset ?? 'paper', values: { ...defaults, ...target.style } },
+        )
+        const chart = pin(
+          ScienceData.linked(sheet, result, index, kind, options, style),
+          result,
+          kind,
+          index,
+        )
+        return { chart, kind, index }
+      },
+    )
+  }
+  // Recovered project pages can draw from several independent worksheets.
+  function place(engine, original, title, outputs, layout, preview, draw) {
     check(Array.isArray(outputs), 'Choose result panels.')
     const { settings, arrangement, spanX, spanY, width, height } = shape(layout, outputs.length)
     const destination = layout.destination ?? (DataExplorer.canUsePage(original) ? 'page' : 'board')
@@ -150,10 +200,6 @@ const ResultPages = (() => {
     check(
       destination === 'board' || DataExplorer.canUsePage(original),
       'Use a new artboard to preserve existing artwork and export areas.',
-    )
-    check(
-      original.sheets?.find((t) => t.id === sheet.id) === sheet,
-      'Refresh the worksheet before building the page.',
     )
     let doc
     if (preview) {
@@ -169,7 +215,7 @@ const ResultPages = (() => {
       if (destination === 'board')
         doc = Artboards.edit(doc, {
           action: 'new',
-          name: clean(result.title || sheet.name, 90),
+          name: clean(title, 90),
           width,
           height,
           paper: '#ffffff',
@@ -179,34 +225,13 @@ const ResultPages = (() => {
       placed = [],
       warnings = []
     for (const [i, target] of outputs.entries()) {
-      check(
-        target &&
-          ['plot', 'table'].includes(target.kind) &&
-          !target.target &&
-          !target.box &&
-          !target.title &&
-          !target.replaceStyle &&
-          target.link !== false,
-        'Result pages use new linked plots and tables. Omit target, box, title and replaceStyle.',
-      )
-      const { kind, index = 0 } = target
-      const entry = result[kind + 's'][index]
-      check(
-        entry && Number.isInteger(index) && index >= 0,
-        'Check the ' + kind + ' index for panel ' + (i + 1) + '.',
-      )
-      const defaults = { fill: 'solid' }
-      if (!i && kind === 'plot' && !entry.facets) {
-        if (arrangement === 'banner' && outputs.length > 1) defaults.ratio = spanX >= 2 ? 'strip' : 'wide'
-        if (arrangement === 'feature' && spanY === 3) defaults.ratio = 'square'
-        if (arrangement === 'feature' && spanY === 1 && outputs.length > 1) defaults.ratio = 'strip'
+      const { chart, kind, index } = draw(target, i, { arrangement, spanX, spanY })
+      const entry = chart[kind],
+        style = chart.style || {}
+      if (preview) {
+        delete chart.link
+        delete chart.composition
       }
-      const style = ScienceData.styleChange(
-        {},
-        { preset: target.preset ?? layout.preset ?? 'paper', values: { ...defaults, ...target.style } },
-      )
-      const chart = pin(ScienceData.linked(sheet, result, index, kind, options, style), result, kind, index)
-      if (preview) delete chart.link
       const name = clean(chart.title, 80) || 'Panel ' + (i + 1)
       if (
         kind === 'table' &&
@@ -263,5 +288,5 @@ const ResultPages = (() => {
       warnings,
     }
   }
-  return { list, collections, shape, build, pin }
+  return { list, collections, shape, build, place, pin }
 })()
