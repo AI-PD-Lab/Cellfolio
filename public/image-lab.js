@@ -663,21 +663,24 @@ async function openImageLab({
     'light.stack',
     'light.tonemap',
     'spectra.unmix',
+    'scan.profile',
+    'scan.kinetics',
     'restore.detail',
   ]
   const groups = {
     view: ['adjust', 'color', 'type', 'light', 'spectra'],
     filter: ['filters', 'process', 'noise', 'math', 'pixels', 'restore'],
-    measure: ['analyze', 'measure', 'morpho', 'mesh', 'volume'],
+    measure: ['analyze', 'measure', 'morpho', 'mesh', 'volume', 'scan'],
     regions: ['measure', 'selection', 'overlay', 'edit', 'regions'],
     mask: ['threshold', 'binary', 'segment', 'segment3d'],
-    series: ['stacks', 'tracking', 'timelapse', 'registration', 'light'],
+    series: ['stacks', 'tracking', 'timelapse', 'registration', 'light', 'scan'],
     geometry: ['image'],
     fiji: ['fiji'],
   }
   const iconsByType = {
     restore: 'focus',
     spectra: 'chart-spline',
+    scan: 'chart-spline',
     light: 'sun-medium',
     filters: 'sliders-horizontal',
     measure: 'ruler',
@@ -874,6 +877,48 @@ async function openImageLab({
         : '')
     icons()
   }
+  function scanEditor() {
+    if (!baseResult || busy || showOriginal || (trial && !LineScan.supports(trial.op)))
+      throw Error('Finish the current tool and return to the processed view first.')
+    const before = editing >= 0 ? inputOnly(trial) : recipe
+    const { steps, overlays, cutout, presentation, layers, hideBase, tone, regionIndex, roi, ...settings } =
+      before
+    const stepFor = (spec) => ({ ...settings, ...spec })
+    return LineScan.open(ui, {
+      image: stored(),
+      roi: baseResult.region,
+      regions: baseResult.regions || [],
+      step: trial,
+      example: sources[0]?.sample === 'motion' && stored().shape.t === 45 && stored().shape.x === 288,
+      run: (spec, signal) => {
+        const display = spec.op === 'scan.profile' ? {} : { display: { mode: 'grayscale' } }
+        const preview = spec.op
+          ? { steps: [...steps, stepFor(spec)], overlays: false, ...display }
+          : { steps, ...settings, position: spec.position, overlays: false, ...display }
+        return runtimeImage(
+          preview,
+          { thresholdPreview: false, includeRegions: false, includeScan: !!spec.op, maxSide: 1152 },
+          signal,
+        )
+      },
+      apply: async (spec) => {
+        const next = clone(recipe),
+          op = stepFor(spec)
+        if (editing >= 0) next.steps[editing] = op
+        else {
+          next.steps.push(op)
+          for (const k of ['display', 'image', 'roi', 'rois', 'regionIndex', 'position', 'calibration'])
+            delete next[k]
+        }
+        const output = ['scan.map', 'scan.straighten'].includes(op.op)
+        const ok = await process(next, { reveal: output ? 'image' : 'plot', reset: output })
+        if (!ok) throw Error(lastMessage || 'Could not apply the scan.')
+        shelf.note(spec.op)
+        commandList()
+        return true
+      },
+    })
+  }
   function view3D() {
     if (!baseResult || busy || trial || showOriginal)
       throw Error('Apply tools and return to the processed view first.')
@@ -954,6 +999,15 @@ async function openImageLab({
             recipe.layers?.length ? 'is-on' : 'border',
           )
         : '') +
+      (!showOriginal && !trial
+        ? b(
+            'lineScan',
+            'chart-spline',
+            'Line scan',
+            'Measure line profiles, kymographs and motion',
+            'border',
+          )
+        : '') +
       (stored()?.shape.t > 1 && !showOriginal && !trial
         ? b('tracks', 'route', 'Tracks', 'View and correct trajectories or mark spots by hand', 'border')
         : '') +
@@ -1010,6 +1064,10 @@ async function openImageLab({
       return
     }
     const wrap = q('#ilTables')
+    const editScan =
+      !trial && LineScan.supports(recipe.steps.at(-1)?.op)
+        ? b('editLastScan', 'chart-spline', 'Edit scan', 'Change the latest scan and remeasure')
+        : ''
     if (view === 'plot' && result?.plots.length) {
       graphIndex = Math.min(graphIndex, result.plots.length - 1)
       const chart = ScienceData.chart({ plot: result.plots[graphIndex] })
@@ -1020,6 +1078,7 @@ async function openImageLab({
           graphIndex,
         ) +
         '</select><div class="spacer"></div>' +
+        editScan +
         b('chartSvg', 'download', 'SVG') +
         b('placeGraph', 'plus', 'Add graph', '', 'lab-link') +
         '</div><div class="il-graph">' +
@@ -1036,6 +1095,7 @@ async function openImageLab({
           tableIndex,
         ) +
         '</select><div class="spacer"></div>' +
+        editScan +
         b('csv', 'download', 'CSV') +
         b('copyResults', 'clipboard-copy', '', 'Copy results') +
         b('data', 'chart-spline', 'Data & graphs', 'Save and analyze this table', 'lab-link') +
@@ -1454,6 +1514,14 @@ async function openImageLab({
         '</div>'
       )
     function control(p) {
+      if (op.id === 'scan.kinetics' && p.name === 'traces') {
+        const count = LineScan.readTraces(trial.params.traces).length
+        return help(
+          count
+            ? count + ' saved ' + (count === 1 ? 'trace' : 'traces') + ' · Edit in Line scan.'
+            : 'Open Line scan to draw motion traces.',
+        )
+      }
       const trackControl =
         ImageTracks.controls(trial, p.name) ||
         ImageLearning.controls(trial, p.name) ||
@@ -1560,10 +1628,18 @@ async function openImageLab({
             'spe-open',
           )
         : '') +
+      (LineScan.supports(op.id)
+        ? b(
+            'lineScan',
+            'chart-spline',
+            'Open line scan',
+            'Draw a path and inspect calibrated profiles and motion',
+            'spe-open',
+          )
+        : '') +
       (op.spectralGuide
         ? b(
             'spectralEditor',
-            'restoreEditor',
             'chart-spline',
             'Spectral channels',
             'Edit references, inspect curves and compare the fitted images',
@@ -1663,6 +1739,10 @@ async function openImageLab({
     rightPanel()
   }
   function primaryTable(data) {
+    if (data.history.at(-1)?.op === 'scan.kinetics') {
+      const i = data.tables.findIndex((t) => t.name === 'Trace summary')
+      if (i >= 0) return i
+    }
     const i = data.tables.findIndex((t) => t.name === 'Measurements')
     if (data.history.at(-1)?.op === 'analyze.particles' && i >= 0) return i
     return Math.max(0, data.tables.length - 1)
@@ -1759,6 +1839,9 @@ async function openImageLab({
       'stacks.z_profile',
       'regions.trace',
       'spectra.profile',
+      'scan.profile',
+      'scan.kinetics',
+      'scan.compare',
       'analyze.histogram',
       'analyze.stack_histogram',
       'tracking.motion',
@@ -1824,6 +1907,14 @@ async function openImageLab({
         : { op: key, scope: 'stack', params: defaultArgs(op) }
     trial.params ||= {}
     if (key === 'light.tonemap' && at < 0 && recipe.tone) Object.assign(trial.params, recipe.tone)
+    if (
+      at < 0 &&
+      key.startsWith('scan.') &&
+      trial.params.axis &&
+      stored().shape.t < 2 &&
+      stored().shape.z > 1
+    )
+      trial.params.axis = 'Z slices'
     if (at < 0 && key === 'spectra.unmix' && sources[0]?.sample === 'spectra' && stored()?.shape.c === 5)
       trial.params.matrix = op.spectralGuide.presets[0].matrix
     if (at < 0 && LightMix.applies(key)) {
@@ -1879,6 +1970,7 @@ async function openImageLab({
       trial.params.width = brush
     }
     autoPreview =
+      !key.startsWith('scan.') &&
       !key.startsWith('fiji.') &&
       !key.startsWith('registration.') &&
       !LightMix.applies(key) &&
@@ -2940,7 +3032,14 @@ async function openImageLab({
       'Open',
       async (layer) => {
         const sample = layer.querySelector('select').value
-        await open([{ sample }], sample === 'stack' ? { steps: [], position: { z: 4 } } : { steps: [] })
+        await open(
+          [{ sample }],
+          sample === 'stack'
+            ? { steps: [], position: { z: 4 } }
+            : sample === 'motion'
+              ? { steps: [], roi: LineScan.demo() }
+              : { steps: [] },
+        )
         view = 'image'
       },
       'flask-conical',
@@ -3495,6 +3594,17 @@ async function openImageLab({
     }
     if (action === 'pixelGuide') return formulaGuide()
     if (action === 'volume') return view3D()
+    if (action === 'editLastScan') {
+      if (
+        !busy &&
+        !trial &&
+        LineScan.supports(recipe.steps.at(-1)?.op) &&
+        (await choose(recipe.steps.at(-1).op, recipe.steps.length - 1))
+      )
+        return scanEditor()
+      return
+    }
+    if (action === 'lineScan') return scanEditor()
     if (action === 'play' || action === 'panels') return seriesPreview(arg)
     if (action === 'exchange') {
       if (busy || trial) throw Error('Apply or cancel the current tool before exchanging images.')
@@ -3730,6 +3840,8 @@ async function openImageLab({
     } else if (initialCommand === 'bracket')
       await open(commands.get('light.merge').stackGuide.example.sources)
     else if (initialCommand === 'tone') await open([{ sample: 'hdr' }])
+    else if (initialCommand === 'lineScan' || initialCommand?.startsWith('op:scan.'))
+      await open([{ sample: 'motion' }], { steps: [], roi: LineScan.demo() })
     else await open([{ sample: 'stack' }], { steps: [], position: { z: 4 } })
     changed = false
     if (ready()) {

@@ -777,6 +777,32 @@ const GuideBook = (() => {
   )
   add(
     'photo',
+    'scans',
+    'Measure motion along a path',
+    'chart-spline',
+    'Compare channel intensities, follow a signal through time or straighten a curved structure.',
+    [
+      [
+        'Draw your path',
+        'Choose Line scan in Image Lab. Drag across the image or adjust the handles. The scan starts at A. Use Reverse to swap A and B.',
+        'lab:lineScan',
+      ],
+      [
+        'Check intensity',
+        'Choose Profile and set the width of the band. Open Sampling options to change the channels and distance step. Move over the plot to check the original coordinates.',
+        'image:scan.profile',
+      ],
+      [
+        'Trace a feature',
+        'Choose Time or Z slices. Drag along a streak, add anchors with a click and check the fitted line. Use Manual to connect anchors exactly. Apply the scan to save measurements and a graph.',
+        'image:scan.kinetics',
+      ],
+    ],
+    'Set pixel size and frame interval first. Velocity is signed along the path. Depth slopes compare two spatial axes. Display colors do not affect the measurements.',
+    ['image:scan.map', 'image:scan.straighten', 'image:scan.compare'],
+  )
+  add(
+    'photo',
     'stack',
     'Inspect a stack or volume',
     'box',

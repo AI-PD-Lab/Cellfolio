@@ -89,7 +89,7 @@ const StudioAssistant = (() => {
     return (
       nativeToolIds.has(id) ||
       /^(?:data|image|effect|diagram|shape|brush):[a-z0-9._-]+$/i.test(id) ||
-      /^lab:(?:imageLayers|volume|markObjects|tracks|smartSelect|tone)$/.test(id)
+      /^lab:(?:imageLayers|volume|markObjects|lineScan|tracks|smartSelect|tone)$/.test(id)
     )
   }
   const actionWords =
@@ -251,6 +251,10 @@ const StudioAssistant = (() => {
     [
       /\b(?:select|drag|modifier|option click|ctrl|control click|multi select|align|distribute|space evenly|proportions?|aspect ratio|proportional|resize|scaling|stretch|group)\b/,
       'select',
+    ],
+    [
+      /\b(?:kymographs?|line scans?|line profiles?|motion traces?|velocity along|straighten.*image)\b/,
+      'scans',
     ],
     [
       /\b(?:proteins?|pdb|mmcif|pymol|chimera|chimerax|coordinates|from (?:an? )?image|image to icon)\b/,

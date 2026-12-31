@@ -1,0 +1,426 @@
+/* The scan and source remain visible while the inspector scrolls. */
+#lab .lab-pop:has(#slRoot) {
+  width: min(1250px, 100%);
+  height: min(850px, 100%);
+  padding: 16px 21px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+}
+#lab .lab-pop:has(#slRoot) .lab-pop-body {
+  min-height: 0;
+  padding: 10px 0 12px;
+  overflow: auto;
+}
+#lab #slRoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 275px;
+  gap: 21px;
+  height: 100%;
+  min-height: 480px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+#lab #slRoot :is(input, button, select) {
+  min-width: 0;
+  font: inherit;
+  line-height: 1.2;
+}
+#lab #slRoot button {
+  min-height: 29px;
+  font-weight: 570;
+  gap: 5px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+#lab #slRoot button .lucide {
+  height: 15px;
+  width: 15px;
+}
+#lab #slRoot button[aria-pressed='true'] {
+  color: var(--purple);
+  background: #eee9ff;
+}
+#lab #slRoot :is(select, input:not([type='checkbox'], [type='range'])) {
+  border: 1px solid #dfe3ed;
+  border-radius: 7px;
+  min-height: 32px;
+  padding: 6px 7px;
+  background-color: white;
+  width: 100%;
+  color: #282d44;
+}
+#lab #slRoot select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' width='14'%3E%3Cpath fill='none' stroke='%23565c6b' stroke-width='1.5' d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 5px center;
+  padding-right: 21px;
+  text-overflow: ellipsis;
+}
+#lab #slRoot input[type='color'] {
+  height: 32px;
+  width: 36px;
+  padding: 2px;
+  flex-shrink: 0;
+}
+#lab #slRoot input[type='checkbox'] {
+  margin: 0;
+  accent-color: var(--purple);
+}
+#lab #slRoot :is(input, select):disabled {
+  color: #69748a;
+  background-color: #f6f7fb;
+}
+#lab #slRoot p {
+  font-size: 11.5px;
+  color: #666f86;
+  margin: 2px 0;
+  line-height: 1.48;
+}
+#lab #slRoot .sl-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#lab #slRoot .sl-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 9px;
+  min-width: 0;
+  min-height: 0;
+}
+#lab #slRoot .sl-bar {
+  gap: 3px;
+}
+#lab #slRoot .sl-divider {
+  width: 1px;
+  height: 20px;
+  margin: 0 6px;
+  background: var(--rule);
+}
+#lab #slRoot .sl-tabs {
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  background: #eff1f7;
+  border-radius: 9px;
+}
+#lab #slRoot .sl-tabs button {
+  font-weight: 600;
+  min-width: 66px;
+  min-height: 28px;
+  padding: 5px 12px;
+  color: #636c83;
+}
+#lab #slRoot .sl-tabs button[aria-pressed='true'] {
+  color: var(--purple);
+  background: white;
+  box-shadow: 0 1px 5px #24254212;
+}
+#lab #slRoot .sl-panels {
+  display: grid;
+  gap: 8px 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 0.92fr) 26px minmax(0, 1.08fr);
+  min-height: 0;
+}
+#lab #slRoot.sl-profile .sl-panels {
+  grid-template-rows: minmax(0, 1fr) 26px minmax(0, 1fr);
+}
+#lab #slRoot.sl-profile.sl-still .sl-panels {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+}
+#lab #slRoot.sl-profile .sl-field {
+  grid-column: 1/-1;
+}
+#lab #slRoot.sl-profile .sl-field:nth-child(2) {
+  grid-row: -2/-1;
+}
+#lab #slRoot .sl-field {
+  display: grid;
+  grid-template-rows: 30px minmax(0, 1fr);
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+}
+#lab #slRoot :is(.sl-graph, .sl-surface) {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+#lab #slRoot .sl-surface {
+  border-radius: 11px;
+  overflow: hidden;
+  background: #141a2d;
+}
+#lab #slRoot canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline-offset: -2px;
+  cursor: crosshair;
+  touch-action: none;
+  position: absolute;
+  inset: 0;
+}
+#lab #slRoot :is(.sl-map, .sl-seek) {
+  grid-column: 1/-1;
+}
+#lab #slRoot .sl-line {
+  gap: 9px;
+}
+#lab #slRoot .sl-line h4 {
+  white-space: nowrap;
+}
+#lab #slRoot .sl-line > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--subtle);
+}
+#lab #slSeries {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+#lab #slSeries span {
+  flex: none;
+}
+#lab #slSeries i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+}
+#lab #slRoot #slScale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+#lab #slScale i {
+  width: 85px;
+  height: 7px;
+  border-radius: 3px;
+  border: 1px solid #e6e9f2;
+}
+#lab #slRoot .sl-line select {
+  max-width: 95px;
+  min-height: 27px;
+  font-size: 11px;
+  padding: 4px 6px;
+}
+#lab #slRoot .sl-seek {
+  padding: 0 5px;
+  color: #454e66;
+}
+#lab #slSlider {
+  flex: 1;
+  accent-color: var(--purple);
+  height: 4px;
+}
+#lab #slWhen {
+  min-width: 42px;
+  text-align: right;
+  font-size: 12px;
+}
+#lab #slRoot .sl-readout {
+  padding: 8px 12px;
+  white-space: nowrap;
+  border-radius: 8px;
+  background: #f3f5fa;
+  display: flex;
+  gap: 0;
+  overflow: auto;
+  font-weight: 540;
+  scrollbar-width: thin;
+}
+#lab #slRead span + span {
+  border-left: 1px solid #d7dbe6;
+  padding-left: 13px;
+  margin-left: 13px;
+}
+#lab #slRoot .sl-controls {
+  overflow: auto;
+  scrollbar-width: thin;
+  border-left: 1px solid var(--rule);
+  padding: 2px 4px 0 19px;
+}
+#lab #slRoot .sl-controls section,
+#lab #slRoot #slTraceData {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+#lab #slRoot .sl-controls section + section {
+  padding-top: 13px;
+  margin-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+#lab #slRoot .sl-label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: #60677c;
+  font-size: 11.5px;
+  font-weight: 540;
+}
+#lab #slRoot .sl-label input,
+#lab #slRoot .sl-label select {
+  font-size: 12px;
+  font-weight: 480;
+}
+#lab #slRoot .sl-group {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#lab #slRoot .sl-group:empty {
+  display: none;
+}
+#lab #slRoot .sl-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#lab #slRoot .sl-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #444d63;
+}
+#lab #slRoot .sl-controls details summary {
+  color: #6447c5;
+  font-weight: 570;
+  cursor: pointer;
+}
+#lab #slRoot .sl-controls details > * + *,
+#lab #slRoot [data-slkind] > label + label {
+  margin-top: 9px;
+}
+#lab #slRoot #slMetrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 7px;
+  background: #f5f4fc;
+  border-radius: 10px;
+  padding: 11px;
+}
+#lab #slRoot #slMetrics:empty {
+  display: none;
+}
+#lab #slRoot #slMetrics p {
+  grid-column: 1/-1;
+}
+#lab #slRoot #slMetrics span {
+  display: block;
+  font-size: 11px;
+  color: #635f7c;
+  margin-bottom: 2px;
+}
+#lab #slRoot #slMetrics b {
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  color: #352663;
+  overflow-wrap: anywhere;
+}
+#lab #slRoot #slMetrics small {
+  font-weight: 460;
+  font-size: 11px;
+}
+#lab #slRoot .sl-point-nav,
+#lab #slRoot #slAnchorNav {
+  gap: 3px;
+}
+#lab #slRoot .sl-point-nav button,
+#lab #slRoot #slAnchorNav button {
+  padding: 3px 4px;
+}
+#lab #slRoot #slNode,
+#lab #slRoot #slPoint {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+#lab #slRoot #slHint {
+  margin: 0;
+  min-height: 17px;
+}
+#lab #slRoot[aria-busy='true'] #slGeometry,
+#lab #slSource[aria-busy='true'] {
+  cursor: progress;
+}
+#lab #ilOutputs:has([data-cmd='lineScan']) {
+  flex-wrap: wrap;
+}
+@media (max-width: 1060px) {
+  #lab #slRoot {
+    grid-template-columns: minmax(0, 1fr) 252px;
+    gap: 12px;
+  }
+  #lab #slRoot .sl-controls {
+    padding-left: 12px;
+  }
+  #lab #slRoot .sl-tabs button {
+    min-width: 42px;
+    padding: 4px 7px;
+  }
+}
+@media (max-height: 760px) {
+  #lab #slRoot .sl-main {
+    gap: 4px;
+  }
+  #lab #slRoot .sl-panels {
+    gap: 4px 9px;
+  }
+  #lab #slRoot .sl-field {
+    gap: 2px;
+  }
+}
+@media (max-width: 800px) {
+  #lab .lab-pop:has(#slRoot) {
+    padding: 12px;
+  }
+  #lab #slRoot {
+    display: block;
+    height: auto;
+  }
+  #lab #slRoot .sl-main {
+    height: min(800px, 83vh);
+    min-height: 570px;
+  }
+  #lab #slRoot .sl-bar {
+    flex-wrap: wrap;
+  }
+  #lab #slRoot .sl-controls {
+    border-left: none;
+    border-top: 1px solid var(--rule);
+    padding: 14px 0 0;
+    margin-top: 16px;
+    overflow: visible;
+  }
+  #lab #slRoot #slMetrics {
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  }
+}
+@media (max-width: 590px) {
+  #lab #slRoot .sl-main {
+    min-height: 840px;
+  }
+  #lab #slRoot .sl-panels {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 28px minmax(0, 1fr);
+  }
+  #lab #slRoot #slScale {
+    display: none;
+  }
+  #lab #slRoot .sl-tabs {
+    margin-right: 30px;
+  }
+}

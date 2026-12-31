@@ -142,4 +142,9 @@ test('The documented connected analysis uses a real worksheet and remains a dry 
   )
   assert.equal(result.dryRun, true)
   assert.equal(result.count, 1)
+  const scan = await api.execute(
+    'process_image',
+    json.find((o) => o.sources?.[0]?.sample === 'motion'),
+  )
+  assert.equal(scan.tables.find((v) => v.name === 'Trace summary').rows[0][2], 20)
 })

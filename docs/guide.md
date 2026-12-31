@@ -139,6 +139,18 @@ The `.ijm` macro translator reads supported recorder statements and converts the
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
 
+### Line profiles and motion
+
+From an empty selection, press ⌘ K or Ctrl K and open **Line profiles and motion** to try a simulated two-channel movie. To work on your own image, open it in **Image Lab** and choose **Line scan**.
+
+<p align="center"><img src="images/line-scan.png" width="1000" alt="The sampled path, intensity profile and a traced streak on a distance–time map. The simulated signal moves along the path at 2.046 micrometers per second."></p>
+
+1. Check pixel size, slice spacing and frame interval. Draw a path, drag its handles or enter exact pixel coordinates in **Edit path points**. Hold Shift while redrawing for a straight line. The first pixel center is at (0.5, 0.5).
+2. Choose **Profile** to compare channels along the path. Set the number of transverse samples and how to combine their values. A maximum step of zero uses the smaller pixel dimension. The two endpoints are always sampled. Out-of-image and missing samples are excluded.
+3. Choose **Time** or **Z slices** to stack the profiles in a kymograph. Each row represents one frame or slice. Drag along a streak, click to add anchors, then move or remove anchors to refine the path. **Bright** and **Dark** search around the guide. **Manual** joins the anchors directly. Use **Add** or Shift-drag for another trace.
+4. Choose **Measurements & graph** and apply. Inspect the trace summary, individual measurements and curves. Velocity is signed from A to B along the path. **Reverse** swaps A and B while retaining anchor locations. A depth scan reports spatial ratios. Display contrast and map colors do not change the measured intensities.
+5. From a graph or a table, **Edit scan** returns to the latest scan. Use **Steps** to edit earlier measurements. **Kymograph image** creates a new image and a coordinate table, while **Straightened image** resamples the strip along the path. Choose measurements to keep trace anchors with the image.
+
 ## Layout and proof
 
 Use **Artboards** for several pages or output sizes. Place other figures as editable groups, apply a master page to repeated elements or use a worksheet to fill page-specific fields. Use linked text frames for captions and **Pin to text** for icons that follow a word. Review wrap contours and the last linked frame for overflow.

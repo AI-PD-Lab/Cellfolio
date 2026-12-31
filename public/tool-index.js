@@ -378,6 +378,7 @@ const ToolIndex = (() => {
         'imagej point count length measure angle',
         'process_image',
       ],
+      ['lab:lineScan','Line profiles and motion','line scan kymograph streak velocity intensity straighten','process_image'],
       ['lab:tracks', 'Track editor', 'TrackMate trajectory link points', 'process_image'],
       ['lab:examples', 'Image examples', 'synthetic sample stacks', 'science_catalog'],
     ],

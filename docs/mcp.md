@@ -278,6 +278,30 @@ For a science installation, test these arguments with `run_workflow`. The simula
 }
 ```
 
+## Measure a line or trace motion
+
+Use `science_catalog` with `area: "images"` and `id: "scan.kinetics"` to read the scan parameters and coordinate conventions. Use `scan.profile` for one plane, `scan.compare` to compare saved lines, `scan.map` for a new distance–time or distance–depth image and `scan.straighten` for a resampled strip.
+
+Try this `process_image` request with the simulated movie. The line uses source pixels. Each anchor gives a zero-based frame and a fraction of path length. The first and last planes in the range controls are one-based.
+
+```json
+{
+  "sources": [{"sample": "motion"}],
+  "recipe": {
+    "steps": [{
+      "op": "scan.kinetics",
+      "roi": {"type": "line", "x1": 24.5, "y1": 68, "x2": 127.5, "y2": 82},
+      "params": {
+        "width": 9, "first": 1, "last": 20,
+        "traces": [{"name": "Peak", "mode": "Bright", "anchors": [[0, 0.04], [19, 0.96]]}]
+      }
+    }]
+  }
+}
+```
+
+Include `includeScan: true` to return the sampled matrix and the track coordinates. Decode `scan.values` as base64 little-endian 32-bit floats in row-major order. Missing samples are NaN. Each column maps to a source position in `scan.centers`. Inspect the result before placing it in a figure. The [editor guide](guide.md#line-profiles-and-motion) explains the velocity and depth measurements.
+
 ## Sharing and permissions
 
 Only register a server with a trusted client. The project connection can access saved content across the collection. Some exports return original source data when explicitly requested. Library operations can rename, reorganize, trash or restore entries in place. Artwork operations affect the shared artwork collection. A prompt asking an assistant to preview its work is a useful practice. For isolation, use a separate project directory.
