@@ -193,6 +193,7 @@ const Artboards = (() => {
       paper: p.paper,
       bleed: p.bleed,
       printWidth: p.printWidth,
+      ...(p.storyboard ? { steps: p.storyboard.length } : {}),
       slices: p.slices,
     }))
   }

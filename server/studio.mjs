@@ -70,7 +70,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   if (science) available.push('xlsx', 'pzfx')
   if (engine.graphics?.png) available.push('png')
   if (engine.writeAffinity) available.push('af')
-  if(science&&engine.graphics?.png)available.push('psd','ora')
+  if(science&&engine.graphics?.png)available.push('psd','ora',...editor.Storyboard.formats)
   if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip', 'package')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
   const sessionFields = engine.readSession
@@ -769,6 +769,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ids: array(layerId, 1500),
         drafting: bool,
         publication: simple('boolean','Show sections, page numbers, headings, contents frames and link destinations.'),
+        storyboard: simple('boolean','List presentation steps and timing. Pass step to inspect its layers and transforms.'),
+        step: { type:'integer', minimum:1, maximum:60 },
         layerTree: bool,
         constraints: bool,
         measure: simple(
@@ -810,15 +812,19 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     make(
       'export_figure',
       (engine.writeAffinity ? 'Use af for a layered version 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. ' : '') +
+      'For presentation steps use storyboard:true on PDF, PPTX or ZIP. Render a single SVG or PNG at step (one-based) or timeMs. Desktop animation formats gif, apng and webp use one artboard. ' +
       'For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PPTX and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PPTX set editableCharts true to include editable native charts and an XLSX workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
         board,
+        step: {type:'integer', minimum:1, maximum:60,description:'One-based step to render as SVG or PNG.'},
+        timeMs:simple('number','Elapsed time in the storyboard. Render one frame as SVG or PNG.'),
         slice: text('Named export region ID on this board.'),
         bleed: bool,
         ...(engine.press
           ? {
               boards: array(board, 64),
+              storyboard:simple('boolean','Make one PDF page, slide or ZIP entry for each step on a single board.'),
               slices: oneOf('none', 'only', 'also'),
               assets: oneOf('svg', 'png', 'both'),
               ratio: number,
@@ -832,6 +838,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ...(engine.writeAffinity ? {outlineType:simple('boolean','For .af files only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','For .af files only. Include hidden layers in editable mode. Off by default.')} : {}),
         ...(science
           ? {
+              ...(engine.graphics?.png?{fps:{type:'integer',minimum:1,maximum:30},repeat:bool}:{}),
               layerMode:oneOf('auto','objects','groups'),
               sheets: array(sheet, 120),
               workbook: record(
@@ -1739,6 +1746,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       offset = a.offset ?? 0
     const info = { ...summary(r), ...view(doc) }
     if (a.publication) info.publication=editor.Publication.inspect(doc)
+    if(a.storyboard || a.step!=null) {
+      info.storyboard = editor.Storyboard.info(doc)
+      if(a.step!=null)info.storyboard.selected=doc.storyboard?.[editor.Storyboard.stepIndex(doc.storyboard,a.step)]
+      if(a.step!=null)check(info.storyboard.selected,'Choose a page with presentation steps.')
+    }
     if (a.layerTree) info.layerTree = editor.LayerTree.describe(doc.things)
     if (a.constraints) info.constraints = editor.Constraints.describe(doc)
     if (a.drafting) info.drawingAids = editor.Drafting.info(doc)
@@ -2513,6 +2525,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   async function exportFigure(a) {
     const original = engine.validate((await read(a.id)).doc),
       type = a.format
+    const S=editor.Storyboard,animation=S.formats.includes(type), frame=a.step!=null||a.timeMs!=null
+    check(!a.storyboard||['pdf','pptx','zip'].includes(type),'Use storyboard with PDF, PPTX or ZIP.')
+    check(animation||(a.fps==null && a.repeat==null),'Frame rate and repetition are for animations.')
+    if(animation||frame||a.storyboard) {
+      check(!a.selection && !a.group && !a.object && !a.sheet && !a.sheets && !a.slice && !a.bleed && !a.boards && (!a.slices||a.slices==='none'),'Choose whole steps on one artboard.')
+      check(!a.embedProject&&!a.interactive,'Export steps without document links or project data.')
+      if(frame)check(['png','svg'].includes(type)&& !(a.step!=null && a.timeMs!=null),'Use one step or timeMs with PNG or SVG.')
+    }
     if (a.group != null) {
       check(!a.selection, 'Choose either a group or a layer selection.')
       const members = editor.LayerTree.members(B.choose(original, a.board).things, a.group)
@@ -2546,7 +2566,9 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       )
     const project = B.choose(original, a.board)
     const single = B.page(project)
-    const d =
+    const d = frame
+      ? (a.step!=null ? S.frame(single,S.stepIndex(single.storyboard||[],a.step)) : S.seek(single,a.timeMs).page)
+      :
       type === 'project' || collection
         ? project
         : a.selection
@@ -2565,6 +2587,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         mimeType,
         resource: { uri, mimeType, ...(binary ? { blob: body } : { text: body }) },
       }
+    }
+    if(animation){
+      check(science&&engine.graphics?.png,'Use the desktop editor to render animated figures.')
+      const {file:asset,...report}=await S.render(d,a,engine.graphics().png,input=>science.run('figure_playback',input))
+      return {...file(asset.ext,asset.type,asset.bytes,true),...report}
     }
     if (type === 'af') {
       check(engine.writeAffinity, 'Use the local Cellfolio app for Affinity export.')

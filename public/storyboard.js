@@ -531,6 +531,72 @@ const Storyboard = (() => {
     }
     return list
   }
+  const formats = ['gif', 'apng', 'webp']
+  function limits(d, a = {}) {
+    const list = samples(d, a.fps ?? 12)
+    valid(d.storyboard?.length >= 2, 'Add at least two steps for an animation.')
+    valid(
+      list.length <= 300,
+      'Use fewer steps, shorter transitions or a lower frame rate to stay within 300 frames.',
+    )
+    const recommended = Math.floor(
+      Math.min(d.w, 1200, (4096 * d.w) / d.h, Math.sqrt((89900000 * d.w) / (d.h * list.length))),
+    )
+    const width = num(a.width ?? recommended, 32, 4096, 'Animation width', true)
+    const height = Math.round((width * d.h) / d.w)
+    valid(
+      height > 0 && height <= 4096 && width * height * list.length <= 90000000,
+      'Choose a width near ' + Math.max(32, recommended) + ' px or lower the frame rate.',
+    )
+    valid(
+      d.things.length * list.length <= 180000,
+      'Use fewer steps or a lower frame rate for a figure with many layers.',
+    )
+    return { width, height, list, recommended }
+  }
+  async function render(d, a, png, encode, progress = () => {}) {
+    const format = choice(a.format, formats)
+    valid(!a.transparent || format !== 'gif', 'Choose APNG or WebP to preserve a transparent background.')
+    valid(
+      a.repeat === undefined || typeof a.repeat === 'boolean',
+      'Choose whether to repeat the animation.',
+    )
+    const { width, height, list } = limits(d, a)
+    const frames = [],
+      ms = []
+    let size = 0
+    for (const [i, s] of list.entries()) {
+      await progress(i, list.length)
+      const page = frame(d, s.index, s.progress)
+      const image = await png(page, { width, transparent: !!a.transparent })
+      valid(
+        image.width === width && image.height === height && typeof image.bytes === 'string',
+        'Check the rendered frame size.',
+      )
+      size += image.bytes.length
+      valid(size <= 88 * 1024 * 1024, 'Choose a smaller animation width or fewer frames.')
+      frames.push(image.bytes)
+      ms.push(s.ms)
+    }
+    await progress(list.length, list.length)
+    return encode({ format, width, height, repeat: a.repeat ?? true, frames, ms })
+  }
+  function pages(d, a) {
+    valid(
+      !a.selection &&
+        !a.group &&
+        !a.slice &&
+        !a.bleed &&
+        (!a.slices || a.slices === 'none') &&
+        !a.interactive &&
+        !a.embedProject,
+      'Export whole steps without crops, hyperlinks or a project attachment.',
+    )
+    const steps = d.storyboard
+    valid(steps?.length, 'Add presentation steps to this artboard first.')
+    valid(steps.length * d.things.length <= 20000, 'Choose fewer steps or a page with fewer layers.')
+    return steps.map((s, i) => frame(d, i))
+  }
   function guide() {
     return {
       actions,
@@ -573,6 +639,10 @@ const Storyboard = (() => {
     seek,
     info,
     samples,
+    formats,
+    limits,
+    render,
+    pages,
     guide,
   }
 })()

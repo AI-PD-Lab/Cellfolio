@@ -145,6 +145,10 @@ function createPress(lib, renderer, readFont) {
     return { put, finish }
   }
   function areas(project, a) {
+    if (a.storyboard) {
+      check(a.storyboard === true && !a.boards, 'Choose one artboard to export its steps.')
+      return Storyboard.pages(B.page(project, a.board), a)
+    }
     const ids = a.boards ?? (a.board ? [a.board] : B.records(project).map((b) => b.id))
     check(
       Array.isArray(ids) && ids.length && ids.length <= 64 && new Set(ids).size === ids.length,

@@ -116,6 +116,10 @@ def calculate(data):
         from layer_files import exchange
 
         return exchange(params)
+    if op == "figure_playback":
+        from figure_playback import encode
+
+        return encode(params)
     if op == "image_macro":
         from ijm import job
 

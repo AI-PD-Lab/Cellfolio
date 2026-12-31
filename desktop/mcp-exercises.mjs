@@ -152,6 +152,16 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
     },
   })
   const id = shapes.id
+  const story = await run('edit_figure', {
+    id,
+    commands: [{ op: 'storyboard', ids: ['a', 'b'], options: { action: 'build', transition: 'cut' } }],
+  })
+  const playback = await run('inspect_figure', { id: story.id, storyboard: true, step: 2 })
+  assert.equal(playback.storyboard.selected.layers.length, 4)
+  assert.equal(
+    (await run('export_figure', { id: story.id, format: 'apng', width: 248 }, true)).mimeType,
+    'image/apng',
+  )
   await run('inspect_text_pins', { id })
   await run('inspect_text_wrap', { id })
   await run('inspect_text', { id, object: 'hello', glyphs: true })
