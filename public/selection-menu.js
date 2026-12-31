@@ -103,7 +103,7 @@ const SelectionMenu = (() => {
         })
     const clip = take(['copy', 'cut', 'paste', 'duplicate', 'delete'])
     const main = take(primary.filter((k) => unique.has(k)).slice(0, 2))
-    main.push(...take(['align', 'animateSelection', 'followPath']))
+    main.push(...take(['align', 'playImage', 'animateSelection', 'followPath']))
     const panels = groups
       .map(([icon, name, keys]) => ({ icon, name, rows: take(keys.split(' ')) }))
       .filter((p) => p.rows.length)

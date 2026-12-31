@@ -589,6 +589,7 @@ function panelUI() {
       l.innerHTML =
         btn('imageLab', 'scan-line', 'Image Lab', 'Edit and measure scientific images', 'primary labPanelButton') +
         btn('upload', 'image-plus', 'Upload images', '', 'border') +
+        btn('playImage','film','Play in figure','Animate an image stack and link a graph', 'border') +
         btn('resources', 'folder-open', 'Resource manager', 'Inspect image resolution, change credits or replace copies', 'border') +
         btn('newPictureFrame', 'frame', 'Picture frame', 'Place an empty frame or fit an image inside', 'border') +
         btn('developCamera', 'aperture', 'Develop camera RAW') +

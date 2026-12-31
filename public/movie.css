@@ -1,0 +1,485 @@
+#movieStudio {
+  width: min(1320px, 97vw);
+  height: min(820px, 94dvh);
+  max-width: 99vw;
+  max-height: 99dvh;
+  background: white;
+  color: #232942;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  font-size: 13px;
+  overflow: hidden;
+  padding: 0;
+  box-shadow: 0 20px 85px #1319382b;
+  --mv-bg: #f5f6fa;
+  --mv-accent: #6541d5;
+  --mv-muted: #5b6580;
+}
+#movieStudio[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+#movieStudio [hidden] {
+  display: none !important;
+}
+#movieStudio
+  :is(
+    .mvRow,
+    .mvHead,
+    .mvFoot,
+    .mvPlaybar,
+    .mvTop,
+    .mvCheck,
+    .mvList label,
+    .mvBadge,
+    h3,
+    .mvDetails summary
+  ) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+#movieStudio :is(button, input, select) {
+  min-width: 0;
+  font-size: 13px;
+}
+#movieStudio :is(button, .mvBadge) {
+  justify-content: center;
+  min-height: 32px;
+  gap: 6px;
+  line-height: 1.2;
+}
+#movieStudio .primary {
+  padding: 9px 14px;
+  width: auto;
+  margin: 0;
+}
+#movieStudio :is(h2, h3, h4, p) {
+  margin: 0;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+#movieStudio :is(.mvHead, .mvFoot) {
+  padding: 12px 18px;
+  gap: 12px;
+  background: white;
+}
+#movieStudio .mvHead {
+  border-bottom: 1px solid var(--line);
+}
+#movieStudio .mvFoot {
+  border-top: 1px solid var(--line);
+}
+#movieStudio .mvFoot :is(button) {
+  flex-shrink: 0;
+}
+#movieStudio .mvHead > div {
+  min-width: 0;
+}
+#movieStudio .mvBadge {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  color: var(--mv-accent);
+  background: #eee9ff;
+}
+#movieStudio h2 {
+  font-size: 16px;
+  letter-spacing: -0.3px;
+}
+#movieStudio h3 {
+  font-size: 14px;
+  letter-spacing: -0.16px;
+}
+#movieStudio h3 .lucide {
+  color: var(--mv-accent);
+}
+#movieStudio .mvNote {
+  color: var(--mv-muted);
+  font-size: 12px;
+}
+#movieStudio #mvTarget .mvField {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+#movieStudio #mvTarget select {
+  flex: 0 1 auto;
+  width: min(230px, 30vw);
+}
+#movieStudio .mvLayout {
+  display: grid;
+  min-height: 0;
+  grid-template-columns: 258px minmax(0, 1fr) 262px;
+}
+#movieStudio .mvSide {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  overflow: auto;
+  padding: 17px;
+}
+#movieStudio .mvSide > * {
+  flex-shrink: 0;
+}
+#movieStudio .mvSide h3:not(:first-child) {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+#movieStudio .mvField {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  font-weight: 550;
+  font-size: 12px;
+  color: #444d69;
+}
+#movieStudio .mvSide > .mvField {
+  flex: 0 0 auto;
+}
+#movieStudio .mvField select {
+  padding-right: 25px;
+}
+#movieStudio .mvField:has([type='color']) {
+  flex: 0 0 56px;
+}
+#movieStudio .mvField :is(input, select) {
+  width: 100%;
+  flex: 0 0 34px;
+  height: 34px;
+  margin: 0;
+  background-color: white;
+  border-radius: 7px;
+  border: 1px solid #d6dae6;
+  padding: 5px 7px;
+  font: inherit;
+  font-weight: 450;
+  color: #232942;
+  line-height: 1.25;
+}
+#movieStudio .mvField input[type='color'] {
+  padding: 4px;
+  cursor: pointer;
+}
+#movieStudio input:is([type='checkbox'], [type='range']) {
+  accent-color: var(--mv-accent);
+}
+#movieStudio input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  flex-shrink: 0;
+}
+#movieStudio .mvCheck,
+#movieStudio .mvList label {
+  color: #343b52;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+#movieStudio .mvList {
+  max-height: 177px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+#movieStudio .mvList label {
+  padding: 8px 10px;
+}
+#movieStudio .mvList label:hover {
+  background: var(--mv-bg);
+}
+#movieStudio .mvList label:has(input:checked) {
+  background: #f2effe;
+  color: #5436b6;
+}
+#movieStudio .mvList :is(span, b, small) {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#movieStudio .mvList b {
+  font-weight: 550;
+}
+#movieStudio .mvList small {
+  margin-top: 3px;
+  color: var(--mv-muted);
+  font-size: 11.5px;
+}
+#movieStudio .mvDetails summary {
+  color: #5943bf;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  list-style: none;
+}
+#movieStudio .mvDetails summary:before {
+  content: '›';
+  font-size: 17px;
+  line-height: 1.2;
+  transform-origin: center;
+}
+#movieStudio .mvDetails[open] summary:before {
+  transform: rotate(90deg);
+}
+#movieStudio .mvDetails > * + * {
+  margin-top: 10px;
+}
+#movieStudio #mvDetails:not(:empty) {
+  border-radius: 9px;
+  background: var(--mv-bg);
+  padding: 11px 13px;
+}
+#movieStudio #mvDetails h4 {
+  font-size: 13px;
+  color: #35415c;
+}
+#movieStudio #mvDetails p {
+  margin-top: 3px;
+}
+#movieStudio .mvView {
+  background: var(--mv-bg);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  min-height: 0;
+  min-width: 0;
+  padding: 16px 18px;
+  gap: 14px;
+}
+#movieStudio .mvTop {
+  font-variant-numeric: tabular-nums;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#movieStudio #mvPosition {
+  font-size: 14px;
+  font-weight: 630;
+  overflow-wrap: anywhere;
+}
+#movieStudio #mvTiming {
+  color: var(--mv-muted);
+  font-size: 12px;
+}
+#movieStudio #mvCanvas {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  place-items: center;
+}
+#movieStudio #mvPaper {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+#movieStudio #mvPaper > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 6px #30376518);
+}
+#movieStudio #mvNotice {
+  color: var(--mv-muted);
+  font-size: 13px;
+  text-align: center;
+  padding: 12px;
+}
+#movieStudio :is(.mvPlaybar, #mvStrip) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+#movieStudio .mvPlaybar {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+}
+#movieStudio .mvIcon {
+  height: 34px;
+  width: 34px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 9px;
+}
+#movieStudio .mvIcon[aria-pressed='true'] {
+  color: var(--mv-accent);
+  background: #eee9ff;
+}
+#movieStudio .mvAction {
+  background: var(--mv-accent);
+  color: white;
+}
+#movieStudio #mvSlide {
+  margin: 0;
+  border: none;
+  padding: 0;
+  flex: 1;
+  min-width: 55px;
+  cursor: pointer;
+}
+#movieStudio #mvCount {
+  font-size: 12px;
+  text-align: center;
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+#movieStudio #mvStrip {
+  justify-content: center;
+  min-height: 62px;
+}
+#movieStudio #mvStrip button {
+  height: auto;
+  flex: 1;
+  max-width: 115px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 4px;
+  padding: 3px 3px 5px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+}
+#movieStudio #mvStrip button[aria-pressed='true'] {
+  border-color: var(--mv-accent);
+  background: white;
+  color: var(--mv-accent);
+}
+#movieStudio #mvStrip img {
+  max-width: 100%;
+  max-height: 68px;
+  width: 100%;
+  object-fit: contain;
+  aspect-ratio: 1.65;
+  border-radius: 4px;
+  background: #1f2332;
+}
+#movieStudio #mvStrip span {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 550;
+}
+#movieStudio #mvStatus {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--mv-muted);
+  line-height: 1.4;
+  overflow: auto;
+  max-height: 70px;
+}
+#movieStudio :is(#mvStatus.mvError, .mvDiscard, [data-mv='remove']) {
+  color: #ab3148;
+}
+#movieStudio .mvDrop {
+  display: grid;
+  gap: 8px;
+}
+#movieStudio .mvEmpty {
+  display: grid;
+  grid-template-columns: 1fr;
+  place-items: center;
+  background: var(--mv-bg);
+}
+#movieStudio .mvEmpty > div {
+  max-width: 440px;
+  padding: 26px;
+  display: grid;
+  gap: 16px;
+  text-align: center;
+  justify-items: center;
+}
+#movieStudio .mvEmpty h3 {
+  font-size: 17px;
+}
+#movieStudio .mvEmpty > div > .lucide {
+  width: 36px;
+  height: 36px;
+  color: var(--mv-accent);
+}
+#movieStudio:has(.mvEmpty) {
+  width: min(630px, 97vw);
+  height: min(465px, 95dvh);
+}
+@media (max-width: 1040px) {
+  #movieStudio .mvLayout:not(.mvEmpty) {
+    grid-template-columns: 215px minmax(0, 1fr) 220px;
+  }
+  #movieStudio .mvSide {
+    padding: 13px;
+  }
+  #movieStudio .mvView {
+    padding: 10px;
+  }
+}
+@media (max-width: 835px) {
+  #movieStudio .mvLayout:not(.mvEmpty) {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(300px, 49dvh) max-content;
+    grid-auto-rows: max-content;
+    overflow: auto;
+  }
+  #movieStudio .mvView {
+    grid-column: 1/-1;
+    grid-row: 1;
+    gap: 5px;
+    border-bottom: 1px solid var(--line);
+  }
+  #movieStudio .mvSide {
+    height: max-content;
+    min-height: max-content;
+    overflow: visible;
+  }
+  #movieStudio .mvHead {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px;
+  }
+  #movieStudio #mvTarget {
+    order: 3;
+    flex: 0 0 100%;
+  }
+  #movieStudio #mvTarget select {
+    flex: 0 1 auto;
+    flex: 1;
+    max-width: 68vw;
+  }
+  #movieStudio #mvStrip {
+    display: none;
+  }
+  #movieStudio .mvFoot {
+    padding: 8px 10px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 538px) {
+  #movieStudio .mvLayout:not(.mvEmpty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #movieStudio #mvStatus {
+    flex-basis: 100%;
+  }
+  #movieStudio .mvIcon {
+    width: 28px;
+    height: 28px;
+  }
+  #movieStudio .mvPlaybar {
+    gap: 4px;
+  }
+  #movieStudio #mvCount {
+    min-width: 42px;
+  }
+  #movieStudio .mvTop {
+    gap: 4px;
+  }
+}

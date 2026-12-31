@@ -63,6 +63,7 @@ const ExampleUI = (() => {
         messages.push({ text: 'Opened “' + name + '” in a new draft. ' + tip, source: 'On this device' })
         refreshChat()
       }
+      return true
     } catch (e) {
       if (token === homeRun) toast(e.message || 'This example could not be opened.')
     } finally {
@@ -293,5 +294,10 @@ const ExampleUI = (() => {
     b.setAttribute('aria-label', 'Open worked example of ' + entry.title)
     bubble.append(b)
   }
-  return { browse, gallery, empty, card, chat, worked }
+  async function byId(id,button){
+    const item=S.search(engine,{id}).items.find(entry=>entry.id===id)
+    if(!item)throw Error('Choose an example from Templates.')
+    return open(item,null,button)
+  }
+  return { browse, gallery, empty, card, chat, worked, byId }
 })()

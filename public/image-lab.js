@@ -985,6 +985,13 @@ async function openImageLab({
       player: !!axis,
       name: name(),
       run: (options, signal) => runtimeImage(recipe, { thresholdPreview: false, ...options }, signal),
+      place:async (sequence,fps,reverse)=>{
+        if(!keep)throw Error('Keep the original image with this figure to enable playback.')
+        const next={...doc}
+        const placed=await figureImage(next,false,true)
+        if(!ui.alive())return
+        MovieUI.open({page:next,selection:[placed],sequence,fps,reverse,fromLab:true,alive:ui.alive})
+      },
       apply: async (settings, frame) => {
         const ok = await adjust((s) => {
           if (settings && frame === undefined) s.presentation = settings
@@ -2733,7 +2740,7 @@ async function openImageLab({
     requesting?.abort()
   })
 
-  async function figureImage(next, asCopy) {
+  async function figureImage(next, asCopy, asStack=false) {
     if (!ready() || !result || busy || trial)
       throw Error('Apply or cancel the current tool before placing the image.')
     busy = true
@@ -2742,7 +2749,9 @@ async function openImageLab({
     const expected = index,
       source = sources
     try {
-      const data = await runtimeImage(recipe, {
+      const placedRecipe=asStack?{...recipe}:recipe
+      if(asStack)delete placedRecipe.presentation
+      const data = await runtimeImage(placedRecipe, {
         export: 'png',
         thresholdPreview: false,
         includeRegions: false,
@@ -2750,9 +2759,9 @@ async function openImageLab({
       if (!ready() || index !== expected || sources !== source)
         throw Error('The image changed. Check the preview and try again.')
       const object = LabUI.placeImage(next, data, {
-        sources, recipe, target: asCopy ? null : target, keep, iconName: name(),
+        sources, recipe:placedRecipe, target: asCopy ? null : target, keep, iconName: name(),
       })
-      if(!asCopy)await FigureMovie.refresh(target,object.imageLab,payload=>request('image',payload,ui.events.signal))
+      if(!asCopy&&!asStack)await FigureMovie.refresh(target,object.imageLab,payload=>request('image',payload,ui.events.signal))
       if (!ready() || index !== expected || sources !== source)
         throw Error('The image changed. Check the preview and try again.')
       if (target && !asCopy && linkedResults.length) {

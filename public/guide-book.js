@@ -940,6 +940,37 @@ const GuideBook = (() => {
   )
   add(
     'work',
+    'image-playback',
+    'Play an image with a graph',
+    'film',
+    'Follow a time series, depth stack or sequence of channels in the figure. The original measurements remain editable.',
+    [
+      [
+        'Choose an image',
+        'For a first try, search Templates for Follow moving signals. For your own data, open the stack in Image Lab and keep the source. Place the image on the page.',
+        'imageLab',
+      ],
+      [
+        'Choose frames and a graph',
+        'Select the image and choose Play in figure. Pick the first and last planes, set playback speed and select a numeric graph. Check the original time or depth against its X axis.',
+        'playImage',
+      ],
+      [
+        'Add a live timestamp',
+        'Choose a text layer under Live caption. During playback its contents become the current label. Include {value} and {unit} in a text box for custom wording.',
+        'playImage',
+      ],
+      [
+        'Preview and export',
+        'Drag the slider to inspect each frame. Add the step, then open Figure steps to present or export. Use MP4 to show movement or export the last plane as a slide.',
+        'figureSteps',
+      ],
+    ],
+    'If your graph uses a different unit, open Convert X values. Across the plot advances uniformly and does not match individual measurement times.',
+    ['figureSteps', 'exploreData'],
+  )
+  add(
+    'work',
     'steps',
     'Present a figure in steps',
     'clapperboard',

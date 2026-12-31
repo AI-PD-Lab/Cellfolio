@@ -47,6 +47,7 @@ const StoryUI = (() => {
       revision = saveIteration
     const insert = options.insert
     const d = Artboards.page(insert?.doc || doc)
+    const sourceThings = d.things
     const objects = S.content(d)
     if (!objects.length) return toast('Add some visible artwork to this page first.')
     const byId = new Map(objects.map((o) => [o.id, o]))
@@ -86,9 +87,10 @@ const StoryUI = (() => {
       range = ''
     const back = [],
       ahead = []
-    const state = () => ({ steps, at, picks: [...picks] })
+    const state = () => ({ steps, at, things: d.things, picks: [...picks] })
     const list = () => steps || []
     const step = () => list()[at]
+    const animated = () => list().length > 1 || !!list()[0]?.movie
     const page = () => ({ ...d, storyboard: steps })
     const getAuto = () => {
       const { mode, order, count } = auto
@@ -134,7 +136,13 @@ const StoryUI = (() => {
       fieldNode = (k) => q('[data-field="' + k + '"]'),
       btn = (k) => q('[data-st="' + k + '"]')
     const out = {
-      format: Object.hasOwn(formats, options.format) ? options.format : list().length > 1 ? 'gif' : 'pdf',
+      format: Object.hasOwn(formats, options.format)
+        ? options.format
+        : list().some((s) => s.movie)
+          ? 'mp4'
+          : animated()
+            ? 'gif'
+            : 'pdf',
       width: Math.min(1000, Math.round(d.w)),
       fps: 12,
       videoQuality: 'standard',
@@ -188,6 +196,7 @@ const StoryUI = (() => {
       to.push(state())
       const s = stack.pop()
       steps = s.steps
+      if (s.things) d.things = s.things
       at = s.at
       picks = new Set(s.picks)
       refresh()
@@ -221,12 +230,13 @@ const StoryUI = (() => {
       try {
         const safe = steps && S.validate(steps, d.things)
         if (insert && !safe) return status('Create a step before inserting an animated draft.', true)
-        if (insert || steps !== initial)
+        if (insert || steps !== initial || d.things !== sourceThings)
           change(() => {
             if (insert) {
               doc = insert.doc
               sel = insert.selection.slice()
             }
+            if (d.things !== sourceThings) doc.things = d.things
             if (safe) doc.storyboard = safe
             else delete doc.storyboard
           })
@@ -320,11 +330,13 @@ const StoryUI = (() => {
         node.title = s.name
         node.setAttribute('aria-selected', i === at ? 'true' : 'false')
         node.querySelector('.clip').textContent = s.name
-        node.querySelector('small').textContent = sec(s.holdMs)
+        node.querySelector('small').textContent = (s.movie ? '▶ ' : '') + sec(s.holdMs)
         const img = node.querySelector('img')
         const before = film.get(img)
         if (
           !before ||
+          s.movie ||
+          before.movie ||
           before.layers.length !== s.layers.length ||
           s.layers.some((id, j) => before.layers[j] !== id) ||
           JSON.stringify(before.poses) !== JSON.stringify(s.poses)
@@ -416,7 +428,7 @@ const StoryUI = (() => {
     }
     function renderStep() {
       time = plan.steps[at]?.atMs || 0
-      draw(step() ? S.frame(page(), at) : d)
+      draw(step() ? S.frame(page(), at, 1, step().movie ? 0 : undefined) : d)
       controls(at)
     }
     function playingIcon() {
@@ -442,9 +454,11 @@ const StoryUI = (() => {
       at = plan.steps.findIndex((s) => s.endMs > time)
       if (at === -1) at = list().length - 1
       const s = plan.steps[at]
-      if (time < s.atMs || previous !== at || lastFrame?.name !== s.name || range !== s.id) {
-        draw(S.frame(page(), at, time < s.atMs ? (time - s.startMs) / (s.atMs - s.startMs) : 1))
-        range = time < s.atMs ? '' : s.id
+      const plane = S.planeAt(s, time)
+      const key = s.movie ? s.id + ':' + plane : s.id
+      if (time < s.atMs || previous !== at || lastFrame?.name !== s.name || range !== key) {
+        draw(S.frame(page(), at, time < s.atMs ? (time - s.startMs) / (s.atMs - s.startMs) : 1, plane))
+        range = time < s.atMs ? '' : key
       }
       controls(at)
     }
@@ -534,7 +548,9 @@ const StoryUI = (() => {
       const current = plan.steps[at]
       return `<div class="stSub">Step ${at + 1} of ${list().length}</div>
         ${field('name', 'Name', s.name)}
-        ${number('hold', 'Hold for (s)', s.holdMs / 1000, 0.05, 60, 0.05)}
+        ${number('hold', s.movie ? 'Play for (s)' : 'Hold for (s)', s.holdMs / 1000, s.movie ? Math.max(0.05, current.movie.count * 0.02) : 0.05, 60, s.movie ? 0.001 : 0.05)}
+        ${!insert && d.things.some(MovieUI.canUse) ? line(button('movie', 'film', s.movie ? 'Edit playback' : 'Play image stack', 'border'), s.movie ? tool('stopMovie', 'square', 'Stop playback in this step') : '') : ''}
+        ${s.movie ? tip(current.movie.count + ' frames · ' + current.movie.from + ' → ' + current.movie.to + ' · ' + current.movie.graphs.length + ' linked graphs') : ''}
         <h3>Transition in</h3>
         <div class="stMoves">${Object.entries(anim)
           .map(([v, n], i) =>
@@ -728,7 +744,7 @@ const StoryUI = (() => {
         } catch (e) {
           problem = e.message
         }
-      return `<div class="stSub">Export ${list().length} steps</div>
+      return `<div class="stSub">Export ${list().length} ${list().length === 1 ? 'step' : 'steps'}</div>
        ${select('format', 'File type', formats, out.format)}
        ${tip(help[out.format])}
        ${out.format === 'mp4' ? videoControls() : ''}
@@ -786,7 +802,7 @@ const StoryUI = (() => {
       if (btn('only')) btn('only').disabled = !picks.size
       if (btn('download')) btn('download').disabled = !!side.querySelector('.stError')
       if (btn('timing')) btn('timing').disabled = list().length < 2
-      if (btn('preview')) btn('preview').disabled = list().length < 2
+      if (btn('preview')) btn('preview').disabled = !animated()
       iconify(side)
       selection()
     }
@@ -883,7 +899,7 @@ const StoryUI = (() => {
       if (!drag.next && Math.hypot(dx, dy) < 2) return
       try {
         drag.next = poseDelta(drag.targets, dx, dy)
-        draw(S.frame({ ...d, storyboard: drag.next }, at))
+        draw(S.frame({ ...d, storyboard: drag.next }, at, 1, S.planeAt(plan.steps[at], time)))
         status('Move ' + dx + ' px across · ' + dy + ' px down in this step')
       } catch (e) {
         fail(e)
@@ -1116,18 +1132,40 @@ const StoryUI = (() => {
         if (k === 'start') go(0)
         if (k === 'prev') go(at - 1)
         if (k === 'next') go(at + 1)
+        if (k === 'stopMovie') return edit('stopMovie')
+        if (k === 'movie') {
+          return MovieUI.open({
+            page: page(),
+            step: step().id,
+            selection: picks.size ? [...picks] : selected.map((o) => o.id),
+            alive: () => root.open,
+            apply: (result) => {
+              const previous = state()
+              d.things = result.page.things
+              if (result.step) out.format = 'mp4'
+              set(
+                result.page.storyboard,
+                result.index ?? at,
+                previous,
+                result.step
+                  ? 'Playback ready. Apply steps to save.'
+                  : 'Stored frames removed in this preview.',
+              )
+            },
+          })
+        }
         if (k === 'preview') {
-          const i = at === 0 ? 1 : at
+          const i = at === 0 && !step()?.movie ? 1 : at
           const s = plan.steps[i]
           if (!s) return
           time = Math.max(0, s.startMs - 350)
           range = ''
-          play(Math.min(plan.durationMs, s.atMs + 700))
+          play(s.movie ? s.endMs : Math.min(plan.durationMs, s.atMs + 700))
         }
         if (['auto', 'step', 'layers', 'export', 'layersOpen', 'stepBack'].includes(k)) {
           if (!step() && k !== 'auto') return
           tab = k === 'layersOpen' ? 'layers' : k === 'stepBack' ? 'step' : k
-          if (tab === 'export' && list().length < 2) out.format = 'pdf'
+          if (tab === 'export' && !animated()) out.format = 'pdf'
           form()
           status(tab === 'export' ? 'Export uses your current preview.' : undefined)
         }

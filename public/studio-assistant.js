@@ -81,7 +81,7 @@ const StudioAssistant = (() => {
       .find(([name]) => (' ' + value + ' ').includes(' ' + name + ' '))?.[1]
   }
   const nativeToolIds = new Set(
-    'panel:icons panel:layers panel:arrange panel:brushes figureSteps animateSelection followPath bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio vectorWarp typeStudio typeWarp textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
+    'panel:icons panel:layers panel:arrange panel:brushes figureSteps playImage animateSelection followPath bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio vectorWarp typeStudio typeWarp textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
       ' ',
     ),
   )
@@ -230,6 +230,7 @@ const StudioAssistant = (() => {
     return audit.issues.filter((o) => ids.has(o.id)).map((o) => ({ ...o, ref: ids.get(o.id) }))
   }
   const guides = [
+    [/\b(?:play in figure|synchroni[sz]\w* (?:the )?(?:graph|image|stack|plot)|(?:play|animate) (?:a |an |the |this |my |selected )?(?:time lapse|timelapse|stack|image stack|z stack|channel sequence)|graph marker|live timestamp)\b/, 'image-playback'],
     [/^(?=.*\b(?:text|labels?|letters?|lettering|caption|words?|title)\b).*\b(?:envelope|warp|warping|mesh|distort|bend|bending)\b/, 'type'],
     [/^(?!.*\b(?:photo|image|pixel|layer mask)\b).*\b(?:envelope|warp|warping|mesh|distort)\b/, 'vectors'],
     [/\b(?:animat(?:e|ed|ing|ion|ions)|storyboards?|figure steps|motion paths?|presentations?|reveal in steps|follow (?:a |the )?(?:curve|path)|move (?:.* )?along (?:a |the )?(?:curve|path))\b/, 'steps'],
@@ -553,6 +554,7 @@ const StudioAssistant = (() => {
         answers.push(step.detail)
         offer(step.tool)
         if (topicId === 'steps') offer('figureSteps')
+        if (topicId === 'image-playback') offer('playImage')
         if (topicId === 'layers') offer('imageLab')
       }
       if (!actions.length) for (const step of steps) offer(step.tool)

@@ -1,5 +1,5 @@
 // Play one axis or create a panel grid. Only "Use" changes the image recipe.
-function sequenceDialog(ui, { image, recipe, run, apply, name, axis, player = false }) {
+function sequenceDialog(ui, { image, recipe, run, apply, place, name, axis, player = false }) {
   const { button: b, field: f, both, help, toggle, binary } = LabUI
   const allowed = [
     ['t', 'Time'],
@@ -155,6 +155,7 @@ function sequenceDialog(ui, { image, recipe, run, apply, name, axis, player = fa
       '</select>' +
       b('seriesExport', 'download', 'Save file', 'Export without changing the image', 'border') +
       '<div class="spacer"></div>' +
+      (mode==='player'&&place?b('seriesPlace','film','Play in figure','Add the sequence to your figure with graphs and labels','border'):'') +
       (recipe.presentation ? b('seriesRemove', 'x', 'Remove grid', 'Return to a single image') : '')
     accept.innerHTML = ico('check') + (mode === 'sheet' ? 'Use panel grid' : 'Use this frame')
     icons()
@@ -328,6 +329,17 @@ function sequenceDialog(ui, { image, recipe, run, apply, name, axis, player = fa
       refresh(0)
     }
     if (cmd === 'seqPlay' && state.data) pause(state.playing)
+    if(cmd==='seriesPlace'&&place&&!state.loading&&state.data){
+      pause(true)
+      button.disabled=true
+      err.textContent=''
+      try{
+        const {axis,first,last,step,merge,mono,units,labels,prefix,timeOrigin,zOrigin,fontSize}=config
+        const options=Object.fromEntries(Object.entries({axis,first,last,step,merge,mono,units,labels:labels==='margin'?'overlay':labels,prefix,timeOrigin,zOrigin,fontSize}).filter(([,v])=>v!=null))
+        await place(options,config.fps,config.reverse)
+      }catch(error){if(open())err.textContent=error.message}
+      finally{if(open())button.disabled=false}
+    }
     if (cmd === 'seriesRemove') {
       try {
         if ((await apply(null)) !== false && open()) ui.dismiss()

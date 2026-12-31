@@ -81,6 +81,7 @@ const ToolIndex = (() => {
       ['runningText','Headers & footers','section name page number running heading','publication'],
       ['hyperlink','Links & cross-references','link web address email DOI layer figure number reference','publication'],
       ['pageContents','Table of contents','headings lists figures tables equations index terms notes','publication'],
+      ['playImage','Play in figure','movie timestamp stack time lapse animation Z slice channels graph marker synchronized video', 'play_image'],
       ['figureSteps','Figure steps','storyboard animation slides play reveal present timing GIF APNG WebP MP4 video','storyboard'],
       ['followPath','Follow path','motion guide travel animate move curve stroke','storyboard','any'],
       ['animateSelection','Animate selection','reveal draw strokes graphs ink slide fade entrance exit preview','storyboard','any'],

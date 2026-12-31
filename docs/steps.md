@@ -51,6 +51,22 @@ Open [Gradient descent](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/ma
 
 Reshape the original guide to update the motion. Deleting the guide removes the path link. You can also use chat to ask “Move the selected marker along the selected path in two seconds”, then “Reverse the motion” or “Hide the guide”.
 
+## Play a stack and a graph together
+
+Open [Follow moving signals](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/follow-motion.cfpack) in Cellfolio. Choose **File → Figure steps → Play**. The frame, time label and vertical lines move together. The example uses simulated measurements every 0.5 seconds, played at six frames per second.
+
+<p align="center"><img src="images/play-in-figure.png" width="1040" alt="Play in figure displays frame 31 at 15 seconds with linked markers on the two position graphs"></p>
+
+1. Choose **Images → Image Lab**, open a stack and keep its source. Use **Playback → Play in figure**, or right-click an editable stack already on the page and choose **Play in figure**.
+2. Select time, depth or channels. Set **From**, **To** and **Every**. For 45 time points, 1 to 45 with an interval of 2 uses 23 images. The frame rate changes how fast they play. It leaves the original acquisition interval unchanged.
+3. In **Follow a graph**, select a graph with a numeric X axis. **Recorded position** uses calibrated coordinates when available. Check the units. To plot seconds against minutes, multiply seconds by 0.0166666667. **Plane number** uses the one-based source number. **Across the plot** sweeps the axis uniformly, independent of the measurements.
+4. Choose a moving line, a progressive reveal or both. Add a **Live caption** to an existing text box. A plain text box shows the current label. For a custom label use placeholders such as `Time {value} {unit}` or `Slice {index}`.
+5. Check the preview and add the step. In **Figure steps**, choose **Edit playback** to revise it. A single step with an image sequence can be exported as a movie. Static step pages and slides show its final image. A regular still export uses the original poster.
+
+To show two stacks together, open **Other stacks** and choose matching planes with the same coordinates and units. For a shorter excerpt of the same recording, use **Range and labels** to trim a single step. When a channel sequence ends in a merged image, that composite has no channel number for a numeric marker.
+
+The project stores a rendered preview of each plane alongside the retained source. Editing the source updates playback and linked measurements. **Remove stored frames** discards playback for that image across all steps. Export the original data for measurements.
+
 ## Export the result
 
 Choose **Export** inside Figure steps. The export uses the current preview. To keep the steps in the editable project as well, choose **Apply steps**.
@@ -70,7 +86,7 @@ Select **MP4 video**. Choose **Match artboard** for the shape of the page, or se
 
 <p align="center"><img src="images/video-frame.png" width="1040" alt="The cell and its molecular details fit into a widescreen video frame. The right panel shows placement, resolution, speed and quality."></p>
 
-Cellfolio encodes animations locally. Each hold uses a single frame. A long pause adds time without repeating an image. Set **Frames/s** to control how often the picture changes during movement. For fine labels and graphs in video, try **High detail** at 24 frames/s. MP4 uses an opaque background. When a dimension is odd, Cellfolio repeats the last row or column of pixels to make it even.
+Cellfolio encodes animations locally. Each static hold uses a single frame. A long pause adds time without repeating an image. Set **Frames/s** to control how often the picture changes during movement. For fine labels and graphs in video, try **High detail** at 24 frames/s. MP4 uses an opaque background. When a dimension is odd, Cellfolio repeats the last row or column of pixels to make it even.
 
 Video supports up to 600 frames and 300 million pixels across the frames. Animated image files support up to 300 frames and 90 million pixels. Shorten transitions or lower the frame rate to reduce the frame count. A smaller width also reduces the number of pixels.
 
