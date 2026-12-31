@@ -291,6 +291,8 @@ const Storyboard = (() => {
     return [{ ...make('Start'), poses: parts.map((o) => ({ layer: o.id, drawTo: 0 })) }, make('Complete')]
   }
   function smart(items, g) {
+    const design = FigureDesign.stations(items)
+    if (design) return design
     const fixed = [],
       blocks = [],
       connectors = []

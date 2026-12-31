@@ -1404,7 +1404,7 @@ const StudioAssistant = (() => {
         'feature extraction': 'maps',
         features: 'maps',
         classification: 'probability',
-        classifier: 'probability',
+        classifier: /\b(?:predictions?|class probabilities|output)\b/i.test(topic)?'mlp':'probability',
         output: 'probability',
         prediction: 'probability',
         predictions: 'probability',

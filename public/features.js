@@ -39,14 +39,18 @@ function builder(plan, message) {
   modal(
     plan?.fromChat ? 'Review draft' : 'Build a figure',
     '<div class="build"><div class="inputs"><label>Figure title<input id="draftTitle" required maxlength="80"></label><div class="row"><label>Layout<select id="typeLayout">' +
-      ['Pathway', 'Comparison', 'Cycle', 'Grid']
-        .map((n) => '<option value="' + n.toLowerCase() + '">' + n + '</option>')
+      Object.entries(FigureDesign.layouts)
+        .map(([k, n]) => '<option value="' + k + '">' + n + '</option>')
         .join('') +
       '</select></label><label>Palette<select id="palette">' +
       ['Violet', 'Teal', 'Berry', 'Ocean']
         .map((n) => '<option value="' + n.toLowerCase() + '">' + n + '</option>')
         .join('') +
-      '</select></label></div><h3>Objects</h3><div id="steps"></div><button id="plusStep" class="border" type="button">+ Add object</button></div>' +
+      '</select></label></div><label>Icon frame<select id="draftFrame">' +
+      Object.entries(FigureDesign.frames)
+        .map(([k, n]) => '<option value="' + k + '">' + n + '</option>')
+        .join('') +
+      '</select></label><h3>Objects</h3><div id="steps"></div><button id="plusStep" class="border" type="button">+ Add object</button></div>' +
       DraftPreview.markup() +
       '</div>',
     'Open in new tab',
@@ -102,6 +106,11 @@ function builder(plan, message) {
   actions.append(place, openNew)
   $('#typeLayout').value = draft.layout || 'pathway'
   $('#palette').value = draft.palette || 'violet'
+  $('#draftFrame').value = draft.frame || 'tint'
+  $('#draftFrame').onchange = (e) => {
+    draft.frame = e.target.value
+    previewDraft()
+  }
   $('#draftTitle').value = draft.name
   $('#draftTitle').oninput = (e) => {
     draft.name = e.target.value
@@ -244,7 +253,9 @@ function saveCopy() {
       (parent
         ? '<label class="version-check"><input id="saveChild" type="checkbox" checked>Link to the previous project version</label>'
         : '') +
-      (HomeLibrary.canInherit(draft) ? '<label class="version-check"><input id="saveLabels" type="checkbox">Copy this draft’s folder and labels to the saved project</label>' : '') +
+      (HomeLibrary.canInherit(draft)
+        ? '<label class="version-check"><input id="saveLabels" type="checkbox">Copy this draft’s folder and labels to the saved project</label>'
+        : '') +
       '<p class="sub">Save an editable snapshot, including placed images, in Projects. Your connected Cellfolio MCP can access saved figures. Canvas changes stay in this device until you save another copy.</p>',
     'Save copy',
     async () => {
@@ -258,9 +269,13 @@ function saveCopy() {
           body: JSON.stringify(copy),
         })
         HistoryUI.link(saved.id, draft)
-        if(keepLabels) {
-          try{ await HomeLibrary.inherit(draft,saved.id) }
-          catch { toast('Saved the figure. You can organize it from Home.');return }
+        if (keepLabels) {
+          try {
+            await HomeLibrary.inherit(draft, saved.id)
+          } catch {
+            toast('Saved the figure. You can organize it from Home.')
+            return
+          }
         }
         toast(child ? 'Linked version saved in Projects' : 'Copy saved in Projects')
         if (panel === 'projects') panelUI()

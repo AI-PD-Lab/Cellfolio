@@ -145,11 +145,17 @@ const ArtworkKit = (() => {
     const styles = rekey(src.typeStyles, doc.typeStyles, 80)
     const sheets = rekey(src.sheets, doc.sheets, 100)
     const inks = rekey(src.swatches, doc.swatches, 100)
-    const symbols = new Map()
+    const symbols = new Map(),
+      designs = new Map()
     for (const t of src.typeStyles || [])
       for (const k of ['base', 'next']) if (t[k]) t[k] = styles.get(t[k])
     for (const t of src.sheets || []) if (t.source) t.source.sheet = sheets.get(t.source.sheet)
     for (const o of items) {
+      if (o.figStage) {
+        const id = o.figStage.id
+        if (!designs.has(id)) designs.set(id, uuid())
+        o.figStage.id = designs.get(id)
+      }
       if (o.symbol) {
         const id = o.symbol.id
         if (!symbols.has(id)) symbols.set(id, uuid())

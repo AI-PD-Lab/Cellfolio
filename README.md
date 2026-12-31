@@ -230,7 +230,7 @@ File formats preserve different information. Keep the original projects and revi
 
 ## Connect an assistant
 
-**In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram in the same conversation. Refine the draft in chat, [preview a graph or statistical result](docs/mcp.md#preview-a-result-in-chat) on a worksheet or find an image filter. **Skills** offers shortcuts for individual messages. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. You can connect another assistant if you prefer. [Try these examples](docs/mcp.md#in-app-assistant).
+**In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram in the same conversation. [Compare three designs](docs/mcp.md#compare-three-designs), refine the draft in chat, [preview a graph or statistical result](docs/mcp.md#preview-a-result-in-chat) on a worksheet or find an image filter. **Skills** offers shortcuts for individual messages. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. You can connect another assistant if you prefer. [Try these examples](docs/mcp.md#in-app-assistant).
 
 **Try a worked example.** Ask “Show me an example of a paired t test” or type `/example raincloud`. **Open copy** jumps to the matching page and selects the editable result. Search **Home → Templates** to browse the 51 included figures, workbooks and diagrams offline.
 

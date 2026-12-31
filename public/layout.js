@@ -346,87 +346,24 @@ function createEngine(library) {
       })
     }
   }
-  function compose({ name, steps, layout = 'pathway', palette = 'violet' }) {
+  function compose({ name, steps, layout = 'pathway', palette = 'violet', frame = 'tint' }) {
     name = text(name)
     requireValue(
-      Array.isArray(steps) && steps.length >= 2 && steps.length <= 8,
+      Array.isArray(steps) && steps.length >= 2 && steps.length <= 8 && steps.every(s=>s && typeof s==='object'),
       'Choose two to eight steps.',
     )
-    requireValue(['pathway', 'cycle', 'comparison', 'grid'].includes(layout), 'Unknown layout')
-    requireValue(Object.hasOwn(palettes, palette), 'Unknown palette')
-    const [accent, tint, ink] = palettes[palette]
-    if (layout === 'cycle') return cycleFigure(name, steps, accent, tint, ink)
-    const n = steps.length,
-      grid = layout === 'grid'
-    const cols = grid ? Math.ceil(n / 2) : n,
-      w = Math.max(1120, cols * 320)
-    const h = grid ? 910 : 650,
-      span = (w - 100) / cols
-    const things = [label(name, w / 2, 80, Math.min(42, (w - 120) / (0.62 * name.length)), true)]
-    const centers = steps.map((s, i) => {
-      const occupied = grid && i >= cols ? n - cols : cols
-      const x = (w - occupied * span) / 2 + span * (0.5 + (i % cols))
-      const y = grid ? 270 + 374 * Math.floor(i / cols) : 315
-      return { x, y }
-    })
-    const size = Math.min(grid || layout === 'comparison' ? 174 : 200, span * 0.54)
-    if (layout === 'pathway')
-      centers.forEach(({ x, y }, i) => {
-        if (i === n - 1) return
-        const next = centers[i + 1],
-          dx = next.x - x,
-          dy = next.y - y
-        const dist = Math.hypot(dx, dy),
-          delta = (size * 0.55 + 17) / dist
-        things.push(edge(x + dx * delta, y, next.x - dx * delta, next.y, accent, 'arrow', 4))
-      })
-    steps.forEach((s, i) => {
-      const { x, y } = centers[i],
-        caption = text(s.label, 48)
-      const key = s.icon || search(caption, 1)[0]?.id
+    requireValue(typeof palette === 'string' && Object.hasOwn(palettes, palette), 'Unknown palette')
+    const pick = (caption, key) => {
+      const match = key || search(caption, 1)[0]?.id
       requireValue(
-        index.has(key),
+        index.has(match),
         'No matching icon for “' + caption + '”. Choose an icon using search_icons.',
       )
-      const radius = size * 0.55
-      const panelWidth = span - 18
-      if (layout === 'comparison' || grid)
-        things.push(box('rect', x, y + 46, panelWidth, 352, { color: tint }))
-      else things.push(box('ellipse', x, y, radius * 2, radius * 2, { color: tint }))
-      things.push(icon(key, x, y, size * 0.89))
-      const max = 26
-      const wrap = (value, maxChars) => {
-        const lines = []
-        for (const word of value.split(/\s+/)) {
-          if (lines.length && (lines.at(-1) + ' ' + word).length <= maxChars)
-            lines[lines.length - 1] += ' ' + word
-          else lines.push(word)
-        }
-        return lines
-      }
-      const lines = wrap(caption, Math.ceil(panelWidth / (max * 0.57)))
-      const fs = Math.min(
-        max,
-        panelWidth / (Math.max(...lines.map((l) => l.length)) * 0.62),
-        66 / lines.length,
-      )
-      lines.forEach((t, j) => things.push(label(t, x, y + radius + 26 + j * fs * 1.12, fs, true, ink)))
-      if (s.detail) {
-        const note = text(s.detail, 64)
-        const parts = wrap(note, Math.floor(panelWidth / 10.6))
-        const f = Math.min(
-          17,
-          panelWidth / (Math.max(...parts.map((p) => p.length)) * 0.62),
-          48 / parts.length,
-        )
-        parts.forEach((t, j) =>
-          things.push(
-            label(t, x, y + radius + 33 + lines.length * fs * 1.12 + j * f * 1.1, f, false, '#51617b'),
-          ),
-        )
-      }
+      return match
+    }
+    return FigureDesign.compose({name,steps,layout,palette,frame}, {
+      colors: palettes[palette], cycle: cycleFigure, pick, box, edge, icon, caption: cycleText, text,
     })
-    return { name, w, h, things }
   }
   function guideData(settings) {
     requireValue(settings && typeof settings === 'object', 'Invalid guide settings.')
@@ -518,6 +455,8 @@ function createEngine(library) {
       requireValue(!ids.has(a.id), 'Duplicate object ID')
       ids.add(a.id)
       if (key(o.group)) a.group = o.group
+      if (key(o.figStage?.id) && Number.isInteger(o.figStage.step) && o.figStage.step >= 0 && o.figStage.step <= 8)
+        a.figStage = {id:o.figStage.id,step:o.figStage.step}
       if (o.pins != null) a.pins = Constraints.settings(o.pins)
       if (o.textPin != null) a.textPin = TextPins.rule(o.textPin)
       if (o.wrapRule != null) a.wrapRule = TextWrap.rule(o.wrapRule)
@@ -1853,6 +1792,7 @@ function createEngine(library) {
     blockTone,
     categoryForSource: (category) => lookup.get(category),
     compose,
+    FigureDesign,
     search,
     validate,
     refreshFields: (d,strict,before) => DataFields.refresh(d,index,strict,before),

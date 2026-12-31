@@ -230,6 +230,7 @@ const DraftPreview = (() => {
   function chat(bubble, preview, m) {
     const box = document.createElement('div')
     box.className = 'dp-chat'
+    DraftDesigns.strip(bubble, m, () => (m.plan.placement ? renderPage() : standalone()))
     bubble.append(box)
     const display = document.createElement('button')
     display.type = 'button'
@@ -279,6 +280,7 @@ const DraftPreview = (() => {
       apply.className = 'primary dp-insert'
       apply.disabled = true
       apply.textContent = 'Loading preview…'
+      chatRendering.delete(preview)
       preview.removeAttribute('src')
       preview.alt = 'Preview of ' + m.plan.name + ' on the current page'
       box.replaceChildren(label, line, apply)

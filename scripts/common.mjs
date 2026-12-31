@@ -24,6 +24,7 @@ export const headlessPaths =
   read('public/imagetracer.js') +
   ';return module.exports})({exports:{}});\n'
 export const extensions = [
+  'public/figure-design.js',
   'public/special-plots.js',
   'public/matrix-plots.js',
   'public/position-maps.js',

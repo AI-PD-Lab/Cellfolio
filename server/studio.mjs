@@ -179,11 +179,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...record({mode:oneOf(...Object.keys(editor.DraftPlacement.modes)),x:number,y:number,width:number},['mode']),
           description:'Optional page preview for a completed draft. Use auto for empty space or a new artboard, center, board, right or below to arrange both groups, or custom with center x, y and width in px.',
         },
+        compare: simple('boolean','For a figure draft, render a numbered page with three design choices. Use the chosen figure with create_figure or as previousFigure. No project is saved.'),
         previousFigure: {
           ...record(
             {
               name: text('Previous title, 1–80 characters.'),
-              layout: oneOf('pathway', 'cycle', 'comparison', 'grid'),
+              layout: oneOf(...Object.keys(engine.FigureDesign.layouts)),
+              frame: oneOf(...Object.keys(engine.FigureDesign.frames)),
               palette: oneOf('violet', 'teal', 'berry', 'ocean'),
               steps: {
                 ...array(
@@ -3417,7 +3419,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const valid = (s, n) => typeof s === 'string' && s.trim().length && s.length <= n
       check(
         valid(f.name, 80) &&
-          ['pathway', 'cycle', 'comparison', 'grid'].includes(f.layout) &&
+          Object.hasOwn(engine.FigureDesign.layouts,f.layout) &&
+          (f.frame == null || Object.hasOwn(engine.FigureDesign.frames,f.frame)) &&
           ['violet', 'teal', 'berry', 'ocean'].includes(f.palette) &&
           Array.isArray(f.steps) &&
           f.steps.length >= 2 &&
@@ -3429,6 +3432,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       request.previousFigure = f
     }
     const task = editor.StudioAssistant.route(request)
+    if(a.compare!=null)check(typeof a.compare==='boolean'&&(!a.compare||task.skill==='build'),'Use compare with a figure draft.')
     if (a.placement) check(task.skill === 'build', 'Use placement with a figure draft.')
     if (
       (a.imageSample != null && !a.fromMeasurements) ||
@@ -3585,7 +3589,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const title = label(r.title, 80) || 'New diagram'
       const options =
         r.layout && r.palette
-          ? { layout: r.layout, palette: r.palette }
+          ? { layout: r.layout, palette: r.palette, ...(r.frame?{frame:r.frame}:{}) }
           : editor.StudioAssistant.appearance(task.raw)
       result.draft = { title, stages, ...options }
       if (stages.every((s) => s.icon)) {
@@ -3593,6 +3597,16 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           name: title,
           ...options,
           steps: stages.map(({ title: label, icon }) => ({ label, icon })),
+        }
+      }
+      if (result.figure) {
+        result.choices = engine.FigureDesign.alternatives(result.figure)
+        if(a.compare){
+          check(engine.graphics?.png, 'Use a desktop edition for PNG previews.')
+          const sheet=engine.FigureDesign.sheet(engine,result.figure)
+          result.preview='data:image/png;base64,'+(await engine.graphics().png(sheet,{width:Math.min(sheet.w,1450)})).bytes
+          result.next='The preview shows three designs. Pass a choice’s figure to create_figure, or return it as previousFigure for a revision or placement preview.'
+          return result
         }
       }
       if (result.figure && (a.placement || r.placement || a.id)) {

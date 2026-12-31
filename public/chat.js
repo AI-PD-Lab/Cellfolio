@@ -53,7 +53,7 @@ function makePlan(result, prompt) {
     name: String(result.title || 'Figure draft').slice(0, 80),
     ...(result.placement ? { placement: result.placement } : {}),
     ...(result.palette && result.layout
-      ? { palette: result.palette, layout: result.layout }
+      ? { palette: result.palette, layout: result.layout, ...(result.frame ? { frame: result.frame } : {}) }
       : AssistantSkills.appearance(prompt)),
     steps,
     fromChat: true,
@@ -159,7 +159,7 @@ function draftMessage(plan, source) {
     text:
       plan.name +
       '\n' +
-      plan.steps.map((s) => s.label).join(['comparison', 'grid'].includes(plan.layout) ? ' · ' : ' → ') +
+      FigureDesign.summary(plan) +
       (plan.unmatched.length
         ? '\nChoose artwork for ' + plan.unmatched.join(', ') + ' in the preview.'
         : ''),
@@ -310,9 +310,10 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
       recent?.plan &&
       (chosen || recent.revision === saveIteration || /\bdraft\b/i.test(prompt))
     ) {
+      const sourcePlan = DraftDesigns.forRevision(recent)
       const revision = chosen
-        ? AssistantSkills.revisionRequest(recent.plan, prompt)
-        : AssistantSkills.refine(prompt, recent.plan)
+        ? AssistantSkills.revisionRequest(sourcePlan, prompt)
+        : AssistantSkills.refine(prompt, sourcePlan)
       if (revision) {
         const warning = revision.text || revision.error
         if (warning) {
@@ -445,7 +446,9 @@ async function discoverModels(connections = false) {
   }
 }
 const chatPreviews = new WeakMap()
+const chatRendering = new WeakMap()
 async function renderChatDraft(el, plan) {
+  chatRendering.set(el, plan)
   try {
     let source = chatPreviews.get(plan)
     if (!source) {
@@ -454,9 +457,9 @@ async function renderChatDraft(el, plan) {
       source = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgDoc(scene))
       if (source.length < 1000000) chatPreviews.set(plan, source)
     }
-    el.src = source
+    if (chatRendering.get(el) === plan) el.src = source
   } catch {
-    el.remove()
+    if (chatRendering.get(el) === plan) el.remove()
   }
 }
 function updateChatScope() {
@@ -622,7 +625,8 @@ function chatPanel(p) {
       }
       button(m.placed ? 'Review a copy' : 'Review draft', () => builder(m.plan, m), 'chatTool reviewDraft')
       button('Revise in chat', () => selectChatSkill('', undefined, m), 'chatTool reviseDraft')
-      if (m === messages.at(-1) && !m.placed) line('Ask for a different layout, palette, step or icon.')
+      if (m === messages.at(-1) && !m.placed)
+        line('Try “Use option 2”, “Make it a cycle” or “Remove the frames”.')
     }
     if (local || m.actions?.length || m.topic) {
       if (m.data) ChatData.show(bubble, m)

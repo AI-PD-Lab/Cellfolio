@@ -46,6 +46,21 @@ To start with artwork you already placed, select two to eight icons or text labe
 
 Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
 
+### Compare three designs
+
+Ask **“Build a teal frameless workflow showing Image → Patches → Transformer encoder → MLP → Class probabilities”**. Click a thumbnail to change the preview or choose **Compare** for a larger view. Ask **“Use option 2”** to keep a separate version in chat. Your page stays unchanged until you insert a design.
+
+<p align="center"><img src="images/draft-designs.png" width="1040" alt="The same five editable model stages arranged as a pathway, timeline and two-row sequence"></p>
+
+- A workflow keeps its arrows. **Two rows** reverses the second row to continue the sequence. **Vertical** works well in a narrow panel.
+- Compare several objects with **Comparison**, **Grid** or **List**. These designs have no arrows.
+- For a **Cycle**, **One to many** or **Many to one**, the three designs vary the icon frames and preserve the route. A branching diagram starts with the shared input. A merging diagram ends at the shared output.
+- Choose **Review draft** to change the layout, palette or icon frames. **Solid color** and **Light fill** are opaque. **Outline** draws a border. **No frame** leaves the icons on the page.
+
+Use **Open all three in a new tab** to keep each design as an editable group. Try a [model workflow without frames](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/model-layouts.cfpack) or a [comparison of cell types with solid fills](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/cell-layouts.cfpack).
+
+With MCP, pass `compare: true` to `assist_figure` for a numbered PNG. Each entry in `choices` has a `figure` you can pass directly to `create_figure`, or as `previousFigure` in a follow-up. For manual layout use `pathway`, `timeline`, `folded`, `vertical`, `comparison`, `grid`, `list`, `cycle`, `split` or `merge`. Set `frame` to `solid`, `tint`, `outline` or `none`.
+
 ### Make and revise figure steps
 
 Ask **“Reveal this figure in six steps”** on an open diagram. Use the arrows in the reply to check the sequence. Ask “Hold step 4 for three seconds” or “Make the last transition a fade”. **Play** previews the proposal. Choose **Review steps → Apply steps** to keep it. Use `/present` to direct a single message to this skill.
@@ -227,7 +242,7 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 }
 ```
 
-- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `example`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
+- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `example`, `present`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
 - Search `example_gallery` for `{"query":"raincloud"}`. Pass its gallery ID as `id` to see every page and method in that workbook. To preview the linked chart on page 18, call `open_example` with `{"example":"workbooks/choosing-a-graph","method":"data:raincloud","preview":true}`. It returns the board and selected layer ID. Set `dryRun` to false to save a new project. The installed example stays unchanged.
 - For a saved project, ask `assist_figure` to “Plot a histogram of Area” with its `id`, a `sheet` ID and `preview` set to true. For multiple input columns you can specify `inputColumns` in method order. Inspect the heading and role of each input in `tools[].inputs`. When the worksheet, method and inputs are clear, the response includes a page preview, any result table excerpt and `tools[].analyze` with the exact `analyze_figure` arguments. The excerpt includes up to six rows and twelve columns. Calculations use the whole input, and only the explicit save call writes a revision.
 - For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. For an image tool, the `example` field includes the tool name and arguments to request a simulated input. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. A basic tool lookup omits worksheet values and image pixels.

@@ -81,7 +81,7 @@ const AssistantSkills = (() => {
   const start =
     /^(?:(?:please|(?:can|could|would|will) you(?: please)?|i(?:'d| would) like (?:you )?to)\s+)*(?:create|draft|draw|make|build|design|generate|illustrate|sketch|insert|add|turn)(?: me| us)?\s*(?::|\s)\s*/i
   const subject =
-    /^(?:(?:an?|the|my)\s+)?(?:(?:new|simple|(?:[2-8]|two|three|four|five|six|seven|eight)[- ](?:step|stage|panel)|editable|pathway|flow|model|circular|scientific|comparison|teal|violet|berry|ocean|process|block|schematic)\s+)*(?:figure|flow\s?chart|cycle|pipeline|diagram|comparison|workflow|pathway|timeline|grid|schematic|model)\b(?!\s+(?:block|icon|title|caption|label|layer|arrow|color|colour|node|panel)s?\b)(?:\s+(?:of|for|showing|from|with|about|comparing|that shows))?(?:\s*:\s*|\s+|$)/i
+    /^(?:(?:an?|the|my)\s+)?(?:(?:new|simple|(?:[2-8]|two|three|four|five|six|seven|eight)[- ](?:step|stage|panel)|editable|pathway|flow|model|circular|scientific|comparison|teal|violet|berry|ocean|process|block|schematic|solid(?: colo[u]?r)?|frameless|outlined?|tinted|timeline|folded|vertical|two[ -]row|branching|branched|converging|merging|one[ -]to[ -]many|many[ -]to[ -]one|split|merge)\s+)*(?:figure|flow\s?chart|cycle|pipeline|diagram|comparison|workflow|pathway|timeline|grid|list|schematic|model)\b(?!\s+(?:block|icon|title|caption|label|layer|arrow|color|colour|node|panel)s?\b)(?:\s+(?:of|for|showing|from|with|about|comparing|that shows))?(?:\s*:\s*|\s+|$)/i
   const question =
     /^(?:how|why|what|when|where|which|who|is|are|should|can i|could i|do i|would it|explain|find|help|show me how|describe|tell me)\b/i
   const repeat =
@@ -159,11 +159,13 @@ const AssistantSkills = (() => {
     const full =
       layout === 'comparison'
         ? labels.join(' vs. ')
-        : layout === 'grid'
+        : layout === 'grid' || layout === 'list'
           ? labels.join(' · ')
-          : (layout === 'pathway' || layout === 'cycle') && labels.length > 2
-            ? labels[0] + ' to ' + labels.at(-1)
-            : labels.join(' → ')
+          : layout === 'split' || layout === 'merge'
+            ? FigureDesign.summary({ layout, steps: labels.map((label) => ({ label })) })
+            : labels.length > 2
+              ? labels[0] + ' to ' + labels.at(-1)
+              : labels.join(' → ')
     return full.length <= 80 ? full : full.slice(0, 79).trimEnd() + '…'
   }
   function latest(messages) {
@@ -199,6 +201,7 @@ const AssistantSkills = (() => {
       ...(plan.placement ? { placement: plan.placement } : {}),
       layout: plan.layout,
       palette: plan.palette,
+      ...(plan.frame ? { frame: plan.frame } : {}),
       stages: plan.steps.map((s) => ({
         label: s.label,
         icon: s.term || s.icon || s.label,
@@ -329,7 +332,7 @@ const AssistantSkills = (() => {
                 after,
               ))) ||
           /^(?:please )?(?:draft|illustrate|sketch)\s+/i.test(q) ||
-          /^(?:figure|diagram|workflow|pathway|flowchart|cycle|grid|comparison)\s*:/i.test(q))
+          /^(?:figure|diagram|workflow|pathway|flowchart|cycle|grid|comparison|timeline)\s*:/i.test(q))
       )
         key = 'build'
       else if (
@@ -360,13 +363,30 @@ const AssistantSkills = (() => {
       mode: key === 'build' ? 'draft' : key === 'edit' ? 'edit' : 'chat',
     }
   }
-  function appearance(q, layout = 'pathway', palette = 'violet') {
+  function appearance(q, layout = 'pathway', palette = 'violet', frame) {
     if (/\b(?:loop|cycle|cyclic|circular|circle)\b/i.test(q)) layout = 'cycle'
-    else if (/\b(?:compar\w*|side.by.side|versus|vs\.?)\b/i.test(q)) layout = 'comparison'
+    else if (/\b(?:one[ -]to[ -]many|branched|branching|split(?: layout| diagram))\b/i.test(q))
+      layout = 'split'
+    else if (/\b(?:many[ -]to[ -]one|converging|merging|merge(?: layout| diagram))\b/i.test(q))
+      layout = 'merge'
+    else if (/\b(?:list layout|a list|vertical list)\b/i.test(q)) layout = 'list'
     else if (/\bgrid\b/i.test(q)) layout = 'grid'
+    else if (/\b(?:compar\w*|side.by.side|versus|vs\.?)\b/i.test(q)) layout = 'comparison'
+    else if (/\b(?:timeline|time line)\b/i.test(q)) layout = 'timeline'
+    else if (/\b(?:folded|two[ -]rows?|2[ -]rows?|switchback)\b/i.test(q)) layout = 'folded'
+    else if (/\b(?:vertical(?:ly)?|top[ -]to[ -]bottom)\b/i.test(q)) layout = 'vertical'
     else if (/\b(?:pathway|linear|horizontal|row)\b/i.test(q)) layout = 'pathway'
     palette = /\b(violet|teal|berry|ocean)\b/i.exec(q)?.[1]?.toLowerCase() || palette
-    return { layout, palette }
+    if (
+      /\b(?:no (?:icon )?(?:frames?|boxes|backgrounds?)|frameless|unframed|remove (?:the )?(?:icon )?frames?)\b/i.test(
+        q,
+      )
+    )
+      frame = 'none'
+    else if (/\b(?:outlined?|outlines)(?: frames?)?\b/i.test(q)) frame = 'outline'
+    else if (/\bsolid(?: colo[u]?r)?\b/i.test(q)) frame = 'solid'
+    else if (/\b(?:light fill|tinted|pale (?:fill|frames?))\b/i.test(q)) frame = 'tint'
+    return { layout, palette, ...(frame ? { frame } : {}) }
   }
   function steps(raw) {
     let s = String(raw)
@@ -396,7 +416,22 @@ const AssistantSkills = (() => {
       .replace(/[.!?]$/, '')
     if (question.test(q) || /\b(?:don['’]t|not|never|without|instead of|except|unless)\b/i.test(plain(q)))
       return null
-    const plan = { ...source, steps: source.steps.map((s) => ({ ...s })) }
+    const { designSet, ...base } = source
+    const plan = { ...base, steps: source.steps.map((s) => ({ ...s })) }
+    const candidate = q.match(
+      /^(?:(?:use|pick|take|choose|try|preview|go with|switch to|show(?: me)?)\s+)?(?:the )?(?:(?:design|layout|version|option|choice|alternative)\s*#?\s*([1-3]|one|two|three)|([1-3]|first|second|third|last)(?:st|nd|rd)?\s+(?:one|design|layout|version|option|choice|alternative))$/i,
+    )
+    if (candidate) {
+      const token = (candidate[1] || candidate[2]).toLowerCase()
+      const i =
+        { first: 0, second: 1, third: 2, last: 2, one: 0, two: 1, three: 2 }[token] ?? Number(token) - 1
+      const preferred = designSet?.[i]
+      return {
+        plan: preferred
+          ? { ...plan, layout: preferred.layout, frame: preferred.frame }
+          : FigureDesign.select(plan, i),
+      }
+    }
     const placement = DraftPlacement.request(q)
     if (placement) return { plan: { ...plan, placement } }
     const list = plan.steps
@@ -454,13 +489,18 @@ const AssistantSkills = (() => {
       if (!term || term.length > 80) return { error: 'Name the artwork using a short search term.' }
       list[i] = { label: list[i].label, term }
     } else if (
-      /^(?:(?:make|use|switch|change|set|turn|arrange|show|try|put|display|as|in|a|an|the|it|this|into|to|is|layout|draft|figure|diagram|palette|color|colou?r|scheme|version|as|on|in|with|and|style|please|that|them|stages|steps)\s+){0,12}(?:cycle|loop|cyclic|circle|circular|grid|comparison|side.by.side|pathway|linear|row|violet|teal|berry|ocean)\b/i.test(
+      /^(?:(?:make|use|switch|change|set|turn|arrange|show|try|put|display|as|in|a|an|the|it|this|into|to|is|layout|draft|figure|diagram|palette|color|colou?r|scheme|version|as|on|in|with|and|style|please|that|them|stages|steps)\s+){0,12}(?:cycle|loop|cyclic|circle|circular|grid|comparison|side.by.side|pathway|linear|row|violet|teal|berry|ocean|timeline|time line|vertical(?:ly)?|top[ -]to[ -]bottom|two[ -]rows?|2[ -]rows?|folded|switchback|a list|list layout|one[ -]to[ -]many|many[ -]to[ -]one|branching|branched|converging|merging|split layout|merge layout|frameless|unframed|outlined?|outlines|solid|tinted|light fill|no (?:icon )?(?:frames?|boxes)|remove (?:the )?(?:icon )?frames?)\b/i.test(
         q,
       ) &&
       !/\b(?:brush|labels?|layers?|selection|selected|background|text|stroke|all|nodes?|panels?)\b/i.test(q)
     ) {
-      const prefs = appearance(q, source.layout, source.palette)
-      if (prefs.layout === source.layout && prefs.palette === source.palette) return null
+      const prefs = appearance(q, source.layout, source.palette, source.frame)
+      if (
+        prefs.layout === source.layout &&
+        prefs.palette === source.palette &&
+        prefs.frame === source.frame
+      )
+        return null
       Object.assign(plan, prefs)
     } else if (
       (m = q.match(

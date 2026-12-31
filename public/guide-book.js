@@ -988,7 +988,7 @@ const GuideBook = (() => {
       ],
       [
         'Build and refine a draft',
-        'Ask “Build a figure showing Input → Encoder → Classifier” or select two to eight icons and choose Build → Use selection. Use Revise in chat on an earlier draft to make a new version. Try “Use the teal palette” or “Make it a cycle”. Review the draft, insert the group or open a new tab. Type / for shortcuts that work for one message.',
+        'Ask “Build a figure showing Input → Encoder → Classifier” or select two to eight icons and choose Build → Use selection. Choose Compare to see all three designs. Try “Use option 2”, “Use the teal palette” or “Make it a cycle”. Use Revise in chat to revisit a draft. Review the draft, change its icon frames, then insert the group or open a new tab. Type / for shortcuts that work for one message.',
         'builder',
       ],
       [

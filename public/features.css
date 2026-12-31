@@ -407,3 +407,174 @@ dialog:has(.build) {
   height: auto;
   white-space: normal;
 }
+
+/* The comparison shares the exact three numbered designs from chat. */
+#chatPane .chatPreview {
+  max-height: 172px;
+  object-fit: contain;
+}
+#chatPane .dd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #61647a;
+  font-size: 12px;
+  margin: 7px 0 5px;
+}
+#chatPane .dd-head button.dd-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 1px;
+  border: none;
+  background: none;
+  color: #5541bd;
+  font-weight: 650;
+  font-size: 12px;
+  height: auto;
+  margin: 0;
+}
+#chatPane .dd-open svg {
+  width: 13px;
+  height: 13px;
+}
+:is(#chatPane, #dialog) .dd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  white-space: normal;
+}
+:is(#chatPane, #dialog) .dd-grid button {
+  border: 1px solid #dcdfe8;
+  background: white;
+  border-radius: 8px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 4px;
+  color: #47506c;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 4px;
+  justify-items: stretch;
+  justify-content: stretch;
+  align-items: stretch;
+  height: 79px;
+  min-height: 0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+:is(#chatPane, #dialog) .dd-grid button:not([aria-pressed='true']):hover {
+  background: #f6f7fc;
+  border-color: #a29ad7;
+}
+:is(#chatPane, #dialog) .dd-grid button[aria-pressed='true'] {
+  border-color: #634ada;
+  box-shadow: inset 0 0 0 1px #634ada;
+  background: #f3f1ff;
+  color: #4d31ba;
+}
+:is(#chatPane, #dialog) .dd-grid button span {
+  align-self: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+:is(#chatPane, #dialog) .dd-grid button img {
+  display: block;
+  object-fit: contain;
+  background: white;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  border-radius: 5px;
+}
+#dialog:has(.dd-compare) {
+  width: min(1190px, 96dvw);
+  height: auto;
+  max-height: 93dvh;
+  overflow: auto;
+}
+#dialog .dd-compare p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  color: #565e74;
+  overflow-wrap: anywhere;
+}
+#dialog .dd-grid {
+  gap: 14px;
+  min-width: 0;
+}
+#dialog .dd-grid button {
+  height: min(53dvh, 520px);
+  border-radius: 14px;
+  padding: 9px;
+  gap: 10px;
+  font-size: 14px;
+}
+#dialog .dd-grid button img {
+  padding: 10px;
+}
+#dialog .dd-grid button span {
+  padding: 5px 8px;
+}
+@media (min-width: 741px) {
+  #dialog .dd-wide .dd-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #dialog .dd-wide .dd-grid button {
+    height: min(360px, max(150px, calc(45dvh - 106px)));
+    grid-template-rows: minmax(0, 1fr) 22px;
+    gap: 5px;
+    padding: 7px;
+  }
+  #dialog .dd-wide .dd-grid button:first-child {
+    grid-column: 1 / -1;
+  }
+  #dialog .dd-wide .dd-grid button img {
+    padding: 0;
+  }
+}
+#dialog .dd-footer {
+  margin-top: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#dialog .dd-footer span {
+  flex: 1;
+  font-size: 13px;
+  color: #5a6076;
+}
+#dialog .dd-footer button {
+  width: auto;
+  font-size: 13px;
+  margin: 0;
+}
+@media (max-width: 740px) {
+  #dialog .dd-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  #dialog .dd-grid button {
+    height: clamp(115px, 20dvh, 180px);
+    gap: 3px;
+    font-size: 12px;
+    padding: 5px;
+  }
+
+  #dialog .dd-grid button img {
+    padding: 0;
+  }
+  #dialog .dd-footer span {
+    display: none;
+  }
+  #dialog .dd-footer {
+    gap: 7px;
+    margin-top: 12px;
+  }
+}
