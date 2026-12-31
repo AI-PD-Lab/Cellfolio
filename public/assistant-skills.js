@@ -297,6 +297,7 @@ const AssistantSkills = (() => {
     let key = forced
     if (!key && previous && repeat.test(q)) key = previous
     if (!key && ExampleShelf.request(q) != null) key = 'example'
+    if (!key && AssistantMovie.intent(q)) key = 'present'
     if (!key && AssistantStory.intent(q, previous === 'present')) key = 'present'
     if (!key) key = labIntent(q)
     if (!key && !/\b(?:never|avoid|don['’]t|not|instead of|except|unless)\b/i.test(q)) {

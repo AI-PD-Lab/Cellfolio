@@ -83,6 +83,8 @@ Open [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/mai
 
 <p align="center"><img src="docs/images/motion-map.png" width="930" alt="Three frames of a simulated movie and two distance–time plots showing signals moving in opposite directions along the same curve"></p>
 
+In the development build, open [Follow moving signals](docs/steps.md#revise-playback-in-chat) and ask **“Play this image with both graphs at 5 fps.”** Try **“Reverse it and show only frames 5 to 30.”** Choose **Review playback** to check the graph markers against individual frames before saving.
+
 ### Assemble a publication figure
 
 Open the [editable panel example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) and choose **Layout → Assemble figure**. Drag panels into a new order, span rows and columns, and fit the page to the artwork. Change the measured region in panel **c** to update the graph in **b**.

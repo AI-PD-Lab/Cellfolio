@@ -69,6 +69,17 @@ To show two stacks together, open **Other stacks** and choose matching planes wi
 
 The project stores a rendered preview of each plane alongside the retained source. Editing the source updates playback and linked measurements. **Remove stored frames** discards playback for that image across all steps. Export the original data for measurements.
 
+### Revise playback in chat
+
+Try these messages in order with **Follow moving signals** open.
+
+1. “Play this image with both graphs at 5 fps.”
+2. “Reverse it and show only frames 5 to 30.”
+3. “Use a blue marker and reveal the graph.”
+4. “Show the second graph only.”
+
+Drag the slider in chat to check a frame. Choose **Review playback** to adjust the timing or select other layers. **Update step** saves the edit. **Cancel** returns to the proposal. Each proposal runs on this device. If the image plays in more than one step, specify the step number. The range counts sampled frames from one, before reversing them.
+
 ## Export the result
 
 Choose **Export** inside Figure steps. The export uses the current preview. To keep the steps in the editable project as well, choose **Apply steps**.

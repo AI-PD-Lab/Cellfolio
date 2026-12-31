@@ -188,14 +188,21 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   const chosen = messages[chatRevision]
   const recent = chosen || AssistantSkills.latest(messages)
   const attachment = chatAttachment
+  const movie =
+    !attachment && !continueFrom && !measured && !chosen && ChatMovie.request(prompt, last, requested)
   const exploration =
-    !continueFrom && !measured && !chosen && ChatExplore.request(prompt, last, requested, attachment)
+    !movie &&
+    !continueFrom &&
+    !measured &&
+    !chosen &&
+    ChatExplore.request(prompt, last, requested, attachment)
   const intent = StudioAssistant.route({
     question: prompt,
-    skill: exploration ? 'plot' : requested,
+    skill: movie ? 'present' : exploration ? 'plot' : requested,
     previous: last?.skill,
   })
   const story =
+    !movie &&
     !exploration &&
     !attachment &&
     !continueFrom &&
@@ -266,6 +273,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
           : prompt,
     shortcut: requested,
     localOnly:
+      !!movie ||
       !!exploration ||
       !!attachment ||
       !!story ||
@@ -279,6 +287,14 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   })
   refreshChat()
   try {
+    if (movie) {
+      const answer = await ChatMovie.answer(movie, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.movie)) ChatMovie.forget(m)
+        messages.push(answer)
+      }
+      return
+    }
     if (exploration) {
       const answer = await ChatExplore.answer(exploration, task.signal)
       if (answer && key === chatKey && !task.signal.aborted) {
@@ -413,7 +429,14 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
       messages.push({
         text: err.message,
         localOnly:
-          !!exploration || !!attachment || !!reading || !!continuing || !!iconRequest || !!graph || !!story,
+          !!movie ||
+          !!exploration ||
+          !!attachment ||
+          !!reading ||
+          !!continuing ||
+          !!iconRequest ||
+          !!graph ||
+          !!story,
       })
   } finally {
     if (chatTask === task) {
@@ -501,6 +524,7 @@ function updateChatScope() {
   ChatPlot.sync()
   // finish() advances the page revision after repainting the selection.
   queueMicrotask(ChatStory.sync)
+  queueMicrotask(ChatMovie.sync)
   ChatIcon.sync()
   ChatImage.sync()
   DraftPreview.sync()
@@ -647,6 +671,7 @@ function chatPanel(p) {
     if (m.plotEdit) ChatPlot.show(bubble, m)
     if (m.iconDraft) ChatIcon.show(bubble, m)
     if (m.story) ChatStory.draw(bubble, m)
+    if (m.movie) ChatMovie.draw(bubble, m)
     if (m.exploration) ChatExplore.show(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length

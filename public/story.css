@@ -595,3 +595,14 @@
   cursor: ew-resize;
   height: 20px;
 }
+#chatPane .cs-movie input[type='range'] {
+  flex: 1;
+  width: 0;
+  min-width: 20px;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+#chatPane .cs-movie output {
+  display: block;
+  margin: 4px 0;
+}

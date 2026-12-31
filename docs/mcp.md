@@ -133,6 +133,12 @@ Check the returned positions, unit and middle frame. To save a new revision, rep
 - Leave out `step` to append. Use a step ID or number starting at one to replace playback. Omit `sequence` to reuse the saved planes. Set `startFrame` and `endFrame` to trim those planes, counting from one. Set `reverse` for backwards playback. The step duration sets playback speed independently of the export frame rate for transitions.
 - Edits re-render playback from the retained image. Call `play_image` with `images` and `remove: true` to discard the stored frames on all steps for those images. The poster, original pixels and linked measurements remain in place. To stop playback in just one step, use the `storyboard` operation with `action: "stopMovie"`.
 
+### Revise a playback proposal
+
+Call `assist_figure` with a saved figure ID, `question: "Play this stack with both graphs at 5 fps"` and `preview: true`. Use `ids` to choose between multiple stacks or graphs. For a follow-up, pass the returned `moviePlan` as `previousMovie` with `question: "Reverse it and show only frames 5 to 30"`. The plan holds layer IDs and settings. The response includes a proposed `play_image` call with `dryRun: true`. Review the frame count, graph links and units before setting it to false. Proposals leave the saved project unchanged.
+
+For text on the image, set `sequence.labels` to `overlay`. Set `sequence.background` to a six-digit hex color for a solid label background. The original measurements stay unchanged.
+
 ### Place a draft on the current page
 
 Click **Show on page** or ask “Put it beside the chart” or “Place it below the image”. The placement preview includes the current artwork. Click **Insert diagram** to confirm. If you edit the page, refresh the preview before inserting it.

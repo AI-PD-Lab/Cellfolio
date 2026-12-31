@@ -360,3 +360,143 @@ test('Stage an image and a movie as one workflow, or save nothing on a late fail
   )
   assert.equal(records.size, 1)
 })
+
+test('The presentation skill recognizes explicit stack playback and revises a single preview', async () => {
+  const H = A.AssistantMovie
+  for (const s of [
+    'Play this stack',
+    'Please play the image with my plot at 6 fps',
+    '/present Play the time points',
+    'Animate the stack at 8 fps',
+    'Preview this time-lapse',
+  ]) {
+    assert.ok(H.intent(s), s)
+    assert.equal(A.StudioAssistant.route({ question: s }).skill, 'present')
+  }
+  for (const s of [
+    'How can I play my stack?',
+    'Make a diagram of a stack of images',
+    'Find an image stack example',
+    'Do not play my images',
+    'Animate this figure',
+    'Play the slides',
+    'Move the image along this path',
+    'Export the stack',
+    'Draw "Play this stack"',
+    'Graph grouped measurements',
+    'Apply median filter to the image',
+  ]) {
+    assert.equal(H.intent(s), false, s)
+  }
+  const doc = play(),
+    before = JSON.stringify(doc)
+  let a = await H.prepare(doc, [], 'Play the stack with a graph at 5 fps')
+  assert.equal(a.result.step.movie.count, 5)
+  assert.equal(a.plan.step, doc.storyboard[0].id)
+  assert.deepEqual(a.plan.graphs, ['graph'])
+  for (const q of [
+    'Now reverse it and show only frames 2–4',
+    'Play by plane number',
+    'Use a blue marker and reveal the graph',
+    'No caption',
+  ]) {
+    a = await H.prepare(doc, [], q, a.plan)
+    assert.equal(a.result.page.storyboard.length, 1)
+  }
+  assert.equal(a.result.step.movie.count, 3)
+  assert.equal(a.result.step.endMs - a.result.step.atMs, 600)
+  assert.deepEqual(a.plan.captions, [])
+  assert.equal(a.plan.mode, 'both')
+  assert.equal(a.plan.color, '#2163ce')
+  assert.equal(a.plan.link, 'index')
+  assert.equal(a.result.step.movie.from, '4 s')
+  assert.doesNotMatch(JSON.stringify(a.plan), /base64|data:image|sources|Time \{/)
+  const b = await H.prepare(
+    doc,
+    [],
+    'Use all frames, play forward twice as fast at 10 fps without graphs',
+    a.plan,
+  )
+  assert.equal(b.result.step.movie.count, 5)
+  assert.equal(b.result.step.endMs - b.result.step.atMs, 500)
+  assert.equal(b.result.step.movie.from, '1 s')
+  assert.deepEqual(b.plan.graphs, [])
+  const added = await H.prepare(
+    doc,
+    ['movie', 'stamp'],
+    'Play this image in a new step with a live caption',
+  )
+  assert.equal(added.result.page.storyboard.length, 2)
+  assert.deepEqual(added.plan.captions, ['stamp'])
+  assert.equal(JSON.stringify(doc), before)
+  await assert.rejects(H.prepare(doc, [], 'Play the stack with both graphs'), /exactly two/)
+  await assert.rejects(H.prepare(doc, [], 'Play the image at 99 fps'), /50/)
+  await assert.rejects(H.prepare(doc, [], 'Play the stack at 2 fps for 4 seconds'), /rate or/)
+  await assert.rejects(H.prepare(doc, [], 'Only frames 1 to 290', a.plan), /frame/)
+  await assert.rejects(H.prepare(doc, [], 'Delete the project', a.plan))
+  const other = structuredClone(doc.things[0])
+  other.id = 'other'
+  doc.things.push(other)
+  await assert.rejects(H.prepare(doc, [], 'Play this image stack'), /Select the/)
+  assert.equal((await H.prepare(doc, [], 'Play both images together')).plan.images.length, 2)
+})
+test('assist_figure changes playback without writing or returning image data in a moviePlan', async (t) => {
+  const context = api(t)
+  if (!context) return
+  const { run, records } = context
+  const { id } = await run('open_example', { example: 'follow-motion', dryRun: false })
+  let a = await run('assist_figure', {
+    id,
+    question: 'Play this image with both graphs at 5 fps',
+    preview: true,
+  })
+  assert.equal(a.saved, false)
+  assert.equal(a.skill, 'present')
+  assert.equal(a.moviePlan.project, id)
+  assert.equal(a.step.movie.count, 45)
+  assert.equal(a.step.endMs - a.step.atMs, 9000)
+  assert.equal(a.previewFrame, 23)
+  assert.match(a.preview, /^data:image\/png/)
+  assert.equal(a.edit.name, 'play_image')
+  assert.equal(a.edit.arguments.dryRun, true)
+  assert.doesNotMatch(JSON.stringify(a.moviePlan), /base64|data:image|sources/)
+  for (const question of [
+    'Use frames 5–30 and play backwards',
+    'Make the playhead #cb3321',
+    'Link by frame number',
+    'Use the second graph only',
+    'Run for 5 seconds',
+  ]) {
+    a = await run('assist_figure', { question, previousMovie: a.moviePlan })
+    assert.equal(a.saved, false)
+    assert.equal(records.size, 1)
+    assert.doesNotMatch(JSON.stringify(a), /base64|data:image/)
+  }
+  assert.equal(a.step.movie.count, 26)
+  assert.equal(a.step.endMs - a.step.atMs, 5000)
+  assert.equal(a.step.movie.from, '14.5 s')
+  assert.equal(a.step.movie.graphs.length, 1)
+  assert.equal(a.step.movie.link, 'index')
+  assert.equal(a.step.movie.color, '#cb3321')
+  const args = { question: 'Reverse it', previousMovie: a.moviePlan }
+  for (const item of [
+    { skill: 'image' },
+    { id: 'different' },
+    { board: 'other' },
+    { ids: [] },
+    { sheet: 'x' },
+    { imageOptions: {} },
+    { previousMovie: { ...a.moviePlan, options: { ...a.moviePlan.options, remove: true } } },
+  ]) {
+    await assert.rejects(run('assist_figure', { ...args, ...item }))
+  }
+  const preview = await run(a.edit.name, a.edit.arguments)
+  assert.equal(records.size, 1)
+  assert.equal(preview.step.movie.count, 26)
+  const saved = await run(a.edit.name, { ...a.edit.arguments, dryRun: false })
+  const p = E.validate(records.get(saved.id).doc)
+  assert.equal(p.storyboard.length, 1)
+  assert.deepEqual(p.storyboard[0].movie.graphs, a.step.movie.graphs)
+  assert.equal(p.storyboard[0].holdMs, 5000)
+  assert.equal(records.size, 2)
+})

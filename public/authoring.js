@@ -2325,6 +2325,7 @@ function createAuthoring(engine, library) {
     DataExplorer,
     AssistantImage,
     AssistantStory,
+    AssistantMovie,
     ImageSequence,
     Storyboard,
     FigureMovie,

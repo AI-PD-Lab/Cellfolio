@@ -957,8 +957,13 @@ const GuideBook = (() => {
       ],
       [
         'Add a live timestamp',
-        'Choose a text layer under Live caption. During playback its contents become the current label. Include {value} and {unit} in a text box for custom wording.',
+        'Check the text boxes under Live caption. During playback each shows the current label. Include {value} and {unit} in a text box for custom wording.',
         'playImage',
+      ],
+      [
+        'Revise playback in chat',
+        'Ask “Play this stack at 5 fps”, then “Reverse it” or “Show frames 2 to 10”. Choose Review playback to check the timing before saving.',
+        'panel:assistant',
       ],
       [
         'Preview and export',

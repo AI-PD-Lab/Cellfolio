@@ -163,6 +163,40 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     destination: oneOf('page', 'board'),
     animate: simple('boolean', 'Reveal the panels in order with one step per panel.'),
   })
+  const playback = {
+    images: array(layerId, 8),
+    graphs: array(layerId, 16),
+    captions: array(layerId, 8),
+    sequence: record({
+      axis: oneOf('t', 'z', 'c'),
+      first: { ...index, description: 'First source plane, zero-based.' },
+      last: { ...index, description: 'Final source plane, zero-based and inclusive.' },
+      step: { type: 'integer', minimum: 1, maximum: 4096 },
+      labels: oneOf('none', 'overlay'),
+      mono: bool,
+      merge: bool,
+      units: bool,
+      timeOrigin: number,
+      zOrigin: number,
+      prefix: text('Label prefix, up to 50 characters.'),
+      fontSize: index,
+      background: text('Background hex color for overlaid labels.'),
+    }),
+    step: {
+      anyOf: [{ type: 'integer', minimum: 1 }, text('Step ID')],
+      description: 'Replace playback on this step, by ID or number from one.',
+    },
+    fps: { type: 'number', minimum: 0.1, maximum: 50 },
+    holdMs: { type: 'integer', minimum: 50, maximum: 60000 },
+    mode: oneOf('line', 'reveal', 'both'),
+    link: oneOf('value', 'index', 'relative'),
+    scale: simple('number', 'Multiply the source coordinate by this factor for graph X.'),
+    offset: simple('number', 'Add this to the scaled coordinate for graph X.'),
+    color: text('Six-digit hex marker color.'),
+    reverse: bool,
+    startFrame: { type: 'integer', minimum: 1, maximum: 239 },
+    endFrame: { type: 'integer', minimum: 2, maximum: 240 },
+  }
   const tools = [
     make(
       'learn_cellfolio',
@@ -202,13 +236,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Use present for slides and animation, with previousSteps for follow-up timing and motion. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Use present for slides and animation, with previousSteps for follow-up timing and motion or previousMovie for image playback. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
         sheet: text('Worksheet ID in this saved project for a graph or statistical request. Omit to use a named sheet, the selected chart or the single worksheet.'),
         inputColumns: array(text('Exact column heading in its intended method order.'), 256),
         imageTable:{...index,description:'With previousImage and a plot or statistics request, use this zero-based measurement table index. Omit only when the headings match one table.'},
+        previousMovie: {
+          ...record({ project: id, board, options: record(playback, ['images']) }, ['project', 'board', 'options']),
+          description: 'Pass moviePlan from an image playback proposal to revise the frame range, rate, direction, graph markers or captions. No images or frames are needed.'
+        },
         previousExploration: {
           ...record(
             {
@@ -1241,39 +1279,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           id,
           board,
           name,
-          images: array(layerId, 8),
-          graphs: array(layerId, 16),
-          captions: array(layerId, 8),
-          sequence: record({
-            axis: oneOf('t', 'z', 'c'),
-            first: { ...index, description: 'First source plane, zero-based.' },
-            last: { ...index, description: 'Final source plane, zero-based and inclusive.' },
-            step: { type: 'integer', minimum: 1, maximum: 4096 },
-            labels: oneOf('none', 'overlay'),
-            mono: bool,
-            merge: bool,
-            units: bool,
-            timeOrigin: number,
-            zOrigin: number,
-            prefix: text('Label prefix, up to 50 characters.'),
-            fontSize: index,
-            background: text('Background hex color for overlaid labels.'),
-          }),
-          step: {
-            anyOf: [{ type: 'integer', minimum: 1 }, text('Step ID')],
-            description: 'Replace playback on this step, by ID or number from one.',
-          },
+          ...playback,
           stepName: text('Optional title for this presentation step.'),
-          fps: { type: 'number', minimum: 0.1, maximum: 50 },
-          holdMs: { type: 'integer', minimum: 50, maximum: 60000 },
-          mode: oneOf('line', 'reveal', 'both'),
-          link: oneOf('value', 'index', 'relative'),
-          scale: simple('number', 'Multiply the source coordinate by this factor for graph X.'),
-          offset: simple('number', 'Add this to the scaled coordinate for graph X.'),
-          color: text('Six-digit hex marker color.'),
-          reverse: bool,
-          startFrame: { type: 'integer', minimum: 1, maximum: 239 },
-          endFrame: { type: 'integer', minimum: 2, maximum: 240 },
           changeAll: simple('boolean', 'Allow a changed source range to update other steps on this image.'),
           remove: simple(
             'boolean',
@@ -2526,6 +2533,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     result.shown = result.outputs.find((o) => o.kind === kind && o.index === index)
     return result
   }
+  async function moviePreview({ page, step, index }) {
+    check(engine.graphics?.png, 'Use a local desktop build for image playback previews.')
+    const plane = Math.floor((step.movie.count - 1) / 2)
+    const frame = editor.Storyboard.frame(page, index, 1, plane)
+    const png = await engine
+      .graphics()
+      .png(frame, {
+        width: Math.max(1, Math.min(Math.round(frame.w), 1000, Math.floor((1500 * frame.w) / frame.h))),
+      })
+    return { preview: 'data:image/png;base64,' + png.bytes, previewFrame: plane + 1 }
+  }
   async function playImage(a) {
     const d = await root(a)
     const { id, board, name, stepName, dryRun, preview, ...options } = a
@@ -2534,16 +2552,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       science.run('image', p),
     )
     const result = { clips, selection: a.images, ...(step ? { step, durationMs } : { removed: true }) }
-    if (preview && step) {
-      check(engine.graphics?.png, 'Use a local desktop build for image playback previews.')
-      const plane = Math.floor((step.movie.count - 1) / 2)
-      const frame = editor.Storyboard.frame(page, index, 1, plane)
-      const png = await engine
-        .graphics()
-        .png(frame, { width: Math.min(Math.round(frame.w), 1000, Math.floor((1500 * frame.w) / frame.h)) })
-      result.preview = 'data:image/png;base64,' + png.bytes
-      result.previewFrame = plane + 1
-    }
+    if (preview && step) Object.assign(result, await moviePreview({ page, step, index }))
     return finish(page, { ...a, preview: preview && !step, dryRun: dryRun !== false }, result)
   }
   async function image(a, readonly, prepared) {
@@ -3705,8 +3714,76 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     return { ...a, id: project, board, skill: 'present' }
   }
+  async function proposeMovie(a) {
+    const prior = a.previousMovie,
+      project = prior?.project || a.id,
+      target = prior?.board || a.board
+    const keys = [
+      'question',
+      'previousMovie',
+      'preview',
+      'id',
+      'board',
+      'mode',
+      'skill',
+      'useModel',
+      ...(prior ? [] : ['ids']),
+    ]
+    check(
+      science && project,
+      'Open a figure with an editable image stack. Use the Follow moving signals example to try playback.',
+    )
+    check(
+      (!a.id || a.id === project) &&
+        (!a.board || a.board === target) &&
+        (!a.mode || a.mode === 'chat') &&
+        (!a.skill || a.skill === 'present') &&
+        Object.keys(a).every((k) => keys.includes(k)),
+      'Use image playback on the same saved page without another draft, skill or tool.',
+    )
+    const doc = await root({ id: project, board: target }),
+      board = B.active(doc),
+      ids = a.ids || []
+    const visible = new Set(editor.Storyboard.content(doc).map((o) => o.id))
+    check(
+      ids.every((k) => visible.has(k)) && new Set(ids).size === ids.length,
+      'Choose distinct, visible layers on this page.',
+    )
+    const { plan, options, result, text } = await editor.AssistantMovie.prepare(
+      doc,
+      ids,
+      a.question,
+      prior?.options,
+      (p) => science.run('image', p),
+    )
+    return {
+      saved: false,
+      skill: 'present',
+      source: 'tools',
+      board,
+      text,
+      step: result.step,
+      moviePlan: { project, board, options: plan },
+      edit: {
+        name: 'play_image',
+        arguments: { id: project, board, ...options, dryRun: true, preview: true },
+      },
+      ...(a.preview ? await moviePreview(result) : {}),
+      next: 'Review the play_image preview, or send moviePlan back as previousMovie. Use dryRun false with play_image to save a revision.',
+    }
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    if (
+      a.previousMovie != null ||
+      ((!a.skill || a.skill === 'present') &&
+        (!a.mode || a.mode === 'chat') &&
+        !a.previousFigure &&
+        !a.previousSteps &&
+        !a.previousImage &&
+        !a.previousExploration &&
+        editor.AssistantMovie.intent(a.question))
+    ) return proposeMovie(a)
     if (a.previousExploration != null) {
       const { project, sheet, board } = a.previousExploration
       check(science && project && sheet && board, 'Use a graph proposal from the desktop science edition.')

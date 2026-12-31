@@ -91,7 +91,8 @@ const MovieUI = (() => {
       rate = 6,
       stamp = '',
       changeAll = false,
-      committing = false
+      committing = false,
+      timing
     const stop = () => {
       cancelAnimationFrame(frameId)
       if (!playing) return
@@ -157,9 +158,17 @@ const MovieUI = (() => {
         })
         .join('')}</div>`
     }
-    function chooseStep(k) {
+    function chooseStep(k, proposal) {
       target = k ? steps.find((s) => s.id === k) : null
-      const m = target?.movie
+      const step = proposal ? proposal.page.storyboard[proposal.index] : target
+      const m = step?.movie
+      if (proposal) {
+        for (const o of proposal.page.things) {
+          if (!m.images.includes(o.id)) continue
+          const movie = o.imageLab.movie
+          stackCache.set(o.id, { key: JSON.stringify(M.settings(movie.config)), movie })
+        }
+      }
       source = choices.find((o) => o.id === m?.images[0]) || source
       parameters = {
         images: [
@@ -177,11 +186,22 @@ const MovieUI = (() => {
         ...m,
       }
       if (!parameters.images.includes(source.id)) parameters.images = [source.id]
-      const playing = m && M.details(m, page.things)
-      rate = options.fps ?? (playing ? Number(((1000 * playing.count) / target.holdMs).toFixed(5)) : 6)
-      stamp = target?.name || ''
+      const playing = m && M.details(m, proposal?.page.things || page.things)
+      const actual = playing ? Number(((1000 * playing.count) / step.holdMs).toFixed(5)) : 6
+      rate = options.proposal && !proposal ? actual : (options.fps ?? actual)
+      timing = playing
+        ? {
+            rate: actual,
+            holdMs: step.holdMs,
+            startFrame: m.startFrame,
+            endFrame: m.endFrame,
+            config: playing.clip.config,
+            id: source.id,
+          }
+        : null
+      stamp = step?.name || ''
       changeAll = false
-      at = 0
+      at = proposal ? (options.at ?? 0) : 0
       const destinations = Object.fromEntries([
         ['', 'Add new step'],
         ...steps.map((s, i) => [s.id, 'Step ' + (i + 1) + ' · ' + s.name]),
@@ -313,7 +333,10 @@ const MovieUI = (() => {
           lengths.set(source.id, data.images[data.image].shape)
         }
         shape = lengths.get(source.id)
-        const seed = options.sequence || source.imageLab.movie?.config
+        const seed =
+          (timing?.id === source.id ? timing.config : null) ||
+          options.sequence ||
+          source.imageLab.movie?.config
         const first = Object.keys(M.axes).find((k) => shape[k] > 1)
         if (!first) {
           drawSource()
@@ -326,7 +349,7 @@ const MovieUI = (() => {
     }
     function script() {
       const settings = M.settings(cfg)
-      const stored = source.imageLab.movie?.config
+      const stored = timing?.id === source.id ? timing.config : source.imageLab.movie?.config
       const expanded = (v) =>
         JSON.stringify(
           M.settings({ first: 0, last: shape[axis] - 1, merge: false, mono: false, units: true, ...v }),
@@ -337,14 +360,14 @@ const MovieUI = (() => {
       if (target) data.step = target.id
       if (stamp.trim()) data.name = stamp.trim()
       if (
-        target?.movie &&
-        rate === Number(((1000 * M.details(target.movie, page.things).count) / target.holdMs).toFixed(5)) &&
-        parameters.startFrame === target.movie.startFrame &&
-        parameters.endFrame === target.movie.endFrame &&
-        sequence === stored
+        timing?.id === source.id &&
+        rate === timing.rate &&
+        parameters.startFrame === timing.startFrame &&
+        parameters.endFrame === timing.endFrame &&
+        sequence === timing.config
       ) {
         delete data.fps
-        data.holdMs = target.holdMs
+        data.holdMs = timing.holdMs
       }
       return data
     }
@@ -616,8 +639,10 @@ const MovieUI = (() => {
     icons(root)
     root.showModal()
     btn('loop').setAttribute('aria-pressed', 'true')
-    const initial = options.step ?? steps.find((step) => step.movie?.images.includes(source.id))?.id
-    chooseStep(initial)
+    const initial = options.proposal
+      ? options.step
+      : (options.step ?? steps.find((step) => step.movie?.images.includes(source.id))?.id)
+    chooseStep(initial, options.proposal)
   }
   return { open, canUse }
 })()
