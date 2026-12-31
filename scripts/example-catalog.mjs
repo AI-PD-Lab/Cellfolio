@@ -23,6 +23,7 @@ const sections = [
   [
     'Biological illustration',
     [
+      ['cell-detail', 'From cell to molecule', 'Play six steps from a cell to its membrane and DNA.'],
       ['circulating-cells', 'Circulating cells', 'Adjust a cell on a path or cut the vessel wall.'],
       ['dna-brushes', 'DNA brushes', 'Change one strand and leave the other intact.'],
       ['antibody-parts', 'Antibody formats', 'Recolor a single domain across eight designs.'],
@@ -43,6 +44,7 @@ const sections = [
     [
       ['ml/ml-training', 'Model development', 'Follow the data through training and evaluation.'],
       ['ml/model-metrics', 'Model evaluation', 'Inspect the simulated inputs behind the plots.'],
+      ['ml/learning-curves', 'Learning curves', 'Reveal the workflow and draw two graphs from one worksheet.'],
       ['ml/unet', 'U-Net', 'Follow skip connections between resolutions.'],
       ['solid-blocks', 'U-Net with solid blocks', 'Edit the solid colors and the size of each block.'],
       ['ml/cnn', 'Image classification', 'Compare feature maps between layers.'],

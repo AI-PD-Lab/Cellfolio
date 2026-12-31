@@ -4,7 +4,7 @@
 
 Open **Home → Templates** in Cellfolio to browse these projects offline. Search by name or method, then click a preview to open a new copy. You can also choose any preview below to download a **.cfpack** and use **Home → Open file**. Save a **.cellfolio** copy to keep your changes.
 
-Each of these 39 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
+Each of these 41 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
 
 [Start with measurements](#start-with-measurements) · [Biological illustration](#biological-illustration) · [Pages and panels](#pages-and-panels) · [Model diagrams](#model-diagrams) · [Data and graphs](#data-and-graphs) · [Images and layers](#images-and-layers)
 
@@ -25,15 +25,18 @@ Each of these 39 projects includes the artwork and its source data. The measurem
 
 <table>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-detail.cfpack"><img width="430" src="images/gallery/cell-detail.png" alt="Download From cell to molecule"><br><b>From cell to molecule</b></a> · 5 KB<br>Play six steps from a cell to its membrane and DNA.</td>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack"><img width="430" src="images/gallery/circulating-cells.png" alt="Download Circulating cells"><br><b>Circulating cells</b></a> · 4 KB<br>Adjust a cell on a path or cut the vessel wall.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack"><img width="430" src="images/gallery/dna-brushes.png" alt="Download DNA brushes"><br><b>DNA brushes</b></a> · 3 KB<br>Change one strand and leave the other intact.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/antibody-parts.cfpack"><img width="430" src="images/gallery/antibody-parts.png" alt="Download Antibody formats"><br><b>Antibody formats</b></a> · 3 KB<br>Recolor a single domain across eight designs.</td>
-    <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack"><img width="430" src="images/gallery/icon-parts.png" alt="Download T cell and antibody"><br><b>T cell and antibody</b></a> · 3 KB<br>Select an illustration and edit its parts.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack"><img width="430" src="images/gallery/icon-parts.png" alt="Download T cell and antibody"><br><b>T cell and antibody</b></a> · 3 KB<br>Select an illustration and edit its parts.</td>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/vesicle.cfpack"><img width="430" src="images/gallery/vesicle.png" alt="Download Lipid vesicle"><br><b>Lipid vesicle</b></a> · 3 KB<br>Move a path node to reshape a membrane.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack"><img width="430" src="images/gallery/figure-assembly.png" alt="Download Combining artwork and graphs"><br><b>Combining artwork and graphs</b></a> · 3 KB<br>Reposition a label or edit a graph in place.</td>
   </tr>
 </table>
@@ -55,35 +58,38 @@ Each of these 39 projects includes the artwork and its source data. The measurem
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/model-metrics.cfpack"><img width="430" src="images/gallery/ml/model-metrics.png" alt="Download Model evaluation"><br><b>Model evaluation</b></a> · 2 KB<br>Inspect the simulated inputs behind the plots.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/learning-curves.cfpack"><img width="430" src="images/gallery/ml/learning-curves.png" alt="Download Learning curves"><br><b>Learning curves</b></a> · 6 KB<br>Reveal the workflow and draw two graphs from one worksheet.</td>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/unet.cfpack"><img width="430" src="images/gallery/ml/unet.png" alt="Download U-Net"><br><b>U-Net</b></a> · 4 KB<br>Follow skip connections between resolutions.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack"><img width="430" src="images/gallery/solid-blocks.png" alt="Download U-Net with solid blocks"><br><b>U-Net with solid blocks</b></a> · 4 KB<br>Edit the solid colors and the size of each block.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/cnn.cfpack"><img width="430" src="images/gallery/ml/cnn.png" alt="Download Image classification"><br><b>Image classification</b></a> · 4 KB<br>Compare feature maps between layers.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/residual.cfpack"><img width="430" src="images/gallery/ml/residual.png" alt="Download Residual block"><br><b>Residual block</b></a> · 4 KB<br>Move a layer and inspect the shortcut.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/autoencoder.cfpack"><img width="430" src="images/gallery/ml/autoencoder.png" alt="Download Autoencoder"><br><b>Autoencoder</b></a> · 4 KB<br>Edit the size of the latent representation.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/diffusion.cfpack"><img width="430" src="images/gallery/ml/diffusion.png" alt="Download Diffusion and denoising"><br><b>Diffusion and denoising</b></a> · 3 KB<br>Inspect the sequence of noise levels.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/transformer.cfpack"><img width="430" src="images/gallery/ml/transformer.png" alt="Download Transformer encoder"><br><b>Transformer encoder</b></a> · 4 KB<br>Follow the attention and feed-forward paths.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/vit.cfpack"><img width="430" src="images/gallery/ml/vit.png" alt="Download Vision transformer"><br><b>Vision transformer</b></a> · 5 KB<br>Trace patches from an image to a token sequence.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/dot-attention.cfpack"><img width="430" src="images/gallery/ml/dot-attention.png" alt="Download Scaled dot-product attention"><br><b>Scaled dot-product attention</b></a> · 4 KB<br>Inspect each operation from scores to output.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/attention-equation.cfpack"><img width="430" src="images/gallery/attention-equation.png" alt="Download Attention with an equation"><br><b>Attention with an equation</b></a> · 15 KB<br>Double-click the equation to edit the notation.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/gnn.cfpack"><img width="430" src="images/gallery/ml/gnn.png" alt="Download Graph classification"><br><b>Graph classification</b></a> · 4 KB<br>Trace node features into a graph representation.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/protein-ml.cfpack"><img width="430" src="images/gallery/ml/protein-ml.png" alt="Download Protein representations"><br><b>Protein representations</b></a> · 4 KB<br>Follow a sequence into the learned representation.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/clip.cfpack"><img width="430" src="images/gallery/ml/clip.png" alt="Download Image and text encoders"><br><b>Image and text encoders</b></a> · 4 KB<br>Compare the paths into a shared representation.</td>
-    <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/rag.cfpack"><img width="430" src="images/gallery/ml/rag.png" alt="Download Retrieval and generation"><br><b>Retrieval and generation</b></a> · 4 KB<br>Follow a query through retrieval into an answer.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/rag.cfpack"><img width="430" src="images/gallery/ml/rag.png" alt="Download Retrieval and generation"><br><b>Retrieval and generation</b></a> · 4 KB<br>Follow a query through retrieval into an answer.</td>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/moe.cfpack"><img width="430" src="images/gallery/ml/moe.png" alt="Download Mixture of experts"><br><b>Mixture of experts</b></a> · 4 KB<br>Follow the router to the expert layers.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/lora.cfpack"><img width="430" src="images/gallery/ml/lora.png" alt="Download Low-rank adaptation"><br><b>Low-rank adaptation</b></a> · 4 KB<br>Compare the frozen and trainable paths.</td>
   </tr>
 </table>

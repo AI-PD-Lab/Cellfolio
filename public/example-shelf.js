@@ -18,6 +18,8 @@ const ExampleShelf = (() => {
     'Images and layers': 'images',
   }
   const keywords = {
+    'cell-detail': 'animated animation presentation six steps animal cell membrane DNA strands phospholipid bilayer channel protein nucleus bases',
+    'ml/learning-curves': 'animated animation presentation six steps machine learning model training validation epochs accuracy loss curves graphs classifier',
     'cell-pair': 'microscopy cells fluorescence traces regions time series timelapse roi',
     'measuring-simulated-spots': 'chat histogram thresholding particles particle count mask regions',
     'motion-along-a-path':

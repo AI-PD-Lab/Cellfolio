@@ -14,7 +14,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-101%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [39 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [41 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -182,7 +182,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 39 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 41 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
 **[Browse nine editable workbooks](docs/workbooks.md)** to try all 297 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
@@ -221,7 +221,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram in the same conversation. Refine the draft in chat, [preview a graph or statistical result](docs/mcp.md#preview-a-result-in-chat) on a worksheet or find an image filter. **Skills** offers shortcuts for individual messages. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. You can connect another assistant if you prefer. [Try these examples](docs/mcp.md#in-app-assistant).
 
-**Try a worked example.** Ask “Show me an example of a paired t test” or type `/example raincloud`. **Open copy** jumps to the matching page and selects the editable result. Search **Home → Templates** to browse the 48 included figures, workbooks and diagrams offline.
+**Try a worked example.** Ask “Show me an example of a paired t test” or type `/example raincloud`. **Open copy** jumps to the matching page and selects the editable result. Search **Home → Templates** to browse the 50 included figures, workbooks and diagrams offline.
 
 [Paste cells or attach a worksheet](docs/mcp.md#paste-cells-or-attach-a-worksheet), [revise a plotted series](docs/mcp.md#revise-a-graph-in-chat), [compare filtered pixels](docs/mcp.md#compare-an-image-in-chat), [trace an editable icon](docs/mcp.md#turn-an-image-into-an-icon) or [place a draft beside an existing graph](docs/mcp.md#place-a-draft-on-the-current-page). Review the inputs and preview the page before inserting a result.
 

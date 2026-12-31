@@ -10,7 +10,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Find a worked example
 
-Open **Home → Templates**. Filter by subject or search across all 48 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+Open **Home → Templates**. Filter by subject or search across all 50 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
 
 <p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
 

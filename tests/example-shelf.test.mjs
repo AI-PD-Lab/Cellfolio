@@ -10,9 +10,9 @@ const open = (params) => shelf.open(E, params, E.readExample)
 
 test('Gallery coverage includes each project and template exactly once, with a working method index', async () => {
   const results = all()
-  assert.equal(results.total, 48)
-  assert.equal(new Set(results.items.map((i) => i.id)).size, 48)
-  assert.equal(shelf.files().length, 78)
+  assert.equal(results.total, 50)
+  assert.equal(new Set(results.items.map((i) => i.id)).size, 50)
+  assert.equal(shelf.files().length, 82)
   const ids = new Set(results.items.map((i) => i.id.replace(/^ml\//, '')))
   for (const t of E.templates) assert.ok(ids.has(t.id), t.id)
   const seen = new Set()
@@ -69,7 +69,7 @@ test('Common names, ambiguous terms, collections, pagination and independently o
   const first = shelf.search(E, { group: 'models', limit: 12 })
   assert.equal(first.nextOffset, 12)
   const rest = shelf.search(E, { group: 'models', offset: first.nextOffset })
-  assert.equal(first.items.length + rest.items.length, 18)
+  assert.equal(first.items.length + rest.items.length, 19)
   assert.ok(!rest.nextOffset)
   assert.equal(shelf.search(E, { query: 'U-Net', group: 'biology' }).total, 0)
   assert.equal(shelf.search(E, { query: 'dna brushes' }).items[0].id, 'dna-brushes')
@@ -176,4 +176,47 @@ test('MCP returns a read-only preview and only saves a named, independent exampl
   assert.equal(saved.selection[0], tested.example.object)
   const other = await api.execute(name, { example: 'workbooks/labels-and-trajectories', dryRun: false })
   assert.equal(other.boards.length, 18)
+})
+
+test('The presentation examples keep their six steps, layer links and data in editable copies', async () => {
+  const S = E.author.Storyboard
+  const examples = ['cell-detail', 'ml/learning-curves']
+  const result = shelf.search(E, { query: 'animation' })
+  for (const example of examples) {
+    assert.ok(
+      result.items.some((o) => o.id === example),
+      example,
+    )
+    const { doc } = await open({ example })
+    const frames = doc.storyboard.map((s, i) => S.frame(doc, i))
+    assert.equal(frames.length, 6)
+    assert.equal(S.info(doc).unused.length, 0)
+    assert.ok(S.content(frames[0]).length < S.content(frames.at(-1)).length)
+    assert.deepEqual(
+      S.content(frames.at(-1)).map((o) => o.id),
+      S.content(doc).map((o) => o.id),
+    )
+    const sample = S.frame(doc, 4, 0.5)
+    if (example === 'cell-detail') {
+      const d = sample.things.find((o) => o.id === 'detailDNA')
+      assert.equal(d.drawProgress, 0.5)
+      assert.deepEqual(d.duplex.ends, [0, 2, 2, 0])
+      assert.deepEqual(
+        E.author.AssistantStory.prepare(doc, [], 'Animate the DNA strands').commands[0].ids,
+        ['helix', 'detailDNA'],
+      )
+      assert.deepEqual(E.author.AssistantStory.prepare(doc, [], 'Animate the membrane').commands[0].ids, [
+        'outer',
+        'nucleus',
+        'detail',
+      ])
+    } else {
+      const data = doc.things.filter((o) => o.chart)
+      assert.equal(data.length, 2)
+      assert.equal(data[0].chart.link.sheet, data[1].chart.link.sheet)
+      assert.equal(doc.sheets[0].id, data[0].chart.link.sheet)
+      assert.equal(S.content(sample).filter((o) => o.chart).length, 1)
+      assert.equal(S.content(sample).find((o) => o.chart).drawProgress, 0.5)
+    }
+  }
 })

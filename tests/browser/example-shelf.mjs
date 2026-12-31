@@ -5,10 +5,10 @@ await inStudio(async ({ page: p, run, click, wait }) => {
   const original = await run('activeDraft')
   await run('acts.allTemplates()')
   await wait('$("#myTemplates.chosen") && $("#cards .ex-card img")?.naturalWidth')
-  assert.equal(await p.locator('#cards .figureCard').count(), 48)
+  assert.equal(await p.locator('#cards .figureCard').count(), 50)
   assert.equal(await p.locator('#cards [data-example="ml/unet"]').count(), 1)
   await click('[data-group="models"]')
-  assert.equal(await p.locator('#cards .figureCard').count(), 18)
+  assert.equal(await p.locator('#cards .figureCard').count(), 19)
   await p.locator('#findFigure').fill('U-Net')
   assert.equal(await p.locator('#cards .figureCard').count(), 2)
   await p.locator('#findFigure').fill('')
@@ -72,7 +72,7 @@ await inStudio(async ({ page: p, run, click, wait }) => {
     )
     return { served, unlisted: (await fetch('/examples/unknown.cellfolio')).ok }
   })
-  assert.equal(routes.served.length, 78)
+  assert.equal(routes.served.length, 82)
   assert.ok(
     routes.served.every(
       ([ok, type, bytes]) => ok && /application\/json|image\/png/.test(type) && bytes > 300,

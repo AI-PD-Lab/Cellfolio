@@ -139,5 +139,5 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await p.locator('#sortFigures').selectOption('opened')
   assert.ok(await run('$(".figureTile .cardLabel span").textContent.startsWith("Opened")'))
   await click('#myTemplates')
-  assert.equal(await p.locator('#cards .figureCard').count(), 48)
+  assert.equal(await p.locator('#cards .figureCard').count(), 50)
 })
