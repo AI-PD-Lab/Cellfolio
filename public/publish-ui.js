@@ -98,6 +98,8 @@ function exportBox(figure = doc, format = 'png') {
     '>' +
     label +
     '</label>'
+  const reveal = !selection && Storyboard.content(figure).length
+  const sequence = reveal && figure.storyboard?.length
   const formats = [
     ['png', 'PNG image'],
     ['print', 'Publication PNG · mm and dpi'],
@@ -105,10 +107,11 @@ function exportBox(figure = doc, format = 'png') {
       ? [['profiles', 'Print profiles · CMYK, TIFF, separations']]
       : []),
     ['pdf', 'PDF · vector pages'],
-    ['pptx', 'PowerPoint · editable slides'],
+    ['pptx', 'PPTX · editable slides'],
+    ...(reveal ? [['steps','Figure steps · animation or slides']] : []),
     ['svg', 'SVG vector'],
-    ['layered', 'Layered SVG · Affinity'],
-    ['psd', 'PSD · Affinity or Photoshop'],
+    ['layered', 'Layered SVG · editable paths'],
+    ['psd', 'PSD · pixel layers'],
     ['ora', 'OpenRaster · pixel layers'],
     ['zip', 'Batch export · ZIP'],
     ['affinity', 'Affinity document · .af'],
@@ -128,8 +131,11 @@ function exportBox(figure = doc, format = 'png') {
     png: 'Use a transparent background to place this image on another figure. Include the artwork credits with your publication.',
     svg: 'Keep text and lines as vectors. This file includes artwork credits.',
     psd: 'Visible objects become named pixel layers. Keep a Cellfolio copy for editable text and charts. Layers can reveal covered content.',
-    ora: 'Visible objects become named pixel layers for Krita or GIMP. Keep a Cellfolio copy to edit vectors and charts.',
+    ora: 'Visible objects become named pixel layers. Keep a Cellfolio copy to edit vectors and charts.',
     layered: 'Use this file to edit individual icon shapes in another vector editor.',
+    steps: sequence
+      ? 'Export the ' + sequence + ' steps on this artboard as an animated GIF, PNG or WebP, slides, PDF pages or individual files.'
+      : 'Review suggested steps for the current artboard, adjust timing and export an animation or a set of slides. Your drawing stays editable.',
     pptx: 'Text, basic shapes, straight lines and simple tables stay editable. Graphs, icons and complex tables use pictures. Slide size follows the first artboard.',
     pdf: 'Keeps text searchable and embeds the DejaVu Sans font. Filtered objects render as images. Blended pages keep their exact appearance.',
     json: 'Includes all artboards, worksheets, recipes and any original images retained in Image Lab.',
@@ -153,6 +159,7 @@ function exportBox(figure = doc, format = 'png') {
     '</button></div></section>' +
     '<section class="pbSettings">' +
     field('File format', 'format', formats) +
+    (sequence?'<button type="button" class="border" data-pub="steps">'+ico('clapperboard')+'Export '+sequence+(sequence===1?' figure step':' figure steps')+'</button>':'')+
     field('Export area', 'pbScope', scopes) +
     field(
       'Artboard',
@@ -259,6 +266,14 @@ function exportBox(figure = doc, format = 'png') {
       fmt = q('#format').value,
       isBatch = multi(fmt),
       scope = q('#pbScope')
+    const stepping = fmt === 'steps'
+    if (stepping) {
+      active=B.active(figure)
+      q('#pbBoard').value=active
+      scope.value='one'
+    }
+    const stepLink=q('[data-pub=steps]')
+    if(stepLink)stepLink.hidden=stepping || !['pptx','pdf','png','zip','svg'].includes(fmt)
     const project = fmt === 'json',
       flat = ['pptx', 'pdf'].includes(fmt)
     for (const option of scope.options) {
@@ -274,8 +289,8 @@ function exportBox(figure = doc, format = 'png') {
     else if (reset || scope.selectedOptions[0].disabled)
       scope.value = isBatch && pages.length > 1 ? 'all' : 'one'
     const show = (id, state) => (q(id).closest('label').hidden = !state)
-    show('#pbScope', !project && scope.querySelectorAll('option:not(:disabled)').length > 1)
-    show('#pbBoard', !project && scope.value === 'one' && pages.length > 1)
+    show('#pbScope', !stepping && !project && scope.querySelectorAll('option:not(:disabled)').length > 1)
+    show('#pbBoard', !stepping && !project && scope.value === 'one' && pages.length > 1)
     show('#pbSlice', scope.value === 'slice')
     q('#pbPages').hidden = scope.value !== 'custom'
     const bitmap = ['png', 'psd', 'ora'].includes(fmt)
@@ -307,7 +322,7 @@ function exportBox(figure = doc, format = 'png') {
       !project &&
         !['only', 'slice'].includes(scope.value) &&
         pages.some((p) => p.bleed) &&
-        !['affinity', 'credits'].includes(fmt),
+        !['affinity', 'credits', 'steps'].includes(fmt),
     )
     const a = settings(),
       targets = produce(a)
@@ -319,9 +334,9 @@ function exportBox(figure = doc, format = 'png') {
       flat && a.flatten
         ? 'Each page will be one high-resolution image. Text and individual layers will be flattened.'
         : fmt === 'pptx' && a.editableCharts
-          ? 'PowerPoint will embed plotted values for compatible graphs. Fonts, axis ticks and spacing can change. Complex plots stay as pictures.'
+          ? 'The file includes plotted values for compatible graphs. Fonts, axis ticks and spacing can change. Complex plots stay as pictures.'
           : notes[fmt]
-    q('[data-pub=publish]').textContent = ['affinity', 'print', 'profiles'].includes(fmt)
+    q('[data-pub=publish]').textContent = stepping ? 'Review steps' : ['affinity', 'print', 'profiles'].includes(fmt)
       ? 'Continue'
       : a.embedProject
         ? 'Download with project'
@@ -396,6 +411,11 @@ function exportBox(figure = doc, format = 'png') {
     const key = e.target.closest('button')?.dataset.pub
     if (!key) return
     if (key === 'close') return picker.close()
+    if(key==='steps' || (key==='publish'&&q('#format').value==='steps')){
+      const f=q('#format').value
+      picker.close()
+      return StoryUI.open({export:!!sequence,ids:[],format:['pptx','pdf','zip'].includes(f)?f:undefined})
+    }
     if (key === 'proof') {
       const board = q('#pbBoard').value
       picker.close()
