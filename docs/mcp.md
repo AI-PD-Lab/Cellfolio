@@ -362,6 +362,12 @@ To add a smooth mesh and raise one of its columns, send `{"action":"revise","gri
 
 For [editable lettering](illustration.md#bend-letters-while-keeping-the-text-editable), use `typeset` on a text layer. Try `{"action":"set","values":{"warp":{"type":"wave","amount":-0.31}}}`, then `{"action":"set","values":{"warp":{"gridSize":[3,7],"handles":[{"row":2,"column":3,"dy":0.1}]}}}` to refine the wave. Use `inspect_text` with `glyphs: true` to read each letter's original baseline and its transformed `warpedOrigin`. Setting `values.warp` to `null` clears the distortion and retains the text and formatting.
 
+## Adjust stroke widths
+
+Select an ordinary line or curve. Use the `curve` operation with `{"action":"profile","width":20,"profile":"uniform","widthEdits":[{"at":0.4,"left":22}]}` to widen its left edge 40% of the way along the path. Pass `pressure: true` to `inspect_curve` to see the handle positions, normals and edge distances in page pixels. Use `action: "revise"` and `widthEdits: [{"index":1,"right":8}]` to set just the other edge.
+
+For an ink stroke use `inspect_ink` and the `ink` operation with `{"action":"width","index":1,"left":12}`. The two sides follow the direction of the source path. To center the stroke, set `balance: 0`. Use `balance: null` to restore the pen's offset.
+
 ## Work with editable brushes
 
 - Call `inspect_brush` on a stroke to read anchor positions and handles. The result also includes the biological tracks, displayed DNA letters or individual repeat placements for that kind of stroke.

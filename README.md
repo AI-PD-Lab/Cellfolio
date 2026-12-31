@@ -107,7 +107,7 @@ Draw a membrane or a DNA strand, then bend or cut it anywhere along its path. En
 
 <p align="center"><img src="docs/images/dna-styles.png" width="860" alt="Six editable DNA drawings with paired and unpaired strands"></p>
 
-[Illustration and layout guide](docs/illustration.md) · [Shape, brush and illustration presets](docs/reference/artwork.md)
+[Illustration and layout guide](docs/illustration.md) · [Shape individual corners](docs/illustration.md#shape-individual-corners) · [Adjust one edge of a stroke](docs/illustration.md#adjust-one-edge-of-a-stroke) · [Shape, brush and illustration presets](docs/reference/artwork.md)
 
 [Warp the membrane as a group](docs/illustration.md#warp-several-layers-together) with a smooth mesh or four curved edges. [Download the 14-layer example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/warped-membrane.cfpack) to try it.
 

@@ -195,7 +195,7 @@ const InkUI = (() => {
         : ''
     const help =
       active === 'width'
-        ? 'Drag a side handle to change width. Click the centerline to add a handle. Drag the center dot to move it. Option-click a dot to remove it.'
+        ? 'Drag a side handle to adjust width. Shift-drag for one side only. Click the centerline to add a handle, drag the center to move it or Option-click to remove it.'
         : active === 'erase'
           ? 'Drag across the centerline of an unlocked ink stroke. The remaining pieces stay editable.'
           : 'Drag on the figure. Hold Shift for a straight line. Start with Option near an endpoint to continue the selected stroke.'
@@ -487,16 +487,17 @@ const InkUI = (() => {
       '" fill="none" pointer-events="none"/>'
     for (const {
       index,
-      width,
+      left,
+      right,
       point: [x, y],
       normal: [nx, ny],
     } of info.handles) {
-      const offset = 6 * k + info.settings.width * width * 0.5
-      const ax = x + nx * offset,
-        ay = y + ny * offset,
-        bx = x - nx * offset,
-        by = y - ny * offset
-      const dot = (u, v, c, r, kind) =>
+      const margin = 6 * k
+      const ax = x + nx * (margin + left),
+        ay = y + ny * (margin + left),
+        bx = x - nx * (margin + right),
+        by = y - ny * (margin + right)
+      const dot = (u, v, c, r, kind, side = '') =>
         '<circle cx="' +
         u +
         '" cy="' +
@@ -509,6 +510,8 @@ const InkUI = (() => {
         (kind === 'dot' ? 'white' : '#6846dc') +
         '" stroke-width="' +
         k * 1.35 +
+        '" data-ik-side="' +
+        side +
         '" data-ik-' +
         kind +
         '="' +
@@ -528,8 +531,8 @@ const InkUI = (() => {
         '" pointer-events="none" stroke="#6846dc" stroke-width="' +
         k * 1.4 +
         '"/>' +
-        dot(ax, ay, 'white', 4.2, 'width') +
-        dot(bx, by, 'white', 4.2, 'width') +
+        dot(ax, ay, 'white', 4.2, 'width', 'left') +
+        dot(bx, by, 'white', 4.2, 'width', 'right') +
         dot(x, y, '#6846dc', 3.4, 'dot')
     }
     return html
@@ -580,6 +583,8 @@ const InkUI = (() => {
         target: o,
         settings,
         at: I.inspect(o).handles[+index],
+        side: data.ikSide,
+        separate: e.shiftKey,
         start: point,
       }
     } else if (data.ikPath && o) {
@@ -686,9 +691,10 @@ const InkUI = (() => {
       if (!g.change && Math.hypot(x - g.start[0], y - g.start[1]) * scale < 1) return
       const a = { action: 'width', index }
       if (g.kind === 'resize') {
-        const [u, v] = g.at.point,
-          [nx, ny] = g.at.normal
-        a.value = lim((2 * (Math.abs(nx * (x - u) + ny * (y - v)) - 6 / scale)) / settings.width, 0, 8)
+        Object.assign(
+          a,
+          StrokeProfile.drag(settings, g.at, g.side, [x, y], 6 / scale, g.separate || e.shiftKey),
+        )
       } else {
         const lo = settings.profile[index - 1][0],
           hi = settings.profile[index + 1][0]

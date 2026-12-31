@@ -39,7 +39,7 @@ function openPathStudio(requested) {
     profile: [
       'pen-tool',
       'Stroke pressure',
-      'Move the dots on the width profile. Click the plot to add another handle.',
+      'Drag the side handles to adjust width. Shift-drag one side. Click the centerline to add a handle.',
     ],
     warp: ['grid-3x3', 'Warp', 'Bend the selection, edit a mesh or move four perspective corners.'],
     blend: [
@@ -220,7 +220,7 @@ function openPathStudio(requested) {
     )
     const { x, y, w, h } = sourceBox
     const weight = (base.weight || 6) * Appearance.strokeFactor(base)
-    const v = revise ? (InkStudio.shape(base) ? InkStudio.current(base) : clone(current)) : { action: k }
+    const v = revise ? (k === 'profile' ? StrokeProfile.current(base) : clone(current)) : { action: k }
     regionList = null
     if (k === 'build') regionList = P.regions(sourceShapes)
     anchors = []
@@ -333,10 +333,113 @@ function openPathStudio(requested) {
     d.push(model())
     last = a.pop()
     ;({ settings, keep, live, knifeKind, nodeAction } = JSON.parse(last))
-    pressure = 0
+    pressure = Math.min(pressure, (settings.profile?.length || 1) - 1)
     meshIndex = [0, 0]
     original = false
     update()
+  }
+  function profileHandles(v, z, guide) {
+    const path = P.paths(sourceShapes[0])[0]
+    if (!(path.length > 0)) return ''
+    let html =
+      guide(path.pathData, '#5741bb', 'pointer-events="none"') +
+      `<path data-point="width-path" d="${path.pathData}" stroke="transparent" stroke-width="${13 * z}" fill="none" pointer-events="stroke"/>`
+    const dots = []
+    let handles
+    try {
+      handles = StrokeProfile.handles(path, v)
+    } catch {
+      return html
+    }
+    for (const a of handles) {
+      const {
+        index,
+        point: [x, y],
+        normal: [nx, ny],
+      } = a
+      const color = pressure === index ? '#c32969' : '#654aca'
+      const l = a.left + 9 * z,
+        r = a.right + 9 * z
+      const u = x + l * nx,
+        t = y + l * ny,
+        m = x - r * nx,
+        n = y - r * ny
+      html += `<path d="M${u} ${t}L${m} ${n}" stroke="white" stroke-width="${3 * z}" pointer-events="none"/><path d="M${u} ${t}L${m} ${n}" stroke="${color}" stroke-width="${1.35 * z}" pointer-events="none"/>`
+      const dot = (k, x, y, label) =>
+        `<circle data-point="width-${k}-${index}" cx="${x}" cy="${y}" r="${4.4 * z}" stroke="${k === 'at' ? '#fff' : color}" stroke-width="${1.8 * z}" fill="${k === 'at' ? color : '#fff'}"><title>${label}</title></circle>`
+      dots.push(
+        dot('left', u, t, 'Left · ' + round(a.left) + ' px'),
+        dot('right', m, n, 'Right · ' + round(a.right) + ' px'),
+        dot('at', x, y, 'Handle ' + (index + 1) + ' · ' + round(a.at * 100) + '%'),
+      )
+      if (drag?.kind === 'edge' && pressure === index)
+        html += `<g pointer-events="none" transform="translate(${x + 12 * z} ${y - 32 * z}) scale(${z})"><rect rx="5" width="93" height="23" fill="#38266e"/><text x="46.5" y="16" text-anchor="middle" fill="#fff" font-size="12">${round(a.left + a.right)} px</text></g>`
+    }
+    return html + dots.join('')
+  }
+  function pressureDown(v, p, key, event) {
+    const path = P.paths(sourceShapes[0])[0]
+    const [, side, i] = key.split('-')
+    const at = () => StrokeProfile.nearest(path, v, [p.x, p.y])
+    if (side === 'path') {
+      const t = at()
+      if (v.profile.some((a) => Math.abs(a[0] - t) < 0.004)) return
+      try {
+        StrokeProfile.edit(v, { at: t })
+        pressure = v.profile.findIndex((a) => a[0] === t)
+      } catch (error) {
+        ui.message(error.message, true)
+        return
+      }
+    } else {
+      pressure = +i
+      if (event.altKey) {
+        if (!pressure || pressure === v.profile.length - 1)
+          return ui.message('Keep the start and end handles.')
+        v.profile.splice(pressure, 1)
+        pressure--
+        return update()
+      }
+    }
+    const a = StrokeProfile.handles(path, v)[pressure]
+    const transform = svg.getScreenCTM()
+    const z = 1 / Math.hypot(transform.a, transform.b)
+    const separate = event.shiftKey
+    drag = {
+      kind: 'edge',
+      path,
+      handle: a,
+      side: side === 'path' ? 'at' : side,
+      offset: 9 * z,
+      separate,
+      from: p,
+    }
+    inspector()
+  }
+  function pressureMove(v, p, drag, e) {
+    const { path, side, handle } = drag
+    if (side === 'at') {
+      if (!pressure || pressure >= v.profile.length - 1) return
+      const at = StrokeProfile.nearest(path, v, [p.x, p.y])
+      const a = v.profile[pressure - 1][0],
+        b = v.profile[pressure + 1][0]
+      if (b - a > 0.0002) StrokeProfile.edit(v, { index: pressure, at: clamp(a + 0.0001, b - 0.0001, at) })
+    } else {
+      const data = StrokeProfile.drag(v, handle, side, [p.x, p.y], drag.offset, drag.separate || e.shiftKey)
+      StrokeProfile.edit(v, { index: pressure, ...data })
+    }
+    const row = v.profile[pressure]
+    const { left, right } = StrokeProfile.edges(v, row)
+    for (const [key, value] of Object.entries({
+      edgeLeft: left,
+      edgeRight: right,
+      pressureX: row[0] * 100,
+      pressureY: row[1] * 100,
+    })) {
+      const field = q('[data-bind="' + key + '"]')
+      if (field) field.value = round(value)
+    }
+    pressureGraph()
   }
   function profilePanel(v) {
     const l = v.profile
@@ -367,6 +470,17 @@ function openPathStudio(requested) {
         number('pressureX', 'Position (%)', p[0] * 100, 0, 100),
         number('pressureY', 'Width (%)', p[1] * 100, 0, 800),
       ) +
+      both(
+        number('edgeLeft', 'Left edge (px)', StrokeProfile.edges(v, p).left, 0, v.width * 8),
+        number('edgeRight', 'Right edge (px)', StrokeProfile.edges(v, p).right, 0, v.width * 8),
+      ) +
+      row(
+        b('pressureCenter', 'align-center-vertical', 'Center') +
+          b('pressureSwap', 'arrow-right-left', 'Swap sides'),
+      ) +
+      help(
+        'The width graph shows the full stroke. Teal shows the left distance when an edge is adjusted separately.',
+      ) +
       check('smooth', 'Smooth transitions', v.smooth !== false) +
       check('reverse', 'Reverse profile', v.reverse)
     )
@@ -378,15 +492,35 @@ function openPathStudio(requested) {
     const height =
       drag?.kind === 'pressure' ? drag.height : Math.max(2, Math.ceil(Math.max(...l.map((p) => p[1]))))
     const pt = ([x, y]) => [10 + x * 216, 132 - (y / height) * 118]
-    const path = l
-      .map(pt)
-      .map((v) => v.join(' '))
-      .join('L')
+    const line = (values) => {
+      const pts = values.map(pt)
+      return pts
+        .map(([x, y], i) => {
+          if (!i) return x + ' ' + y
+          if (settings.smooth === false) return 'L' + x + ' ' + y
+          const [u, v] = pts[i - 1]
+          return 'C' + (u + (x - u) / 3) + ' ' + v + ' ' + (x - (x - u) / 3) + ' ' + y + ' ' + x + ' ' + y
+        })
+        .join('')
+    }
+    const path = line(l)
+    const separate = l.some((row) => row[2] != null || settings.nib?.offset)
+    const side = separate
+      ? line(l.map((row) => [row[0], StrokeProfile.edges(settings, row).left / settings.width]))
+      : ''
     area.innerHTML =
       '<path d="M10 132H226M10 14H226M10 73H226M118 14V132" stroke="#d7dbe9" stroke-dasharray="3 3" fill="none"/>' +
       '<path d="M10 132L' +
       path +
-      'L226 132Z" fill="#e1dcfa"/><path d="M' +
+      'L226 132Z" fill="#e1dcfa"/>' +
+      (side
+        ? '<path d="M10 132L' +
+          side +
+          'L226 132Z" fill="#bce3de" /><path d="M' +
+          side +
+          '" stroke="#177d79" stroke-width="1.5" fill="none"/>'
+        : '') +
+      '<path d="M' +
       path +
       '" stroke="#6445de" fill="none" stroke-width="2"/>' +
       l
@@ -414,7 +548,7 @@ function openPathStudio(requested) {
           x = clamp(0, 1, (p.x - 10) / 216)
         if (l.length >= 64 || l.some((v) => Math.abs(v[0] - x) < 0.004)) return
         pressure = l.findIndex((v) => v[0] > x)
-        l.splice(pressure, 0, [x, clamp(0, height, ((132 - p.y) * height) / 118)])
+        StrokeProfile.edit(settings, { at: x, value: clamp(0, height, ((132 - p.y) * height) / 118) })
       }
       drag = { kind: 'pressure', height }
       area.setPointerCapture(e.pointerId)
@@ -899,7 +1033,9 @@ function openPathStudio(requested) {
             Math.abs(p.y - t.y) +
             '"/>'
         }
-      } else if (['contour', 'expand', 'profile', 'warp'].includes(mode))
+      } else if (mode === 'profile') {
+        overlay += profileHandles(v, z, guide)
+      } else if (['contour', 'expand', 'warp'].includes(mode))
         overlay += sourceShapes.map((p) => guide(p.pathData)).join('')
     }
     q('#ptStatus').textContent = original ? 'Original' : sub
@@ -948,6 +1084,10 @@ function openPathStudio(requested) {
       sel,
     )
     ui.close()
+    if (revise && !keep) {
+      const byId = new Map(edited.doc.things.map((o) => [o.id, o]))
+      if (os.every((o) => JSON.stringify(o) === JSON.stringify(byId.get(o.id)))) return
+    }
     change(() => {
       doc = edited.doc
       sel = edited.selection
@@ -1013,6 +1153,13 @@ function openPathStudio(requested) {
     } else if (k === 'restorePoint') {
       const [r, c] = meshIndex
       movePoint([c / (v.mesh[0].length - 1), r / (v.mesh.length - 1)], v.mesh, 'point')
+    } else if (k === 'pressureCenter') {
+      StrokeProfile.edit(v, { index: pressure, balance: 0 })
+    } else if (k === 'pressureSwap') {
+      StrokeProfile.edit(v, {
+        index: pressure,
+        balance: -StrokeProfile.edges(v, v.profile[pressure]).balance,
+      })
     } else if (k === 'pressureRemove') {
       if (!pressure || pressure >= v.profile.length - 1)
         return ui.message('Keep the start and end handles.')
@@ -1086,6 +1233,14 @@ function openPathStudio(requested) {
         v.profile = clone(P.profiles[value])
         pressure = 0
       }
+    } else if (key === 'edgeLeft' || key === 'edgeRight') {
+      const side = key === 'edgeLeft' ? 'left' : 'right'
+      const e = StrokeProfile.edges(v, v.profile[pressure])
+      const limit = Math.max(0, 8 * v.width - e[side === 'left' ? 'right' : 'left'])
+      StrokeProfile.edit(v, { index: pressure, [side]: Math.min(limit, value) })
+      q('[data-bind="pressureY"]').value = round(v.profile[pressure][1] * 100)
+      if (event === 'change') controls = true
+      else pressureGraph()
     } else if (key === 'pressureX' || key === 'pressureY') {
       const l = v.profile
       if (key === 'pressureY') l[pressure][1] = value / 100
@@ -1095,6 +1250,7 @@ function openPathStudio(requested) {
       else pressureGraph()
     } else {
       v[key] = value
+      if (mode === 'profile' && ['width', 'smooth'].includes(key) && event === 'change') controls = true
       if (key === 'amount' && mode === 'contour') {
         const slider = q('[data-bind="offsetRange"]')
         slider.value = value
@@ -1126,6 +1282,9 @@ function openPathStudio(requested) {
     } else if (mode === 'knife') {
       v.cuts = [[p.x, p.y]]
       drag = { kind: 'cut' }
+    } else if (mode === 'profile' && key?.startsWith('width-')) {
+      pressureDown(v, p, key, e)
+      if (!drag) return
     } else if (cornerTool) {
       drag = cornerTool.begin(v, e, p, key)
       if (!drag) return update()
@@ -1148,7 +1307,8 @@ function openPathStudio(requested) {
     if (!drag || drag.kind === 'pressure') return
     const p = screen(e),
       v = settings
-    if (cornerTool) cornerTool.move(v, e, p, drag)
+    if (drag.kind === 'edge') pressureMove(v, p, drag, e)
+    else if (cornerTool) cornerTool.move(v, e, p, drag)
     else if (drag.kind === 'cut') {
       const t = v.cuts.at(-1)
       if (knifeKind === 'line') v.cuts[1] = [p.x, p.y]
@@ -1230,6 +1390,11 @@ function openPathStudio(requested) {
     if (cornerTool && !original && cornerTool.key(settings, e)) {
       e.preventDefault()
       return update()
+    }
+    if (mode === 'profile' && ['Delete', 'Backspace'].includes(e.key)) {
+      e.preventDefault()
+      ui.action('pressureRemove')
+      return
     }
     if (mode !== 'nodes') return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {

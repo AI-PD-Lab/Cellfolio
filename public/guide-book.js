@@ -272,7 +272,7 @@ const GuideBook = (() => {
       ],
       [
         'Make a freehand mark',
-        'Choose a preset and draw with a mouse or pen. Use width controls to taper or thicken the stroke.',
+        'Choose a preset and draw with a mouse or pen. Drag a width handle to taper the stroke. Shift-drag to change one edge. Open Stroke pressure to enter the two distances in pixels.',
         'ink',
       ],
     ],

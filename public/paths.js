@@ -45,7 +45,7 @@ const PathStudio = (() => {
   const W = VectorWarp
   const modes = Object.keys(W.names)
   const settings =
-    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner cornerOverrides width profile join cap side miter amount mesh warp together gridSize handles nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase nib'
+    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner cornerOverrides width profile widthEdits join cap side miter amount mesh warp together gridSize handles nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase nib'
   const check = (condition, message = 'Check the curve settings.') => {
     if (!condition) throw Error(message)
   }
@@ -252,8 +252,19 @@ const PathStudio = (() => {
         ...(offset + limit < info.length ? { nextCornerOffset: offset + limit } : {}),
       }
     }
+    let pressure
+    if (a.pressure && o.construction?.settings.action === 'profile') {
+      const current = StrokeProfile.current(o)
+      const source = paths(from(inputs(o)[0]))
+      pressure = {
+        settings: current,
+        paths: source.length,
+        handles: StrokeProfile.handles(source[0], current),
+      }
+    }
     return {
       id: o.id,
+      ...(pressure ? { pressure } : {}),
       ...detail,
       coordinates: 'Page pixels. In/out handles are vectors relative to the anchor.',
       total: l.length,
@@ -390,40 +401,36 @@ const PathStudio = (() => {
         : a.profile || profiles.brush
     check(Array.isArray(l) && l.length >= 2 && l.length <= 64, 'Set two to 64 pressure handles.')
     return l.map((v, i) => {
-      const [x, y] = coord(v)
+      check(
+        Array.isArray(v) && (v.length === 2 || v.length === 3),
+        'Choose a position and width with optional edge balance.',
+      )
+      const [x, y] = v
       check(i ? x > l[i - 1][0] : x === 0, 'Set pressure handles in increasing order from 0 to 1.')
       if (i === l.length - 1) check(x === 1, 'End the profile at 1.')
-      return [num(x, 0, 1), num(y, 0, 8)]
+      return [num(x, 0, 1), num(y, 0, 8), ...(v.length === 3 ? [num(v[2], -1, 1)] : [])]
     })
   }
   function variable(path, a) {
-    const width = num(a.width ?? 12, 0.1, 1000),
-      l = profile(a)
+    const width = num(a.width ?? 12, 0.1, 1000)
     const outlines = []
-    const factor = (x) => {
-      if (a.reverse) x = 1 - x
-      const j = l.findIndex((v, i) => i > 0 && x <= v[0])
-      const [x0, y0] = l[j - 1],
-        [x1, y1] = l[j]
-      let t = (x - x0) / (x1 - x0)
-      if (a.smooth !== false) t = t * t * (3 - 2 * t)
-      return ((y0 + t * (y1 - y0)) * width) / 2
-    }
     let count = 0
     for (const p of paths(path)) {
       const n = int(a.samples ?? Math.min(1400, Math.max(64, Math.ceil(p.length / 1.6))), 8, 2400)
-      count += n
+      const positions = StrokeProfile.positions(n, a)
+      count += positions.length - 1
       check(count <= 7500, 'Use fewer samples or fewer subpaths.')
       const a1 = [],
         b1 = []
-      for (let i = 0; i <= n; i++) {
-        const d = (p.length * i) / n,
+      for (const f of positions) {
+        const d = p.length * f,
           t = p.getPointAt(d),
           normal = p.getNormalAt(d)
         if (!t || !normal) continue
-        const v = normal.multiply(factor(i / n))
-        a1.push(pair(t.add(v)))
-        b1.push(pair(t.subtract(v)))
+        const q = StrokeProfile.sample(a, f)
+        const r = (q.width * width) / 2
+        a1.push(pair(t.add(normal.multiply((1 + q.balance) * r))))
+        b1.push(pair(t.subtract(normal.multiply((1 - q.balance) * r))))
       }
       outlines.push({ closed: true, points: a1.concat(b1.reverse()) })
     }
@@ -825,6 +832,7 @@ const PathStudio = (() => {
     if (type === 'profile') {
       c.profile = profile(a)
       if (a.nib) c.nib = InkStudio.read(a.nib)
+      if (a.widthEdits != null) StrokeProfile.edits(c, a.widthEdits)
       c.reverse = !!a.reverse
       c.smooth = a.smooth !== false
     }
@@ -984,7 +992,8 @@ const PathStudio = (() => {
     }
   }
   function revise(o, a) {
-    const { settings } = o.construction
+    const settings =
+      o.construction.settings.action === 'profile' ? StrokeProfile.current(o) : o.construction.settings
     const sources = inputs(o)
     const paths = sources.map(from)
     adjust(sources, paths, a)
@@ -1209,6 +1218,8 @@ const PathStudio = (() => {
       profiles,
       modes,
       warp: 'Use together true to warp all selected paths within one frame and retain each layer and its colors. Set flip true for the other axis. Mesh and smoothMesh take grids of 2–9 rows and columns. Supply normalized [x,y] pairs in row-major order. Quad and perspective use 2 × 2 corner points. Envelope uses four cubic edges on the border of a 4 × 4 grid. The interior four entries are ignored. Use revise on the original layers to change the warp. Set gridSize to [rows, columns] to sample the current warp as a mesh. Move handles with zero-based row and column, normalized x/y or dx/dy, or reset true. In a mesh, move can be point, row, column or grid. inspect_curve returns settings and the unit-to-page matrix frameOnPage.',
+      pressure:
+        'Use inspect_curve with pressure true to get editable width handles. Profile entries are [position, width factor, optional balance]. The position runs from 0 to 1 along the path and the factor multiplies the base width. Balance is 0 for centered, 1 for the left edge only and -1 for the right edge only. Use widthEdits on profile or revise, with {index,left} or {index,right} in page pixels. Set both to fit exact distances. Use at to insert a handle, index and at to move one, or index and value null to remove an interior one.',
       corners:
         'Call inspect_curve with corners true for the original node positions and applied radii, even on an already rounded path. Use radius in page pixels and corner round, smooth, chamfer, concave or notch. On noncircular styles radius is the distance trimmed along each side. Optional nodes restrict the base style. Supply cornerOverrides as a list of {index, radius, corner}. Radius zero makes that corner sharp. Each list replaces the old overrides, including on revise. Send [] to clear. A short edge can limit the applied radius.',
       coordinates:
@@ -1229,6 +1240,15 @@ const PathStudio = (() => {
             [0, 0],
             [0.5, 1.3],
             [1, 0.1],
+          ],
+        },
+        {
+          action: 'profile',
+          width: 20,
+          profile: 'uniform',
+          widthEdits: [
+            { at: 0.4, left: 22 },
+            { at: 0.72, right: 16 },
           ],
         },
         { action: 'corners', radius: 8, corner: 'chamfer', nodes: [0, 1] },

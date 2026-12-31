@@ -211,3 +211,12 @@
 #ptSurface svg[data-mode='corners'] [data-point^='corner-'] {
   cursor: nwse-resize;
 }
+#ptSurface svg [data-point='width-path'],
+#ptSurface svg [data-point^='width-left-'],
+#ptSurface svg [data-point^='width-right-'] {
+  cursor: crosshair;
+}
+#ptSurface svg [data-point='width-path']:hover {
+  fill: none;
+  stroke: #654aca22;
+}

@@ -814,8 +814,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'inspect_curve',
-      'Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use corners=true to inspect the editable source corners and actual radii. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines.',
-      { id, board, ids: array(layerId, 80), offset: index, limit: index, regions: bool, paths: bool, corners: bool },
+      'Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use corners=true for source corners and actual radii or pressure=true for independent stroke widths. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines.',
+      { id, board, ids: array(layerId, 80), offset: index, limit: index, regions: bool, paths: bool, corners: bool, pressure: bool },
       ['id', 'ids'],
     ),
     make(

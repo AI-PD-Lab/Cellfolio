@@ -102,6 +102,17 @@ Select a rectangle or a path and choose **Edit corners** from the right-click me
 - **Round** uses a circular radius. **Smooth**, **Chamfer**, **Concave** and **Notch** use the distance to trim along each side. If an edge is too short, the inspector shows the size that fits. **Make sharp** restores the original point.
 - Leave **Keep sources for later editing** on to reopen the corners by double-clicking the shape. **Recover sources** returns the original outline. **Bake geometry** keeps the new path.
 
+### Adjust one edge of a stroke
+
+Select a line or curve, open **Curve studio** and choose **Stroke pressure**. For a pen stroke, choose **Brushes → Ink → Width**. The same handles work on both.
+
+<p align="center"><img src="images/stroke-profile.png" width="930" alt="A curved stroke with five width handles. The selected handle has a wide left side and a narrow right side."></p>
+
+- Click the centerline to add a handle. Drag the middle dot along the curve to place it. Option-click or Alt-click an interior dot to remove it.
+- Drag an outside handle to change the stroke width. Hold Shift to move just that edge. Left and right follow the direction you drew the path.
+- In **Stroke pressure**, enter the two distances in pixels. **Center** distributes the width evenly. **Swap sides** flips the balance at this point. The purple line in the graph shows the full width. Teal shows the left distance when you have edited one edge.
+- Keep the sources to come back to this curve. The current outline travels with the artwork on export.
+
 ### Warp several layers together
 
 [Download the editable membrane](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/warped-membrane.cfpack). Select all 14 layers, then search for **Warp selection**. The channels, lipids and ions share a mesh. Select any one layer in the figure to change just its color.

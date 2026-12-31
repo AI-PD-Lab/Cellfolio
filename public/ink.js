@@ -47,7 +47,7 @@ const InkStudio = (() => {
     draft: ['Sketch', 8, 'sketch', 'ends', { count: 3, aspect: 0.53, jitter: 0.72 }],
   }
   const options =
-    'action id layerName preset points width color opacity profile nib closed smooth reverse start end stabilizer radius simplify controller minimum speed tolerance index at value samples keep symmetry linked'
+    'action id layerName preset points width color opacity profile nib closed smooth reverse start end stabilizer radius simplify controller minimum speed tolerance index at value balance left right samples keep symmetry linked'
   const check = (v, m = 'Check the vector brush settings.') => {
     if (!v) throw Error(m)
   }
@@ -181,10 +181,11 @@ const InkStudio = (() => {
       )
       const field = (t) => {
         const [x, y, nx, ny] = at(curve, t)
-        const radius = value(p, t) * r
-        return { t, x, y, nx, ny, radius, center: shift([x, y], nx, ny, v.offset * radius) }
+        const { width, balance } = StrokeProfile.sample(p, t)
+        const radius = width * r
+        return { t, x, y, nx, ny, radius, center: shift([x, y], nx, ny, balance * radius) }
       }
-      const samples = Array.from({ length: n + 1 }, (_, i) => field(i / n))
+      const samples = StrokeProfile.positions(n, p).map(field)
       const strip = (list, strand = 0, constant = null) => {
         const left = [],
           right = []
@@ -390,7 +391,11 @@ const InkStudio = (() => {
       let error = 0,
         index = 0
       for (let j = a + 1; j < b; j++) {
-        const h = Math.abs(y + ((y1 - y) * (list[j][0] - x)) / (x1 - x) - list[j][1])
+        const fraction = (list[j][0] - x) / (x1 - x)
+        const h = Math.max(
+          Math.abs(y + (y1 - y) * fraction - list[j][1]),
+          Math.abs((list[a][2] ?? 0) * (1 - fraction) + (list[b][2] ?? 0) * fraction - (list[j][2] ?? 0)),
+        )
         if (h > error) {
           error = h
           index = j
@@ -434,7 +439,7 @@ const InkStudio = (() => {
     for (const [d, w] of values) {
       const t = fmt(d / len)
       if (list.at(-1)?.[0] === t) list.pop()
-      list.push([t, fmt(w * value(settings, t))])
+      list.push(StrokeProfile.row(settings, t, t, fmt(w * value(settings, t))))
     }
     // Preserve a selected taper even on a straight two-sample drag.
     for (const [x] of settings.profile) {
@@ -445,7 +450,7 @@ const InkStudio = (() => {
           t,
           false,
         )
-        list.push([t, fmt(factor * value(settings, t))])
+        list.push(StrokeProfile.row(settings, t, t, fmt(factor * value(settings, t))))
       }
     }
     return compressProfile(list.sort((a, b) => a[0] - b[0]))
@@ -490,7 +495,10 @@ const InkStudio = (() => {
         y = (B * Math.cos(rad) + D * Math.sin(rad)) * o.h
       a.nib.angle = (((Math.atan2(y, x) * 180) / Math.PI + (o.rot || 0) + 540) % 360) - 180
     }
-    if (A * D - B * C < 0) a.nib.offset *= -1
+    if (A * D - B * C < 0) {
+      a.nib.offset *= -1
+      StrokeProfile.mirror(a)
+    }
     return a
   }
   function spine(o) {
@@ -542,39 +550,13 @@ const InkStudio = (() => {
     }
     return style(PathStudio.create([base], settings)[0], a)
   }
-  function widthEdit(p, a) {
-    const list = p.profile
-    if (a.index == null) {
-      const t = num(a.at, 0.00001, 0.99999)
-      check(list.length < 64, 'Keep at most 64 width handles.')
-      const i = list.findIndex((v) => v[0] >= t)
-      check(list[i - 1][0] < t && list[i][0] > t, 'Choose a position between existing handles.')
-      list.splice(i, 0, [t, a.value == null ? interp(list, t, p.smooth) : num(a.value, 0, 8)])
-    } else {
-      const i = num(a.index, 0, list.length - 1)
-      check(Number.isInteger(i))
-      if (a.value === null) {
-        check(i > 0 && i < list.length - 1, 'Keep the first and last width handles.')
-        list.splice(i, 1)
-      } else {
-        if (a.at != null) {
-          const x = num(a.at, 0, 1)
-          check(
-            i > 0 && i < list.length - 1 && list[i - 1][0] < x && list[i + 1][0] > x,
-            'Move between adjacent handles.',
-          )
-          list[i][0] = x
-        }
-        if (a.value != null) list[i][1] = num(a.value, 0, 8)
-      }
-    }
-    return p
-  }
+  const widthEdit = StrokeProfile.edit
   function subprofile(p, start, end) {
-    const list = [[0, value(p, start)]]
+    const list = [StrokeProfile.row(p, start, 0)]
     const ticks = p.profile.map(([x]) => (p.reverse ? 1 - x : x)).sort((a, b) => a - b)
-    for (const t of ticks) if (t > start && t < end) list.push([(t - start) / (end - start), value(p, t)])
-    list.push([1, value(p, end)])
+    for (const t of ticks)
+      if (t > start && t < end) list.push(StrokeProfile.row(p, t, (t - start) / (end - start)))
+    list.push(StrokeProfile.row(p, end, 1))
     return { ...p, profile: list, reverse: false }
   }
   function piece(path, start, end, minimum = 0.2) {
@@ -711,8 +693,8 @@ const InkStudio = (() => {
           const tail = subprofile(p0, start, 1),
             head = subprofile(p0, 0, end - 1)
           const profile = [
-            ...tail.profile.map(([x, y]) => [x * u, y]),
-            ...head.profile.slice(1).map(([x, y]) => [u + x * (1 - u), y]),
+            ...tail.profile.map(([x, ...width]) => [x * u, ...width]),
+            ...head.profile.slice(1).map(([x, ...width]) => [u + x * (1 - u), ...width]),
           ]
           profile[profile.length - 1][0] = 1
           settings = { ...tail, profile: profile.length <= 64 ? profile : compressProfile(profile) }
@@ -801,11 +783,7 @@ const InkStudio = (() => {
     const p = spine(o)
     const settings = current(o)
     const paths = PathStudio.paths(p)
-    const handles = settings.profile.map(([f, width], index) => {
-      const t = settings.reverse ? 1 - f : f
-      const [x, y, nx, ny] = at(paths[0], t)
-      return { index, at: f, width, point: [fmt(x), fmt(y)], normal: [fmt(nx), fmt(ny)] }
-    })
+    const handles = StrokeProfile.handles(paths[0], settings)
     return {
       settings,
       paths: paths.length,
@@ -826,7 +804,7 @@ const InkStudio = (() => {
         apply:
           'Apply options to selected paths, shapes, lines or previous ink. Use keep to return separate copies.',
         width:
-          'Insert a handle with at (0–1) and value (0–8 times width). Change by zero-based index. value:null removes an interior handle.',
+          'Insert a handle with at (0–1) and value (0–8 times width). Change by zero-based index. value:null removes an interior handle. Use left and right for independent edge distances in page pixels, or value with balance from -1 to 1. Balance defaults to the nib offset.',
         spine: 'Replace the source path, keeping the style.',
         extend: 'Append new points, or use start:true to prepend.',
         erase: 'Cut the centerline at points along an eraser track with a radius in page pixels.',
