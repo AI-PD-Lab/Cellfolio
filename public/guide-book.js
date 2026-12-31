@@ -528,6 +528,37 @@ const GuideBook = (() => {
   )
   add(
     'graphs',
+    'compare-graphs',
+    'Choose graphs for a worksheet',
+    'panels-top-left',
+    'Compare real graph previews, arrange a linked page and present the panels in order.',
+    [
+      [
+        'Choose a worksheet',
+        'Select a saved worksheet, paste a table or open a workbook. Try the simulated signals for a worked example.',
+        'exploreData',
+      ],
+      [
+        'Check the columns',
+        'Review the Data tab for mixed cells, empty values and identifiers. Choose numeric responses, an optional X axis and groups. Confirm matching only for observations from the same unit.',
+        'exploreData',
+      ],
+      [
+        'Arrange a page',
+        'Select up to six views. Change the panel order, choose a style and turn on Reveal in order to create presentation steps.',
+        'exploreData',
+      ],
+      [
+        'Change a value',
+        'Edit the source worksheet to update the linked graphs together. Double-click a graph to change its appearance.',
+        'sheetLab',
+      ],
+    ],
+    'For a local chat preview, select a chart and ask “What could I plot from this worksheet?”',
+    ['exploreData', 'sheetLab', 'figureSteps'],
+  )
+  add(
+    'graphs',
     'first-plot',
     'Make a graph from a table',
     'chart-column',

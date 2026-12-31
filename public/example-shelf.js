@@ -25,6 +25,7 @@ const ExampleShelf = (() => {
     'measuring-simulated-spots': 'chat histogram thresholding particles particle count mask regions',
     'motion-along-a-path':
       'line profiles speeds velocity signed kymograph kinetics scan tracking motion time',
+    'signal-panels': 'compare graphs linked worksheet panels animated series grouped XY distribution different views',
     'paired-tasks': 'mean paired differences comparison confidence intervals prediction model',
     'circulating-cells': 'red blood cells vessel pattern brush t cell erythrocytes',
     'antibody-parts': 'immunoglobulin bispecific IgG Fab nanobody fragments domains',

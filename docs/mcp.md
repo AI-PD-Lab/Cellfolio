@@ -130,6 +130,12 @@ Paste a rectangle of cells in the message field. You can also drop a file on the
 
 The paperclip adds a local input to one request in the current tab. Click its name to review it or the × to remove it. Only insertion adds the worksheet to the project. The worksheet, message and response for that attachment stay out of connected chat history. Once you add the chart, visible labels can appear in the figure summary. For the project server, use `inspect_paste` with supplied text to preview cells and column suggestions. The server cannot read your clipboard.
 
+### Compare graphs in chat
+
+Select a linked graph or attach a worksheet. Ask “What could I plot from this worksheet?” to review a page of suggested plots. **Compare graphs** opens all compatible views. **Review page** opens the proposed layout. No graph is placed until you accept the page. These previews and their follow-ups run on this device even when you select a connection.
+
+Try “Use Signal as the response”, “Group by Condition”, “Only histogram and summary”, “Move panel 2 first”, “Use one column” or “Animate the panels”. Assignments use worksheet headings. Confirm matching explicitly with “The rows are matched” when the same units were measured in both columns.
+
 ### Preview a result in chat
 
 Use worksheet headings in the question. “Plot a histogram of Area” selects one measurement. “Plot Signal vs Time on sheet Trial” uses the **Trial** worksheet. Put a heading such as “Dose and time” in quotation marks so Cellfolio can distinguish one heading from a list. You can also use positions, as in “Run a paired t test on columns B and C”.
@@ -370,6 +376,27 @@ Use `inspect_resources` with the project ID. The results list placements, repeat
 Ask `editor_guide` for `command: "resource"`. Under `edit_figure`, use the `resource` command with active-page IDs or `options.placements` across several pages. The actions are `describe`, `fit`, `resolution` and `replace`. Use `allCopies: true` only after reviewing hidden and customized placements. A measured image requires an explicit `detach: true` for replacement. Prior readings become independent data.
 
 For a complete working package, use `export_figure` with `format: "package"` and `includeSources: true`. Omit page filters. Set `previews` or `artwork` to false to skip the corresponding reference copies. The ZIP resource includes the full project, all sheets, original data, comments and hidden artwork. Pass its base64 body to `import_figure` as `package` to open a new copy. No external files are accessed.
+
+## Assemble several graphs from one worksheet
+
+Use `explore_worksheet` with a saved figure ID and a worksheet ID. Omit `sheet` when the figure has one worksheet. A new `table` can replace `sheet`. Omit `views` to see the profile, warnings and compatible view IDs. No hypothesis tests run during the comparison.
+
+To try the [signal example](../examples/signal-panels.cellfolio), import the project and replace `PROJECT_ID` with the returned ID. Each entry in `views` represents one panel in display order.
+
+```json
+{
+  "id": "PROJECT_ID",
+  "roles": { "x": "Time (min)", "group": "Group", "values": ["Signal", "Intensity"] },
+  "views": ["series", "multiples", "overlay", "density"],
+  "layout": { "columns": 2, "labels": "lower", "animate": true, "preset": "paper" },
+  "preview": true,
+  "dryRun": true
+}
+```
+
+Set `dryRun` to false with explicit view IDs to save a new revision. Previous artwork remains on its own artboard. Each graph links to the same worksheet. A later `edit_worksheet` recalculates the linked results.
+
+For a conversation use `assist_figure` with the project ID and `question` set to “What could I plot from this worksheet?”. Return its `graphPlan` as `previousExploration` with a follow-up such as “Keep panels 1 and 2”. Review the returned `edit` arguments before saving. The plan holds IDs, roles and layout settings. Ask for a new plan if the worksheet changes.
 
 ## Match graphs and check their data
 

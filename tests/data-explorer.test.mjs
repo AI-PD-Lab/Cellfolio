@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { engine as E } from '../scripts/common.mjs'
 import { service } from '../server/api.mjs'
@@ -422,4 +423,44 @@ test('Replicated series, faceted observations and multiple responses use distinc
   assert.equal(D.choose(sparse, ['multiples'])[0].complete, 35)
   const items = D.draft(source, null, D.draft(source).state, 'Keep only grouped XY and separate plots')
   assert.deepEqual(items.state.views, ['series', 'multiples'])
+})
+
+test('The downloadable signal workbook and documented comparison stay linked through a worksheet revision', async (t) => {
+  const ctx = api(t)
+  if (!ctx) return
+  const { run, records } = ctx
+  const file = readFileSync(new URL('../docs/downloads/signal-panels.cfpack', import.meta.url))
+  const original = A.ProjectPackage.read(file)
+  assert.deepEqual(
+    original,
+    JSON.parse(readFileSync(new URL('../examples/signal-panels.cellfolio', import.meta.url), 'utf8')),
+  )
+  const { id } = await run('import_figure', { project: original })
+  const text = readFileSync(new URL('../docs/mcp.md', import.meta.url), 'utf8')
+  const ask = JSON.parse(
+    text.split('## Assemble several graphs from one worksheet')[1].split('```json')[1].split('```')[0],
+  )
+  assert.equal(ask.id, 'PROJECT_ID')
+  assert.equal(ask.dryRun, true)
+  const out = await run('explore_worksheet', { ...ask, id })
+  assert.equal(out.destination, 'board')
+  assert.equal(out.panels.length, 4)
+  assert.equal(records.size, 1)
+  assert.ok(out.preview.startsWith('data:image/png;base64,'))
+  const update = await run('edit_worksheet', {
+    id,
+    action: 'paste',
+    sheet: original.sheets[0].id,
+    values: [[10.5]],
+    at: { row: 0, column: 2 },
+  })
+  const doc = records.get(update.id).doc
+  assert.equal(update.updated.length, 4)
+  assert.equal(doc.storyboard.length, 4)
+  for (const [index, c] of doc.things.entries())
+    if (c.chart) {
+      assert.equal(c.chart.link.revision, 2)
+      assert.notDeepEqual(c.chart.plot, original.things[index].chart.plot)
+    }
+  assert.deepEqual(doc.storyboard, original.storyboard)
 })

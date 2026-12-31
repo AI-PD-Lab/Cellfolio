@@ -4,7 +4,7 @@
 
 Open **Graphs → Data & graphs** to work on a worksheet and its linked plots. All calculations, graph rendering and export run in the full desktop app.
 
-[Edit the example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
+[Edit the example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
 
 <p align="center"><img src="images/paired-tasks.png" width="1030" alt="Three paired plots with a shared vertical range. Each panel includes a linked sample size and a confidence interval."></p>
 
@@ -19,6 +19,31 @@ Open the [three-task project](https://github.com/Jetzu/Cellfolio/raw/refs/heads/
 5. Double-click a graph to change its style. Keep a linked graph in the project if you expand another copy into individual drawing layers.
 
 Each task uses the paired differences across sites. The confidence interval uses a Student t critical value with one fewer degree of freedom than the number of complete sites. The three intervals are pointwise. The example makes no joint inference about the tasks.
+
+## Compare graphs
+
+Open **Graphs → Compare graphs**. Try the simulated signals, choose a saved worksheet, paste a table or open a workbook. The preview stays on your computer. Closing the window discards the proposed page.
+
+1. Choose **Data** to see the column types, empty cells and observed ranges. Check the indicated rows for measurements mixed with text. Leave missing measurements blank. Numeric identifiers stay out of automatic suggestions.
+2. Select the measurements under **Responses**. Set a numeric horizontal axis, a grouping column or both. The numbers next to the responses show their order. Clear the axis before using that column as a response. Select **Rows contain matched values** only if each row describes the same unit across columns.
+3. Choose **Graphs**. Each card names its inputs and explains what it shows. Enlarge a preview to read its calculation notes. The suggestions use the column types and assignments. They do not test for significance.
+4. Select up to six views. Use the arrows in **Panel order** to move a result. Open **Page layout** to set the number of columns, panel labels, frames, export areas and graph style. **Reveal in order** creates editable figure steps.
+5. Choose **Add to page** on an empty page or **Add artboard** to preserve existing artwork. A single undo removes the placement and any worksheet imported with it. Double-click an inserted graph to edit the linked data or style.
+
+<p align="center"><img src="images/compare-graphs.png" width="970" alt="Four views of 36 simulated observations, assigned to two responses and three groups"></p>
+
+### Read the signal example
+
+Open [Compare signal traces](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack) or find it in **Home → Templates**. The worksheet contains 12 time points for each of three groups. The values are simulated. Choose **File → Figure steps → Play** to reveal one view at a time.
+
+| Panel | View | What it shows |
+| --- | --- | --- |
+| a | Grouped XY | Each color traces one group over time. When a group has several readings at the same time, this view shows the readings and their arithmetic mean. |
+| b | Separate plots | Each group has its own panel with the same axis ranges. |
+| c | Overlaid responses | The colors now distinguish the Signal and Intensity measurements. Use this view for responses with comparable units. |
+| d | Raincloud | The observations, boxes and density profiles summarize the distribution of readings within each group across time. |
+
+A grouped mean with standard deviation is available when every observed group and X combination has at least two measurements. Repeated readings need not be independent. Check the sampling design before making inferences or reporting uncertainty.
 
 ## Choose variables
 

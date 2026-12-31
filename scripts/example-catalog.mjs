@@ -15,6 +15,7 @@ const sections = [
         'Measuring simulated spots',
         'Change a threshold and watch eight histogram bars update.',
       ],
+      ['signal-panels', 'Compare signal traces', 'Explore four linked views of the same simulated worksheet.'],
       ['motion-along-a-path', 'Motion along a path', 'Follow two signals moving in opposite directions.'],
       ['cell-pair', 'Fluorescence in paired cells', 'Move a measurement region to update its trace.'],
       ['paired-tasks', 'Paired scores', 'Change a score to update the paired differences and intervals.'],
