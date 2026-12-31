@@ -20,7 +20,7 @@ const SelectionMenu = (() => {
     [
       'spline',
       'Curves & brushes',
-      'editShape nodes pathStudio vectorWarp vectorFill shapeBuilder unite subtract intersect exclude bioPath repeatIcon cutBrush bioBrush patternStudio editBrush inkWidth branches connect route releaseBranches',
+      'editShape nodes pathStudio pathCorners vectorWarp vectorFill shapeBuilder unite subtract intersect exclude bioPath repeatIcon cutBrush bioBrush patternStudio editBrush inkWidth branches connect route releaseBranches',
     ],
     [
       'type',
@@ -73,6 +73,7 @@ const SelectionMenu = (() => {
     typeStudio: 'font lettering typography',
     typeWarp: 'text distortion bend lettering mesh curve arch',
     cutBrush: 'trim split',
+    pathCorners: 'round corner radius fillet smooth chamfer cut notch concave',
     vectorWarp: 'bend arch pinch fish eye perspective distort grid mesh envelope',
     pathStudio: 'outline edit nodes points',
     matchGraphs: 'axes charts',

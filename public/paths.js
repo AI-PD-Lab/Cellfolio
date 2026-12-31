@@ -45,7 +45,7 @@ const PathStudio = (() => {
   const W = VectorWarp
   const modes = Object.keys(W.names)
   const settings =
-    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner width profile join cap side miter amount mesh warp together gridSize handles nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase nib'
+    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner cornerOverrides width profile join cap side miter amount mesh warp together gridSize handles nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase nib'
   const check = (condition, message = 'Check the curve settings.') => {
     if (!condition) throw Error(message)
   }
@@ -241,8 +241,20 @@ const PathStudio = (() => {
       nodes: t.segments.length,
     }))
     const l = segments(p)
+    let detail
+    if (a.corners) {
+      const live = o.construction?.settings.action === 'corners'
+      const original = live ? from(inputs(o)[0]) : o.kind === 'rect' ? from({ ...o, radius: 0 }) : p
+      const info = corners.describe(original, live ? o.construction.settings : undefined)
+      detail = {
+        cornerCount: info.length,
+        corners: info.slice(offset, offset + limit),
+        ...(offset + limit < info.length ? { nextCornerOffset: offset + limit } : {}),
+      }
+    }
     return {
       id: o.id,
+      ...detail,
       coordinates: 'Page pixels. In/out handles are vectors relative to the anchor.',
       total: l.length,
       paths: summary,
@@ -417,71 +429,7 @@ const PathStudio = (() => {
     }
     return polygons(outlines, num(a.tolerance ?? 0.15, 0.01, 8))
   }
-  function corners(p, a) {
-    const s = scope()
-    const l = selectNodes(p, a.nodes, true)
-    const r = num(a.radius ?? 12, 0, 5000),
-      type = one(a.corner || 'round', ['round', 'chamfer', 'concave', 'notch'])
-    if (!r) return p
-    const selected = new Set(l)
-    const rounded = []
-    for (const path of paths(p)) {
-      const result = new s.Path({ insert: false })
-      let cuts = 0
-      for (const seg of path.segments) {
-        const prev = seg.previous,
-          next = seg.next
-        if (
-          !prev ||
-          !next ||
-          !selected.has(seg) ||
-          !seg.handleIn.isZero() ||
-          !seg.handleOut.isZero() ||
-          !prev.handleOut.isZero() ||
-          !next.handleIn.isZero()
-        ) {
-          result.add(seg.clone())
-          continue
-        }
-        const u = prev.point.subtract(seg.point),
-          v = next.point.subtract(seg.point)
-        const alpha = (Math.abs(u.getDirectedAngle(v)) * Math.PI) / 180
-        if (alpha < 1e-5 || Math.abs(alpha - Math.PI) < 1e-5) {
-          result.add(seg.clone())
-          continue
-        }
-        const tan = Math.tan(alpha / 2)
-        const d = Math.min(u.length * 0.4999, v.length * 0.4999, type === 'round' ? r / tan : r)
-        const A = u.normalize(d),
-          B = v.normalize(d),
-          a1 = seg.point.add(A),
-          b1 = seg.point.add(B)
-        const k = (4 / 3) * Math.tan((Math.PI - alpha) / 4) * tan
-        if (type === 'round') {
-          result.add(new s.Segment(a1, null, A.multiply(-k)))
-          result.add(new s.Segment(b1, B.multiply(-k), null))
-        } else if (type === 'concave') {
-          result.add(new s.Segment(a1, null, B.multiply(0.55)))
-          result.add(new s.Segment(b1, A.multiply(0.55), null))
-        } else {
-          result.add(a1)
-          if (type === 'notch') result.add(a1.add(B))
-          result.add(b1)
-        }
-        cuts++
-      }
-      result.closed = path.closed
-      rounded.push({ path: result, cuts })
-    }
-    check(
-      rounded.some((v) => v.cuts),
-      'Select a corner between two straight segments. For a rectangle, set its original radius to zero first.',
-    )
-    return compound(
-      rounded.map((v) => v.path),
-      p.fillRule,
-    )
-  }
+  const corners = createCornerGeometry({ scope, paths, compound, num, int, check, one, pair, selectNodes })
 
   const defaultMesh = (n = 3, m = n) =>
     Array.from({ length: n }, (_, j) => Array.from({ length: m }, (_, i) => [i / (m - 1), j / (n - 1)]))
@@ -873,14 +821,7 @@ const PathStudio = (() => {
     if (['profile', 'warp'].includes(type) && a.samples != null)
       c.samples = int(a.samples, type === 'warp' ? 4 : 8, type === 'warp' ? 512 : 2400)
     if (type === 'contour') c.amount = num(a.amount ?? 10, -5000, 5000)
-    if (type === 'corners') {
-      c.radius = num(a.radius ?? 12, 0, 5000)
-      c.corner = one(a.corner || 'round', ['round', 'chamfer', 'concave', 'notch'])
-      if (a.nodes) {
-        check(Array.isArray(a.nodes) && a.nodes.length <= 16000, 'Choose a list of node numbers.')
-        c.nodes = a.nodes.map((i) => int(i, 0, 16000))
-      }
-    }
+    if (type === 'corners') Object.assign(c, corners.read(a))
     if (type === 'profile') {
       c.profile = profile(a)
       if (a.nib) c.nib = InkStudio.read(a.nib)
@@ -979,7 +920,7 @@ const PathStudio = (() => {
         enabled.slice(1).map((v) => v.operator),
       )
     }
-    if (a.action === 'corners') return corners(p, a)
+    if (a.action === 'corners') return corners.build(p, a)
     if (a.action === 'profile') return a.nib ? InkStudio.nibOutline(p, a) : variable(p, a)
     if (a.action === 'warp') return warp(p, a, space)
     if (a.action === 'expand') return offset(p, a, a.width, true)
@@ -1268,6 +1209,8 @@ const PathStudio = (() => {
       profiles,
       modes,
       warp: 'Use together true to warp all selected paths within one frame and retain each layer and its colors. Set flip true for the other axis. Mesh and smoothMesh take grids of 2–9 rows and columns. Supply normalized [x,y] pairs in row-major order. Quad and perspective use 2 × 2 corner points. Envelope uses four cubic edges on the border of a 4 × 4 grid. The interior four entries are ignored. Use revise on the original layers to change the warp. Set gridSize to [rows, columns] to sample the current warp as a mesh. Move handles with zero-based row and column, normalized x/y or dx/dy, or reset true. In a mesh, move can be point, row, column or grid. inspect_curve returns settings and the unit-to-page matrix frameOnPage.',
+      corners:
+        'Call inspect_curve with corners true for the original node positions and applied radii, even on an already rounded path. Use radius in page pixels and corner round, smooth, chamfer, concave or notch. On noncircular styles radius is the distance trimmed along each side. Optional nodes restrict the base style. Supply cornerOverrides as a list of {index, radius, corner}. Radius zero makes that corner sharp. Each list replaces the old overrides, including on revise. Send [] to clear. A short edge can limit the applied radius.',
       coordinates:
         'Use artboard pixels. Curves are converted to paths. Node numbers are zero-based across the subpaths in order. Get coordinates, region indexes and handles with inspect_curve. A line converts to its centerline without labels, terminals or live connections. Use keep to create a copy.',
       construction:
@@ -1289,6 +1232,14 @@ const PathStudio = (() => {
           ],
         },
         { action: 'corners', radius: 8, corner: 'chamfer', nodes: [0, 1] },
+        {
+          action: 'corners',
+          radius: 8,
+          cornerOverrides: [
+            { index: 0, corner: 'smooth', radius: 24 },
+            { index: 1, radius: 0 },
+          ],
+        },
         { action: 'warp', warp: 'mesh', mesh: defaultMesh() },
         { action: 'revise', gridSize: [5, 5], handles: [{ row: 2, column: 2, dy: -0.14, move: 'column' }] },
         { action: 'warp', warp: 'upperArc', together: true, amount: 0.24 },
@@ -1340,6 +1291,7 @@ const PathStudio = (() => {
     mapped,
     warpTools: W,
     resample,
+    corners,
     profiles,
     ops,
     modes,

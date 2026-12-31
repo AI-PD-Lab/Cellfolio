@@ -92,6 +92,16 @@ Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. E
 
 Keep a `.cellfolio` project to preserve part edits, geometry and effects. SVG viewers and other editors vary in how they handle filters and blends.
 
+### Shape individual corners
+
+Select a rectangle or a path and choose **Edit corners** from the right-click menu. Drag a dot or enter a size. Try a rounded top corner, a notch for a tab and a straight chamfer on the same shape. An open path can have corners where two segments meet.
+
+<p align="center"><img src="images/individual-corners.png" width="930" alt="A single editable shape with rounded, chamfered, sharp and notched corners. The top left corner has a radius handle."></p>
+
+- Click a dot to select one corner. Shift, Control or Option toggles additional corners. Drag a box to select nearby corners. **Select similar** matches both shape and size.
+- **Round** uses a circular radius. **Smooth**, **Chamfer**, **Concave** and **Notch** use the distance to trim along each side. If an edge is too short, the inspector shows the size that fits. **Make sharp** restores the original point.
+- Leave **Keep sources for later editing** on to reopen the corners by double-clicking the shape. **Recover sources** returns the original outline. **Bake geometry** keeps the new path.
+
 ### Warp several layers together
 
 [Download the editable membrane](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/warped-membrane.cfpack). Select all 14 layers, then search for **Warp selection**. The channels, lipids and ions share a mesh. Select any one layer in the figure to change just its color.

@@ -47,6 +47,7 @@ function curveCommands() {
     btn('ink', 'pencil', 'Pencil and ink') +
     btn('nodes', 'spline', 'Edit nodes') +
     btn('pathStudio', 'spline', 'Curve studio') +
+    btn('pathCorners', 'radius', 'Edit corners') +
     btn('knife', 'scissors', 'Knife') +
     btn('shapeBuilder', 'shapes', 'Shape builder') +
     btn('pressure', 'pen-tool', 'Stroke pressure') +

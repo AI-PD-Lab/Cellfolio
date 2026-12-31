@@ -328,6 +328,11 @@ const GuideBook = (() => {
         'pathStudio',
       ],
       [
+        'Shape individual corners',
+        'Select one rectangle or curve. Drag a corner, or Shift-click several. Choose a shape and size for just those corners. Keep the sources to revise them later.',
+        'pathCorners',
+      ],
+      [
         'Warp separate colors together',
         'Select shapes or paths. Choose a curved envelope to bend each edge or a smooth mesh to drag internal points. Keep the sources to revise the shape later.',
         'vectorWarp',

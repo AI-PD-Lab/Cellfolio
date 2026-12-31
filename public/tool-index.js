@@ -205,6 +205,7 @@ const ToolIndex = (() => {
         'curve',
         'paths',
       ],
+      ['pathCorners', 'Edit corners', 'round smooth fillet chamfer bevel notch concave radius corner', 'curve', 'paths'],
       ['vectorWarp','Warp selection','distort vector grid mesh perspective curved envelope bend pinch fish eye arc','curve','paths'],
       ['vectorFill', 'Vector fill', 'bucket flood gaps region color closed open paint drag', 'flood', 'paths'],
       ['shapeBuilder', 'Shape builder', 'boolean union subtract zones compound', 'curve', 'manyPaths'],

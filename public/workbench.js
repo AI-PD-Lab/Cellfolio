@@ -498,7 +498,7 @@ stage.oncontextmenu = (e) => {
         ['textWrap','wrap-text','Text wrap…'],
         ...(doc.things.some(PinUI.frames)&&doc.things.some(PinUI.art)?[['textPin','pin','Pin artwork to text…']]:[]),
         ...(sel.length===1 ? [['dataField','braces',one()?.field?'Edit linked field…':'Link data field…']]:[]),
-        ...(current().every(PathStudio.shape) ? [['pathStudio','spline','Curve studio…'],['vectorWarp','grid-3x3','Warp selection…']] : []),
+        ...(current().every(PathStudio.shape) ? [['pathStudio','spline','Curve studio…'],['pathCorners','radius','Edit corners…'],['vectorWarp','grid-3x3','Warp selection…']] : []),
         ...(current().every(PathStudio.shape) ? [['vectorFill','paint-bucket','Vector fill…']] : []),
         ...(canCombine() ? [['shapeBuilder','shapes','Shape builder…']] : []),
         ...(sel.length > 1 && current().some(Appearance.shape) ? [['shapeMask', 'scan', 'Mask with top shape']] : []),

@@ -32,7 +32,7 @@ function openPathStudio(requested) {
     corners: [
       'spline',
       'Corners',
-      'Click individual corners to include or exclude them. Only straight sides can be rounded.',
+      'Drag a corner to shape it. Shift-click to select several, or draw a box around them.',
     ],
     contour: ['copy', 'Contour', 'A positive distance grows the outline. Negative values shrink it.'],
     expand: ['scan', 'Expand stroke', 'Convert a continuous stroke into a closed filled path.'],
@@ -139,6 +139,7 @@ function openPathStudio(requested) {
     revise,
     regionList,
     anchors,
+    cornerTool,
     compIndex = 0,
     pressure = 0,
     meshIndex = [0, 0],
@@ -274,6 +275,7 @@ function openPathStudio(requested) {
         Object.assign(v, { nodes: [], dx: 0, dy: 0, angle: 0, scale: 1, axis: 'x', edge: 'center', t: 0.5 })
     }
     settings = v
+    cornerTool = k === 'corners' && n === 1 ? pathCornerControls(sourceShapes[0], v, q) : null
     q('#ptTitle').textContent = labels[k][1] + (revise ? ' · edit' : '')
     q('#ptTarget').textContent = n === 1 ? layerCaption(base) : n + ' selected layers'
     q('#ptHint').textContent = labels[k][2]
@@ -614,13 +616,11 @@ function openPathStudio(requested) {
     if (mode === 'build') out = buildPanel(v)
     if (mode === 'warp') out = warpPanel(v)
     if (mode === 'corners')
-      out =
-        select('corner', 'Corner style', v.corner, opts(['round', 'chamfer', 'notch', 'concave'])) +
-        number('radius', 'Radius (px)', v.radius, 0, 5000) +
-        (n === 1
-          ? row(b('allCorners', 'check-check', 'All corners')) +
-            help(activeInputs().length + ' nodes in this selection.')
-          : '')
+      out = cornerTool
+        ? cornerTool.panel(v)
+        : select('corner', 'Corner style', v.corner, opts(P.corners.kinds)) +
+          number('radius', 'Size (px)', v.radius, 0, 5000) +
+          help('Select a single path to edit its corners separately.')
     if (mode === 'contour')
       out =
         number('amount', 'Distance (px)', v.amount, -5000, 5000) +
@@ -874,7 +874,9 @@ function openPathStudio(requested) {
               '"/>'
           } else overlay += dot(key, x, y, hot)
         }
-      } else if (mode === 'nodes' || (mode === 'corners' && n === 1)) {
+      } else if (cornerTool) {
+        overlay += guide(sourceShapes[0].pathData) + cornerTool.draw(v, drag, z, dot)
+      } else if (mode === 'nodes') {
         const ids = new Set(activeInputs())
         overlay += guide(sourceShapes[0].pathData)
         const points =
@@ -993,7 +995,7 @@ function openPathStudio(requested) {
     else if (k === 'regionsNone') v.regions = []
     else if (k === 'invert')
       v.regions = regionList.map((r) => r.index).filter((t) => !v.regions.includes(t))
-    else if (k === 'allCorners') delete v.nodes
+    else if (cornerTool?.action(v, key, val)) return update()
     else if (k === 'nodeAll') v.nodes = anchors.map((_, i) => i)
     else if (k === 'nodeNone') v.nodes = []
     else if (k === 'nodeInvert') v.nodes = anchors.map((_, i) => i).filter((i) => !v.nodes.includes(i))
@@ -1037,7 +1039,10 @@ function openPathStudio(requested) {
     let controls = field.type === 'select-one'
     if (key === 'keep') keep = value
     else if (key === 'live') live = value
-    else if (key === 'nodeAction') nodeAction = value
+    else if (cornerTool && ['radius', 'cornerRange'].includes(key)) {
+      cornerTool.set(v, value, key)
+      controls = event === 'change'
+    } else if (key === 'nodeAction') nodeAction = value
     else if (key === 'knifeKind') knifeKind = value
     else if (key === 'base') v.base = Number(value)
     else if (key.startsWith('part.')) {
@@ -1121,18 +1126,14 @@ function openPathStudio(requested) {
     } else if (mode === 'knife') {
       v.cuts = [[p.x, p.y]]
       drag = { kind: 'cut' }
+    } else if (cornerTool) {
+      drag = cornerTool.begin(v, e, p, key)
+      if (!drag) return update()
     } else if (key?.startsWith('mesh-')) {
       meshIndex = key.split('-').slice(1).map(Number)
       drag = { kind: 'mesh', initial: v.mesh, space: warpFrame(), from: p }
     } else if (key?.startsWith('node-')) {
       const i = Number(key.split('-')[1])
-      if (mode === 'corners') {
-        const l = activeInputs()
-        if (l.includes(i)) v.nodes = l.filter((t) => t !== i)
-        else v.nodes = [...l, i]
-        update()
-        return
-      }
       if (e.shiftKey || e.altKey || e.metaKey || e.ctrlKey)
         v.nodes = v.nodes.includes(i) ? v.nodes.filter((j) => j !== i) : [...v.nodes, i]
       else if (!v.nodes.includes(i)) v.nodes = [i]
@@ -1147,7 +1148,8 @@ function openPathStudio(requested) {
     if (!drag || drag.kind === 'pressure') return
     const p = screen(e),
       v = settings
-    if (drag.kind === 'cut') {
+    if (cornerTool) cornerTool.move(v, e, p, drag)
+    else if (drag.kind === 'cut') {
       const t = v.cuts.at(-1)
       if (knifeKind === 'line') v.cuts[1] = [p.x, p.y]
       else if (v.cuts.length < 1500 && Math.hypot(p.x - t[0], p.y - t[1]) > 1) v.cuts.push([p.x, p.y])
@@ -1192,6 +1194,7 @@ function openPathStudio(requested) {
   }
   svg.onpointerup = svg.onpointercancel = () => {
     if (!drag) return
+    cornerTool?.end(drag)
     drag = null
     update()
   }
@@ -1223,6 +1226,10 @@ function openPathStudio(requested) {
       movePoint(v.flip ? a.reverse() : a)
       update()
       return
+    }
+    if (cornerTool && !original && cornerTool.key(settings, e)) {
+      e.preventDefault()
+      return update()
     }
     if (mode !== 'nodes') return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
@@ -1259,6 +1266,7 @@ function openPathStudio(requested) {
   }
 }
 acts.pathStudio = () => openPathStudio()
+acts.pathCorners = () => openPathStudio('corners')
 acts.vectorWarp = () => openPathStudio('warp')
 acts.shapeBuilder = () => openPathStudio('build')
 acts.knife = () => openPathStudio('knife')

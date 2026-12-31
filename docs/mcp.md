@@ -354,6 +354,8 @@ Ask the client to list the available tools. Use `editor_guide` to check the avai
 
 ## Warp a multicolored drawing
 
+Use `inspect_curve` with `corners: true` to see the source nodes of a rectangle or curve. The zero-based indices refer to the uncut path. Try a `curve` operation with `{"action":"corners","radius":8,"cornerOverrides":[{"index":0,"radius":22},{"index":1,"corner":"chamfer","radius":14},{"index":2,"radius":0}]}`. Reopen the result with `inspect_curve` to check the applied radii and any edge limits. Use `action: "revise"` to supply a new list or `cornerOverrides: []` to clear it.
+
 Choose `editor_guide` with `command: "curve"` for the available distortions. In `edit_figure` select the path IDs for one `curve` operation. Start with `{"action":"warp","warp":"wave","amount":-0.18,"together":true}` to bend all colors in the same frame. Use `inspect_curve` to see the source names and warp settings.
 
 To add a smooth mesh and raise one of its columns, send `{"action":"revise","gridSize":[5,7],"handles":[{"row":2,"column":3,"dy":-0.08,"move":"column"}]}` on the same IDs. Grid positions start at zero. The displacement is a proportion of the frame height. `reset: true` restores a control to its regular position. [Try the editable membrane](illustration.md#warp-several-layers-together).
