@@ -102,7 +102,9 @@ For explicit motion, open the **Gradient descent** example. Use the following `c
 ]
 ```
 
-Use `inspect_figure` with `storyboard: true` to list step times. Include `step: 2` to inspect the second step's layers and positions. For `export_figure`, set `format` to `gif`, `apng` or `webp` for animation, or set `storyboard: true` with `pdf`, `pptx` or `zip`. Use an SVG or PNG export with either a one-based `step` or elapsed `timeMs` to review one frame.
+Use `inspect_figure` with `storyboard: true` to list step times. Include `step: 2` to inspect the second step's layers and positions. For `export_figure`, set `format` to `mp4`, `gif`, `apng` or `webp` for animation, or set `storyboard: true` with `pdf`, `pptx` or `zip`. Use an SVG or PNG export with either a one-based `step` or elapsed `timeMs` to review one frame.
+
+For video, try `{"format":"mp4","width":1280,"fps":24,"videoQuality":"high"}` with your project `id`. Choose `compact`, `standard` or `high`. The MP4 has no audio and uses an opaque background. Leave out `repeat` and `transparent`. Use `width` and `height` in the reply for the final even pixel dimensions.
 
 ### Place a draft on the current page
 

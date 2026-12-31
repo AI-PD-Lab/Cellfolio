@@ -95,6 +95,7 @@ test('Bounded animation tasks stay local, preserve the source and reject conflic
     ['apng', 'image/apng', 'PNG'],
     ['gif', 'image/gif', 'GIF'],
     ['webp', 'image/webp', 'WEBP'],
+    ['mp4', 'video/mp4', 'ftyp'],
   ]) {
     const r = await execute('export_figure', { id, format, width: 320, fps: 10, repeat: false })
     assert.equal(r.mimeType, mime)
@@ -109,6 +110,10 @@ test('Bounded animation tasks stay local, preserve the source and reject conflic
     { fps: 31 },
     { transparent: true },
     { fps: 10, format: 'png' },
+    { format: 'mp4', repeat: true },
+    { format: 'mp4', transparent: true },
+    { format: 'mp4', videoQuality: 'other' },
+    { videoQuality: 'compact' },
     { step: 1 },
     { storyboard: true },
   ])

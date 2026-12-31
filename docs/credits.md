@@ -26,6 +26,7 @@ The **Bio icons** and **ML icons** tabs classify the same library by use. Their 
 - Tracing uses [ImageTracerJS](../public/imagetracer.js).
 - Type and interface assets include [Inter](../public/inter-license.txt), [DejaVu](../public/DejaVu-licence.txt) and [Lucide](../public/lucide-license.txt).
 - The bundled [export and compression notices](../public/press-licenses.txt) cover components used in the offline editor. [vendor.mjs](../scripts/vendor.mjs) records the build inputs.
+- MP4 video uses [h264-mp4-encoder](https://github.com/TrevorSundberg/h264-mp4-encoder) 2.0.0. The desktop package includes its MIT license and component notices, including the CC0 minih264 encoder.
 - Desktop packaging uses Electron. The source and build dependencies are listed in [package-lock.json](../package-lock.json).
 
 ## Science components

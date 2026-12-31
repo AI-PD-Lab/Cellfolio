@@ -25,6 +25,8 @@ try {
     'scripts/affinity/reader.wasm',
     'scripts/affinity/NOTICES.txt',
     'scripts/science.mjs',
+    'scripts/video.mjs',
+    'scripts/video-worker.mjs',
     'scripts/laboratory.mjs',
     'scripts/store.mjs',
     'server/api.mjs',
@@ -47,6 +49,10 @@ try {
     'desktop/app.png',
   ]) {
     await fs.cp(path.join(root, entry), path.join(dir, entry), { recursive: true })
+  }
+  const video = path.join(root, 'node_modules', 'h264-mp4-encoder')
+  for (const entry of ['dist/index.mjs', 'LICENSE.md', 'THIRD_PARTY_LICENSES.md']) {
+    await fs.cp(path.join(video, entry), path.join(dir, 'scripts', 'encoder', path.basename(entry)))
   }
   const { engine } = await import('../scripts/common.mjs')
   for (const { path: file } of engine.author.ExampleShelf.files()) {

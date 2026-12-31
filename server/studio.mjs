@@ -826,7 +826,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     make(
       'export_figure',
       (engine.writeAffinity ? 'Use af for a layered version 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. ' : '') +
-      'For presentation steps use storyboard:true on PDF, PPTX or ZIP. Render a single SVG or PNG at step (one-based) or timeMs. Desktop animation formats gif, apng and webp use one artboard. ' +
+      'For presentation steps use storyboard:true on PDF, PPTX or ZIP. Render a single SVG or PNG at step (one-based) or timeMs. Desktop animation formats gif, apng, webp and mp4 use one artboard. MP4 is silent H.264 with even pixel dimensions and an opaque background. Omit repeat and transparent. Choose videoQuality compact, standard or high. ' +
       'For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PPTX and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PPTX set editableCharts true to include editable native charts and an XLSX workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file.',
       {
         id,
@@ -852,7 +852,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ...(engine.writeAffinity ? {outlineType:simple('boolean','For .af files only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','For .af files only. Include hidden layers in editable mode. Off by default.')} : {}),
         ...(science
           ? {
-              ...(engine.graphics?.png?{fps:{type:'integer',minimum:1,maximum:30},repeat:bool}:{}),
+              ...(engine.graphics?.png?{fps:{type:'integer',minimum:1,maximum:30},repeat:bool,videoQuality:oneOf('compact','standard','high')}:{}),
               layerMode:oneOf('auto','objects','groups'),
               sheets: array(sheet, 120),
               workbook: record(
@@ -2541,6 +2541,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       type = a.format
     const S=editor.Storyboard,animation=S.formats.includes(type), frame=a.step!=null||a.timeMs!=null
     check(!a.storyboard||['pdf','pptx','zip'].includes(type),'Use storyboard with PDF, PPTX or ZIP.')
+    check(type==='mp4'||a.videoQuality==null,'Use videoQuality with MP4 only.')
     check(animation||(a.fps==null && a.repeat==null),'Frame rate and repetition are for animations.')
     if(animation||frame||a.storyboard) {
       check(!a.selection && !a.group && !a.object && !a.sheet && !a.sheets && !a.slice && !a.bleed && !a.boards && (!a.slices||a.slices==='none'),'Choose whole steps on one artboard.')

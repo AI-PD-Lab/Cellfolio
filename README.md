@@ -218,7 +218,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | Package a complete project | [Resource manager](docs/guide.md#manage-resources-and-collect-a-project) shows print resolution, copies and measurements. Collect a `.cfpack` with all worksheets, retained images and optional artwork files. Open it directly in Cellfolio. |
 | Retain full editability | Open a `.cellfolio` file directly. [Save](docs/guide.md#open-and-save-a-project-file) updates that file. **Save copy** keeps a separate version in Projects. |
 | Publish artwork | Export SVG, PNG, PDF, artboards or named slices. Proof print size and inspect the actual file. |
-| Present a sequence | [Export figure steps](docs/steps.md#export-the-result) as GIF, animated PNG, WebP, PDF, PPTX or a ZIP of individual images. |
+| Present a sequence | [Export figure steps](docs/steps.md#export-the-result) as MP4, GIF, animated PNG, WebP, PDF, PPTX or a ZIP of individual images. |
 | Edit a slide deck | Import selected slides from a `.pptx` file. Export presentations with native tables and optional editable charts for compatible series. |
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
 | Exchange data | CSV, TSV, XLSX and PZFX tables. Inspect the imported values and exclusions. |

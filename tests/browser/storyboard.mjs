@@ -76,10 +76,14 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     ])
     const path = join(temp, name)
     await file.saveAs(path)
-    assert.equal(
-      readFileSync(path).subarray(0, 4).toString('hex'),
-      name.endsWith('.pptx') ? '504b0304' : '89504e47',
-    )
+    if (name.endsWith('.mp4')) {
+      assert.match(file.suggestedFilename(), /\.mp4$/)
+      assert.equal(readFileSync(path).subarray(4, 8).toString(), 'ftyp')
+    } else
+      assert.equal(
+        readFileSync(path).subarray(0, 4).toString('hex'),
+        name.endsWith('.pptx') ? '504b0304' : '89504e47',
+      )
     await wait('!$("[data-st=download]").disabled')
     assert.match(await p.innerText('#stStatus'), /^Exported /)
   }
@@ -87,6 +91,13 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await choose('format', 'apng')
   await enter('width', '540')
   await dl('step-browser38.apng')
+  await p.check(field('transparent'))
+  await choose('format', 'mp4')
+  assert.equal(await p.locator(field('transparent')).count(), 0)
+  assert.equal(await p.locator(field('repeat')).count(), 0)
+  await choose('videoQuality', 'high')
+  await enter('width', '567')
+  await dl('step-browser38.mp4')
   await click(key('apply'))
   await wait('!$("#storyEditor")')
   const data = await run('JSON.stringify(doc)')

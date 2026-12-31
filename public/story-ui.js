@@ -22,6 +22,7 @@ const StoryUI = (() => {
   const sec = (ms) => (ms / 1000).toFixed(2).replace(/0$/, '') + ' s'
   const anim = { cut: 'Cut', fade: 'Fade', rise: 'Rise', slide: 'Slide', zoom: 'Zoom', draw: 'Draw' }
   const formats = {
+    mp4: 'MP4 video',
     gif: 'GIF',
     apng: 'Animated PNG',
     webp: 'Animated WebP',
@@ -30,6 +31,7 @@ const StoryUI = (() => {
     zip: 'ZIP · SVG and PNG files',
   }
   const help = {
+    mp4: 'H.264 video without audio. Set looping in your video player.',
     gif: 'For slides, chat and the web. Uses a shared palette of up to 256 colors.',
     apng: 'Keeps full color and transparency. Static viewers show the first step.',
     webp: 'Lossless color and optional transparency for compatible viewers.',
@@ -135,6 +137,7 @@ const StoryUI = (() => {
       format: Object.hasOwn(formats, options.format) ? options.format : list().length > 1 ? 'gif' : 'pdf',
       width: Math.min(1000, Math.round(d.w)),
       fps: 12,
+      videoQuality: 'standard',
       repeat: true,
       transparent: false,
       editableCharts: true,
@@ -674,9 +677,15 @@ const StoryUI = (() => {
         problem = ''
       if (animating)
         try {
-          const { height, list } = S.limits(page(), out)
+          const { encodedWidth, encodedHeight, list } = S.limits(page(), out)
           details =
-            out.width + ' × ' + height + ' px · ' + list.length + ' frames · ' + sec(plan.durationMs)
+            encodedWidth +
+            ' × ' +
+            encodedHeight +
+            ' px · ' +
+            list.length +
+            ' frames · ' +
+            sec(plan.durationMs)
         } catch (e) {
           problem = e.message
         }
@@ -689,8 +698,17 @@ const StoryUI = (() => {
                number('width', 'Width (px)', out.width, 32, 4096),
                number('fps', 'Frames/s', out.fps, 1, 30),
              ) +
-             check('repeat', 'Repeat animation', out.repeat) +
-             (out.format !== 'gif' ? check('transparent', 'Transparent background', out.transparent) : '') +
+             (out.format === 'mp4'
+               ? select(
+                   'videoQuality',
+                   'Video quality',
+                   { compact: 'Smaller file', standard: 'Standard', high: 'High detail' },
+                   out.videoQuality,
+                 )
+               : check('repeat', 'Repeat animation', out.repeat) +
+                 (out.format !== 'gif'
+                   ? check('transparent', 'Transparent background', out.transparent)
+                   : '')) +
              tip('Frame rate controls transition smoothness. Each hold uses a single frame.') +
              (problem ? `<p class="stError">${esc(problem)}</p>` : `<span class="stSub">${details}</span>`)
            : out.format === 'pptx'
@@ -900,7 +918,7 @@ const StoryUI = (() => {
           throw Error('Use a number from ' + el.min + ' to ' + el.max + '.')
         if (tab === 'export') {
           out[k] = v
-          if (k === 'format' && v === 'gif') out.transparent = false
+          if (k === 'format' && (v === 'gif' || v === 'mp4')) out.transparent = false
           form()
           return
         }
@@ -964,7 +982,7 @@ const StoryUI = (() => {
         if (S.formats.includes(format)) {
           const result = await S.render(
             page(),
-            out,
+            format === 'mp4' ? { ...out, repeat: false } : { ...out, videoQuality: undefined },
             async (p, opts) => {
               const c = await artBitmap(p, opts.width, opts.transparent)
               return { width: c.width, height: c.height, bytes: c.toDataURL('image/png').split(',')[1] }

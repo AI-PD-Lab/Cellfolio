@@ -936,7 +936,7 @@ const GuideBook = (() => {
       ],
       [
         'Present or save',
-        'Use Present to step through the figure. Export a GIF, animated PNG or WebP, or save each step as a page or slide. Choose Apply steps to keep them in the project.',
+        'Use Present to step through the figure. Export an MP4 video, GIF, animated PNG or WebP, or save each step as a page or slide. Choose Apply steps to keep them in the project.',
         'figureSteps',
       ],
     ],

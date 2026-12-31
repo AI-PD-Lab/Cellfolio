@@ -57,12 +57,15 @@ Choose **Export** inside Figure steps. The export uses the current preview. To k
 
 | Output | What it contains |
 | --- | --- |
+| MP4 | Silent H.264 video. Choose **Smaller file**, **Standard** or **High detail**. Set looping in the player. |
 | GIF | A looping or single-play animation with a shared palette of up to 256 colors. |
 | Animated PNG or WebP | Full-color motion with optional transparency. Some viewers show only the first frame. |
 | PDF | A page for each completed step. |
 | PPTX | One slide per completed step. Compatible full graphs can stay editable. Partly drawn graphs become pictures. |
 | ZIP | A PNG and an SVG for each step, plus artwork credits. |
 
-The desktop app encodes animations locally. It uses a single frame for each hold. Shorten transitions, lower the frame rate or reduce the width if the preview exceeds the export limits of 300 frames or 90 million pixels across the frames.
+Cellfolio encodes animations locally. Each hold uses a single frame. A long pause adds time without repeating an image. Set **Frames/s** to control how often the picture changes during movement. For fine labels and graphs in video, try **High detail** at 24 frames/s. MP4 uses an opaque background. When a dimension is odd, Cellfolio repeats the last row or column of pixels to make it even.
+
+Video supports up to 600 frames and 300 million pixels across the frames. Animated image files support up to 300 frames and 90 million pixels. Shorten transitions or lower the frame rate to reduce the frame count. A smaller width also reduces the number of pixels.
 
 **Before sharing**, review the actual file. A cropped graph or partially drawn line can still contain the full data or vector geometry. To share only the visible pixels, export a raster image or animation and check every frame.

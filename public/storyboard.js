@@ -766,32 +766,66 @@ const Storyboard = (() => {
     }
     return list
   }
-  const formats = ['gif', 'apng', 'webp']
+  const formats = ['gif', 'apng', 'webp', 'mp4']
   function limits(d, a = {}) {
     const list = samples(d, a.fps ?? 12)
     valid(d.storyboard?.length >= 2, 'Add at least two steps for an animation.')
+    const video = a.format === 'mp4'
+    const frameLimit = video ? 600 : 300
+    const pixelLimit = video ? 300000000 : 90000000
     valid(
-      list.length <= 300,
-      'Use fewer steps, shorter transitions or a lower frame rate to stay within 300 frames.',
+      list.length <= frameLimit,
+      'Use fewer steps, shorter transitions or a lower frame rate to stay within ' +
+        frameLimit +
+        ' frames.',
     )
-    const recommended = Math.floor(
-      Math.min(d.w, 1200, (4096 * d.w) / d.h, Math.sqrt((89900000 * d.w) / (d.h * list.length))),
+    let recommended = Math.floor(
+      Math.min(
+        d.w,
+        video ? 1920 : 1200,
+        (4096 * d.w) / d.h,
+        Math.sqrt((pixelLimit * d.w) / (d.h * list.length)),
+      ),
     )
+    while (
+      recommended > 32 &&
+      recommended * Math.round((recommended * d.h) / d.w) * list.length > pixelLimit
+    )
+      recommended--
     const width = num(a.width ?? recommended, 32, 4096, 'Animation width', true)
     const height = Math.round((width * d.h) / d.w)
     valid(
-      height > 0 && height <= 4096 && width * height * list.length <= 90000000,
+      height > 0 && height <= 4096 && width * height * list.length <= pixelLimit,
       'Choose a width near ' + Math.max(32, recommended) + ' px or lower the frame rate.',
     )
     valid(
       d.things.length * list.length <= 180000,
       'Use fewer steps or a lower frame rate for a figure with many layers.',
     )
-    return { width, height, list, recommended }
+    return {
+      width,
+      height,
+      list,
+      recommended,
+      encodedWidth: width + (video ? width % 2 : 0),
+      encodedHeight: height + (video ? height % 2 : 0),
+    }
   }
   async function render(d, a, png, encode, progress = () => {}) {
     const format = choice(a.format, formats)
-    valid(!a.transparent || format !== 'gif', 'Choose APNG or WebP to preserve a transparent background.')
+    const video = format === 'mp4'
+    valid(video || a.videoQuality == null, 'Choose video quality only for MP4.')
+    if (video) {
+      valid(
+        a.videoQuality == null || ['compact', 'standard', 'high'].includes(a.videoQuality),
+        'Choose MP4 quality.',
+      )
+      valid(!a.repeat, 'Set looping in your video player.')
+    }
+    valid(
+      !a.transparent || (!video && format !== 'gif'),
+      'Choose APNG or WebP to preserve a transparent background.',
+    )
     valid(
       a.repeat === undefined || typeof a.repeat === 'boolean',
       'Choose whether to repeat the animation.',
@@ -814,7 +848,15 @@ const Storyboard = (() => {
       ms.push(s.ms)
     }
     await progress(list.length, list.length)
-    return encode({ format, width, height, repeat: a.repeat ?? true, frames, ms })
+    return encode({
+      format,
+      width,
+      height,
+      repeat: video ? false : (a.repeat ?? true),
+      frames,
+      ms,
+      ...(video ? { videoQuality: a.videoQuality ?? 'standard' } : {}),
+    })
   }
   function pages(d, a) {
     valid(

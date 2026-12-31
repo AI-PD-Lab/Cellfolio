@@ -10,7 +10,7 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
     if (isFile) {
       const file = body.find((x) => x.type === 'resource')?.resource
       assert.ok(file?.blob?.length > 10, name + ' resource')
-      return file
+      return { ...record, ...file }
     }
     return record
   }
@@ -172,6 +172,16 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
     (await run('export_figure', { id: story.id, format: 'apng', width: 248 }, true)).mimeType,
     'image/apng',
   )
+  const video = await run(
+    'export_figure',
+    { id: story.id, format: 'mp4', videoQuality: 'high', width: 249 },
+    true,
+  )
+  assert.equal(video.mimeType, 'video/mp4')
+  assert.equal(Buffer.from(video.blob, 'base64').toString('ascii', 4, 8), 'ftyp')
+  assert.equal(video.width, 250)
+  assert.equal(video.repeat, false)
+  assert.equal(video.durationMs, playback.storyboard.durationMs)
   await run('inspect_text_pins', { id })
   await run('inspect_text_wrap', { id })
   await run('inspect_text', { id, object: 'hello', glyphs: true })

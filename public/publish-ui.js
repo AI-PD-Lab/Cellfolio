@@ -134,7 +134,7 @@ function exportBox(figure = doc, format = 'png') {
     ora: 'Visible objects become named pixel layers. Keep a Cellfolio copy to edit vectors and charts.',
     layered: 'Use this file to edit individual icon shapes in another vector editor.',
     steps: sequence
-      ? 'Export the ' + sequence + ' steps on this artboard as an animated GIF, PNG or WebP, slides, PDF pages or individual files.'
+      ? 'Export the ' + sequence + ' steps on this artboard as an MP4 video, animated GIF, PNG or WebP, slides, PDF pages or individual files.'
       : 'Review suggested steps for the current artboard, adjust timing and export an animation or a set of slides. Your drawing stays editable.',
     pptx: 'Text, basic shapes, straight lines and simple tables stay editable. Graphs, icons and complex tables use pictures. Slide size follows the first artboard.',
     pdf: 'Keeps text searchable and embeds the DejaVu Sans font. Filtered objects render as images. Blended pages keep their exact appearance.',

@@ -2,6 +2,7 @@
 // No TCP port, shell, interpreter commands or file paths in the protocol.
 import { laboratoryTools, scienceCall } from './laboratory.mjs'
 import { spawn } from 'node:child_process'
+import { encodeVideo } from './video.mjs'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -173,6 +174,7 @@ export function scienceService() {
       return scienceCall(this, name, args)
     },
     run(action, input = {}, signal) {
+      if (action === 'figure_playback' && input?.format === 'mp4') return encodeVideo(input, signal)
       return new Promise((resolve, reject) => {
         if (!actions.has(action)) throw Error('Choose a supported science action.')
         const payload = Buffer.from(JSON.stringify({ action, input }) + '\n')
