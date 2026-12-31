@@ -24,7 +24,12 @@ await inStudio(async ({ page: p, run, click, wait }) => {
     await wait('!$("#lab").open')
   }
   await click('#chatSkills')
-  assert.equal(await p.locator('#chatChoices button').count(), 8)
+  const shortcuts = await p
+    .locator('#chatChoices button')
+    .evaluateAll((nodes) => nodes.map((b) => b.dataset.skill))
+  assert.deepEqual(shortcuts, await run('AssistantSkills.skills.map(s=>s.id)'))
+  assert.ok(shortcuts.includes('present'))
+  assert.equal(new Set(shortcuts).size, shortcuts.length)
 
   await click('[data-skill=plot]')
   await message('A scatterplot')
