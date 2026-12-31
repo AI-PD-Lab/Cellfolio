@@ -2316,6 +2316,7 @@ function createAuthoring(engine, library) {
     StudioAssistant,
     ExampleShelf,
     AssistantData,
+    DataExplorer,
     AssistantImage,
     AssistantStory,
     ImageSequence,

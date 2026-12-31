@@ -1,0 +1,294 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { engine as E } from '../scripts/common.mjs'
+import { service } from '../server/api.mjs'
+import { scienceService } from '../scripts/science.mjs'
+const A = E.author
+const D = A.DataExplorer,
+  W = A.Worksheets,
+  P = A.FigurePanels,
+  S = A.ScienceData,
+  Grid = A.Artboards
+const make = (headers, f, n = 21) =>
+  W.asSheet({ headers, rows: Array.from({ length: n }, (_, i) => f(i)) }, 'Plate Reader', 'trial')
+const list = [
+  make(['Sample ID', 'Time (h)', 'Level', 'Velocity'], (i) => [
+    i + 10,
+    i,
+    (i % 10) + (i + 1) ** 0.2,
+    i / 4 + 3,
+  ]),
+  make(['Participant ID', 'Treatment', 'Abundance', 'Score'], (i) => [
+    'S' + i,
+    ['Unexposed', 'Control', 'Test'][i % 3],
+    18 + Math.sin(i) + (i % 3),
+    Math.cos(i) * 20,
+  ]),
+  make(['Area'], (i) => [i % 7 === 0 ? null : i + 5]),
+  make(['Time', 'Group', 'Signal', 'Reading', 'Subject'], (i) => [
+    i % 5,
+    'Dose ' + (i % 3),
+    Math.sin(i) + 3,
+    i * 2,
+    's' + (i % 5),
+  ]),
+  make(['Well', 'Fluorescence'], (i) => ['A' + (i + 1), Math.sin(i) + 4], 12),
+  make(['Name', 'Signal', 'Ratio'], (i) => ['Unit ' + (i + 1), Math.sin(i) * 10 + 12, i + 1], 6),
+  make(['Before', 'After'], (i) => [i + 0.1, (i % 3) + 4]),
+]
+function api(t) {
+  const sc = scienceService()
+  if (!sc) {
+    t.skip('Requires the desktop science worker')
+    return
+  }
+  t.after(() => sc.close())
+  const records = new Map()
+  const run = service(
+    E,
+    {
+      write(r) {
+        records.set(r.id, structuredClone(r))
+      },
+      read(k) {
+        return structuredClone(records.get(k))
+      },
+    },
+    'cellfolio://studio',
+    sc,
+  ).execute
+  const compute = (p) => sc.run('analyze', p)
+  return { run, compute, records }
+}
+test('Worksheet profile distinguishes labels, dates, numeric identifiers and mixed values without returning labels from cells', () => {
+  const t = make(
+    ['ID', 'Day', 'Group', 'Visit date', 'Change', 'Notes', 'Unused'],
+    (i) => [
+      i,
+      i,
+      ['A', 'B'][i % 2],
+      '2024-02-29',
+      i === 1 ? 'NA' : i === 2 ? ' ' : String(i * 0.13),
+      'Private participant ' + i,
+      null,
+    ],
+    10,
+  )
+  const p = D.profile(t)
+  assert.equal(p.missing, 11)
+  assert.equal(p.complete, 0)
+  assert.deepEqual(
+    p.columns.map((c) => c.kind),
+    ['numeric', 'numeric', 'text', 'date', 'mixed', 'text', 'empty'],
+  )
+  assert.deepEqual(p.columns[4].textRows, [2])
+  assert.equal(p.columns[0].identifier, true)
+  assert.equal(p.columns[0].measure, false)
+  assert.equal(p.columns[2].category, true)
+  assert.equal(p.columns[1].axis, true)
+  assert.equal(p.columns[1].order, 'increasing')
+  assert.ok(!JSON.stringify(p).includes('Private participant'))
+  assert.ok(D.suggest(t).notes.some((s) => s.includes('Mixed columns')))
+  assert.throws(() => D.suggest(t, { values: ['Change'] }), /numbers/)
+  for (const raw of ['=1+1', '0xff', '1e209', '—', '2024-02-30', '1,000', 'Infinity'])
+    assert.equal(D.profile(make(['Test'], (i) => [i ? i : raw], 4)).columns[0].kind, 'mixed')
+  const empty = D.suggest(make(['Subject ID', 'Group'], (i) => ['A' + i, i % 2]))
+  assert.deepEqual(empty.options, [])
+  assert.match(D.explain(empty), /numeric response/)
+})
+test('Suggest graph inputs by their role, preserve heading order and require explicit matching', () => {
+  const a = D.suggest(list[0])
+  assert.deepEqual(a.roles, { x: 1, values: [2, 3], group: null, series: null, paired: false })
+  assert.deepEqual(a.options[0].columns, ['Time (h)', 'Level'])
+  assert.equal(a.options[0].id, 'line')
+  assert.equal(D.suggest(list[1]).options[0].id, 'groups')
+  assert.equal(D.suggest(list[4]).options[0].id, 'plate')
+  assert.equal(
+    D.suggest(list[3]).options.some((v) => v.id === 'line'),
+    false,
+  )
+  assert.equal(
+    D.suggest(list.at(-1)).options.some((v) => v.id === 'paired'),
+    false,
+  )
+  assert.equal(D.suggest(list.at(-1), { paired: true }).options[0].id, 'paired')
+  const b = D.suggest(list[3], {
+    values: ['Reading', 'Signal'],
+    group: 'Group',
+    series: 'Subject',
+    x: null,
+  })
+  assert.deepEqual(b.options[0].columns, ['Group', 'Reading', 'Subject'])
+  assert.deepEqual(b.options[0].options.columns, [1, 3, 4])
+  assert.equal(
+    b.options.some((o) => o.id === 'scatter'),
+    false,
+  )
+  for (const opts of [
+    { values: [] },
+    { x: 0, group: 0 },
+    { group: null, series: 0 },
+    { values: [1, 1] },
+    { x: [0] },
+    { x: 'unknown' },
+    { x: 3, values: [3] },
+    { values: ['Time'], paired: true },
+    { values: [9] },
+    { id: 'table' },
+  ])
+    assert.throws(() => D.suggest(list[3], opts))
+  for (const v of [
+    [],
+    ['line', 'line'],
+    ['unknown'],
+    null,
+    Array.from({ length: 7 }, (_, i) => a.options[i].id),
+  ])
+    assert.throws(() => D.choose(a, v))
+})
+test('Recognize requests to explore a sheet without overriding an explicit graph or analysis', () => {
+  for (const q of [
+    'What could I plot?',
+    'What graphs would fit this?',
+    'Explore my worksheet',
+    'Compare graphs',
+    'Suggest plots for the table',
+    'Build a multi-panel figure of plots',
+    '/plot Describe the attached data',
+  ])
+    assert.ok(D.intent(q), q)
+  for (const q of [
+    'Plot Day vs Count',
+    'Give me the median',
+    'Describe the selected graph',
+    'Compare the selected layers',
+    'Run a matched t test',
+    'How should I plot a specific histogram?',
+  ])
+    assert.ok(!D.intent(q), q)
+})
+test('Render every suggested graph with the real worker and keep the shared sheet editable after placement', async (t) => {
+  const ctx = api(t)
+  if (!ctx) return
+  const { compute } = ctx
+  for (const [i, sheet] of list.entries()) {
+    const plan = D.suggest(sheet, i === 6 ? { paired: true } : {})
+    const entries = []
+    for (const v of plan.options) {
+      const entry = await D.calculate(sheet, v, compute)
+      const chart = D.graphical(entry)
+      assert.ok(A.ScientificDrawing.render(chart).length)
+      assert.equal(chart.link.sheet, sheet.id)
+      assert.deepEqual(chart.link.options.columns, v.options.columns)
+      entries.push(entry)
+    }
+    const original = E.validate({ name: 'Trial', w: 1500, h: 1000, things: [], sheets: [sheet] })
+    const results = D.choose(plan, D.recommended(plan)).map((o) => entries.find((r) => r.view === o))
+    const { doc, panels, selection } = D.assemble(
+      E,
+      E.validate({ ...original, sheets: undefined }),
+      sheet,
+      results,
+      { animate: true, slices: true },
+    )
+    assert.equal(doc.sheets.length, 1)
+    assert.equal(P.read(doc).panels.length, results.length)
+    assert.equal(doc.storyboard.length, results.length)
+    assert.equal(doc.storyboard.at(-1).layers.length, doc.things.length)
+    for (const id of selection) assert.equal(doc.things.find((o) => o.id === id).chart.link.sheet, sheet.id)
+    assert.equal(doc.slices.length, panels.length)
+    assert.equal(original.things.length, 0)
+    assert.deepEqual(E.validate(doc), doc)
+    const replay = P.build(E, { columns: 1 }, undefined, doc)
+    assert.equal(replay.doc.sheets.length, 1)
+    assert.deepEqual(
+      replay.panels.map((p) => p.id),
+      panels.map((p) => p.id),
+    )
+    assert.throws(() => D.assemble(E, doc, sheet, results), /changed/)
+  }
+})
+test('Connected previews and revisions retain earlier artboards and refresh every linked graph together', async (t) => {
+  const ctx = api(t)
+  if (!ctx) return
+  const { run, records } = ctx
+  const sheet = list[0]
+  const source = E.validate({
+    name: 'Results',
+    w: 1300,
+    h: 870,
+    things: [{ kind: 'rect', id: 'r', x: 10, y: 15, w: 100, h: 200, color: '#e4eeff' }],
+    sheets: [sheet],
+  })
+  const { id } = await run('import_figure', { project: source })
+  const draft = await run('assist_figure', {
+    id,
+    question: 'What could I plot from this worksheet?',
+    preview: true,
+  })
+  assert.equal(draft.saved, false)
+  assert.equal(draft.edit.name, 'explore_worksheet')
+  assert.ok(draft.preview.startsWith('data:image/png;base64,'))
+  const review = await run(draft.edit.name, draft.edit.arguments)
+  assert.equal(review.dryRun, true)
+  assert.equal(review.destination, 'board')
+  assert.equal(records.size, 1)
+  for (const a of [
+    { dryRun: false },
+    { views: ['unknown'] },
+    { views: ['line', 'line'] },
+    { views: ['line'], layout: { destination: 'page' } },
+    { views: ['line'], layout: { animate: true } },
+    { sheet: 'x' },
+    { roles: { values: [1], x: 1 } },
+    { views: ['summary'], layout: { columns: 3 } },
+  ]) {
+    await assert.rejects(run('explore_worksheet', { id, ...a }))
+    assert.equal(records.size, 1)
+  }
+  const saved = await run(draft.edit.name, {
+    ...draft.edit.arguments,
+    layout: { animate: true, slices: true, preset: 'journal' },
+    dryRun: false,
+  })
+  assert.equal(saved.selection.length, draft.recommended.length)
+  assert.equal(records.size, 2)
+  const doc = records.get(saved.id).doc
+  assert.deepEqual(Grid.records(doc)[0].things, source.things)
+  assert.equal(Grid.records(doc).length, 2)
+  assert.equal(doc.storyboard.length, 4)
+  assert.equal(doc.sheets.length, 1)
+  const revised = await run('edit_worksheet', {
+    id: saved.id,
+    action: 'paste',
+    sheet: saved.sheet,
+    values: [[26]],
+    at: { row: 1, column: 2 },
+  })
+  assert.equal(revised.updated.length, saved.panels.length)
+  const modified = records.get(revised.id).doc
+  assert.ok(modified.things.filter((o) => o.chart).every((o) => o.chart.link.revision === 2))
+  assert.equal(modified.sheets[0].rows[1][2], 26)
+  assert.deepEqual(records.get(id).doc, source)
+  assert.deepEqual(E.validate(modified), modified)
+})
+test('A workflow can place a worksheet and its linked views in a single save', async (t) => {
+  const ctx = api(t)
+  if (!ctx) return
+  const { run, records } = ctx
+  const step = {
+    tool: 'explore_worksheet',
+    as: 'panel',
+    arguments: { table: W.contents(list[0]), views: ['line', 'scatter-3'], layout: { animate: true } },
+  }
+  const out = await run('run_workflow', { steps: [step] })
+  assert.equal(records.size, 1)
+  assert.equal(records.get(out.id).doc.sheets.length, 1)
+  assert.equal(records.get(out.id).doc.things.length, 4)
+  await assert.rejects(
+    run('run_workflow', {
+      steps: [step, { ...step, as: 'other', arguments: { ...step.arguments, views: ['unknown'] } }],
+    }),
+  )
+  assert.equal(records.size, 1)
+})

@@ -111,6 +111,24 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
   const cellsInTable = await run('inspect_table', { id: tabular.id, object: 'disp', range: 'A1:B3' })
   assert.equal(cellsInTable.values[1][1], '4')
   await run('analyze_figure', { id: tabular.id, method: 'linear', sheet: 'counts' })
+  const options = await run('assist_figure', {
+    id: tabular.id,
+    sheet: 'counts',
+    question: 'What could I plot from this worksheet?',
+  })
+  assert.equal(options.saved, false)
+  assert.equal(options.edit.name, 'explore_worksheet')
+  assert.equal(options.roles.x, 0)
+  const dashboard = await run('explore_worksheet', {
+    ...options.edit.arguments,
+    views: ['line', 'histogram'],
+    layout: { animate: true },
+    dryRun: false,
+    preview: false,
+  })
+  assert.equal(dashboard.panels.length, 2)
+  assert.equal(dashboard.destination, 'board')
+  assert.equal(dashboard.sheets.length, 1)
   await run('inspect_ink', { id: strokes.id, object: 'pen' })
   const drawingPlan = await run('diagram_guide')
   const flow = await run('edit_figure', { name: 'Workflow', commands: drawingPlan.examples })

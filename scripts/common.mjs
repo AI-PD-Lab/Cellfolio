@@ -113,6 +113,7 @@ export const extensions = [
   'public/example-shelf.js',
   'public/variables.js',
   'public/assistant-data.js',
+  'public/data-explorer.js',
   'public/assistant-image.js',
   'public/image-sequence.js',
   'public/draft-placement.js',

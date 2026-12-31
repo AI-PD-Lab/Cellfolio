@@ -143,6 +143,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     description:
       'Use the figure from a past assist_figure response for a revision or a presentation. Try “Swap steps 1 and 2” or “Animate this draft”. The source project stays unchanged.',
   }
+  const explorerField = { anyOf: [index, text('Exact worksheet heading')] }
+  const explorerOptional = { anyOf: [...explorerField.anyOf, { enum: [null] }] }
+  const explorerRoles = record({
+    x: explorerOptional,
+    group: explorerOptional,
+    series: explorerOptional,
+    values: array(explorerField, 6),
+    paired: simple('boolean', 'True only if measurements in the same row are matched.'),
+  })
   const tools = [
     make(
       'learn_cellfolio',
@@ -1116,6 +1125,33 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         'write',
       ),
       make(
+        'explore_worksheet',
+        'Describe the columns and missing cells in a saved worksheet or local table. Suggest compatible graphs without testing for significance. Omit views to list choices. Use preview true to see a suggested panel layout. Save only with explicit views (one to six IDs from options) and dryRun false. All panels use one source worksheet. A nonempty page is preserved on its own artboard.',
+        {
+          ...base,
+          sheet,
+          table: settings.table,
+          title: text('Name for a new worksheet.'),
+          roles: explorerRoles,
+          views: array(text('ID from the options of this worksheet and role assignment.'), 6),
+          layout: record({
+            columns: { type: 'integer', minimum: 1, maximum: 6 },
+            gap: number,
+            margin: number,
+            labels: oneOf('lower', 'upper', 'none', 'numbers'),
+            preset: oneOf(...Object.keys(S.looks)),
+            frames: bool,
+            slices: bool,
+            destination: oneOf('page', 'board'),
+            animate: simple('boolean', 'Reveal the panels in order with one step per panel.'),
+          }),
+          preview: bool,
+          dryRun: bool,
+        },
+        [],
+        'write',
+      ),
+      make(
         'analyze_figure',
         'Run an analysis or graph on an existing sheet, new table or synthetic example. For settingsOnly methods omit all three. Add linked plots, result tables and derived worksheets in one transaction. See science_catalog for methods and facet options for grouped graph panels.',
         {
@@ -1268,7 +1304,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   // has no access to the project library or a general tool dispatcher.
   const workflowTools = [
     'edit_figure',
-    ...(science ? ['edit_worksheet', 'analyze_figure', 'edit_image', 'batch_figure'] : []),
+    ...(science ? ['edit_worksheet', 'analyze_figure', 'explore_worksheet', 'edit_image', 'batch_figure'] : []),
   ]
   const proof = tools.find((t) => t.name === 'preflight_figure').inputSchema.properties
   const proofSchema = record({
@@ -1533,7 +1569,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     for (const [i, { tool, as, arguments: input }] of a.steps.entries()) {
       try {
         const args = workflowArguments(input, bindings)
-        const result = await stage.execute(tool, { ...args, id: key })
+        const result = await stage.execute(tool, {
+          ...args,
+          id: key,
+          ...(tool === 'explore_worksheet' ? { dryRun: false } : {}),
+        })
         check(saves === i + 1, 'This step did not produce an editable result.')
         const refs = references(result)
         for (const [path, value] of Object.entries(refs)) bindings.set(as + '.' + path, value)
@@ -2101,6 +2141,121 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     const { doc, logs } = await W.refresh(d, analyze, { force: action === 'refresh' })
     return finish(doc, a, { sheet: sheet?.id, updated: logs })
+  }
+  async function exploreWorksheet(a, project) {
+    const helper = editor.DataExplorer
+    const d = project ?? (await root(a))
+    check(!a.board || a.id, 'Provide a project ID for this artboard.')
+    check(!(a.sheet && a.table), 'Choose a saved worksheet or a new table.')
+    const sheet = a.table
+      ? newSheet(d, a.table, a.title)
+      : a.sheet
+        ? lookup(d, a.sheet)
+        : d.sheets?.length === 1
+          ? d.sheets[0]
+          : null
+    check(sheet, 'Choose a worksheet with sheet or pass a table.')
+    const plan = helper.suggest(sheet, a.roles)
+    const recommended = helper.recommended(plan)
+    const details = {
+      sheet: sheet.id,
+      description: helper.explain(plan),
+      profile: plan.data,
+      roles: plan.roles,
+      options: plan.options,
+      notes: plan.notes,
+      recommended,
+    }
+    check(
+      a.dryRun !== false || a.views?.length,
+      'Choose the view IDs to save. Omit dryRun or use true to review.',
+    )
+    if (!a.views && !a.preview) return { ...details, dryRun: true }
+    const selected = a.views ?? recommended
+    if (!a.views && !selected.length) return { ...details, dryRun: true }
+    const entries = []
+    for (const v of helper.choose(plan, selected)) entries.push(await helper.calculate(sheet, v, analyze))
+    const { doc, panels, board, destination, selection, settings } = helper.assemble(
+      engine,
+      d,
+      sheet,
+      entries,
+      a.layout,
+    )
+    const outputs = entries.map(({ view: v, result }, i) => ({
+      id: v.id,
+      object: panels[i].layers[0],
+      method: v.method,
+      kind: v.kind,
+      notes: result.notes,
+    }))
+    return finish(
+      doc,
+      { ...a, dryRun: a.dryRun !== false },
+      { ...details, board, destination, panels, settings, selection, outputs },
+    )
+  }
+  async function proposeExploration(a, doc, ids) {
+    const target = ids.length === 1 ? resolve(doc, ids[0]) : null
+    const sheetId = target?.chart?.link?.sheet || target?.table?.link?.sheet || target?.field?.sheet
+    const sheets = doc.sheets ?? []
+    const parsed = editor.AssistantData.parse(a.question)
+    const named = editor.AssistantData.lookup(sheets, parsed)
+    const sheet = a.sheet
+      ? lookup(doc, a.sheet)
+      : parsed.sheetName
+        ? named
+        : sheetId
+          ? lookup(doc, sheetId)
+          : sheets.length === 1
+            ? sheets[0]
+            : null
+    const reply = {
+      saved: false,
+      skill: 'plot',
+      source: 'tools',
+      board: B.active(doc),
+      modelAvailable: !!engine.localAI?.available(),
+    }
+    if (!sheet || (parsed.sheetName && sheet.id !== named?.id)) {
+      return {
+        ...reply,
+        text: sheets.length ? 'Choose a worksheet to explore.' : 'Add a worksheet to compare graphs.',
+        worksheets: sheets.map((t) => ({ id: t.id, name: t.name })),
+        next: 'Choose a single worksheet with sheet or pass a table to explore_worksheet.',
+      }
+    }
+    const roles = a.inputColumns ? { values: a.inputColumns } : undefined
+    const args = {
+      id: a.id,
+      board: B.active(doc),
+      sheet: sheet.id,
+      ...(roles ? { roles } : {}),
+      dryRun: true,
+    }
+    const result = await exploreWorksheet({ ...args, preview: a.preview }, doc)
+    const { profile, options, recommended, notes } = result
+    const edit = recommended.length
+      ? {
+          name: 'explore_worksheet',
+          arguments: { ...args, roles: result.roles, views: recommended, preview: true },
+        }
+      : undefined
+    return {
+      ...reply,
+      text: result.description,
+      sheet: sheet.id,
+      profile,
+      options,
+      recommended,
+      roles: result.roles,
+      notes,
+      ...(edit ? { edit } : {}),
+      ...(result.preview ? { preview: result.preview } : {}),
+      next: edit
+        ? 'Review column roles and graph choices. Preview with dryRun true. To save, pass explicit views with dryRun false.'
+        : 'Choose numeric columns or review mixed values before creating graphs.',
+    }
   }
   async function analysis(a) {
     const d = await root(a)
@@ -3492,6 +3647,25 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       request.skill = !a.skill && editor.AssistantStory.intent(a.question) ? 'present' : a.skill || 'build'
       request.previousFigure = f
     }
+    if (
+      science &&
+      !a.previousFigure &&
+      !a.previousImage &&
+      !a.previousSteps &&
+      !a.fromMeasurements &&
+      !a.placement &&
+      !a.compare &&
+      !a.imageOptions &&
+      a.imageSample == null &&
+      !a.imageScope &&
+      a.imageBeforeMeasurements == null &&
+      (!a.skill || ['plot', 'stats'].includes(a.skill)) &&
+      (!a.mode || a.mode === 'chat') &&
+      editor.DataExplorer.intent(a.question)
+    ) {
+      check(a.id || (!a.sheet && !a.inputColumns), 'Use a saved worksheet with graph suggestions.')
+      return proposeExploration(a, doc, ids)
+    }
     const task = editor.StudioAssistant.route(request)
     if (a.compare != null)
       check(
@@ -4334,6 +4508,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     if (name === 'batch_figure') return batchFigure(a)
     if (name === 'edit_worksheet') return workbook(a)
+    if (name === 'explore_worksheet') return exploreWorksheet(a)
     if (name === 'analyze_figure') return analysis(a)
     if (name === 'edit_image' || name === 'read_image') return image(a, name === 'read_image')
     throw Error('Choose an available tool from editor_guide.')

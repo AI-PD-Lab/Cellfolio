@@ -302,7 +302,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 25 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 26 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |

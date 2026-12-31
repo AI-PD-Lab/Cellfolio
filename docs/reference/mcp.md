@@ -2,9 +2,9 @@
 
 # Connected tools
 
-The full desktop server lists 101 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 102 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
-Generated from the Cellfolio 3.8.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.9.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
@@ -88,7 +88,7 @@ Generated from the Cellfolio 3.8.0 catalogs by [reference.mjs](../../scripts/ref
 | `workspace_guide` | Find tools by topic, including icons, brushes, shapes, graphs, statistics, image commands and adjustments where installed. Each result names the next MCP tool and any command or catalog ID. Use editor_guide for edit_figure command settings. Omit query to browse. |
 | `workspace_layout` | List panel presets or prepare a portable workspace layout file. Omit settings for the preset defaults. A user imports and applies this file in Workspace. No figure or device preferences change here. |
 
-## Science tools (25)
+## Science tools (26)
 
 | Name | Purpose |
 | --- | --- |
@@ -101,6 +101,7 @@ Generated from the Cellfolio 3.8.0 catalogs by [reference.mjs](../../scripts/ref
 | `color_lut` | Import, sample, derive or export an RGB color lookup table. Call with no fields for the guide. Choose one of look, layers or infer. Use the returned layer in recipe.layers. Ranges for RGB samples use 0–1 by default. |
 | `edit_image` | Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. imageSteps adds a sequence of up to 12 catalog tools and their scalar settings. Use measurementAnalysis to add one linked analysis of a result table in the same revision. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original. |
 | `edit_worksheet` | Import text or workbook data using file with action import. Use formulas with expression to add or edit in-table calculated columns. Use freeze to keep their values or removeFormulas to remove the columns. Use revise on a calculated sheet to change method, input, index or options. Options replace the old settings when given. Use repeat with an input sheet to copy its entire calculation chain onto another data source, matching by column heading or byPosition. Returns a revision only after all calculations succeed. |
+| `explore_worksheet` | Describe the columns and missing cells in a saved worksheet or local table. Suggest compatible graphs without testing for significance. Omit views to list choices. Use preview true to see a suggested panel layout. Save only with explicit views (one to six IDs from options) and dryRun false. All panels use one source worksheet. A nonempty page is preserved on its own artboard. |
 | `image_example` | Get a runnable example with synthetic sources and editable steps. Use an image operation ID such as scan.kinetics, or prefix a layer effect with effect: as in effect:shadow. Send the returned sources and recipe directly to process_image to preview it. No project is created. |
 | `image_macro` | Translate .ijm recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). Translation only. No scripts or files run. Pass the resulting recipe to process_image, batch_images or edit_image. |
 | `image_palette` | Create, inspect, import or export a channel color map. Specify one named LUT or a palette. Returns editable stops, the 256 sampled colors and a .lut file. Put the palette in recipe.display.channels[i].palette using single or composite display. |
