@@ -117,7 +117,7 @@ Description: Scientific figure editor with local image analysis and graphing
 """,
     )
     subprocess.run(
-        ["dpkg-deb", "--root-owner-group", "-Zxz", "-z2", "--threads-max=2", "--build", tree, dest], check=True
+        ["dpkg-deb", "--root-owner-group", "-Zxz", "-z2", "--build", tree, dest], check=True
     )
     if subprocess.check_output(["dpkg-deb", "-f", dest, "Version"], text=True).strip() != VERSION:
         raise ValueError("Unexpected package version")
