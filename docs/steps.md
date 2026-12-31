@@ -8,6 +8,8 @@ Open **Home → Templates** and search for **From cell to molecule**. Choose **F
 
 [Open the editable cell project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-detail.cfpack) · [Watch the animation](images/cell-steps.gif)
 
+You can also [animate a draft in chat](mcp.md#animate-a-draft-before-inserting-it). Try **“Build an animated workflow of Image → Encoder → Classifier”** and change the layout or timing before inserting it.
+
 ## Start with your own figure
 
 1. Select the objects you want to introduce. Right-click and choose **Animate selection**. For a sequence across the entire page, clear the selection and choose **File → Figure steps**.

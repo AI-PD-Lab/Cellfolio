@@ -61,6 +61,16 @@ Use **Open all three in a new tab** to keep each design as an editable group. Tr
 
 With MCP, pass `compare: true` to `assist_figure` for a numbered PNG. Each entry in `choices` has a `figure` you can pass directly to `create_figure`, or as `previousFigure` in a follow-up. For manual layout use `pathway`, `timeline`, `folded`, `vertical`, `comparison`, `grid`, `list`, `cycle`, `split` or `merge`. Set `frame` to `solid`, `tint`, `outline` or `none`.
 
+### Animate a draft before inserting it
+
+Choose **Animate draft** under a design or ask **“Build an animated workflow of Image → Encoder → Classifier”**. Try “Hold step 2 for 3 seconds”, then “Use a timeline”. The timing stays with the step number. “Rename stage 2 to Features” edits the label on the drawing. “Rename step 2 to ‘Represent the image’” changes the name in the filmstrip.
+
+<p align="center"><img src="images/draft-steps.png" width="1040" alt="The third step of a five-stage model drawing is selected. Its label and individual timing are editable before insertion."></p>
+
+Choose **Review steps → Insert with steps** to add the drawing and animation together. One undo removes both. A page that already has steps keeps them and opens the new drawing on another artboard. **Cancel** leaves the project unchanged. [Open the five-stage example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/animated-model.cfpack).
+
+With MCP, pass the draft's `figure` as `previousFigure` in `assist_figure` and ask “Animate this draft”. Omit the project ID to start on an empty canvas. Give the next call the returned `stepPlan` as `previousSteps` and ask for timing, artwork or layout changes. To save, use the complete `edit_figure` call under `edit`, first with `dryRun: true`, then with `dryRun: false`. Its `@draft` reference binds each step to the new layers on insertion.
+
 ### Make and revise figure steps
 
 Ask **“Reveal this figure in six steps”** on an open diagram. Use the arrows in the reply to check the sequence. Ask “Hold step 4 for three seconds” or “Make the last transition a fade”. **Play** previews the proposal. Choose **Review steps → Apply steps** to keep it. Use `/present` to direct a single message to this skill.

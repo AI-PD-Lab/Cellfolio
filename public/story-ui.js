@@ -43,11 +43,12 @@ const StoryUI = (() => {
     const base = doc,
       start = activeDraft,
       revision = saveIteration
-    const d = Artboards.page(doc)
+    const insert = options.insert
+    const d = Artboards.page(insert?.doc || doc)
     const objects = S.content(d)
     if (!objects.length) return toast('Add some visible artwork to this page first.')
     const byId = new Map(objects.map((o) => [o.id, o]))
-    const selected = (options.ids ?? sel).map((id) => byId.get(id)).filter(Boolean)
+    const selected = (options.ids ?? insert?.selection ?? sel).map((id) => byId.get(id)).filter(Boolean)
     const guides = S.path.choices(objects, selected)
     let auto = {
       guideKey: 'g0',
@@ -141,7 +142,7 @@ const StoryUI = (() => {
     root.innerHTML = `<div class="stBar stTop">
       ${ico('clapperboard')}<h2>Figure steps</h2><span class="clip stFile">${esc(d.name)}</span><div class="spacer"></div>
       ${tool('undo', 'undo-2', 'Undo step change')}${tool('redo', 'redo-2', 'Redo step change')}<i class="stDivider"></i>
-      ${button('present', 'presentation', 'Present', 'border')}${button('export', 'download', 'Export', 'border')}${button('apply', 'check', 'Apply steps', 'primary')}${tool('close', 'x', 'Close without applying')}
+      ${button('present', 'presentation', 'Present', 'border')}${button('export', 'download', 'Export', 'border')}${button('apply', 'check', insert ? 'Insert with steps' : 'Apply steps', 'primary')}${tool('close', 'x', 'Close without applying')}
     </div>
     <div class="stBody"><section class="stWorkspace">
       <div class="stStage"><div class="stPaper" id="stPaper"></div></div>
@@ -212,15 +213,26 @@ const StoryUI = (() => {
       if (doc !== base || activeDraft !== start || saveIteration !== revision)
         return status('The active figure changed. Reopen Figure steps.', true)
       try {
-        const safe = steps && S.validate(steps, doc.things)
-        if (steps !== initial)
+        const safe = steps && S.validate(steps, d.things)
+        if (insert && !safe) return status('Create a step before inserting an animated draft.', true)
+        if (insert || steps !== initial)
           change(() => {
+            if (insert) {
+              doc = insert.doc
+              sel = insert.selection.slice()
+            }
             if (safe) doc.storyboard = safe
             else delete doc.storyboard
           })
         root.close()
         options.applied?.(safe)
-        toast(safe ? 'Figure steps applied. Undo restores the previous version.' : 'Steps cleared.')
+        toast(
+          insert
+            ? 'Draft and steps inserted. Undo removes both.'
+            : safe
+              ? 'Figure steps applied. Undo restores the previous version.'
+              : 'Steps cleared.',
+        )
       } catch (e) {
         fail(e)
       }
@@ -1164,15 +1176,17 @@ const StoryUI = (() => {
     iconify(root)
     fit()
     refresh(
-      options.motion
-        ? 'Choose a path and drag the handles. Build the steps to preview your motion.'
-        : options.fromSelection
-          ? initial
-            ? 'Two proposed steps follow your existing sequence. Undo or Cancel keeps the original steps.'
-            : 'Two proposed steps. Choose a transition or use Preview to try it.'
-          : initial && !options.steps
-            ? ''
-            : list().length + ' proposed steps. Review the sequence, then apply to keep it.',
+      insert
+        ? insert.info.note + ' Insert with steps adds the drawing and animation together.'
+        : options.motion
+          ? 'Choose a path and drag the handles. Build the steps to preview your motion.'
+          : options.fromSelection
+            ? initial
+              ? 'Two proposed steps follow your existing sequence. Undo or Cancel keeps the original steps.'
+              : 'Two proposed steps. Choose a transition or use Preview to try it.'
+            : initial && !options.steps
+              ? ''
+              : list().length + ' proposed steps. Review the sequence, then apply to keep it.',
     )
     if (options.present) {
       setPlayer(true)

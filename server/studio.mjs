@@ -112,6 +112,37 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     folder: text('Collection name. Empty for unfiled artwork.'),
     favorite: bool,
   }
+  const draftPlacement = {
+    ...record(
+      { mode: oneOf(...Object.keys(editor.DraftPlacement.modes)), x: number, y: number, width: number },
+      ['mode'],
+    ),
+    description:
+      'Optional page preview for a completed draft. Use auto for empty space or a new artboard, center, board, right or below to arrange both groups, or custom with center x, y and width in px.',
+  }
+  const draftFigure = {
+    ...record(
+      {
+        name: text('Previous title, 1–80 characters.'),
+        layout: oneOf(...Object.keys(engine.FigureDesign.layouts)),
+        frame: oneOf(...Object.keys(engine.FigureDesign.frames)),
+        palette: oneOf('violet', 'teal', 'berry', 'ocean'),
+        steps: {
+          ...array(
+            record({ label: text('Stage label, 1–48 characters.'), icon: text('Icon ID.') }, [
+              'label',
+              'icon',
+            ]),
+            8,
+          ),
+          minItems: 2,
+        },
+      },
+      ['name', 'layout', 'palette', 'steps'],
+    ),
+    description:
+      'Use the figure from a past assist_figure response for a revision or a presentation. Try “Swap steps 1 and 2” or “Animate this draft”. The source project stays unchanged.',
+  }
   const tools = [
     make(
       'learn_cellfolio',
@@ -159,8 +190,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         inputColumns: array(text('Exact column heading in its intended method order.'), 256),
         imageTable:{...index,description:'With previousImage and a plot or statistics request, use this zero-based measurement table index. Omit only when the headings match one table.'},
         previousSteps:{
-          ...record({project:id,board,step:{type:'integer',minimum:1,maximum:editor.Storyboard.maxSteps},commands:array(record({op:oneOf('storyboard'),ids:array(layerId,1500),options:obj},['op','ids','options']),editor.AssistantStory.limit)},['project','board','step','commands']),
-          description:'Pass stepPlan from an earlier slide or animation preview to adjust timing, visibility or movement on the same page. Only numbered storyboard edits are accepted.'
+          ...record({project:id,board,
+            draft:record({figure:draftFigure,placement:draftPlacement},['figure','placement']),
+            canvas:record({name,width:number,height:number},['name','width','height']),step:{type:'integer',minimum:1,maximum:editor.Storyboard.maxSteps},commands:array(record({op:oneOf('storyboard'),ids:array(layerId,1500),options:obj},['op','ids','options']),editor.AssistantStory.limit)},['step','commands']),
+          description:'Pass stepPlan from an earlier slide or animation preview to adjust timing, visibility or movement on the same page. For an animated draft, include the returned draft recipe and project or canvas. Only numbered storyboard edits are accepted.'
         },
         previousImage:{
           ...record({sample:bool,project:id,board,object:layerId,steps:imageSteps},['sample','steps']),
@@ -175,34 +208,9 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
           description: 'Optional shortcut for one question. Omit for automatic routing.',
         },
-        placement:{
-          ...record({mode:oneOf(...Object.keys(editor.DraftPlacement.modes)),x:number,y:number,width:number},['mode']),
-          description:'Optional page preview for a completed draft. Use auto for empty space or a new artboard, center, board, right or below to arrange both groups, or custom with center x, y and width in px.',
-        },
+        placement: draftPlacement,
         compare: simple('boolean','For a figure draft, render a numbered page with three design choices. Use the chosen figure with create_figure or as previousFigure. No project is saved.'),
-        previousFigure: {
-          ...record(
-            {
-              name: text('Previous title, 1–80 characters.'),
-              layout: oneOf(...Object.keys(engine.FigureDesign.layouts)),
-              frame: oneOf(...Object.keys(engine.FigureDesign.frames)),
-              palette: oneOf('violet', 'teal', 'berry', 'ocean'),
-              steps: {
-                ...array(
-                  record({ label: text('Stage label, 1–48 characters.'), icon: text('Icon ID.') }, [
-                    'label',
-                    'icon',
-                  ]),
-                  8,
-                ),
-                minItems: 2,
-              },
-            },
-            ['name', 'layout', 'palette', 'steps'],
-          ),
-          description:
-            'Revise the figure object from an earlier assist_figure response. Example request “Swap steps 1 and 2”. The original figure and project remain unchanged.',
-        },
+        previousFigure: draftFigure,
         mode: oneOf('chat', 'edit', 'draft'),
         preview: simple('boolean', 'Include the example or proposed page as a PNG. For graph or statistical requests with an unambiguous worksheet and method, compute a local preview and a bounded result excerpt. For one image tool with a selected layer or imageSample true, include the processed image.'),
         useModel: simple(
@@ -3329,9 +3337,26 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
   }
   async function proposeSteps(a, doc, result, task) {
-    check(a.id, 'Provide a saved figure to preview presentation steps.')
-    const { AssistantStory: H, Storyboard: S } = editor
-    const proposed = H.prepare(B.page(doc), a.ids || [], task.raw, a.previousSteps)
+    check(
+      a.id || a.previousFigure,
+      'Provide a saved figure or a complete draft to preview presentation steps.',
+    )
+    const { AssistantStory: H, Storyboard: S, DraftStory: P } = editor
+    let draft = a.previousFigure
+      ? { figure: P.recipe(a.previousFigure), placement: a.placement || { mode: 'auto' } }
+      : null
+    if (draft)
+      check(
+        !a.ids?.length,
+        'For an animated draft omit ids. Each step uses the matching layers of the new drawing.',
+      )
+    const source = a.id
+      ? { id: a.id, board: result.board }
+      : { name: a.name || draft.figure.name, width: doc.w, height: doc.h }
+    const proposed = draft
+      ? P.prepare(engine, doc, draft, task.raw, a.previousSteps)
+      : H.prepare(B.page(doc), a.ids || [], task.raw, a.previousSteps)
+    if(proposed.draft)draft=proposed.draft
     const { info, step, commands, page } = proposed
     const steps = info.steps.map(({ id, ...s }) => s)
     const reply = {
@@ -3345,18 +3370,26 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         +(info.durationMs / 1000).toFixed(2) +
         ' s',
       storyboard: { durationMs: info.durationMs, steps, selected: step, unused: info.unused.length },
-      stepPlan: { project: a.id, board: result.board, step, commands },
+      ...(draft ? { figure: draft.figure, placement: proposed.insert.info } : {}),
+      stepPlan: {
+        ...(a.id ? { project: a.id, board: result.board } : { canvas: source }),
+        ...(draft ? { draft } : {}),
+        step,
+        commands,
+      },
       ...(commands.length
         ? {
             edit: {
               name: 'edit_figure',
-              arguments: { id: a.id, board: result.board, commands, dryRun: true },
+              arguments: { ...source, commands: proposed.edit || commands, dryRun: true },
             },
           }
         : {}),
-      next: commands.length
-        ? 'Review these numbered steps, then set dryRun to false on edit_figure to save a new revision. For revisions to the preview, pass stepPlan as previousSteps.'
-        : 'The saved steps are unchanged. Pass stepPlan as previousSteps to prepare a revision.',
+      next: draft
+        ? 'Preview the page with edit_figure and dryRun true. To change the timing before insertion, send stepPlan as previousSteps. Setting dryRun to false keeps the diagram and its steps together.'
+        : commands.length
+          ? 'Review these numbered steps, then set dryRun to false on edit_figure to save a new revision. For revisions to the preview, pass stepPlan as previousSteps.'
+          : 'The saved steps are unchanged. Pass stepPlan as previousSteps to prepare a revision.',
     }
     if (a.preview) {
       check(engine.graphics?.png, 'Use a desktop installation for a PNG preview.')
@@ -3368,12 +3401,18 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     return reply
   }
   function continueSteps(a) {
-    const { project, board, step, commands } = a.previousSteps
+    const { project, board, step, commands, draft, canvas } = a.previousSteps
+    const saved = typeof project === 'string' && project && typeof board === 'string' && board && !canvas
+    const standalone =
+      !project &&
+      !board &&
+      draft &&
+      canvas &&
+      typeof canvas.name === 'string' &&
+      canvas.name.trim() &&
+      [canvas.width, canvas.height].every(Number.isFinite)
     check(
-      typeof project === 'string' &&
-        project &&
-        typeof board === 'string' &&
-        board &&
+      (saved || standalone) &&
         Number.isInteger(step) &&
         step > 0 &&
         step <= editor.Storyboard.maxSteps &&
@@ -3392,11 +3431,32 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         !a.placement,
       'Keep a presentation preview separate from image or diagram previews.',
     )
+    if (draft) {
+      check(
+        draft.figure &&
+          draft.placement &&
+          !a.ids?.length &&
+          !a.compare &&
+          a.width == null &&
+          a.height == null &&
+          a.name == null,
+        'Continue with the original diagram, placement and canvas in stepPlan.',
+      )
+      return {
+        ...a,
+        ...(saved
+          ? { id: project, board }
+          : { name: canvas.name, width: canvas.width, height: canvas.height }),
+        previousFigure: draft.figure,
+        placement: draft.placement,
+        skill: 'present',
+      }
+    }
     return { ...a, id: project, board, skill: 'present' }
   }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
-    if(a.previousSteps!=null)a=continueSteps(a)
+    if (a.previousSteps != null) a = continueSteps(a)
     if (a.previousImage) a = await continueImage(a)
     else check(a.imageTable == null, 'Pass previousImage to choose a measurement table.')
     check(!a.board || a.id, 'Provide a saved project for a specific board.')
@@ -3412,15 +3472,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const request = { question: a.question, skill: a.skill, mode: a.mode || 'chat', context }
     if (a.previousFigure) {
       check(
-        (!a.skill || a.skill === 'build') && a.mode !== 'edit',
-        'Use the build skill to revise a previous draft.',
+        (!a.skill || a.skill === 'build' || a.skill === 'present') && a.mode !== 'edit',
+        'Use the build or present skill with a previous draft.',
       )
       const f = a.previousFigure
       const valid = (s, n) => typeof s === 'string' && s.trim().length && s.length <= n
       check(
         valid(f.name, 80) &&
-          Object.hasOwn(engine.FigureDesign.layouts,f.layout) &&
-          (f.frame == null || Object.hasOwn(engine.FigureDesign.frames,f.frame)) &&
+          Object.hasOwn(engine.FigureDesign.layouts, f.layout) &&
+          (f.frame == null || Object.hasOwn(engine.FigureDesign.frames, f.frame)) &&
           ['violet', 'teal', 'berry', 'ocean'].includes(f.palette) &&
           Array.isArray(f.steps) &&
           f.steps.length >= 2 &&
@@ -3428,12 +3488,20 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           f.steps.every((s) => valid(s?.label, 48) && valid(s?.icon, 100) && findIcon(s.icon)),
         'Pass the complete figure returned by assist_figure with valid labels and built-in icon IDs.',
       )
-      request.skill = 'build'
+      request.skill = !a.skill && editor.AssistantStory.intent(a.question) ? 'present' : a.skill || 'build'
       request.previousFigure = f
     }
     const task = editor.StudioAssistant.route(request)
-    if(a.compare!=null)check(typeof a.compare==='boolean'&&(!a.compare||task.skill==='build'),'Use compare with a figure draft.')
-    if (a.placement) check(task.skill === 'build', 'Use placement with a figure draft.')
+    if (a.compare != null)
+      check(
+        typeof a.compare === 'boolean' && (!a.compare || task.skill === 'build'),
+        'Use compare with a figure draft.',
+      )
+    if (a.placement)
+      check(
+        task.skill === 'build' || (task.skill === 'present' && a.previousFigure),
+        'Use placement with a figure draft.',
+      )
     if (
       (a.imageSample != null && !a.fromMeasurements) ||
       a.imageOptions != null ||
@@ -3452,7 +3520,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const modelAvailable = !!engine.localAI?.available()
     const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
     if (task.skill) result.skill = task.skill
-    if(task.skill==='present')return proposeSteps(a,doc,result,task)
+    if (task.skill === 'present') return proposeSteps(a, doc, result, task)
     if (
       a.id &&
       ids.length === 1 &&
@@ -3570,7 +3638,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ? 'Review the method and input roles with science_catalog. Use analyze_data for supplied data or analyze_figure with a saved worksheet and dryRun true to preview the result.'
           : 'Use image_example to try a simulated source, or inspect the operation with science_catalog. Review the source and settings before process_image or an edit_image preview with dryRun true.'
     }
-    if (science && (a.id || a.fromMeasurements) && r.lab === 'data' && r.assignment && result.tools?.length) {
+    if (
+      science &&
+      (a.id || a.fromMeasurements) &&
+      r.lab === 'data' &&
+      r.assignment &&
+      result.tools?.length
+    ) {
       if (a.fromMeasurements) await suggestMeasurements(a, doc, task, r, result)
       else await suggestAnalysis(a, doc, task, r, result)
     }
@@ -3589,7 +3663,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const title = label(r.title, 80) || 'New diagram'
       const options =
         r.layout && r.palette
-          ? { layout: r.layout, palette: r.palette, ...(r.frame?{frame:r.frame}:{}) }
+          ? { layout: r.layout, palette: r.palette, ...(r.frame ? { frame: r.frame } : {}) }
           : editor.StudioAssistant.appearance(task.raw)
       result.draft = { title, stages, ...options }
       if (stages.every((s) => s.icon)) {
@@ -3601,13 +3675,24 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       }
       if (result.figure) {
         result.choices = engine.FigureDesign.alternatives(result.figure)
-        if(a.compare){
+        if (a.compare) {
           check(engine.graphics?.png, 'Use a desktop edition for PNG previews.')
-          const sheet=engine.FigureDesign.sheet(engine,result.figure)
-          result.preview='data:image/png;base64,'+(await engine.graphics().png(sheet,{width:Math.min(sheet.w,1450)})).bytes
-          result.next='The preview shows three designs. Pass a choice’s figure to create_figure, or return it as previousFigure for a revision or placement preview.'
+          const sheet = engine.FigureDesign.sheet(engine, result.figure)
+          result.preview =
+            'data:image/png;base64,' +
+            (await engine.graphics().png(sheet, { width: Math.min(sheet.w, 1450) })).bytes
+          result.next =
+            'The preview shows three designs. Pass a choice’s figure to create_figure, or return it as previousFigure for a revision or placement preview.'
           return result
         }
+      }
+      if (result.figure && editor.DraftStory.animated(task.raw)) {
+        return proposeSteps(
+          { ...a, previousFigure: result.figure, ids: [] },
+          doc,
+          { ...result, skill: 'present' },
+          { raw: 'Animate this draft' },
+        )
       }
       if (result.figure && (a.placement || r.placement || a.id)) {
         check(

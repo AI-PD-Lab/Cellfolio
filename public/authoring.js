@@ -2321,6 +2321,7 @@ function createAuthoring(engine, library) {
     ImageSequence,
     Storyboard,
     DraftPlacement,
+    DraftStory,
     PlotRevision,
     IconTrace,
     ToolIndex,

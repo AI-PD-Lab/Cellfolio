@@ -189,7 +189,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   const recent = chosen || AssistantSkills.latest(messages)
   const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
   const attachment = chatAttachment
-  const story = !attachment && !continueFrom && !measured && ChatStory.request(intent, last, chosen)
+  const story = !attachment && !continueFrom && !measured && ChatStory.request(intent, last, chosen, recent)
   if (
     attachment &&
     !(attachment.type === 'image' ? intent.skill === 'image' : ['plot', 'stats'].includes(intent.skill))
@@ -339,8 +339,13 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     const source = r.source
     if (r.review || Array.isArray(r.commands))
       messages.push({ ...AssistantReview.receive(r, state), skill: 'edit', source })
-    else if (r.draft || Array.isArray(r.stages)) messages.push(draftMessage(makePlan(r, prompt), source))
-    else if (typeof r.text === 'string') {
+    else if (r.draft || Array.isArray(r.stages)) {
+      const built = draftMessage(makePlan(r, prompt), source)
+      messages.push(built)
+      if (DraftStory.animated(prompt) && !built.plan.unmatched.length) {
+        messages.push(ChatStory.answer({ draft: ChatStory.fromMessage(built), raw: 'Animate this draft' }))
+      }
+    } else if (typeof r.text === 'string') {
       const message = {
         text: r.text,
         localOnly: !!attachment || !!reading,
@@ -624,6 +629,7 @@ function chatPanel(p) {
         else DraftPreview.chat(bubble, preview, m)
       }
       button(m.placed ? 'Review a copy' : 'Review draft', () => builder(m.plan, m), 'chatTool reviewDraft')
+      if (ready && !m.placed) button('Animate draft', () => ChatStory.animate(m), 'chatTool animateDraft')
       button('Revise in chat', () => selectChatSkill('', undefined, m), 'chatTool reviseDraft')
       if (m === messages.at(-1) && !m.placed)
         line('Try “Use option 2”, “Make it a cycle” or “Remove the frames”.')

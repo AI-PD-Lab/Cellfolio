@@ -133,7 +133,7 @@ const AssistantStory = (() => {
     if (!s || protect.test(s) || inquiry.test(s) || s.length > 1600 || /→|⇒|⟶|--?>|=>/.test(s)) return false
     if (selectionEffect(s) || following(s) || (context && pathRevision(s))) return true
     if (
-      /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
+      /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|draft|design|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
         s,
       )
     )
@@ -380,7 +380,7 @@ const AssistantStory = (() => {
     }
     return pose
   }
-  function prepare(source, ids, question, previous = null) {
+  function prepare(source, ids, question, previous = null, scopeDraft = false) {
     const s = plain(question),
       q = clean(question)
     check(
@@ -405,7 +405,11 @@ const AssistantStory = (() => {
       check(ids?.length, 'Select the layers on the page first.')
       return ids
     }
-    const target = numbered.test(s)
+    const marker = s
+      .replace(new RegExp('\\b(' + ord + ') transition\\b'), '$1 step')
+      .replace(new RegExp('\\btransition (' + count + ')\\b'), 'step $1')
+    const transitionTarget = marker !== s && !numbered.test(s)
+    const target = numbered.test(s) || transitionTarget
     const match = numberSlides.exec(s)
     const desired =
       match &&
@@ -473,7 +477,7 @@ const AssistantStory = (() => {
         )
       )
         opts.append = true
-      let chosen = selection ? selectedIds() : []
+      let chosen = scopeDraft || selection ? selectedIds() : []
       if (mode === 'path') {
         const guide = choosePath(s, source, chosen)
         Object.assign(opts, trackOptions(s), { guide })
@@ -555,11 +559,12 @@ const AssistantStory = (() => {
                     ? 'Separate groups'
                     : 'Reveal in sequence'
       if (opts.append) change += ' · added after step ' + n
-      if (selection && mode !== 'path')
+      if (selection && !scopeDraft && mode !== 'path')
         change += sort === 'first' ? ' · selection first' : ' · other layers stay visible'
     } else {
       check(n, 'Start with “Reveal this figure in steps”, then change an individual step.')
-      const step = number(s, n, index)
+      if (transitionTarget) check(n > 1, 'Use at least two steps for a transition.')
+      const step = transitionTarget ? number(marker, n - 1, index) + 1 : number(s, n, index)
       const opts = target ? { step } : { all: true }
       index = step
       if (swap) {
