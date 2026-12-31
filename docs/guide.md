@@ -98,7 +98,11 @@ Framing does not change the source samples or measurements. A calibrated bar fol
 - **Find** searches drawings, commands, shapes, brushes, data methods and image tools. Press ⌘ K on macOS or Ctrl K elsewhere. Pin frequently used results or bind an available letter to one of them.
 - **Workspace** changes the order and visibility of the tool tabs. Resize the side panes, dock a panel, save a named workspace or import a layout. Hiding a tab leaves its actions available in Find.
 - **Selection** starts with a click. Hold Shift, Option, Alt, Control or Command while clicking to toggle individual objects. Drag right from empty space to enclose artwork. Drag left to include anything the rectangle touches. Shift adds to a dragged selection. Option or Alt subtracts.
-- **Right-click** to align, distribute, order or group a selection. **Arrange** gives precise coordinates, reference points and free or proportional scaling. The layer tree can select an object behind another one.
+- **Right-click** the selection or press **Shift F10**. The top of the menu identifies the layer or number of objects. Set **Align to**, then align edges, center the artwork or distribute the objects. **More arrange options** gives precise coordinates, reference points and free or proportional scaling.
+- **Type in the menu** to find a command for the selection. For example, type `trim` on a DNA brush or `stroke` on an ink drawing. Use the arrow keys to browse a group and Enter to choose. Escape closes a group or returns to the menu. Use the layer tree to select an object behind another one.
+
+<p align="center"><img src="images/selection-menu.png" width="900" alt="Two selected circles with alignment controls at the top of the menu and the Curves and brushes commands open"></p>
+
 - **Guide → Installed tools** reports the current version and capabilities. Export a tool list if you need to compare two installations. The list excludes project content and connection details.
 
 <p align="center"><img src="images/installed-tools.png" width="860" alt="Built-in analysis and imaging tools with searchable command lists"></p>

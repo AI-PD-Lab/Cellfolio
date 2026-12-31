@@ -101,7 +101,7 @@ const GuideBook = (() => {
       ],
       [
         'Line up your objects',
-        'Right-click for align, distribute and group. Use Arrange for positions, equal gaps and reference points.',
+        'Right-click or press Shift F10 to align, distribute and group. Start typing to find a command. Use Arrange for positions, equal gaps and reference points.',
         'panel:arrange',
       ],
       [

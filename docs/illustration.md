@@ -85,8 +85,8 @@ Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. E
 
 | Tool | How it works |
 | --- | --- |
-| **Combine shapes** | Select overlapping rectangles, ellipses or closed curves. Right-click for Union, Subtract, Intersect or XOR. Subtract cuts the upper shapes out of the bottom shape. Undo restores the source objects. |
-| **Layer effects** | Use the selection bar or right-click. Preview blend modes, blur and drop shadows. Shapes also support two-color linear and radial gradients. |
+| **Combine shapes** | Select overlapping rectangles, ellipses or closed curves. Right-click and open **Curves & brushes** for Union, Subtract, Intersect or XOR. Subtract cuts the upper shapes out of the bottom shape. Undo restores the source objects. |
+| **Layer effects** | Use the selection bar or right-click and choose **Color & appearance → Appearance**. Preview blend modes, blur and drop shadows. Shapes also support two-color linear and radial gradients. |
 | **Transform selection** | In Layout, scale or rotate around one shared center, each group's center or each object's own center. |
 | **Pattern brushes** | Edit parts of the repeating motif. Separate the brush into icons to customize one copy. |
 
@@ -158,8 +158,8 @@ Select the artwork for each panel and group it. In **Layout → Figure panels**,
 | --- | --- |
 | **Scale bar** | Check the image calibration, set units and choose the desired length. A linked scale bar follows the image. Verify its length after cropping or scaling. |
 | **Repeat selection** | Preview up to 100 copies with a horizontal or vertical offset, rotation and a scale change at each step. |
-| **Rename layer** | Right-click an object to give it a name without changing the text on the canvas. |
-| **Export selection** | Right-click a panel or group and save that part of the figure with a small margin. |
+| **Rename layer** | Right-click and choose **Layers & order → Rename layer** to give an object a name without changing the text on the canvas. |
+| **Export selection** | Right-click a panel or group and choose **Save & export → Export selection** to save that part of the figure with a small margin. |
 
 ## Layered drawings
 

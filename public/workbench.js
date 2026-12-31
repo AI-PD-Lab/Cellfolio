@@ -482,6 +482,8 @@ stage.oncontextmenu = (e) => {
         ...(sel.length === 1 && isLine(one()) && !one().brush
           ? one().route?.branch ? [['route','git-fork','Edit branching arrow…'],['releaseBranches','ungroup','Separate branches']] : [['route', 'route', 'Line & connector…'],['branches','git-fork','Add branches…']]
           : []),
+        ...(sel.length===1 && InkStudio.shape(one()) ? [['inkWidth','pen-tool','Edit ink stroke…']] : []),
+        ...(sel.length===1 && LabUI.selectedImage() ? [['editImageLab','scan-line','Edit in Image Lab…']] : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ['animateSelection','clapperboard','Animate selection…'],
         ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…']]:[]),
@@ -571,8 +573,10 @@ stage.oncontextmenu = (e) => {
               ],
             ]
           : []),
+        ['front', 'chevrons-up', 'Bring to front'],
         ['raise', 'chevron-up', 'Bring forward'],
         ['lower', 'chevron-down', 'Send backward'],
+        ['back', 'chevrons-down', 'Send to back'],
         ['lockSelection', 'lock', 'Lock'],
         ['delete', 'trash-2', 'Delete'],
       ]
@@ -588,13 +592,8 @@ stage.oncontextmenu = (e) => {
         ['fit', 'maximize', 'Fit canvas'],
       ]
   if (clip.length) menu.splice(2, 0, ['paste', 'clipboard', 'Paste copied layers'])
-  popup.innerHTML = (sel.length ? quickArrange() : '') + menu.map((a) => btn(...a)).join('')
-  const target = $('#quickTarget')
-  if (target)
-    target.onchange = () => {
-      relative = target.value
-      if ($('#relative')) $('#relative').value = relative
-    }
+  if (sel.length) return SelectionMenu.open(menu, e.clientX, e.clientY)
+  popup.innerHTML = menu.map((a) => btn(...a)).join('')
   popup.scrollTop = 0
   popup.hidden = false
   icons()

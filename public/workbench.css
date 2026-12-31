@@ -618,30 +618,6 @@ dialog .confirmButtons button {
   font-size: 17px;
   color: #343952;
 }
-#popup:has(.quickArrange) {
-  width: 267px;
-  max-height: calc(100dvh - 16px);
-  scrollbar-width: thin;
-}
-#popup:has(.quickArrange) > button {
-  min-height: 30px;
-  padding: 7px 10px;
-  font-size: 13px;
-  gap: 11px;
-}
-#popup:has(.quickArrange) > button svg {
-  width: 16px;
-  height: 16px;
-  color: #63697e;
-}
-#popup:has(.quickArrange) > [data-a='delete'] {
-  color: #b52f45;
-  border-top: 1px solid var(--line);
-  margin-top: 4px;
-}
-#popup:has(.quickArrange) > [data-a='delete'] svg {
-  color: inherit;
-}
 .quickArrange {
   padding: 5px 3px 8px;
   border-bottom: 1px solid var(--line);
@@ -1079,5 +1055,190 @@ dialog .importBox .row .border {
   }
   .fileMenu > div + div {
     border-left: 0;
+  }
+}
+/* Compact context menu for selected artwork */
+#popup:has(.smBody) {
+  width: min(282px, calc(100vw - 12px));
+  min-width: 0;
+  max-height: calc(100dvh - 12px);
+  padding: 7px;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+#popup .smBody {
+  outline: none;
+  font-size: 13px;
+}
+#popup .smHead,
+#popup .smFind {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  height: 32px;
+  padding-left: 9px;
+}
+#popup .smHead strong {
+  font-weight: 620;
+  flex: 1;
+}
+#popup .smHead > svg {
+  color: var(--purple);
+}
+#popup .smBody button {
+  font-size: 13px;
+  min-height: 30px;
+  padding: 6px 9px;
+  gap: 10px;
+}
+#popup .smBody button:focus-visible {
+  outline-offset: -2px;
+}
+#popup .smBody svg {
+  color: #676e85;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+#popup .smFind {
+  border-radius: 8px;
+  outline: 1.5px solid var(--purple);
+  margin: 2px 2px 5px;
+}
+#popup .smFind input {
+  flex: 1;
+  padding: 0;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  min-width: 0;
+}
+#popup .smFind input::-webkit-search-cancel-button {
+  display: none;
+}
+#popup .smHead button,
+#popup .smFind button {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+#popup .smResults {
+  max-height: min(358px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+#popup .smResults p {
+  color: var(--dim);
+  margin: 12px 9px;
+}
+#popup .smClip {
+  display: flex;
+  margin: 4px 0;
+  padding: 3px;
+  border-radius: 8px;
+  background: #f6f7fb;
+  gap: 1px;
+}
+#popup .smClip button {
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 5px 0 4px;
+  gap: 4px;
+  background: transparent;
+  font-size: 10px;
+  letter-spacing: -0.1px;
+}
+#popup .smClip button[data-a='duplicate'] {
+  flex: 1.28;
+}
+#popup .smBody [data-a='delete'],
+#popup .smBody [data-a='delete'] svg {
+  color: #b53553;
+}
+#popup .smBody [data-a='delete']:hover {
+  background: #ffe5ee;
+}
+#popup .smPrimary {
+  padding: 0 0 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+#popup .smFolders button span {
+  flex: 1;
+  text-align: left;
+}
+#popup .smFolders button[data-sm] svg:last-child {
+  width: 14px;
+}
+#popup .smBody button:hover,
+#popup .smFolders button[aria-expanded='true'] {
+  background: var(--soft);
+  color: var(--purple);
+}
+#popup .smBody button:hover svg,
+#popup .smFolders button[aria-expanded='true'] svg {
+  color: inherit;
+}
+#popup .smSub {
+  position: fixed;
+  z-index: 12;
+  width: min(278px, calc(100vw - 12px));
+  max-height: calc(100dvh - 12px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: white;
+  box-shadow:
+    0 3px 8px #1c214509,
+    0 6px 30px #262a3b1a;
+}
+#popup .smSub button,
+#popup .smResults button {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.33;
+}
+#popup .smSub .smBack {
+  display: none;
+}
+#popup .smSub.smOver .smBack {
+  display: flex;
+  color: var(--purple);
+  margin-bottom: 4px;
+  font-weight: 620;
+}
+#popup .smBody .quickArrange {
+  margin-top: 5px;
+}
+#popup .smBody .quickArrange label {
+  justify-content: space-between;
+}
+#popup .smBody .quickArrange select {
+  min-width: 0;
+  max-width: 180px;
+  padding: 4px 21px 4px 8px;
+}
+#popup .smBody .shortRow button {
+  gap: 4px;
+  font-size: 12px;
+}
+#popup .smBody .shortRow button svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-height: 680px) {
+  #popup .smBody button {
+    min-height: 26px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  #popup .smBody .quickArrange {
+    padding-top: 2px;
+    padding-bottom: 4px;
   }
 }
