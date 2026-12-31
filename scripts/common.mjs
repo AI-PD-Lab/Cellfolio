@@ -20,7 +20,9 @@ export const headlessPaths =
   read('public/paper-core.min.js') +
   ";return paper})({navigator:{userAgent:'Cellfolio'}},()=>1);\n" +
   read('public/clipper.js') +
-  ';\n'
+  ';\nconst ImageTracer=((module,define)=>{' +
+  read('public/imagetracer.js') +
+  ';return module.exports})({exports:{}});\n'
 export const extensions = [
   'public/special-plots.js',
   'public/matrix-plots.js',
@@ -109,6 +111,7 @@ export const extensions = [
   'public/assistant-image.js',
   'public/draft-placement.js',
   'public/plot-revision.js',
+  'public/icon-trace.js',
   'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',

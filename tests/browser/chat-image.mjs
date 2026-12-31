@@ -38,7 +38,7 @@ await inStudio(async ({ page: p, run, click, wait }) => {
   }
   await p.setInputFiles('#chatFile', raw)
   await wait('chatAttachment?.type==="image"')
-  assert.equal(await p.locator('.cf-suggest').count(), 4)
+  assert.equal(await p.locator('.cf-suggest').count(), 5)
   await click('.cf-file')
   assert.ok(await p.locator('.ci-check img').isVisible())
   await p.keyboard.press('Escape')

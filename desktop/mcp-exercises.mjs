@@ -167,6 +167,13 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
   const sources = [{ sample: 'spots' }]
   const im = await run('edit_image', { name: 'Image', sources })
   await run('read_image', { id: im.id, object: im.object, returnPreview: false })
+  const trace = await run('trace_icon', {
+    id: im.id,
+    object: im.object,
+    settings: { palette: 'orchid', style: 'duo', background: 'keep', detail: 0 },
+  })
+  assert.equal(trace.dryRun, true)
+  assert.ok(trace.icon.parts > 0)
   const jobs = [
     { label: 'A', group: 'Pre', sources },
     { label: 'B', group: 'Post', sources },

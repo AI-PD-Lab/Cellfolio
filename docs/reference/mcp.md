@@ -2,19 +2,19 @@
 
 # Connected tools
 
-The full desktop server lists 100 tools and 94 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 101 tools and 94 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.7.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (74)
+## Core tools (75)
 
 | Name | Purpose |
 | --- | --- |
 | `assemble_panels` | Build a new editable multi-panel figure from up to 36 saved artboards or selections, or reflow an existing assembly. For new layouts omit id and provide panels with source IDs. Set includeData to copy editable sources. For reflow set id, omit panels to keep order or pass every group id once. inspect_figure reports panelLayout. fitHeight trims extra height. |
 | `asset_guide` | Learn what saved artwork contains and how to exchange a kit or reuse a selection. |
-| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
+| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
 | `browse_brushes` | Find editable biological brush presets. Provide a preset name to retrieve its complete track and marker recipe. |
 | `browse_icons` | Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution. |
 | `browse_shapes` | List adjustable geometry, arrow, laboratory and flowchart shapes and their value ranges. Use shape in edit_figure to insert or update one. |
@@ -82,6 +82,7 @@ Generated from the Cellfolio 3.7.0 catalogs by [reference.mjs](../../scripts/ref
 | `search_icons` | Search Cellfolio science artwork. Use the returned ids to build a figure. |
 | `series_guide` | Read the recipe, series choices, filters, source columns and examples for a plot linked to multiple worksheets. Use edit_figure with op seriesGraph. |
 | `table_guide` | Get the table editing guide, or preview a preset as editable values. Use edit_figure with op table. |
+| `trace_icon` | Trace an embedded image into an independent editable vector icon. Select object in a saved figure or supply src. Uses the visible image including its crop, keeps the source layer and adds a new icon. No original file is copied into the new icon. Defaults to dryRun true. To save the result use dryRun false, then inspect_artwork or save_asset on its object. |
 | `trace_text_wrap` | Trace the visible silhouette of a layer. Returns editable normalized outline points to use with the textWrap command in custom mode. Opacity threshold 1–255, detail 4–60 bands. The outline follows size and rotation. Trace again after changing the illustration. |
 | `workflow_guide` | Get an executable example and reference syntax for combining editor, worksheet, statistics and image steps. Request a tool to see its allowed arguments inside a workflow. |
 | `workspace_guide` | Find tools by topic, including icons, brushes, shapes, graphs, statistics, image commands and adjustments where installed. Each result names the next MCP tool and any command or catalog ID. Use editor_guide for edit_figure command settings. Omit query to browse. |

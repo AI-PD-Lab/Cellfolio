@@ -204,7 +204,12 @@ async function sendChat(prompt, skill = '') {
   const state = AssistantReview.capture()
   const origin = sel.length === 1 ? one() : null
   const sheetId = origin?.chart?.link?.sheet || origin?.table?.link?.sheet || origin?.field?.sheet
+  const iconRequest =
+    !chosen &&
+    (!requested || ['image', 'edit'].includes(requested)) &&
+    ChatIcon.request(prompt, attachment, last, origin)
   const graph =
+    !iconRequest &&
     !attachment &&
     !chosen?.plan &&
     (!requested || ['plot', 'edit'].includes(requested)) &&
@@ -228,11 +233,20 @@ async function sendChat(prompt, skill = '') {
         ? attachment.choice.title
         : prompt,
     shortcut: requested,
-    localOnly: !!attachment || !!graph || !!chosen?.plotEdit || !!chosen?.data,
+    localOnly: !!attachment || !!iconRequest || !!graph || !!chosen?.plotEdit || !!chosen?.data,
     attachmentName: attachment?.sheet?.name || attachment?.name,
   })
   refreshChat()
   try {
+    if (iconRequest) {
+      const answer = await ChatIcon.prepare(iconRequest, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.iconDraft).slice(0, -3)) delete m.iconDraft
+        if (attachment === chatAttachment) chatAttachment = null
+        messages.push(answer)
+      }
+      return
+    }
     if (!graph && (chosen?.plotEdit || chosen?.data)) {
       messages.push({
         text: 'Try a graph change such as “Make the first series teal”, “Hide the grid” or “Label the X axis Time”.',
@@ -310,7 +324,7 @@ async function sendChat(prompt, skill = '') {
     } else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey && !task.signal.aborted)
-      messages.push({ text: err.message, localOnly: !!attachment || !!graph })
+      messages.push({ text: err.message, localOnly: !!attachment || !!iconRequest || !!graph })
   } finally {
     if (chatTask === task) {
       chatBusy = false
@@ -393,6 +407,7 @@ async function renderChatDraft(el, plan) {
 function updateChatScope() {
   ChatData.sync()
   ChatPlot.sync()
+  ChatIcon.sync()
   ChatImage.sync()
   DraftPreview.sync()
   const scope = $('#chatScope')
@@ -536,6 +551,7 @@ function chatPanel(p) {
     if (m.receipt) line(m.receipt)
     if (m.examples) ExampleUI.chat(bubble, m)
     if (m.plotEdit) ChatPlot.show(bubble, m)
+    if (m.iconDraft) ChatIcon.show(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length
       if (ready) {

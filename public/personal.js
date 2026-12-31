@@ -219,46 +219,6 @@ function emptyCanvas(w, h) {
   c.height = h
   return c
 }
-function cutBackground(data, w, h, threshold) {
-  // Only remove matching pixels connected to the outside edge.
-  const seen = new Uint8Array(w * h),
-    queue = new Int32Array(w * h)
-  let tail = 0,
-    head = 0
-  const base = [0, w - 1, w * (h - 1), w * h - 1].map((i) => data.slice(4 * i, 4 * i + 4))
-  const distance = (a, b) => Math.max(...[0, 1, 2].map((k) => Math.abs(a[k] - b[k])))
-  const score = (c) => base.filter((q) => distance(c, q) <= threshold).length
-  const bg = base.sort((a, b) => score(b) - score(a))[0]
-  if (bg[3] < 12) return
-  function push(i) {
-    if (seen[i]) return
-    seen[i] = 1
-    const j = 4 * i
-    if (
-      data[j + 3] &&
-      Math.max(Math.abs(data[j] - bg[0]), Math.abs(data[j + 1] - bg[1]), Math.abs(data[j + 2] - bg[2])) >
-        threshold
-    )
-      return
-    data[j + 3] = 0
-    queue[tail++] = i
-  }
-  for (let x = 0; x < w; x++) {
-    push(x)
-    push(w * (h - 1) + x)
-  }
-  for (let y = 0; y < h; y++) {
-    push(w * y)
-    push(w * y + w - 1)
-  }
-  while (head < tail) {
-    const i = queue[head++]
-    if (i % w) push(i - 1)
-    if (i % w < w - 1) push(i + 1)
-    if (i >= w) push(i - w)
-    if (i < w * (h - 1)) push(i + w)
-  }
-}
 async function imageIcon(src, name) {
   const img = new Image()
   img.src = src

@@ -658,6 +658,31 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     ...(engine.graphics?.png ? [
       make(
+        'trace_icon',
+        'Trace an embedded image into an independent editable vector icon. Select object in a saved figure or supply src. Uses the visible image including its crop, keeps the source layer and adds a new icon. No original file is copied into the new icon. Defaults to dryRun true. To save the result use dryRun false, then inspect_artwork or save_asset on its object.',
+        {
+          ...base,
+          object:layerId,
+          src:text('Local data:image/png;base64,…, JPEG or WebP under 36 MiB and 36 million pixels. Never a URL.'),
+          title:text('Name of the new icon.'),
+          settings:record({
+            style:oneOf(...Object.keys(editor.IconTrace.styles)),
+            palette:oneOf(...Object.keys(editor.IconTrace.themes)),
+            colors:{type:'integer',minimum:2,maximum:12},
+            detail:{type:'integer',minimum:0,maximum:3,description:'0 simple, 1 medium, 2 high, 3 fine.'},
+            background:oneOf('auto','keep','remove'),
+            parts:oneOf('auto','colors','regions'),
+            tolerance:{type:'integer',minimum:0,maximum:170},
+            trim:bool,
+            ink:text('Hex color for outlines or silhouette, for example #314365.'),
+            outline:{type:'number',minimum:0,maximum:4},
+            swatches:array(text('Hex color override, darkest to lightest.'),12)
+          }),
+          box:record({x:number,y:number,w:number}),
+          dryRun:bool,preview:bool,
+        },[],'write'
+      ),
+      make(
         'trace_text_wrap',
         'Trace the visible silhouette of a layer. Returns editable normalized outline points to use with the textWrap command in custom mode. Opacity threshold 1–255, detail 4–60 bands. The outline follows size and rotation. Trace again after changing the illustration.',
         {id,board,object: layerId,threshold: index,ignoreWhite: bool,detail: index},
@@ -2883,6 +2908,52 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     result.preview = outcome.preview
     if (outcome.tables.length) result.image.table = editor.AssistantData.excerpt(outcome.tables[0])
   }
+  async function traceIcon(a) {
+    check(!!a.object !== !!a.src, 'Choose either an image layer or embedded pixels.')
+    check(!a.object || a.id, 'Provide the saved project with your image.')
+    check(!a.board || a.id, 'Choose a saved figure for an artboard.')
+    const page = await root(a),
+      api = editor.IconTrace
+    const input = a.object ? resolve(page, a.object) : api.source(a.src)
+    check(!input.hidden, 'Choose a visible image.')
+    const settings = api.settings(a.settings)
+    const { scene, width } = api.scene(input)
+    const g = engine.graphics()
+    const frame = await g.pixels(scene, width)
+    const model = api.process({ ...frame, premultiplied: true }, settings)
+    const vector = api.paint(model, settings)
+    const label = a.title?.trim() || input.layerName || input.iconName || 'Traced icon'
+    const thumb = engine.item('image', 0, 0, vector.w, vector.h, { vector, src: input.src })
+    const bitmap = await g.png(
+      { w: vector.w, h: vector.h, things: [thumb] },
+      {
+        width: Math.max(32, Math.round((640 * vector.w) / Math.max(vector.w, vector.h))),
+        transparent: true,
+      },
+    )
+    const src = 'data:image/png;base64,' + bitmap.bytes
+    const layer = api.layer(engine, page, vector, src, label, a.box)
+    page.things.push(layer)
+    const icon = {
+      title: layer.iconName,
+      style: settings.style,
+      palette: settings.palette,
+      settings,
+      parts: api.inventory(vector).count,
+      groupedBy: vector.regions ? 'regions' : 'colors',
+      colors: [
+        ...new Set(
+          vector.layers
+            .map(([fill]) => fill)
+            .filter((fill) => fill !== 'none')
+            .concat(vector.outline ? [vector.ink] : []),
+        ),
+      ],
+      backgroundRemoved: model.removed > 0,
+      ...(a.preview ? { preview: src } : {}),
+    }
+    return finish(page, { ...a, dryRun: a.dryRun !== false }, { object: layer.id, icon })
+  }
   async function reviseGraph(a, doc, result, layer, steps) {
     check(!layer.locked, 'Unlock this graph before revising it.')
     const chart = layer.chart
@@ -2974,13 +3045,44 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const modelAvailable = !!engine.localAI?.available()
     const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
     if (task.skill) result.skill = task.skill
-    if (a.id && ids.length === 1 && !a.previousFigure && !a.placement &&
-        !a.sheet && !a.inputColumns && !a.imageOptions && a.imageSample == null && !a.imageScope &&
-        a.imageBeforeMeasurements == null && a.mode !== 'draft' &&
-        (!a.skill || ['plot','edit'].includes(a.skill))) {
-      const layer = resolve(doc, ids[0])
-      const steps = layer.chart?.plot && editor.PlotRevision.intent(task.raw)
-      if (steps) return reviseGraph(a, doc, result, layer, steps)
+    if (
+      a.id &&
+      ids.length === 1 &&
+      !a.previousFigure &&
+      !a.placement &&
+      !a.sheet &&
+      !a.inputColumns &&
+      !a.imageOptions &&
+      a.imageSample == null &&
+      !a.imageScope &&
+      a.imageBeforeMeasurements == null &&
+      a.mode !== 'draft'
+    ) {
+      const o = resolve(doc, ids[0])
+      const eligible = (skill) => !a.skill || a.skill === skill || a.skill === 'edit'
+      const settings =
+        engine.graphics?.png &&
+        eligible('image') &&
+        o.kind === 'image' &&
+        o.src &&
+        !o.vector &&
+        !o.trace &&
+        editor.IconTrace.intent(task.raw)
+      if (settings) {
+        const args = { id: a.id, board: B.active(doc), object: o.id, settings, dryRun: true }
+        const answer = await traceIcon({ ...args, preview: a.preview })
+        return {
+          ...result,
+          skill: 'image',
+          text: editor.IconTrace.styles[answer.icon.style] + ' · The original image stays on the page.',
+          icon: answer.icon,
+          edit: { name: 'trace_icon', arguments: args },
+          ...(answer.preview ? { preview: answer.preview } : {}),
+          next: 'Check the visible crop, contour and colors before saving a revision with dryRun false. Use inspect_artwork to identify regions, then edit_figure with parts to change them.',
+        }
+      }
+      const steps = eligible('plot') && o.chart?.plot && editor.PlotRevision.intent(task.raw)
+      if (steps) return reviseGraph(a, doc, result, o, steps)
     }
     let r = editor.StudioAssistant.suggest(engine, request, env)
     if (
@@ -3535,6 +3637,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const d = B.choose((await read(a.id)).doc, a.board)
       return editor.inspectBrush(resolve(d, a.object), a)
     }
+    if (name === 'trace_icon') return traceIcon(a)
     if (name === 'trace_text_wrap') {
       const d = B.choose(engine.validate((await read(a.id)).doc), a.board)
       const points = await engine.graphics().wrapOutline(resolve(d, a.object), a)

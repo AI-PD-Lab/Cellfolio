@@ -2303,6 +2303,7 @@ function createAuthoring(engine, library) {
     AssistantImage,
     DraftPlacement,
     PlotRevision,
+    IconTrace,
     ToolIndex,
     WorkspaceLayout,
     ColorStyle,

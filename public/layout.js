@@ -722,6 +722,7 @@ function createEngine(library) {
             'Invalid icon vector',
           )
           a.vector = { w, h, ink, layers, outline }
+          if (o.vector.regions != null) a.vector.regions = IconTrace.regions(o.vector)
           const boundary = o.vector.boundary
           if (boundary) {
             requireValue(

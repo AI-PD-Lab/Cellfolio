@@ -121,6 +121,13 @@ const ChatImage = (() => {
     const start = el('div', 'chatStart ci-intro')
     start.append(picture(d.preview, d.name), el('h2', '', 'Work with this image'), el('p', '', d.info))
     log.append(start)
+    const trace = button('border suggestion cf-suggest', '', () =>
+      sendChat('Turn this image into an icon', 'image'),
+    )
+    trace.innerHTML = ico('shapes')
+    const card = el('span')
+    card.append(el('b', '', 'Image to icon'), el('small', '', 'Turn colors into editable parts'))
+    trace.append(card)
     for (const [label, why, code, icon] of suggestions) {
       const b = button('border suggestion cf-suggest', '', () =>
         sendChat((code === 'light' ? 'effect:' : 'image:') + code, 'image'),
@@ -131,6 +138,7 @@ const ChatImage = (() => {
       b.append(choice)
       log.append(b)
     }
+    log.append(trace)
   }
   const quick = new Set([
     'image:analyze.histogram',
@@ -623,6 +631,11 @@ const ChatImage = (() => {
       )
     }
     outputs(m, body)
+    const trace = button('cd-link ci-trace', 'Turn this preview into an icon', () =>
+      sendChat('Turn this preview into an icon', 'image'),
+    )
+    trace.disabled = messages.at(-1) !== m
+    if (!trace.disabled) body.append(trace)
     const line = el('div', 'ci-actions')
     const more = button('border ci-settings', '', () => openReview(m))
     more.title = 'Edit the preview in Image Lab'

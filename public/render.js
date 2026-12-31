@@ -94,18 +94,21 @@ function vectorDrawing(v) {
     '<g stroke-linecap="round" stroke-linejoin="round" fill-rule="evenodd">' +
     contour +
     v.layers
-      .map(
-        ([fill, d]) =>
+      .map(([fill, d], i) => {
+        const path = (data) =>
           '<path d="' +
-          esc(d) +
+          esc(data) +
           '" fill="' +
           esc(fill) +
           '" stroke="' +
           esc(line ? v.ink : fill) +
           '" stroke-width="' +
           (line || 0.75) +
-          '"/>',
-      )
+          '"/>'
+        if (!v.regions) return path(d)
+        const name = (fill === 'none' ? 'Line ' : 'Color ') + (i + 1)
+        return '<g data-name="' + name + '">' + IconTrace.paths(v, i).map(path).join('') + '</g>'
+      })
       .join('') +
     '</g>'
   )
