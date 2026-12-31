@@ -1,0 +1,495 @@
+#storyEditor {
+  width: min(1336px, 97vw);
+  height: min(872px, 95dvh);
+  max-width: 99vw;
+  max-height: 99dvh;
+  background: #fff;
+  color: #242942;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 20px 85px #1319382b;
+  padding: 0;
+  overflow: hidden;
+}
+#storyEditor[open] {
+  display: flex;
+  flex-direction: column;
+}
+#storyEditor :is(button, input, select) {
+  min-width: 0;
+  font-size: 13px;
+}
+#storyEditor button {
+  gap: 7px;
+  min-height: 32px;
+  justify-content: center;
+  line-height: 1.2;
+}
+#storyEditor .primary {
+  padding: 9px 14px;
+  margin: 0;
+  width: auto;
+}
+#storyEditor .wide {
+  width: 100%;
+  margin: 0;
+}
+#storyEditor svg.lucide {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+#storyEditor :is(.stLine, .stBar, .stTabs, .stMeta, .stLayer) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#storyEditor .stBar {
+  padding: 10px 18px;
+  flex-shrink: 0;
+}
+#storyEditor .stTop {
+  border-bottom: 1px solid var(--line);
+  min-height: 61px;
+}
+#storyEditor .stTop > svg {
+  width: 22px;
+  height: 22px;
+  color: var(--purple);
+}
+#storyEditor .stTop h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 690;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+#storyEditor .stFile {
+  max-width: 360px;
+  color: var(--dim);
+  margin-left: 9px;
+}
+#storyEditor .stIcon {
+  padding: 5px;
+  width: 32px;
+  min-width: 30px;
+}
+#storyEditor .stDivider {
+  width: 1px;
+  height: 21px;
+  background: var(--line);
+  margin: 0 4px;
+}
+#storyEditor .stBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 307px;
+}
+#storyEditor .stWorkspace {
+  background: #f1f3f8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+#storyEditor .stStage {
+  min-height: 0;
+  flex: 1;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  overflow: hidden;
+}
+#storyEditor .stPaper {
+  position: relative;
+  flex-shrink: 0;
+  background: #fff;
+  box-shadow:
+    0 2px 6px #30375515,
+    0 0 0 1px #343e4e10;
+  touch-action: none;
+  cursor: grab;
+}
+#storyEditor .stPaper:active {
+  cursor: grabbing;
+}
+#storyEditor .stPaper > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+#storyEditor .stOutline {
+  pointer-events: none;
+  position: absolute;
+  min-width: 3px;
+  min-height: 3px;
+  border: 1.7px solid var(--purple);
+  outline: 1px solid #fff9;
+}
+#storyEditor .stOutline:after {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: white;
+  border: 1px solid var(--purple);
+  border-radius: 2px;
+  right: -4px;
+  bottom: -4px;
+}
+#storyEditor .stPlayer {
+  height: 48px;
+  gap: 5px;
+  max-width: 100%;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding-top: 3px;
+  white-space: nowrap;
+}
+#storyEditor [data-st='play'] {
+  background: var(--purple);
+  color: white;
+  border-radius: 20px;
+}
+#storyEditor [data-st='play']:hover {
+  background: #5335c2;
+}
+#storyEditor :is(#stIndex, #stTime) {
+  text-align: center;
+  min-width: 49px;
+  color: #565d75;
+}
+#storyEditor #stTime {
+  min-width: 100px;
+}
+#storyEditor #stSeek {
+  flex: 1;
+  margin: 0 9px;
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  cursor: pointer;
+  accent-color: var(--purple);
+}
+#storyEditor .stFilm {
+  border-top: 1px solid var(--line);
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+}
+#storyEditor .stActions {
+  padding: 8px 18px 4px;
+  gap: 5px;
+}
+#storyEditor .stActions b {
+  font-size: 14px;
+  margin-right: 8px;
+}
+#storyEditor .stAuto {
+  color: var(--purple);
+}
+#storyEditor #stStrip {
+  display: flex;
+  gap: 11px;
+  overflow-x: auto;
+  min-height: 120px;
+  padding: 5px 16px 13px;
+  scroll-padding: 15px;
+}
+#storyEditor .stThumb {
+  display: flex;
+  flex-direction: column;
+  height: 100px;
+  flex: none;
+  width: 141px;
+  padding: 5px;
+  gap: 6px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  text-align: left;
+  background: #f8f9fc;
+  cursor: grab;
+}
+#storyEditor .stThumb:hover {
+  background: #f1f2f8;
+}
+#storyEditor .stThumb[aria-selected='true'] {
+  border-color: var(--purple);
+  background: #f5f2ff;
+  color: #5030c0;
+}
+#storyEditor .stThumb.stTarget {
+  box-shadow: inset 4px 0 #20888a;
+  background: #e6f8f4;
+}
+#storyEditor .stMini {
+  width: 100%;
+  height: 67px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  pointer-events: none;
+}
+#storyEditor .stMini img {
+  max-width: 100%;
+  height: 65px;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px #1721411b);
+}
+#storyEditor .stMini b {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: #424965;
+  color: #fff;
+  display: grid;
+  place-content: center;
+  font-size: 10px;
+}
+#storyEditor .stThumb[aria-selected='true'] b {
+  background: var(--purple);
+}
+#storyEditor .stMeta {
+  font-size: 11px;
+  width: 100%;
+  justify-content: space-between;
+  font-weight: 580;
+  pointer-events: none;
+}
+#storyEditor .stMeta small {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--dim);
+}
+#storyEditor .stSide {
+  min-height: 0;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#storyEditor .stTabs {
+  padding: 11px 15px;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+}
+#storyEditor .stTabs button {
+  flex: 1;
+}
+#storyEditor #stOptions {
+  padding: 19px 17px;
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+#storyEditor #stOptions > * {
+  flex-shrink: 0;
+}
+#storyEditor #stOptions h3 {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #343955;
+}
+#storyEditor #stOptions .stSub {
+  font-size: 14px;
+  font-weight: 680;
+  letter-spacing: -0.02em;
+  color: #413963;
+  overflow-wrap: anywhere;
+}
+#storyEditor #stOptions label {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  color: #535970;
+  gap: 6px;
+  font-weight: 550;
+  min-width: 0;
+}
+#storyEditor #stOptions :is(input:not([type='checkbox']), select) {
+  padding: 7px 8px;
+  height: 34px;
+  background: white;
+  color: #282d43;
+  border: 1px solid #dfe1ea;
+  border-radius: 7px;
+  width: 100%;
+  font-weight: 450;
+}
+#storyEditor #stOptions .stCheck {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+}
+#storyEditor #stOptions .stCheck input {
+  accent-color: var(--purple);
+  width: 15px;
+  height: 15px;
+}
+#storyEditor .stLine > * {
+  flex: 1 1 0;
+}
+#storyEditor .stLine button {
+  font-size: 12px;
+  padding: 7px 5px;
+}
+#storyEditor .stMoves {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+#storyEditor .stMoves button {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  padding: 10px 0 7px;
+  font-size: 11px;
+  gap: 7px;
+}
+#storyEditor .stMoves button.active {
+  border-color: #bca9fb;
+}
+#storyEditor .stMoves svg {
+  width: 18px;
+  height: 18px;
+}
+#storyEditor .stHint {
+  margin: 0;
+  color: #606780;
+  line-height: 1.5;
+  font-size: 12px;
+}
+#storyEditor #stLayers {
+  height: clamp(120px, 24dvh, 230px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  padding: 4px;
+  border-radius: 9px;
+}
+#storyEditor .stLayer {
+  border-radius: 6px;
+  color: #393e55;
+  gap: 0;
+}
+#storyEditor .stLayer.stOmit {
+  color: #7c8093;
+}
+#storyEditor .stLayer.active {
+  background: var(--soft);
+  color: var(--purple);
+}
+#storyEditor .stLayer button {
+  font-size: 12px;
+  padding: 6px;
+}
+#storyEditor .stLayer [data-choose] {
+  flex: 1;
+  justify-content: flex-start;
+}
+#storyEditor .stLayer [data-eye] {
+  width: 29px;
+}
+#storyEditor .stFoot {
+  border-top: 1px solid var(--line);
+}
+#storyEditor #stStatus {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #606982;
+  max-height: 39px;
+  overflow: auto;
+}
+#storyEditor .stError,
+#storyEditor #stStatus.stError {
+  color: #ac2547;
+}
+#storyEditor:not(.stPresent) [data-st='exit'],
+#storyEditor.stPresent :is(.stFoot, .stTop, .stFilm, .stSide) {
+  display: none;
+}
+#storyEditor.stPresent {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border: 0;
+  border-radius: 0;
+}
+#storyEditor.stPresent .stBody {
+  display: flex;
+}
+#storyEditor.stPresent .stWorkspace {
+  flex: 1;
+  background: #131623;
+  color: white;
+}
+#storyEditor.stPresent .stPaper {
+  cursor: pointer;
+}
+#storyEditor.stPresent .stPlayer {
+  padding: 4px 18px;
+}
+#storyEditor.stPresent :is(#stIndex, #stTime) {
+  color: white;
+}
+#storyEditor.stPresent .stIcon:hover {
+  background: #353851;
+}
+@media (max-width: 980px) {
+  #storyEditor #stOptions {
+    padding: 14px 12px;
+  }
+  #storyEditor .stBody {
+    grid-template-columns: minmax(0, 1fr) 271px;
+  }
+  #storyEditor .stFile {
+    display: none;
+  }
+  #storyEditor .stActions {
+    padding: 5px 8px 3px;
+    gap: 1px;
+  }
+  #storyEditor .stActions b {
+    font-size: 12px;
+    margin: 0;
+  }
+  #storyEditor .stPlayer {
+    gap: 0;
+    padding: 4px 7px;
+  }
+  #storyEditor #stTime {
+    min-width: 85px;
+  }
+}
+@media (max-height: 710px) {
+  #storyEditor .stThumb {
+    height: 76px;
+    width: 120px;
+  }
+  #storyEditor .stMini,
+  #storyEditor .stMini img {
+    height: 43px;
+  }
+  #storyEditor #stStrip {
+    min-height: 90px;
+    padding-bottom: 7px;
+  }
+  #storyEditor .stFoot {
+    padding: 5px 12px;
+  }
+  #storyEditor .stTop {
+    min-height: 48px;
+    padding: 6px 12px;
+  }
+}

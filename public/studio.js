@@ -1390,6 +1390,7 @@ const acts = {
       group('Publish', [
         btn('export', 'download', 'Export…'),
         btn('print', 'printer', 'Print / Save PDF'),
+        btn('figureSteps','clapperboard','Figure steps…'),
         btn('presentFigure','presentation','Present figure'),
         btn('preflight', 'scan-eye', 'Publication proof'),
         btn('credits', 'book-open', 'Artwork credits'),

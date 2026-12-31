@@ -649,6 +649,7 @@ const WorkspaceUI = (() => {
       [
         'Publish & exchange',
         [
+          ['figureSteps','clapperboard','Figure steps','Reveal layers, add motion and export slides or animation'],
           [
             'presentFigure',
             'presentation',
