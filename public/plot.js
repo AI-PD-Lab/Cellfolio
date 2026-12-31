@@ -386,6 +386,9 @@ const ScientificDrawing = (() => {
         dot: t.dot ?? s.dot ?? pointRadius ?? 4.1,
         marker: t.marker || s.symbol || (mono ? ScienceData.markers[id % 6] : 'circle'),
         pattern: t.pattern || s.pattern || 'solid',
+        bandMode: t.bandMode || s.bandMode || (s.errors === 'none' ? 'none' : s.fill === 'outline' ? 'lines' : 'ribbon'),
+        bandEvery: t.bandEvery ?? s.bandEvery ?? 1,
+        band: t.band ?? s.band,
         errorPattern: t.errorPattern || s.errorPattern || 'solid',
         errorSide: t.errorSide || s.errorSide || 'both',
         xErrorSide: t.xErrorSide || s.xErrorSide || 'both',
@@ -924,13 +927,21 @@ const ScientificDrawing = (() => {
           if (a.errorSide !== 'plus') extentY.push(pt[4])
           if (a.errorSide !== 'minus') extentY.push(pt[5])
         }
-        if (shape === 'candle' || shape === 'fan') extentY.push(...pt.slice(2))
+        if (shape === 'candle') extentY.push(...pt.slice(2))
+        if ((shape === 'fan' || shape === 'band') && a.bandMode !== 'none') {
+          if (a.errorSide !== 'plus') extentY.push(l)
+          if (a.errorSide !== 'minus') extentY.push(h)
+          if (shape === 'fan') {
+            if (a.errorSide !== 'plus') extentY.push(pt[4])
+            if (a.errorSide !== 'minus') extentY.push(pt[5])
+          }
+        }
         if (shape === 'floating' || shape === 'stackArea') extentY.push(l)
         if (shape === 'hist') X.push(l, h)
         if (shape === 'box') extentY.push(...pt.slice(2))
-        if (['error', 'barerror', 'cap', 'band', 'lineerror'].includes(shape) && s.errors !== 'none') {
-          if (shape === 'band' || a.errorSide !== 'plus') extentY.push(l)
-          if (shape === 'band' || a.errorSide !== 'minus') extentY.push(h)
+        if (['error', 'barerror', 'cap', 'lineerror'].includes(shape) && s.errors !== 'none') {
+          if (a.errorSide !== 'plus') extentY.push(l)
+          if (a.errorSide !== 'minus') extentY.push(h)
         }
         if (['bar', 'barerror', 'hist', 'stem', 'area', 'stack'].includes(shape)) {
           if (!['log', 'log2', 'logit'].includes(mode) || (base > 0 && (mode !== 'logit' || base < 1))) {
@@ -1374,7 +1385,7 @@ const ScientificDrawing = (() => {
       }
       const caps = s.caps ?? (p.slotWidth ? Math.min(6, groupWidth * 0.26) : 6)
       function whisker(a, x, lo, hi, color, thick, side = 'both', width = caps, across = false) {
-        if (s.errors === 'none' || lo === hi) return
+        if ((s.errors === 'none' && !['band','fan'].includes(a.shape)) || lo === hi) return
         const stroke = a.errorColor || color
         const pen = a.errorWeight ?? thick
         if (across) along(lo, x, hi, x, stroke, pen, a.errorPattern)
@@ -1417,23 +1428,60 @@ const ScientificDrawing = (() => {
               ].includes(v.shape)
             ? 1
             : 0
-      // Paint uncertainty before the curves, so crossing bands cannot obscure
-      // either group's estimates or censoring marks.
-      if (s.errors !== 'none') {
-        const bands = layers
-          .filter((a) => a.shape === 'band')
-          .map((a) => {
-            selectSeries(a)
-            const { points, color } = a
-            const boundary = points
-              .map(([x, y, l]) => coord(x, l))
-              .concat(points.map(([x, y, l, r]) => coord(x, r)).reverse())
-            return { color, d: pathLine(boundary, 'line', horizontal) + 'Z' }
-          })
-        if (s.fill !== 'outline')
-          for (const v of bands) path(v.d, 'none', 0, mix(bg, v.color, s.band ?? 0.18))
-        for (const v of bands) path(v.d, mix(v.color, bg, 0.28), 0.7, 'none')
+      // Draw all interval fills below the bounds, estimates and marks.
+      // A repeated X indicates a vertical step. Bars use its last value.
+      const bounds = []
+      for (const a of layers) {
+        const fan = a.shape === 'fan'
+        if ((!fan && a.shape !== 'band') || a.bandMode === 'none') continue
+        selectSeries(a)
+        const mode = a.bandMode
+        const hasLow = a.errorSide !== 'plus',
+          hasHigh = a.errorSide !== 'minus'
+        const dot = a.errorColor || a.color
+        const strength = a.band ?? (fan ? 0.17 : 0.18)
+        for (let j = 0; j < (fan ? 2 : 1); j++) {
+          const low = hasLow ? 2 + j * 2 : 1
+          const high = hasHigh ? 3 + j * 2 : 1
+          const weight = a.errorWeight ?? (j ? 0.85 : fan ? 0.65 : mode === 'lines' ? 1.15 : 0.7)
+          const stroke = a.errorColor || mix(bg, dot, j ? 0.77 : fan ? 0.57 : mode === 'lines' ? 0.9 : 0.72)
+          if (mode === 'bars') {
+            let at = 0
+            bounds.push(() => {
+              selectSeries(a)
+              for (let k = 0; k < a.points.length; k++) {
+                const pt = a.points[k]
+                if (pt[0] === a.points[k + 1]?.[0] || at++ % a.bandEvery) continue
+                whisker(
+                  a,
+                  Xpos(pt[0]),
+                  Ypos(pt[low]),
+                  Ypos(pt[high]),
+                  stroke,
+                  weight,
+                  a.errorSide,
+                  j ? caps * 0.68 : caps,
+                )
+              }
+            })
+            continue
+          }
+          const lower = a.points.map((pt) => coord(pt[0], pt[low]))
+          const upper = a.points.map((pt) => coord(pt[0], pt[high]))
+          if (mode !== 'lines') {
+            const amount = j ? Math.min(1, strength * 2.12) : strength
+            const d = pathLine(lower.concat(upper.slice().reverse()), 'line', horizontal) + 'Z'
+            if (amount > 0) path(d, 'none', 0, mix(bg, dot, amount))
+          }
+          if (mode !== 'fill')
+            for (const curve of [hasLow && lower, hasHigh && upper])
+              if (curve)
+                bounds.push(() =>
+                  path(pathLine(curve, 'line', horizontal), stroke, weight, 'none', a.errorPattern),
+                )
+        }
       }
+      for (const draw of bounds) draw()
       for (const a of layers.sort((u, v) => areaFirst(u) - areaFirst(v))) {
         selectSeries(a)
         const { shape, points, color: col, dot, weight } = a
@@ -1463,39 +1511,23 @@ const ScientificDrawing = (() => {
           )
           continue
         }
-        if (shape === 'stackArea' || shape === 'fan') {
-          const ribbon = (lower, upper, fill, edge, sw) => {
-            const ps = points
-              .map((p) => coord(p[0], p[upper]))
-              .concat(
-                points
-                  .slice()
-                  .reverse()
-                  .map((p) => coord(p[0], p[lower])),
-              )
-            path(pathLine(ps, 'line', horizontal) + 'Z', edge, sw, fill)
-          }
-          if (shape === 'stackArea')
-            ribbon(
-              2,
-              1,
-              s.fill === 'outline' ? 'none' : s.fill === 'tint' ? mix(bg, col, 0.42) : col,
-              s.fill === 'outline' ? col : bg,
-              1,
-            )
-          else {
-            if (s.errors !== 'none') {
-              ribbon(2, 3, fillFor(col, s.band ?? 0.17), mix(bg, col, 0.57), 0.65)
-              ribbon(4, 5, fillFor(col, Math.min(0.95, (s.band ?? 0.17) * 2.12)), mix(bg, col, 0.77), 0.85)
-            }
-            path(
-              pathLine(px, 'line', horizontal),
-              s.fill === 'solid' ? ink : col,
-              weight,
-              'none',
-              a.pattern,
-            )
-          }
+        if (shape === 'stackArea') {
+          const polygon = px.concat(
+            points
+              .slice()
+              .reverse()
+              .map((pt) => coord(pt[0], pt[2])),
+          )
+          path(
+            pathLine(polygon, 'line', horizontal) + 'Z',
+            s.fill === 'outline' ? col : bg,
+            1,
+            s.fill === 'outline' ? 'none' : s.fill === 'tint' ? mix(bg, col, 0.42) : col,
+          )
+          continue
+        }
+        if (shape === 'fan') {
+          path(pathLine(px, 'line', horizontal), col, weight, 'none', a.pattern)
           continue
         }
         if (shape === 'link') {

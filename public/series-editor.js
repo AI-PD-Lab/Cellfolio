@@ -450,15 +450,49 @@ const SeriesEditor = (() => {
     }
     function errorFields(tone, shape) {
       const sides = { both: 'Both', plus: 'Higher only', minus: 'Lower only' }
+      const band = shape === 'band',
+        mode =
+          tone.bandMode ||
+          style.bandMode ||
+          (style.errors === 'none' ? 'none' : style.fill === 'outline' ? 'lines' : 'ribbon')
       return note(
-        'Error bars',
-        row(
-          select('tone:errorPattern', 'Stroke', tone.errorPattern || style.errorPattern || 'solid', list(['solid', 'dash', 'dot'])),
-          num('tone:errorWeight', 'Width', tone.errorWeight ?? style.errorWeight ?? 1.8, 0.1, 10),
-        ) +
+        band ? 'Interval band' : 'Error bars',
+        (band
+          ? select('tone:bandMode', 'Display', mode, {
+              ribbon: 'Ribbon and limits',
+              fill: 'Fill only',
+              lines: 'Limit lines',
+              bars: 'Error bars',
+              none: 'Hide interval',
+            }) +
+            (mode === 'bars'
+              ? num(
+                  'tone:bandEvery',
+                  'Bar every N values',
+                  tone.bandEvery ?? style.bandEvery ?? 1,
+                  1,
+                  1000,
+                  1,
+                )
+              : '') +
+            (['fill', 'ribbon'].includes(mode)
+              ? num('tone:band', 'Color strength', tone.band ?? style.band ?? 0.18, 0, 1, 0.01)
+              : '')
+          : '') +
+          row(
+            select(
+              'tone:errorPattern',
+              'Stroke',
+              tone.errorPattern || style.errorPattern || 'solid',
+              list(['solid', 'dash', 'dot']),
+            ),
+            num('tone:errorWeight', 'Width', tone.errorWeight ?? style.errorWeight ?? 1.8, 0.1, 10),
+          ) +
           field('tone:errorColor', 'Color', tone.errorColor || style.errorColor || color(index), 'color') +
           select('tone:errorSide', 'Y interval', tone.errorSide || style.errorSide || 'both', sides) +
-          (shape === 'xyerror' ? select('tone:xErrorSide', 'X interval', tone.xErrorSide || style.xErrorSide || 'both', sides) : '')
+          (shape === 'xyerror'
+            ? select('tone:xErrorSide', 'X interval', tone.xErrorSide || style.xErrorSide || 'both', sides)
+            : ''),
       )
     }
     function colorField() {

@@ -601,12 +601,36 @@ function plotAppearance(c) {
       )
         series.set(a.paint, a.name)
     })
-  const errorSides = [['both', 'Both'], ['plus', 'Above only'], ['minus', 'Below only']]
-  const xErrorSides = [['both', 'Both'], ['plus', 'Higher only'], ['minus', 'Lower only']]
+  const errorSides = [
+    ['both', 'Both'],
+    ['plus', 'Above only'],
+    ['minus', 'Below only'],
+  ]
+  const xErrorSides = [
+    ['both', 'Both'],
+    ['plus', 'Higher only'],
+    ['minus', 'Lower only'],
+  ]
   const errorTypes = ['error', 'cap', 'barerror', 'lineerror', 'xyerror']
-  const errorLines = [['solid', 'Solid'], ['dash', 'Dashed'], ['dot', 'Dotted']]
+  const bandShapes = ['band', 'fan']
+  const bandModes = [
+    ['ribbon', 'Ribbon and limits'],
+    ['fill', 'Fill only'],
+    ['lines', 'Limit lines'],
+    ['bars', 'Error bars'],
+    ['none', 'Hide interval'],
+  ]
+  const bandDefault =
+    s.bandMode || (s.errors === 'none' ? 'none' : s.fill === 'outline' ? 'lines' : 'ribbon')
+  const errorLines = [
+    ['solid', 'Solid'],
+    ['dash', 'Dashed'],
+    ['dot', 'Dotted'],
+  ]
   function lineStyle(i, name) {
     const t = s.tones?.[i] || {}
+    const band = p.series.some((v) => v.paint === i && bandShapes.includes(v.shape))
+    const bandMode = t.bandMode || bandDefault
     const prop = (k, label, type, v, opt = {}) => field('tone.' + i + '.' + k, label, t[k] ?? v, type, opt)
     const detail =
       pie || special === 'parts' || p.series[0].shape.startsWith('rose')
@@ -638,14 +662,32 @@ function plotAppearance(c) {
       prop('name', 'Label', 'text', name, { maxlength: 100 }) +
       prop('color', 'Color', 'color', swatches[i % swatches.length]) +
       detail +
-      (p.series.some((v) => v.paint === i && [...errorTypes, 'box'].includes(v.shape))
-        ? '<h4>Error bars</h4>' +
+      (band || p.series.some((v) => v.paint === i && [...errorTypes, 'box'].includes(v.shape))
+        ? (band
+            ? '<h4>Interval band</h4>' +
+              prop('bandMode', 'Display', 'select', '', { choices: [['', 'Chart'], ...bandModes] }) +
+              (bandMode === 'bars'
+                ? prop('bandEvery', 'Bar every N values', 'number', s.bandEvery ?? 1, {
+                    min: 1,
+                    max: 1000,
+                    step: 1,
+                  })
+                : '') +
+              (['fill', 'ribbon'].includes(bandMode)
+                ? prop('band', 'Color strength', 'number', s.band ?? 0.18, { min: 0, max: 1, step: 0.01 })
+                : '')
+            : '<h4>Error bars</h4>') +
           both(
             prop('errorPattern', 'Stroke', 'select', '', { choices: [['', 'Chart'], ...errorLines] }),
-            prop('errorWeight', 'Width', 'number', '', { min: 0.1, max: 10, step: 'any', placeholder: 'Auto' }),
+            prop('errorWeight', 'Width', 'number', '', {
+              min: 0.1,
+              max: 10,
+              step: 'any',
+              placeholder: 'Auto',
+            }),
           ) +
           prop('errorColor', 'Color', 'color', s.errorColor || t.color || swatches[i % swatches.length]) +
-          (p.series.some((v) => v.paint === i && errorTypes.includes(v.shape))
+          (band || p.series.some((v) => v.paint === i && errorTypes.includes(v.shape))
             ? prop('errorSide', 'Y interval', 'select', '', { choices: [['', 'Chart'], ...errorSides] })
             : '') +
           (p.series.some((v) => v.paint === i && v.shape === 'xyerror')
@@ -799,29 +841,46 @@ function plotAppearance(c) {
           num('pairStrength', 'Strength', p.slotWidth ? 0.32 : 0.49, 0, 1, 0.01),
         )
       : '')
+  const hasBands = has(...bandShapes)
+  const hasWhiskers = has(...errorTypes, 'box')
+  const bandBars = hasBands && (bandDefault === 'bars' || s.tones?.some((t) => t.bandMode === 'bars'))
   const decorations =
-    both(
-      select(
-        'errors',
-        'Error bars',
-        [
-          ['caps', 'With caps'],
-          ['lines', 'Lines'],
-          ['none', 'None'],
-        ],
-        'caps',
-      ),
-      num('caps', 'Cap size', 6, 0, 24),
-    ) +
-    (has(...errorTypes, 'box')
-      ? both(select('errorPattern', 'Stroke', errorLines, 'solid'), num('errorWeight', 'Width', '', 0.1, 10)) +
+    (hasBands
+      ? select('bandMode', 'Interval band', bandModes, bandDefault) +
+        (['fill', 'ribbon'].includes(bandDefault) ? num('band', 'Color strength', 0.18, 0, 1, 0.01) : '') +
+        (bandDefault === 'bars'
+          ? num('bandEvery', 'Bar every N values', 1, 1, 1000, 1) +
+            help('At a step, draw the interval after the change.')
+          : '')
+      : '') +
+    (hasWhiskers
+      ? both(
+          select(
+            'errors',
+            'Error bars',
+            [
+              ['caps', 'With caps'],
+              ['lines', 'Lines'],
+              ['none', 'None'],
+            ],
+            'caps',
+          ),
+          num('caps', 'Cap size', 6, 0, 24),
+        )
+      : bandBars
+        ? num('caps', 'Cap size', 6, 0, 24)
+        : '') +
+    (hasWhiskers || hasBands
+      ? both(
+          select('errorPattern', 'Stroke', errorLines, 'solid'),
+          num('errorWeight', 'Width', '', 0.1, 10),
+        ) +
         picker('errorColor', 'Interval color', s.ink || '#202d46') +
-        (has(...errorTypes) ? select('errorSide', 'Y interval', errorSides, 'both') : '') +
+        (hasBands || has(...errorTypes) ? select('errorSide', 'Y interval', errorSides, 'both') : '') +
         (has('xyerror') ? select('xErrorSide', 'X interval', xErrorSides, 'both') : '') +
         b('resetError:chart', 'rotate-ccw', 'Default intervals', '', 'lab-link')
       : '') +
     both(num('barWidth', 'Bar width', 0.66, 0.1, 1, 0.05), num('jitter', 'Jitter', 0.42, 0, 0.9, 0.03)) +
-    num('band', 'Ribbon color strength', 0.18, 0, 1, 0.01) +
     check('zeroLine', 'Reference line at zero')
   const liveTests = () => {
     const p = c.plot?.facets
@@ -3557,7 +3616,7 @@ async function openDataLab({
     if (action === 'resetError') {
       const row = arg === 'chart' ? style : style.tones?.[+arg]
       if (!row) return
-      for (const k of ['errorPattern', 'errorColor', 'errorWeight', 'errorSide', 'xErrorSide'])
+      for (const k of ['errorPattern', 'errorColor', 'errorWeight', 'errorSide', 'xErrorSide','bandMode','band','bandEvery'])
         delete row[k]
       if (arg === 'chart') {
         delete row.errors

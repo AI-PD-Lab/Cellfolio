@@ -398,3 +398,71 @@ test('Error strokes respect the displayed directions without changing either lim
   assert.throws(() => D.svg(panel(beyond, { yScale: 'log' })), /positive|log/i)
   assert.doesNotMatch(D.svg(panel(beyond, { yScale: 'log', errorSide: 'plus' })), /NaN|Infinity|undefined/)
 })
+
+test('Ribbons, limit lines and sampled bars retain both worksheet bounds', () => {
+  const values = [
+    [0, 1, 1, 1],
+    [1, 1, 1, 1],
+    [1, 0.8, 0.5, 0.9],
+    [3, 0.8, 0.5, 0.9],
+    [3, 0.6, 0.3, 0.85],
+    [4, 0.3, 0.05, 0.65],
+  ]
+  const plot = { series: [series('band', values)] }
+  const ink = '#da5303'
+  for (const horizontal of [false, true])
+    for (const invertY of [true, false]) {
+      const style = {
+        horizontal,
+        invertY,
+        bandMode: 'lines',
+        errorPattern: 'dash',
+        errorColor: ink,
+        errorWeight: 1.55,
+      }
+      function strokes(s) {
+        const trace = []
+        const chart = panel(plot, { ...style, ...s })
+        D.render(chart, (e) => trace.push(e))
+        assert.deepEqual(chart.plot.series[0].points, values)
+        return trace.filter((v) => v.stroke === ink)
+      }
+      const limits = strokes({})
+      assert.equal(limits.length, 2)
+      assert.ok(limits.every((v) => v.sw === 1.55 && v.pattern === 'dash' && !v.d.endsWith('Z')))
+      for (const mode of ['none', 'fill']) assert.equal(strokes({ bandMode: mode }).length, 0)
+      assert.equal(strokes({ tones: [{ bandMode: 'lines', errorSide: 'plus' }] }).length, 1)
+      // Four unique X values, first with zero width. The stride selects X=0,3.
+      const bars = strokes({ tones: [{ bandMode: 'bars', bandEvery: 2 }] })
+      assert.equal(bars.length, 3)
+      assert.equal(bars.filter((v) => v.pattern === 'dash').length, 1)
+      assert.equal(strokes({ bandMode: 'bars', caps: 0 }).length, 3)
+      assert.equal(strokes({ bandMode: 'bars', errorSide: 'minus' }).length, 6)
+      assert.equal(strokes({ bandMode: 'ribbon', errorSide: 'plus' }).length, 1)
+      const tagged = { ...style, tones: [{ bandMode: 'fill', band: 0.6, errorColor: ink }] }
+      const next = S.matchStyle({ tones: [{ errorSide: 'minus' }] }, tagged)
+      assert.equal(next.tones[0].errorSide, 'minus')
+      assert.equal(next.tones[0].band, 0.6)
+      assert.equal(next.tones[0].bandMode, 'fill')
+      assert.equal(next.bandMode, 'lines')
+    }
+  assert.throws(() => S.style({ bandEvery: 0.5 }), /bandEvery/)
+  const f = {
+    series: [
+      series('fan', [
+        [1, 4, 0, 9, 2, 6],
+        [2, 4, 1, 7, 2, 6],
+      ]),
+    ],
+  }
+  for (const bandMode of ['lines', 'ribbon', 'fill', 'bars', 'none']) {
+    const chart = panel(f, { bandMode, errorColor: ink, errorSide: 'plus', yScale: 'log' })
+    const svg = D.svg(chart)
+    assert.doesNotMatch(svg, /undefined|NaN|Infinity/)
+    assert.ok(new Resvg(svg).render().height > 0)
+    if (bandMode === 'lines') assert.equal(svg.split('stroke="' + ink + '"').length - 1, 2)
+  }
+  const spec = S.styleSchema().properties
+  assert.ok(spec.tones.items.properties.bandMode.enum.includes('bars'))
+  assert.equal(spec.bandEvery.type, 'integer')
+})

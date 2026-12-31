@@ -534,6 +534,7 @@ const ScienceData = (() => {
     heading: ['dark', 'light', 'plain'],
     pattern: ['solid', 'dash', 'dot'],
     errors: ['caps', 'lines', 'none'],
+    bandMode: ['ribbon','fill','lines','bars','none'],
     errorSide: ['both', 'plus', 'minus'],
     xErrorSide: ['both', 'plus', 'minus'],
     errorPattern: ['solid', 'dash', 'dot'],
@@ -699,6 +700,7 @@ const ScienceData = (() => {
     groupPoint: [0.08, 1.5],
     gap: [0, 1],
     band: [0, 1],
+    bandEvery: [1, 1000, 1],
     riskSize: [7, 24],
     testAlpha: [0.000001, 1],
     testLimit: [1, 10, 1],
@@ -915,6 +917,8 @@ const ScienceData = (() => {
       'groupPoint',
       'axisWidth',
       'band',
+      'bandMode',
+      'bandEvery',
       'gap',
       'riskSize',
       'startAngle',
@@ -1064,6 +1068,9 @@ const ScienceData = (() => {
         weight: fields.weight,
         dot: fields.dot,
         pattern: fields.pattern,
+        bandMode: fields.bandMode,
+        bandEvery: fields.bandEvery,
+        band: fields.band,
         errorSide: fields.errorSide,
         xErrorSide: fields.xErrorSide,
         errorPattern: fields.errorPattern,
@@ -1294,7 +1301,7 @@ const ScienceData = (() => {
         ? { schema: objectField(Object.fromEntries(match.map((k) => [k, schema.properties[k]]))) }
         : {}),
       usage:
-        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Use errorSide and xErrorSide (both, plus, minus) to display one or both parts of an interval without changing the source. errorWeight, errorPattern and errorColor format the whiskers. Tone fields override the chart. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Annotations use x and y values. Set series and point indices to follow that plotted point on recalculation, with content value, pair, name, summary, detail or text. Position labels in local pixels with dx and dy. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Use options.facet.by in analyze_figure for grouped panels on supported methods. facetColumns controls wrapping, facetScales shares the numeric axes globally, freely, or within grid columns for X and grid rows for Y. Panel comparisons use the correction in options.facet.adjust. Choose settings appropriate to the chart type.',
+        'For a new analysis use analyze_figure outputs[].preset and outputs[].style. For an existing chart use edit_figure with chartStyle. Use from with an existing chart ID to copy its appearance. copySeries defaults true and preserves names and visibility. Set copyScales to include axis and color limits. Use bandMode ribbon, fill, lines, bars or none for fitted intervals and nested quantile fans. band sets color strength, bandEvery selects the stride for bars at distinct X values. Limits use errorColor, errorWeight, errorPattern and errorSide. Use errorSide and xErrorSide (both, plus, minus) to display one or both parts of an interval without changing the source. errorWeight, errorPattern and errorColor format the whiskers. Tone fields override the chart. Fields merge unless replace is true. Presets preserve titles, axis limits, links and individual series colors. clear removes named settings. Use inspect_chart to read the data, options, shapes and palette indices. Series styles are an array indexed by paint from zero. Annotations use x and y values. Set series and point indices to follow that plotted point on recalculation, with content value, pair, name, summary, detail or text. Position labels in local pixels with dx and dy. Use secondAxis series and tones[].axis left/right for different units in separate series. The units mode shows the same data with rightFactor × Y + rightOffset. The right axis is on top in horizontal graphs. Use up to two axisBreaks per numeric axis, each with a from and to value strictly inside the axis. Optional weight and step apply before the break, lastWeight and lastStep apply to the final segment. Set extraTicks and references in data units. Put end on a reference to create a band. Date ticks use UTC days since 1970, unix uses seconds, clock uses decimal hours, and duration uses seconds. Use options.facet.by in analyze_figure for grouped panels on supported methods. facetColumns controls wrapping, facetScales shares the numeric axes globally, freely, or within grid columns for X and grid rows for Y. Panel comparisons use the correction in options.facet.adjust. Choose settings appropriate to the chart type.',
       examples,
     }
   }
@@ -1326,7 +1333,9 @@ const ScienceData = (() => {
         if (color(v.color)) tone.color = v.color
         if (color(v.errorColor)) tone.errorColor = v.errorColor
         if (numeric(v.errorWeight, 0.1, 10)) tone.errorWeight = v.errorWeight
-        for (const k of ['errorSide','xErrorSide','errorPattern'])
+        if (numeric(v.band, 0, 1)) tone.band = v.band
+        if (whole(v.bandEvery, 1, 1000)) tone.bandEvery = v.bandEvery
+        for (const k of ['errorSide','xErrorSide','errorPattern','bandMode'])
           if (styleChoices[k].includes(v[k])) tone[k] = v[k]
         if (typeof v.name === 'string') tone.name = text(v.name, 100)
         if (markers.includes(v.marker)) tone.marker = v.marker
