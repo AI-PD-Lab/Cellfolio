@@ -288,6 +288,11 @@ registration.tile_grid
 restore.blur
 restore.detail
 restore.psf
+scan.compare
+scan.kinetics
+scan.map
+scan.profile
+scan.straighten
 segment.active_contour
 segment.apply_classifier
 segment.assess

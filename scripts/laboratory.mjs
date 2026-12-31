@@ -113,7 +113,7 @@ const sourceImage = obj({
       'For the hdr example only. Simulate a 16-bit sRGB exposure at this EV offset. Omit for the original linear 32-bit target.',
   },
   sample: {
-    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera', 'hdr', 'spectra'],
+    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera', 'hdr', 'spectra', 'motion'],
     description: 'Use a synthetic example instead of uploaded bytes.',
   },
   part: {
@@ -739,6 +739,10 @@ export const laboratoryTools = [
       includeMarks: type(
         'boolean',
         'Return the calibrated measurement and counter marks on the active image. See measure.mark markGuide for the coordinate format.',
+      ),
+      includeScan: type(
+        'boolean',
+        'Return the latest scan.profile or scan.kinetics matrix and coordinates. See scanGuide for base64 layout, plane indices, calibration and trace anchors.',
       ),
       includeTracks: type(
         'boolean',

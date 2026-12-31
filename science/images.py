@@ -63,6 +63,7 @@ LOCAL = (
     "registration_ops",
     "pixel_formula",
     "volume_mesh",
+    "scanlines",
     "fiji_ops",
 )
 SEEDED = {"noise.add", "noise.add_specified", "noise.salt_pepper", "overlay.grid"}
@@ -79,6 +80,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import scanlines  # noqa: F401
         import restoration  # noqa: F401
         import unmix  # noqa: F401
         import light_stack  # noqa: F401
@@ -172,6 +174,10 @@ def image_catalog():
             import restoration
 
             commands[-1]["restorationGuide"] = restoration.GUIDE
+        if d["id"].startswith("scan."):
+            import scanlines
+
+            commands[-1]["scanGuide"] = scanlines.SCAN_FIELDS
         if d["id"].startswith("spectra."):
             import unmix
 
@@ -440,6 +446,7 @@ def params_for(op, raw, session):
             if (op.id, p.name) in (
                 ("tracking.edit_model", "changes"),
                 ("measure.mark", "marks"),
+                ("scan.kinetics", "traces"),
             ) and isinstance(value, list):
                 value = json.dumps(value)
             require(
@@ -504,6 +511,7 @@ def brief(img):
         "calibration": img.calibration.to_dict(),
         "display": display_luts.snapshot(img.display),
         "overlays": len(img.overlay),
+        **({"scanAxes": img.metadata["scan_axes"]} if "scan_axes" in img.metadata else {}),
         **({"linear": img._cf_scene_color} if hasattr(img, "_cf_scene_color") else {}),
     }
 
@@ -846,6 +854,10 @@ def run_step(session, step, index, ops, output, active_roi):
         roi = response["roi"]
     elif response.get("clear_roi") or session.active.data.shape[-2:] != old_shape[-2:] or key == "image.crop":
         roi = None
+    if output.get("_includeScan") and response.get("plot", {}).get("scan"):
+        from scanlines import public_scan
+
+        output["scan"] = public_scan(response["plot"]["scan"])
     add_graph(output, response)
     return roi
 
@@ -873,6 +885,7 @@ def image_job(body):
             "probe",
             "thumbnails",
             "includeTracks",
+            "includeScan",
             "includeMarks",
             "returnPreview",
             "includeRegions",
@@ -1007,11 +1020,13 @@ def image_job(body):
         )
         output["sources"].append({**brief(img), **meta})
     active_roi = None
+    output["_includeScan"] = bool_value(body.get("includeScan", False), "Include scan")
     for i, step in enumerate(steps):
         try:
             active_roi = run_step(session, step, i, ops, output, active_roi)
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RuntimeError) as error:
             raise ValueError(f"Step {i + 1} · {str(error)[:350]}") from None
+    del output["_includeScan"]
     native_versions = list(
         dict.fromkeys(
             r["version"]

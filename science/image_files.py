@@ -52,6 +52,7 @@ EXAMPLES = {
     "spots": "Fluorescent spots · 16-bit",
     "stack": "Two-channel Z stack",
     "timelapse": "Moving spots · time series",
+    "motion": "Motion along a path · 2 channels",
     "volume": "Fluorescent beads · 3D phantom",
     "rgb": "RGB color chart",
     "camera": "Camera RAW · Bayer chart",
@@ -76,6 +77,10 @@ def example(key):
     from lumen.core.image import LumenImage, Calibration
 
     require(key in EXAMPLES, "Select an image example.")
+    if key == "motion":
+        from scanlines import moving_peaks
+
+        return moving_peaks()
     if key == "spectra":
         from unmix import synthetic
 

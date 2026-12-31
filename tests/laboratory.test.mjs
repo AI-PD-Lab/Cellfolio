@@ -561,6 +561,20 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     returnPreview: false,
   })
   assert.equal(invalidMapping.isError, true)
+  const scanGuide = await api.execute('science_catalog', { area: 'images', id: 'scan.kinetics' })
+  const lineScan = await talk('process_image', {
+    sources: [{ sample: 'motion' }],
+    recipe: { steps: [scanGuide.command.scanGuide.example] },
+    returnPreview: false,
+    includeScan: true,
+  })
+  assert.equal(lineScan.isError, undefined, lineScan.content[0].text.slice(0, 200))
+  const kymo = JSON.parse(lineScan.content[0].text)
+  assert.equal(kymo.scan.axisUnit, 's')
+  assert.equal(kymo.scan.tracks[0].name, 'Object 1')
+  assert.equal(kymo.scan.tracks[0].rows.length, 4)
+  assert.equal(Buffer.from(kymo.scan.values, 'base64').length, kymo.scan.rows * kymo.scan.samples * 4)
+  assert.match(ScientificDrawing.svg(ScienceData.chart({ plot: kymo.plots[0] })), /Distance/)
   const modelGuide = await api.execute('science_catalog', { area: 'images', id: 'tracking.edit_model' })
   const motion = await talk('process_image', {
     sources: [{ sample: 'timelapse' }],
