@@ -249,14 +249,15 @@ const DataExplorer = (() => {
       return { data, roles: use, options, notes }
     }
     const add = (id, title, reason, method, indices, settings = {}, kind = 'plot', index = 0) => {
-      const count = complete(rows, indices)
+      const allIndices = [...indices, ...(settings.facet?.by || [])]
+      const count = complete(rows, allIndices)
       if (!count && indices.length > 1 && method !== 'describe' && method !== 'hist') return
       options.push({
         id,
         title,
         reason,
         method,
-        columns: names(indices),
+        columns: names(allIndices),
         options: { columns: indices, ...settings },
         kind,
         index,
@@ -323,6 +324,75 @@ const DataExplorer = (() => {
             [x, y],
             { mark: 'linepoints' },
           )
+        if (group != null && series == null && axis.distinct > 1) {
+          const grouped = new Map()
+          let consecutive = true
+          for (const row of rows) {
+            const k = clean(row[group])
+            if (!k) continue
+            if (!grouped.has(k)) grouped.set(k, { points: 0, times: new Map(), last: null })
+            const state = grouped.get(k)
+            if (!clean(row[x]) || !clean(row[y])) {
+              consecutive = false
+              continue
+            }
+            const time = number(row[x])
+            if (state.last != null && time <= state.last) consecutive = false
+            state.last = time
+            state.times.set(time, (state.times.get(time) || 0) + 1)
+            state.points++
+          }
+          const levels = Array.from(grouped.values())
+          const count = grouped.size
+          const repeated = levels.some((d) => d.points > d.times.size)
+          const draw = axis.axis && levels.every((d) => d.times.size >= 2)
+          const shared = [x, group, y]
+          if (count >= 2 && levels.every((d) => d.points >= 1)) {
+            add(
+              'series',
+              'Grouped XY',
+              repeated
+                ? 'Show readings with the mean at each X within each group.'
+                : 'Assign each group a separate series.',
+              'replicates_long',
+              shared,
+              { showData: repeated, error: 'none', connect: draw },
+            )
+            if (repeated && levels.every((d) => Array.from(d.times.values()).every((n) => n >= 2)))
+              add(
+                'spread',
+                'Group means and SD',
+                'Show the mean and standard deviation of each set of repeated readings.',
+                'replicates_long',
+                shared,
+                { showData: true, error: 'sd', connect: draw },
+              )
+          }
+          if (count >= 2 && count <= 6 && levels.every((d) => d.points >= 2))
+            add(
+              'multiples',
+              'Separate plots',
+              'Compare groups against the same numeric axes.',
+              'xy',
+              [x, y],
+              {
+                mark: draw && consecutive ? 'linepoints' : 'points',
+                facet: { by: [group], order: 'input', missing: 'omit' },
+              },
+            )
+        }
+        if (values.length > 1 && values.every((v) => complete(rows, [x, v]) >= 2))
+          add(
+            'overlay',
+            'Overlaid responses',
+            'Compare columns on one Y axis. Check that the units are compatible.',
+            'xy',
+            [x, ...values],
+            {
+              mark: axis.order && axis.axis && !axis.missing ? 'linepoints' : 'points',
+            },
+          )
+
         add('scatter', 'Scatter', 'Show pairs of numeric values without fitting a model.', 'xy', [x, y], {
           mark: 'points',
         })
@@ -422,7 +492,7 @@ const DataExplorer = (() => {
       (k) => k.startsWith('groups-') || k.startsWith('scatter-') || k.startsWith('histogram-'),
     )
     if (extra) selected.push(extra)
-    for (const id of ['histogram', 'points', 'cumulative', 'summary']) {
+    for (const id of ['series', 'histogram', 'points', 'cumulative', 'summary']) {
       if (ids.includes(id) && !selected.includes(id)) selected.push(id)
       if (selected.length === 4) break
     }
@@ -456,7 +526,34 @@ const DataExplorer = (() => {
       bars: b + ' by ' + a,
       describe: 'Descriptive statistics',
     }[v.method]
-    const values = { title: (heading || v.title).slice(0, 120), fill: 'solid' }
+    const caption =
+      v.id === 'series' || v.id === 'spread'
+        ? c + ' vs ' + a + ' by ' + b + (v.id === 'spread' ? ' · mean ± SD' : '')
+        : v.id === 'overlay'
+          ? 'Responses vs ' + a
+          : v.id === 'multiples'
+            ? b + ' vs ' + a + ' by ' + c
+            : heading
+    const values = { title: (caption || v.title).slice(0, 120), fill: 'solid' }
+    if (v.id === 'multiples')
+      Object.assign(values, {
+        facetScales: 'fixed',
+        facetHeader: 'rule',
+        facetColumns: Math.min(3, r.plots[v.index].facets.cells.length),
+        ratio:
+          r.plots[v.index].facets.cells.length === 3
+            ? 'portrait'
+            : r.plots[v.index].facets.cells.length === 2
+              ? 'square'
+              : 'landscape',
+        facetZoom: r.plots[v.index].facets.cells.length === 3 ? 128 : 158,
+        titleSize: 28,
+        size: 17,
+        facetSize: 19,
+        facetGap: 16,
+        legend: 'none',
+      })
+    if (['series', 'spread', 'overlay'].includes(v.id)) values.legend = 'bottom'
     if (v.method === 'cumulative') Object.assign(values, { x: a, yMin: 0, yMax: 1 })
     if (v.method === 'hist' && !sheet.imageResult) values.x = a
     if (v.kind === 'table') {
@@ -689,7 +786,7 @@ const DataExplorer = (() => {
     )
     if (
       items &&
-      /\b(?:panels?|options?|histograms?|raincloud|boxes|box (?:and points|plot)|boxplot|scatter(?: plot)?|points|dot plot|individual values|connected observations|line graph|cumulative(?: distribution)?|summary|descriptive statistics|statistics table|plate map|matched (?:plot|observations)|paired (?:plot|observations)|labeled bars|hexagons?)\b/.test(
+      /\b(?:panels?|options?|histograms?|grouped xy|overlaid responses|separate plots|group means and sd|raincloud|boxes|box (?:and points|plot)|boxplot|scatter(?: plot)?|points|dot plot|individual values|connected observations|line graph|cumulative(?: distribution)?|summary|descriptive statistics|statistics table|plate map|matched (?:plot|observations)|paired (?:plot|observations)|labeled bars|hexagons?)\b/.test(
         items[2],
       )
     ) {
@@ -792,6 +889,7 @@ const DataExplorer = (() => {
           'paired observations': 'paired',
         }
         const terms = action.value
+          .replace(/group means and sd/g, 'spread')
           .replace(/box and points/g, 'boxes')
           .replace(/^(?:panels?|options?) /, '')
           .split(/\s*(?:,|&|\band\b)\s*/)

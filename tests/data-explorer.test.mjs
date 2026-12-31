@@ -377,3 +377,49 @@ test('assist_figure compares a saved worksheet, revises the proposal, then place
   )
   assert.equal(records.get(id).doc.things.length, 0)
 })
+
+test('Replicated series, faceted observations and multiple responses use distinct explicit options', async (t) => {
+  const ctx = api(t)
+  if (!ctx) return
+  const source = make(
+    ['Time', 'Group', 'Signal', 'Intensity'],
+    (i) => [Math.floor(i / 6), 'ABC'[i % 3], 2 + i * 0.4, 6 - i * 0.2],
+    36,
+  )
+  const plan = D.suggest(source)
+  const [lines, spread, panels, overlay] = D.choose(plan, ['series', 'spread', 'multiples', 'overlay'])
+  assert.deepEqual(spread.options.columns, [0, 1, 2])
+  assert.equal(spread.options.error, 'sd')
+  assert.equal(lines.options.error, 'none')
+  assert.equal(lines.options.showData, true)
+  assert.equal(lines.options.connect, true)
+  assert.deepEqual(panels.options.columns, [0, 2])
+  assert.deepEqual(panels.options.facet.by, [1])
+  assert.equal(panels.options.mark, 'points')
+  assert.deepEqual(overlay.options.columns, [0, 2, 3])
+  assert.equal(overlay.options.mark, 'points')
+  for (const opt of [lines, spread, panels, overlay]) {
+    const entry = await D.calculate(source, opt, ctx.compute),
+      chart = D.graphical(entry)
+    assert.ok(A.ScientificDrawing.render(chart).length)
+    assert.deepEqual(chart.link.options, opt.options)
+    if (opt === spread) {
+      const [x, label, n, mean, low, high] = entry.result.tables[0].rows[0]
+      assert.deepEqual([x, label, n], [0, 'A', 2])
+      assert.ok(Math.abs(mean - 2.6) < 1e-8)
+      assert.ok(Math.abs(low - 2.6 + Math.SQRT2 * 0.6) < 1e-8)
+      assert.ok(Math.abs(high - 2.6 - Math.SQRT2 * 0.6) < 1e-8)
+    }
+    if (opt === panels) {
+      assert.equal(chart.plot.facets.cells.length, 3)
+      assert.equal(chart.style.facetScales, 'fixed')
+      assert.equal(chart.style.ratio, 'portrait')
+    }
+  }
+  source.rows[3][2] = ''
+  const sparse = D.suggest(source)
+  assert.ok(!sparse.options.some((v) => v.id === 'spread'))
+  assert.equal(D.choose(sparse, ['multiples'])[0].complete, 35)
+  const items = D.draft(source, null, D.draft(source).state, 'Keep only grouped XY and separate plots')
+  assert.deepEqual(items.state.views, ['series', 'multiples'])
+})
