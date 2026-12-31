@@ -4658,7 +4658,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       return {
         presets: m
           .catalog()
-          .filter((v) => (v.id + ' ' + v.label + ' ' + v.category).toLowerCase().includes(q)),
+          .filter((v) => m.matches(v,q)),
       }
     }
     if (name === 'inspect_brush') {

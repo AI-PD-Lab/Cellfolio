@@ -4,7 +4,7 @@ import vm from 'node:vm'
 import { engine, catalog, read, sourceSvg } from '../scripts/common.mjs'
 const byId = Object.fromEntries(catalog.map((o) => [o.id, o]))
 const r = vm.runInNewContext(
-  ['data', 'art', 'ml-art', 'biobrush', 'brush-pattern', 'render'].map((n) => read('public/' + n + '.js')).join('\n') +
+  ['data', 'art', 'ml-art', 'brush-structures', 'biobrush', 'brush-pattern', 'render'].map((n) => read('public/' + n + '.js')).join('\n') +
     '\n;({art,partSource,partMarkup,partURI,exportSvg,credits})',
   { byId },
 )

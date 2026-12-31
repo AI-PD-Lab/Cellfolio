@@ -81,6 +81,7 @@ export const extensions = [
   'public/letter-warp.js',
   'public/typeset.js',
   'public/type-styles.js',
+  'public/brush-structures.js',
   'public/biobrush.js',
   'public/brush-path.js',
   'public/brush-pattern.js',

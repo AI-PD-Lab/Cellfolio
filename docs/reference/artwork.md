@@ -167,7 +167,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Lab_apparatus | Diamond grid | `bio_diamond_grid` |
 | Lab_apparatus | Rows of strips | `bio_strip_grid` |
 
-## Biological brushes (51)
+## Biological brushes (73)
 
 | Category | Name | Preset |
 | --- | --- | --- |
@@ -207,6 +207,28 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Vessels &amp; nerves | Myelinated axon | `axon` |
 | Vessels &amp; nerves | Nerve bundle | `bundle` |
 | Vessels &amp; nerves | Variable-width tube | `varicose` |
+| Vessels &amp; nerves | Spiny dendrite | `dendrite` |
+| Vessels &amp; nerves | Mushroom spines | `spineHeads` |
+| Vessels &amp; nerves | Thin spines | `thinSpines` |
+| Vessels &amp; nerves | Stubby spines | `stubbySpines` |
+| Vessels &amp; nerves | Synaptic contacts | `synapticContacts` |
+| Vessels &amp; nerves | Axon terminals | `boutons` |
+| Vessels &amp; nerves | Layered myelin | `lamellae` |
+| Vessels &amp; nerves | Axon with swellings | `swellings` |
+| Cell junctions | Adherens junction | `cadherins` |
+| Cell junctions | Desmosomes | `desmosomes` |
+| Cell junctions | Gap junction | `gapChannels` |
+| Cell junctions | Tight junction | `tightContacts` |
+| Cell junctions | Cell junctions in sequence | `junctionStrip` |
+| Cell junctions | Cell–matrix adhesion | `matrixAdhesion` |
+| Extracellular matrix | Laminin links | `lamininNet` |
+| Extracellular matrix | Proteoglycan aggregate | `proteoglycans` |
+| Extracellular matrix | Banded collagen fibril | `bandedCollagen` |
+| Extracellular matrix | Crosslinked fibrils | `linkedFibers` |
+| Extracellular matrix | Basal lamina | `basalLamina` |
+| Cells &amp; tissue | Bone cells in matrix | `boneCells` |
+| Cells &amp; tissue | Cartilage columns | `cartilage` |
+| Cells &amp; tissue | Adipose tissue | `adipose` |
 | Filaments | Collagen fiber | `collagen` |
 | Filaments | Fibril bundle | `fibrils` |
 | Filaments | Actin filament | `actin` |

@@ -25,7 +25,14 @@ const BrushGallery = (() => {
       ribbon: M.preset(key),
       unit: r.unit * 0.56,
     }
-    const result = '<svg viewBox="-4 -5 ' + (o.w + 8) + ' 181" aria-hidden="true">' + M.draw(o) + '</svg>'
+    const data = M.compile(o),
+      box = M.bounds(data) || { x: 0, y: 0, width: o.w, height: o.h }
+    const result =
+      '<svg viewBox="' +
+      bounds(box, Math.max(box.width, box.height) * 0.038) +
+      '" aria-hidden="true">' +
+      M.svg(data) +
+      '</svg>'
     cache.set(key, result)
     return result
   }
@@ -148,23 +155,7 @@ const BrushGallery = (() => {
     function gallery() {
       const cat = q('#bbCategory').value
       const filter = q('#bbFilter').value.toLowerCase().trim()
-      const filtered = rows.filter(
-        (v) =>
-          (
-            v.category +
-            ' ' +
-            v.label +
-            ' ' +
-            v.id +
-            ' ' +
-            M.preset(v.id)
-              .tracks.map((t) => M.alphabet[t.kind])
-              .join(' ')
-          )
-            .toLowerCase()
-            .includes(filter) &&
-          (!cat || cat === v.category),
-      )
+      const filtered = rows.filter((v) => (!cat || cat === v.category) && M.matches(v, filter))
       const categories = [...new Set(filtered.map((v) => v.category))]
       const tiles = categories
         .map(
@@ -711,7 +702,9 @@ const BrushGallery = (() => {
     }
     ui.field = (key, el, evt) => {
       if (el.closest('#labOverlay')) return
-      if (['filter', 'category'].includes(key)) return gallery()
+      // Replacing a button on blur can swallow the first click after a search.
+      if (key === 'filter') return evt === 'input' ? gallery() : undefined
+      if (key === 'category') return evt === 'change' ? gallery() : undefined
       const [part, k, j] = key.split('.')
       const v =
         el.type === 'checkbox'

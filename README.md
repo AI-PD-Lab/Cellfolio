@@ -99,7 +99,7 @@ Choose **Bio icons** for 6,244 illustrations. Start with one of 154 adjustable d
 
 <p align="center"><img src="docs/images/illustration-studio.png" width="930" alt="Illustration studio controls for cell shape, surface projections, the nucleus and granules"></p>
 
-Draw a membrane or a DNA strand, then bend or cut it anywhere along its path. Enter the letters on one strand and adjust the four ends independently. Select artwork to [make a pattern brush](docs/illustration.md#make-a-pattern-brush), then edit individual repeats. [Symmetry](docs/illustration.md#draw-in-symmetry) keeps reflected strokes linked to the original.
+[Brush studio](docs/illustration.md#draw-a-biological-brush) includes 73 editable designs for membranes, nerves, cell junctions, extracellular matrix and other structures. Bend or cut a brush anywhere along its path. Enter the letters on one strand and adjust the four ends independently. Select artwork to [make a pattern brush](docs/illustration.md#make-a-pattern-brush), then edit individual repeats. [Symmetry](docs/illustration.md#draw-in-symmetry) keeps reflected strokes linked to the original.
 
 <p align="center"><img src="docs/images/pattern-studio.png" width="930" alt="Pattern Studio showing fourteen individual blood cells and a second editable brush for the vessel wall"></p>
 

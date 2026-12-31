@@ -139,7 +139,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `arrangeGrid` | Arrange groups in rows with consistent column widths and row heights. |
 | `artboard` | Actions: new, duplicate, switch, delete, rename, setup, reorder, copySelection or moveSelection. board is an existing board ID, id assigns a new ID. width, height and bleed in px, printWidth in mm, paper in #rrggbb. index starts at zero. scale fits the artwork, center preserves size. New and copied boards become active. |
 | `asset` | Insert a portable artwork document with independent layers and resources. Use place_asset for a saved library ID. |
-| `bioBrush` | Draw a custom scientific brush along an editable path. Use browse_brushes for tissue, membrane, vessel and filament presets and inspect_brush for details. |
+| `bioBrush` | Draw a custom scientific brush along an editable path. Use browse_brushes for membranes, cells, nerves, junctions, filaments and extracellular matrix and inspect_brush for details. |
 | `blockStyle` | Change ML module appearance and adapt label contrast. |
 | `branch` | Make a branching arrow with any combination of free and linked ends. Insert, convert an ordinary connector, update, reverse, edit one arm, distribute, detach or release. Use inspect_branches to get endpoints in page coordinates. |
 | `brush` | Repeat a motif along 2–64 normalized points. Default brush uses a bilayer. |

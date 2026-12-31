@@ -426,6 +426,7 @@ For an ink stroke use `inspect_ink` and the `ink` operation with `{"action":"wid
 
 ## Work with editable brushes
 
+- Search `browse_brushes` by part or preset, for example `query: "matrix anchor"`. Use `preset: "matrixAdhesion"` to read its layers. Insert the brush in `edit_figure` with `{"op":"bioBrush","options":{"preset":"matrixAdhesion","form":"bend"}}`. The [brush guide](illustration.md#draw-a-biological-brush) explains how layer positions and markers work.
 - Call `inspect_brush` on a stroke to read anchor positions and handles. The result also includes the biological tracks, displayed DNA letters or individual repeat placements for that kind of stroke.
 - In `edit_figure`, use `brushEdit` with `action: "cut"` and `at: 0.4` to split at 40% of the path. Use `gap` or `trim` with `at` and `to` for two boundaries. The first fragment keeps the source ID. To edit an individual cubic handle, set `action: "control"`, the anchor `index`, `side` (0 incoming or 1 outgoing), and `delta` in fractions of the layer width and height.
 - Use `patternBrush` with `sources` set to the selected layer IDs. Choose a `form` or pass a curve ID as `from`. A `values` object accepts `order` (together, cycle or random), count, phase, size, scatter and rotation settings. Use `action: "adjust"` with a zero-based `index` and `mark` to change one placement. The `extract` and `release` actions return editable layers.

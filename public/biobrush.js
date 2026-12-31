@@ -40,6 +40,7 @@ const BioBrush = (() => {
     muscle: 'Spindle cell',
     axon: 'Myelin segment',
     branch: 'Nerve ending',
+    ...BrushStructures.names,
     hair: 'Bristle',
     fiber: 'Fiber bundle',
     globule: 'Granule',
@@ -57,6 +58,8 @@ const BioBrush = (() => {
     membrane: 'Membranes',
     cells: 'Cells & tissue',
     vessels: 'Vessels & nerves',
+    contacts: 'Cell junctions',
+    matrix: 'Extracellular matrix',
     fibers: 'Filaments',
     pattern: 'Design',
   }
@@ -389,6 +392,7 @@ const BioBrush = (() => {
       [1, 0.8],
     ],
   }))
+  BrushStructures.register(add)
   add('collagen', 'fibers', 'Collagen fiber', 44, 'bend', 'lagoon', (m) => ({
     tracks: [0, 1, 2].map((tone, i) =>
       m.layer('wave', 0, 0.113, tone, { step: 1.75, phase: i / 3, amplitude: 0.23 }),
@@ -1277,6 +1281,8 @@ const BioBrush = (() => {
         )
         orb(0.43, i * 0.434, 0.127, 0.073, d)
       }
+    } else if (Object.hasOwn(BrushStructures.names, k)) {
+      BrushStructures.motif(k, { c, d, e, u, w, orb, line, organic, rect, bar, both })
     } else if (k === 'hair') {
       line(
         [
@@ -1459,6 +1465,42 @@ const BioBrush = (() => {
         .join('') +
       '</g>'
     )
+  }
+  // The drawing code only emits absolute M, L, C and Z commands.
+  // Include control points and stroke radii so even curved tips fit the swatch.
+  function bounds({ paths }) {
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity
+    for (const { d, weight } of paths) {
+      const half = weight / 2
+      for (const pair of d.matchAll(/(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)/g)) {
+        const x = Number(pair[1]),
+          y = Number(pair[2])
+        left = Math.min(left, x - half)
+        top = Math.min(top, y - half)
+        right = Math.max(right, x + half)
+        bottom = Math.max(bottom, y + half)
+      }
+    }
+    return Number.isFinite(left) ? { x: left, y: top, width: right - left, height: bottom - top } : null
+  }
+  function matches(v, query = '') {
+    if (!query) return true
+    const art = preset(v.id)
+    const tags = [
+      v.id,
+      v.label,
+      v.category,
+      BrushStructures.keywords[v.id] || '',
+      ...[...art.tracks, ...art.pins].map((t) => alphabet[t.kind]),
+    ]
+    const label = tags.join(' ').toLowerCase().replace(/[–-]/g, ' ')
+    return String(query)
+      .toLowerCase()
+      .split(/[\s–-]+/)
+      .every((s) => label.includes(s))
   }
   function draw(o, edit) {
     const data = compile(o)
@@ -1707,6 +1749,8 @@ const BioBrush = (() => {
     spine,
     geometry,
     compile,
+    bounds,
+    matches,
     draw,
     svg,
     release,

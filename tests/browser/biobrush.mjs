@@ -18,6 +18,18 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     await p.mouse.move(x + dx, y + dy, { steps: 10 })
     await p.mouse.up()
   }
+  assert.equal(
+    await run(
+      'Array.from(document.querySelectorAll("#bbGallery .bb-grid svg")).filter(svg=>{const b=svg.getBBox(),v=svg.viewBox.baseVal;return b.x<v.x||b.y<v.y||b.x+b.width>v.x+v.width||b.y+b.height>v.y+v.height}).length',
+    ),
+    0,
+  )
+  await p.locator('#bbFilter').fill('synapse bouton')
+  assert.equal(await p.locator('#bbGallery [data-cmd="pick:synapticContacts"]').count(), 1)
+  await go('pick:synapticContacts')
+  assert.equal(await p.locator('#bbTop strong').textContent(), 'Synaptic contacts')
+  await p.locator('#bbFilter').fill('')
+  await go('pick:fluid')
   await go('view:tracks')
   await go('focus:1')
   await field('t.kind').selectOption('sphingo')

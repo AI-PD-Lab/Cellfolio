@@ -38,6 +38,19 @@ All example data are synthetic. Box plots use linearly interpolated quartiles. W
 <img src="images/scientific-graphs.png" width="960" alt="Box plot editor with group and observation columns, axis limits, colors and a median toggle">
 </details>
 
+## Draw a biological brush
+
+Choose **Brushes → Brush studio**. Search by name or by part. For example, “synapse” brings up several spine shapes and terminals. “Matrix anchor” finds a drawing with four layers. The gallery includes 73 starting points and 61 individual motifs.
+
+<p align="center"><img src="images/brush-contacts.png" width="930" alt="Cell junction brush with individually adjustable membrane, anchor, actin and fibril layers"></p>
+
+- Use **Path** to set the curve, spacing and overall scale. Drag a blue point to move it. Click a white point to insert another. Option-click or Control-click a blue point to remove it.
+- In **Layers**, choose a repeated shape or band. Adjust its colors, size and position. Shorten an individual layer with **From** and **To**. **Repeat** controls the distance between neighbors and **Phase** shifts that row along the curve.
+- In **Markers**, choose a motif, click **Place** and click on the curve. Drag the marker to reposition it. Use **Cutout** to clear space in adjoining layers.
+- Choose **Save brush** to reuse the design. **Separate** converts a copy to grouped, editable vector objects. Choose whether to keep the live stroke.
+
+<p align="center"><img src="images/brush-nerve.png" width="930" alt="Synaptic contacts drawn with independently editable spines and terminals"></p>
+
 ## DNA brushes
 
 Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and drag on the canvas. Try the [editable DNA style sheet](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) to compare letters, color blocks, beads, a helix, a ladder and a single strand.

@@ -10,11 +10,17 @@ const create = (preset, options = {}) =>
 const update = (d, options) => E.author.edit(d, [action(options, ['source'])]).doc
 test('Every biological brush is an editable local vector graphic and can be separated', async () => {
   const keys = M.catalog().map((v) => v.id)
-  assert.ok(keys.length >= 51)
+  assert.equal(keys.length, 73)
+  assert.equal(M.icons.length, 61)
   for (const key of keys) {
     const d = create(key)
     const o = d.things[0]
     assert.equal(o.ribbon.preset, key)
+    const b = M.bounds(M.compile(o))
+    assert.ok(
+      b.x >= 0 && b.y >= 0 && b.x + b.width <= o.w && b.y + b.height <= o.h,
+      'Default viewport clips ' + key,
+    )
     assert.deepEqual(E.validate(d), d)
     const s = await E.graphics().svg(d)
     assert.match(s, /<path d="M/)
@@ -115,6 +121,25 @@ test('MCP catalog, recipe reading and batch edits agree on marker count and coor
   )
   const s = await api.execute('browse_brushes', { query: 'membrane' })
   assert.ok(s.presets.length >= 10)
+  for (const [query, id] of [
+    ['synapse bouton', 'synapticContacts'],
+    ['nerve myelin', 'lamellae'],
+    ['matrix anchor', 'matrixAdhesion'],
+    ['gap channel', 'gapChannels'],
+    ['adhesion plaque', 'desmosomes'],
+    ['cartilage matrix', 'proteoglycans'],
+  ]) {
+    const { presets } = await api.execute('browse_brushes', { query })
+    assert.ok(
+      presets.some((v) => v.id === id),
+      query,
+    )
+    const { preset } = await api.execute('browse_brushes', { preset: id })
+    const brush = create(id)
+    assert.deepEqual(preset, brush.things[0].ribbon)
+    const { report } = await E.press().publish(brush, { format: 'pdf' })
+    assert.equal(report.rasterLayers, 0, id)
+  }
   const { preset } = await api.execute('browse_brushes', { preset: 'fluid' })
   assert.ok(preset.tracks.length > 1)
   const guide = await api.execute('editor_guide', { command: 'bioBrush' })
