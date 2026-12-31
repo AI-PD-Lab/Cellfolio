@@ -96,6 +96,26 @@ const sourceImage = obj({
       rgb: { type: 'boolean' },
       flip: { type: 'boolean' },
       interleaved: { type: 'boolean' },
+      window: obj(
+        {
+          format: { enum: ['TIFF', 'BigTIFF', 'ImageJ TIFF', 'OME-TIFF', 'MRC'] },
+          series: index,
+          shape: obj(Object.fromEntries([...'xyztc'].map((k) => [k, { type: 'integer', minimum: 1 }]))),
+          ranges: obj(Object.fromEntries([...'xyztc'].map((k) => [k, { ...list(index, 3), minItems: 3 }]))),
+          names: list({ type: 'string', maxLength: 80 }, 96),
+          calibration: obj({
+            pixel_width: { type: 'number' },
+            pixel_height: { type: 'number' },
+            pixel_depth: { type: 'number' },
+            unit: { type: 'string' },
+            frame_interval: { type: 'number' },
+            time_unit: { type: 'string' },
+          }),
+          inverted: { type: 'boolean' },
+          magnitude: { type: 'boolean' },
+        },
+        ['format', 'shape', 'ranges'],
+      ),
       order: {
         enum: ['CZT', 'CTZ', 'ZCT', 'ZTC', 'TCZ', 'TZC'],
         description: 'Planes from fastest to slowest axis. Interleaved places channels together per pixel.',

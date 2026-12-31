@@ -30,7 +30,7 @@ def describe(p, raw=False):
         p,
         {"type", "width", "height", "channels", "slices", "frames"}
         | (
-            {"endian", "order", "offset", "gap", "interleaved", "rgb", "flip"}
+            {"endian", "order", "offset", "gap", "interleaved", "rgb", "flip", "window"}
             if raw
             else {"value", "color", "transparent"}
         ),
@@ -76,6 +76,56 @@ def canvas(name, settings):
         require(t * z == 1, "Transparent backgrounds require one image.")
         img._cf_alpha = np.zeros((h, w), np.uint8)
     return img, {"canvas": True}
+
+
+def window_info(window, shape):
+    """Validate a self-contained subset independently of the range reader."""
+    from images import fields
+    from lumen.core.image import Calibration
+
+    axes = "tzcyx"
+    fields(window, {"format", "series", "shape", "ranges", "calibration", "names", "inverted", "magnitude"})
+    fmt = window.get("format")
+    require(fmt in ("TIFF", "BigTIFF", "ImageJ TIFF", "OME-TIFF", "MRC"), "Choose a supported source format.")
+    series = integer(window.get("series", 0), "Series", 0, 65535)
+    original, selection = window.get("shape"), window.get("ranges")
+    fields(original, set(axes))
+    fields(selection, set(axes))
+    sizes, ranges = {}, {}
+    for axis, n in zip(axes, shape):
+        size = sizes[axis] = integer(original.get(axis), "Original size", 1, 2147483647)
+        span = selection.get(axis)
+        require(isinstance(span, list) and len(span) == 3, "Use first, last and step for each axis.")
+        first = integer(span[0], "First position", 0, size - 1)
+        last = integer(span[1], "Last position", first, size - 1)
+        step = integer(span[2], "Step", 1, size)
+        require(1 + (last - first) // step == n, "The selected range does not match the stored pixels.")
+        ranges[axis] = [first, last, step]
+    report = dict(format=fmt, series=series, shape=sizes, ranges=ranges)
+    for k in ("inverted", "magnitude"):
+        require(isinstance(window.get(k, False), bool), "Use true or false for " + k + ".")
+        if window.get(k):
+            report[k] = True
+    cal = Calibration()
+    settings = window.get("calibration", {})
+    fields(settings, {"unit", "pixel_width", "pixel_height", "pixel_depth", "frame_interval", "time_unit"})
+    for k, v in settings.items():
+        if k.endswith("unit"):
+            require(isinstance(v, str) and v.isprintable() and 0 < len(v) <= 20, "Provide a short unit name.")
+            setattr(cal, k, v)
+        else:
+            setattr(cal, k, finite(v, k, 0 if k == "frame_interval" else 1e-15, 1e12))
+    names = window.get("names")
+    if names is not None:
+        require(
+            isinstance(names, list)
+            and len(names) == shape[2]
+            and all(
+                isinstance(s, str) and 0 < len(s) <= 80 and not re.search(r"[\x00-\x1f\x7f]", s) for s in names
+            ),
+            "Check the selected channel names.",
+        )
+    return report, cal, names
 
 
 def binary(name, raw, p, notes):
@@ -128,8 +178,29 @@ def binary(name, raw, p, notes):
     if data.dtype.kind == "f":
         require(np.isfinite(data).any(), "Check the pixel type and byte order.")
     data = np.array(data, dtype=data.dtype.newbyteorder("="), copy=True, order="C")
-    img = LumenImage(data, name=name, axes="TZCYX", rgb=rgb)
-    return img, {"raw": True, "used": size, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    info = {"raw": True, "used": size, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    cal = names = None
+    if "window" in p:
+        require(
+            not (gap or offset or interleaved or p.get("flip")) and order == "CZT" and size == len(raw),
+            "The range must contain the selected pixels in channel, Z, then time order.",
+        )
+        selection, cal, names = window_info(p["window"], shape)
+        info["window"] = selection
+        notes.append(
+            "The embedded range contains selected samples only. It does not include the full source file."
+        )
+        if selection.get("magnitude"):
+            notes.append("Only magnitudes were retained from the complex map.")
+        if any(s[2] > 1 for s in selection["ranges"].values()):
+            notes.append(
+                "The range samples at regular intervals without averaging. Check sampling and calibration before measuring."
+            )
+    img = LumenImage(data, name=name, axes="TZCYX", rgb=rgb, calibration=cal, channel_names=names)
+    if info.get("window", {}).get("inverted"):
+        for channel in img.display.channels:
+            channel.inverted = True
+    return img, info
 
 
 def matrix(name, raw, notes):

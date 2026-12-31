@@ -2329,6 +2329,7 @@ function createAuthoring(engine, library) {
     ImageSequence,
     Storyboard,
     FigureMovie,
+    StackReader,
     DraftPlacement,
     DraftStory,
     PlotRevision,

@@ -282,7 +282,7 @@ const ScienceData = (() => {
         name,
         bytes: src.bytes,
         ...(src.part != null ? { part: src.part } : {}),
-        ...(src.raw ? { raw: plain(src.raw, 32) } : {}),
+        ...(src.raw ? { raw: plain(src.raw, src.raw.window ? 192 : 32) } : {}),
         ...(src.develop ? { develop: plain(src.develop, 40) } : {}),
         ...(src.matrix ? { matrix: true } : {}),
         series: src.series ?? 0,

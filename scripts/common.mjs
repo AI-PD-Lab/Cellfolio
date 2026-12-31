@@ -39,6 +39,11 @@ export const extensions = [
   'public/plot.js',
   'public/plot-groups.js',
   'public/motion-path.js',
+  'public/stack-compression.js',
+  'public/stack-tags.js',
+  'public/stack-tiff.js',
+  'public/stack-maps.js',
+  'public/stack-reader.js',
   'public/figure-movie.js',
   'public/storyboard.js',
   'public/artboards.js',
@@ -197,6 +202,9 @@ engine.readExample = async (id) => {
 engine.localAI = localAI
 engine.readAffinity = readAffinity
 engine.readSession = readSession
+engine.openStack = (file, options) => engine.author.StackReader.open(file, {
+  ...options, Parser: rendererRequire('@xmldom/xmldom').DOMParser,
+})
 engine.typesetEquations = typesetEquations
 engine.chemistry = async (input, signal) => {
   const codec = engine.author.ChemicalFiles
