@@ -14,7 +14,7 @@ const nameOf = (o, names) =>
   safe(
     o.layerName ||
       o.iconName ||
-      o.text ||
+      (o.text && (o.flow || o.typeset?.clip ? 'Text frame' : o.text)) ||
       o.table?.title ||
       o.chart?.title ||
       names.get(o.key) ||
@@ -36,7 +36,7 @@ function summarize(item, c, budget) {
   c[keys[item.type]]++
   budget.layers--
   budget.points -= item.paths?.reduce((a, p) => a + p.curves.length, 0) || 0
-  budget.runs -= item.runs?.length || 0
+  budget.runs -= (item.runs?.length || 0) + (item.frame?.paragraphs.length || 0)
   if (item.children) for (const child of item.children) summarize(child, c, budget)
   if (item.mask) c.masks++
   check(
@@ -63,6 +63,7 @@ function validate(settings) {
           'selection',
           'padding',
           'outlineType',
+          'textMode',
         ].includes(k),
       ),
     'Choose supported Affinity export options.',
@@ -73,6 +74,12 @@ function validate(settings) {
   check(!slices || ['none', 'only', 'also'].includes(slices), 'Choose pages, slices or both.')
   for (const k of ['bleed', 'flatten', 'transparent', 'includeHidden', 'outlineType'])
     check(settings[k] == null || typeof settings[k] === 'boolean', 'Choose true or false for ' + k + '.')
+  const textMode = settings.textMode ?? (settings.outlineType ? 'outlines' : 'frames')
+  check(
+    ['frames', 'lines', 'outlines'].includes(textMode),
+    'Choose editable frames, individual lines or outlines.',
+  )
+  check(!settings.outlineType || textMode === 'outlines', 'Choose a single mode for advanced text.')
   check(!settings.includeHidden || !settings.flatten, 'Hidden layers need editable export.')
   check(
     !settings.includeHidden || (!settings.slice && (!slices || slices === 'none')),
@@ -99,7 +106,7 @@ function validate(settings) {
         settings.padding <= 5000,
       'Use a selection to set padding from 0 to 5,000.',
     )
-  return { ...settings, slices: slices === 'none' ? undefined : slices, ratio }
+  return { ...settings, textMode, slices: slices === 'none' ? undefined : slices, ratio }
 }
 async function pixels(box, ctx, transparent = true) {
   const { w, h, x, y, d } = box
@@ -231,9 +238,20 @@ async function object(page, o, ctx) {
   let data
   try {
     if (o.src && !o.vector && !o.trace) throw new PixelLayer('image')
-    if (o.typeset && !options.outlineType) data = frameText(copy, editor.TypeLayout)
-    if (data) note(ctx, 'Advanced frames use editable lines in standard fonts. Check the text widths.')
-    else {
+    if (o.typeset && options.textMode !== 'outlines')
+      data = frameText(copy, editor.TypeLayout, options.textMode)
+    if (data?.frame) {
+      ctx.textFrames++
+      note(
+        ctx,
+        'Editable text frames keep their paragraphs and columns. Check font availability and line breaks.',
+      )
+      if (data.frame.inset)
+        note(ctx, 'Inset and vertically aligned text uses the inner writing area as the frame.')
+    } else if (data) {
+      ctx.lineFrames++
+      note(ctx, 'Some frames use individual editable lines to preserve positioning. Check the text widths.')
+    } else {
       if (o.typeset) note(ctx, 'Decorated, outlined or curved type is preserved as vector shapes.')
       const s = await renderer.svg({ w: page.w, h: page.h, things: [copy] }, true)
       try {
@@ -377,6 +395,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       end: Date.now() + 90000,
       liveEffects: 0,
       liveAdjustments: 0,
+      textFrames: 0,
+      lineFrames: 0,
       budget: { pixels: 18e6, layers: 24000, points: 400000, runs: 10000 },
       notes: new Set(),
       credits: new Set(),
@@ -421,6 +441,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         totals,
         liveEffects: ctx.liveEffects,
         liveAdjustments: ctx.liveAdjustments,
+        textFrames: ctx.textFrames,
+        lineFrames: ctx.lineFrames,
         dpi: resolution,
         credits,
         notes: [...ctx.notes],

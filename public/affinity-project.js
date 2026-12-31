@@ -644,12 +644,49 @@ const AffinityDocuments = (() => {
     String(t || '')
       .replace(/\r\n?|[\u2028\u2029]/g, '\n')
       .replace(/[\x00-\x08\x0B-\x1F]/g, '')
+  function frameSize(runs) {
+    // A heading or an emphasized first letter can be much larger than
+    // the body of the frame. Use the most represented size as its base.
+    const sizes = new Map()
+    let px = runs[0].size || 12,
+      most = 0
+    for (const r of runs) {
+      if (!(r.size > 0)) continue
+      const count = (sizes.get(r.size) || 0) + r.text.length
+      sizes.set(r.size, count)
+      if (count > most) {
+        most = count
+        px = r.size
+      }
+    }
+    return px
+  }
+  function paragraphOverrides(r, n, base, o, scale, px, notes) {
+    const p = r.paragraph
+    if (!p) return
+    const values = {}
+    const put = (k, v, standard, min, max) => {
+      if (Math.abs(v - standard) < 1e-6) return
+      values[k] = clamp(v, min, max)
+      if (v !== values[k]) notes.add('Some paragraph settings were limited to the supported spacing range.')
+    }
+    const a = p.align || n.align
+    if (align(a) !== o.align) values.align = align(a)
+    if ((a === 'Justify') !== (n.align === 'Justify')) values.justify = a === 'Justify'
+    put('indent', (p.first || 0) * scale.sx, (base.first || 0) * scale.sx, -500, 500)
+    put('left', (p.left || 0) * scale.sx, 0, 0, 2000)
+    put('right', (p.right || 0) * scale.sx, 0, 0, 2000)
+    put('before', (p.before || 0) * scale.sy, 0, 0, 2000)
+    put('paraGap', (p.after || 0) * scale.sy, (base.after || 0) * scale.sy, 0, 2000)
+    put('leading', (r.leading || p.leading || px * 1.2 * (p.auto || 1)) / px, o.leading, 1, 3)
+    if (Object.keys(values).length) return { em: o.fs, values }
+  }
   function textLayer(n, view, notes) {
     const runs = n.runs.filter((r) => r.text)
     if (!runs.length) return
     const head = runs[0],
       font = fontFor(head),
-      px = Math.max(head.size || 12, 0.01)
+      px = Math.max(validBox(n.box) ? frameSize(runs) : head.size || 12, 0.01)
     const axes = basis(n.matrix, view, notes)
     const scale = basis(n.typeMatrix || n.matrix, view, notes)
     const ink0 = ink(head.fill, notes)
@@ -690,6 +727,8 @@ const AffinityDocuments = (() => {
       if (r.tracking) style.tracking = clamp(r.tracking, -0.2, 1.5)
       if (r.strike) style.strike = true
       if (r.caps) style.case = 'uppercase'
+      const paragraph = paragraphOverrides(r, n, p, o, scale, px, notes)
+      if (paragraph) style.paragraph = paragraph
       if (Object.keys(style).length) marks.push({ start, end, style })
       const flags = (r.weight >= 600 ? 1 : 0) | (r.italic ? 2 : 0) | (r.underline ? 4 : 0)
       if (o.runs.at(-1)?.[2] === flags) o.runs.at(-1)[1] = end

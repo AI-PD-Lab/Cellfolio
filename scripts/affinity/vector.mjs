@@ -603,10 +603,105 @@ export function readVector(xml, DOMParser, scope, width, height) {
   return readNode(svg, {}, ctx)
 }
 
-// Advanced type is normally emitted as glyph outlines. Preserve the measured
-// baseline positions of frame text in individual editable lines when possible.
-// Path type and clipped decorations still use Cellfolio's original outlines.
-export function frameText(o, TypeLayout) {
+// A native column frame keeps all its author-entered paragraph breaks.
+// Reconstruct it from unwrapped text. Never export clipped overflow, inline
+// attachments, or the rest of a threaded story as part of a single frame.
+function columnFrame(o, data, TypeLayout) {
+  const t = o.typeset
+  if (o.flow || o.slant || data.overflow || !data.columns || data.attachments?.length) return
+  const story = TypeLayout.storyText(o)
+  if (story.wrapped || story.paragraphs.some((p) => p.complex)) return
+  const width = o.w - t.padding * 2
+  const available = o.h - t.padding * 2
+  const column = (width - (t.columns - 1) * t.gutter) / t.columns
+  if (column < 1 || available < 1) return
+  const vertical = t.vertical === 'bottom' ? 1 : t.vertical === 'middle' ? 0.5 : 0
+  const shift = (available - data.columns[0].height) * vertical
+  if (
+    data.columns.some((c) => c.rows.length && Math.abs(shift - (available - c.height) * vertical) > 0.001)
+  )
+    return
+  const x = t.padding,
+    y = t.padding + shift
+  const paragraphs = []
+  let offset = 0
+  for (const p of story.paragraphs) {
+    // Character counts in StBl are Unicode scalar offsets, including one
+    // separator or the terminal null, while editor selections use UTF-16.
+    offset += Array.from(o.text.slice(p.start, p.end)).length + 1
+    paragraphs.push({
+      end: offset,
+      align: p.justify ? 3 : p.align === 'middle' ? 1 : p.align === 'end' ? 2 : 0,
+      leading: p.leading,
+      first: p.indent,
+      left: p.left,
+      right: p.right,
+      before: p.before,
+      after: p.after,
+    })
+  }
+  const glyphWidth = (o.glyphWidth || 100) / 100
+  const runs = []
+  let prefix = '',
+    previous
+  for (const g of story.letters) {
+    if (g.linebreak) {
+      if (runs.length) runs.at(-1).text += '\u2029'
+      else prefix += '\u2029'
+      continue
+    }
+    if (
+      g.inlineId ||
+      g.highlight ||
+      g.missing ||
+      g.tab ||
+      g.baseline ||
+      g.c !== o.text.slice(g.position, g.next)
+    )
+      return
+    const settings = {
+      size: g.fs,
+      family: TypeLayout.fonts[g.font],
+      bold: g.bold,
+      italic: g.italic,
+      fill: rgba(g.color),
+      tracking: g.extra / (g.fs * glyphWidth) || 0,
+      horizontal: glyphWidth,
+      underline: g.underline,
+      strike: g.strike,
+    }
+    const key = JSON.stringify(settings)
+    if (previous === key) runs.at(-1).text += g.c
+    else {
+      const suffix =
+        (g.bold ? 'Bold' : '') +
+        (g.italic ? (g.font === 'inter' || g.font === 'serif' ? 'Italic' : 'Oblique') : '')
+      const root = settings.family.replaceAll(' ', '')
+      const post = root + (suffix ? '-' + suffix : g.font === 'inter' ? '-Regular' : '')
+      runs.push({ ...settings, post, text: prefix + g.c })
+      previous = key
+      prefix = ''
+    }
+  }
+  if (!runs.length || runs.length > 1024 || paragraphs.length > 1024) return
+  const text = runs.map((r) => r.text).join('')
+  if (text !== o.text.replaceAll('\n', '\u2029')) return
+  const matrix = transform(
+    'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ' ' + o.w / 2 + ' ' + o.h / 2 + ')',
+  )
+  const frame = {
+    bounds: [x, y, x + width, t.padding + available],
+    widths: Array(t.columns).fill(column),
+    gutters: Array(t.columns - 1).fill(t.gutter),
+    inset: !!(x || y),
+    paragraphs,
+  }
+  return { type: 'text', ...runs[0], text, width, runs, matrix, frame }
+}
+
+// Keep measured lines editable when a shared frame would substantially
+// change their positions. Curved and decorated type still uses outlines.
+export function frameText(o, TypeLayout, mode = 'frames') {
   const t = o.typeset
   if (
     !t ||
@@ -633,6 +728,8 @@ export function frameText(o, TypeLayout) {
     data.glyphs.some((g) => g.leader || g.highlight || g.missing || g.tab || g.angle)
   )
     return null
+  const native = mode === 'frames' && columnFrame(o, data, TypeLayout)
+  if (native) return native
   const lines = []
   for (const g of data.glyphs) {
     let row = lines.at(-1)

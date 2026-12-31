@@ -445,6 +445,10 @@
   width: 102px;
   margin: 0;
 }
+#dialog .aw-res #aw-text {
+  width: 144px;
+  max-width: 62%;
+}
 .aw-foot {
   margin-top: 19px;
   justify-content: space-between;

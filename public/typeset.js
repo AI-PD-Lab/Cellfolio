@@ -797,6 +797,41 @@ const TypeLayout = (() => {
     }
     return { end, scale, overflow, glyphs: draw, path, visible: 1, rows: 1 }
   }
+  // Resolve a story before wrapping. Keep the original spaces and paragraph
+  // boundaries that a paint-only glyph list necessarily omits.
+  function storyText(o) {
+    const t = validate(o.typeset || {}, o.text.length)
+    const { styles } = info(o)
+    const paragraphs = []
+    let start = 0
+    for (const text of o.text.split('\n')) {
+      const end = start + text.length
+      const p = TypeStyles.paragraph(o, t, styles[start]?.paragraph)
+      paragraphs.push({
+        start,
+        end,
+        align: p.align || o.align,
+        justify: p.justify,
+        leading: (p.fs || o.fs) * (p.leading || o.leading || 1.25),
+        indent: p.indent,
+        left: p.left || 0,
+        right: p.right || 0,
+        before: p.before || 0,
+        after: p.paraGap,
+        complex: !!(
+          p.list !== 'none' ||
+          p.drop > 1 ||
+          p.tabs?.length ||
+          p.keep ||
+          p.together ||
+          p.orphans > 1 ||
+          p.widows > 1
+        ),
+      })
+      start = end + 1
+    }
+    return { paragraphs, letters: tokens(o, t), wrapped: TextWrap.active(o) }
+  }
   function layout(o) {
     const t = validate(o.typeset || {}, o.text.length)
     const data = t.mode === 'frame' ? frame(o, t, o.flow?.from || 0) : along(o, t)
@@ -1428,6 +1463,7 @@ const TypeLayout = (() => {
     defaults,
     validate,
     flowData,
+    storyText,
     info,
     assign,
     range,

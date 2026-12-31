@@ -335,3 +335,161 @@ test('Export keeps the full rendered result of a range-limited adjustment', asyn
   assert.equal(next.things[0].kind, 'image')
   assert.ok(!next.things[0].appearance?.effects)
 })
+
+// Preserve blank paragraphs, multiple spaces and explicit paragraph formatting
+// even when the words originally spanned several display lines or columns.
+test('A multiline legend reopens as one reflowable column frame with distinct paragraphs and fonts', async () => {
+  const T = E.author.TypeLayout
+  const text =
+    'Quantitative measurements\nPanel a. Paired signal Δ and reference (µm)  at 25 °C over 45 frames.\n\nPanel b. Individual traces and the mean of three wells.'
+  const i = text.indexOf('\n') + 1,
+    j = text.indexOf('Panel b.'),
+    k = text.indexOf('reference')
+  const p = {
+    name: 'Frame test',
+    w: 720,
+    h: 460,
+    things: [
+      {
+        id: 'caption',
+        layerName: 'Legend',
+        kind: 'text',
+        x: 60,
+        y: 70,
+        w: 590,
+        h: 190,
+        fs: 19,
+        color: '#194162',
+        rot: -3,
+        leading: 1.28,
+        align: 'start',
+        text,
+        glyphWidth: 96,
+        typeset: {
+          mode: 'frame',
+          vertical: 'top',
+          font: 'sans',
+          columns: 2,
+          gutter: 20,
+          paraGap: 8,
+          marks: [
+            { start: 0, end: i, style: { font: 'serif', color: '#003D41', tracking: 0.02 } },
+            {
+              start: i,
+              end: j,
+              style: {
+                paragraph: {
+                  em: 19,
+                  values: {
+                    indent: 8,
+                    before: 6,
+                    left: 8,
+                    right: 5,
+                    leading: 1.45,
+                    paraGap: 4,
+                    align: 'end',
+                  },
+                },
+              },
+            },
+            {
+              start: j,
+              end: text.length,
+              style: { paragraph: { em: 19, values: { align: 'middle' } }, strike: true },
+            },
+          ],
+        },
+        runs: [
+          [0, i, 1],
+          [i, k, 0],
+          [k, k + 9, 2],
+          [k + 9, text.length, 0],
+        ],
+      },
+    ],
+  }
+  let doc = E.validate(p)
+  const expected = T.layout(doc.things[0])
+  for (let pass = 0; pass < 2; pass++) {
+    const { report, data } = await E.writeAffinity(doc)
+    assert.equal(report.textFrames, 1)
+    assert.equal(report.lineFrames, 0)
+    assert.equal(report.totals.labels, 1)
+    assert.equal(report.totals.rendered, 0)
+    const raw = await read(data)
+    assert.deepEqual(raw.warnings, [])
+    const [frame] = raw.spreads[0].nodes
+    assert.equal(frame.tag, 'TxtF')
+    assert.equal(frame.columns, 2)
+    assert.equal(frame.runs.find((r) => r.text === 'reference').paragraph.before, 6)
+    assert.equal(frame.runs.find((r) => r.text === 'reference').paragraph.left, 8)
+    assert.equal(frame.runs.at(-1).paragraph.align, 'Center')
+    doc = E.validate(A.convert(raw, 'Caption').project)
+    assert.equal(doc.things.length, 1)
+    const [o] = doc.things
+    assert.equal(o.text, text)
+    assert.equal(o.typeset.columns, 2)
+    assert.equal(o.rot, -3)
+    assert.ok(Math.abs(o.typeset.gutter - 20) < 1e-5)
+    assert.equal(o.glyphWidth, 96)
+    const result = T.layout(o)
+    assert.equal(result.overflow, false)
+    assert.equal(result.glyphs.length, expected.glyphs.length)
+    result.glyphs.forEach((g, i) => {
+      const h = expected.glyphs[i]
+      for (const field of ['x', 'y', 'fs', 'width', 'extra'])
+        assert.ok(Math.abs(g[field] - h[field]) < 1e-5, field + ' at ' + i)
+      for (const field of ['c', 'font', 'bold', 'italic', 'color', 'strike'])
+        assert.equal(g[field], h[field], field + ' at ' + i)
+    })
+  }
+  doc.things[0].w += 90
+  assert.ok(T.layout(doc.things[0]).rows < expected.rows)
+})
+test('Keep full visible paragraphs, never encode hidden overflow in a frame', async () => {
+  const text = 'First row\nSecond row\nThird row'
+  const box = {
+    kind: 'text',
+    x: 10,
+    y: 15,
+    w: 240,
+    h: 120,
+    fs: 18,
+    color: '#112233',
+    text,
+    typeset: { mode: 'frame', padding: 8, clip: true, vertical: 'middle' },
+  }
+  const save = async (o) => E.writeAffinity({ ...simple, things: [{ id: 'type', ...o }] })
+  const store = fileStore()
+  const api = service(E, store, origin)
+  const { id } = await api.execute('import_figure', {
+    project: { ...simple, things: [{ id: 'type', ...box }] },
+  })
+  const options = { id, format: 'af' }
+  const lines = await api.execute('export_figure', { ...options, textMode: 'lines' })
+  assert.equal(lines.textFrames, 0)
+  assert.equal(lines.lineFrames, 1)
+  assert.equal(lines.totals.labels, 3)
+  await assert.rejects(
+    api.execute('export_figure', { ...options, textMode: 'frames', outlineType: true }),
+    /single mode/,
+  )
+  await assert.rejects(api.execute('export_figure', { ...options, textMode: 'other' }))
+  const a = await save(box)
+  assert.equal(a.report.textFrames, 1)
+  const doc = E.validate(A.convert(await read(a.data), 'Box').project)
+  assert.equal(doc.things[0].text, text)
+  assert.equal(doc.things[0].w, 224)
+  assert.ok(a.report.notes.some((n) => n.includes('inner writing area')))
+  const b = await save({ ...box, h: 46, typeset: { ...box.typeset, vertical: 'top' } })
+  assert.equal(b.report.textFrames, 0)
+  const raw = await read(b.data)
+  assert.ok(!JSON.stringify(raw.spreads).includes('Third row'))
+  const c = await save({ ...box, typeset: { ...box.typeset, list: 'number' } })
+  assert.equal(c.report.textFrames, 0)
+  assert.equal(c.report.lineFrames, 1)
+  const outline = await E.writeAffinity({ ...simple, things: [box] }, { outlineType: true })
+  assert.equal(outline.report.textFrames, 0)
+  assert.equal(outline.report.totals.labels, 0)
+  assert.ok(outline.report.totals.curves > 0)
+})

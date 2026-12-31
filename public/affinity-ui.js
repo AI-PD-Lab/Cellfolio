@@ -595,7 +595,9 @@ function affinitySaveDialog(figure, initial = {}) {
       '<label class="aw-res">Image scale<select id="aw-ratio"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>' +
       tick('transparent', 'Transparent paper') +
       tick('hidden', 'Include hidden layers') +
-      (B.items(figure).some((o) => o.typeset) ? tick('outline', 'Outline advanced text') : '') +
+      (B.items(figure).some((o) => o.typeset)
+        ? '<label class="aw-res">Advanced text<select id="aw-text"><option value="frames">Keep frames</option><option value="lines">Separate lines</option><option value="outlines">Outlines</option></select></label>'
+        : '') +
       (pages.some((p) => p.bleed) ? tick('bleed', 'Include bleed') : '') +
       '<small id="aw-help"></small></section></div>' +
       '<div class="aw-foot"><small id="aw-status" role="status"></small><button type="button" class="primary" id="aw-save" disabled>' +
@@ -670,7 +672,7 @@ function affinitySaveDialog(figure, initial = {}) {
     flatten: flat,
     transparent: el('transparent').checked,
     includeHidden: el('hidden').checked,
-    outlineType: !!el('outline')?.checked,
+    textMode: flat ? undefined : el('text')?.value,
     bleed: !!el('bleed')?.checked,
   })
   const prepare = async () => {
@@ -682,7 +684,7 @@ function affinitySaveDialog(figure, initial = {}) {
         location.protocol !== 'cellfolio:' &&
         !['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
       )
-        throw Error('Use the Cellfolio desktop app to save an Affinity file on this device.')
+        throw Error('Use the Cellfolio desktop app to save a layered drawing on this device.')
       const response = await fetch('/api/affinity-document', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -707,6 +709,7 @@ function affinitySaveDialog(figure, initial = {}) {
         : count(t.shapes + t.curves, 'vector') +
           ' · ' +
           count(t.labels, 'label') +
+          (data.report.textFrames ? ' (' + count(data.report.textFrames, 'text frame') + ')' : '') +
           ' · ' +
           count(t.images, 'image') +
           (data.report.liveEffects ? ' · ' + count(data.report.liveEffects, 'live effect') : '') +
@@ -720,7 +723,7 @@ function affinitySaveDialog(figure, initial = {}) {
       status(
         (bytes.length >= 1024 ** 2
           ? (bytes.length / 1024 ** 2).toFixed(1) + ' MB'
-          : Math.max(1, Math.round(bytes.length / 1024)) + ' KB') + ' · Affinity 3',
+          : Math.max(1, Math.round(bytes.length / 1024)) + ' KB') + ' · .af version 3',
       )
       save.disabled = false
     } catch (e) {
@@ -744,19 +747,25 @@ function affinitySaveDialog(figure, initial = {}) {
     el('credits').disabled = true
     el('editable').setAttribute('aria-pressed', String(!flat))
     el('flat').setAttribute('aria-pressed', String(flat))
-    if (el('outline')) el('outline').disabled = flat
+    if (el('text')) el('text').disabled = flat
     el('hidden').disabled = flat
     if (flat) el('hidden').checked = false
     el('help').textContent = flat
       ? 'The image scale applies to every page. Use a smaller scale for large artboards.'
-      : 'Image scale applies to pixels only. Charts and brushes become artwork. Keep your Cellfolio project for the data and settings.'
+      : el('text')?.value === 'outlines'
+        ? 'Convert advanced text to curves for exact glyph shapes. Simple labels stay editable.'
+        : el('text')?.value === 'lines'
+          ? 'Keep each line in place as you edit its words. Lines will no longer flow into one another.'
+          : el('text')
+            ? 'Keep paragraphs and columns together. Some layouts require separate lines or outlines. Check the report for details.'
+            : 'Image scale applies to pixels only. Charts and brushes become artwork. Keep your Cellfolio project for the data and settings.'
     el('layers').textContent = 'Layer report'
     el('notes').textContent = selected.size ? 'Checking layers…' : ''
     status(selected.size ? 'Preparing on this device…' : 'Choose at least one artboard.', !selected.size)
     showPreview()
     if (selected.size) timer = setTimeout(prepare, 160)
   }
-  for (const key of ['ratio', 'hidden', 'transparent', 'bleed', 'outline'])
+  for (const key of ['ratio', 'hidden', 'transparent', 'bleed', 'text'])
     if (el(key)) el(key).onchange = refresh
   el('flat').onclick = () => {
     flat = true
@@ -798,7 +807,7 @@ function affinitySaveDialog(figure, initial = {}) {
   save.onclick = () => {
     if (!ready || save.disabled) return
     download(ready.blob, ready.blob.type, 'af', figure.name)
-    status('Affinity document prepared.')
+    status('Layered drawing prepared.')
   }
   refresh()
 }

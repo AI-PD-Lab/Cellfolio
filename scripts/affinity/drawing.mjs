@@ -894,8 +894,8 @@ function tileImage({ width: w, height: h, pixels }, ctx) {
   return shared('DyBm', fields)
 }
 
-// Artistic text uses a single story per baseline. A terminal null has its
-// own attributes and counts as one character in the paragraph run.
+// Artistic text uses one story per baseline. A frame has a single story
+// spanning paragraphs and columns. Count the terminal null in both run lists.
 function typeDefaults() {
   const blank = fill(null),
     pen = line({}),
@@ -966,20 +966,28 @@ function typeDefaults() {
     ep,
     attachments,
   ]
-  const paragraphs = [0, 1, 2].map((align) =>
+  const paragraph = ({ align, leading = 0, left = 0, right = 0, first = 0, before = 0, after = 0 }) =>
     shared(
       'PAtt',
       [
-        ['Ints', 0x87, [align, 0, 0, 0, 0, 0, 0, 0, 1, 0, 5, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]],
-        ['Doub', 0x8a, [1, 0, 0, 0, 0, 0, 0, 0, 0.8, 1, 1.33, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]],
+        [
+          'Ints',
+          0x87,
+          [align, leading ? 2 : 0, 0, 0, 0, 0, 0, 0, 1, 0, 5, 2, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        ],
+        [
+          'Doub',
+          0x8a,
+          [1, leading, left, right, first, before, after, 0, 0.8, 1, 1.33, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ],
         ['Stri', 0xab, ['']],
         refs('Objs', paragraphObjects),
       ],
       [],
       3,
-    ),
-  )
-  return { blank, pen, glyphObjects, paragraphs }
+    )
+  const paragraphs = [0, 1, 2].map((align) => paragraph({ align }))
+  return { blank, pen, glyphObjects, paragraphs, paragraph }
 }
 function letterStyle(layer, t) {
   const font = (tag, { family = '', post = '', bold = false, italic = false }) =>
@@ -998,7 +1006,11 @@ function letterStyle(layer, t) {
     'GAtt',
     [
       ['Ints', 0x87, [layer.underline ? 1 : 0, layer.strike ? 1 : 0, 0, 0, 0, -1, -1, 0, 0, 0]],
-      ['Doub', 0x8a, [layer.size, 0, 0, 0, layer.tracking || 0, 0, 0, 0, 0, 0, 1, 1, 0, 0]],
+      [
+        'Doub',
+        0x8a,
+        [layer.size, 0, 0, 0, layer.tracking || 0, 0, 0, 0, 0, 0, layer.horizontal || 1, 1, 0, 0],
+      ],
       ['Stri', 0xab, ['', 'zxx', '', '']],
       refs('Objs', [
         fill(layer.fill || black),
@@ -1019,29 +1031,47 @@ function lettering(layer, ctx) {
   const n = Array.from(text).length,
     start = (-align * width) / 2,
     ascent = size * 0.75
-  const bounds = [start, -ascent, start + width, 0]
+  const layout = layer.frame
+  const bounds = layout?.bounds || [start, -ascent, start + width, 0]
   const run = (i, item) => [int('Indx', i), ref('Item', item)]
   let end = 0
   const runs = (layer.runs || [layer]).map((r) =>
     run((end += Array.from(r.text).length), letterStyle(r, t)),
   )
-  runs.push(run(n + 1, letterStyle({ ...layer, stroke: null, fill: black, size: 1 }, t)))
+  const finalStyle = layout ? layer.runs.at(-1) : { ...layer, stroke: null, fill: black, size: 1 }
+  runs.push(run(n + 1, letterStyle(finalStyle, t)))
+  const paraRuns = layout
+    ? layout.paragraphs.map((p) => run(p.end, t.paragraph(p)))
+    : [run(n + 1, t.paragraphs[align])]
+  if (end !== n || (layout && layout.paragraphs.at(-1).end !== n + 1))
+    throw Error('A text run does not match its story.')
   const block = shared(
     'StBl',
     [
       inline('Glyp', 'GStr', [str('Utf8', text + '\0')]),
       inline('GAtt', 'GlAS', [rows('Runs', 'GlAR', runs)]),
-      inline('PAtt', 'PaAS', [rows('Runs', 'PaAR', [run(n + 1, t.paragraphs[align])])]),
+      inline('PAtt', 'PaAS', [rows('Runs', 'PaAR', paraRuns)]),
     ],
     [],
     2,
   )
-  const frame = shared('ArFr', [['FrmB', 0x26, bounds], en('ArtA', align), num('ArtV', ascent)], ['Fram'])
-  const item = shared('TxtA', [], node)
+  const frame = layout
+    ? shared(
+        'CoFr',
+        [
+          ['FrmB', 0x26, bounds],
+          ['ColW', 0x8a, layout.widths],
+          ['GutW', 0x8a, layout.gutters],
+          bool('BalC', false),
+        ],
+        ['Fram'],
+      )
+    : shared('ArFr', [['FrmB', 0x26, bounds], en('ArtA', align), num('ArtV', ascent)], ['Fram'])
+  const item = layout ? shared('TxtF', [], node, 2) : shared('TxtA', [], node)
   item.fields = [
     ref('StSt', shared('Stry', [refs('Blok', [block])], [], 3)),
     ref('TxtH', frame),
-    bool('IgTW', true),
+    bool('IgTW', !layout),
     bool('IgBG', false),
     ...base(layer),
     ref('Opts', null),
@@ -1059,7 +1089,7 @@ function lettering(layer, ctx) {
     bool('CnCl', false),
     en('ComO'),
     ref('Flow', shared('TxFl', [refs('Nods', [item]), bool('HOvr', false)])),
-    ['bbox', 0x26, bounds],
+    !layout && ['bbox', 0x26, bounds],
   ]
   return item
 }

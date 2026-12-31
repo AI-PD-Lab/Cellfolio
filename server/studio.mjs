@@ -949,7 +949,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             }
           : {}),
         format: oneOf(...available),
-        ...(engine.writeAffinity ? {outlineType:simple('boolean','For .af files only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','For .af files only. Include hidden layers in editable mode. Off by default.')} : {}),
+        ...(engine.writeAffinity ? {textMode:oneOf('frames','lines','outlines'),outlineType:simple('boolean','For .af files only. Keep advanced type as vector outlines. Simple labels remain editable.'),includeHidden:simple('boolean','For .af files only. Include hidden layers in editable mode. Off by default.')} : {}),
         ...(science
           ? {
               ...(engine.graphics?.png?{fps:{type:'integer',minimum:1,maximum:30},repeat:bool,videoQuality:oneOf('compact','standard','high'),videoFrame:oneOf('page','wide','classic','square','portrait'),videoFit:oneOf('fit','crop'),videoPosition:{type:'number',minimum:0,maximum:100}}:{}),
@@ -3108,7 +3108,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     check(type==='package'||a.previews==null&&a.artwork==null,'Use previews and artwork with a package only.')
     check(!a.interactive || ['pdf','pptx'].includes(type),'Use interactive for PDF and PPTX only.')
     check(!a.embedProject||type==='pdf','Use embedProject for PDF only.')
-    check(!(a.includeHidden||a.outlineType) || type === 'af', 'Use includeHidden and outlineType with an editable Affinity export.')
+    check(!(a.includeHidden||a.outlineType||a.textMode!=null) || type === 'af', 'Use includeHidden, textMode and outlineType with layered drawing exports.')
     const collection = ['pdf', 'pptx', 'zip', 'af'].includes(type)
     if (collection) {
       check((!a.selection || type === 'af') && !a.object && !a.sheet, 'For page collections use boards and slices.')
@@ -3157,8 +3157,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       check(engine.writeAffinity, 'Use the local Cellfolio app for Affinity export.')
       check(!a.includeSources && !a.workbook && !a.sheets && !a.assets && !a.layerMode && !a.width,
         'Use ratio for image resolution. Embedded workbooks and source images are unavailable in Affinity export.')
-      const {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType} = a
-      const out = await engine.writeAffinity(original, {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType})
+      const {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType, textMode} = a
+      const out = await engine.writeAffinity(original, {board, boards, slice, slices, bleed, flatten, transparent, ratio, includeHidden, selection, padding, outlineType, textMode})
       return {...file(type, out.mimeType, out.data.toString('base64'), true), ...out.report}
     }
     if (['xlsx', 'pzfx'].includes(type)) {
