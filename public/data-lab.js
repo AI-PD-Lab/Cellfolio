@@ -2654,10 +2654,11 @@ async function openDataLab({
                 )
               : '')
           )
-        if (k === 'cifCause') {
+        if (k === 'cifCause' || k === 'targetCause') {
           const codes = new Set(t.rows.map((r) => Number(r[colIndices[1]])).filter((d) => Number.isInteger(d) && d > 0 && d <= 12))
           if (v) codes.add(Number(v))
-          const choices = [['0', 'All events'], ...Array.from(codes).sort((a,b) => a-b).map((d) => [String(d), 'Event ' + d])]
+          const choices = Array.from(codes).sort((a,b) => a-b).map((d) => [String(d), 'Event ' + d])
+          if (k === 'cifCause') choices.unshift(['0', 'All events'])
           return f('option.' + k, 'Event of interest', v, 'select', { choices })
         }
         if (ctl.type === 'number') {

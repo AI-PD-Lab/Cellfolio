@@ -157,6 +157,21 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(hazard('Observation residuals').length, 128)
   assert.equal(hazard('DFBETA').length, 64)
   assert.match(fitted.plots[2].title, /Scaled Schoenfeld/)
+  const sub = await api.execute('science_catalog', { area: 'analysis', id: 'fine_gray' })
+  assert.equal(sub.controls.targetCause.default, 1)
+  const competing = await api.execute('analyze_data', {
+    method: 'fine_gray',
+    table: {
+      headers: ['Time', 'Code', 'Site', 'Score'],
+      rows: coxData.rows
+        .filter((r) => r[1] === 5)
+        .map(([id, , t, d, x, g]) => [t, d === 0 ? 0 : 1 + (id % 2), g, x]),
+    },
+    options: { targetCause: 2, censorGroups: true, riskWeights: true, causeSpecific: true },
+  })
+  assert.equal(competing.tables[0].name, 'Fine–Gray model')
+  assert.equal(competing.plots[0].series.length, 2)
+  assert.equal(competing.plots.find((p) => p.title === 'Estimated censoring survival').series.length, 2)
   const mixed = await api.execute('science_catalog', { area: 'analysis', id: 'mixed_factorial' })
   assert.match(mixed.controls.levelOrder.help, /reference/)
   assert.match(mixed.controls.contrastPlan.help, /terms/)

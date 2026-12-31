@@ -377,7 +377,7 @@ const AnalysisGuide = (() => {
       'competing',
       'Competing events or uncertain event times',
       'Identify events that preclude the outcome of interest. For interval censoring give the observation bounds.',
-      'competing turnbull aft_interval',
+      'competing fine_gray turnbull aft_interval',
     ],
   ])
   goal('explore', 'Explore a distribution', 'chart-no-axes-column', [

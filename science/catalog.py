@@ -37,6 +37,7 @@ import category_plots
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import hazard
+import subdistribution
 import time_events  # noqa: F401
 import generalized  # noqa: F401
 import validation  # noqa: F401
@@ -379,6 +380,7 @@ agreement.register(CONTROLS, ALIASES, select, number, check, vector)
 model_checks.register(CONTROLS, ALIASES, select, number, check, vector)
 model_terms.register(CONTROLS, ALIASES, select, number, check, vector)
 hazard.register(CONTROLS, ALIASES, select, number, check, vector)
+subdistribution.register(CONTROLS, ALIASES, select, number, check, vector)
 association.register(CONTROLS, ALIASES, select, number, check, vector)
 simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 curve_selection.register(CONTROLS, ALIASES, select, number, check)
@@ -716,6 +718,17 @@ def sample(name):
     if design == "competing":
         h = ["Time", "Event code", "Group"]
         rows = [[int(rng.integers(1, 21)), int(rng.integers(0, 3)), "AB"[i % 2]] for i in range(90)]
+    if design == "fineGray":
+        h = ["Time", "Event code", "Group", "Score"]
+        rows = []
+        for i in range(120):
+            score = rng.normal()
+            group = i % 2
+            outcome = rng.exponential(17 * np.exp(-0.4 * score + 0.52 * group))
+            alternative = rng.exponential(24 * np.exp(0.27 * score - 0.46 * group))
+            end = rng.uniform(6, 30)
+            time = min(outcome, alternative, end)
+            rows.append([int(time) + 1, 0 if time == end else 1 if time == outcome else 2, "AB"[group], score])
     if design == "coxIntervals":
         h = ["Subject", "Start", "Stop", "Event", "Score", "Group"]
         rows = []

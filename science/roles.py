@@ -203,4 +203,10 @@ def register(methods):
         "intervalStrata",
         **{"true": "Subject|Start|Stop|Event 0/1|Stratum|Predictor+"},
     )
+    assign(
+        "fine_gray",
+        "Time|Event code|Predictor+",
+        "censorGroups",
+        **{"true": "Time|Event code|Censoring group|Predictor+"},
+    )
     assign("pivot_table", "Row|Column|Value")

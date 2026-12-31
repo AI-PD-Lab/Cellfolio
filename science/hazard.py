@@ -554,6 +554,20 @@ def diagnostics(
         )
 
 
+def wald(a, design, beta, errors):
+    p = len(beta)
+    tests = []
+    for term, cols in design.indices.items():
+        ind = np.array(cols) - 1
+        obs = beta[ind]
+        q = obs @ np.linalg.solve(errors[np.ix_(ind, ind)], obs)
+        key = " × ".join(design.names_raw[i] + (f"^{power}" if power > 1 else "") for i, power in term)
+        tests.append([key, q, len(ind), stats.chi2.sf(q, len(ind))])
+    q = beta @ np.linalg.solve(errors, beta)
+    tests.append(["Overall", q, p, stats.chi2.sf(q, p)])
+    a.table("Joint Wald tests", ["Term", "Chi-square", "df", "p"], tests)
+
+
 @method(
     "cox",
     "Cox proportional hazards",
@@ -688,15 +702,6 @@ def fit(a):
             ],
             legend=len(levels) > 1,
         )
-    tests = []
-    for term, cols in design.indices.items():
-        ind = np.array(cols) - 1
-        obs = beta[ind]
-        q = obs @ np.linalg.solve(errors[np.ix_(ind, ind)], obs)
-        key = " × ".join(design.names_raw[i] + (f"^{power}" if power > 1 else "") for i, power in term)
-        tests.append([key, q, len(ind), stats.chi2.sf(q, len(ind))])
-    q = beta @ np.linalg.solve(errors, beta)
-    tests.append(["Overall", q, p, stats.chi2.sf(q, p)])
     diagnostics(
         a,
         design,
@@ -715,7 +720,7 @@ def fit(a):
         individual,
         expected,
     )
-    a.table("Joint Wald tests", ["Term", "Chi-square", "df", "p"], tests)
+    wald(a, design, beta, errors)
     design.report_coding(a)
     a.note(
         "Hazard ratios describe one step in each fitted design column, holding other columns fixed. Check interactions before interpreting a main effect. "
