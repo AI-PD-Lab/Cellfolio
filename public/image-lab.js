@@ -2752,6 +2752,9 @@ async function openImageLab({
       const object = LabUI.placeImage(next, data, {
         sources, recipe, target: asCopy ? null : target, keep, iconName: name(),
       })
+      if(!asCopy)await FigureMovie.refresh(target,object.imageLab,payload=>request('image',payload,ui.events.signal))
+      if (!ready() || index !== expected || sources !== source)
+        throw Error('The image changed. Check the preview and try again.')
       if (target && !asCopy && linkedResults.length) {
         message('Refreshing linked measurements and graphs…', false, true)
         const refreshed = await Worksheets.imageUpdate(

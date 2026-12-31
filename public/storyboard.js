@@ -139,7 +139,7 @@ const Storyboard = (() => {
     const keys = new Set(),
       ids = new Set(things.map((o) => o.id))
     return steps.map((s) => {
-      object(s, ['id', 'layers', 'poses', ...fields])
+      object(s, ['id', 'layers', 'poses', 'movie', ...fields])
       const id = key(s.id)
       valid(!keys.has(id), 'Each step needs a different ID.')
       keys.add(id)
@@ -160,7 +160,23 @@ const Storyboard = (() => {
       )
       for (const p of poses) if (p.track && !ids.has(p.track.guide)) delete p.track
       const kept = poses.filter((p) => ids.has(p.layer) && changed(p))
-      return { id, name: name(s.name), ...timing(s), layers, ...(kept.length ? { poses: kept } : {}) }
+      const movie = s.movie == null ? null : FigureMovie.track(s.movie, things, layers)
+      const clock = timing(s)
+      if (movie) {
+        const { count } = FigureMovie.details(movie, things)
+        valid(
+          clock.holdMs >= count * 20,
+          'Give these ' + count + ' image frames at least ' + count * 20 + ' ms of playback time.',
+        )
+      }
+      return {
+        id,
+        name: name(s.name),
+        ...clock,
+        layers,
+        ...(movie ? { movie } : {}),
+        ...(kept.length ? { poses: kept } : {}),
+      }
     })
   }
   // An artboard clone has exactly the original stacking order but fresh layer IDs.
@@ -170,6 +186,7 @@ const Storyboard = (() => {
       ...s,
       id: crypto.randomUUID(),
       layers: s.layers.map((id) => map.get(id)),
+      ...(s.movie ? { movie: FigureMovie.remap(s.movie, map) } : {}),
       ...(s.poses
         ? {
             poses: s.poses.map((p) => ({
@@ -479,6 +496,8 @@ const Storyboard = (() => {
     'exclude',
     'only',
     'capture',
+    'movie',
+    'stopMovie',
     'pose',
     'reset',
     'reorder',
@@ -509,6 +528,8 @@ const Storyboard = (() => {
       exclude: ['step', 'all'],
       only: ['step'],
       capture: ['step'],
+      movie: ['step', 'movie', 'fps', ...fields],
+      stopMovie: ['step'],
     }
     object(a, ['action', ...options[action]])
     const steps = d.storyboard ? validate(d.storyboard, d.things) : []
@@ -519,7 +540,36 @@ const Storyboard = (() => {
     if (action === 'pose' && a.track != null) checkPath(available.find((o) => o.id === a.track.guide))
     if (action === 'clear') steps.length = 0
     else if (action === 'build') steps.splice(0, steps.length, ...auto(d, items, a))
-    else if (action === 'add') {
+    else if (action === 'movie') {
+      const chosen = a.movie ?? {
+        images: items.filter((o) => o.imageLab?.movie).map((o) => o.id),
+        graphs: items.filter(FigureMovie.graph).map((o) => o.id),
+        captions: items.filter(FigureMovie.caption).map((o) => o.id),
+      }
+      const movie = FigureMovie.track(chosen, available, [...eligible], true)
+      const append = a.step == null
+      const step = append
+        ? {
+            id: crypto.randomUUID(),
+            layers: [...eligible],
+            name: FigureMovie.axes[FigureMovie.details(movie, available).clip.config.axis] + ' sequence',
+            ...timing({ transition: 'cut' }),
+          }
+        : steps[stepIndex(steps, a.step)]
+      const { count } = FigureMovie.details(movie, available)
+      valid(a.fps == null || a.holdMs == null, 'Choose a frame rate or a duration in milliseconds.')
+      const fps = num(a.fps ?? 6, 0.1, 50, 'Frames per second')
+      for (const field of fields) if (a[field] !== undefined) step[field] = a[field]
+      if (a.holdMs == null && (!step.movie || a.fps != null))
+        step.holdMs = Math.max(50, Math.round((count * 1000) / fps))
+      step.layers = [...new Set([...step.layers, ...movie.images, ...movie.graphs, ...movie.captions])]
+      step.movie = movie
+      if (append) steps.push(step)
+    } else if (action === 'stopMovie') {
+      const step = steps[stepIndex(steps, a.step)]
+      valid(step.movie, 'Choose a step with image playback.')
+      delete step.movie
+    } else if (action === 'add') {
       valid(!items.length || shown.length, 'Choose visible layers on this page.')
       insert(
         {
@@ -637,6 +687,7 @@ const Storyboard = (() => {
         atMs: at,
         endMs: time,
         shown: active.filter((id) => !empty.has(id)).length,
+        ...(s.movie ? { movie: FigureMovie.info(s.movie, d.things) } : {}),
         omitted: s.layers.length - active.length,
         transition: s.transition,
         ease: s.ease,
@@ -684,7 +735,7 @@ const Storyboard = (() => {
   }
   // Compute every frame from the intact board. Use the same geometry transforms
   // as the editor so strokes, labels, picture frames and linked connectors agree.
-  function frame(d, index, progress = 1) {
+  function frame(d, index, progress = 1, plane) {
     const steps = d.storyboard || []
     num(index, 0, steps.length - 1, 'Step index', true)
     num(progress, 0, 1, 'Transition progress')
@@ -696,6 +747,8 @@ const Storyboard = (() => {
         ? motion(steps[index - 1])
         : null
     const t = easing(s.ease, progress)
+    const paint = FigureMovie.painter(s.movie, d.things, plane ?? (from ? 0 : undefined))
+    const prior = from && FigureMovie.painter(steps[index - 1].movie, d.things)
     let source
     const seen = new Set()
     let moved = false
@@ -714,6 +767,10 @@ const Storyboard = (() => {
         if (!p.drawTo && !o.chart) return z
         z.drawProgress = p.drawTo
       }
+      // A shared image holds the prior endpoint up to the start of the new
+      // recording. Entering layers are already on their first frame.
+      if (a && (!b || prior || progress === 0)) prior?.(z)
+      else if (b) paint?.(z)
       seen.add(o.id)
       z.opacity = (o.opacity ?? 1) * p.opacity
       if (!connected(o) && (p.scale !== 1 || p.angle || p.dx || p.dy)) {
@@ -735,6 +792,15 @@ const Storyboard = (() => {
     for (const k of ['storyboard', 'artboards', 'board', 'slices']) delete page[k]
     return page
   }
+  // Match the rounded boundaries used by the video encoder, including when
+  // a hold does not divide into an exact number of milliseconds per plane.
+  function planeAt(s, ms) {
+    if (!s.movie) return undefined
+    const n = s.movie.count,
+      span = s.endMs - s.atMs
+    if (ms <= s.atMs) return 0
+    return Math.max(0, Math.min(n - 1, Math.ceil(((Math.floor(ms - s.atMs) + 0.5) * n) / span) - 1))
+  }
   function seek(d, ms) {
     const plan = info(d)
     valid(plan.steps.length, 'Add a step to this page first.')
@@ -743,9 +809,10 @@ const Storyboard = (() => {
     if (index < 0) index = plan.steps.length - 1
     const s = plan.steps[index]
     const t = ms < s.atMs ? (ms - s.startMs) / (s.atMs - s.startMs) : 1
-    return { index, progress: t, page: frame(d, index, t) }
+    const plane = planeAt(s, ms)
+    return { index, progress: t, ...(plane == null ? {} : { plane }), page: frame(d, index, t, plane) }
   }
-  // Holds only need one frame. Exact millisecond holds are preserved even at
+  // Static holds use a single frame. Exact durations are preserved even at
   // low preview frame rates. Each transition interval belongs to its source.
   function samples(d, fps = 12) {
     num(fps, 1, 30, 'Frames per second', true)
@@ -762,7 +829,17 @@ const Storyboard = (() => {
           else list.push({ index, progress: j / n, ms: duration })
         }
       }
-      list.push({ index, progress: 1, ms: s.endMs - s.atMs })
+      const hold = s.endMs - s.atMs
+      if (s.movie) {
+        const n = s.movie.count
+        for (let j = 0; j < n; j++)
+          list.push({
+            index,
+            progress: 1,
+            plane: j,
+            ms: Math.round(((j + 1) * hold) / n) - Math.round((j * hold) / n),
+          })
+      } else list.push({ index, progress: 1, ms: hold })
     }
     return list
   }
@@ -810,7 +887,7 @@ const Storyboard = (() => {
   }
   function limits(d, a = {}) {
     const list = samples(d, a.fps ?? 12)
-    valid(d.storyboard?.length >= 2, 'Add at least two steps for an animation.')
+    valid(list.length >= 2, 'Add at least two steps or one image sequence for an animation.')
     const video = a.format === 'mp4'
     const mode = video ? choice(a.videoFrame ?? 'page', Object.keys(videoFrames)) : 'page'
     const ratio = videoFrames[mode] || d.w / d.h
@@ -903,7 +980,7 @@ const Storyboard = (() => {
     let size = 0
     for (const [i, s] of list.entries()) {
       await progress(i, list.length)
-      const page = frame(d, s.index, s.progress)
+      const page = frame(d, s.index, s.progress, s.plane)
       const sw = viewport?.crop.sw ?? width,
         sh = viewport?.crop.sh ?? height
       const image = await png(page, { width: sw, transparent: !!a.transparent })
@@ -969,6 +1046,8 @@ const Storyboard = (() => {
         'Choose mode path with the IDs of one or more moving layers and guide set to a visible unlinked line, shape, single curve or brush stroke. Use start and end between 0 and 1, facing fixed, forward or reverse relative to the original path and showGuide false to hide the path in playback. Set end lower than start to travel backwards. Set transitionMs for duration.',
         'For a waypoint, duplicate a step then pose a layer with track {guide, at, facing, offsetX, offsetY}. At is the fraction of total path length. Offsets preserve spacing between grouped objects. Use track null to leave the path. Changing the original path updates playback.',
         'Choose mode draw for two steps that trace selected lines, unfilled outlines, ink and pattern brushes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
+        'Prepare an editable stack with play_image. Action movie reuses the saved planes. Supply movie with images and optional graphs and captions, or select those layers. Omit step to append a step. Set fps or holdMs. Mode can be line, reveal or both. Link chooses value, index or relative. Scale and offset convert recorded positions into X values. Use reverse or trim the cached planes with one-based startFrame and endFrame.',
+        'Action stopMovie stops image playback in one step and keeps its layers. Captions play the source label, or replace {label}, {index}, {value} and {unit} in a text box. Single-step movies export directly. A static export of that step shows the final plane.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
         'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',
         'Set name, holdMs (50–60000), transition, transitionMs (0–5000) and ease (smooth, linear, in, out or sine). Transition into the first step is skipped.',
@@ -1000,6 +1079,7 @@ const Storyboard = (() => {
     stepIndex,
     frame,
     seek,
+    planeAt,
     info,
     samples,
     formats,

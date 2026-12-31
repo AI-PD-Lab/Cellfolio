@@ -13,7 +13,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
-[![MCP](https://img.shields.io/badge/desktop%20MCP-102%20tools-5144aa)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/desktop%20MCP-103%20tools-5144aa)](docs/mcp.md)
 
 [Download](#quick-start) · [Gallery](#gallery) · [43 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
@@ -38,7 +38,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. In version 3.7 and later, use **Help → Check for Updates** to look for a newer installer.
 
-The rest of this page describes the current source. **Compare graphs**, chat revisions for graph comparisons and the signal traces example are in development. See the [3.8.0 guide](https://github.com/AI-PD-Lab/Cellfolio/blob/v3.8.0/docs/guide.md) for the installed edition.
+The rest of this page describes the current source. **Compare graphs**, chat revisions for graph comparisons the signal traces example and synchronized image playback are in development. See the [3.8.0 guide](https://github.com/AI-PD-Lab/Cellfolio/blob/v3.8.0/docs/guide.md) for the installed edition.
 
 **Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 
@@ -249,7 +249,7 @@ File formats preserve different information. Keep the original projects and revi
 
 [Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, [plot the area of each object](docs/mcp.md#plot-measurements-from-a-preview) and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 102 tools. One of them, `edit_figure`, supports 95 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The development build exposes 103 tools. One of them, `edit_figure`, supports 95 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

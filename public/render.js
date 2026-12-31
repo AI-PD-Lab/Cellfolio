@@ -707,8 +707,8 @@ const plotPalettes = {
   violet: ['#6d4ad2', '#139b96', '#d25875', '#b39224'],
   ember: ['#c85434', '#355fac', '#2e967d', '#934eab'],
 }
-function chartDrawing(c, drawProgress) {
-  if (c.type === 'scientific') return ScientificDrawing.render(c, null, null, drawProgress)
+function chartDrawing(c, drawProgress, frameCursor) {
+  if (c.type === 'scientific') return ScientificDrawing.render(c, null, null, drawProgress, frameCursor)
   const { type, title, y, headers, rows, palette } = c
   const colors = c.colors || plotPalettes[palette],
     weight = c.thickness ?? 3
@@ -1027,7 +1027,7 @@ function svgThing(o, edit) {
     b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
   if (o.kind === 'chart') {
     const [cw, ch] = o.chart.type === 'scientific' ? ScienceData.sizes(o.chart) : [640, 400]
-    b = group('scale(' + w / cw + ' ' + h / ch + ')', chartDrawing(o.chart, o.drawProgress))
+    b = group('scale(' + w / cw + ' ' + h / ch + ')', chartDrawing(o.chart, o.drawProgress, o.frameCursor))
   }
   if (o.kind === 'text') {
     if (!o.typeset && (o.glyphWidth || o.slant)) {

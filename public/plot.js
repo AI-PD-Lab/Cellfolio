@@ -1357,8 +1357,27 @@ const ScientificDrawing = (() => {
     }
     // Clip only data marks. Keep the final scales, grid, ticks and labels,
     // including layouts with axis breaks or a reversed or vertical X axis.
+    // A movie marker uses the same numerical transform as a plotted point.
+    // Hide it outside the visible range or inside a gap in the scale.
+    const cursor = g.frameCursor
+    let playhead
+    if (cursor && !cats.length) {
+      const byValue = Number.isFinite(cursor.x)
+      const x = byValue ? clamp(cursor.x, xa.min, xa.max) : null
+      const inRange = !byValue || (x === cursor.x && (!xa.contains || xa.contains(x)))
+      const boundary = inRange || x !== cursor.x ? x : xa.parts?.find(part => part.min > x)?.min ?? x
+      const position = byValue ? xa.map(boundary) : cursor.fraction
+      if (Number.isFinite(position)) {
+        const f = clamp(position, 0, 1)
+        if (cursor.mode !== 'line') g.drawProgress = Math.min(f, g.drawProgress ?? 1)
+        if (inRange && cursor.mode !== 'reveal' && /^#[a-fA-F0-9]{6}$/.test(cursor.color)) {
+          playhead = (horizontal ? T : L) + xLength * (xFlip ? 1 - f : f)
+        }
+        if (g.audit) g.audit.cursor = { position: f, visible: playhead != null }
+      }
+    }
     let reveal = ''
-    if (g.drawProgress != null) {
+    if (g.drawProgress != null && g.drawProgress < 1) {
       const along = xLength * g.drawProgress
       const start = (horizontal ? T : L) + (xFlip ? xLength - along : 0)
       const id = 'cftrace' + ++serial
@@ -1934,6 +1953,16 @@ const ScientificDrawing = (() => {
     }
     if (reveal) add('</g>')
     region = null
+    if (playhead != null) {
+      const alongX = horizontal ? vert : horiz
+      const across = horizontal ? horiz : vert
+      if (alongX.some(part => playhead >= part.min - 1e-6 && playhead <= part.max + 1e-6)) {
+        add('<g class="cf-time-marker">')
+        for (const part of across)
+          along(playhead, part.min, playhead, part.max, cursor.color, Math.max(1.65, pen * 1.4))
+        add('</g>')
+      }
+    }
     const keepH = GraphAxes.thin(hAxis, tickH, Hpos, fs, estimate, !angle)
     const keepV = GraphAxes.thin(vAxis, tickV, Vpos, fs, estimate, false)
     const hNudge = angle ? Math.min(16, fs) : 0
@@ -2162,10 +2191,11 @@ const ScientificDrawing = (() => {
     if (!measurement) throw Error('This graph has no common axis frame.')
     return measurement
   }
-  function render(c, trace, audit, drawProgress = 1) {
+  function render(c, trace, audit, drawProgress = 1, frameCursor) {
     c = effective(c)
     const g = context(c, typeof trace === 'function' ? trace : null)
     g.audit = audit
+    if (frameCursor) g.frameCursor = frameCursor
     if (drawProgress >= 0 && drawProgress < 1) g.drawProgress = drawProgress
     if (c.groupView?.frame) g.commonFrame = c.groupView.frame
     if (c.table) table(c, g)

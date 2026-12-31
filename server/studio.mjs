@@ -1235,6 +1235,57 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         'write',
       ),
       make(
+        'play_image',
+        'Play time points, Z slices or channels from editable image layers during one figure step. Link numeric graphs and text labels. Use identical coordinates on simultaneous stacks. Omit step to append. Reuse prepared frames when sequence is omitted. Review with preview true, then send dryRun false to save. A workflow uses the top-level review setting. Export with export_figure.',
+        {
+          id,
+          board,
+          name,
+          images: array(layerId, 8),
+          graphs: array(layerId, 16),
+          captions: array(layerId, 8),
+          sequence: record({
+            axis: oneOf('t', 'z', 'c'),
+            first: { ...index, description: 'First source plane, zero-based.' },
+            last: { ...index, description: 'Final source plane, zero-based and inclusive.' },
+            step: { type: 'integer', minimum: 1, maximum: 4096 },
+            labels: oneOf('none', 'overlay'),
+            mono: bool,
+            merge: bool,
+            units: bool,
+            timeOrigin: number,
+            zOrigin: number,
+            prefix: text('Label prefix, up to 50 characters.'),
+            fontSize: index,
+            background: text('Background hex color for overlaid labels.'),
+          }),
+          step: {
+            anyOf: [{ type: 'integer', minimum: 1 }, text('Step ID')],
+            description: 'Replace playback on this step, by ID or number from one.',
+          },
+          stepName: text('Optional title for this presentation step.'),
+          fps: { type: 'number', minimum: 0.1, maximum: 50 },
+          holdMs: { type: 'integer', minimum: 50, maximum: 60000 },
+          mode: oneOf('line', 'reveal', 'both'),
+          link: oneOf('value', 'index', 'relative'),
+          scale: simple('number', 'Multiply the source coordinate by this factor for graph X.'),
+          offset: simple('number', 'Add this to the scaled coordinate for graph X.'),
+          color: text('Six-digit hex marker color.'),
+          reverse: bool,
+          startFrame: { type: 'integer', minimum: 1, maximum: 239 },
+          endFrame: { type: 'integer', minimum: 2, maximum: 240 },
+          changeAll: simple('boolean', 'Allow a changed source range to update other steps on this image.'),
+          remove: simple(
+            'boolean',
+            'Discard stored playback for the selected images across steps. Keeps posters and sources.',
+          ),
+          preview: bool,
+          dryRun: bool,
+        },
+        ['id', 'images'],
+        'write',
+      ),
+      make(
         'edit_image',
         'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. imageSteps adds a sequence of up to 12 catalog tools and their scalar settings. Use measurementAnalysis to add one linked analysis of a result table in the same revision. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original.',
         {
@@ -1321,7 +1372,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   // has no access to the project library or a general tool dispatcher.
   const workflowTools = [
     'edit_figure',
-    ...(science ? ['edit_worksheet', 'analyze_figure', 'explore_worksheet', 'edit_image', 'batch_figure'] : []),
+    ...(science ? ['edit_worksheet', 'analyze_figure', 'explore_worksheet', 'edit_image', 'play_image', 'batch_figure'] : []),
   ]
   const proof = tools.find((t) => t.name === 'preflight_figure').inputSchema.properties
   const proofSchema = record({
@@ -1589,7 +1640,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         const result = await stage.execute(tool, {
           ...args,
           id: key,
-          ...(tool === 'explore_worksheet' ? { dryRun: false } : {}),
+          ...(['explore_worksheet', 'play_image'].includes(tool) ? { dryRun: false } : {}),
         })
         check(saves === i + 1, 'This step did not produce an editable result.')
         const refs = references(result)
@@ -1744,6 +1795,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ? {
             imageLab: {
               engine: imageLab.engine,
+              ...(imageLab.movie ? { movie: editor.FigureMovie.summary(imageLab.movie) } : {}),
               sources: imageLab.sources.map(({ bytes, ...s }) => s),
               ...(recipes
                 ? { recipe: imageLab.recipe }
@@ -2474,6 +2526,26 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     result.shown = result.outputs.find((o) => o.kind === kind && o.index === index)
     return result
   }
+  async function playImage(a) {
+    const d = await root(a)
+    const { id, board, name, stepName, dryRun, preview, ...options } = a
+    if (stepName != null) options.name = stepName
+    const { page, clips, index, step, durationMs } = await editor.FigureMovie.prepare(d, options, (p) =>
+      science.run('image', p),
+    )
+    const result = { clips, selection: a.images, ...(step ? { step, durationMs } : { removed: true }) }
+    if (preview && step) {
+      check(engine.graphics?.png, 'Use a local desktop build for image playback previews.')
+      const plane = Math.floor((step.movie.count - 1) / 2)
+      const frame = editor.Storyboard.frame(page, index, 1, plane)
+      const png = await engine
+        .graphics()
+        .png(frame, { width: Math.min(Math.round(frame.w), 1000, Math.floor((1500 * frame.w) / frame.h)) })
+      result.preview = 'data:image/png;base64,' + png.bytes
+      result.previewFrame = plane + 1
+    }
+    return finish(page, { ...a, preview: preview && !step, dryRun: dryRun !== false }, result)
+  }
   async function image(a, readonly, prepared) {
     const d = await root(a)
     const source = setupImage(d, a)
@@ -2547,6 +2619,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ...editor.ScaleMarks.fromLab(result, recipe),
       ...(keep ? { imageLab: S.imageLab({ sources, recipe, engine: result.engine }) } : {}),
     }
+    if(update)await editor.FigureMovie.refresh(target,attrs.imageLab,payload=>science.run('image',payload))
     let object,
       logs = []
     if (update) {
@@ -4557,6 +4630,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'edit_worksheet') return workbook(a)
     if (name === 'explore_worksheet') return exploreWorksheet(a)
     if (name === 'analyze_figure') return analysis(a)
+    if (name === 'play_image') return playImage(a)
     if (name === 'edit_image' || name === 'read_image') return image(a, name === 'read_image')
     throw Error('Choose an available tool from editor_guide.')
   }

@@ -144,7 +144,7 @@ function createAuthoring(engine, library) {
       'Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard.',
     ],
     storyboard: [
-      'action id step at all name holdMs transition transitionMs ease direction travel mode order count dim append dx dy scale angle opacity drawTo guide start end facing showGuide track',
+      'action id step at all name holdMs transition transitionMs ease direction travel mode order count dim append dx dy scale angle opacity drawTo guide start end facing showGuide track movie fps',
       'Make a sequence of steps from page layers, adjust timing, visibility and movement or select the included layers. Use the storyboard guide for actions. The original drawing stays editable.',
     ],
     artboard: [
@@ -1622,6 +1622,11 @@ function createAuthoring(engine, library) {
         const options = { ...a }
         if (a.guide != null) options.guide = key(a.guide).id
         if (a.track?.guide != null) options.track = { ...a.track, guide: key(a.track.guide).id }
+        if (a.movie) {
+          options.movie = { ...a.movie }
+          for (const k of ['images','graphs','captions'])
+            if (Array.isArray(a.movie[k])) options.movie[k] = a.movie[k].map((id)=>key(id).id)
+        }
         return Storyboard.edit(d,layers,options)
       }
       if (op === 'plane') return PlaneStudio.edit(d, resolve(ids ?? selected), a)
@@ -2303,6 +2308,7 @@ function createAuthoring(engine, library) {
       ...(o.imageLab
         ? {
             steps: o.imageLab.recipe?.steps?.map((step) => step.op) || [],
+            ...(o.imageLab.movie ? { movie: FigureMovie.info({ images: [o.id] }, [o]) } : {}),
             sources: o.imageLab.sources.map((s) => s.sample || s.name),
           }
         : {}),
@@ -2321,6 +2327,7 @@ function createAuthoring(engine, library) {
     AssistantStory,
     ImageSequence,
     Storyboard,
+    FigureMovie,
     DraftPlacement,
     DraftStory,
     PlotRevision,

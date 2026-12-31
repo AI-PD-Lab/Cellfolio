@@ -108,6 +108,31 @@ For video, try `{"format":"mp4","width":1280,"fps":24,"videoQuality":"high"}` wi
 
 Set `videoFrame` to `wide`, `classic`, `square` or `portrait` to change the aspect ratio. At 1,280 px wide, `wide` gives a 1,280 × 720 video. `videoFit` defaults to `fit` and keeps the full page in view. With `crop`, the image fills the frame and the edges can be cut off. Set `videoPosition` from 0 at the left or top through 50 at the center to 100 at the right or bottom. These settings affect only the export.
 
+### Play an image and a graph together
+
+Place an editable stack with `edit_image`. Use `read_image` to check the available planes and calibration. Pass the saved revision ID and exact layer IDs from `inspect_figure` to `play_image`. For example, the following preview plays every second time point from a 45-frame stack at six frames per second.
+
+```json
+{
+  "id": "project-id",
+  "images": ["stack-id"],
+  "sequence": { "axis": "t", "first": 0, "last": 44, "step": 2 },
+  "graphs": ["plot-id"],
+  "captions": ["timestamp-id"],
+  "mode": "both",
+  "link": "value",
+  "fps": 6,
+  "preview": true
+}
+```
+
+Check the returned positions, unit and middle frame. To save a new revision, repeat with `dryRun: false`. Use `run_workflow` to place and animate a stack in one revision. A single playback step suffices for MP4, APNG, WebP or GIF. For a still at a specific time, set `timeMs` on a PNG or SVG export.
+
+- Source indices start at zero and the last index is inclusive. Use `t` for time, `z` for depth or `c` for channels. With `merge: true` a final channel composite has no numeric position. Simultaneous stacks must have matching coordinates and units.
+- Use `link: "value"` to follow the coordinates returned with the frames. Check that the units match the graph. Use `scale` and `offset` to convert units or align origins. With `index`, X is the one-based source number. With `relative`, the marker simply travels across the plot. A caption can use `{label}`, `{value}`, `{unit}` and `{index}`. A plain label shows the frame description.
+- Leave out `step` to append. Use a step ID or number starting at one to replace playback. Omit `sequence` to reuse the saved planes. Set `startFrame` and `endFrame` to trim those planes, counting from one. Set `reverse` for backwards playback. The step duration sets playback speed independently of the export frame rate for transitions.
+- Edits re-render playback from the retained image. Call `play_image` with `images` and `remove: true` to discard the stored frames on all steps for those images. The poster, original pixels and linked measurements remain in place. To stop playback in just one step, use the `storyboard` operation with `action: "stopMovie"`.
+
 ### Place a draft on the current page
 
 Click **Show on page** or ask “Put it beside the chart” or “Place it below the image”. The placement preview includes the current artwork. Click **Insert diagram** to confirm. If you edit the page, refresh the preview before inserting it.
@@ -308,7 +333,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 26 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 27 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |
@@ -317,6 +342,7 @@ Ask the client to list the available tools. Use `editor_guide` to check the avai
 | Copy layers and assemble panels | `inspect_figure` | `copy_layers`, `assemble_panels` |
 | Draw and revise | `browse_icons`, `browse_shapes`, `browse_brushes` | `edit_figure` and the inspection tools |
 | Work with data | `analysis_guide`, `science_catalog`, `analysis_example` | `analyze_data` for a result or `analyze_figure` for a project |
+| Play an image stack | `read_image`, `inspect_figure` | `play_image`, `edit_figure`, `export_figure` |
 | Process images | `science_catalog`, `image_example`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |
 | Finish a figure | `preflight_figure` | `export_figure`, `print_figure` |
 

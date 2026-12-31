@@ -2,7 +2,7 @@
 
 # Connected tools
 
-The full desktop server lists 102 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 103 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -88,7 +88,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `workspace_guide` | Find tools by topic, including icons, brushes, shapes, graphs, statistics, image commands and adjustments where installed. Each result names the next MCP tool and any command or catalog ID. Use editor_guide for edit_figure command settings. Omit query to browse. |
 | `workspace_layout` | List panel presets or prepare a portable workspace layout file. Omit settings for the preset defaults. A user imports and applies this file in Workspace. No figure or device preferences change here. |
 
-## Science tools (26)
+## Science tools (27)
 
 | Name | Purpose |
 | --- | --- |
@@ -111,6 +111,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `inspect_layered_file` | Inspect PSD or OpenRaster bytes. Returns layer names, bounds, opacity, mask and blend settings. For supported files, use the returned recipe with process_image or edit_image and the original file as the sole source to edit individual layers. |
 | `inspect_pdf` | Inspect local PDF pages without importing artwork. Returns page numbers, upright size in points, rotation, object and annotation counts. Defaults to the first 24 pages. Use import_pdf to convert chosen pages. |
 | `inspect_slides` | Read slide numbers, names and visibility from a local PPTX file without importing layers. Use import_slides to place specific slides on artboards. |
+| `play_image` | Play time points, Z slices or channels from editable image layers during one figure step. Link numeric graphs and text labels. Use identical coordinates on simultaneous stacks. Omit step to append. Reuse prepared frames when sequence is omitted. Review with preview true, then send dryRun false to save. A workflow uses the top-level review setting. Export with export_figure. |
 | `print_figure` | Soft-proof a figure or export flattened ICC-tagged TIFF, JPEG or PDF files and CMYK separation plates. Omit id to list installed profiles, or supply profileBytes to inspect your own ICC file. Preview mode returns an sRGB preview. Ink and gamut statistics refer to the rendered pixels at the reported resolution. |
 | `process_image` | Run a non-destructive local image recipe on supplied bytes or examples. Intensity measurements use pixel data before display adjustments. Returns tables, linked profile plots and an optional PNG view. Use science_catalog for settings. All filters run inside Cellfolio. Check numerical results before reusing a validated workflow. |
 | `read_image` | Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Use imageSteps for a sequence of up to 12 catalog tools. Uses only this project’s image data. Develop previews camera RAW settings on sourceIndex (default 0). |

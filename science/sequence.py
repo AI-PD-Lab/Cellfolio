@@ -90,6 +90,21 @@ def controls(img, options, kind):
     )
 
 
+def coordinates(img, config):
+    """Numeric source positions used to synchronize an image and a plotted axis."""
+    axis = config["axis"]
+    cal = img.calibration
+    indices = config["indices"]
+    if axis == "c":
+        return [k + 1 if k is not None else None for k in indices], "channel"
+    if axis == "z" and config["units"] and cal.scaled:
+        return [config["zOrigin"] + k * cal.pixel_depth for k in indices], cal.unit
+    if axis == "t" and config["units"] and cal.frame_interval > 0:
+        unit = "s" if cal.time_unit in ("sec", "seconds") else cal.time_unit
+        return [config["timeOrigin"] + k * cal.frame_interval for k in indices], unit
+    return [k + 1 for k in indices], "frame" if axis == "t" else "slice"
+
+
 def caption(img, config, k):
     axis = config["axis"]
     cal = img.calibration
@@ -239,6 +254,8 @@ def render(img, session, recipe, raw, kind, output, limit=None):
         output["preview"] = png(result, None)
         return
     if kind == "player":
+        info["size"] = [w, h + margin]
+        info["values"], info["unit"] = coordinates(img, config)
         info["frames"] = [png(pic, None) for pic in pictures]
         return
     write_frames(pictures, config, kind, output)

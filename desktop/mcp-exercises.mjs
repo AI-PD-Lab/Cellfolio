@@ -229,6 +229,14 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
     const y = await run('import_' + (kind === 'layered' ? 'layered_figure' : kind), { file, dryRun: true })
     assert.equal(y.dryRun, true)
   }
+  const stack = await run('edit_image', { name: 'Image playback', sources: [{ sample: 'motion' }] })
+  const played = await run('play_image', {
+    id: stack.id, images: [stack.object], sequence: { axis: 't', first: 2, last: 8, step: 2 },
+    fps: 5, dryRun: false,
+  })
+  assert.equal(played.step.movie.count, 4)
+  assert.equal(played.durationMs, 800)
+  assert.deepEqual(played.clips[0].values, [1, 2, 3, 4])
   const sources = [{ sample: 'spots' }]
   const im = await run('edit_image', { name: 'Image', sources })
   await run('read_image', { id: im.id, object: im.object, returnPreview: false })

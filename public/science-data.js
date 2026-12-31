@@ -310,7 +310,11 @@ const ScienceData = (() => {
             : 4000000),
       'Invalid Image Lab recipe.',
     )
-    return { sources, recipe, ...(value.engine ? { engine: text(value.engine) } : {}) }
+    return {
+      sources, recipe,
+      ...(value.engine ? { engine: text(value.engine) } : {}),
+      ...(value.movie ? { movie: FigureMovie.validate(value.movie) } : {}),
+    }
   }
   function plot(value) {
     valid(

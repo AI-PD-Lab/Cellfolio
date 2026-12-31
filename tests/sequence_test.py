@@ -72,6 +72,20 @@ class Sequence(unittest.TestCase):
         )
         self.assertEqual(s["sequence"]["labels"], ["0 s", "2 s", "4 s", "6 s"])
         self.assertEqual(len(s["sequence"]["frames"]), 4)
+        self.assertEqual(s["sequence"]["values"], [0, 2, 4, 6])
+        self.assertEqual(s["sequence"]["unit"], "s")
+        self.assertEqual(list(decode(s["sequence"]["frames"][0]).size), s["sequence"]["size"])
+
+    def test_graph_positions(self):
+        depth = seq("player", reverse=True, zOrigin=-1)["sequence"]
+        self.assertEqual(depth["values"], [11, 8, 5, 2, -1])
+        self.assertEqual(depth["unit"], "µm")
+        numbers = seq("player", units=False)["sequence"]
+        self.assertEqual(numbers["values"], [1, 3, 5, 7, 9])
+        self.assertEqual(numbers["unit"], "slice")
+        channels = lab(src="stack", export="player", sequence={"axis": "c", "merge": True})["sequence"]
+        self.assertEqual(channels["values"], [1, 2, None])
+        self.assertEqual(channels["unit"], "channel")
 
     def test_limits(self):
         for k, v in [

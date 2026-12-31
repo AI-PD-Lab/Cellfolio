@@ -116,7 +116,7 @@ const status = (s) => {
 let saveIteration=0
 function largeDraft(value){
   const n=(value.sheets||[]).reduce((a,t)=>a+t.headers.length*t.rows.length,0)
-  return n>50000||Artboards.items(value).reduce((a,t)=>a+(t.src?.length||0)+(t.imageLab?.sources||[]).reduce((sum,im)=>sum+(im.bytes?.length||0),0),0)>1200000
+  return n>50000||Artboards.items(value).reduce((a,t)=>a+(t.src?.length||0)+(t.imageLab?.movie?.frames||[]).reduce((sum,f)=>sum+f.length,0)+(t.imageLab?.sources||[]).reduce((sum,im)=>sum+(im.bytes?.length||0),0),0)>1200000
 }
 function save() {
   if (ready) {

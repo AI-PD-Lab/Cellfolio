@@ -1064,6 +1064,8 @@ const ChatImage = (() => {
         '',
       )
       const image = LabUI.placeImage(next, data, { ...input, iconName: name, target: update ? t : null })
+      if(update)await FigureMovie.refresh(t,image.imageLab,payload=>LabUI.request('image',payload,job.signal))
+      check()
       const ids = [image.id]
       if (update && Worksheets.dependents(next, image.id).length) {
         const refreshed = await Worksheets.imageUpdate(next, image.id, data, (p) =>
