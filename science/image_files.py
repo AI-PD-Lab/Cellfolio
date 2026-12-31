@@ -6,6 +6,7 @@ import base64
 import display_luts
 import camera_raw
 import dynamic_range
+import map_files
 import hashlib
 import io
 import math
@@ -40,8 +41,7 @@ FORMATS = [
     "lif",
     "dcm",
     "dicom",
-    "mrc",
-    "map",
+    *map_files.FORMATS,
     "nii",
     "fits",
     "fit",
@@ -394,11 +394,6 @@ def open_special(raw, name, ext, index, level, notes):
             notes.append(
                 "The uploaded file may contain private DICOM metadata. Remove identifiers before sharing the editable project."
             )
-        elif ext in ("mrc", "map"):
-            import mrcfile
-
-            with mrcfile.open(path, header_only=True) as f:
-                check_size(f.header.nx, f.header.ny, 1, f.header.nz)
         elif ext == "nii":
             import nibabel as nib
 
@@ -476,6 +471,9 @@ def decode(item, notes):
         notes.append(
             "The embedded original can contain camera and location metadata. Share a rendered export to omit the original."
         )
+    elif ext in map_files.FORMATS:
+        require(index == 0 and level == 0, "Select a map using its section or frame number.")
+        img, info = map_files.decode(raw, name, notes)
     elif ext in dynamic_range.FORMATS:
         img, info = dynamic_range.decode(raw, name, ext, index, level, notes)
     elif ext in ("ora", "psd"):

@@ -1174,6 +1174,8 @@ def image_job(body):
             "psd",
             "ora",
             "tiff",
+            "mrc",
+            "mrc_stack",
             "exr",
             "hdr",
             "imagej",
@@ -1323,6 +1325,10 @@ def image_job(body):
         import dynamic_range
 
         output["file"] = dynamic_range.encode(img, kind, output["notes"])
+    if kind in ("mrc", "mrc_stack"):
+        import map_files
+
+        output["file"] = map_files.encode(img, kind, output["notes"])
     if kind == "tiff":
         output["file"] = {"type": "image/tiff", "bytes": encode_tiff(img)}
         output["notes"].append(

@@ -25,7 +25,7 @@ const ResourceUI = (() => {
     license: 'Usage or license',
     description: 'Alternative text',
   }
-  const accept = '.jpg,.jpeg,.png,.tif,.tiff,.bmp,.gif,.webp,.nd2,.lif,.lsm,.dcm,.czi,.mrc,.fits'
+  const accept = '.jpg,.jpeg,.png,.tif,.tiff,.bmp,.gif,.webp,.nd2,.lif,.lsm,.dcm,.czi,.mrc,.mrcs,.map,.ccp4,.rec,.fits'
   function create(key, title, html) {
     const root = document.createElement('dialog')
     root.id = key

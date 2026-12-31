@@ -108,6 +108,10 @@ For video, try `{"format":"mp4","width":1280,"fps":24,"videoQuality":"high"}` wi
 
 Set `videoFrame` to `wide`, `classic`, `square` or `portrait` to change the aspect ratio. At 1,280 px wide, `wide` gives a 1,280 × 720 video. `videoFit` defaults to `fit` and keeps the full page in view. With `crop`, the image fills the frame and the edges can be cut off. Set `videoPosition` from 0 at the left or top through 50 at the center to 100 at the right or bottom. These settings affect only the export.
 
+### Open and export volume maps
+
+Supply `process_image` with a named MRC, MRCS, REC, MAP or CCP4 file and its base64 bytes. Inspect `sources[0].map` for the file's column, row and section axes, XYZ grid start, origin, sampling, angles and byte order. Outputs use spatial XYZ axes. A volume series advances along T. Use `recipe.position.c` and `recipe.position.t` to choose a zero-based channel and frame. Export `mrc` for that volume or `mrc_stack` for all 3D frames in the selected channel. Both write a new zero origin. Check calibration and warnings before using physical distances. See [Volume maps](guide.md#volume-maps).
+
 ### Play an image and a graph together
 
 Place an editable stack with `edit_image`. Use `read_image` to check the available planes and calibration. Pass the saved revision ID and exact layer IDs from `inspect_figure` to `play_image`. For example, the following preview plays every second time point from a 45-frame stack at six frames per second.

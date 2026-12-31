@@ -11,7 +11,7 @@ const ProjectPackage = (() => {
     if (!v) throw Error(m)
   }
   const originalExtensions = new Set(
-    'png jpg jpeg tif tiff bmp webp gif nd2 lif czi dcm dicom lsm mrc mrcs fits fit tga hdr rgbe dng nef arw cr2 cr3 orf raf pef rw2 psd ora exr npy'.split(
+    'png jpg jpeg tif tiff bmp webp gif nd2 lif czi dcm dicom lsm mrc mrcs map ccp4 rec raw fits fit tga hdr rgbe dng nef arw cr2 cr3 orf raf pef rw2 psd ora exr npy'.split(
       ' ',
     ),
   )

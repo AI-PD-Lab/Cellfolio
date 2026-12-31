@@ -1,6 +1,6 @@
 const PictureFrameUI = (() => {
   const P = PictureFrames
-  const allowed = /\.(png|jpe?g|bmp|tiff?|webp|gif|nd2|czi|lif|lsm|dcm|mrc|fits)$/i
+  const allowed = /\.(png|jpe?g|bmp|tiff?|webp|gif|nd2|czi|lif|lsm|dcm|mrc|mrcs|map|ccp4|rec|fits)$/i
   const label = (o) =>
     o.layerName ||
     o.iconName ||
@@ -47,7 +47,7 @@ const PictureFrameUI = (() => {
         <div id="pfSide">
           <div class="pf-title">Picture</div>
           <div class="pf-line">${button('file', 'image-plus', 'Choose image…')}${button('clear', 'eraser', 'Empty the frame', true)}
-            <input id="pfFile" type="file" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff,.webp,.gif,.nd2,.czi,.lif,.lsm,.dcm,.mrc,.fits" hidden></div>
+            <input id="pfFile" type="file" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff,.webp,.gif,.nd2,.czi,.lif,.lsm,.dcm,.mrc,.mrcs,.map,.ccp4,.rec,.fits" hidden></div>
           <div class="pf-line">${button('icons', 'shapes', 'Find an icon')}<span class="pf-muted">or drop a picture</span></div>
           <select id="pfLayer" aria-label="Copy from an open figure"><option value="">From an open figure…</option></select>
           <div class="pf-title">Frame shape</div><div class="pf-options">${corners.map(([id, g, t]) => button('shape-' + id, g, t, true)).join('')}</div>

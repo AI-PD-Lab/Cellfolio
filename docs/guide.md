@@ -167,6 +167,12 @@ The `.ijm` macro translator reads supported recorder statements and converts the
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
 
+### Volume maps
+
+Open a single-file `.mrc`, `.mrcs`, `.map`, `.ccp4` or `.rec` in **Image Lab**. Under **Display → Source and processing**, check storage order, grid, start and origin. Cellfolio rearranges the stored sections into X, Y and Z. Each volume in a series occupies one frame. Confirm the spacing in **Calibration** before adding a scale bar or measuring a surface. An image stack may have no physical Z spacing. Oblique cells retain array coordinates in pixels. Complex data opens as magnitude only.
+
+**Export → MRC map** saves all Z slices of the selected channel at the current time. For a series of volumes choose **MRC volumes** to save that channel at every time point. Both options write processed pixels in XYZ order, with a new zero origin and spacing in ångströms when the unit is known. Display colors, masks, overlays, timing, acquisition records and the original coordinate origin stay out of these files. Keep the original file for registration.
+
 ### Line profiles and motion
 
 From an empty selection, press ⌘ K or Ctrl K and open **Line profiles and motion** to try a simulated two-channel movie. To work on your own image, open it in **Image Lab** and choose **Line scan**.

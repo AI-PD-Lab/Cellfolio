@@ -1168,6 +1168,30 @@ async function openImageLab({
         '</div></div>'
     icons()
   }
+  function mapDetails(src) {
+    if (!src.map) return ''
+    const m = src.map
+    const xyz = (values) => values.map((n) => (n == null ? '?' : compact(n))).join(' × ')
+    return (
+      '<div class="il-map-detail"><h4>' +
+      esc(src.name) +
+      '</h4>' +
+      help(
+        'MRC · mode ' +
+          m.mode +
+          ' · ' +
+          m.endian +
+          ' endian · ' +
+          m.storageOrder +
+          ' columns, rows, sections' +
+          (m.storageOrder === 'XYZ' ? '' : ' → XYZ'),
+      ) +
+      help('Source grid · ' + xyz(m.grid) + ' samples · ' + xyz(m.spacing) + ' Å per sample') +
+      help('Cell angles · ' + xyz(m.angles) + '° · space group field ' + m.spaceGroup) +
+      help('Grid start · ' + xyz(m.start) + ' · header origin · ' + xyz(m.origin)) +
+      '</div>'
+    )
+  }
   function displayPanel() {
     const im = stored()
     if (!im) return ''
@@ -1371,7 +1395,8 @@ async function openImageLab({
       ) +
       section(
         'Source and processing',
-        help(result.engine) +
+        (baseResult?.sources || []).map(mapDetails).join('') +
+          help(result.engine) +
           help(
             'The project can retain the original bytes and editable steps. Remove private metadata before sharing source files.',
           ) +
@@ -2989,7 +3014,9 @@ async function openImageLab({
             (data.notes.some((v) => v.includes('Earlier stages'))
               ? ' Earlier stages are hidden for transparency.'
               : '')
-        : 'Export prepared.',
+        : format === 'mrc' || format === 'mrc_stack'
+          ? data.notes.filter((v) => v.startsWith('Saved channel') || v.includes('angstroms')).join(' ')
+          : 'Export prepared.',
     )
   }
   function downloads() {
@@ -3016,6 +3043,10 @@ async function openImageLab({
           ['psd', 'PSD · editable layers for Affinity or Photoshop'],
           ['ora', 'OpenRaster · editable layers'],
           ['tiff', 'OME-TIFF · complete image'],
+          ['mrc', 'MRC map · current channel and time'],
+          ...(active(result).shape.t > 1 && active(result).shape.z > 1
+            ? [['mrc_stack', 'MRC volumes · current channel, all frames']]
+            : []),
           ...([1, 3].includes(active(result).shape.c)
             ? [
                 ['exr', 'OpenEXR · 32-bit linear light'],
@@ -3036,7 +3067,7 @@ async function openImageLab({
         ],
       }) +
         help(
-          'PNG includes your display settings and artwork overlays. OpenEXR and Radiance save the current linear plane before display edits. Radiance reduces color precision. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
+          'PNG includes your display settings and artwork overlays. OpenEXR and Radiance save the current linear plane before display edits. Radiance reduces color precision. MRC saves the processed channel on a new XYZ grid at zero origin, with distances in Å when calibrated. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
         ) +
         help(
           'PSD and OpenRaster save visible layers from the current plane. PSD supports pixel masks. OpenRaster applies them to transparency. Effects become pixels. Layers can reveal covered content. For a flattened copy choose PNG.',

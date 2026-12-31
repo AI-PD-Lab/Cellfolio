@@ -31,6 +31,10 @@ const PanelStudio = (() => {
     'lsm',
     'dcm',
     'mrc',
+    'mrcs',
+    'map',
+    'ccp4',
+    'rec',
     'fits',
   ]
   async function fromFile(file) {
