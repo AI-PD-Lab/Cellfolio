@@ -463,9 +463,23 @@ def one_way(a):
         require(all(np.ptp(v) > 0 for v in groups), "Each group needs variation.")
         z = anova_oneway(groups, use_var="unequal" if a.key == "welch_anova" else "bf")
         a.table(a.meta["title"], ["F", "df 1", "df 2", "p"], [[z.statistic, *z.df, z.pvalue]])
-    if a.key != "variance":
-        post_hoc(a, groups, paired, rank)
-    a.compare(groups, paired)
+    if a.opt("posthoc", "none") == "planned":
+        a.compare(groups, paired)
+        from contrast_plans import group_plan
+
+        group_plan(
+            a,
+            a.names,
+            np.array([np.mean(v) for v in groups]),
+            np.array([np.var(v, ddof=1) for v in groups]),
+            np.array(list(map(len, groups))),
+            a.key == "anova",
+            groups if paired else None,
+        )
+    else:
+        if a.key != "variance":
+            post_hoc(a, groups, paired, rank)
+        a.compare(groups, paired)
     if a.key == "repeated":
         within_effects(a, [("Condition", treatment, error, df1, df2)])
 

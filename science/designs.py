@@ -65,7 +65,8 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True, indep
             for i, (g, v, e, l, h) in enumerate(zip(cells, estimates, se, low, high))
         ],
     )
-    requested = a.opt("contrastSet", "all")
+    one_way = bool(a.meta.get("comparisonInput"))
+    requested = a.opt(a.meta.get("contrastSelector", "contrastSet"), "all")
     planned = requested == "planned"
     require(planned or a.opt("contrastPlan", {}) == {}, "Choose planned comparisons to use the supplied plan.")
     family = a.opt("family", "study")
@@ -150,7 +151,12 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True, indep
             j for j, v in enumerate(vectors) if np.count_nonzero(v) == 2 and max(v) == 1 and min(v) == -1
         ]
         linked = None
-        if pair_rows and len(indices) <= 40:
+        if one_way:
+            # Attach to the raw groups or reported summaries. Their categories
+            # include groups omitted from the plan.
+            indices = np.arange(len(cells))
+            linked = a.out["plots"][0] if a.out["plots"] else {}
+        elif pair_rows and len(indices) <= 40:
             name = "Compared slopes" if a.key == "longitudinal" else "Compared means"
             ticklabels = [label(cells[i]) for i in indices]
             if len({s[:120] for s in ticklabels}) == len(ticklabels):

@@ -155,9 +155,76 @@ class Contrasts(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "zero variance"):
             run(**setup(), modelTerms="main")
 
+    def test_raw_summary_and_long_formats(self):
+        names = ["Omitted", "Reference", "Treatment", "Three"]
+        rng = np.random.default_rng(42)
+        groups = [rng.normal(size=7) + j for j in range(4)]
+        names_long = ["Label", "Value"]
+        plan = {
+            "factors": ["Group"],
+            "rows": [
+                {
+                    "name": "Difference",
+                    "terms": [{"cell": ["Treatment"], "weight": 1}, {"cell": ["Reference"], "weight": -1}],
+                },
+                {
+                    "name": "Combined",
+                    "terms": [
+                        {"cell": ["Treatment"], "weight": 0.5},
+                        {"cell": ["Three"], "weight": 0.5},
+                        {"cell": ["Reference"], "weight": -1},
+                    ],
+                },
+            ],
+        }
+        wide = dict(headers=names, rows=np.column_stack(groups).tolist())
+        long = dict(headers=names_long, rows=[[g, float(v)] for g, z in zip(names, groups) for v in z])
+        summ = dict(
+            headers=["Group", "Mean", "SD", "N"],
+            rows=[[g, float(z.mean()), float(z.std(ddof=1)), len(z)] for g, z in zip(names, groups)],
+        )
+        for k, mode in [("anova", "equal"), ("welch_anova", "unequal"), ("brown_forsythe", "bf")]:
+            opt = dict(contrastPlan=plan, contrastInference="bonferroni")
+            versions = [
+                run(k, wide, posthoc="planned", **opt),
+                run("anova_long", long, longFollow="planned", longF=k, **opt),
+                run("summary_anova", summ, summaryFollow="planned", summaryF=mode, **opt),
+            ]
+            for tables, result in versions:
+                a = tables["Planned contrasts"]
+                close([v[4:] for v in a], [v[4:] for v in versions[0][0]["Planned contrasts"]])
+                linked = result["plots"][0]["tests"]
+                self.assertEqual(len(linked), 1)
+                self.assertEqual([linked[0]["a"], linked[0]["b"]], [1, 2])
+                close(linked[0]["p"], a[0][-2])
+                self.assertEqual(a[0][-1], 2)
+                if mode != "equal":
+                    ref = stats.ttest_ind(groups[2], groups[1], equal_var=False)
+                    close([a[0][8], a[0][9], a[0][-3]], [ref.statistic, ref.df, ref.pvalue])
+            self.assertEqual(versions[1][1]["plots"][0]["categories"], names)
+        paired, _ = run("repeated", wide, posthoc="planned", contrastPlan=plan)
+        t = stats.ttest_rel(0.5 * (groups[2] + groups[3]), groups[1])
+        close([paired["Planned contrasts"][1][j] for j in [8, -3]], t)
+        with self.assertRaisesRegex(ValueError, "common within-group"):
+            run(
+                "summary_anova",
+                summ,
+                summaryFollow="planned",
+                summaryF="unequal",
+                contrastPlan=plan,
+                contrastInference="maxT",
+            )
+        for how in ["friedman", "kruskal"]:
+            with self.assertRaises(ValueError):
+                run(how, wide, posthoc="planned", contrastPlan=plan)
+        t, r = run("anova", wide, posthoc="planned", contrastPlan=plan, contrastInference="maxT")
+        self.assertEqual(len(t["Joint simulations"]), 2)
+        for meta in analysis_catalog()["methods"]:
+            self.assertEqual(len(set(meta["controls"])), len(meta["controls"]), meta["id"])
+
     def test_nine_designs(self):
         catalog = analysis_catalog()
-        methods = [m for m in catalog["methods"] if "contrastPlan" in m["controls"]]
+        methods = [m for m in catalog["methods"] if "contrastSet" in m["controls"]]
         self.assertEqual(len(methods), 9)
         for m in methods:
             t = sample(m["id"])

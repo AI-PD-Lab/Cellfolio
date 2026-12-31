@@ -1,6 +1,9 @@
 // Plan comparisons by named cells. The calculation rechecks all factors and
 // coefficients when the worksheet changes, including in an automated workflow.
 const ContrastPlan = (() => {
+  function selected(s) {
+    return [s.contrastSet, s.summaryFollow, s.longFollow, s.posthoc].includes('planned')
+  }
   function supports(s, method) {
     if (method === 'tukey')
       return (
@@ -10,21 +13,24 @@ const ContrastPlan = (() => {
       )
     if (method === 'maxT')
       return (
+        (!s.summaryF || s.summaryF === 'equal') &&
+        (!s.longF || s.longF === 'anova') &&
         (!s.dfMethod || s.dfMethod === 'wald' || s.estimateMethod === 'ml') &&
         (!s.nestedInference || s.nestedInference === 'classic')
       )
     return true
   }
   function options(s, k, list) {
+    if (k === 'longFollow' && ['kruskal', 'friedman'].includes(s.longF) && s.longFollow !== 'planned')
+      return list.filter(([id]) => id !== 'planned')
     if (k === 'contrastInference') return list.filter(([id]) => supports(s, id))
-    if (k === 'family')
-      return list.filter(([id]) => id === 'study' || (id === 'named') === (s.contrastSet === 'planned'))
+    if (k === 'family') return list.filter(([id]) => id === 'study' || (id === 'named') === selected(s))
     return list
   }
   function sync(s, k) {
-    if (!('contrastSet' in s)) return
+    if (!('contrastPlan' in s)) return
     if (!supports(s, s.contrastInference)) s.contrastInference = 'pointwise'
-    if (s.family !== 'study' && (s.family === 'named') !== (s.contrastSet === 'planned')) s.family = 'study'
+    if (s.family !== 'study' && (s.family === 'named') !== selected(s)) s.family = 'study'
     if (s.contrastInference === 'tukey' && s.compareAt && s.compareAt !== 'cells' && k !== 'family')
       s.family = 'slice'
   }
@@ -54,6 +60,40 @@ const ContrastPlan = (() => {
   }
   const keyOf = (cell) => JSON.stringify(cell)
   function choices(m, s, table, cols) {
+    if (m.comparisonInput) {
+      const shape = m.comparisonInput
+      if (cols.length < m.min) throw Error('Choose your groups and measurements first.')
+      if (shape === 'summary' && cols.length !== 4)
+        throw Error('Assign the group name, mean, SD or SEM, and N columns before planning.')
+      if (shape === 'long' && ['kruskal', 'friedman'].includes(s.longF))
+        throw Error('Choose a mean-based analysis to plan weighted comparisons.')
+      const text = (r, i) => String(r[i] ?? '').trim()
+      let names, ns
+      if (shape === 'columns') {
+        names = cols.map((j) => table.headers[j])
+        const complete =
+          m.id === 'repeated' ? table.rows.filter((row) => cols.every((j) => text(row, j))) : table.rows
+        ns = cols.map((j) => complete.reduce((n, r) => n + Number(!!text(r, j)), 0))
+      } else if (shape === 'summary') {
+        names = table.rows.map((r) => text(r, cols[0]))
+        ns = table.rows.map((r) => Number(text(r, cols[3])))
+      } else {
+        const profile = VariablePicker.profile(table, cols[0])
+        names = VariablePicker.arrange(profile.values, s.levelOrder?.[0])
+        ns = names.map((v) => profile.values.get(v))
+      }
+      if (
+        names.length < 2 ||
+        names.length > 40 ||
+        names.some((n) => !n) ||
+        new Set(names).size !== names.length
+      )
+        throw Error('Use 2–40 groups with distinct names.')
+      const cells = names.map((v) => [v]),
+        keys = new Map(cells.map((c, i) => [keyOf(c), i]))
+      const counts = new Map(cells.map((c, i) => [keyOf(c), ns[i]]))
+      return { names, cells, keys, counts, levels: [names], factors: ['Group'] }
+    }
     const slots = VariablePicker.factors(m, s, cols),
       factors = slots.map((i) => table.headers[cols[i]])
     if (cols.length < m.min || !factors.length)
@@ -100,12 +140,10 @@ const ContrastPlan = (() => {
       }
       row.terms =
         Array.isArray(r?.terms) && r.terms.length >= 2
-          ? r.terms
-              .slice(0, 32)
-              .map((u) => ({
-                cell: Array.isArray(u?.cell) ? u.cell.map(String) : [],
-                weight: Number(u?.weight),
-              }))
+          ? r.terms.slice(0, 32).map((u) => ({
+              cell: Array.isArray(u?.cell) ? u.cell.map(String) : [],
+              weight: Number(u?.weight),
+            }))
           : pair().terms
       return row
     }
@@ -176,7 +214,7 @@ const ContrastPlan = (() => {
       })
       const plan = { factors, rows: result }
       if (keyOf(plan).length > 30000) throw Error('Use fewer comparisons or shorter names.')
-      return { contrastSet: 'planned', contrastPlan: plan, family: mode }
+      return { [m.contrastSelector]: 'planned', contrastPlan: plan, family: mode }
     }
     ui.overlay('Plan comparisons', '<div id="cpPlan"></div>', 'Use plan', () => save(validate()), 'check')
     const root = ui.query('#cpPlan')
@@ -202,7 +240,7 @@ const ContrastPlan = (() => {
       return `<div class="cp-term" data-sign="${u.weight > 0 ? 'plus' : u.weight < 0 ? 'minus' : ''}">
         <input aria-label="Weight ${i + 1}" data-cp-weight="${i}" type="number" step="any" min="-1000000" max="1000000" value="${Number.isFinite(u.weight) ? u.weight : ''}">
         <select data-cp-cell="${i}" aria-label="Cell ${i + 1}" title="${esc(label(u.cell))}">${LabUI.options(list, idx)}</select>
-        <span title="Complete worksheet rows">${counts.get(keyOf(u.cell)) || 0}</span>
+        <span title="${m.comparisonInput ? 'Reported observations' : 'Complete worksheet rows'}">${counts.get(keyOf(u.cell)) || 0}</span>
         ${mini('remove:' + i, 'x', 'Remove term ' + (i + 1), r.terms.length <= 2)}</div>`
     }
     function formula() {
@@ -222,7 +260,7 @@ const ContrastPlan = (() => {
       const showChange = levels.filter((l) => l.length > 1).length >= 2
       const previous = root.querySelector('.cp-nav')?.scrollTop || 0
       root.innerHTML = `${hasPlan && !matches ? '<div class="cp-warning">The assigned factors changed. Rebuild the plan for the columns below, or cancel to keep your old plan.</div>' : ''}
-        <div class="cp-header"><span>${esc(factors.join(' × '))}<small>${cells.length} cells · ${esc(t.headers[cols.at(-1)])}</small></span>
+        <div class="cp-header"><span>${esc(factors.join(' × '))}<small>${cells.length} ${m.comparisonInput ? 'groups' : 'cells'} · ${esc(m.comparisonInput ? m.title : t.headers[cols.at(-1)])}</small></span>
         <select id="cpMode" aria-label="How to adjust comparisons">${LabUI.options(
           [
             ['study', 'One family for all tests'],
@@ -246,7 +284,7 @@ const ContrastPlan = (() => {
                   .join('')}</datalist>`
               : ''
           }
-          <div class="cp-col"><span>Weight</span><span>${esc(factors.join(' · '))}</span><span>Rows</span></div>
+          <div class="cp-col"><span>Weight</span><span>${esc(factors.join(' · '))}</span><span>${m.comparisonInput === 'summary' ? 'N' : 'Rows'}</span></div>
           <div class="cp-terms">${r.terms.map((t, i) => line(t, i, r)).join('')}</div>
           <div class="cp-tools">${button('term', 'plus', 'Term', '', r.terms.length >= Math.min(cells.length, 32))}${button('reverse', 'arrow-left-right', 'Reverse sign')}${button('balance', 'equal', 'Balance last', '', r.terms.length < 3)}</div>
           <div id="cpFormula">${formula()}</div>
@@ -346,5 +384,5 @@ const ContrastPlan = (() => {
     }
     render()
   }
-  return { open, choices, sync, entry, options }
+  return { open, choices, sync, entry, options, selected }
 })()

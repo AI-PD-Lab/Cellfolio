@@ -1716,7 +1716,15 @@ async function openDataLab({
     if (out.estimateMethod === 'ml' && m.controls.includes('dfMethod')) out.dfMethod = 'wald'
     if (out.fitSD) out.curveWeights = 'equal'
     if (out.levelOrder && !Object.keys(out.levelOrder).length) delete out.levelOrder
-    if (out.contrastSet !== 'planned') delete out.contrastPlan
+    if (!ContrastPlan.selected(out)) {
+      delete out.contrastPlan
+      if (m.comparisonInput) {
+        delete out.family
+        delete out.contrastInference
+        delete out.contrastDraws
+        if (out.posthoc !== 'dunnett') delete out.seed
+      }
+    }
     if (out.contrastInference && out.contrastInference !== 'pointwise') delete out.adjust
     if (out.contrastInference && out.contrastInference !== 'maxT') {
       delete out.seed
@@ -2246,6 +2254,9 @@ async function openDataLab({
         if (labels.size > 12) break
       }
     }
+    const planned = ContrastPlan.selected(settings)
+    const hasContrasts = planned || (settings.contrastSet && settings.contrastSet !== 'none')
+    const joint = hasContrasts && settings.contrastInference === 'maxT'
     const rules = {
       plateRows: () => settings.plateSize === 'custom',
       plateColumns: () => settings.plateSize === 'custom',
@@ -2352,11 +2363,11 @@ async function openDataLab({
       ratingWeights: () => settings.ratingScale === 'ordinal',
       loaBands: () => settings.agreementBoot !== 0,
       dfMethod: () => settings.estimateMethod !== 'ml',
-      contrastPlan: () => settings.contrastSet === 'planned',
-      contrastInference: () => settings.contrastSet !== 'none',
-      contrastDraws: () => settings.contrastSet !== 'none' && settings.contrastInference === 'maxT',
+      contrastPlan: () => planned,
+      contrastInference: () => hasContrasts,
+      contrastDraws: () => joint,
       adjust: () =>
-        (!settings.contrastInference || settings.contrastInference === 'pointwise') &&
+        (!hasContrasts || settings.contrastInference === 'pointwise') &&
         (key !== 'roc' || colIndices.length > 2) &&
         settings.distancePairs !== false &&
         settings.summaryFollow !== 'none' &&
@@ -2364,9 +2375,9 @@ async function openDataLab({
         settings.fractionLabels !== 'none' &&
         (!m.controls.includes('pairSurvival') || settings.pairSurvival) &&
         settings.contrastSet !== 'none' &&
-        (!m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc)),
+        (!m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn', 'planned'].includes(settings.posthoc)),
       family: () =>
-        settings.contrastSet === 'planned' ||
+        planned ||
         (settings.contrastSet !== 'none' && settings.compareAt && settings.compareAt !== 'cells'),
       contrastFactor: () =>
         !['none', 'planned'].includes(settings.contrastSet) && settings.compareAt !== 'cells',
@@ -2383,13 +2394,13 @@ async function openDataLab({
       curveFolds: () => settings.curveSplit !== 'none',
       curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
       seed: () =>
-        (!settings.contrastInference || (settings.contrastSet !== 'none' && settings.contrastInference === 'maxT')) &&
-        (key !== 'curve_set' || ['randomX', 'rows'].includes(settings.curveSplit)) &&
-        settings.rankPermute !== 0 &&
-        settings.agreementBoot !== 0 &&
-        (key === 'goodness'
-          ? settings.gofSimulation
-          : !m.controls.includes('posthoc') || settings.posthoc === 'dunnett'),
+        joint ||
+        settings.posthoc === 'dunnett' ||
+        (!m.controls.includes('contrastPlan') &&
+          (key !== 'curve_set' || ['randomX', 'rows'].includes(settings.curveSplit)) &&
+          settings.rankPermute !== 0 &&
+          settings.agreementBoot !== 0 &&
+          (key === 'goodness' ? settings.gofSimulation : !m.controls.includes('posthoc'))),
       window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
       order: () => settings.operation === 'savgol',
       start: () => settings.reshape === 'prune',
@@ -2660,7 +2671,8 @@ async function openDataLab({
           return f('option.' + k, ctl.label, v, 'select', { choices })
         }
         let choices = m.choices?.[k] ? ctl.choices.filter(([c]) => m.choices[k].includes(c)) : ctl.choices
-        if (k === 'contrastInference' || k === 'family') choices = ContrastPlan.options(settings, k, choices)
+        if (['contrastInference', 'family', 'longFollow'].includes(k))
+          choices = ContrastPlan.options(settings, k, choices)
         if (k === 'band' && m.controls.includes('linearErrors') && settings.linearErrors !== 'standard')
           choices = choices.filter(([id]) => id !== 'prediction')
         if (k === 'inverseBand' && settings.curveWeights !== 'equal')
@@ -3305,8 +3317,8 @@ async function openDataLab({
       showOutput(k, +i)
     } else if (bind.startsWith('option.')) {
       const k = bind.slice(7)
-      if (k === 'contrastSet' && v === 'planned') {
-        el.value = settings.contrastSet
+      if (k === lookup().contrastSelector && v === 'planned') {
+        el.value = settings[k]
         return editComparisons()
       }
       if (el.type === 'number' && (!el.value || !el.validity.valid)) {
@@ -3324,7 +3336,7 @@ async function openDataLab({
           : meta.controls[k]?.type === 'number'
             ? Number(v)
             : v
-      if (settings.contrastSet) ContrastPlan.sync(settings, k)
+      if (settings.contrastPlan) ContrastPlan.sync(settings, k)
       if (k === 'categoryLayer' && v === 'rain' && ['aligned','strip'].includes(settings.categoryDots)) settings.categoryDots='auto'
       if (k === 'mapOrder' && v !== 'input') delete settings.levelOrder
       if (k === 'mapValues') {

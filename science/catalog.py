@@ -420,16 +420,19 @@ for name, meta in METHODS.items():
         ]
     require(all(c in CONTROLS for c in meta["controls"]), name)
     if "posthoc" in meta["controls"]:
-        meta["choices"] = {
-            "posthoc": ["none", "pairwise", "control"]
-            + (
-                ["dunn"]
-                if name == "kruskal"
-                else []
-                if name in ("friedman", "repeated")
-                else ["tukey", "games", "dunnett"]
-            )
-        }
+        meta.setdefault("choices", {}).update(
+            {
+                "posthoc": ["none", "pairwise", "control"]
+                + (
+                    ["dunn"]
+                    if name == "kruskal"
+                    else []
+                    if name in ("friedman", "repeated")
+                    else ["tukey", "games", "dunnett"]
+                )
+                + (["planned"] if "contrastPlan" in meta["controls"] else [])
+            }
+        )
     if "contrastFactor" in meta["controls"] and name != "factorial":
         meta.setdefault("choices", {})["contrastFactor"] = ["first", "second", "third", "all"]
     if name == "interpolate":
@@ -811,4 +814,7 @@ def analyze(body):
         if control["type"] == "select":
             allowed = analysis.meta.get("choices", {}).get(k, [v for v, label in control["choices"]])
             require(str(val) in allowed, "Invalid option for " + control["label"])
+    selector = analysis.meta.get("contrastSelector")
+    if selector and analysis.opt(selector, "all") != "planned":
+        require(analysis.opt("contrastPlan", {}) == {}, "Choose planned comparisons to use the supplied plan.")
     return analysis.finish()

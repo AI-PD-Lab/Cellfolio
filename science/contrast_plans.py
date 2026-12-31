@@ -13,7 +13,10 @@ from scipy import stats
 from core import require, adjust, finite
 
 PLAN_HELP = (
-    "Set contrastSet to planned. Use factor column names in assigned order and exact text labels, "
+    "Set the method's contrastSelector to planned (contrastSet on factorial designs, posthoc for wide one-way data, "
+    'longFollow for long data, summaryFollow for summaries). For one-way data set factors to ["Group"] '
+    "and use the column header or group name as the single text label in each cell. "
+    "For other models use factor column names in assigned order and exact text labels, "
     "even for numeric codes. Omit subject, covariate and response columns. Give 1–60 distinct "
     "comparisons. Each has 2–32 different cells and nonzero weights summing to zero. The estimate "
     "is the weighted sum of cell means, or group slopes for longitudinal regression. "
@@ -21,7 +24,18 @@ PLAN_HELP = (
     'Example: {"factors":["Group","Visit"],"rows":[{"name":"Change in A","family":"Changes",'
     '"terms":[{"cell":["A","Post"],"weight":1},{"cell":["A","Pre"],"weight":-1}]}]}.'
 )
-JOINT = {"factorial", "ancova", "mixed", "mixed_factorial", "longitudinal", "nested"}
+ONE_WAY = {"anova", "welch_anova", "brown_forsythe", "repeated", "anova_long", "summary_anova"}
+JOINT = {
+    "anova",
+    "anova_long",
+    "summary_anova",
+    "factorial",
+    "ancova",
+    "mixed",
+    "mixed_factorial",
+    "longitudinal",
+    "nested",
+}
 RANGE = {"factorial", "nested"}
 TITLES = {
     "bonferroni": "Bonferroni",
@@ -46,11 +60,18 @@ def register(controls, methods, select, number):
         "of independent means per family with a common error estimate. maxT uses the fitted "
         "covariance, a common residual df or Wald z inference, contrastDraws and seed."
     )
+    for name in ("posthoc", "summaryFollow", "longFollow"):
+        controls[name]["choices"].append(["planned", "Choose comparisons…"])
     for key, m in methods.items():
         fields = m["controls"]
-        if "contrastSet" not in fields:
+        if "contrastSet" not in fields and key not in ONE_WAY:
             continue
-        i = fields.index("contrastSet")
+        selector = "contrastSet"
+        if key in ONE_WAY:
+            m["comparisonInput"] = {"anova_long": "long", "summary_anova": "summary"}.get(key, "columns")
+            selector = {"anova_long": "longFollow", "summary_anova": "summaryFollow"}.get(key, "posthoc")
+        m["contrastSelector"] = selector
+        i = fields.index(selector)
         fields.insert(i + 1, "contrastPlan")
         if "family" not in fields:
             fields.insert(i + 2, "family")
@@ -65,7 +86,7 @@ def register(controls, methods, select, number):
             choices["contrastInference"].append("tukey")
         if key in JOINT:
             choices["contrastInference"].append("maxT")
-            fields[i + 1 : i + 1] = ["contrastDraws", "seed"]
+            fields[i + 1 : i + 1] = ["contrastDraws"] + ([] if "seed" in fields else ["seed"])
 
 
 def read_plan(a, factors, cells):
@@ -277,3 +298,34 @@ def adjust_families(a, details, vectors, keys, cov, df, *, independent=False, pl
             f"{title} adjusts the p values and confidence intervals {scope}. The intervals on individual estimates remain pointwise."
         )
     return title
+
+
+def group_plan(a, names, means, variances, n, pooled, paired=None):
+    """Use one plan for column groups, long observations and supplied summaries."""
+    from designs import contrasts
+
+    if paired is not None:
+        # Sampling covariance of the vector of means in a matched study.
+        covariance = np.cov(np.asarray(paired, dtype=float), ddof=1) / n[0]
+        df = n[0] - 1
+        a.note("Each planned contrast uses the covariance of the complete matched rows.")
+    elif pooled:
+        df = sum(n) - len(n)
+        mse = np.dot(n - 1, variances) / df
+        covariance = np.diag(mse / n)
+        a.note("Planned comparisons use the ANOVA residual variance pooled across independent groups.")
+    else:
+        require(
+            a.opt("contrastInference", "pointwise") != "maxT",
+            "Joint simulation requires a common within-group variance.",
+        )
+        covariance = np.diag(variances / n)
+
+        def df(w):
+            parts = variances * w * w / n
+            return np.sum(parts) ** 2 / np.sum(parts**2 / (n - 1))
+
+        a.note(
+            "Independent group variances are estimated separately. Each contrast has Welch–Satterthwaite degrees of freedom."
+        )
+    contrasts(a, ["Group"], [names], means, covariance, df, plot=False)

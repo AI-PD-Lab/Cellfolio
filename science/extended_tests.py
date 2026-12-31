@@ -437,6 +437,11 @@ def summary_anova(a):
             a, [("Between", between, len(n) - 1, f)], between + within, within, n.sum() - len(n), n.sum()
         )
     k = a.opt("summaryFollow", "none")
+    if k == "planned":
+        require(a.k == 4, "Add a column of distinct group names before comparing summary rows.")
+        from contrast_plans import group_plan
+
+        return group_plan(a, labels, m, s * s, n, model == "equal")
     if k != "none":
         pairs = [(j, 0) for j in range(1, len(n))] if k == "control" else list(combinations(range(len(n)), 2))
         rows = []
@@ -533,6 +538,11 @@ def long_test(a):
     opts = {k: a.options[k] for k in METHODS[method]["controls"] if k in a.options}
     if a.key == "anova_long":
         opts["posthoc"] = a.opt("longFollow", "none")
+        if opts["posthoc"] == "planned":
+            require(
+                method not in ("kruskal", "friedman"),
+                "Choose a mean-based analysis to plan weighted comparisons.",
+            )
     nested = analyze(dict(method=method, table=table, options=opts))
     a.note(
         "Comparison · "
