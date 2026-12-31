@@ -1,198 +1,116 @@
-name: Desktop packages
+name: Desktop packages · copy verified release
 
-# Deliberately manual. A verification run does not publish or modify a release.
+# Distribution branch for the two requested releases. Only a manual dispatch can
+# stage assets. There is no checkout, build, execution of downloaded files or publish.
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: Native build
+      tag:
         type: choice
-        default: all
+        description: Published source version
+        required: true
         options:
-          - all
-          - darwin-arm64
-          - darwin-x64
-          - win32-x64
-          - linux-x64
-          - linux-arm64
-      published:
-        description: Test public downloads for this version instead of building new installers
-        type: boolean
-        default: false
-      stage:
-        description: Attach all seven verified installers to the matching draft release
-        type: boolean
-        default: false
+          - v3.6.0
+          - v3.7.0
+      draft:
+        description: Numeric release ID on AI-PD-Lab
+        required: true
+        type: string
+      checksum:
+        description: Expected SHA-256 of the eight-file release's checksum list
+        required: true
+        type: string
 
-permissions:
-  contents: read
-
+permissions: {}
 jobs:
-  plan:
-    runs-on: ubuntu-24.04
-    outputs:
-      hosts: ${{ steps.select.outputs.hosts }}
-    steps:
-      - id: select
-        env:
-          TARGET: ${{ inputs.target }}
-          VERIFY_PUBLISHED: ${{ inputs.published }}
-          STAGE: ${{ inputs.stage }}
-        run: |
-          if [[ $VERIFY_PUBLISHED == true && $STAGE == true ]]; then
-            echo 'Public download checks are read-only. Turn off staging.' >&2
-            exit 1
-          fi
-          hosts='[
-            {"pair":"darwin-arm64","os":"macos-26"},
-            {"pair":"darwin-x64","os":"macos-15-intel"},
-            {"pair":"win32-x64","os":"windows-2025"},
-            {"pair":"linux-x64","os":"ubuntu-22.04"},
-            {"pair":"linux-arm64","os":"ubuntu-22.04-arm"}
-          ]'
-          result=$(jq -ce --arg target "$TARGET" '[.[] | select($target=="all" or .pair==$target)] | select(length>0)' <<< "$hosts")
-          echo "hosts=$result" >> "$GITHUB_OUTPUT"
-  package:
-    needs: plan
-    name: ${{ matrix.pair }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.plan.outputs.hosts) }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
-    env:
-      CELLFOLIO_WITH_ASSISTANT: '1'
-      CELLFOLIO_WITH_SCIENCE: '1'
-      PYTHONUTF8: '1'
-      PYTHONDONTWRITEBYTECODE: '1'
-      CMAKE_BUILD_PARALLEL_LEVEL: '3'
-      CMAKE_POLICY_VERSION_MINIMUM: '3.5'
-      TARGET: ${{ matrix.pair }}
-      VERIFY_PUBLISHED: ${{ inputs.published }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '24.15.0'
-          package-manager-cache: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.14'
-      - name: Confirm native host
-        run: node -e "require('node:assert').equal(process.platform+'-'+process.arch, process.env.TARGET)"
-      - name: Check public download links, sizes and digests
-        if: inputs.published
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node desktop/check-downloads.mjs
-      - name: Load build tools
-        if: ${{ !inputs.published }}
-        run: npm ci --no-fund --no-audit
-      - name: Linux desktop and packaging libraries
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends dbus-x11 desktop-file-utils xvfb xauth rpm cpio libgtk-3-0 libasound2 libnss3 libxss1 libxtst6 libgbm1 libatk-bridge2.0-0 libxkbcommon0 libx11-6 fonts-liberation
-      - name: Build native image, analysis and import engine
-        if: ${{ !inputs.published }}
-        run: python desktop/build_science.py
-      - name: Compile the offline assistant and verify model weights
-        if: ${{ !inputs.published }}
-        run: npm run assistant:build -- --download
-      - name: Assemble application
-        if: ${{ !inputs.published }}
-        run: node desktop/package.mjs "$TARGET"
-        shell: bash
-      - name: Verify the Mac disk image and a copy of the installed app
-        if: runner.os == 'macOS'
-        run: |
-          python -m venv .media
-          .media/bin/python -m pip install 'dmgbuild==1.6.7' 'ds_store==1.3.4' 'mac_alias==2.2.4'
-          if [[ $VERIFY_PUBLISHED == true ]]; then
-            .media/bin/python desktop/disk_image.py --verify-only
-          else
-            .media/bin/python desktop/disk_image.py
-          fi
-      - name: Test Windows installation, startup and removal
-        if: runner.os == 'Windows'
-        run: ./desktop/windows-package.ps1 -VerifyOnly:($env:VERIFY_PUBLISHED -eq 'true')
-        shell: pwsh
-      - name: Verify both Linux packages and the installed application
-        if: runner.os == 'Linux'
-        run: |
-          if [[ $VERIFY_PUBLISHED != true ]]; then python desktop/installers.py --rpm; fi
-          bash desktop/verify-rpm.sh release/downloads/*.rpm
-          sudo apt-get install -y ./release/downloads/*.deb
-          desktop-file-validate /usr/share/applications/cellfolio.desktop
-          test "$(stat -c '%u:%g:%a' /opt/cellfolio/chrome-sandbox)" = 0:0:4755
-          xvfb-run -a dbus-run-session -- node desktop/verify-package.mjs /opt/cellfolio/Cellfolio
-          # The installed Debian payload and the expanded RPM must be identical.
-          mkdir "$RUNNER_TEMP/rpm"
-          rpm2cpio release/downloads/*.rpm | (cd "$RUNNER_TEMP/rpm" && cpio -idm --quiet)
-          diff -qr --no-dereference /opt/cellfolio "$RUNNER_TEMP/rpm/opt/cellfolio"
-          for entry in usr/share/applications/cellfolio.desktop usr/share/mime/packages/cellfolio.xml; do
-            cmp "/$entry" "$RUNNER_TEMP/rpm/$entry"
-          done
-      - name: Record installer checksums
-        shell: bash
-        run: |
-          cd release/downloads
-          python -c "import hashlib, pathlib; files=sorted(pathlib.Path.cwd().glob('Cellfolio-*')); assert files; [print(hashlib.file_digest(p.open('rb'),'sha256').hexdigest()+'  '+p.name) for p in files]" > "$TARGET.sha256"
-          cat "$TARGET.sha256"
-      - name: Keep the verified packages until staging
-        if: inputs.stage && !inputs.published && inputs.target == 'all' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/build/desktop-'))
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installers-${{ matrix.pair }}
-          path: release/downloads/
-          compression-level: 0
-          if-no-files-found: error
-          retention-days: 1
-
-  stage:
-    needs: package
-    if: inputs.stage && !inputs.published && inputs.target == 'all' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/build/desktop-'))
-    permissions:
-      contents: write
+  transfer:
+    if: github.repository == 'AI-PD-Lab/Cellfolio' && github.ref == 'refs/heads/build/desktop-release-copy'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION_TAG: ${{ inputs.tag }}
+      DRAFT_ID: ${{ inputs.draft }}
+      MANIFEST_HASH: ${{ inputs.checksum }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: installers-*
-          merge-multiple: true
-          path: downloads
-      - name: Verify and attach to an existing draft only
-        working-directory: downloads
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Check both releases and stage verified files without overwriting existing assets
+        shell: python
         run: |
-          set -euo pipefail
-          version=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" | jq -er .version)
-          test "$GITHUB_REF" = refs/heads/main || test "$GITHUB_REF" = "refs/heads/build/desktop-$version"
-          test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-          test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
-          test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" = 0
-          # The Windows host writes CRLF lines. Keep one portable checksum file.
-          cat *.sha256 | tr -d '\r' | LC_ALL=C sort -k2 > SHA256SUMS.txt
-          sha256sum --strict -c SHA256SUMS.txt
-          expected=(
-            Cellfolio-Linux-aarch64.rpm
-            Cellfolio-Linux-amd64.deb
-            Cellfolio-Linux-arm64.deb
-            Cellfolio-Linux-x86_64.rpm
-            Cellfolio-Windows-x64.exe
-            Cellfolio-macOS-Apple-silicon.dmg
-            Cellfolio-macOS-Intel.dmg
-          )
-          diff -u <(printf '%s\n' "${expected[@]}") <(cut -c 67- SHA256SUMS.txt)
-          for file in "${expected[@]}"; do
-            test -f "$file" && test -s "$file" && test ! -L "$file" || exit 1
-            test "$(stat -c %s "$file")" -lt 2147483648
-          done
-          gh release upload "v$version" --repo "$GITHUB_REPOSITORY" "${expected[@]}" SHA256SUMS.txt
-          gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name, .size] | @tsv'
-          test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" = 8
+          import concurrent.futures, hashlib, json, os, re, subprocess, tempfile
+          from pathlib import Path
+          origin = 'Jetzu/Cellfolio'
+          dest = 'AI-PD-Lab/Cellfolio'
+          tag = os.environ['VERSION_TAG']
+          draft = os.environ['DRAFT_ID']
+          manifest = os.environ['MANIFEST_HASH']
+          commits = {'v3.6.0': '8721adaf21276fa3aaba5f1dce6b332bbda7325a', 'v3.7.0': '809a3b8107e1310f04a442276a5c341df894cdbf'}
+          sha = commits[tag]
+          packages = {
+            'Cellfolio-macOS-Apple-silicon.dmg', 'Cellfolio-macOS-Intel.dmg',
+            'Cellfolio-Windows-x64.exe', 'Cellfolio-Linux-amd64.deb',
+            'Cellfolio-Linux-arm64.deb', 'Cellfolio-Linux-x86_64.rpm',
+            'Cellfolio-Linux-aarch64.rpm'
+          }
+          checksum = 'SHA256SUMS.txt'
+          expected = packages | {checksum}
+          def require(condition, reason):
+            if not condition: raise RuntimeError(reason)
+          require(re.fullmatch(r'[1-9][0-9]{1,14}',draft) and re.fullmatch(r'[a-f0-9]{64}',manifest),'Check inputs')
+          def api(repo, route):
+            return json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+route]))
+          def index(release):
+            files = {f['name']:f for f in release['assets']}
+            require(len(files)==len(release['assets']) and files.keys() <= expected,'Unexpected files')
+            require(release['tag_name']==tag and release['target_commitish']==sha and not release['prerelease'],'Wrong release target')
+            return files
+          require(api(origin,'commits/'+tag)['sha']==sha,'Unexpected tag')
+          public=api(origin,'releases/tags/'+tag)
+          require(not public['draft'],'Await publication')
+          source=index(public)
+          require(source.keys()==expected,'Missing original assets')
+          for name, f in source.items():
+            require(f['state']=='uploaded' and 0<f['size']<2**31 and re.fullmatch(r'sha256:[a-f0-9]{64}',f.get('digest') or ''),'Incomplete original')
+          require(source[checksum]['digest']=='sha256:'+manifest,'Unexpected manifest')
+          def current(receiving=False):
+            target=api(dest,'releases/'+draft)
+            require(target['draft'] and str(target['id'])==draft and target['name']=='Cellfolio '+tag[1:],'Only stage a matching draft')
+            files=index(target)
+            for name, f in files.items():
+              if receiving and f['state']!='uploaded': continue
+              require(all(f[k]==source[name][k] for k in ('size','state','digest')),'Different file on draft '+name)
+            return files
+          existing=current(receiving=True)
+          def download(path):
+            name=path.name
+            require(name in expected,'Unknown asset')
+            url=f'https://github.com/{origin}/releases/download/{tag}/{name}'
+            env={k:v for k,v in os.environ.items() if k not in ('GH_TOKEN','GITHUB_TOKEN')}
+            subprocess.run(['curl','--disable','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--retry','4','--retry-all-errors','--connect-timeout','20','--max-time','500','--max-filesize',str(source[name]['size']),'--output',str(path),url],check=True,env=env)
+            with path.open('rb') as f: digest=hashlib.file_digest(f,'sha256').hexdigest()
+            require(path.stat().st_size==source[name]['size'] and 'sha256:'+digest==source[name]['digest'],'Mismatched download '+name)
+          def stage(path):
+            name=path.name
+            if name in current(receiving=True): return
+            subprocess.run(['gh','release','upload',tag,str(path),'--repo',dest],check=True)
+            print('Staged',name,source[name]['size'],source[name]['digest'],flush=True)
+          def copy(name):
+            if name in existing: return
+            with tempfile.TemporaryDirectory() as work:
+              path=Path(work)/name
+              download(path)
+              stage(path)
+          with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/checksum
+            download(path)
+            wanted=sorted(source[n]['digest'][7:]+'  '+n for n in packages)
+            require(sorted(path.read_text(encoding='ascii').splitlines())==wanted,'Manifest differs from published files')
+            stage(path)
+          # The Apple silicon 3.6 copy is already being uploaded from its tested download.
+          requested=packages-{'Cellfolio-macOS-Apple-silicon.dmg'} if tag=='v3.6.0' else packages
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(copy,sorted(requested)))
+          ready=current(receiving=True)
+          require(all(ready.get(n,{}).get('state')=='uploaded' for n in requested|{checksum}),'Missing files')
+          print('Verified',len(requested),'installers and the checksum list on the draft.')
