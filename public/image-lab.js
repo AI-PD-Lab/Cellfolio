@@ -911,7 +911,11 @@ async function openImageLab({
             delete next[k]
         }
         const output = ['scan.map', 'scan.straighten'].includes(op.op)
-        const ok = await process(next, { reveal: output ? 'image' : 'plot', reset: output })
+        const ok = await process(next, {
+          reveal: output ? 'image' : 'plot',
+          reset: output,
+          activeStep: editing >= 0 ? editing : next.steps.length - 1,
+        })
         if (!ok) throw Error(lastMessage || 'Could not apply the scan.')
         shelf.note(spec.op)
         commandList()
@@ -1064,9 +1068,15 @@ async function openImageLab({
       return
     }
     const wrap = q('#ilTables')
+    const selected = selectedScan()
     const editScan =
-      !trial && LineScan.supports(recipe.steps.at(-1)?.op)
-        ? b('editLastScan', 'chart-spline', 'Edit scan', 'Change the latest scan and remeasure')
+      !trial && selected && LineScan.supports(recipe.steps[selected.step]?.op)
+        ? b(
+            'editLastScan',
+            'chart-spline',
+            'Edit scan',
+            'Remeasure scan ' + selected.number + ' in step ' + (selected.step + 1),
+          )
         : ''
     if (view === 'plot' && result?.plots.length) {
       graphIndex = Math.min(graphIndex, result.plots.length - 1)
@@ -1739,11 +1749,21 @@ async function openImageLab({
     if (reset) center()
     rightPanel()
   }
+  function selectedScan() {
+    return result?.scans?.find((s) =>
+      view === 'plot'
+        ? s.plots.includes(Math.min(graphIndex, result.plots.length - 1))
+        : s.tables.includes(result.tables[Math.min(tableIndex, result.tables.length - 1)]?.name),
+    )
+  }
+  function selectResults(data, step) {
+    const scan = data.scans?.find((s) => s.step === step)
+    const match = scan ? data.tables.findIndex((t) => scan.tables.includes(t.name)) : -1
+    tableIndex = match >= 0 ? match : primaryTable(data)
+    graphIndex = scan?.plots[0] ?? Math.max(0, data.plots.length - 1)
+    tablePage = 0
+  }
   function primaryTable(data) {
-    if (data.history.at(-1)?.op === 'scan.kinetics') {
-      const i = data.tables.findIndex((t) => t.name === 'Trace summary')
-      if (i >= 0) return i
-    }
     const i = data.tables.findIndex((t) => t.name === 'Measurements')
     if (data.history.at(-1)?.op === 'analyze.particles' && i >= 0) return i
     return Math.max(0, data.tables.length - 1)
@@ -1779,9 +1799,7 @@ async function openImageLab({
       readout = ''
       showOriginal = false
       if (opts.reveal && answer.tables.length) {
-        tableIndex = primaryTable(answer)
-        graphIndex = Math.max(0, answer.plots.length - 1)
-        tablePage = 0
+        selectResults(answer, opts.activeStep ?? next.steps.length - 1)
         view = opts.reveal === 'plot' && answer.plots.length ? 'plot' : 'table'
       }
       if (opts.reveal === 'image') view = 'image'
@@ -1872,6 +1890,7 @@ async function openImageLab({
           ].includes(op.id)
         ? 'table'
         : 'image'
+    const activeStep = editing >= 0 ? editing : next.steps.length - 1
     if (trialApplied && lastResponseKey === stateKey() && result) {
       snapshot()
       baseResult = result
@@ -1879,15 +1898,13 @@ async function openImageLab({
       resetGridIfNeeded()
       closeTrial()
       if (reveal !== 'image' && result.tables.length) {
-        tableIndex = primaryTable(result)
-        graphIndex = Math.max(0, result.plots.length - 1)
-        tablePage = 0
+        selectResults(result, activeStep)
         view = reveal === 'plot' && result.plots.length ? 'plot' : 'table'
       } else view = 'image'
       message(summary(result))
       showState()
     } else {
-      const ok = await process(next, { reveal })
+      const ok = await process(next, { reveal, activeStep })
       if (!ok) return
     }
     shelf.note(op.id)
@@ -3596,11 +3613,12 @@ async function openImageLab({
     if (action === 'pixelGuide') return formulaGuide()
     if (action === 'volume') return view3D()
     if (action === 'editLastScan') {
+      const current = selectedScan()?.step
       if (
         !busy &&
         !trial &&
-        LineScan.supports(recipe.steps.at(-1)?.op) &&
-        (await choose(recipe.steps.at(-1).op, recipe.steps.length - 1))
+        LineScan.supports(recipe.steps[current]?.op) &&
+        (await choose(recipe.steps[current].op, current))
       )
         return scanEditor()
       return

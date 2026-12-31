@@ -56,6 +56,12 @@ Panel **c** in the [example](examples/cell-pair.cellfolio) is a simulated time s
 
 </details>
 
+### Trace a moving signal
+
+Open [Motion along a path](examples/motion-along-a-path.cellfolio) and double-click the image strip. In **Image Lab → Plots**, select a kymograph and choose **Edit scan**. Move a trace anchor to see how it changes the measured velocity. Each channel has its own measurement table, graph and linked caption.
+
+<p align="center"><img src="docs/images/motion-map.png" width="930" alt="Three frames of a simulated movie and two distance–time plots showing signals moving in opposite directions along the same curve"></p>
+
 ### Assemble a publication figure
 
 Open the [editable panel example](examples/paired-panels.cellfolio) and choose **Layout → Assemble figure**. Drag panels into a new order, span rows and columns, and fit the page to the artwork. Change the measured region in panel **c** to update the graph in **b**.
@@ -159,6 +165,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | Example | What to try |
 | --- | --- |
 | [Paired cells](examples/cell-pair.cellfolio) | Follow an image measurement through the worksheet to a line graph. |
+| [Motion along a path](examples/motion-along-a-path.cellfolio) | Adjust two traces independently and compare signed velocities in a simulated two-channel movie. |
 | [Paired tasks](examples/paired-tasks.cellfolio) | Edit the simulated scores to update paired changes, confidence intervals, site counts and common axes. |
 | [Linked report](examples/linked-report.cellfolio) | Follow the contents to an editable drawing. Move a page and watch the references update. |
 | [Editable panel grid](examples/paired-panels.cellfolio) | Reflow three panels or export each panel separately while keeping the measurements linked. |

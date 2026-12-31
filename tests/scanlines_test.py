@@ -199,6 +199,33 @@ class Paths(unittest.TestCase):
         self.assertLess(constant["plots"][0]["domain"][0], 1)
         self.assertGreater(constant["plots"][0]["domain"][1], 1)
 
+    def test_repeated_scans_keep_both_sets_of_tables_and_route_by_recipe_index(self):
+        points = straight()
+        frames = np.ones((5, 6, 8), np.uint16) * 12
+        frames[:, 4] = 48
+        scan = dict(
+            op="scan.kinetics",
+            roi=points,
+            params=dict(
+                view="Kymograph", traces=[dict(name="Path", mode="Manual", anchors=[[0, 0.25], [4, 0.75]])]
+            ),
+        )
+        steps = [scan, dict(enabled=False, op="scan.profile"), {**scan, "roi": straight(y=4.5)}]
+        payload = dict(sources=[source(frames, "TYX")], recipe=dict(steps=steps))
+        a = image_job(payload)
+        self.assertEqual(len(a["plots"]), 2)
+        self.assertEqual(len(a["tables"]), 6)
+        self.assertEqual([o["plots"] for o in a["scans"]], [[0], [1]])
+        self.assertEqual([o["step"] for o in a["scans"]], [0, 2])
+        self.assertEqual(a["scans"][1]["tables"], [o["name"] for o in a["tables"][3:]])
+        self.assertEqual([a["tables"][i]["rows"][0][-1] for i in [0, 3]], [12, 48])
+        self.assertNotEqual(a["plots"][0]["title"], a["plots"][1]["title"])
+        steps[0] = {**steps[0], "enabled": False}
+        b = image_job(payload)
+        self.assertEqual(a["plots"][1], b["plots"][0])
+        self.assertEqual(a["tables"][3:], b["tables"])
+        self.assertEqual(b["scans"][0]["number"], 3)
+
     def test_flat_field_and_dark_refinement(self):
         x = np.arange(60)
         true = np.linspace(7.5, 41.5, 8)

@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { readFile } from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import { Resvg } from '@resvg/resvg-js'
 import { engine as E, ScienceData as S, ScientificDrawing as D } from '../scripts/common.mjs'
@@ -183,4 +184,47 @@ test('MCP places a linked intensity plot and refreshes the source without losing
   const changed = store.get(next.id).doc.things.find((o) => o.id === layer).chart
   assert.equal(changed.style.heat, 'magma')
   assert.notEqual(changed.plot.raster.values, original.chart.plot.raster.values)
+})
+
+test('The motion example remeasures the selected scan and its live caption independently', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the packaged science runtime.')
+  t.after(() => sc.close())
+  const store = new Map()
+  const svc = service(
+    E,
+    {
+      write: async (r) => store.set(r.id, structuredClone(r)),
+      read: async (k) => structuredClone(store.get(k)),
+    },
+    'http://127.0.0.1:4173',
+    sc,
+  )
+  const project = JSON.parse(
+    await readFile(new URL('../examples/motion-along-a-path.cellfolio', import.meta.url), 'utf8'),
+  )
+  const { id } = await svc.execute('import_figure', { project })
+  const d = store.get(id).doc
+  const labels = (doc) => doc.things.filter((x) => x.field).map((v) => v.text)
+  const values = (doc) =>
+    doc.things.filter((o) => o.kind === 'chart').map((o) => o.chart.plot.raster.values)
+  assert.deepEqual(labels(d), ['Net velocity   2.05 µm/s', 'Net velocity   -1.23 µm/s'])
+  assert.equal(d.sheets.length, 4)
+  const img = d.things.find((o) => o.imageLab)
+  const recipe = structuredClone(img.imageLab.recipe)
+  recipe.steps[0].params.traces[0].anchors[0][1] = 0.1
+  recipe.steps[0].params.width = 3
+  const result = await svc.execute('edit_image', { id, object: img.id, recipe })
+  const next = store.get(result.id).doc
+  assert.notEqual(values(next)[0], values(d)[0])
+  assert.equal(values(next)[1], values(d)[1])
+  assert.equal(labels(next)[1], labels(d)[1])
+  assert.notEqual(labels(next)[0], labels(d)[0])
+  assert.deepEqual(next.sheets[2].rows, d.sheets[2].rows)
+  assert.deepEqual(next.sheets[3].rows, d.sheets[3].rows)
+  assert.notDeepEqual(next.sheets[0].rows, d.sheets[0].rows)
+  assert.deepEqual(
+    next.sheets.map((o) => o.name),
+    d.sheets.map((o) => o.name),
+  )
 })

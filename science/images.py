@@ -769,7 +769,37 @@ def selection_for_ui(roi):
     return value
 
 
-def run_step(session, step, index, ops, output, active_roi):
+def register_scan(session, before, output, index, ordinal, first_plot):
+    """Keep earlier scan tables intact. Reference recipe positions even with disabled steps."""
+    suffix = f" · Scan {ordinal}" if ordinal > 1 else ""
+    names = []
+    for name, table in list(session.tables.items()):
+        if before.get(name) is table:
+            continue
+        label = name + suffix
+        if label != name:
+            if name in before:
+                session.tables[name] = before[name]
+            else:
+                del session.tables[name]
+            session.tables[label] = {**table, "name": label}
+        names.append(label)
+    require(
+        sum(len(t.get("columns", [])) * len(t.get("rows", [])) for t in session.tables.values()) <= 1_000_000,
+        "Too many measurements. Use a larger sample spacing or keep fewer intensity tables.",
+    )
+    plots = output["plots"]
+    ids = list(range(first_plot, len(plots)))
+    for i in ids:
+        plots[i]["title"] += suffix
+    require(
+        sum(len(p.get("raster", {}).get("values", "")) for p in plots) <= 32 * 1024**2,
+        "Reduce the number or resolution of kymographs in this image.",
+    )
+    output.setdefault("scans", []).append(dict(step=index, number=ordinal, plots=ids, tables=names))
+
+
+def run_step(session, step, index, ops, output, active_roi, *, scan_number=0):
     fields(step, SAFE_FIELDS)
     if not bool_value(step.get("enabled", True), "Enabled"):
         return active_roi
@@ -812,6 +842,9 @@ def run_step(session, step, index, ops, output, active_roi):
             return {"op": key, "message": response.message}
         return session.run_op(key, params, scope=scope, roi=roi, record=False)
 
+    if scan_number:
+        before_tables = session.tables.copy()
+        first_plot = len(output["plots"])
     if key in SEEDED:
         # These Lumen tools construct a fresh generator on every plane. Share
         # one seeded stream per step so planes differ and replay is exact.
@@ -862,6 +895,8 @@ def run_step(session, step, index, ops, output, active_roi):
 
         output["scan"] = public_scan(response["plot"]["scan"])
     add_graph(output, response)
+    if scan_number:
+        register_scan(session, before_tables, output, index, scan_number, first_plot)
     return roi
 
 
@@ -1024,9 +1059,13 @@ def image_job(body):
         output["sources"].append({**brief(img), **meta})
     active_roi = None
     output["_includeScan"] = bool_value(body.get("includeScan", False), "Include scan")
+    scan_number = 0
     for i, step in enumerate(steps):
         try:
-            active_roi = run_step(session, step, i, ops, output, active_roi)
+            scan = isinstance(step, dict) and str(step.get("op", "")).startswith("scan.")
+            if scan:
+                scan_number += 1
+            active_roi = run_step(session, step, i, ops, output, active_roi, scan_number=scan_number if scan else 0)
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RuntimeError) as error:
             raise ValueError(f"Step {i + 1} · {str(error)[:350]}") from None
     del output["_includeScan"]

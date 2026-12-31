@@ -307,7 +307,7 @@ Try this `process_image` request with the simulated movie. The line uses source 
 
 Set `params.view` to `Kymograph` to plot the sampled field with the paths. `params.ramp` takes `Night`, `Ember`, `Gray` or `Invert`. `params.stretch` selects automatic contrast. With `edit_image`, use `profiles: [0]` to place the first graph. On the chart layer, `chartStyle` can set `heat`, `heatMin`, `heatMax`, `reverseRamp`, `scanPixels`, `scanOutline`, `rampTitle` and `colorKey`. Use continuous linear axes. The returned graph includes the intensity samples in `plot.raster.values`, even without a separate result table.
 
-Include `includeScan: true` to return the sampled matrix and the track coordinates. Decode `scan.values` as base64 little-endian 32-bit floats in row-major order. Missing samples are NaN. Each column maps to a source position in `scan.centers`. Inspect the result before placing it in a figure. The [editor guide](guide.md#line-profiles-and-motion) explains the velocity and depth measurements.
+Use `scans` to match each scan to the zero-based recipe step, plot indices and measurement table names. Subsequent scans have numbered results, even if a preceding scan is disabled. Include `includeScan: true` to return the most recent sampled matrix and track coordinates. Decode `scan.values` as base64 little-endian 32-bit floats in row-major order. Missing samples are NaN. Each column maps to a source position in `scan.centers`. Inspect the result before placing it in a figure. The [editor guide](guide.md#line-profiles-and-motion) explains the velocity and depth measurements.
 
 ## Sharing and permissions
 
