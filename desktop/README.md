@@ -2,6 +2,8 @@
 
 # Building Cellfolio
 
+To use Cellfolio, [download an installer](../docs/install.md). This page describes development and release builds.
+
 Start in the repository root with Node.js 22.13 or later and npm. The drawing editor and local project server start with `npm start`. Install the development dependencies for testing, raster rendering and packaging.
 
 ```sh
@@ -9,7 +11,7 @@ npm ci
 npm run check
 ```
 
-There are two build configurations.
+During development you can run a smaller editor or include the local science engine. The published desktop installers include science and the on-device assistant.
 
 | Edition | Includes | How to run |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ The desktop editions also support in-app assistant connections and compatible lo
 
 ## Local science engine
 
-Use a fresh virtual environment. The pinned dependencies and frozen worker were exercised with Python 3.14 on an Apple silicon Mac. Package availability can differ on other platforms. Use the architecture you intend to run. The process runs locally over standard input and output.
+Use a fresh Python 3.14 environment on the target architecture. The worker runs locally over standard input and output. For a release, `python desktop/build_science.py` creates an isolated environment, installs the pinned dependencies, checks the camera decoder and freezes the worker. On Intel Macs, the build prepares the decoder from pinned sources first.
 
 The image processing library is included in [science/lumen/](../science/lumen/UPSTREAM.md). No separate Lumen installation or checkout is needed.
 
@@ -69,7 +71,7 @@ To test the frozen worker, set `CELLFOLIO_SCIENCE` to the path of its executable
 
 ## Package a desktop build
 
-The [packager](package.mjs) stages only the editor, runtime and desktop files. Build a single target with `node desktop/package.mjs darwin-arm64`. Other targets are `darwin-x64`, `linux-x64` and `win32-x64`. `npm run desktop:build` requests all four. Matching native dependencies and the science engine are copied only for the host platform and architecture. Build each science target on the corresponding machine. Apple silicon packaging uses the Swift compiler and macOS 26 SDK for the optional Foundation Models helper.
+The [packager](package.mjs) stages only the editor, runtime and desktop files. Build a single target with `node desktop/package.mjs darwin-arm64`. Other targets are `darwin-x64`, `linux-x64`, `linux-arm64` and `win32-x64`. `npm run desktop:build` requests all five. Matching native dependencies and the science engine are copied only for the host platform and architecture. Build each science target on the corresponding machine. Apple silicon packaging uses the Swift compiler and macOS 26 SDK for the optional Foundation Models helper.
 
 For a science build on Apple silicon, after configuring Python, run the following.
 
@@ -82,7 +84,7 @@ The frozen directory is `.science-build/dist/CellfolioScience/`. Rebuild it afte
 
 ### Build the on-device assistant
 
-The full desktop package includes its own language model and native inference library. The source checkout omits the large generated files. Use CMake 3.22 or later, a C++17 compiler and Node headers. Set `NODE_HEADERS` to the directory containing `node_api.h` if it is outside the active Node installation. On Windows also provide `NODE_LIBRARY`. Run these commands on the packaging host after freezing the science engine.
+The full desktop package includes its own language model and native inference library. The source checkout omits the large generated files. Use CMake 3.22 or later, a C++17 compiler and Node headers. Set `NODE_HEADERS` to the directory containing `node_api.h` if it is outside the active Node installation. On Windows the script fetches the matching headers and import library by default. You can override them with `NODE_HEADERS` and `NODE_LIBRARY`. Run these commands on the packaging host after freezing the science engine.
 
 ```sh
 npm run assistant:build -- --download
@@ -110,18 +112,25 @@ node desktop/mcp-smoke.mjs "$APP/Contents/MacOS/Cellfolio"
 
 The two smoke tests use disposable profiles. By default the desktop check blocks optional connection requests and verifies the local editors. Add `CELLFOLIO_WITH_ASSISTANT=1` to require the embedded language model during this check. For the illustration edition, omit the science flag and skip the full science MCP smoke test. Use `--mcp` alone for the ordinary desktop collection. A distributable Mac build needs appropriate signing, entitlements and notarization. Preserve symbolic links when creating ZIPs.
 
-### Other package formats
+### Desktop installers
 
-- **Universal Mac illustration build.** Build both slices without the science runtime. Run `python3 desktop/universal.py release/Cellfolio.app` on a fresh output path. The Python check in `desktop/verify_macos.py` verifies code pages. Verify the final signed app separately.
-- **Windows x64.** From `release/`, run `python3 ../desktop/windows.py` and `wixl -a x64 -o Cellfolio-Windows-x64.msi Cellfolio.wxs` for a per-user installer.
-- **Debian or Ubuntu x64.** From the root, run `python3 desktop/installers.py` with `dpkg-deb` installed. Use a fresh output directory. A headless test can pass `--ozone-platform=headless --disable-gpu --smoke-test` to the packaged executable.
+The [desktop workflow](../.github/workflows/desktop.yml) is started by hand. A normal run builds the selected target on its native CPU and checks installation without changing a release. The release build uses `CELLFOLIO_WITH_ASSISTANT=1` and `CELLFOLIO_WITH_SCIENCE=1` so a missing component stops the build.
+
+| Platform | Packaging | What the check exercises |
+| --- | --- | --- |
+| macOS | [Disk image](disk_image.py) with a drag-to-Applications window | Validate the signature and compressed image, mount it read-only, copy to a fresh directory, eject and start the copy. |
+| Windows | [Per-user setup](setup.iss) with the native [MCP launcher](mcp_windows.cc) | On a disposable hosted account, install in a path containing spaces and Unicode, check the Start shortcut and file handlers, run the app and MCP, uninstall and verify removal. |
+| Linux | [Debian and RPM packages](installers.py) with a desktop entry, file types and application icon | Install the Debian package, check the desktop entry and helper permissions, start the app under a virtual display and compare the extracted RPM payload. |
+
+All five targets run [the installed application check](verify-package.mjs) with an isolated profile. It verifies the model digest, matching engine version, offline editor startup and the project MCP server. The output files appear under `release/downloads`. Mac builds use ad hoc signing. These checks do not confer publisher certificates or notarization.
+
+For release staging, create a draft for the package version with the complete commit ID as its target. Run **Desktop packages** from the same commit on `main` with all targets and the draft option selected. Staging checks the hashes and uploads to that draft only. Review all seven installers and `SHA256SUMS.txt` before publishing. See [installation and first launch](../docs/install.md).
 
 ## Hosted editor
 
 `npm run build` writes the client and Worker to `dist/`. A private deployment needs an R2-compatible project store bound as `BUCKET`, bundled client assets and an authenticated gateway. The gateway must strip incoming identity headers and set the trusted user identifier itself. Protect the MCP endpoint as well as the editor. Do not expose the development loopback server as a public service. Keep project storage and credentials out of version control.
 
 ## Rebuilding the artwork
-
 
 The self-contained equation worker is checked in as `public/equation-lib.js`. Rebuild it with `node scripts/vendor-equations.mjs` after installing the pinned development packages. The worker uses local MathJax modules, New Computer Modern SVG glyphs, the mhchem font extension and mhchemParser. A document carries its own contours, so loading a figure never invokes the parser.
 

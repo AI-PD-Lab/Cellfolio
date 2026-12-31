@@ -1,0 +1,67 @@
+[Cellfolio](../README.md) · [User guide](guide.md) · [What changed](https://github.com/Jetzu/Cellfolio/releases/latest) · [Licenses](credits.md)
+
+# Install Cellfolio
+
+Choose one download. You do not need a terminal, a separate language model or a scientific computing environment. The full editor runs on your computer. The files are large because the installers include the artwork, local assistant and analysis engine.
+
+| System | Download | Install |
+| --- | --- | --- |
+| macOS | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
+| Windows | [64-bit installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | Run the installer and open Cellfolio from Start. |
+| Linux · DEB | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | Open the package and choose **Install**. |
+| Linux · RPM | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | Open the package and choose **Install**. |
+
+Download from the [Cellfolio release page](https://github.com/Jetzu/Cellfolio/releases/latest). The two source archives there are for developers. The [SHA-256 file](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) lists the digest of each installer.
+
+## Choose a download
+
+### Mac
+
+In the Apple menu, open **About This Mac**. If the **Chip** name begins with Apple M, get [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg). If **Processor** says Intel, get [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg).
+
+1. Open the downloaded `.dmg`.
+2. Drag **Cellfolio** onto **Applications** in the window. Wait until copying finishes.
+3. Eject **Install Cellfolio**. Open **Applications** and double-click **Cellfolio**.
+
+### Windows
+
+Use the [Windows installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) on a PC with an x64 processor. Look under **Settings → System → About → System type** to check. This release has no native Windows ARM build.
+
+1. Open `Cellfolio-Windows-x64.exe` from Downloads.
+2. Follow the prompts. You can add a desktop shortcut. The default installation is for your account.
+3. Open **Cellfolio** from the Start menu.
+
+### Linux
+
+Pick your distribution’s package format. Use the x64 column for most Intel and AMD computers. ARM64 is also called AArch64. The packages use the system desktop libraries and need glibc 2.35 or later.
+
+| Package family | x64 | ARM64 |
+| --- | --- | --- |
+| Debian or Ubuntu | [amd64.deb](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) | [arm64.deb](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) |
+| Fedora | [x86_64.rpm](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) | [aarch64.rpm](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) |
+
+1. Double-click the file in Downloads. If an archive viewer opens, use **Open With** and select the desktop’s software installer.
+2. Review the package and choose **Install**. The system may ask you to authenticate or download desktop libraries.
+3. Find **Cellfolio** in the applications menu.
+
+A desktop package installer with support for local files is required for these steps. Some managed computers only accept packages from approved repositories.
+
+## First open
+
+Use the installer from this repository and check its filename. If a security alert reports malware, file damage or tampering, stop. Keep the system’s protections enabled.
+
+- **Mac.** The app has an ad hoc signature and has not been notarized. If the only issue is an unidentified developer, review the [macOS guidance](https://support.apple.com/en-us/102445). If you trust the download, look for Cellfolio under **System Settings → Privacy & Security** after the first launch attempt. macOS may offer **Open Anyway** for this app.
+- **Windows.** The installer has no publisher certificate. Windows may show an [unknown publisher or reputation warning](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation). If device policy blocks installation, ask the device administrator.
+- **Linux.** These packages have no distribution signature. The installer may identify a local or untrusted package. Check that the source and version match the release.
+
+## Try a figure
+
+Download [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/motion-along-a-path.cellfolio) and choose **Home → Open file**. Double-click the three-frame strip, open **Plots** in Image Lab and choose **Edit scan**. The [walkthrough](guide.md#line-profiles-and-motion) explains the simulated measurements.
+
+For a new diagram, type **Build a figure showing Input → Encoder → Classifier** into chat. Follow up with **Make it a cycle**. Review the preview before inserting it. You can ask a question in the same conversation.
+
+## Update or remove
+
+Save your work, keep a separate copy of important `.cellfolio` files and quit Cellfolio before updating. Install the new version in the same place. On a Mac choose **Replace** when prompted. On Windows and Linux use the same package family as before.
+
+To remove the application, move Cellfolio out of Applications to the Trash on macOS, use **Settings → Apps → Installed apps** on Windows or choose **Remove** in the Linux software installer. Your saved files and local project collection are stored separately. See [storage and sharing](guide.md#storage-and-sharing).

@@ -14,7 +14,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-97%20tools-5144aa)](docs/mcp.md)
 
-[Start here](#quick-start) · [Gallery](#gallery) · [Examples](#editable-examples) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [Examples](#editable-examples) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -24,11 +24,25 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 ## Quick start
 
-**The full desktop app works offline.** Cellfolio includes its own graph and image tools, chemical sketcher, protein library, layered drawing import and export, and an on-device assistant. Open a file or start with an example. Retrieving a new accession from the public archive and sending a copy to another app are optional.
+**Download Cellfolio for your computer.** Each installer includes the full editor, image and statistics tools, icon library and on-device assistant. You can work offline after installation.
 
-**Already have Cellfolio?** Choose **Home → Open file** and open the [paired cells example](examples/cell-pair.cellfolio). Double-click a cell to adjust the illustration or double-click the plot to see the series. In the science edition, open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
+| System | Download | Install |
+| --- | --- | --- |
+| macOS | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
+| Windows | [64-bit installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | Run the installer and open Cellfolio from Start. |
+| Linux · DEB | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | Open the package and choose **Install**. |
+| Linux · RPM | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | Open the package and choose **Install**. |
 
-**Run the editor from source** with [Node.js](https://nodejs.org/) 22.13 or newer.
+[Which file do I need?](docs/install.md) · [Release notes](https://github.com/Jetzu/Cellfolio/releases/latest) · [Checksums](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [Component licenses](docs/credits.md)
+
+The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. Check the [first-open notes](docs/install.md#first-open) before installing.
+
+**Already have Cellfolio?** Choose **Home → Open file** and open the [paired cells example](examples/cell-pair.cellfolio). Double-click a cell to adjust the illustration or double-click the plot to see the series. Open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
+
+<details>
+<summary>Run the editor from source</summary>
+
+Start with [Node.js](https://nodejs.org/) 22.13 or newer.
 
 ```sh
 git clone https://github.com/Jetzu/Cellfolio.git
@@ -37,6 +51,8 @@ npm start
 ```
 
 Open [127.0.0.1:4173](http://127.0.0.1:4173). The standard editor includes the artwork, quick charts, vector tools, templates and project gallery. The [science setup](desktop/README.md#local-science-engine) adds local statistical analysis, Image Lab and extended file import. The [desktop build](desktop/README.md) adds connected chat and app exchange.
+
+</details>
 
 Use **⌘ K** or **Ctrl K** to find a tool, pin a favorite or assign a shortcut. **Guide** opens 28 task walkthroughs. **Installed tools** shows which calculations, filters and connected commands are available on this computer.
 

@@ -148,3 +148,27 @@ test('The documented connected analysis uses a real worksheet and remains a dry 
   )
   assert.equal(scan.tables.find((v) => v.name === 'Trace summary').rows[0][2], 20)
 })
+
+test('The desktop download links cover every native installer and the checksum list', () => {
+  const links = [
+    'Cellfolio-macOS-Apple-silicon.dmg',
+    'Cellfolio-macOS-Intel.dmg',
+    'Cellfolio-Windows-x64.exe',
+    'Cellfolio-Linux-amd64.deb',
+    'Cellfolio-Linux-arm64.deb',
+    'Cellfolio-Linux-x86_64.rpm',
+    'Cellfolio-Linux-aarch64.rpm',
+    'SHA256SUMS.txt',
+  ]
+  for (const doc of [main, read('docs/install.md')]) {
+    const names = Array.from(
+      doc.matchAll(/https:\/\/github\.com\/Jetzu\/Cellfolio\/releases\/latest\/download\/([^\s)]+)/g),
+      (m) => m[1],
+    )
+    assert.deepEqual(new Set(names), new Set(links))
+  }
+  assert.ok(main.indexOf('Cellfolio-macOS-Apple-silicon.dmg') < main.indexOf('npm start'))
+  assert.match(read('docs/mcp.md'), /CellfolioMCP\.exe/)
+  assert.match(read('docs/mcp.md'), /\/opt\/cellfolio\/Cellfolio/)
+  assert.match(read('desktop/setup.iss'), /OutputBaseFilename=Cellfolio-Windows-x64/)
+})

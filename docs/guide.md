@@ -1,4 +1,4 @@
-[Cellfolio](../README.md) · [Illustration and layout](illustration.md) · [ML diagrams](ml.md) · [Connected assistants](mcp.md)
+[Cellfolio](../README.md) · [Download and install](install.md) · [Illustration and layout](illustration.md) · [ML diagrams](ml.md) · [Connected assistants](mcp.md)
 
 # Working in Cellfolio
 
@@ -8,7 +8,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Try a complete figure
 
-Open the [paired cells project](../examples/cell-pair.cellfolio). This example contains generated images and illustrative numbers. It has no experimental observations. In the standard editor you can move the panels, restyle the graph and export the last saved result. With the local science engine you can rerun the measurements.
+Open the [paired cells project](../examples/cell-pair.cellfolio). This example contains generated images and illustrative numbers. It has no experimental observations. Move the panels, restyle the graph and export the result. The desktop app can also rerun the measurements.
 
 1. **Inspect the source.** Select the image strip in panel c and open **Image Lab**. The project embeds a 26-frame, 8-bit TIFF with two simulated objects. Use the time slider to inspect frame 11. The two circular outlines mark the measurement regions.
 2. **Read the measurements.** Under **Steps**, inspect both **Measure Stack** operations. Each measures one fixed region over time. **Results** includes a row for each of the 52 measurements, with the region label, frame number and mean pixel value.

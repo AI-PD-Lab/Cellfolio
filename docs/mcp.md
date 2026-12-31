@@ -2,7 +2,7 @@
 
 # Working with an assistant
 
-Cellfolio offers two ways to work with an assistant. Decide whether the assistant needs the current selection or a directory of saved projects.
+Use the in-app conversation for questions, draft figures and reviewed edits. For an assistant that works with saved projects, Cellfolio also includes a local MCP server.
 
 | | In-app Assistant | Project MCP server |
 | --- | --- | --- |
@@ -53,11 +53,19 @@ For connections that support only questions and drafting, Cellfolio handles supp
 
 Save a copy to **Projects** first. An active draft and an MCP snapshot have separate histories. If you want an isolated test collection, point both the local server and the client process at the same new absolute `CELLFOLIO_DIR`.
 
-### Desktop on macOS
+### Desktop
 
-Use the installed executable as a stdio server with the single argument `--mcp`.
+Register a local stdio server. Set the argument to `--mcp` on each platform. Use the full path to the executable from your installation.
 
-For a client supporting a JSON configuration, add this entry to its MCP server settings. Adapt the executable path to your installation.
+| Platform | Default executable |
+| --- | --- |
+| macOS | `/Applications/Cellfolio.app/Contents/MacOS/Cellfolio` |
+| Windows | `C:\Users\YOUR-NAME\AppData\Local\Programs\Cellfolio\CellfolioMCP.exe` |
+| Linux | `/opt/cellfolio/Cellfolio` |
+
+On Windows choose `CellfolioMCP.exe` next to the editor. It uses the installed editor’s project collection and keeps the response stream separate from the desktop window.
+
+If your client uses JSON configuration, start with this Mac example. Replace the path for your platform and double each Windows backslash inside JSON strings.
 
 ```json
 {

@@ -22,7 +22,7 @@ The **Bio icons** and **ML icons** tabs classify the same library by use. Their 
 - Equations use [MathJax, New Computer Modern glyphs and mhchemParser](../public/equation-notices.txt). The [worker build](../scripts/vendor-equations.mjs) bundles the selected modules for offline use.
 - Chemical editing and structure layout use [OpenChemLib](../public/openchemlib-license.txt). The [build inputs](../scripts/vendor-chem.mjs) describe the included files.
 - The [layered drawing reader](https://github.com/storytold/craft-libs/tree/a9f0f456cd478e366efe76f9fd9a57e9f5e23efc) uses code from the ArtCraft team under the MIT license. The reader and its notices ship with Cellfolio.
-- The optional [on-device language model](../desktop/README.md#build-the-on-device-assistant) uses Qwen3 0.6B weights and llama.cpp. Their licenses and notices accompany the packaged model.
+- The included [on-device language model](../desktop/README.md#build-the-on-device-assistant) uses Qwen3 0.6B weights and llama.cpp. Their licenses and notices accompany the packaged model.
 - Tracing uses [ImageTracerJS](../public/imagetracer.js).
 - Type and interface assets include [Inter](../public/inter-license.txt), [DejaVu](../public/DejaVu-licence.txt) and [Lucide](../public/lucide-license.txt).
 - The bundled [export and compression notices](../public/press-licenses.txt) cover components used in the offline editor. [vendor.mjs](../scripts/vendor.mjs) records the build inputs.
@@ -41,5 +41,7 @@ The [science requirements](../science/requirements.txt) list the Python packages
 Cellfolio implements [adaptive filters and scale-space measurements](../tests/fixtures/README.md) with its embedded numeric library. The compatibility tests use synthetic images and saved reference results.
 
 ## Examples
+
+[Motion along a path](../examples/motion-along-a-path.cellfolio) uses a generated two-channel image stack. The maps show the sampled intensity in each channel. Both velocity captions read the corresponding trace measurements.
 
 The [paired cells example](../examples/cell-pair.cellfolio) uses synthetic intensity fields, Cellfolio schematics and a Magma display map. The worksheet and graph use pixel measurements from the embedded example stack. The drawings are illustrations and the two traces illustrate the software workflow. The [ML guide](ml.md) lists references for model diagrams. No project examples represent a reported experiment.
