@@ -7,7 +7,8 @@ from collections import Counter
 from itertools import product, combinations
 import numpy as np
 from scipy import stats, linalg
-from core import method, require, adjust, series, ci_header
+from core import method, require, series, ci_header
+from contrast_plans import read_plan, adjust_families
 
 ANOVA = "Analysis of variance"
 FOLLOW = ["contrastFactor", "compareAt", "contrastSet", "family", "adjust", "confidence"]
@@ -43,7 +44,7 @@ def tail(value, df):
     return 2 * (stats.t.sf(abs(value), df) if df is not None else stats.norm.sf(abs(value)))
 
 
-def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
+def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True, independent=False):
     cells = list(product(*levels))
     estimates = np.asarray(estimates)
     cov = np.asarray(covariance)
@@ -64,7 +65,16 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
             for i, (g, v, e, l, h) in enumerate(zip(cells, estimates, se, low, high))
         ],
     )
-    scope = a.opt("compareAt", "simple")
+    requested = a.opt("contrastSet", "all")
+    planned = requested == "planned"
+    require(planned or a.opt("contrastPlan", {}) == {}, "Choose planned comparisons to use the supplied plan.")
+    family = a.opt("family", "study")
+    require(
+        family == "study" or (family == "named") == planned,
+        "Choose across all contrasts or a grouping that matches the selected plan.",
+    )
+    plan = read_plan(a, factors, cells) if planned else []
+    scope = "simple" if planned else a.opt("compareAt", "simple")
     flat = scope == "cells"
     if flat:
         require(len(cells) <= 40, "Use up to 40 cells for all-pairs graphs or choose one comparison factor.")
@@ -96,10 +106,9 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
         a.plot("Estimated means", factors[0], a.names[-1], lines, categories=levels[0], legend=len(levels) > 1)
         if len(levels) == 1 and len(cells) <= 40:
             linked = a.out["plots"][-1]
-    requested = a.opt("contrastSet", "all")
     if requested == "none":
         return
-    key = "first" if flat else a.opt("contrastFactor", "first")
+    key = "first" if flat or planned else a.opt("contrastFactor", "first")
     target = {
         "first": 0,
         "second": 1,
@@ -111,11 +120,53 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
         "all": -1,
     }[key]
     require(target < len(factors), "Choose a contrast factor included in this design.")
-    family = a.opt("family", "study")
-    correction = a.opt("adjust", "holm")
-    details = []
+    details, vectors, keys = [], [], []
     margins = []
-    factors_to_compare = range(len(levels)) if target == -1 else [target]
+
+    def add(info, vec, group):
+        mean = vec @ estimates
+        variance = vec @ cov @ vec
+        require(
+            variance > 1e-14 * (vec @ vec) * np.max(np.diag(cov)),
+            "A contrast has zero variance. Check the model terms and replication.",
+        )
+        err = math.sqrt(variance)
+        t = mean / err
+        dof = df(vec) if varying else df
+        p = tail(t, dof)
+        details.append([*info, mean, err, *sig(a, mean, err, dof), t, *([dof] if varying else []), p])
+        vectors.append(vec)
+        keys.append(group)
+        require(len(details) <= 3500, "Request fewer contrasts. Choose a control or adjacent comparisons.")
+
+    if planned:
+        for name, group, vec in plan:
+            parts = [", ".join(label(cells[i]) for i in np.flatnonzero(vec * sign > 0)) for sign in [1, -1]]
+            add([name, group, *parts], vec, (group,))
+        # The graph uses the cells represented in the plan, in factor order.
+        # Do not draw pair brackets for averages or higher-order differences.
+        indices = np.flatnonzero(np.any(np.stack(vectors) != 0, axis=0))
+        pair_rows = [
+            j for j, v in enumerate(vectors) if np.count_nonzero(v) == 2 and max(v) == 1 and min(v) == -1
+        ]
+        linked = None
+        if pair_rows and len(indices) <= 40:
+            name = "Compared slopes" if a.key == "longitudinal" else "Compared means"
+            ticklabels = [label(cells[i]) for i in indices]
+            if len({s[:120] for s in ticklabels}) == len(ticklabels):
+                line = series(
+                    name, "error", np.arange(len(indices)), estimates[indices], low[indices], high[indices]
+                )
+                a.plot(
+                    name,
+                    " × ".join(factors),
+                    "Slope" if a.key == "longitudinal" else a.names[-1],
+                    [line],
+                    categories=ticklabels,
+                    legend=False,
+                )
+                linked = a.out["plots"][-1]
+    factors_to_compare = [] if planned else range(len(levels)) if target == -1 else [target]
     for j in factors_to_compare:
         rest = [k for k in range(len(factors)) if k != j]
         contexts = [()] if scope == "marginal" else list(product(*(levels[k] for k in rest)))
@@ -148,29 +199,7 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
                 if requested == "adjacent" and v != u + 1:
                     continue
                 vec = weights[v] - weights[u]
-                mean = vec @ estimates
-                err = np.sqrt(max(0, vec @ cov @ vec))
-                require(err > 0, "A contrast has zero variance. Check replication.")
-                t = mean / err
-                dof = df(vec) if varying else df
-                p = tail(t, dof)
-                details.append(
-                    [
-                        factors[j],
-                        title,
-                        levels[j][v],
-                        levels[j][u],
-                        mean,
-                        err,
-                        *sig(a, mean, err, dof),
-                        t,
-                        *([dof] if varying else []),
-                        p,
-                    ]
-                )
-                require(
-                    len(details) <= 3500, "Request fewer contrasts. Choose a control or adjacent comparisons."
-                )
+                add([factors[j], title, levels[j][v], levels[j][u]], vec, (j, context))
     if not details:
         return
     if scope == "marginal":
@@ -179,48 +208,41 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
             ["Factor", "Scope", "Level", "Estimate", "SE", *ci_header(a.level), *extra],
             margins,
         )
-    families = {}
-    for i, r in enumerate(details):
-        families.setdefault((r[0], r[1]) if family == "slice" else "study", []).append(i)
-    for indices in families.values():
-        ps = adjust([details[k][-1] for k in indices], correction)
-        for k, p in zip(indices, ps):
-            details[k].extend([p, len(indices)])
+    correction = adjust_families(a, details, vectors, keys, cov, df, independent=independent, planned=planned)
+    title = "Planned contrasts" if planned else "Pairwise contrasts"
     if linked is not None:
-        for r in details:
-            a.pair(
-                levels[0].index(r[3]),
-                levels[0].index(r[2]),
-                r[-2],
-                "Pairwise contrasts · " + correction,
-                correction != "none",
-            )
+        for i, r in enumerate(details):
+            if planned:
+                if i not in pair_rows:
+                    continue
+                x1, x2 = [list(indices).index(pos) for pos in (np.argmin(vectors[i]), np.argmax(vectors[i]))]
+            else:
+                x1, x2 = levels[0].index(r[3]), levels[0].index(r[2])
+            a.pair(x1, x2, r[-2], title + " · " + correction, correction != "none")
         linked["tests"] = a.pairs
+    headers = (
+        ["Comparison", "Family", "Positive terms", "Negative terms", "Estimate"]
+        if planned
+        else ["Factor", "Within", "Level", "Reference", "Difference"]
+    )
+    ci = ci_header(a.level)
+    if a.opt("contrastInference", "pointwise") != "pointwise":
+        ci = [correction + " " + s for s in ci]
     a.table(
-        "Pairwise contrasts",
-        [
-            "Factor",
-            "Within",
-            "Level",
-            "Reference",
-            "Difference",
-            "SE",
-            *ci_header(a.level),
-            "t" if df is not None else "z",
-            *extra,
-            "p",
-            "Adjusted p",
-            "Tests in family",
-        ],
+        title,
+        [*headers, "SE", *ci, "t" if df is not None else "z", *extra, "p", "Adjusted p", "Tests in family"],
         details,
     )
-    if len(details) <= 40:
-        names = [(r[1] + " · " if r[1] != "Marginal mean" else "") + r[2] + " − " + r[3] for r in details]
+    if len(details) <= 60:
+        names = [
+            r[0] if planned else (r[1] + " · " if r[1] != "Marginal mean" else "") + r[2] + " − " + r[3]
+            for r in details
+        ]
         x = np.arange(len(details))
         a.plot(
-            "Pairwise differences",
+            "Planned differences" if planned else "Pairwise differences",
             "Contrast",
-            "Mean difference",
+            "Estimate" if planned else "Mean difference",
             [
                 series("Difference", "error", x, *[[r[k] for r in details] for k in (4, 6, 7)]),
                 series("No difference", "dash", [-0.5, len(details) - 0.5], [0, 0]),
@@ -230,13 +252,9 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
             legend=False,
         )
     a.note(
-        "Differences are level minus reference in the reported order. Intervals are pointwise. Adjustment is "
-        + correction
-        + (
-            " within each factor and combination of other levels."
-            if family == "slice"
-            else " across all reported comparisons."
-        )
+        "Estimates use the weights in Planned coefficients and the fitted covariance. Only simple pairs are eligible for brackets."
+        if planned
+        else "Differences are level minus reference in the reported order."
     )
     if scope == "marginal" and len(levels) > 1:
         a.note(
@@ -249,7 +267,7 @@ def independent_contrasts(a, xs, grouped, mse, df):
     groups = list(product(*lev))
     means = [grouped.loc[g, "mean"] for g in groups]
     cov = np.diag([mse / grouped.loc[g, "count"] for g in groups])
-    contrasts(a, a.names[:-1], lev, means, cov, df)
+    contrasts(a, a.names[:-1], lev, means, cov, df, independent=True)
 
 
 @method(

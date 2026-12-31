@@ -7,7 +7,7 @@ import numpy as np
 from scipy import stats
 from core import method, require, interval, adjust, ci_header, series, missing, finite
 from summary import WIDE
-from designs import FOLLOW, independent_contrasts, small_effects
+from designs import FOLLOW, independent_contrasts, small_effects, contrasts
 
 COMPARE = "Compare groups"
 ANOVA = "Analysis of variance"
@@ -551,7 +551,7 @@ def factorial(a):
         independent_contrasts(a, xs, grouped, model.mse_resid, model.df_resid)
     else:
         from patsy import build_design_matrices
-        from designs import levels, contrasts
+        from designs import levels
 
         lev = levels(a, xs)
         grid = pd.DataFrame(list(product(*lev)), columns=factors)
@@ -636,6 +636,17 @@ def mixed(a):
     a.note(
         "REML random intercept for subject. Fixed-effect tests use large-sample Wald z statistics with the first listed condition as reference."
     )
+    k = len(levels)
+    transform = np.eye(k)
+    transform[:, 0] = 1
+    contrasts(
+        a,
+        [a.names[1]],
+        [levels],
+        transform @ fit.fe_params,
+        transform @ np.asarray(fit.cov_params())[:k, :k] @ transform.T,
+        None,
+    )
 
 
 @method(
@@ -711,6 +722,14 @@ def nested(a):
     a.note(
         "Group inference uses variation among independent units within groups. Replicates are not counted as independent units."
     )
+    require(
+        len(means) <= 150 or a.opt("contrastSet", "all") == "none",
+        "Use up to 150 groups for nested contrasts or turn off pairwise tests.",
+    )
+    if len(means) <= 150:
+        estimates = [np.mean(v) for v in means.values()]
+        cov = np.diag([su / (r * du * len(v)) for v in means.values()])
+        contrasts(a, [a.names[0]], [list(means)], estimates, cov, du, independent=True)
 
 
 @method(

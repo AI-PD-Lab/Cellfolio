@@ -32,6 +32,7 @@ import model_terms
 import association
 import roles
 import category_order
+import contrast_plans
 import category_plots
 import comparisons  # noqa: F401
 import survival  # noqa: F401
@@ -134,9 +135,12 @@ CONTROLS = {
     ),
     "contrastSet": select(
         "Contrasts",
-        "all=All pairs|control=Against first level|adjacent=Consecutive pairs|none=No pairwise tests",
+        "all=All pairs|control=Against first level|adjacent=Consecutive pairs|planned=Choose comparisons…|none=No pairwise tests",
     ),
-    "family": select("Adjust p values", "study=Across all contrasts|slice=Within each comparison set"),
+    "family": select(
+        "Comparison families",
+        "study=Across all contrasts|slice=Within each comparison set|factor=Within each factor|named=By name in the plan",
+    ),
     "dfMethod": select("Inference", "wald=Large-sample Wald|kr=Kenward–Roger|sat=Satterthwaite"),
     "nestedInference": select(
         "Inference", "classic=Balanced ANOVA|kr=REML · Kenward–Roger|sat=REML · Satterthwaite"
@@ -361,6 +365,7 @@ curve_selection.register(CONTROLS, ALIASES, select, number, check)
 curve_readings.register(CONTROLS, ALIASES, METHODS)
 roles.register(METHODS)
 category_order.register(CONTROLS, METHODS)
+contrast_plans.register(CONTROLS, METHODS, select, number)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
@@ -386,6 +391,8 @@ for category, names in {**GALLERY, **DATA_GALLERY}.items():
 
 for name, meta in METHODS.items():
     keywords = ALIASES.get(name, "")
+    if "contrastPlan" in meta["controls"]:
+        keywords += " planned comparisons weighted contrasts difference in differences simultaneous intervals"
     if "equation" in meta["controls"]:
         keywords += " dose response EC50 IC50 " + " ".join(v for k, v in CONTROLS["equation"]["choices"])
     if keywords:

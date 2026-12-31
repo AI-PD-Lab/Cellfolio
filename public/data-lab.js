@@ -1716,6 +1716,12 @@ async function openDataLab({
     if (out.estimateMethod === 'ml' && m.controls.includes('dfMethod')) out.dfMethod = 'wald'
     if (out.fitSD) out.curveWeights = 'equal'
     if (out.levelOrder && !Object.keys(out.levelOrder).length) delete out.levelOrder
+    if (out.contrastSet !== 'planned') delete out.contrastPlan
+    if (out.contrastInference && out.contrastInference !== 'pointwise') delete out.adjust
+    if (out.contrastInference && out.contrastInference !== 'maxT') {
+      delete out.seed
+      delete out.contrastDraws
+    }
     if (m.id === 'curve_set' && colIndices.length !== 3) out.absolute = false
     if (m.facets && settings.facet) out.facet = clone(settings.facet)
     out.columns = colIndices.slice()
@@ -2346,12 +2352,11 @@ async function openDataLab({
       ratingWeights: () => settings.ratingScale === 'ordinal',
       loaBands: () => settings.agreementBoot !== 0,
       dfMethod: () => settings.estimateMethod !== 'ml',
-      contrastSet: () =>
-        (key !== 'mixed' || settings.dfMethod !== 'wald') &&
-        (key !== 'nested' || settings.nestedInference !== 'classic'),
+      contrastPlan: () => settings.contrastSet === 'planned',
+      contrastInference: () => settings.contrastSet !== 'none',
+      contrastDraws: () => settings.contrastSet !== 'none' && settings.contrastInference === 'maxT',
       adjust: () =>
-        (key !== 'mixed' || settings.dfMethod !== 'wald') &&
-        (key !== 'nested' || settings.nestedInference !== 'classic') &&
+        (!settings.contrastInference || settings.contrastInference === 'pointwise') &&
         (key !== 'roc' || colIndices.length > 2) &&
         settings.distancePairs !== false &&
         settings.summaryFollow !== 'none' &&
@@ -2360,9 +2365,12 @@ async function openDataLab({
         (!m.controls.includes('pairSurvival') || settings.pairSurvival) &&
         settings.contrastSet !== 'none' &&
         (!m.controls.includes('posthoc') || ['control', 'pairwise', 'dunn'].includes(settings.posthoc)),
-      family: () => settings.contrastSet !== 'none' && settings.compareAt !== 'cells',
-      contrastFactor: () => settings.contrastSet !== 'none' && settings.compareAt !== 'cells',
-      compareAt: () => settings.contrastSet !== 'none',
+      family: () =>
+        settings.contrastSet === 'planned' ||
+        (settings.contrastSet !== 'none' && settings.compareAt && settings.compareAt !== 'cells'),
+      contrastFactor: () =>
+        !['none', 'planned'].includes(settings.contrastSet) && settings.compareAt !== 'cells',
+      compareAt: () => !['none', 'planned'].includes(settings.contrastSet),
       reference: () =>
         (key !== 'summary_t' || settings.summaryT === 'one') &&
         (key !== 'equivalence' || (settings.marginScale === 'difference' && colIndices.length === 1)) &&
@@ -2375,6 +2383,7 @@ async function openDataLab({
       curveFolds: () => settings.curveSplit !== 'none',
       curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
       seed: () =>
+        (!settings.contrastInference || (settings.contrastSet !== 'none' && settings.contrastInference === 'maxT')) &&
         (key !== 'curve_set' || ['randomX', 'rows'].includes(settings.curveSplit)) &&
         settings.rankPermute !== 0 &&
         settings.agreementBoot !== 0 &&
@@ -2468,6 +2477,7 @@ async function openDataLab({
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
         if (ctl.type === 'levelOrder') return ''
+        if (ctl.type === 'contrastPlan') return ContrastPlan.entry(settings)
         if (k === 'categoryLayer') {
           const shapes = { bars: 'meanbar', plain: 'dotplot', box: 'boxplot', violin: 'violin', rain: 'raincloud' }
           const tiles = ctl.choices.map(([id, name]) =>
@@ -2650,6 +2660,7 @@ async function openDataLab({
           return f('option.' + k, ctl.label, v, 'select', { choices })
         }
         let choices = m.choices?.[k] ? ctl.choices.filter(([c]) => m.choices[k].includes(c)) : ctl.choices
+        if (k === 'contrastInference' || k === 'family') choices = ContrastPlan.options(settings, k, choices)
         if (k === 'band' && m.controls.includes('linearErrors') && settings.linearErrors !== 'standard')
           choices = choices.filter(([id]) => id !== 'prediction')
         if (k === 'inverseBand' && settings.curveWeights !== 'equal')
@@ -3201,6 +3212,16 @@ async function openDataLab({
       settings.levelOrder = VariablePicker.reassign(lookup(), settings, colIndices, next)
     colIndices = next
   }
+  function editComparisons() {
+    ContrastPlan.open(ui, lookup(), settings, source(), colIndices, (updates) => {
+      Object.assign(settings, updates)
+      ContrastPlan.sync(settings, 'contrastSet')
+      changed = true
+      ordinal = tablePage = tableIndex = 0
+      drawInspector()
+      schedule(0)
+    })
+  }
   function setRole(index, value) {
     const t = source()
     const rows = VariableUI.slots(lookup(), settings, colIndices, t.headers.length)
@@ -3284,6 +3305,10 @@ async function openDataLab({
       showOutput(k, +i)
     } else if (bind.startsWith('option.')) {
       const k = bind.slice(7)
+      if (k === 'contrastSet' && v === 'planned') {
+        el.value = settings.contrastSet
+        return editComparisons()
+      }
       if (el.type === 'number' && (!el.value || !el.validity.valid)) {
         el.reportValidity()
         el.value = k === 'confidence' || k === 'loaCoverage' ? settings[k] * 100 : settings[k]
@@ -3299,6 +3324,7 @@ async function openDataLab({
           : meta.controls[k]?.type === 'number'
             ? Number(v)
             : v
+      if (settings.contrastSet) ContrastPlan.sync(settings, k)
       if (k === 'categoryLayer' && v === 'rain' && ['aligned','strip'].includes(settings.categoryDots)) settings.categoryDots='auto'
       if (k === 'mapOrder' && v !== 'input') delete settings.levelOrder
       if (k === 'mapValues') {
@@ -3495,6 +3521,7 @@ async function openDataLab({
       field.value = arg
       return ui.field(field.dataset.bind, field, 'change')
     }
+    if (action === 'comparisonPlan') return editComparisons()
     if (action === 'pickVariables' || action === 'orderLevels')
       return VariablePicker.open(ui, lookup(), settings, source(), colIndices, action === 'orderLevels', (cols, order) => {
         colIndices = cols

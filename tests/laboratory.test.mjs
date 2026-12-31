@@ -128,6 +128,62 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(power.plots.length, 2)
   const mixed = await api.execute('science_catalog', { area: 'analysis', id: 'mixed_factorial' })
   assert.match(mixed.controls.levelOrder.help, /reference/)
+  assert.match(mixed.controls.contrastPlan.help, /terms/)
+  assert.match(mixed.controls.contrastInference.help, /maxT/)
+  const chosen = await api.execute('analyze_data', {
+    method: 'factorial',
+    table: {
+      headers: ['Group', 'Visit', 'Score'],
+      rows: [
+        ['A', 'Start', 3],
+        ['A', 'Start', 5],
+        ['A', 'End', 6],
+        ['A', 'End', 8],
+        ['B', 'Start', 1],
+        ['B', 'Start', 3],
+        ['B', 'End', 7],
+        ['B', 'End', 9],
+      ],
+    },
+    options: {
+      contrastSet: 'planned',
+      contrastInference: 'bonferroni',
+      contrastPlan: {
+        factors: ['Group', 'Visit'],
+        rows: [
+          {
+            name: 'Within A',
+            terms: [
+              { cell: ['A', 'End'], weight: 1 },
+              { cell: ['A', 'Start'], weight: -1 },
+            ],
+          },
+          {
+            name: 'Difference in changes',
+            terms: [
+              { cell: ['A', 'End'], weight: -1 },
+              { cell: ['A', 'Start'], weight: 1 },
+              { cell: ['B', 'End'], weight: 1 },
+              { cell: ['B', 'Start'], weight: -1 },
+            ],
+          },
+        ],
+      },
+    },
+  })
+  const plannedRows = chosen.tables.find((t) => t.name === 'Planned contrasts')
+  assert.deepEqual(
+    plannedRows.rows.map((r) => [r[4], r.at(-1)]),
+    [
+      [3, 2],
+      [3, 2],
+    ],
+  )
+  assert.equal(chosen.plots.find((p) => p.title === 'Compared means').tests.length, 1)
+  assert.deepEqual(chosen.plots.find((p) => p.title === 'Planned differences').categories, [
+    'Within A',
+    'Difference in changes',
+  ])
   assert.equal(mixed.command.categorySlots.start, 1)
   assert.deepEqual(
     mixed.controls.dfMethod.choices.map(([id]) => id),
