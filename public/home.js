@@ -7,6 +7,7 @@ let homeRun = 0,
   homeMode = 'figures',
   sortOrder = 'recent',
   searchFigures = '',
+  exampleGroup = '',
   archiveDB
 function markEdited() {
   edited = Date.now()
@@ -145,7 +146,7 @@ async function showHome() {
     HomeLibrary.controls() +
     btn('refreshHome', 'refresh-cw', '', 'Refresh gallery', 'border') +
     '</div>' +
-    '<div id="galleryNotice" role="status"></div>' +
+    '<div id="galleryNotice" role="status"></div><div id="exampleFilters" hidden></div>' +
     HomeLibrary.init() +
     '</div>'
   HomeLibrary.bind()
@@ -202,15 +203,27 @@ async function showHome() {
     $('#myTrash').textContent =
       'Trash' +
       (records.some((r) => r.trashedAt) ? ' (' + records.filter((r) => r.trashedAt).length + ')' : '')
-    filter.placeholder = trash ? 'Search trash' : templates ? 'Search templates' : 'Search figures or tags'
+    filter.placeholder = trash ? 'Search trash' : templates ? 'Figure or method' : 'Search figures or tags'
+    filter.setAttribute('aria-label', filter.placeholder)
+    if (templates) filter.maxLength = 300
+    else filter.removeAttribute('maxlength')
     $('#myTemplates').classList.toggle('chosen', templates)
     sort.hidden = templates
-    const list = HomeLibrary.filter(
-      templates ? starters : records.filter((r) => Boolean(r.trashedAt) === trash),
-      searchFigures,
-      templates,
-      trash,
-    )
+    $('#home [data-a=refreshHome]').hidden = templates
+    $('.homeControls').classList.toggle('show-examples', templates)
+    $('#exampleFilters').hidden = !templates
+    const list = templates
+      ? ExampleUI.gallery($('#exampleFilters'), searchFigures, exampleGroup, (group) => {
+          exampleGroup = group
+          render()
+          $('#exampleFilters [aria-pressed=true]')?.focus({ preventScroll: true })
+        })
+      : HomeLibrary.filter(
+          records.filter((r) => Boolean(r.trashedAt) === trash),
+          searchFigures,
+          false,
+          trash,
+        )
     if (!templates)
       list.sort((a, b) =>
         sortOrder === 'opened'
@@ -225,7 +238,8 @@ async function showHome() {
       )
     grid.replaceChildren()
     HomeLibrary.paint(list, templates, trash)
-    if (!list.length)
+    if (!list.length && templates) ExampleUI.empty(grid, () => switchTab('templates'))
+    else if (!list.length)
       grid.innerHTML =
         '<div class="galleryEmpty">' +
         ico(trash ? 'trash-2' : 'folder-open') +
@@ -240,7 +254,7 @@ async function showHome() {
         '</span></div>'
     for (const r of list) {
       if (templates) {
-        grid.append(makeTemplate(r))
+        grid.append(ExampleUI.card(r, makeTemplate))
         continue
       }
       const recent = r.source === 'Current',
@@ -291,12 +305,13 @@ async function showHome() {
   function switchTab(tab) {
     HomeLibrary.reset()
     homeMode = tab
+    exampleGroup = ''
     searchFigures = filter.value = ''
     render()
   }
   $('#myTrash').onclick = () => switchTab('trash')
   $('#myFigures').onclick = () => switchTab('figures')
-  $('#myTemplates').onclick = acts.allTemplates = () => switchTab('templates')
+  $('#myTemplates').onclick = () => switchTab('templates')
   notice.textContent = 'Loading figures…'
   try {
     records.push(...(await draftRead()).filter((r) => r.id !== activeDraft))
@@ -327,9 +342,10 @@ async function showHome() {
 Object.assign(acts, {
   home: () => {
     homeMode = 'figures'
-    searchFigures = ''
+    searchFigures = exampleGroup = ''
     showHome()
   },
+  allTemplates: () => ExampleUI.browse(),
   resume: closeHome,
   refreshHome: showHome,
 })

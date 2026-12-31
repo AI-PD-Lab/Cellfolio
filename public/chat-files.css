@@ -1,0 +1,158 @@
+#chatPane #composer.cf-drag {
+  border-color: #694bd9;
+  box-shadow: 0 0 0 3px #e4dfff;
+}
+#chatPane #composer .row:has(#chatSkills) {
+  gap: 4px;
+}
+#chatPane #chatAttach {
+  background: white;
+  padding: 0;
+  width: 29px;
+  min-height: 28px;
+  align-self: center;
+  flex-shrink: 0;
+  color: #524a70;
+}
+#chatPane #chatAttach:hover {
+  background: #f3f1fe;
+  color: var(--purple);
+}
+#chatPane #chatAttach .lucide {
+  width: 16px;
+  height: 16px;
+}
+#chatPane #chatAttached:not([hidden]) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 9px;
+  background: #f3f2fa;
+  padding: 4px;
+  margin-bottom: 8px;
+  gap: 3px;
+  line-height: 1.35;
+}
+#chatAttached .cf-file {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  min-width: 0;
+  flex: 1;
+  background: transparent;
+  padding: 4px;
+  text-align: left;
+  color: #382b82;
+  gap: 7px;
+  font-size: 12px;
+}
+#chatAttached .cf-file b {
+  display: block;
+}
+#chatAttached .cf-file small {
+  display: block;
+  color: #5f647b;
+  white-space: normal;
+  font-weight: 460;
+  font-size: 10.5px;
+  margin-top: 1px;
+}
+#chatAttached .cf-detach {
+  min-width: 24px;
+  padding: 2px;
+  background: transparent;
+}
+#chatAttached .cf-file:hover,
+#chatAttached .cf-detach:hover {
+  background: #e8e5fa;
+}
+#chatAttached .cf-detach svg {
+  width: 15px;
+  height: 15px;
+}
+#chatPane:has(#chatAttached:not([hidden])) textarea {
+  height: 56px;
+}
+#chatPane #chatScope {
+  min-width: 0;
+}
+#dialog:has(.cf-source-check) {
+  width: min(685px, 95vw);
+  max-height: 92dvh;
+  overflow: auto;
+}
+#dialog .cf-source-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  font-size: 13px;
+  color: #363950;
+  line-height: 1.45;
+}
+#dialog .cf-source-check p {
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: #61647b;
+}
+#dialog .cf-source-check select {
+  margin-top: 4px;
+  width: 100%;
+  max-width: 100%;
+}
+#dialog .cf-source-check button.primary {
+  width: auto;
+  margin: 0;
+}
+#dialog .cf-source-grid {
+  max-height: 40vh;
+  overflow: auto;
+  margin: 10px 0;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#dialog .cf-source-grid table {
+  width: 100%;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+#dialog .cf-source-grid th,
+#dialog .cf-source-grid td {
+  min-width: 100px;
+  padding: 6px 12px;
+  white-space: nowrap;
+  border-bottom: 1px solid #edeef5;
+  text-align: right;
+}
+#dialog .cf-source-grid th {
+  font-weight: 600;
+  background: #f4f4fa;
+  position: sticky;
+  top: 0;
+}
+#dialog .cf-source-grid tr:last-child td {
+  border-bottom: 0;
+}
+#dialog .pd .pd-foot [hidden] {
+  display: none;
+}
+#dialog .pd .pd-foot span {
+  font-size: 12px;
+  color: #686a81;
+}
+
+.cf-suggest :is(b, small) {
+  display: block;
+  line-height: 1.35;
+}
+.cf-suggest span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cf-suggest b {
+  font-weight: 580;
+}
+.cf-suggest small {
+  color: #626580;
+  margin-top: 3px;
+  font-size: 11px;
+}

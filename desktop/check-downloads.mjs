@@ -7,13 +7,8 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const files = {
-  'darwin-arm64': ['Cellfolio-macOS-Apple-silicon.dmg'],
-  'darwin-x64': ['Cellfolio-macOS-Intel.dmg'],
-  'win32-x64': ['Cellfolio-Windows-x64.exe'],
-  'linux-x64': ['Cellfolio-Linux-amd64.deb', 'Cellfolio-Linux-x86_64.rpm'],
-  'linux-arm64': ['Cellfolio-Linux-arm64.deb', 'Cellfolio-Linux-aarch64.rpm'],
-}
+import updates from './updates.cjs'
+export const files = updates.files
 const checksum = 'SHA256SUMS.txt'
 
 export function validateRelease(release, version) {

@@ -46,7 +46,9 @@ function builder(plan, message) {
       ['Violet', 'Teal', 'Berry', 'Ocean']
         .map((n) => '<option value="' + n.toLowerCase() + '">' + n + '</option>')
         .join('') +
-      '</select></label></div><h3>Objects</h3><div id="steps"></div><button id="plusStep" class="border" type="button">+ Add object</button></div><div class="buildPreview"><div id="diagram"></div><div id="finder" hidden></div></div></div>',
+      '</select></label></div><h3>Objects</h3><div id="steps"></div><button id="plusStep" class="border" type="button">+ Add object</button></div>' +
+      DraftPreview.markup() +
+      '</div>',
     'Open in new tab',
     () => {
       if (draft.steps.every((s) => s.label.trim()) && draft.name.trim()) {
@@ -71,21 +73,23 @@ function builder(plan, message) {
   place.onclick = () => {
     if (!place.form.reportValidity()) return
     try {
-      const artwork = engine.compose(draft)
-      const next = clone(doc)
-      const items = ArtworkKit.place(engine, next, { artwork, fit: true, group: true })
-      const verified = engine.validate(next)
+      const placed = DraftPreview.get()
       change(() => {
-        doc = verified
-        sel = items.map((o) => o.id)
+        doc = placed.doc
+        sel = placed.selection.slice()
       })
+      if (placed.info.mode === 'board') fit()
       dialog.close()
       rememberDraft()
       chatSkill = ''
       chatRevision = -1
       openPanel('assistant')
       messages.push({
-        text: 'Inserted as an editable group. Ungroup it to change individual layers, or undo to remove it.',
+        text:
+          (placed.info.mode === 'board'
+            ? 'Inserted on a new artboard as an editable group.'
+            : 'Inserted as an editable group.') +
+          ' Ungroup it to change individual layers, or undo to remove it.',
       })
       refreshChat()
     } catch (e) {
@@ -116,26 +120,11 @@ function builder(plan, message) {
     stepUI()
     pickIcon(draft.steps.length - 1)
   }
+  DraftPreview.begin(draft.placement)
   stepUI()
 }
-let previewToken = 0
 async function previewDraft() {
-  const token = ++previewToken,
-    target = $('#diagram')
-  if (!target) return
-  try {
-    if (draft.steps.some((s) => !s.icon)) {
-      target.textContent = 'Click each question mark to choose an icon for the unmatched label.'
-      return
-    }
-    const figure = engine.compose(draft)
-    await loadDoc(figure)
-    if (token !== previewToken) return
-    target.innerHTML = miniSvg(figure)
-    $$('#steps img').forEach((el, i) => (el.src = art[draft.steps[i].icon]))
-  } catch {
-    if (token === previewToken) target.textContent = 'Choose an icon and enter a label for each step.'
-  }
+  return DraftPreview.render(draft)
 }
 const unknownIcon =
   'data:image/svg+xml;charset=utf-8,' +

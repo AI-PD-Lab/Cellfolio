@@ -1502,6 +1502,7 @@ async function openDataLab({
   panels = false,
   table: initial,
   initialOptions = {},
+  initialExample = false,
   file: initialFile,
   origin = '',
   sheetId = null,
@@ -4067,10 +4068,14 @@ async function openDataLab({
     drawViews()
     if (panels) await ui.action('facetExample')
     else if (initial)
-      useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), { origin }), {
+      useSheet(Worksheets.asSheet(initial, initial.name || 'Measurements', id(), {
+        origin,
+        ...(initialExample ? { example: true } : {}),
+      }), {
+        example: initialExample,
         columns: initialOptions.columns,
       })
-    else if (source()) useSheet(source(), { add: false, edit: false })
+    else if (source()) useSheet(source(), { add: false, edit: false, columns: initialOptions.columns })
     else await example()
     if (valid() && view === 'graph') drawViews()
     if (valid() && initialFile) await ui.event(readData, initialFile)

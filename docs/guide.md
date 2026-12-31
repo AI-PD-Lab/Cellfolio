@@ -8,6 +8,16 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 [Browse nine editable workbooks](workbooks.md) to compare plots, inspect statistical results or try an image effect. Each example includes simulated data or a saved image recipe.
 
+## Find a worked example
+
+Open **Home → Templates**. Filter by subject or search across all 48 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+
+<p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
+
+You can do this in chat too. Ask “Show me an example of a paired t test” and choose **Open copy**. For a particular tool, enter its full ID, for example `/example image:analyze.particles`.
+
+<p align="center"><img src="images/gallery-chat.png" width="1040" alt="An editable raincloud plot with a matched paired test in the assistant"></p>
+
 ## Try a complete figure
 
 Open the [paired cells project](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). This example contains generated images and illustrative numbers. It has no experimental observations. Move the panels, restyle the graph and export the result. The desktop app can also rerun the measurements.
@@ -106,6 +116,8 @@ The project stores both the source text and numerical outlines. Opening or expor
 
 ## Graphs and analysis
 
+For a quick graph, open **Assistant** and paste cells into the message. Check the headings, choose **Attach to chat** and ask for a plot by column name. Try “Plot a line graph of Signal vs Time”. **Insert graph** adds a linked graph and the worksheet. You can also use the paperclip to [choose a worksheet from a file](mcp.md#paste-cells-or-attach-a-worksheet).
+
 **Quick charts** use the compact table formats in the [illustration guide](illustration.md#scientific-graphs). **Combine series** draws multiple series from one or more worksheets. Choose the source, X and Y fields, series style and missing-value handling for each. Filter by group or split into separate series. The read-only indicator means the table has a source such as a measurement or formula.
 
 Open **Data & graphs** in the desktop app. The [graph walkthrough](graphs.md) shows how to arrange paired panels, plan comparisons and display conditional event curves. To try the linked example, open [Paired tasks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack).
@@ -123,6 +135,8 @@ The [data catalog](reference/data.md) lists the available methods, equation gall
 <p align="center"><img src="images/heatmap.png" width="880" alt="A well plate heatmap with a masked entry and the color scale shown below the plot"></p>
 
 ## Image Lab
+
+To [compare images in chat](mcp.md#compare-an-image-in-chat), paste or attach an image in **Assistant** and ask “Show an image histogram with 50 bins”. You can link the graph, place it with the original and change the filter order to recalculate the measurement.
 
 **Try a tool on a sample.** Open **Image Lab → Examples**. Search for a tool, a layer effect or a simulated image. Choose **Analyze particles** to see a threshold and a count together, or **Long shadow** to adjust the shadow on a layer. In **Assistant**, type the same name and choose **Sample**. Each example opens independently of the selected image. You can change the settings, add the result as a new image or close the example. Opening another example replaces the current unsaved work in Image Lab.
 

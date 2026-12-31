@@ -28,8 +28,8 @@ Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs t
 | “Shorten my figure labels to 6 words” | A suggested rewrite for up to six labels from the included model |
 | “Add a 24 base pair DNA brush” | An editable paired strand |
 | “How do I import a CDXML file?” | A step from the guide and a button to open the chemical editor |
-| “Plot a scatterplot” | Pick a worksheet and open the graph with points only. |
-| “Run a paired t test” | Check the two matched columns and settings in Data Lab. |
+| “Plot Signal vs Time” | Preview a scatterplot with Time on X and Signal on Y. |
+| “Run a paired t test on After and Before” | Check the matched observations in each row. The displayed difference is After minus Before. |
 | “Make a kymograph of my stack” | Open the path and trace editor for the selected image. |
 | “Draft Input → Encoder → Classifier” | A new figure with your exact stage labels |
 
@@ -46,15 +46,92 @@ To start with artwork you already placed, select two to eight icons or text labe
 
 Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
 
+### Place a draft on the current page
+
+Click **Show on page** or ask “Put it beside the chart” or “Place it below the image”. The placement preview includes the current artwork. Click **Insert diagram** to confirm. If you edit the page, refresh the preview before inserting it.
+
+For a closer look choose **Review draft**. **Find empty space** leaves existing layers in place. If there is no clear space, Cellfolio offers another artboard. **Arrange side by side** and **Stack vertically** move and scale the current artwork together. To set a custom position, drag the outline or use the arrow keys, with Shift for larger steps. Adjust **Width** and check for overlap. **Draft only** previews what will open in a separate tab.
+
+<p align="center"><img src="images/draft-placement.png" width="1040" alt="The placement preview fits an editable three-step diagram beside a simulated image. The dashed outline marks the new group."></p>
+
+**Find examples** opens an editable project in a new tab. Ask “Show me an example of a paired t test” or enter `/example image:analyze.particles`. Click **Open copy** to select the result in context. The nine workbooks use simulated inputs. Ask for the method without the word “example” to work with your own inputs.
+
 **Plot data**, **Analyze data** and **Work on an image** find built-in methods on this device. Choose the worksheet in chat or select an image before opening a tool. For an image tool, the chat shows which image **Open** will use. Select a different image on the canvas to change it. With no suitable selection, **Open** starts with a demo image. **Sample** opens a simulated image with the tool already applied. Adding the sample leaves your original in place. Without data, Data Lab starts with a labeled example. Confirm the variables, sample type and settings before adding the output. The assistant does not infer a study design or report a statistic from a prompt.
 
 <p align="center"><img src="images/assistant-data.png" width="1040" alt="A graph of paired changes in a simulated worksheet. The next chat message offers to open a paired t test with that worksheet selected."></p>
+
+### Paste cells or attach a worksheet
+
+Paste a rectangle of cells in the message field. You can also drop a file on the message or click the paperclip. For CSV, TSV or delimited text, check the headings, separator and decimal mark. For a workbook or analysis project, choose one worksheet. Click **Attach to chat** and ask “Plot a line graph of Signal vs Time”.
+
+<p align="center"><img src="images/chat-paste.png" width="1040" alt="Eleven rows of simulated observations in the data review window. Time, Signal and Reference are numeric columns."></p>
+
+The paperclip adds a local input to one request in the current tab. Click its name to review it or the × to remove it. Only insertion adds the worksheet to the project. The worksheet, message and response for that attachment stay out of connected chat history. Once you add the chart, visible labels can appear in the figure summary. For the project server, use `inspect_paste` with supplied text to preview cells and column suggestions. The server cannot read your clipboard.
+
+### Preview a result in chat
+
+Use worksheet headings in the question. “Plot a histogram of Area” selects one measurement. “Plot Signal vs Time on sheet Trial” uses the **Trial** worksheet. Put a heading such as “Dose and time” in quotation marks so Cellfolio can distinguish one heading from a list. You can also use positions, as in “Run a paired t test on columns B and C”.
+
+Check the assignments in chat. If several worksheets match, choose one. You can swap columns by choosing an already assigned input. Small, named requests for common plots and tests preview automatically. Otherwise use **Preview here**. With no worksheet, try **Preview sample here** for simulated inputs. Study planning tools open in Data Lab to review the design.
+
+Use **Result** to compare the graph with its tables and read any **Calculation notes**. Choose **Insert graph** or **Insert table**, then **Choose another result** for the same analysis. Each insertion is a single undo step. Both results read from the same worksheet. Double-click either to review all the settings. A changed worksheet requires another preview before insertion.
+
+<p align="center"><img src="images/chat-result.png" width="1040" alt="The paired test for 14 simulated scores in chat, together with a graph of the same observations"></p>
 
 The [editable workbooks](workbooks.md) include a chat shortcut for each graph, analysis and data preparation method. Double-click a result in a workbook to inspect that exact example.
 
 To distinguish tools with the same name, specify a full ID. For example, `/image effect:invert` opens a layer adjustment and `/image image:edit.invert` opens an image operation. In MCP, pass the same ID as `question` with `skill` set to `image`. A worksheet or graph uses the `data:` prefix, for example `/plot data:xy`.
 
 The built-in model can make mistakes. Check generated text, stage names, comparisons and figures before using them. Layout checks use bounded layer metadata. The model cannot see the contents of an image. The browser and lighter builds keep layout, editing, exact drafts and guide lookup without generative writing.
+
+### Revise a graph in chat
+
+Start with a graph preview or select one graph on the canvas. Click the preview to enlarge it. Open the settings below the columns to change the drawing style, bins or error bars when the method supports them. You can also ask for changes in the same conversation.
+
+| Request | What to check |
+| --- | --- |
+| “Use lines and points. Make the first series teal.” | Check the series name and its color. Repeated marks sharing one color stay together. |
+| “Swap the axes” | A two-column XY graph swaps the worksheet roles, labels and numeric limits. Check the order shown in chat. |
+| “Plot a histogram of Area with 12 bins” followed by “Switch to percent” | Check the Y label and the bin count. Each bar now shows the percentage of observations in its bin. |
+| “Label the X axis ‘Time (min)’ and move the legend to the top” | The numbers stay unchanged. A new label does not convert the units. |
+| “Use SEM error bars” | Confirm that the graph shows the mean and standard error. This setting is available on graphs with a summary control. |
+
+**Revise in chat** returns to a particular preview. **Update graph** keeps its layer and position. **Insert copy** creates another graph linked to the same observations. A changed worksheet requires another preview. Appearance edits keep all the plotted values. Calculation changes use the linked worksheet and affect the selected output only.
+
+<p align="center"><img src="images/chat-graph.png" width="1040" alt="The current two-series plot on the page and its proposed title, axis labels, legend and grid in chat"></p>
+
+### Compare an image in chat
+
+Select an unlocked image, or attach a PNG, JPEG, WebP, BMP, GIF, TIFF, STK or LSM file with the paperclip. You can paste a copied image directly into the message. For other image types and files over 36 MiB, use **Image Lab → Open**. Check the sample type, channels, number of planes and calibration before interpreting measurements.
+
+1. Ask “Show an image histogram with 50 bins”. Check the bin count and the proposed graph. Under **Also link**, choose a worksheet, a graph or the image alone.
+2. Select the inserted image and ask “Apply Gaussian blur with sigma 3.5”. Choose **Before**, **Split** or **After**. Enlarge the view to move the divider with the mouse or the arrow keys.
+3. For compatible filters, **After measurements** preserves results measured earlier. Choose **Before measurements** to recalculate the final measurements on filtered pixels. Select **Preview here** after changing a setting. A display adjustment such as brightness changes the appearance and leaves pixel measurements intact.
+4. Choose **Insert copy** for a separate layer or **Update selected image** to revise it. An update can refresh linked results in the same undo step. Choose **Edit in Image Lab** to inspect all operations and layers.
+
+You can try several steps before placing a result. For example, attach a field of view, ask “Gaussian blur with sigma 2”, then “Set sigma to 3”, “Now invert it”, “Show a histogram with 20 bins” and “Use 12 bins”. Changing a setting revises the last step. That sequence gives you one blur, one inversion and one histogram. Expand the list above the settings to check the order. Under **Compare to**, choose **Original image** or **Previous step**. **Add a step** lets you search all image tools and display effects. Insert the result and its linked graph together, or keep exploring the preview for up to 12 steps.
+
+<p align="center"><img src="images/chat-compare.png" width="1040" alt="The enlarged split comparison shows an original simulated field on the left and a Gaussian blur on the right"></p>
+
+The attached file stays on this device. An editable image stores the original bytes and can include private metadata. **Preview sample here** uses simulated input, sometimes with preparation steps for that method. Cellfolio never adds the sample preparation to your selected image.
+
+### Plot measurements from a preview
+
+Ask **“Analyze particles”** and choose **Preview sample here**. Then ask **“Plot a histogram of Area with 8 bins”**. All 30 measurements from the simulated field are included. Ask **“Use 12 bins”** and **“Make the bars teal and title the graph ‘Area of simulated particles’”**. Choose **Insert image + graph** to add the processed image, measurement worksheet and linked graph together. An existing image stays in place. The preview inserts a copy with the proposed settings.
+
+<p align="center"><img src="images/chat-measurements.png" width="1040" alt="The chat revises the title and color of a histogram linked to the measured areas of 30 simulated particles."></p>
+
+For a table instead, ask **“Descriptive statistics of Area”**. To select a table yourself, choose it under **Also link**, then choose **Plot values** or **Summarize**. Several tables can contain a column called *Mean*. In that case select the one you need. **Measurements** lists individual objects. **Particle Summary** describes the entire image. Use the original intensities for intensity analyses. In this example the mean values describe a binary mask.
+
+### Turn an image into an icon
+
+Attach a drawing, select a single image, or choose **Turn this preview into an icon** after an image operation. Try “Turn this into an icon with 8 colors and high detail”. Ask **“Use the Orchid palette and separate the regions”** to make disconnected shapes editable. Click the comparison to enlarge it.
+
+Choose a style and click any swatch to change the fill. Under **Parts, detail and background**, use **By color** to keep matching shapes together or **Separate regions** to adjust each one. **Automatic** separates drawings with up to 96 regions. For dense images, simplify the detail or choose fewer colors. The upper limit is 512 regions. The automatic background option checks for a common edge color. Keep the background if the subject reaches the edge.
+
+**Insert icon** places a copy of the traced artwork. The source stays unchanged. **Save to My icons** stores the vector and its preview on this device. Choose **Edit parts → Show individual shapes** to move, hide or recolor one shape. Tracing approximates visible pixels. Check the contours and use the original image for measurements.
+
+<p align="center"><img src="images/chat-icon-parts.png" width="1040" alt="The parts editor with 50 editable shapes in a traced drawing"></p>
 
 ### Optional connections
 
@@ -117,10 +194,18 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 }
 ```
 
-- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
-- For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. For an image tool, the `example` field includes the tool name and arguments to request a simulated input. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. These lookups do not send worksheet values or pixels to the assistant.
+- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `example`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
+- Search `example_gallery` for `{"query":"raincloud"}`. Pass its gallery ID as `id` to see every page and method in that workbook. To preview the linked chart on page 18, call `open_example` with `{"example":"workbooks/choosing-a-graph","method":"data:raincloud","preview":true}`. It returns the board and selected layer ID. Set `dryRun` to false to save a new project. The installed example stays unchanged.
+- For a saved project, ask `assist_figure` to “Plot a histogram of Area” with its `id`, a `sheet` ID and `preview` set to true. For multiple input columns you can specify `inputColumns` in method order. Inspect the heading and role of each input in `tools[].inputs`. When the worksheet, method and inputs are clear, the response includes a page preview, any result table excerpt and `tools[].analyze` with the exact `analyze_figure` arguments. The excerpt includes up to six rows and twelve columns. Calculations use the whole input, and only the explicit save call writes a revision.
+- For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. For an image tool, the `example` field includes the tool name and arguments to request a simulated input. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. A basic tool lookup omits worksheet values and image pixels.
+- To revise a graph, provide the project `id`, a single graph layer in `ids` and `preview: true`. Try “Make the first series teal and hide the grid” or “Use 12 bins and show density” for a linked histogram. Check `graph.inputs`, `graph.recalculate` and the page preview. The returned `edit` calls `edit_figure` for appearance or `analyze_figure` for a new calculation on the same worksheet. Both use `dryRun: true`. Changing this to false saves a new revision. Swapping axes requires a two-column XY graph.
+- To make an icon from a saved image, use `trace_icon` with its project `id`, image layer `object`, `preview: true` and `settings` such as `{"palette":"orchid","detail":2,"parts":"regions"}`. The default is a dry run. Set `dryRun: false` to add a new icon in a saved revision. Use the resulting layer ID with `inspect_artwork` to see the editable groups and individual shapes. A client can also provide embedded PNG, JPEG or WebP data in `src` instead of a layer. No network request is made.
+- To try an image operation, use `assist_figure` with `{"question":"Analyze particles with minimum size 20","imageSample":true,"preview":true}`. This uses a simulated image with its preparation steps. For a saved image, replace `imageSample` with the project `id` and one image layer in `ids`. The operation uses the current processing history. Set `imageOptions` to an object of simple parameter values from `science_catalog`, such as `{"sigma":1.5}` for Gaussian blur. Set `imageScope` to `plane`, `slice`, `channel` or `stack` for operations that accept a scope. For a compatible filter and a final block of measurement steps, `imageBeforeMeasurements` set to true recalculates those results on the filtered pixels. The default order leaves the earlier measurements intact.
+- To continue, pass the returned `imagePlan` as `previousImage` to `assist_figure` with `preview: true` and a follow-up such as “Use 12 bins” or “Then invert it”. A tool ID such as `image:filters.median` and `imageOptions` also work. Each plan contains the source reference and up to 12 proposed steps. It omits the original pixels. Review `imageOrder.processing` and `imageOrder.display` separately. The preview always starts from the current saved image or the same simulated input. To apply a plan to a saved layer, check the proposed `edit_image` call with `dryRun: true` first. The same `imageSteps` work in `read_image` for a read-only result.
+- With `previousImage`, ask “Plot a histogram of Area with 8 bins” or “Descriptive statistics of Area”. Use `imageTable` to choose a zero-based table index when several tables match. The proposed `edit_image` call includes `measurementAnalysis` with expected headers, input columns, method and output. A single save links the image to the worksheet and the worksheet to the analysis.
+- A requested preview returns pixels and a bounded measurement excerpt to the calling client. Review `tools[].inputs` and `tools[].edit`. The suggested `edit_image` call defaults to a separate copy and a dry run. Set `measurements` to worksheet indices and `profiles` to graph indices if needed. Review the page before changing `dryRun` to false.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
-- For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. The diagram command places a compact alternative on an existing page.
+- For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. With a saved project, `insert` contains an `edit_figure` call for the grouped artwork in the page preview. Set `placement.mode` to `auto`, `right`, `below`, `center`, `board` or `custom`. Custom placement accepts center coordinates `x` and `y` and a `width` in page pixels. Check `placement.note` for overlap and layout changes. Without a project or a placement request the diagram command adds a compact version.
 - To build from a selection, include `id` and the selected `ids` and ask for a diagram from the selected icons or labels. To revise one version, pass its `figure` as `previousFigure` with a question such as “Make it a cycle”. This produces a fresh preview when `preview` is true. It does not update a saved project.
 - Pass approved commands to `edit_figure` with the same project and board IDs. Set `dryRun` to true to check the edit before making a revision.
 
@@ -155,7 +240,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 72 tools, the local science engine adds 25 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 25 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |

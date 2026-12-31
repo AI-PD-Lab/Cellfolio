@@ -2,7 +2,7 @@
 
 # Editable figures
 
-Choose a preview to download a project. Open the **.cfpack** file directly in Cellfolio with **Home → Open file**. Save a **.cellfolio** copy to keep your changes. The original package stays intact.
+Open **Home → Templates** in Cellfolio to browse these projects offline. Search by name or method, then click a preview to open a new copy. You can also choose any preview below to download a **.cfpack** and use **Home → Open file**. Save a **.cellfolio** copy to keep your changes.
 
 Each of these 39 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
 

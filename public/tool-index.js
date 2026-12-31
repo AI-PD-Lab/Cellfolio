@@ -115,7 +115,7 @@ const ToolIndex = (() => {
       ['panel:assistant', 'Assistant chat', 'edit request help skills ask'],
       ['builder', 'Build a figure', 'chat assistant skill drawing from steps', 'assist_figure'],
       ['panel:projects', 'Saved projects', 'files all project figures', 'list_figures'],
-      ['allTemplates', 'Figure templates', 'layout gallery builder pathway', 'list_templates'],
+      ['allTemplates', 'Templates & examples', 'layout gallery samples workbook examples builder pathway', 'example_gallery'],
       ['help', 'Cellfolio guide', 'tutorials steps handbook learn how documentation', 'learn_cellfolio'],
       ['shortcuts', 'Keyboard shortcuts', 'key bindings hotkeys help', 'learn_cellfolio'],
       ['installed', 'Installed tools', 'app version connection status MCP integration settings', 'workspace_guide'],

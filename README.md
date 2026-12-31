@@ -8,11 +8,11 @@
 
 Cellfolio is a local scientific illustration and analysis workspace. Draw biological mechanisms and model architectures, work with microscopy stacks, fit curves and lay out a paper or a slide deck. Keep the source, measurements and figure together so you can revise a panel without rebuilding it.
 
-![Version](https://img.shields.io/badge/version-3.6.0-6947dc)
+![Version](https://img.shields.io/badge/version-3.7.0-6947dc)
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
-[![MCP](https://img.shields.io/badge/desktop%20MCP-98%20tools-5144aa)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/desktop%20MCP-101%20tools-5144aa)](docs/mcp.md)
 
 [Download](#quick-start) · [Gallery](#gallery) · [39 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
@@ -28,18 +28,18 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 | System | [Jetzu](https://github.com/Jetzu/Cellfolio/releases/latest) | [AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/latest) | Install |
 | --- | --- | --- | --- |
-| macOS | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | [Apple silicon](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
+| macOS 14+ | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | [Apple silicon](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
 | Windows | [x64 installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | [x64 installer](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | Run the installer and open Cellfolio from Start. |
 | Linux · DEB | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | [x64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | Open the package and choose **Install**. |
 | Linux · RPM | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | [x64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | Open the package and choose **Install**. |
 
 [Which file do I need?](docs/install.md) · [First open](docs/install.md#first-open) · [Jetzu checksums](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [AI-PD-Lab checksums](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [Component licenses](docs/credits.md)
 
-The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. Check the [first-open notes](docs/install.md#first-open) before installing.
+The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. In version 3.7 and later, use **Help → Check for Updates** to look for a newer installer.
 
 **Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 
-**Already have Cellfolio?** Choose **Home → Open file** and open the [paired cells example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). Double-click a cell to adjust the illustration or double-click the plot to see the series. Open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
+**Already have Cellfolio?** Choose **Home → Templates**, search for **paired cells** and open the [paired cells example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). Double-click a cell to adjust the illustration or double-click the plot to see the series. Open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
 
 <details>
 <summary>Run the editor from source</summary>
@@ -219,11 +219,15 @@ File formats preserve different information. Keep the original projects and revi
 
 ## Connect an assistant
 
-**In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram in the same conversation. Refine the draft in chat, open a graph on the selected worksheet or find an image filter. **Skills** offers shortcuts for individual messages. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. You can connect another assistant if you prefer. [Try these examples](docs/mcp.md#in-app-assistant).
+**In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram in the same conversation. Refine the draft in chat, [preview a graph or statistical result](docs/mcp.md#preview-a-result-in-chat) on a worksheet or find an image filter. **Skills** offers shortcuts for individual messages. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. You can connect another assistant if you prefer. [Try these examples](docs/mcp.md#in-app-assistant).
 
-[Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, plot the area of each object and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
+**Try a worked example.** Ask “Show me an example of a paired t test” or type `/example raincloud`. **Open copy** jumps to the matching page and selects the editable result. Search **Home → Templates** to browse the 48 included figures, workbooks and diagrams offline.
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 98 tools. One of them, `edit_figure`, supports 94 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+[Paste cells or attach a worksheet](docs/mcp.md#paste-cells-or-attach-a-worksheet), [revise a plotted series](docs/mcp.md#revise-a-graph-in-chat), [compare filtered pixels](docs/mcp.md#compare-an-image-in-chat), [trace an editable icon](docs/mcp.md#turn-an-image-into-an-icon) or [place a draft beside an existing graph](docs/mcp.md#place-a-draft-on-the-current-page). Review the inputs and preview the page before inserting a result.
+
+[Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, [plot the area of each object](docs/mcp.md#plot-measurements-from-a-preview) and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
+
+**The project MCP server** works with saved copies. The full desktop science build exposes 101 tools. One of them, `edit_figure`, supports 94 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

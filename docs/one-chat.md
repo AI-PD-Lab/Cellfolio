@@ -2,7 +2,7 @@
 
 # From an image to a figure in one chat
 
-[Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack) and open the `.cfpack` with **Home → Open file**. The image contains 30 simulated spots. Its analysis measures the area of each connected object in the mask. The histogram reads those measurements from a linked worksheet.
+In chat, type `/example Measuring simulated spots` and choose **Open copy**. You can also [download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack) and open the `.cfpack` with **Home → Open file**. The image contains 30 simulated spots. Its analysis measures the area of each connected object in the mask. The histogram reads those measurements from a linked worksheet.
 
 <p align="center"><img src="images/one-chat.png" width="1040" alt="The assistant checks the layout of a four-step diagram above the binary mask and a histogram of the areas of 30 simulated spots."></p>
 
@@ -11,6 +11,10 @@
 Double-click the black and white image. Under **Steps**, edit **Make Binary**. Change **Method** to **Li**, apply the step and choose **Update image**. The first area in **Measurements** changes from about 26.09 to 41.04 µm². Both masks contain 30 objects, but the object boundaries and the bars change. **Undo** restores the mask, the worksheet and the graph together.
 
 Each version uses eight equal-width bins between its own smallest and largest observations. To compare the histograms on a fixed scale, enter the same first and last bin edges in both and check that all the areas fall inside that interval.
+
+## Try a shorter version in chat
+
+On a blank page, ask **“Analyze particles”** and choose **Preview sample here**. Ask **“Plot a histogram of Area with 8 bins”** and then **“Make the bars teal and title the graph ‘Area of simulated particles’”**. Review the 30 rows, then choose **Insert image + graph**. You can [try another bin count or summarize the measurements](mcp.md#plot-measurements-from-a-preview) before placing anything. **Undo** removes the image, its worksheet and the graph together.
 
 ## Make it yourself
 
@@ -29,6 +33,8 @@ Create a blank 1200 × 790 px figure. In **Artboards**, set **Print · mm** to 1
 2. Under **Input columns**, choose **Clear** and check only **Area**. Set **Bins** to 8. The area uses the image calibration of 0.35 µm per pixel in both directions. The three intensity columns describe values in the binary mask.
 3. In **Style**, set the title to *Area distribution*, the X title to *Area (µm²)* and the Y title to *Number of spots*. The example uses the Meadow palette, type size 22 and title size 27.
 4. Choose **Add graph**. With the new graph selected, ask **“Resize to 656 px wide and move to (460, 348)”**.
+
+To do this part entirely in chat, ask **“Plot a histogram of Area on sheet Measurements with 8 bins”**. When the graph appears, ask **“Set the title to ‘Area distribution’ and label the X axis ‘Area (µm²)’”**. Click the preview to enlarge it. **Insert graph** adds the graph and keeps the link to the measurements. Select it and ask **“Make the first series teal”**. **Update graph** preserves its position, while **Insert copy** adds a second graph linked to the same observations.
 
 ### Add a diagram and labels
 

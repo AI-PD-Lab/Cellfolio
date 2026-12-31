@@ -41,11 +41,16 @@ try {
     'desktop/connected.cjs',
     'desktop/figure-context.cjs',
     'desktop/mcp-settings.cjs',
+    'desktop/updates.cjs',
     'desktop/smoke.cjs',
     'desktop/smoke.pze',
     'desktop/app.png',
   ]) {
     await fs.cp(path.join(root, entry), path.join(dir, entry), { recursive: true })
+  }
+  const { engine } = await import('../scripts/common.mjs')
+  for (const { path: file } of engine.author.ExampleShelf.files()) {
+    await fs.cp(path.join(root, file), path.join(dir, file))
   }
   await fs.writeFile(
     path.join(dir, 'package.json'),
@@ -96,6 +101,7 @@ try {
       win32metadata: { CompanyName: 'Cellfolio Studio', ProductName: 'Cellfolio', FileDescription: 'Cellfolio scientific figure editor' },
       extendInfo: {
         NSHighResolutionCapable: true,
+        ...(includeScience && platform === 'darwin' ? { LSMinimumSystemVersion: '14.0' } : {}),
         CFBundleDocumentTypes: [{
           CFBundleTypeName:'Cellfolio Project',
           CFBundleTypeRole:'Editor',

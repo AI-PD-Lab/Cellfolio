@@ -39,6 +39,13 @@ const AssistantSkills = (() => {
         example: 'Gaussian blur',
       },
       {
+        id: 'example',
+        icon: 'book-open',
+        name: 'Find examples',
+        description: 'Open an editable copy',
+        example: 'Raincloud plot',
+      },
+      {
         id: 'check',
         icon: 'scan-eye',
         name: 'Check the layout',
@@ -74,7 +81,7 @@ const AssistantSkills = (() => {
     /^(?:please )?(?:try again|again|one more(?: time)?|redo that|another (?:one|version|attempt)|try another(?: one| version)?)[.?!]?$/i
   function split(message) {
     const s = String(message ?? '').trim()
-    const hit = /^\/(build|edit|check|find|plot|stats|image)(?:\s+|$)/i.exec(s)
+    const hit = /^\/(build|edit|check|find|plot|stats|image|example)(?:\s+|$)/i.exec(s)
     return hit ? { skill: hit[1].toLowerCase(), text: s.slice(hit[0].length).trim() } : { text: s }
   }
   // Match a request to *read* the current selection, never an instruction
@@ -157,7 +164,8 @@ const AssistantSkills = (() => {
       const m = messages[i]
       if (m.me) continue
       if (m.plan) return m.placed ? null : m
-      if (m.proposal || m.receipt || m.skill === 'edit') return null
+      if (m.proposal || m.receipt || m.skill === 'edit' || m.data || m.image || m.plotEdit || m.iconDraft)
+        return null
     }
     return null
   }
@@ -172,6 +180,7 @@ const AssistantSkills = (() => {
     const plan = revision.plan
     return {
       title: plan.name,
+      ...(plan.placement ? { placement: plan.placement } : {}),
       layout: plan.layout,
       palette: plan.palette,
       stages: plan.steps.map((s) => ({
@@ -181,6 +190,9 @@ const AssistantSkills = (() => {
       })),
     }
   }
+  const graphIds = new Set(
+    ExampleIndex.find((item) => item.id === 'workbooks/choosing-a-graph')?.rows.map((row) => row[0]),
+  )
   function labIntent(q) {
     const s = plain(q)
       .toLowerCase()
@@ -199,7 +211,12 @@ const AssistantSkills = (() => {
       )
     )
       return ''
+    const method = s.match(/^data:[a-z0-9_]+(?=\s|$)/)?.[0]
+    if (method) return graphIds.has(method) ? 'plot' : 'stats'
     if (
+      /^(?:(?:image|effect):[\w.]+(?:\s|$)|(?:(?:3d )?gaussian blur(?: 3d)?|median filter|image histogram|analy[sz]e particles|subtract background|otsu threshold|rolling ball|brightness (?:and|&) contrast)\s+(?:by|of|to|with|at|using|sigma|radius|\d))/i.test(
+        s,
+      ) ||
       /^(?:kymograph|line (?:scan|profile)|intensity profile|analy[sz]e particles|subtract background|gaussian blur(?: 3d)?|z (?:stack )?projection|image histogram|median filter|local contrast|otsu threshold|brightness (?:and|&) contrast)[.!?]?$/.test(
         s,
       )
@@ -212,10 +229,10 @@ const AssistantSkills = (() => {
     )
       return 'stats'
     if (
-      /^(?:add|build|make|apply|use|plot|draw|create|run|change|set|enhance|measure|extract|show|generate|calculate|get|process|adjust|edit|analy[sz]e|filter|crop|sharpen|blur|denoise|threshold|subtract|count|detect|segment|align)\b/.test(
+      /^(?:add|build|make|apply|use|plot|draw|create|run|change|set|enhance|measure|extract|show|generate|calculate|get|process|adjust|edit|analy[sz]e|filter|crop|sharpen|blur|denoise|threshold|subtract|count|detect|segment|align|invert|increase|reduce|decrease)\b/.test(
         s,
       ) &&
-      /\b(?:kymograph|line (?:scan|profile)|particles?|z (?:stack )?projection|histogram of (?:(?:this|the|my|a|an|selected|current) )*(?:image|photo|stack)|image histogram|intensity profile|selected (?:image|micrograph|stack)|(?:blur|denoise|sharpen) (?:my |the |this |an )?(?:photo|image)|brightness (?:and|&) contrast|gaussian blur|local contrast|median filter|subtract background|rolling ball|otsu threshold|detection mask)\b/.test(
+      /\b(?:kymograph|line (?:scan|profile)|particles?|z (?:stack )?projection|histogram of (?:(?:this|the|my|a|an|selected|current) )*(?:image|photo|stack)|image histogram|intensity profile|selected (?:image|micrograph|stack)|(?:blur|denoise|sharpen) (?:my |the |this |an )?(?:photo|image)|brightness (?:and|&) contrast|gaussian blur|local contrast|median filter|subtract background|rolling ball|otsu threshold|detection mask|(?:bright|fluorescent) spots|(?:invert|threshold) (?:my |the |this |an )?(?:photo|image)|(?:brightness|contrast) (?:of (?:the )?image|(?:by|to) [ +]*\d+))\b/.test(
         s,
       ) &&
       !/\b(?:border|frame|position|place|left|right|center|centre|top|bottom|align selected|group|ungroup|layer name|label|opacity|width|height|rotate|flip|resize)\b/.test(
@@ -260,7 +277,15 @@ const AssistantSkills = (() => {
     if (input.skill && skill && input.skill !== skill) throw Error('Use one shortcut per message.')
     let key = forced
     if (!key && previous && repeat.test(q)) key = previous
+    if (!key && ExampleShelf.request(q) != null) key = 'example'
     if (!key) key = labIntent(q)
+    if (!key && !/\b(?:never|avoid|don['’]t|not|instead of|except|unless)\b/i.test(q)) {
+      const parsed = AssistantData.parse(q)
+      if (parsed.fields || parsed.sheetName) {
+        const intent = labIntent(parsed.subject)
+        if (intent === 'plot' || intent === 'stats') key = intent
+      }
+    }
     if (!key) {
       const base = plain(q)
       const tail = q.replace(start, '')
@@ -355,6 +380,8 @@ const AssistantSkills = (() => {
     if (question.test(q) || /\b(?:don['’]t|not|never|without|instead of|except|unless)\b/i.test(plain(q)))
       return null
     const plan = { ...source, steps: source.steps.map((s) => ({ ...s })) }
+    const placement = DraftPlacement.request(q)
+    if (placement) return { plan: { ...plan, placement } }
     const list = plan.steps
     const ordinal = {
       first: 0,

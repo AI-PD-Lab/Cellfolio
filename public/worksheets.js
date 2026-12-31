@@ -315,7 +315,7 @@ const Worksheets = (() => {
         origin: t.origin,
         example: t.example,
       })
-      return JSON.stringify(values.rows) === JSON.stringify(t.rows)
+      return updated.unit === t.imageResult.unit && JSON.stringify(values.rows) === JSON.stringify(t.rows)
         ? { ...values, revision: t.revision }
         : values
     })

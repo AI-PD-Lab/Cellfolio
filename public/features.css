@@ -241,3 +241,169 @@ dialog:has(.build) {
     print-color-adjust: exact;
   }
 }
+
+/* Whole-page placement for a draft. The outline is a keyboard-accessible handle. */
+#dialog:has(.build) {
+  width: min(1090px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+}
+#dialog .buildPreview {
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+  padding: 15px;
+}
+#dialog .dp-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+#dialog .dp-controls label {
+  display: grid;
+  gap: 6px;
+  max-width: 70%;
+}
+#dialog .dp-controls select {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  height: 36px;
+  font-size: 13px;
+}
+#dialog #dpFocus {
+  flex: 1;
+  height: 36px;
+  margin: 0;
+  font-size: 12px;
+  min-width: 86px;
+  padding-inline: 8px;
+}
+#dialog #dpFocus[aria-pressed='true'] {
+  color: var(--purple);
+  background: #eee9ff;
+  border-color: #ad9be8;
+}
+#dpStage {
+  display: grid;
+  place-items: center;
+  min-height: 188px;
+  min-width: 0;
+}
+#dpStage #diagram {
+  position: relative;
+  width: min(100%, calc(min(42dvh, 440px) * var(--dp-ratio, 1)));
+  min-width: 0;
+}
+#dpStage #diagram svg {
+  width: 100%;
+  height: auto;
+  max-height: none;
+  pointer-events: none;
+}
+#dialog .buildPreview #dpHandle {
+  position: absolute;
+  display: block;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  border: 1.5px dashed #7060d9;
+  background: none;
+  outline-offset: 3px;
+  box-shadow: none;
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+}
+#dialog .buildPreview #dpHandle:is(:focus-visible, :hover) {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 2px #dbd3fa;
+}
+#dialog .buildPreview #dpHandle:active {
+  cursor: grabbing;
+}
+#dialog #dpWidth:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 64px;
+  gap: 10px;
+  align-items: center;
+}
+#dialog #dpSize {
+  width: 100%;
+  accent-color: var(--purple);
+  height: 22px;
+  padding: 0;
+  margin: 0;
+}
+#dpPixels {
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: #40396b;
+}
+#dpStatus {
+  color: #565778;
+  font-size: 12px;
+  line-height: 1.4;
+}
+#dpStatus.warn {
+  color: #8e4214;
+}
+#dialog #finder {
+  z-index: 2;
+}
+@media (max-width: 740px) {
+  #dialog .buildPreview {
+    gap: 7px;
+    padding: 10px;
+  }
+  #dpStage {
+    min-height: 114px;
+  }
+  #dpStage #diagram {
+    width: min(100%, calc(25dvh * var(--dp-ratio, 1)));
+  }
+  #dialog .dp-controls label {
+    max-width: 62%;
+  }
+  #dialog .build .inputs {
+    max-height: 28dvh;
+  }
+}
+
+#chatPane .dp-chat {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 8px 0 0;
+  white-space: normal;
+  gap: 7px;
+}
+#chatPane .dp-chat label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  color: #565778;
+  font-size: 12px;
+}
+#chatPane .dp-chat select {
+  height: 32px;
+  width: 100%;
+  margin: 0;
+  padding: 0 6px;
+  font-size: 12px;
+  min-width: 0;
+  background-color: white;
+}
+#chatPane .dp-chat button {
+  width: 100%;
+  margin: 0;
+  font-size: 12px;
+  min-height: 31px;
+}
+#chatPane .dp-chat button.primary {
+  color: white;
+  justify-content: center;
+  line-height: 1.35;
+  height: auto;
+  white-space: normal;
+}

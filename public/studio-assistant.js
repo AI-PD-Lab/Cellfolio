@@ -294,7 +294,8 @@ const StudioAssistant = (() => {
       basic(s)
         .replace(/\bt ?tests?\b/g, 't test')
         .replace(/\bplots?\b/g, 'plot')
-    const phrase = norm(task.raw)
+    const assignment = image ? null : AssistantData.parse(task.raw)
+    const phrase = norm(assignment?.subject || task.raw)
     const q = phrase
       .replace(
         /^(?:(?:please|(?:can|could|would) you|i need|i want|i d like|i would like|me|an?|the|do|use|give|run|make|apply|perform|conduct|carry out|create|generate|compute|show|build|fit|draw|prepare|calculate|open|extract|add|give me|try|new|simple)\s+)+/,
@@ -311,17 +312,22 @@ const StudioAssistant = (() => {
       )
       .replace(/^(?:an?|the)\b\s*/, '')
       .trim()
-    const exact = tools.find(
-      (t) =>
-        norm(t.id) === phrase ||
-        norm(t.title) === phrase ||
-        norm(t.title) === q ||
-        t.id.slice(t.id.indexOf(':') + 1) ===
-          task.raw
-            .toLowerCase()
-            .trim()
-            .replace(/^classic\./, 'fiji.'),
-    )
+    const literal = image
+      ? tools.find((t) => t.id === task.raw.toLowerCase().split(/\s/)[0])
+      : tools.find((t) => t.id === task.raw.toLowerCase() || norm(t.title) === norm(task.raw))
+    const exact =
+      literal ||
+      tools.find(
+        (t) =>
+          norm(t.id) === phrase ||
+          norm(t.title) === phrase ||
+          norm(t.title) === q ||
+          t.id.slice(t.id.indexOf(':') + 1) ===
+            task.raw
+              .toLowerCase()
+              .trim()
+              .replace(/^classic\./, 'fiji.'),
+      )
     const suggestions = []
     function offer(id) {
       const o = tools.find((r) => r.id === id)
@@ -332,7 +338,11 @@ const StudioAssistant = (() => {
     const aliases = image
       ? [
           [/\b(?:kymograph|line scan|intensity profile|line profile)\b/, 'scan.kinetics scan.profile'],
-          [/\b(?:count|detec\w*|analy\w*)\b.*\bparticles?\b/, 'analyze.particles'],
+          [/\b(?:count|detec\w*|analy\w*)\b.*\b(?:particles?|spots?)\b/, 'analyze.particles'],
+          [/\b(?:make binary|binary mask|convert to mask)\b/, 'binary.make'],
+          [/\b(?:otsu threshold|threshold with otsu)\b/, 'threshold.compute'],
+          [/\bmedian filter\b/, 'filters.median'],
+          [/^invert(?:\s|$)/, 'edit.invert'],
           [/\bgaussian blur 3d\b/, 'filters.gaussian3d'],
           [/\bgaussian blur\b/, 'filters.gaussian'],
           [
@@ -385,8 +395,15 @@ const StudioAssistant = (() => {
           [/\b(?:dot plot|strip plot)\b/, 'dotplot color_strip'],
           [/\bforest plot\b/, 'forest intervals'],
         ]
-    if (image && !exact && /\bbrightness\b/.test(q)) offer('effect:light')
-    if (image && /^blur(?:\s|$)/.test(q)) offer('image:filters.gaussian')
+    if (image && literal) offer(literal.id)
+    else if (image && /\b(?:3d gaussian blur|gaussian blur 3d)\b/.test(q)) offer('image:filters.gaussian3d')
+    else if (image && /\bgaussian blur\b/.test(q)) offer('image:filters.gaussian')
+    else if (image && /\bmedian filter\b/.test(q)) offer('image:filters.median')
+    else if (image && /\b(?:binary mask|make binary|convert to mask)\b/.test(q)) offer('image:binary.make')
+    else if (image && /\botsu threshold\b/.test(q)) offer('image:threshold.compute')
+    if (image && !exact && /\b(?:brightness|contrast)\b/.test(q) && !q.includes('local contrast'))
+      offer('effect:light')
+    if (image && !suggestions.length && /^blur(?:\s|$)/.test(q)) offer('image:filters.gaussian')
     if (image && /^(?:a |an )?(?:kymograph|line (?:profile|scan)|intensity profile)$/.test(q))
       offer('image:scan.kinetics')
     if (!image && /^(?:unpaired|independent)(?: samples?)? t test$/.test(q)) {
@@ -423,20 +440,32 @@ const StudioAssistant = (() => {
       actions = suggestions.map((s) => s.id)
     if (image && first.id.startsWith('image:scan.') && rows.some((r) => r.id === 'lab:lineScan'))
       actions.unshift('lab:lineScan')
-    const detail = clean(first.help)
+    const detail = image
+      ? clean(first.help)
+          .split(/(?<=[.!?])\s+/)
+          .filter((line) => !/\b(?:fiji|imagej|prism|photoshop|affinity|claude|codex)\b/i.test(line))
+          .join(' ')
+      : clean(first.help)
     const note = detail.length <= 210 ? detail : detail.slice(0, 209).replace(/\s+\S*$/, '') + '…'
     const text = sentences([
       suggestions.length > 1 ? 'Choose the method that matches your data.' : first.title,
       suggestions.length === 1 ? note : '',
       image
-        ? 'Review the source and settings in Image Lab before applying.'
-        : 'Check the worksheet and column assignments in Data Lab before adding the result.',
+        ? 'Preview here, or open Image Lab for more settings.'
+        : 'Review the inputs here or open Data Lab for more settings.',
     ])
     const settings = {}
+    if (image)
+      for (const id of actions) {
+        const params = AssistantImage.infer(id, task.raw)
+        if (Object.keys(params).length) settings[id] = params
+      }
     if (actions.includes('data:correlation')) {
       const match = /\b(pearson|spearman|kendall)\b/.exec(phrase)
       if (match) settings['data:correlation'] = { correlation: match[1] }
     }
+    if (actions.includes('data:hist') && assignment?.bins != null)
+      settings['data:hist'] = { bins: assignment.bins }
     if (actions.includes('data:xy')) {
       if (/\b(?:scatter|scatterplot|point plot)\b/.test(phrase)) settings['data:xy'] = { mark: 'points' }
       else if (/\bline (?:plot|graph|chart)\b/.test(phrase)) settings['data:xy'] = { mark: 'line' }
@@ -448,7 +477,11 @@ const StudioAssistant = (() => {
     }
     if (actions.includes('data:pie') && /\b(?:pie|piechart|donut)\b/.test(phrase))
       settings['data:pie'] = { donut: phrase.includes('donut') }
-    return { ...reply(text, actions), lab: image ? 'image' : 'data', settings }
+    if (literal && assignment) {
+      assignment.fields = ''
+      assignment.sheetName = ''
+    }
+    return { ...reply(text, actions), lab: image ? 'image' : 'data', settings, assignment }
   }
   function help(E, question, rows) {
     const q = basic(question)
@@ -1159,6 +1192,7 @@ const StudioAssistant = (() => {
     if (request.previousFigure) return AssistantSkills.revisionRequest(request.previousFigure, task.raw)
     if (mode === 'draft' && AssistantSkills.selectionRequest(task.raw))
       return AssistantSkills.fromSelection(task.raw, c)
+    if (task.skill === 'example') return ExampleShelf.suggest(E, task.raw)
     if (task.catalog) return labReply(E, task, env.rows)
     if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && guideWords.test(q.replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, ' ')))
@@ -1283,8 +1317,37 @@ const StudioAssistant = (() => {
     if (step.key) return E.search(step.key, 6).find((o) => o.id === step.key)
     if (step.artwork) return E.search(term, 1)[0]
     const topic = stages.map((s) => s.label).join(' ')
+    const microscopy = {
+      microscopy: 'b1211',
+      'image acquisition': 'b1211',
+      imaging: 'b1211',
+      'microscopy image': 'ml_image',
+      'input micrograph': 'ml_image',
+      micrograph: 'ml_image',
+      'image processing': 'ml_aug',
+      preprocessing: 'ml_aug',
+      'segmentation mask': 'ml_segmentation',
+      segmentation: 'ml_segmentation',
+      'object detection': 'ml_segmentation',
+      measurement: 'ml_bars',
+      measurements: 'ml_bars',
+      quantification: 'ml_bars',
+      counts: 'ml_bars',
+      histogram: 'ml_histogram',
+      'intensity histogram': 'ml_histogram',
+      statistics: 'ml_scatter',
+    }[basic(step.label)]
+    if (
+      typeof microscopy === 'string' &&
+      /\b(?:imaging|images?|microscop\w*|micrographs?|segmentation|histogram|quantification|pixels?|masks?|spots?)\b/i.test(
+        topic,
+      )
+    ) {
+      const candidate = E.search(microscopy, 6).find((o) => o.id === microscopy)
+      if (candidate) return candidate
+    }
     const ml =
-      /\b(?:neural|classifier|encoder|decoder|classification|dataset|model|embedding|transformer|attention|cnn|convolution|ml|mlp|machine learning|training|inference|feature extraction|tokenizer|tokenization|convolutional)\b/i.test(
+      /\b(?:neural|classifier|encoder|decoder|classification|dataset|model|embedding|segmentation|transformer|attention|cnn|convolution|ml|mlp|machine learning|training|inference|feature extraction|tokenizer|tokenization|convolutional)\b/i.test(
         topic,
       )
     if (ml) {
@@ -1355,6 +1418,12 @@ const StudioAssistant = (() => {
     fallback,
     draftIcon,
     route,
+    plotColor: (key) =>
+      Object.hasOwn(colors, key)
+        ? colors[key]
+        : /^#(?:[\da-f]{3}|[\da-f]{6})$/.test(key)
+          ? ink(key)
+          : undefined,
     skills: AssistantSkills.skills,
     appearance: AssistantSkills.appearance,
   }

@@ -152,10 +152,13 @@ const CanvasClipboard = (() => {
       .map(([v, name]) => '<option value="' + v + '">' + name + '</option>')
       .join('') +
     '</select></label>'
-  function show(source = '') {
-    const name = Worksheets.unique([...(doc.sheets || []).map((t) => t.name), 'Pasted data']).at(-1)
+  function show(source = '', attachment) {
+    const name = Worksheets.unique([
+      ...(doc.sheets || []).map((t) => t.name),
+      attachment?.name || 'Pasted data',
+    ]).at(-1)
     modal(
-      'Paste data',
+      attachment ? 'Review data for chat' : 'Paste data',
       '<div class="pd"><div class="pd-source"><label>Worksheet name<input id="pd-name" maxlength="120" type="text"></label>' +
         select('delimiter', 'Separator', {
           auto: 'Auto',
@@ -183,6 +186,20 @@ const CanvasClipboard = (() => {
     const input = q('input')
     input.value = source
     q('name').value = name
+    if (attachment) {
+      q('name').value = attachment.name || name
+      if (attachment.options) {
+        const { delimiter, decimal, header } = attachment.options
+        q('delimiter').value = delimiter
+        q('decimal').value = decimal
+        q('header').value = header === 'auto' ? 'auto' : header ? 'yes' : 'no'
+      }
+      $('.pd-next h3').textContent = 'Start with a suggestion'
+      q('text').hidden = true
+      q('sheet').innerHTML = 'Cancel'
+      q('table').innerHTML = ico('paperclip') + 'Attach to chat'
+      $('.pd-foot span').textContent = 'Values stay on this device.'
+    }
     let chosen = null,
       timer
     const options = () => ({
@@ -198,7 +215,8 @@ const CanvasClipboard = (() => {
     function render() {
       clearTimeout(timer)
       chosen = null
-      q('sheet').disabled = q('table').disabled = true
+      q('sheet').disabled = !attachment
+      q('table').disabled = true
       q('text').disabled = !input.value.trim() || input.value.length > 4000
       q('choices').innerHTML = ''
       q('preview').innerHTML = ''
@@ -274,10 +292,10 @@ const CanvasClipboard = (() => {
           ...(n > visible
             ? ['Preview shows the first ' + visible + ' rows. All rows will be included.']
             : []),
-          ...(!v.canPlace ? ['Save as a worksheet to place a smaller range.'] : []),
+          ...(!v.canPlace && !attachment ? ['Save as a worksheet to place a smaller range.'] : []),
         ].join(' ')
         q('sheet').disabled = false
-        q('table').disabled = !v.canPlace
+        q('table').disabled = !attachment && !v.canPlace
         q('choices').innerHTML =
           suggestions
             .map(
@@ -304,10 +322,26 @@ const CanvasClipboard = (() => {
             .join('') +
           '<button type="button" data-pd="choose">' +
           ico('sheet') +
-          '<span><strong>Choose another</strong><small>Explore all graphs and analyses</small></span>' +
+          (attachment
+            ? '<span><strong>Ask a question</strong><small>Choose the method in chat</small></span>'
+            : '<span><strong>Choose another</strong><small>Explore all graphs and analyses</small></span>') +
           ico('chevron-right') +
           '</button>'
         icons()
+      } catch (e) {
+        error(e)
+      }
+    }
+    function attach(choice) {
+      if (!chosen || !attachment) return
+      try {
+        const input = options()
+        const t = Worksheets.asSheet(chosen.table, input.name, id(), {
+          origin: attachment.origin || 'Pasted data',
+        })
+        attachment.ready(t, input, choice)
+        dialog.close()
+        $('#prompt')?.focus()
       } catch (e) {
         error(e)
       }
@@ -325,6 +359,7 @@ const CanvasClipboard = (() => {
       if (!b || !chosen) return
       const key = b.dataset.pd,
         choice = chosen.suggestions.find((s) => s.method === key)
+      if (attachment) return attach(choice)
       const t = chosen.table
       t.name = options().name
       dialog.close()
@@ -336,20 +371,22 @@ const CanvasClipboard = (() => {
         initialOptions: choice?.options || {},
       })
     }
-    q('sheet').onclick = () => place('worksheet')
-    q('table').onclick = () => place('table')
+    q('sheet').onclick = () => (attachment ? dialog.close() : place('worksheet'))
+    q('table').onclick = () => (attachment ? attach() : place('table'))
     q('text').onclick = () => place('text')
     input.oninput = () => {
       clearTimeout(timer)
       chosen = null
       q('choices').innerHTML = ''
-      q('sheet').disabled = q('table').disabled = true
+      q('sheet').disabled = !attachment
+      q('table').disabled = true
       timer = setTimeout(render, 120)
     }
     for (const key of ['delimiter', 'decimal', 'header']) q(key).onchange = render
     dialog.querySelector('form').onsubmit = (e) => {
       e.preventDefault()
       render()
+      if (attachment) attach()
     }
     dialog.addEventListener('close', () => clearTimeout(timer), { once: true })
     render()

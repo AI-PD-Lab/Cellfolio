@@ -52,9 +52,11 @@ http
         return res.end(Buffer.from(await response.arrayBuffer()))
       }
       const file = url.pathname === '/' ? '/index.html' : url.pathname
-      if (!/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|ttf|txt)|icons\/\d+\.bin)$/.test(file))
+      const example = engine.author.ExampleShelf.file(file)
+      if (!example && !/^\/(?:[a-zA-Z0-9.-]+\.(?:html|css|js|woff2|ttf|txt)|icons\/\d+\.bin)$/.test(file))
         throw Error('Unknown file')
-      const data = await readFile(root + 'public' + file)
+      const data = await readFile(root + (example || 'public' + file))
+      res.setHeader('X-Content-Type-Options', 'nosniff')
       res.setHeader(
         'Content-Type',
         {
@@ -64,6 +66,8 @@ http
           woff2: 'font/woff2',
           ttf: 'font/ttf',
           txt: 'text/plain',
+          png: 'image/png',
+          cellfolio: 'application/json',
         }[file.split('.').pop()] || 'application/octet-stream',
       )
       res.end(data)

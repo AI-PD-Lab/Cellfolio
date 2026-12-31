@@ -51,6 +51,7 @@ function makePlan(result, prompt) {
   })
   return {
     name: String(result.title || 'Figure draft').slice(0, 80),
+    ...(result.placement ? { placement: result.placement } : {}),
     ...(result.palette && result.layout
       ? { palette: result.palette, layout: result.layout }
       : AssistantSkills.appearance(prompt)),
@@ -73,6 +74,7 @@ async function chatResult(provider, intent, state, previous, signal) {
   const local = provider.id === 'built-in'
   const nativeTools =
     local ||
+    intent.skill === 'example' ||
     intent.catalog ||
     (intent.skill === 'build' && AssistantSkills.selectionRequest(intent.raw)) ||
     (intent.skill === 'edit' && !provider.connected) ||
@@ -172,11 +174,11 @@ function selectChatSkill(id = '', preset, message) {
   else refreshChat()
   $('#prompt')?.focus()
 }
-async function sendChat(prompt, skill = '') {
+async function sendChat(prompt, skill = '', continueFrom = null, measured = null) {
   const provider = providers?.find((p) => p.id === modelId)
   if (chatBusy || !provider) return
   const shortcut = AssistantSkills.split(prompt)
-  const requested = shortcut.skill || skill
+  const requested = shortcut.skill || skill || (chatAttachment?.type === 'image' ? 'image' : '')
   if (!shortcut.text && requested !== 'check') {
     if (requested) selectChatSkill(requested, '')
     return
@@ -186,10 +188,46 @@ async function sendChat(prompt, skill = '') {
   const chosen = messages[chatRevision]
   const recent = chosen || AssistantSkills.latest(messages)
   const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
+  const attachment = chatAttachment
+  if (
+    attachment &&
+    !(attachment.type === 'image' ? intent.skill === 'image' : ['plot', 'stats'].includes(intent.skill))
+  ) {
+    toast(
+      attachment.type === 'image'
+        ? 'Use an image operation or remove the attached image.'
+        : 'Use Plot data or Analyze data with this worksheet. Remove it for another question.',
+    )
+    $('#prompt')?.focus()
+    return
+  }
   const state = AssistantReview.capture()
   const origin = sel.length === 1 ? one() : null
   const sheetId = origin?.chart?.link?.sheet || origin?.table?.link?.sheet || origin?.field?.sheet
+  const iconRequest =
+    !chosen &&
+    (!requested || ['image', 'edit'].includes(requested)) &&
+    ChatIcon.request(prompt, attachment, last, origin)
+  if (measured && (measured.m !== last || attachment || chosen))
+    return toast('Use the latest image preview without an attachment or draft.')
+  const reading = !chosen && !attachment && !iconRequest && ChatMeasurements.request(last, intent, measured)
+  const continuing =
+    !measured &&
+    !chosen &&
+    !attachment &&
+    !iconRequest &&
+    (!requested || requested === 'image') &&
+    ChatImage.follow(continueFrom || last, prompt)
+  const graph =
+    !reading &&
+    !continuing &&
+    !iconRequest &&
+    !attachment &&
+    !chosen?.plan &&
+    (!requested || ['plot', 'edit'].includes(requested)) &&
+    ChatPlot.request(prompt, last, origin, chosen)
   const previous = messages
+    .filter((m) => !m.localOnly)
     .slice(-6)
     .map((m) => (m.me ? 'You' : 'Assistant') + ': ' + m.text)
     .join('\n')
@@ -200,14 +238,66 @@ async function sendChat(prompt, skill = '') {
   chatSkill = ''
   chatRevision = -1
   chatBusy = true
-  messages.push({ me: true, text: prompt, shortcut: requested })
+  messages.push({
+    me: true,
+    text:
+      attachment?.choice && prompt === 'data:' + attachment.choice.method
+        ? attachment.choice.title
+        : continueFrom
+          ? 'Add ' + (ToolFinder.inspect(prompt)?.title || prompt)
+          : prompt,
+    shortcut: requested,
+    localOnly:
+      !!attachment ||
+      !!reading ||
+      !!continuing ||
+      !!iconRequest ||
+      !!graph ||
+      !!chosen?.plotEdit ||
+      !!chosen?.data,
+    attachmentName: attachment?.sheet?.name || attachment?.name,
+  })
   refreshChat()
   try {
+    if (continuing) {
+      const answer = await ChatImage.continuePreview(continuing, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        messages.push(answer)
+        if (continuing.action.replace || !answer.image.methods[0].more) ChatImage.preview(answer)
+      }
+      return
+    }
+    if (continueFrom) {
+      messages.push({
+        text: 'The earlier image preview changed. Check the source and preview again.',
+        localOnly: true,
+      })
+      return
+    }
+    if (iconRequest) {
+      const answer = await ChatIcon.prepare(iconRequest, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.iconDraft).slice(0, -3)) delete m.iconDraft
+        if (attachment === chatAttachment) chatAttachment = null
+        messages.push(answer)
+      }
+      return
+    }
+    if (!graph && (chosen?.plotEdit || chosen?.data)) {
+      messages.push({
+        text: 'Try a graph change such as “Make the first series teal”, “Hide the grid” or “Label the X axis Time”.',
+        localOnly: true,
+      })
+      chatRevision = messages.indexOf(chosen)
+      return
+    }
     // A guide answer can sit between a draft and a follow-up. A placed draft
     // or an edit proposal ends that implicit context. Explicit revisions make
     // new previews, even when the source version has already been inserted.
     if (
       !requested &&
+      !attachment &&
+      !intent.catalog &&
       recent?.plan &&
       (chosen || recent.revision === saveIteration || /\bdraft\b/i.test(prompt))
     ) {
@@ -226,26 +316,61 @@ async function sendChat(prompt, skill = '') {
         return
       }
     }
+    if (graph) {
+      const proposed = await ChatPlot.prepare(graph, task.signal)
+      if (proposed && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.plotEdit).slice(0, -5)) delete m.plotEdit
+        messages.push(proposed)
+      }
+      return
+    }
     const r = await chatResult(provider, intent, state, previous, task.signal)
     if (key !== chatKey || task.signal.aborted || !r) return
     const source = r.source
     if (r.review || Array.isArray(r.commands))
       messages.push({ ...AssistantReview.receive(r, state), skill: 'edit', source })
     else if (r.draft || Array.isArray(r.stages)) messages.push(draftMessage(makePlan(r, prompt), source))
-    else if (typeof r.text === 'string')
-      messages.push({
+    else if (typeof r.text === 'string') {
+      const message = {
         text: r.text,
+        localOnly: !!attachment || !!reading,
         skill: intent.skill,
         source,
         actions: r.actions,
         topic: r.topic,
+        examples: r.examples,
+        exampleQuery: r.exampleQuery,
         lab: r.lab,
         labOptions: r.settings,
         ...(r.lab === 'data' ? { sheetId } : {}),
-      })
-    else throw Error('Try rephrasing your request.')
+      }
+      const imageAuto = r.lab === 'image' && (await ChatImage.prepare(message, attachment))
+      const measurement =
+        reading && r.lab === 'data' && r.assignment
+          ? await ChatMeasurements.read(reading, task.signal)
+          : null
+      if (key !== chatKey || task.signal.aborted) return
+      const auto =
+        r.lab === 'data' &&
+        r.assignment &&
+        (await ChatData.prepare(message, r.assignment, attachment, measurement))
+      if (key !== chatKey || task.signal.aborted) return
+      if (
+        attachment &&
+        (message.data?.attachment || message.image?.attachment) &&
+        attachment === chatAttachment
+      )
+        chatAttachment = null
+      messages.push(message)
+      if (auto) ChatData.preview(message)
+      if (imageAuto) ChatImage.preview(message)
+    } else throw Error('Try rephrasing your request.')
   } catch (err) {
-    if (key === chatKey && !task.signal.aborted) messages.push({ text: err.message })
+    if (key === chatKey && !task.signal.aborted)
+      messages.push({
+        text: err.message,
+        localOnly: !!attachment || !!reading || !!continuing || !!iconRequest || !!graph,
+      })
   } finally {
     if (chatTask === task) {
       chatBusy = false
@@ -269,12 +394,15 @@ function cancelChat() {
   $('#prompt')?.focus()
 }
 function resetChat(state) {
+  ChatData.cancel()
+  ChatImage.cancel()
   chatKey++
   chatTask?.abort()
   chatTask = undefined
   chatBusy = false
   const keep = state && state.modelId === modelId
   messages = keep ? state.messages : []
+  chatAttachment = keep ? state.chatAttachment || null : null
   chatInput = keep ? state.chatInput : ''
   chatSkill = keep ? state.chatSkill || '' : ''
   chatRevision = keep ? (state.chatRevision ?? -1) : -1
@@ -323,22 +451,31 @@ async function renderChatDraft(el, plan) {
   }
 }
 function updateChatScope() {
+  ChatData.sync()
+  ChatPlot.sync()
+  ChatIcon.sync()
+  ChatImage.sync()
+  DraftPreview.sync()
   const scope = $('#chatScope')
   const from = $('#chatTag .selectionPlan')
   if (from) from.hidden = sel.length < 2
   const image = LabUI.selectedImage()
   for (const note of document.querySelectorAll('#chatPane .chatImageTarget')) {
     const label = image && (image.layerName || image.iconName || 'Selected image')
-    const text = image
-      ? 'Open uses “' + label + '”.'
-      : 'Open starts on a demo. Select one unlocked image to use your own.'
+    const text = note.dataset.file
+      ? 'Open uses “' + note.dataset.file + '”.'
+      : image
+        ? 'Open uses “' + label + '”.'
+        : 'Open starts on a demo. Select one unlocked image to use your own.'
     const description = text + (note.dataset.sample ? ' Sample opens a separate worked example.' : '')
     if (note.textContent !== description) note.textContent = description
   }
   if (scope)
     scope.textContent =
       chatRevision >= 0
-        ? 'Draft only'
+        ? messages[chatRevision]?.plan
+          ? 'Draft only'
+          : 'Graph preview'
         : chatSkill === 'build'
           ? 'New draft'
           : sel.length
@@ -364,9 +501,12 @@ function chatPanel(p) {
     <div id="messages" class="scroll" aria-live="polite"></div>
     <form id="composer" autocomplete="off">
     <div id="chatChoices" role="group" aria-label="Assistant skills" hidden></div>
+    <div id="chatAttached" hidden></div>
     <div id="chatTag" hidden></div>
+    <input type="file" id="chatFile" accept=".xlsx,.xls,.pzfx,.prism,.prismt,.csv,.tsv,.txt,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.gif,.lsm,.stk" hidden>
     <textarea placeholder="Ask a question or describe a change…" aria-label="Message" maxlength="1600" id="prompt"></textarea>
     <div class="row"><button id="chatSkills" aria-expanded="false" aria-controls="chatChoices" type="button" title="Choose a skill or type /">${ico('plus')}Skills</button>
+    <button id="chatAttach" aria-label="Attach an image or worksheet" title="Attach an image or worksheet, or paste into the message" type="button">${ico('paperclip')}</button>
     <span id="chatScope"></span>
     <button class="primary" type="submit" title="${chatBusy ? 'Stop' : 'Send'}" aria-label="${chatBusy ? 'Stop' : 'Send'}">${ico(chatBusy ? 'square' : 'arrow-up')}</button></div></form>
     <small id="dataNotice"></small></div>`,
@@ -400,7 +540,8 @@ function chatPanel(p) {
           : 'Built-in tools use the current figure. No connection needed.'
         : 'Uses an optional local connection. Check scientific details before use.'
   }
-  if (!messages.length) {
+  if (!messages.length && chatAttachment) ChatFiles.starter(log)
+  else if (!messages.length) {
     log.innerHTML =
       '<div class="chatStart">' +
       ico('sparkles') +
@@ -445,6 +586,7 @@ function chatPanel(p) {
       const key = AssistantSkills.skills.find((k) => k.id === m.shortcut)
       if (key) line(key.name)
     }
+    if (m.attachmentName) line('Attached · ' + m.attachmentName)
     if (m.source) line(m.source)
     if (m.proposal)
       button(
@@ -453,6 +595,9 @@ function chatPanel(p) {
         'ar-review',
       )
     if (m.receipt) line(m.receipt)
+    if (m.examples) ExampleUI.chat(bubble, m)
+    if (m.plotEdit) ChatPlot.show(bubble, m)
+    if (m.iconDraft) ChatIcon.show(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length
       if (ready) {
@@ -460,14 +605,16 @@ function chatPanel(p) {
         preview.alt = 'Draft of ' + m.plan.name
         preview.className = 'chatPreview'
         bubble.append(preview)
-        renderChatDraft(preview, m.plan)
+        if (m.placed) renderChatDraft(preview, m.plan)
+        else DraftPreview.chat(bubble, preview, m)
       }
       button(m.placed ? 'Review a copy' : 'Review draft', () => builder(m.plan, m), 'chatTool reviewDraft')
       button('Revise in chat', () => selectChatSkill('', undefined, m), 'chatTool reviseDraft')
       if (m === messages.at(-1) && !m.placed) line('Ask for a different layout, palette, step or icon.')
     }
     if (local || m.actions?.length || m.topic) {
-      if (m.lab === 'data') {
+      if (m.data) ChatData.show(bubble, m)
+      else if (m.lab === 'data') {
         const sheets = doc.sheets || []
         if (!sheets.length) line('An example opens first. Paste your data or import a table there.')
         else {
@@ -486,20 +633,27 @@ function chatPanel(p) {
           bubble.append(label)
         }
       }
-      if (m.lab === 'image' && m.actions?.some((id) => /^(?:lab|image|effect):/.test(id))) {
+      if (
+        m.lab === 'image' &&
+        !m.image?.prior &&
+        m.actions?.some((id) => /^(?:lab|image|effect):/.test(id))
+      ) {
         const note = line('')
         note.classList.add('chatImageTarget')
+        if (m.image?.attachment) note.dataset.file = m.image.attachment.name
         if (m.actions.some((id) => /^(?:image|effect):/.test(id))) note.dataset.sample = 'true'
       }
+      if (m.image) ChatImage.show(bubble, m)
       for (const id of m.actions || []) {
         if (!StudioAssistant.canOpen(id)) continue
         const tool = ToolFinder.inspect(id)
         if (tool && !tool.blocked) {
           const open = button('Open ' + tool.title, () =>
-            ToolFinder.launch(
-              id,
-              m.lab === 'data' ? { sheetId: m.sheetId, options: m.labOptions?.[id] } : undefined,
-            ),
+            m.lab === 'data'
+              ? ChatData.launch(m, id)
+              : m.image
+                ? ChatImage.launch(m, id)
+                : ToolFinder.launch(id),
           )
           if (m.lab === 'image' && /^(?:image|effect):/.test(id)) {
             const group = document.createElement('div')
@@ -511,6 +665,10 @@ function chatPanel(p) {
             bubble.append(group)
           }
         }
+      }
+      if (m.lab) {
+        const methods = (m.actions || []).filter((id) => /^(?:data|image|effect):/.test(id))
+        if (methods.length === 1) ExampleUI.worked(bubble, methods[0])
       }
       if (m.topic && GuideBook.topics.some((t) => t.id === m.topic))
         button('Read the guide', () => GuideUI.open('read', m.topic), 'chatGuide')
@@ -532,7 +690,17 @@ function chatPanel(p) {
     menu = $('#chatChoices')
   const skill = AssistantSkills.skills.find((s) => s.id === chatSkill)
   const revision = messages[chatRevision]?.plan
-  if (revision) {
+  if (ChatPlot.pending(messages[chatRevision])) {
+    tag.hidden = false
+    tag.innerHTML =
+      '<button type="button" class="selectedSkill" aria-label="Stop revising graph">' +
+      ico('chart-line') +
+      '<span>Revise graph</span>' +
+      ico('x') +
+      '</button>'
+    tag.querySelector('.selectedSkill').onclick = () => selectChatSkill('')
+    input.placeholder = 'Change a label, color, axis or setting…'
+  } else if (revision) {
     tag.hidden = false
     tag.innerHTML =
       '<button type="button" class="selectedSkill" aria-label="Stop revising draft">' +
@@ -564,6 +732,12 @@ function chatPanel(p) {
     }
     input.placeholder = skill.example
   }
+  ChatFiles.bind(input)
+  if (chatAttachment)
+    $('#dataNotice').textContent =
+      chatAttachment.type === 'image'
+        ? 'The attached image stays on this device. Check the preview before inserting it.'
+        : 'The attached worksheet stays on this device. A graph or analysis can use it in this message.'
   updateChatScope()
   toggle.disabled = chatBusy
   let selected = 0

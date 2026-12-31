@@ -30,6 +30,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   const name = text('Name for the saved revision.')
   const layerId = text('Exact layer ID from inspect_figure.')
   const sheet = text('Worksheet ID in this project.')
+  const imageSteps = array(record({
+    id:text('Exact image: or effect: tool ID.'),
+    values:simple('object','Scalar method parameters, labeled as in science_catalog.'),
+    scope:oneOf('stack','channel','slice','plane'),
+    beforeMeasurements:bool
+  },['id']),editor.ImageSequence.limit)
   const box = record({
     x: number,
     y: number,
@@ -118,15 +124,56 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       },
     ),
     make(
+      'example_gallery',
+      'Search the included projects, templates and worked methods by name or full method ID. Includes the best matching pages and editable layer IDs. Provide an id to list all pages of that item. Use open_example to preview or save a private copy.',
+      {
+        query: text('Words or method ID, for example raincloud or image:analyze.particles.'),
+        method: text('Exact data:, image: or effect: method ID.'),
+        id: text('Restrict to a gallery ID and list its pages.'),
+        group: oneOf(...Object.keys(editor.ExampleShelf.groups)),
+        offset: index,
+        limit: { type: 'integer', minimum: 1, maximum: 100 },
+      },
+    ),
+    make(
+      'open_example',
+      'Open a fresh copy of a built-in project. Omit dryRun or use true to inspect without saving. Set dryRun false to save a new independent project, optionally named. Pass a method ID to open its page and identify the editable example layer. Page numbers start at 1.',
+      {
+        example: text('Gallery ID returned by example_gallery.'),
+        method: text('Matching full method ID from the gallery.'),
+        page: { type: 'integer', minimum: 1 },
+        name,
+        dryRun: bool,
+        preview: bool,
+      },
+      ['example'],
+      'write',
+    ),
+    make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
+        sheet: text('Worksheet ID in this saved project for a graph or statistical request. Omit to use a named sheet, the selected chart or the single worksheet.'),
+        inputColumns: array(text('Exact column heading in its intended method order.'), 256),
+        imageTable:{...index,description:'With previousImage and a plot or statistics request, use this zero-based measurement table index. Omit only when the headings match one table.'},
+        previousImage:{
+          ...record({sample:bool,project:id,board,object:layerId,steps:imageSteps},['sample','steps']),
+          description:'Pass back imagePlan from a prior preview. Add an image operation, change the last setting or graph and analyze a measurement column. The plan holds tool names and settings, never pixel data.',
+        },
+        imageSample: simple('boolean','Request the worked example for an image tool. Omit to use one image from ids.'),
+        imageOptions: simple('object','Explicit scalar parameters for a single image operation or adjustment. Use the exact parameter names in science_catalog.'),
+        imageScope: oneOf('stack','channel','slice','plane'),
+        imageBeforeMeasurements: simple('boolean','Apply a compatible filter before the final measurement block of a selected image and recalculate those results. Defaults to appending the filter.'),
         question: text('A short task or question, for example “Align and space the selected layers”.'),
         skill: {
           ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
           description: 'Optional shortcut for one question. Omit for automatic routing.',
+        },
+        placement:{
+          ...record({mode:oneOf(...Object.keys(editor.DraftPlacement.modes)),x:number,y:number,width:number},['mode']),
+          description:'Optional page preview for a completed draft. Use auto for empty space or a new artboard, center, board, right or below to arrange both groups, or custom with center x, y and width in px.',
         },
         previousFigure: {
           ...record(
@@ -151,7 +198,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             'Revise the figure object from an earlier assist_figure response. Example request “Swap steps 1 and 2”. The original figure and project remain unchanged.',
         },
         mode: oneOf('chat', 'edit', 'draft'),
-        preview: simple('boolean', 'Include the proposed page as a PNG when changes are available.'),
+        preview: simple('boolean', 'Include the example or proposed page as a PNG. For graph or statistical requests with an unambiguous worksheet and method, compute a local preview and a bounded result excerpt. For one image tool with a selected layer or imageSample true, include the processed image.'),
         useModel: simple(
           'boolean',
           'Allow the built-in language model for writing and drafts. Set false for deterministic tools only.',
@@ -622,6 +669,31 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     ...(engine.graphics?.png ? [
       make(
+        'trace_icon',
+        'Trace an embedded image into an independent editable vector icon. Select object in a saved figure or supply src. Uses the visible image including its crop, keeps the source layer and adds a new icon. No original file is copied into the new icon. Defaults to dryRun true. To save the result use dryRun false, then inspect_artwork or save_asset on its object.',
+        {
+          ...base,
+          object:layerId,
+          src:text('Local data:image/png;base64,…, JPEG or WebP under 36 MiB and 36 million pixels. Never a URL.'),
+          title:text('Name of the new icon.'),
+          settings:record({
+            style:oneOf(...Object.keys(editor.IconTrace.styles)),
+            palette:oneOf(...Object.keys(editor.IconTrace.themes)),
+            colors:{type:'integer',minimum:2,maximum:12},
+            detail:{type:'integer',minimum:0,maximum:3,description:'0 simple, 1 medium, 2 high, 3 fine.'},
+            background:oneOf('auto','keep','remove'),
+            parts:oneOf('auto','colors','regions'),
+            tolerance:{type:'integer',minimum:0,maximum:170},
+            trim:bool,
+            ink:text('Hex color for outlines or silhouette, for example #314365.'),
+            outline:{type:'number',minimum:0,maximum:4},
+            swatches:array(text('Hex color override, darkest to lightest.'),12)
+          }),
+          box:record({x:number,y:number,w:number}),
+          dryRun:bool,preview:bool,
+        },[],'write'
+      ),
+      make(
         'trace_text_wrap',
         'Trace the visible silhouette of a layer. Returns editable normalized outline points to use with the textWrap command in custom mode. Opacity threshold 1–255, detail 4–60 bands. The outline follows size and rotation. Trace again after changing the illustration.',
         {id,board,object: layerId,threshold: index,ignoreWhite: bool,detail: index},
@@ -1090,7 +1162,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'edit_image',
-        'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original.',
+        'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. imageSteps adds a sequence of up to 12 catalog tools and their scalar settings. Use measurementAnalysis to add one linked analysis of a result table in the same revision. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original.',
         {
           ...base,
           object: layerId,
@@ -1098,6 +1170,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           develop: image.sources.items.properties.develop,
           sourceIndex: index,
           recipe: image.recipe,
+          imageSteps,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
           hideBase:image.recipe.properties.hideBase,
@@ -1110,6 +1183,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           keepSource: bool,
           unlink: bool,
           measurements: array(index, 80),
+          measurementAnalysis:{...record({
+            table:index,
+            method:text('Local data method ID.'),
+            options:settings.options,
+            headers:array(text('Expected heading, in source order.'),256),
+            kind:oneOf('plot','table'),index,
+            style:simple('object','Graph or table style from chart_guide.'),
+          },['table','method']),
+          description:'Analyze a result table and insert a linked graph or result table together with the image and measurement worksheet. Include the expected headers to catch changed inputs.'},
           profiles: array(index, 80),
           link: bool,
           pair: bool,
@@ -1123,7 +1205,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'read_image',
-        'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Uses only this project’s image data. Develop previews camera RAW settings on sourceIndex (default 0).',
+        'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Use imageSteps for a sequence of up to 12 catalog tools. Uses only this project’s image data. Develop previews camera RAW settings on sourceIndex (default 0).',
         {
           id,
           board,
@@ -1131,6 +1213,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           develop: image.sources.items.properties.develop,
           sourceIndex: index,
           recipe: image.recipe,
+          imageSteps,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
           hideBase:image.recipe.properties.hideBase,
@@ -2053,10 +2136,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           layer = resolve(d, target.target)
           check(!layer.locked && layer.kind === 'chart', 'Select an unlocked chart or results table.')
           check(!box.id || box.id === layer.id, 'Keep the existing chart ID when updating a layer.')
-          const [w, h] = S.sizes(c)
-          const same =
-            layer.chart.type === 'scientific' && S.sizes(layer.chart)[0] / S.sizes(layer.chart)[1] === w / h
-          Object.assign(layer, { chart: c }, same ? {} : { h: (layer.w * h) / w }, box)
+          if (layer.chart.type === 'scientific') Object.assign(layer, editor.PlotRevision.replace(layer, c), box)
+          else {
+            const [w, h] = S.sizes(c)
+            Object.assign(layer, { chart: c, h: (layer.w * h) / w }, box)
+          }
         } else {
           layer = editor.insertChart(d, c, box)
           d.things.push(layer)
@@ -2150,9 +2234,58 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }))
     return finish(d, a, { outputs, completed, failed, report, ...(a.includeResults ? { tables } : {}) })
   }
-  async function image(a, readonly) {
-    const d = await root(a),
-      { target, sources, recipe } = setupImage(d, a)
+  function analysisSummary(response, skill) {
+    const binding = editor.AssistantData
+    const { items, first, firstTable } = binding.outputs(response, skill)
+    return {
+      method: response.method,
+      title: response.title,
+      notes: response.notes,
+      columns: response.columns,
+      rows: response.rows,
+      outputs: items,
+      shown: first,
+      ...(firstTable ? { table: binding.excerpt(response.tables[firstTable.index]) } : {}),
+    }
+  }
+
+  async function addMeasuredChart(d, a, object, input, pair, outputs) {
+    const { method, options = {}, style = {}, headers } = a
+    check(input?.imageResult, 'Use a linked measurement table for the analysis.')
+    if (headers)
+      check(
+        JSON.stringify(input.headers) === JSON.stringify(headers),
+        'The measurement headings changed. Preview the image again.',
+      )
+    const response = await analyze({ method, table: W.contents(input), options })
+    const kind = a.kind ?? (response.plots.length ? 'plot' : 'table')
+    const index = a.index ?? 0
+    check(kind === 'plot' || kind === 'table', 'Choose a graph or a table.')
+    const chart = S.linked(input, response, index, kind, options, style)
+    D.render(chart)
+    const layer = editor.insertChart(d, chart)
+    d.things.push(layer)
+    if (pair) Object.assign(d, S.pairedPanels(d, object.id, layer.id))
+    outputs.push({ kind, index, object: layer.id, sheet: input.id, method })
+    const result = analysisSummary(response, kind)
+    result.shown = result.outputs.find((o) => o.kind === kind && o.index === index)
+    return result
+  }
+  async function image(a, readonly, prepared) {
+    const d = await root(a)
+    const source = setupImage(d, a)
+    const { target, sources } = source
+    let { recipe } = source
+    if (a.imageSteps) {
+      check(
+        ['recipe', 'append', 'layers', 'hideBase', 'tone', 'develop', 'sourceIndex'].every(
+          (key) => a[key] == null,
+        ),
+        'Use imageSteps separately from a full recipe, display layers or raw development options.',
+      )
+      const catalog = await science.run('image_catalog')
+      recipe = editor.ImageSequence.assemble(catalog, source, a.imageSteps).input.recipe
+    }
     if (readonly) {
       const { maxSide, probe, includeRegions, returnPreview, thresholdPreview } = a
       return science.run('image', {
@@ -2164,9 +2297,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         returnPreview,
         thresholdPreview,
         showMask: a.showMask,
-        maskView:a.maskView,maskRegion:a.maskRegion,maskLevel:a.maskLevel,
+        maskView: a.maskView,
+        maskRegion: a.maskRegion,
+        maskLevel: a.maskLevel,
         showFreeze: a.showFreeze,
-        effectSheet:a.effectSheet,
+        effectSheet: a.effectSheet,
         thumbnails: a.thumbnails,
         includeTracks: a.includeTracks,
         includeScan: a.includeScan,
@@ -2179,13 +2314,25 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     const update = target && !a.copy
     if (update) check(!target.locked, 'Unlock this image or create a copy.')
-    const result = await science.run('image', {
-      sources,
-      recipe,
-      export: 'png',
-      probe: a.probe,
-      includeRegions: false,
-    })
+    if (a.measurementAnalysis) {
+      check(
+        a.keepSource !== false && a.link !== false,
+        'Keep the editable image and measurement links when adding an analysis.',
+      )
+      check(
+        Number.isSafeInteger(a.measurementAnalysis.table) && a.measurementAnalysis.table >= 0,
+        'Choose a zero-based measurement table index.',
+      )
+    }
+    const result =
+      prepared ??
+      (await science.run('image', {
+        sources,
+        recipe,
+        export: 'png',
+        probe: a.probe,
+        includeRegions: false,
+      }))
     const active = result.images[result.image],
       w = result.volume?.size?.[0] ?? result.sequence?.size?.[0] ?? active.shape.x,
       h = result.volume?.size?.[1] ?? result.sequence?.size?.[1] ?? active.shape.y
@@ -2202,7 +2349,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (update) {
       check(!a.box?.id || a.box.id === target.id, 'Keep the current ID or create a copy.')
       const { trace, vector, pdbCode, imageLab, metric, ...base } = target
-      if (!attrs.metric || editor.ScaleMarks.axisUnit(attrs.metric, base.scaleBar?.axis) !== editor.ScaleMarks.axisUnit(metric, base.scaleBar?.axis)) delete base.scaleBar
+      if (
+        !attrs.metric ||
+        editor.ScaleMarks.axisUnit(attrs.metric, base.scaleBar?.axis) !==
+          editor.ScaleMarks.axisUnit(metric, base.scaleBar?.axis)
+      )
+        delete base.scaleBar
       const source = result.sources[0].shape
       if (source.x / source.y !== w / h || target.imageLab?.recipe?.presentation) {
         if (!target.picture) {
@@ -2229,7 +2381,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     const example = sources.some((s) => s.sample)
     const outputs = []
-    for (const index of a.measurements || []) {
+    const requested = new Set(a.measurements || [])
+    if (a.measurementAnalysis) requested.add(a.measurementAnalysis.table)
+    let selectedTable
+    for (const index of requested) {
       const t = result.tables[index]
       check(t, 'There is no measurement table at index ' + index + '.')
       const sheet = newSheet(d, t, t.name, {
@@ -2237,6 +2392,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         example,
         ...(link ? { imageResult: W.imageLink(object.id, result, index) } : {}),
       })
+      if (index === a.measurementAnalysis?.table) selectedTable = sheet
       outputs.push({ kind: 'worksheet', sheet: sheet.id, index })
     }
     for (const index of a.profiles || []) {
@@ -2248,13 +2404,24 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       })
       const layer = editor.insertChart(d, chart)
       d.things.push(layer)
-      if ((a.pair ?? !update) && a.profiles.length === 1)
+      if (!a.measurementAnalysis && (a.pair ?? !update) && a.profiles.length === 1)
         Object.assign(d, S.pairedPanels(d, object.id, layer.id))
       outputs.push({ kind: 'plot', object: layer.id, index })
     }
+    const analysis = a.measurementAnalysis
+      ? await addMeasuredChart(
+          d,
+          a.measurementAnalysis,
+          object,
+          selectedTable,
+          (a.pair ?? (!update && d.things.length === 1)) && !a.profiles?.length,
+          outputs,
+        )
+      : null
     const { preview, file, ...measurements } = result
     return finish(d, a, {
       object: object.id,
+      ...(analysis ? { analysis } : {}),
       outputs,
       updated: logs,
       image: {
@@ -2271,7 +2438,6 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ...(a.includeResults ? { results: measurements } : {}),
     })
   }
-
   function selectArea(doc, ids, padding = 10) {
     check(
       ids.length && padding >= 0 && padding <= 5000,
@@ -2652,8 +2818,487 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   // A proposal is a read operation. Commands use real IDs only after passing
   // the same restricted edit review as the in-app assistant. No write path or
   // external provider is reachable here.
+  function planColumns(a, catalog, row, sheet, assignment) {
+    const binding = editor.AssistantData
+    const manual = a.inputColumns?.map((name) => sheet.headers.indexOf(name))
+    if (a.inputColumns)
+      check(
+        manual.length && manual.every((v) => v >= 0) && new Set(manual).size === manual.length,
+        'Choose distinct, exact headings from this worksheet.',
+      )
+
+    const plan = binding.plan(catalog, row.id.slice(5), sheet, assignment, row.options, manual)
+    if (!plan.issue && !plan.explicit && sheet.headers.length > 1)
+      plan.issue =
+        'Confirm the input order by passing inputColumns with the exact headings. The columns below are suggestions only.'
+    if (manual && assignment.fields) {
+      const requested = binding.requested(sheet, assignment)
+      if (
+        requested?.length &&
+        (requested.length !== manual.length || requested.some((i, k) => i !== manual[k]))
+      )
+        plan.issue =
+          'The column headings or their order differ between the question and inputColumns. Check both.'
+    }
+    row.inputs = {
+      sheet: sheet.id,
+      name: sheet.name,
+      rows: plan.rows,
+      revision: plan.revision,
+      columns: plan.columns,
+      ...(plan.issue ? { issue: plan.issue } : {}),
+    }
+    return plan
+  }
+  async function suggestMeasurements(a, doc, task, r, result) {
+    const chain = editor.ImageSequence,
+      binding = editor.AssistantImage
+    const { sample, object, steps } = a.previousImage
+    check(
+      !r.assignment.sheetName,
+      'Choose the measurement table by imageTable, or omit previousImage to use a saved worksheet.',
+    )
+    const initial = sample
+      ? await science.run('image_example', { id: steps[0].id })
+      : binding.source(resolve(doc, object))
+    const { input } = chain.assemble(await science.run('image_catalog'), initial, steps, sample)
+    const frame = await science.run('image', {
+      ...input,
+      includeRegions: false,
+      thresholdPreview: false,
+      ...(a.preview ? { export: 'png' } : { returnPreview: false }),
+    })
+    result.imagePlan = a.previousImage
+    result.imageOrder = chain.sequence(input)
+    result.image = { ...binding.summary(frame), simulated: input.sources.some((o) => o.sample) }
+    const tables = frame.tables
+    if (!tables.length) {
+      result.next = 'This image has no results table. Add a measurement to the preview first.'
+      return
+    }
+    const index = chain.tableIndex(tables, r.assignment, a.imageTable, a.inputColumns)
+    if (index < 0) {
+      result.next = 'Choose imageTable by its zero-based index. More than one result could be the source.'
+      return
+    }
+    const table = tables[index],
+      sheet = W.asSheet(table, table.name, uid())
+    const candidates = result.tools.filter((row) => row.id.startsWith('data:'))
+    const catalog = await science.run('catalog')
+    for (const row of candidates) {
+      const plan = planColumns(a, catalog, row, sheet, r.assignment)
+      delete row.inputs.sheet
+      delete row.inputs.revision
+      row.inputs.imageTable = index
+      if (plan.issue) continue
+      const measurementAnalysis = {
+        table: index,
+        method: plan.id,
+        headers: sheet.headers,
+        options: plan.options,
+        ...(task.skill === 'stats' ? { kind: 'table' } : {}),
+      }
+      row.edit = {
+        name: 'edit_image',
+        arguments: {
+          ...(a.id ? { id: a.id, board: B.active(doc) } : {}),
+          ...(sample
+            ? { sources: input.sources, recipe: input.recipe }
+            : { object, copy: true, imageSteps: steps }),
+          measurementAnalysis,
+          dryRun: true,
+        },
+      }
+    }
+    const row = candidates[0]
+    if (candidates.length !== 1) {
+      result.next = 'Choose one data method and verify its column assignments.'
+      return
+    }
+    if (!row.edit) {
+      result.next = row.inputs.issue
+      return
+    }
+    result.next =
+      'Review the measurement table, input headings and column roles. The proposed edit_image call adds a new image, linked worksheet and result in one revision. Use dryRun true before saving.'
+    if (!a.preview) return
+    const args = row.edit.arguments
+    const preview = await image({ ...args, preview: true }, false, frame)
+    result.analysis = preview.analysis
+    const shown = preview.analysis.shown
+    Object.assign(args.measurementAnalysis, { kind: shown.kind, index: shown.index })
+    result.preview = preview.preview
+  }
+  async function suggestAnalysis(a, doc, task, r, result) {
+    const source = a.ids?.length === 1 && doc.things.find((o) => o.id === a.ids[0])
+    const selected = source?.chart?.link?.sheet || source?.table?.link?.sheet || source?.field?.sheet
+    const sheets = doc.sheets || []
+    const binding = editor.AssistantData
+    const requested = binding.lookup(sheets, r.assignment)
+    const sheet = a.sheet
+      ? lookup(doc, a.sheet)
+      : r.assignment.sheetName
+        ? requested
+        : selected
+          ? lookup(doc, selected)
+          : sheets.length === 1
+            ? sheets[0]
+            : null
+    if (r.assignment.sheetName && (!requested || requested.id !== sheet?.id)) {
+      result.next =
+        'The named worksheet is missing, ambiguous or different from the sheet argument. Check the name and ID.'
+      return
+    }
+    if (!sheet) {
+      result.next =
+        'Choose a worksheet with sheet or select its linked graph in ids. Inspect worksheets with inspect_figure.'
+      return
+    }
+    const catalog = await science.run('catalog')
+    const candidates = result.tools.filter((row) => row.id.startsWith('data:'))
+    if (!candidates.length) return
+    for (const row of candidates) {
+      const plan = planColumns(a, catalog, row, sheet, r.assignment)
+      if (plan.issue) continue
+      row.analyze = {
+        name: 'analyze_figure',
+        arguments: {
+          id: a.id,
+          board: B.active(doc),
+          method: plan.id,
+          sheet: sheet.id,
+          options: plan.options,
+          dryRun: true,
+        },
+      }
+    }
+    if (candidates.length !== 1) {
+      result.next =
+        'Choose a method, review its column assignments, then use its analyze_figure arguments with dryRun true.'
+      return
+    }
+    const item = candidates[0]
+    if (!item.analyze) {
+      result.next = item.inputs.issue
+      return
+    }
+    result.next =
+      'Check the inputs. Use the suggested analyze_figure call with dryRun true to preview. Change dryRun to false only to save a revision.'
+    if (!a.preview) return
+    const args = item.analyze.arguments
+    const response = await analyze({ method: args.method, table: W.contents(sheet), options: args.options })
+    result.analysis = analysisSummary(response, task.skill)
+    const first = result.analysis.shown
+    check(first, 'No chart or table returned. Review the method and settings.')
+    const { kind, index } = first
+    args.outputs = [{ kind, index }]
+    args.pair = false
+    const chart = S.linked(sheet, response, index, kind, args.options)
+    D.render(chart)
+    const layer = editor.insertChart(doc, chart)
+    doc.things.push(layer)
+    result.preview = (await finish(doc, { preview: true, dryRun: true })).preview
+  }
+  async function suggestImage(a, doc, result) {
+    const binding = editor.AssistantImage
+    const candidates = result.tools.filter((row) => /^(?:image|effect):/.test(row.id))
+    const sample = a.imageSample === true
+    const target = a.ids?.length === 1 && doc.things.find((o) => o.id === a.ids[0])
+    if (sample) check(!a.ids?.length, 'Choose either a simulated example or a selected image.')
+    if (!sample && !a.ids?.length) {
+      result.next =
+        'Select one image in ids with a saved figure, or request imageSample true for a separate simulated example. Preview with dryRun true before saving.'
+      return
+    }
+    const label = sample ? 'Simulated image' : target?.layerName || target?.iconName || 'Selected image'
+    if (
+      !sample &&
+      (!target || target.kind !== 'image' || target.chemical || !(target.imageLab || target.src))
+    ) {
+      result.next = 'Select one image layer with a pixel source in ids. Use dryRun true before saving.'
+      return
+    }
+    if (candidates.length !== 1) {
+      result.next =
+        'Ask again with the exact image: or effect: ID and one source. Use dryRun true before saving.'
+      return
+    }
+    const row = candidates[0]
+    const catalog = await science.run('image_catalog')
+    const chain = editor.ImageSequence
+    const tool = binding.info(catalog, row.id)
+    const prefix = a.previousImage?.steps || []
+    const initial = sample
+      ? await science.run('image_example', { id: prefix[0]?.id || row.id })
+      : binding.source(target)
+    const base = prefix.length ? chain.assemble(catalog, initial, prefix, sample).input : initial
+    const worked = sample && !prefix.length
+    const values = { ...row.options, ...a.imageOptions }
+    if (a.imageOptions)
+      for (const [k, v] of Object.entries(a.imageOptions))
+        check(
+          !Object.hasOwn(row.options || {}, k) || v === row.options[k],
+          'The image options disagree with the request. Check ' + k.slice(0, 40) + '.',
+        )
+    const order = worked ? -1 : binding.measurementIndex(tool, base.recipe)
+    const assembled = binding.assemble(tool, base, {
+      worked,
+      values,
+      scope: a.imageScope,
+      beforeMeasurements: a.imageBeforeMeasurements,
+    })
+    const { input } = assembled
+    const steps = [...prefix, chain.step(row.id, values, a.imageScope, a.imageBeforeMeasurements)]
+    result.imagePlan = {
+      sample,
+      ...(a.id ? { project: a.id, board: B.active(doc) } : {}),
+      ...(!sample ? { object: target.id } : {}),
+      steps,
+    }
+    result.imageOrder = chain.sequence(input)
+    const patch = !prefix.length
+      ? assembled.patch
+      : sample
+        ? { sources: input.sources, recipe: input.recipe }
+        : { imageSteps: steps }
+    if (prefix.length) result.text = steps.map((s, i) => i + 1 + '. ' + chain.label(catalog, s)).join('\n')
+    const step = a.imageBeforeMeasurements ? input.recipe.steps[order] : binding.last(tool, input.recipe)
+    row.inputs = {
+      ...(sample ? { sample: true } : { object: target.id, locked: !!target.locked }),
+      name: label,
+      ...(order >= 0
+        ? {
+            beforeMeasurements: !!a.imageBeforeMeasurements,
+            measurementSteps: base.recipe.steps.slice(order).map((s) => s.op),
+          }
+        : {}),
+      ...(tool.roi ? { region: tool.roi } : {}),
+      ...(tool.scope ? { scope: step.scope || 'stack' } : {}),
+      options: values,
+      ...(step.params && worked
+        ? {
+            exampleSettings: tool.fields
+              .map((f) => f.key)
+              .filter((k) => Object.hasOwn(step.params, k))
+              .slice(0, 30)
+              .reduce((a, k) => ({ ...a, [k]: step.params[k] }), {}),
+          }
+        : {}),
+      ...(worked && input.recipe.steps.length > 1
+        ? { preparation: input.recipe.steps.slice(0, -1).map((s) => s.op) }
+        : {}),
+    }
+    const args = {
+      ...(a.id ? { id: a.id, board: B.active(doc) } : {}),
+      ...(sample ? {} : { object: target.id, copy: true }),
+      ...patch,
+      dryRun: true,
+    }
+    // Returning only a delta for a placed image keeps source pixels and
+    // unrelated settings out of conversation history. Very large combined
+    // adjustment layers are available through the normal editor APIs.
+    if (!sample && (patch.recipe || patch.layers?.length > 1) && JSON.stringify(patch).length > 100000) {
+      result.next =
+        'This layer stack is too large to include in a suggestion. Inspect the recipe and use edit_image with dryRun true.'
+    } else {
+      row.edit = { name: 'edit_image', arguments: args }
+      result.next =
+        'Review the processed image, settings and measurement summaries. Use the edit_image arguments with dryRun true for a page preview. Set measurements or profiles to desired output indices. Save a copy only after review.'
+    }
+    if (!a.preview) return
+    const outcome = await science.run('image', {
+      ...input,
+      maxSide: 960,
+      includeRegions: false,
+      thresholdPreview: false,
+    })
+    result.image = {
+      ...binding.summary(outcome),
+      tool: row.id,
+      simulated: input.sources.some((o) => o.sample),
+    }
+    result.preview = outcome.preview
+    if (outcome.tables.length)
+      result.image.table = editor.AssistantData.excerpt(
+        prefix.length ? outcome.tables.at(-1) : outcome.tables[0],
+      )
+  }
+  async function traceIcon(a) {
+    check(!!a.object !== !!a.src, 'Choose either an image layer or embedded pixels.')
+    check(!a.object || a.id, 'Provide the saved project with your image.')
+    check(!a.board || a.id, 'Choose a saved figure for an artboard.')
+    const page = await root(a),
+      api = editor.IconTrace
+    const input = a.object ? resolve(page, a.object) : api.source(a.src)
+    check(!input.hidden, 'Choose a visible image.')
+    const settings = api.settings(a.settings)
+    const { scene, width } = api.scene(input)
+    const g = engine.graphics()
+    const frame = await g.pixels(scene, width)
+    const model = api.process({ ...frame, premultiplied: true }, settings)
+    const vector = api.paint(model, settings)
+    const label = a.title?.trim() || input.layerName || input.iconName || 'Traced icon'
+    const thumb = engine.item('image', 0, 0, vector.w, vector.h, { vector, src: input.src })
+    const bitmap = await g.png(
+      { w: vector.w, h: vector.h, things: [thumb] },
+      {
+        width: Math.max(32, Math.round((640 * vector.w) / Math.max(vector.w, vector.h))),
+        transparent: true,
+      },
+    )
+    const src = 'data:image/png;base64,' + bitmap.bytes
+    const layer = api.layer(engine, page, vector, src, label, a.box)
+    page.things.push(layer)
+    const icon = {
+      title: layer.iconName,
+      style: settings.style,
+      palette: settings.palette,
+      settings,
+      parts: api.inventory(vector).count,
+      groupedBy: vector.regions ? 'regions' : 'colors',
+      colors: [
+        ...new Set(
+          vector.layers
+            .map(([fill]) => fill)
+            .filter((fill) => fill !== 'none')
+            .concat(vector.outline ? [vector.ink] : []),
+        ),
+      ],
+      backgroundRemoved: model.removed > 0,
+      ...(a.preview ? { preview: src } : {}),
+    }
+    return finish(page, { ...a, dryRun: a.dryRun !== false }, { object: layer.id, icon })
+  }
+  async function reviseGraph(a, doc, result, layer, steps) {
+    check(!layer.locked, 'Unlock this graph before revising it.')
+    const chart = layer.chart
+    const sheet = chart.link ? lookup(doc, chart.link.sheet) : null
+    const changing = steps.some((s) => s.settings || s.swap)
+    check(!changing || science, 'Use the desktop edition for recalculation.')
+    const revision = editor.PlotRevision
+    const catalog = changing ? await science.run('catalog') : null
+    const plan = revision.plan(chart, steps, sheet, catalog)
+    const edit = revision.command(a.id, layer, B.active(doc), plan)
+    const response = {
+      ...result,
+      skill: 'plot',
+      text: plan.notes.join('\n'),
+      graph: {
+        layer: layer.id,
+        title: chart.title,
+        ...(sheet
+          ? { sheet: sheet.id, revision: sheet.revision, inputs: plan.columns, method: plan.method }
+          : {}),
+        recalculate: plan.changing,
+      },
+      edit,
+      next: 'Review the graph and input order. The returned call uses dryRun true. Set it to false only to save a new revision.',
+    }
+    if (changing) {
+      if (a.preview) {
+        const output = await analysis({ ...edit.arguments, preview: true })
+        response.preview = output.preview
+        response.analysis = output.analysis
+      }
+    } else {
+      const proposed = editor.edit(doc, edit.arguments.commands)
+      if (a.preview)
+        response.preview = (await finish(proposed.doc, { dryRun: true, preview: true })).preview
+    }
+    return response
+  }
+  async function continueImage(a) {
+    const chain = editor.ImageSequence,
+      prior = a.previousImage
+    check(
+      science &&
+        prior &&
+        typeof prior.sample === 'boolean' &&
+        Array.isArray(prior.steps) &&
+        prior.steps.length &&
+        prior.steps.length <= chain.limit,
+      'Use imagePlan from an earlier image preview with 1 to 12 steps.',
+    )
+    check(
+      (!a.skill || ['image', 'plot', 'stats'].includes(a.skill)) &&
+        !a.previousFigure &&
+        !a.placement &&
+        !a.sheet &&
+        !['edit', 'draft'].includes(a.mode),
+      'Use previousImage for a single image preview.',
+    )
+    const { sample, project, board, object } = prior
+    check(
+      (sample && !object) || (!sample && project && board && object),
+      'Keep the original image as the source for this plan.',
+    )
+    check(
+      (a.id == null || a.id === project) &&
+        (a.board == null || a.board === board) &&
+        (a.imageSample == null || a.imageSample === sample) &&
+        (!a.ids?.length || (a.ids.length === 1 && a.ids[0] === object)),
+      'The project, page or selected image differs from the original preview. Start a new plan for another source.',
+    )
+    const catalog = await science.run('image_catalog')
+    const steps = prior.steps.map((s) => chain.clean(catalog, s))
+    const action = chain.follow(steps.at(-1), a.question)
+    const task = editor.StudioAssistant.route({ question: a.question, skill: a.skill })
+    if (
+      ['plot', 'stats'].includes(task.skill) &&
+      (!action || a.skill || a.inputColumns || a.imageTable != null)
+    ) {
+      check(
+        a.imageOptions == null && a.imageScope == null && a.imageBeforeMeasurements == null,
+        'Finish configuring the image before plotting the measurements.',
+      )
+      return {
+        ...a,
+        skill: task.skill,
+        id: project,
+        board,
+        ids: object ? [object] : [],
+        fromMeasurements: true,
+        previousImage: { sample, project, board, object, steps },
+      }
+    }
+    check(
+      !a.inputColumns && a.imageTable == null && (!a.skill || a.skill === 'image'),
+      'Only request measurement inputs when plotting or analyzing data.',
+    )
+    check(
+      action,
+      'Name one next step or use an exact image: or effect: tool ID. To edit the last step, give its new setting.',
+    )
+    const next = chain.clean(catalog, action.step)
+    if (action.replace) steps.pop()
+    check(
+      steps.length < chain.limit,
+      'Preview up to 12 changes at once. Apply these steps before continuing.',
+    )
+    for (const [key, value] of Object.entries(a.imageOptions || {})) {
+      check(
+        !Object.hasOwn(next.values, key) || next.values[key] === value,
+        'The requested image options disagree with the follow-up. Check ' + key.slice(0, 40) + '.',
+      )
+    }
+    return {
+      ...a,
+      id: project,
+      board,
+      question: next.id,
+      skill: 'image',
+      imageSample: sample,
+      ids: object ? [object] : [],
+      previousImage: { ...prior, steps },
+      imageOptions: { ...next.values, ...a.imageOptions },
+      imageScope: a.imageScope ?? next.scope,
+      imageBeforeMeasurements: a.imageBeforeMeasurements ?? next.beforeMeasurements,
+    }
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    if (a.previousImage) a = await continueImage(a)
+    else check(a.imageTable == null, 'Pass previousImage to choose a measurement table.')
     check(!a.board || a.id, 'Provide a saved project for a specific board.')
     const doc = await root(a)
     const ids = a.ids || []
@@ -2686,10 +3331,64 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       request.previousFigure = f
     }
     const task = editor.StudioAssistant.route(request)
+    if (a.placement) check(task.skill === 'build', 'Use placement with a figure draft.')
+    if (
+      (a.imageSample != null && !a.fromMeasurements) ||
+      a.imageOptions != null ||
+      a.imageScope != null ||
+      a.imageBeforeMeasurements != null
+    )
+      check(science && task.skill === 'image', 'Use image options only with a local image request.')
+    if (a.sheet != null || a.inputColumns != null) {
+      check(
+        science && (a.id || a.fromMeasurements) && ['plot', 'stats'].includes(task.skill),
+        'Use sheet or inputColumns for graph and analysis requests with a saved figure.',
+      )
+      if (a.sheet != null) lookup(doc, a.sheet)
+    }
     const env = { refs, doc }
     const modelAvailable = !!engine.localAI?.available()
     const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
     if (task.skill) result.skill = task.skill
+    if (
+      a.id &&
+      ids.length === 1 &&
+      !a.previousFigure &&
+      !a.placement &&
+      !a.sheet &&
+      !a.inputColumns &&
+      !a.imageOptions &&
+      a.imageSample == null &&
+      !a.imageScope &&
+      a.imageBeforeMeasurements == null &&
+      a.mode !== 'draft'
+    ) {
+      const o = resolve(doc, ids[0])
+      const eligible = (skill) => !a.skill || a.skill === skill || a.skill === 'edit'
+      const settings =
+        engine.graphics?.png &&
+        eligible('image') &&
+        o.kind === 'image' &&
+        o.src &&
+        !o.vector &&
+        !o.trace &&
+        editor.IconTrace.intent(task.raw)
+      if (settings) {
+        const args = { id: a.id, board: B.active(doc), object: o.id, settings, dryRun: true }
+        const answer = await traceIcon({ ...args, preview: a.preview })
+        return {
+          ...result,
+          skill: 'image',
+          text: editor.IconTrace.styles[answer.icon.style] + ' · The original image stays on the page.',
+          icon: answer.icon,
+          edit: { name: 'trace_icon', arguments: args },
+          ...(answer.preview ? { preview: answer.preview } : {}),
+          next: 'Check the visible crop, contour and colors before saving a revision with dryRun false. Use inspect_artwork to identify regions, then edit_figure with parts to change them.',
+        }
+      }
+      const steps = eligible('plot') && o.chart?.plot && editor.PlotRevision.intent(task.raw)
+      if (steps) return reviseGraph(a, doc, result, o, steps)
+    }
     let r = editor.StudioAssistant.suggest(engine, request, env)
     if (
       science &&
@@ -2724,6 +3423,27 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         .slice(0, n)
     if (r.text) result.text = label(r.text, 3500)
     if (r.topic) result.topic = r.topic
+    if (r.examples) {
+      result.examples = r.examples.map((item) => ({
+        ...item,
+        open: {
+          name: 'open_example',
+          arguments: {
+            example: item.id,
+            ...(item.matches?.length ? { method: item.matches[0].method } : {}),
+            dryRun: true,
+          },
+        },
+      }))
+      result.next =
+        'Search example_gallery for additional matches. Use open_example to preview a copy, then dryRun false to save a project.'
+      if (a.preview && result.examples.length) {
+        const first = result.examples[0].open.arguments
+        const { doc, source } = await editor.ExampleShelf.open(engine, first, engine.readExample)
+        result.preview = (await finish(doc, { ...first, preview: true })).preview
+        result.previewExample = source
+      }
+    }
     if (r.actions?.length) {
       const available = new Set([...baseTools, ...tools, ...(science?.tools || [])].map((t) => t.name))
       const catalog = env.rows || editor.toolRows()
@@ -2747,6 +3467,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ? 'Review the method and input roles with science_catalog. Use analyze_data for supplied data or analyze_figure with a saved worksheet and dryRun true to preview the result.'
           : 'Use image_example to try a simulated source, or inspect the operation with science_catalog. Review the source and settings before process_image or an edit_image preview with dryRun true.'
     }
+    if (science && (a.id || a.fromMeasurements) && r.lab === 'data' && r.assignment && result.tools?.length) {
+      if (a.fromMeasurements) await suggestMeasurements(a, doc, task, r, result)
+      else await suggestAnalysis(a, doc, task, r, result)
+    }
+    if (science && r.lab === 'image' && result.tools?.length) await suggestImage(a, doc, result)
     let commands = r.commands
     if (r.stages) {
       check(
@@ -2759,9 +3484,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         return { title, ...(icon ? { icon } : {}) }
       })
       const title = label(r.title, 80) || 'New diagram'
-      const options = r.layout && r.palette
-        ? { layout: r.layout, palette: r.palette }
-        : editor.StudioAssistant.appearance(task.raw)
+      const options =
+        r.layout && r.palette
+          ? { layout: r.layout, palette: r.palette }
+          : editor.StudioAssistant.appearance(task.raw)
       result.draft = { title, stages, ...options }
       if (stages.every((s) => s.icon)) {
         result.figure = {
@@ -2769,6 +3495,27 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...options,
           steps: stages.map(({ title: label, icon }) => ({ label, icon })),
         }
+      }
+      if (result.figure && (a.placement || r.placement || a.id)) {
+        check(
+          !a.placement || !r.placement || a.placement.mode === r.placement.mode,
+          'The placement in the request differs from the placement option.',
+        )
+        const placed = editor.DraftPlacement.plan(engine, doc, result.figure, a.placement || r.placement)
+        result.placement = placed.info
+        result.commands = placed.commands
+        result.insert = {
+          name: 'edit_figure',
+          arguments: {
+            ...(a.id ? { id: a.id, board: B.active(doc) } : {}),
+            commands: placed.commands,
+            dryRun: true,
+          },
+        }
+        result.next =
+          'The preview includes the proposed placement. Review placement and the commands in insert, then use edit_figure with dryRun true. To save a separate project, use create_figure with figure.'
+        if (a.preview) result.preview = (await finish(placed.doc, { dryRun: true, preview: true })).preview
+        return result
       }
       commands = [
         { op: 'diagram', options: { layerName: title, values: { style: 'solid', steps: stages } } },
@@ -2867,6 +3614,19 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'review_threads') return editor.Review.list((await read(a.id)).doc, a)
     if (name === 'figure_history') return history(a)
     if (name === 'compare_figures') return compareVersions(a)
+    if (name === 'example_gallery')
+      return { groups: editor.ExampleShelf.groups, ...editor.ExampleShelf.search(engine, a) }
+    if (name === 'open_example') {
+      const { doc, source } = await editor.ExampleShelf.open(engine, a, engine.readExample)
+      if (a.name != null) {
+        check(a.name.trim() && a.name.length <= 100, 'Name the new figure with 1–100 characters.')
+        doc.name = a.name.trim()
+      }
+      return finish(doc, { ...a, dryRun: a.dryRun !== false }, {
+        example: source,
+        selection: source.object ? [source.object] : [],
+      })
+    }
     if (name === 'assist_figure') return assistFigure(a)
     if (name === 'learn_cellfolio') return workspaceGuide(a, true)
     if (name === 'workspace_guide') return workspaceGuide(a)
@@ -3184,6 +3944,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const d = B.choose((await read(a.id)).doc, a.board)
       return editor.inspectBrush(resolve(d, a.object), a)
     }
+    if (name === 'trace_icon') return traceIcon(a)
     if (name === 'trace_text_wrap') {
       const d = B.choose(engine.validate((await read(a.id)).doc), a.board)
       const points = await engine.graphics().wrapOutline(resolve(d, a.object), a)

@@ -95,7 +95,7 @@ const PartSets = (() => {
       (o.key || o.trace || o.vector) && !o.ribbon && !o.duplex,
       'Choose an editable library icon or vector drawing.',
     )
-    if (o.vector) return { count: o.vector.layers.length + (o.vector.boundary ? 1 : 0), groups: [] }
+    if (o.vector) return IconTrace.inventory(o.vector)
     if (o.trace && !o.trace.illustration) return { count: o.trace.segments.length, groups: [] }
     const svg = o.trace
       ? ProteinArt.markup(o.trace)

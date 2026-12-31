@@ -1,0 +1,285 @@
+/* Compact input review. Values and method settings are always real controls. */
+#chatPane .cd-analysis {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #dedfe9;
+  font-size: 12px;
+  white-space: normal;
+  line-height: 1.45;
+  user-select: text;
+}
+#chatPane .cd-analysis label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: #545772;
+  font-weight: 550;
+}
+#chatPane .cd-analysis select {
+  width: 100%;
+  height: 31px;
+  padding: 0 6px;
+  background-color: white;
+  font-size: 12px;
+  color: #292644;
+  min-width: 0;
+}
+#chatPane .cd-analysis .cd-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 218px;
+  overflow: auto;
+}
+#chatPane .cd-analysis .cd-slot {
+  grid-template-columns: minmax(34px, 30%) minmax(0, 1fr);
+}
+#chatPane .cd-analysis .cd-slot span {
+  line-height: 1.18;
+  font-size: 11px;
+}
+#chatPane .cd-analysis .cd-slot select {
+  height: 28px;
+}
+#chatPane .cd-analysis button {
+  margin: 0;
+  height: auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.38;
+  min-height: 32px;
+  padding: 6px 9px;
+  white-space: normal;
+  justify-content: center;
+  font-weight: 590;
+}
+#chatPane .cd-analysis button.primary,
+#chatPane .cd-analysis button.primary:hover {
+  color: white;
+}
+#chatPane .cd-analysis button.cd-link {
+  background: transparent;
+  font-weight: 540;
+  min-height: 0;
+  font-size: 11px;
+  padding: 0;
+}
+#chatPane .cd-rows {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #656982;
+  font-size: 11px;
+}
+#chatPane .cd-order,
+#chatPane .cd-warn,
+#chatPane .cd-receipt {
+  margin: 0;
+  font-size: 11.5px;
+  color: #575976;
+  white-space: normal;
+  line-height: 1.45;
+}
+#chatPane .cd-warn {
+  color: #8e4214;
+}
+#chatPane .cd-receipt {
+  color: #166251;
+  font-weight: 600;
+}
+#chatPane .cd-buttons {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 6px;
+}
+#chatPane .cd-buttons svg {
+  width: 15px;
+  height: 15px;
+}
+#chatPane .cd-plot {
+  width: 100%;
+  display: block;
+  min-height: 70px;
+  max-height: 290px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: white;
+  border: 1px solid var(--line);
+}
+#chatPane .cd-table {
+  overflow: auto;
+  max-height: min(320px, 30vh);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#chatPane .cd-table table {
+  width: 100%;
+  border-spacing: 0;
+  font-size: 11.5px;
+  color: #282b40;
+}
+#chatPane .cd-table caption {
+  text-align: left;
+  padding: 7px;
+  font-weight: 640;
+  font-size: 12px;
+}
+#chatPane .cd-table :is(td, th) {
+  text-align: right;
+  white-space: nowrap;
+  padding: 4px 7px;
+  border-top: 1px solid #ecedf2;
+}
+#chatPane .cd-table th {
+  text-align: left;
+  color: #363856;
+  font-weight: 550;
+  background: #f9f9fc;
+}
+#chatPane .cd-table thead th {
+  position: sticky;
+  top: 0;
+}
+#chatPane .cd-table .cd-order {
+  display: block;
+  padding: 7px;
+}
+#chatPane .cd-analysis details summary {
+  color: #5541ad;
+  cursor: pointer;
+  font-size: 12px;
+}
+#chatPane .cd-analysis details[open] summary {
+  margin-bottom: 6px;
+}
+#chatPane .cd-notes p {
+  margin: 3px 0;
+  font-size: 11.5px;
+  color: #525470;
+}
+
+#chatPane .cd-analysis .cp-enlarge {
+  position: relative;
+  display: block;
+  padding: 0;
+  background: white;
+  cursor: zoom-in;
+  border-radius: 8px;
+}
+#chatPane .cp-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  opacity: 0;
+  background: white;
+  color: var(--purple, #5946c9);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  width: 25px;
+  height: 25px;
+}
+#chatPane .cp-open svg {
+  width: 15px;
+  height: 15px;
+}
+#chatPane .cp-enlarge:hover .cp-open,
+#chatPane .cp-enlarge:focus-visible .cp-open {
+  opacity: 1;
+}
+#chatPane .cp-target {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#chatPane .cp-summary {
+  white-space: pre-line;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #555975;
+  overflow-wrap: anywhere;
+}
+#chatPane .cp-revise {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 3px 6px;
+}
+#chatPane .cp-revise small {
+  font-size: 11px;
+}
+#chatPane .cp-revise .cd-link {
+  color: #5642cc;
+}
+#chatPane .cp-analysis .cd-buttons:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cp-large {
+  width: min(980px, 82vw);
+  max-width: 100%;
+  margin: auto;
+}
+dialog:has(.cp-large) {
+  width: fit-content;
+  max-width: 95vw;
+}
+.cp-large .cd-plot {
+  display: block;
+  width: 100%;
+  max-height: 73vh;
+  object-fit: contain;
+}
+.cp-large p {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #535573;
+  overflow-wrap: anywhere;
+}
+
+#chatPane .cd-settings {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fafaff;
+}
+#chatPane .cd-settings summary {
+  color: #454363;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.55;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+#chatPane .cd-settings .cd-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  padding: 3px 8px 8px;
+}
+#chatPane .cd-settings .cd-param {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+  font-size: 11px;
+  line-height: 1.35;
+}
+#chatPane .cd-settings input,
+#chatPane .cd-settings select {
+  height: 29px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 6px;
+  font-size: 11.5px;
+  background: white;
+}

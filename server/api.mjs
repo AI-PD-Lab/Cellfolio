@@ -628,7 +628,7 @@ export async function handle(request, engine, store, base, science = null) {
       const msg = await request.json()
       if (
         msg.method === 'tools/call' &&
-        !['search_icons', 'list_templates', 'browse_icons', 'editor_guide'].includes(msg.params?.name)
+        !['search_icons', 'list_templates', 'example_gallery', 'browse_icons', 'editor_guide'].includes(msg.params?.name)
       )
         requireUser()
       const answer = await api.rpc(msg)

@@ -22,7 +22,7 @@ The desktop editions also support in-app assistant connections and compatible lo
 
 ## Local science engine
 
-Use a fresh Python 3.14 environment on the target architecture. The worker runs locally over standard input and output. For a release, `python desktop/build_science.py` creates an isolated environment, installs the pinned dependencies, checks the camera decoder and freezes the worker. On Intel Macs, the build prepares the decoder from pinned sources first.
+Use a fresh Python 3.14 environment on the target architecture. The worker runs locally over standard input and output. For a release, `python desktop/build_science.py` creates an isolated environment, installs the pinned dependencies, checks the camera decoder and freezes the worker. On Intel Macs, the build prepares the decoder from pinned sources first. The full Mac packages target macOS 14. The installer check reads each native file to verify its architecture and minimum OS, including the camera decoder. An optional system model helper runs only on compatible Apple silicon systems from macOS 26 onward.
 
 The image processing library is included in [science/lumen/](../science/lumen/UPSTREAM.md). No separate Lumen installation or checkout is needed.
 

@@ -2,7 +2,7 @@
 
 # Editable workbooks
 
-These nine figures cover every data method, image operation and layer effect in Cellfolio 3.6. Each uses simulated data. Download one `.cfpack` file and choose **Home → Open file**. Save a `.cellfolio` copy to keep changes. [See previews of all nine workbooks](gallery.md#data-and-graphs). Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
+These nine figures cover 297 data methods, 431 image operations and 104 layer effects. Each uses simulated data. Open **Home → Templates** and choose **Data & graphs** or **Image Lab**. Search by method, or choose **Browse methods** on a workbook. You can also download a `.cfpack` below and choose **Home → Open file**. Save a `.cellfolio` copy to keep changes. [See previews of all nine workbooks](gallery.md#data-and-graphs). Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
 
 For a short example that combines both collections, [measure simulated spots and plot their areas in one conversation](one-chat.md).
 

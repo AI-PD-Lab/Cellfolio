@@ -20,7 +20,9 @@ export const headlessPaths =
   read('public/paper-core.min.js') +
   ";return paper})({navigator:{userAgent:'Cellfolio'}},()=>1);\n" +
   read('public/clipper.js') +
-  ';\n'
+  ';\nconst ImageTracer=((module,define)=>{' +
+  read('public/imagetracer.js') +
+  ';return module.exports})({exports:{}});\n'
 export const extensions = [
   'public/special-plots.js',
   'public/matrix-plots.js',
@@ -102,6 +104,15 @@ export const extensions = [
   'public/review.js',
   'public/versions.js',
   'public/assistant-edits.js',
+  'public/example-data.js',
+  'public/example-shelf.js',
+  'public/variables.js',
+  'public/assistant-data.js',
+  'public/assistant-image.js',
+  'public/image-sequence.js',
+  'public/draft-placement.js',
+  'public/plot-revision.js',
+  'public/icon-trace.js',
   'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',
@@ -164,6 +175,11 @@ export const library = catalog.map(({ id, name, category, mlTopic, tags, author,
 }))
 export const engine = createEngine(library)
 engine.author = createAuthoring(engine, library)
+engine.readExample = async (id) => {
+  const file = engine.author.ExampleShelf.file('/examples/' + id + '.cellfolio')
+  if (!file) throw Error('Unknown example.')
+  return JSON.parse(await fs.promises.readFile(root + file, 'utf8'))
+}
 engine.localAI = localAI
 engine.readAffinity = readAffinity
 engine.readSession = readSession

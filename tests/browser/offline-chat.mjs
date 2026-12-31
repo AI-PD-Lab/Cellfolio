@@ -50,7 +50,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await click('[data-a=clearChat]')
   await message('Draft DNA → RNA → protein')
   assert.deepEqual(await run('messages.at(-1).plan.steps.map(s=>s.label)'), ['DNA', 'RNA', 'protein'])
-  await click('.bubble button')
+  await click('.bubble .reviewDraft')
   await wait('!!$("#steps .step")')
   await p.keyboard.press('Escape')
   await wait('!$("dialog[open]")')

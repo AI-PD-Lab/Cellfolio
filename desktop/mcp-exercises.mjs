@@ -34,6 +34,46 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
   ]) {
     await run(name)
   }
+  const catalog = await run('example_gallery', { query: 'raincloud' })
+  const hit = catalog.items[0].matches[0]
+  assert.equal(hit.method, 'data:raincloud')
+  const example = await run('open_example', {
+    example: catalog.items[0].id,
+    method: hit.method,
+    preview: true,
+  })
+  assert.equal(example.dryRun, true)
+  assert.equal(example.board, hit.board)
+  assert.deepEqual(example.selection, [hit.object])
+  const guidance = await run('assist_figure', { question: 'Show me an example of a paired t test' })
+  assert.equal(guidance.examples[0].open.arguments.method, 'data:paired')
+  const spots = await run('open_example', { example: 'measuring-simulated-spots', dryRun: false })
+  const histogram = await run('assist_figure', {
+    id: spots.id,
+    question: 'Plot a histogram of Area',
+    preview: true,
+    useModel: false,
+  })
+  assert.deepEqual(histogram.analysis.columns, ['Area'])
+  assert.deepEqual(histogram.tools[0].analyze.arguments.options.columns, [1])
+  assert.equal(histogram.saved, false)
+  const measured = await run('assist_figure', {
+    question: 'Analyze particles',
+    imageSample: true,
+    preview: true,
+  })
+  assert.equal(measured.image.tables[0].rows, 30)
+  const proposal = await run('assist_figure', {
+    question: 'Plot a histogram of Area with 8 bins',
+    previousImage: measured.imagePlan,
+    preview: true,
+  })
+  const plan = proposal.tools[0].edit
+  assert.deepEqual(plan.arguments.measurementAnalysis.options, { columns: [1], bins: 8 })
+  assert.equal(plan.arguments.dryRun, true)
+  const linked = await run(plan.name, plan.arguments)
+  assert.equal(linked.analysis.method, 'hist')
+  assert.equal(linked.outputs[0].sheet, linked.outputs[1].sheet)
   await run('search_icons', { query: 'cell', limit: 4 })
   await run('browse_icons', { library: 'ml', limit: 5 })
   await run('get_figure', { id: source.id })
@@ -144,6 +184,13 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
   const sources = [{ sample: 'spots' }]
   const im = await run('edit_image', { name: 'Image', sources })
   await run('read_image', { id: im.id, object: im.object, returnPreview: false })
+  const trace = await run('trace_icon', {
+    id: im.id,
+    object: im.object,
+    settings: { palette: 'orchid', style: 'duo', background: 'keep', detail: 0 },
+  })
+  assert.equal(trace.dryRun, true)
+  assert.ok(trace.icon.parts > 0)
   const jobs = [
     { label: 'A', group: 'Pre', sources },
     { label: 'B', group: 'Post', sources },
