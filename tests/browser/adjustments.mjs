@@ -33,9 +33,10 @@ await inStudio(async ({ page: p, run, click, wait }) => {
   await fill('tone.output', 158)
   const plot = () => p.locator('#lab #toneChart')
   const dragPoint = async (i, dx, dy) => {
-    const box = await plot()
-      .locator('[data-tone-point="' + i + '"]')
-      .boundingBox()
+    const point = plot().locator('[data-tone-point="' + i + '"]')
+    await point.waitFor({ state: 'visible' })
+    const box = await point.boundingBox()
+    assert.ok(box, 'The editable point stays available as the histogram loads')
     await p.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
     await p.mouse.down()
     await p.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 10 })
@@ -46,7 +47,6 @@ await inStudio(async ({ page: p, run, click, wait }) => {
   assert.equal(+(await field('tone.output').inputValue()), 158)
   await go('redo')
   assert.ok(+(await field('tone.output').inputValue()) > 158)
-  await wait('!!$("#toneChart [data-histogram]")')
   await wait('!!$("#toneChart [data-histogram]")')
   await go('tone:sample:pick')
   const aim = await run(

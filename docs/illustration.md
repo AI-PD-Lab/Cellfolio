@@ -153,6 +153,14 @@ Right-click an unlocked layer and choose **Color & appearance → Color adjustme
 
 The histogram is a downsampled display preview of the first layer before the selected adjustment. It weights partially transparent pixels by coverage and uses a logarithmic vertical scale. Original image values and analysis results stay unchanged. For quantitative comparisons, use the same display settings on every comparable image and report any nonlinear adjustments.
 
+### Soften a layer without blurring the outline
+
+Choose **Gaussian blur** under **Effects**. Adjust **Blur (px)**, then enable **Preserve transparency** to keep the layer's original outline and partially transparent edges. Leave it off for a soft outer edge. In chat, try “Add a live Gaussian blur of 5 px and preserve transparency”.
+
+Use **Exposure & gamma** to adjust the brightness in stops. With **Input gamma** set to 1, one stop doubles the displayed channel values until they clip. An input gamma of 2.2 approximates a change in linear light. **Output gamma** reshapes the final tones. These controls affect the display only.
+
+![An editable Gaussian blur and exposure applied to a simulated field](images/blur-and-exposure.png)
+
 ### Limit an effect to part of the color range
 
 1. Open **Appearance** and choose an effect. Under **Apply to**, choose **Shadows**, **Midtones**, **Highlights** or a custom range. You can apply separate restrictions to different effects on the same layer.
@@ -288,7 +296,7 @@ Choose **Relink images** to review named pictures on the selected pages. A missi
 
 Cellfolio stores the chosen pictures inside the new figure. It never follows a link or watches an external folder. Choose up to 48 PNG, JPEG or WebP files, each up to 12 MiB and 16 million pixels, with a combined limit of 24 MiB. A different aspect ratio fits inside the original frame. You can change the fit in **Picture frame** or replace a file later in **Resources**.
 
-Select **Color adjustments** to revise an imported curve, levels, brightness and contrast, hue and saturation, six-color black and white, inversion, recoloring or selective color. A correction above several layers becomes a separate control on each affected layer. Check overlaps and colors against **Original**. Masked adjustments and unsupported blend modes are skipped and listed in **Details**.
+Select **Color adjustments** to revise an imported curve, levels, exposure, brightness and contrast, hue and saturation, six-color black and white, inversion, recoloring or selective color. A correction above several layers becomes a separate control on each affected layer. Check overlaps and colors against **Original**. Live Gaussian filters appear under **Effects**. Content clipped to a correction can be recovered in a hidden group by choosing **Include hidden layers**. Masked adjustments and unsupported blend modes are skipped and listed in **Details**.
 
 Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Pictures without names or placement information, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. For dense documents, import fewer pages or use a saved preview.
 
@@ -301,6 +309,7 @@ Choose **Export** and select the `.af` format. Select the artboards you want to 
 ![The layered drawing export with a two-column legend and its frame count](images/advanced-text-export.png)
 
 - **Editable adjustments** retain supported color corrections at the start of the effect stack. Keep corrections below shadows and outlines in the list. Smooth curves become natural cubic splines through the same points. Check the report for any rendered layers.
+- **Live filters** include Gaussian blur before or between color adjustments and blur with **Preserve transparency**. The report lists them separately from layer effects. Exposure stays editable with an offset of 0 and output gamma of 1. Check soft edges and tonal values against the saved preview.
 - **Live effects** keep shadows, glows, outlines, color overlays, blur, bevels and embossing editable. Select the layer and open **Appearance** to change their order and strength. Give highlights their own strength or blend a colored overlay with the drawing. The export report counts live effects. When an effect uses spread or a stack includes unsupported settings, Cellfolio renders the stack together on its own layer. Check lighting, blur edges and stacking after reopening.
 - **Embed full pictures** is off by default. Turn it on to retain supported PNG and JPEG files at their original resolution with editable crop masks. These files include pixels outside the crop, source filenames and file metadata. Check the original picture count in the report. Unsupported edits and images processed in Image Lab use rendered pixels. For sensitive pictures, keep this option off and choose **One image per page**.
 - **Image scale** controls the resolution of images and effects that need rendering. The report lists any extra pixel layers. **One image per page** flattens everything to preserve the rendered layout.

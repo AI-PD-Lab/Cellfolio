@@ -186,7 +186,8 @@ const Appearance = (() => {
       }
     obj(
       v,
-      'kind name hidden color light opacity blur spread x y width side angle depth amount lightOpacity blend',
+      'kind name hidden color light opacity blur spread x y width side angle depth amount lightOpacity blend' +
+        (v?.kind === 'blur' ? ' preserveAlpha' : ''),
     )
     const kind = pick(v.kind, Object.keys(effects))
     const result = { kind, ...shared(v) }
@@ -200,6 +201,7 @@ const Appearance = (() => {
       result.color = color(v.color ?? (kind.includes('Glow') || kind === 'glow' ? '#81CCFF' : '#344269'))
     if (['blur', 'glow', 'shadow', 'innerGlow', 'innerShadow', 'bevel', 'emboss'].includes(kind))
       result.blur = n(v.blur ?? 4, 0, 120)
+    if (kind === 'blur' && v.preserveAlpha != null) result.preserveAlpha = bool(v.preserveAlpha)
     if (['glow', 'shadow', 'innerGlow', 'innerShadow'].includes(kind))
       result.spread = n(v.spread ?? 0, 0, 100)
     if (['shadow', 'innerShadow'].includes(kind)) {
@@ -786,8 +788,19 @@ const Appearance = (() => {
         break
       }
       if (TonalAdjustments.is(k)) input = mix(TonalAdjustments.render(e, input, emit), e.opacity)
-      else if (k === 'blur') input = mix(smooth(input, e.blur), e.opacity)
-      else if (k === 'hue' || k === 'saturation')
+      else if (k === 'blur') {
+        let blurred = smooth(input, e.blur)
+        if (e.preserveAlpha && e.blur) {
+          // Restore coverage from the incoming layer. An opaque intermediate
+          // avoids multiplying semitransparent edge pixels by alpha twice.
+          const colors = emit(
+            'feColorMatrix',
+            'in="' + blurred + '" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1"',
+          )
+          blurred = comp(colors, input, 'in')
+        }
+        input = mix(blurred, e.opacity)
+      } else if (k === 'hue' || k === 'saturation')
         input = mix(
           emit(
             'feColorMatrix',
@@ -875,13 +888,22 @@ const Appearance = (() => {
         )
       }
     }
+    // A scaled layer and its filter bounds can round to different pixel
+    // sizes. Start numeric composites with a common canvas so every input
+    // has exactly the dimensions of the filter region, even after rotation.
+    let stages = code.join('')
+    if (stages.includes('operator="arithmetic"')) {
+      stages =
+        '<feMerge result="surface"><feMergeNode in="SourceGraphic"/></feMerge>' +
+        stages.replaceAll('"SourceGraphic"', '"surface"')
+    }
     return (
       '<defs><filter id="' +
       id +
       '" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB" ' +
       box(o, pad) +
       '>' +
-      code.join('') +
+      stages +
       '</filter></defs><g filter="url(#' +
       id +
       ')">' +
@@ -1083,7 +1105,7 @@ const Appearance = (() => {
       effects: starter.effects(),
       adjustments: TonalAdjustments.guide,
       lighting:
-        'Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. A color overlay accepts blend from blendModes.',
+        'Gaussian blur accepts preserveAlpha to keep the original coverage. Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. A color overlay accepts blend from blendModes.',
       masks: starter.masks(),
       combinations,
       effectRange: EffectRange.guide,

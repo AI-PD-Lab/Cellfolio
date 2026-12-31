@@ -256,7 +256,7 @@
 -                (Some(b"Gaus"), _) => self.warn("blur effects (left out)"),
 +                (Some(b"Gaus"), _) => out.push(Effect::Blur { opacity, radius: len(b"Radi") }),
                  _ => self.warn("layer effects of other kinds (left out)"),
-@@ -502,32 +606,83 @@
+@@ -502,32 +606,95 @@
          }
 -        for a in self.objs(id, b"AdCh") {
 -            if let Some(effect) = self.attached_recolor(a) {
@@ -266,7 +266,15 @@
          out
      }
 -    fn attached_recolor(&mut self, a: ObjId) -> Option<Effect> {
--        let s = self.s;
++    fn adjustment_tag(class: Tag) -> bool {
++        matches!(&class.0.to_be_bytes(), b"LeRA"|b"CrRA"|b"HsRA"|b"BCRA"|b"BWRA"|b"InRA"|b"RcRA"|b"SCRA"|b"ExRA"|b"FlRN")
++    }
++
++    // Read a bounded set of numeric controls. No file names, arbitrary fields or
++    // external resources become adjustment values.
++    fn adjustments(&mut self, id: ObjId, class: Tag) -> Result<Vec<super::Adjustment>, Error> {
++        use stream::Value;
+         let s = self.s;
 -        if !s.is(a, b"RcRA") {
 -            return None;
 -        }
@@ -288,15 +296,6 @@
 -    }
 -
 -    /// A layer effect's blend mode (`BlnM`); unknown modes are Normal (warned).
-+    fn adjustment_tag(class: Tag) -> bool {
-+        matches!(&class.0.to_be_bytes(), b"LeRA"|b"CrRA"|b"HsRA"|b"BCRA"|b"BWRA"|b"InRA"|b"RcRA"|b"SCRA")
-+    }
-+
-+    // Read a bounded set of numeric controls. No file names, arbitrary fields or
-+    // external resources become adjustment values.
-+    fn adjustments(&mut self, id: ObjId, class: Tag) -> Result<Vec<super::Adjustment>, Error> {
-+        use stream::Value;
-+        let s = self.s;
 +        let own=Self::adjustment_tag(class);
 +        let mut out=Vec::new();
 +        let layers = if own { vec![id] } else { self.objs(id,b"AdCh") };
@@ -317,7 +316,11 @@
 +            }) || s.array_len(a,b"AdCh").unwrap_or(0)>0 || s.int(a,b"CMsk").is_some_and(|n|n!=31);
 +            let blend=s.enumeration(a,b"Blnd").map_or(0,|(index,_)|index);
 +            let mut fields=Vec::new();
-+            if let Some(p)=s.obj(a,b"AdjP") {
++            let filter=&tag.0.to_be_bytes()==b"FlRN";
++            let parameters=if filter {
++                s.obj(a,b"Filt").filter(|p|s.is(*p,b"RGBC") && s.bool(*p,b"Live")==Some(true))
++            } else {s.obj(a,b"AdjP")};
++            if let Some(p)=parameters {
 +                let read = |o,k| -> Option<Vec<f64>> {
 +                    let one=|v:&Value| match v {
 +                        Value::Float(x) if x.is_finite()=>Some(*x),
@@ -339,12 +342,20 @@
 +                    b"BWRA"=>&[b"RedC",b"Gree",b"Blue",b"Cyan",b"Mage",b"Yell"],
 +                    b"RcRA"=>&[b"RecH",b"RecS",b"RecL"],
 +                    b"SCRA"=>&[b"Weig",b"Rela"],
++                    b"ExRA"=>&[b"Expo",b"Lega",b"Gamm"],
++                    b"FlRN"=>&[b"Radi"],
 +                    _=>&[],
 +                };
 +                for k in params {
 +                    if let Some(values)=read(p,k){
 +                        self.budget.spend(values.len())?;
 +                        fields.push((Tag::of(k),values));
++                    }
++                }
++                if filter {
++                    if let Some(value)=read(a,b"ProA") {
++                        self.budget.spend(value.len())?;
++                        fields.push((Tag::of(b"ProA"),value));
 +                    }
 +                }
 +                if s.is(p,b"CrvP"){
@@ -368,7 +379,7 @@
 +        Ok(out)
 +    }
      fn effect_blend(&mut self, e: ObjId) -> Blend {
-@@ -567,4 +722,4 @@
+@@ -567,4 +734,4 @@
                  }
 -            } else if class == Tag::of(b"RcRA") {
 -                // Handled in `effects` as a colour overlay.

@@ -126,7 +126,10 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
       ctx.drawImage(pic, 0, 0, width, height)
       const pixels = ctx.getImageData(0, 0, width, height).data
       source = { ...data, owner: v, pixels, counts: T.distribution(pixels) }
-      refresh(v)
+      // Loading the preview can finish while a point is being dragged.
+      // Keep the handles and their pointer targets in the current chart.
+      const background = q('#toneChart [data-tone-distribution]')
+      if (background && v.channels) background.innerHTML = backdrop(v)
       ready?.()
       const tools = q('.tone-sampling')
       if (tools) tools.outerHTML = samplePanel(v)
@@ -220,7 +223,9 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
       <defs><linearGradient id="tone-axis"><stop stop-color="#18182a"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
       <rect x="10" y="173" width="220" height="5" fill="url(#tone-axis)" rx="2"/>`
       html +=
+        '<g data-tone-distribution="">' +
         backdrop(v) +
+        '</g>' +
         '<path id="toneMarker" visibility="hidden" d="M0 10V166" stroke="#1c1c23" stroke-width="1" stroke-dasharray="3,3"/>'
       for (const key of [...T.channels.filter((k) => k !== channel && v.channels[k]), channel]) {
         const fn = T.channel(v, key)
@@ -412,8 +417,10 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
       case 'exposure':
         return (
           r('stopsEV', 'Exposure (EV)', -10, 10, 0.05) +
+          num('tone.workingGamma', 'Input gamma', v.workingGamma ?? 1, 0.1, 10, 0.01) +
+          help('Use 1 to adjust display values directly or 2.2 to approximate exposure in linear light.') +
           p('offset', 'Offset') +
-          r('gamma', 'Gamma', 0.1, 10)
+          r('gamma', 'Output gamma', 0.1, 10)
         )
       case 'brightnessContrast':
         return (
@@ -527,6 +534,7 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
       case 'steps':
       case 'hue':
       case 'stopsEV':
+      case 'workingGamma':
       case 'gamma':
       case 'space':
       case 'interpolation':

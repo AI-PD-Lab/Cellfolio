@@ -487,6 +487,7 @@ function appearanceDialog(initial = '', adjust = false) {
     if (v.x != null)
       html += both(num('v.x', 'Offset X (px)', v.x, -500, 500), num('v.y', 'Offset Y (px)', v.y, -500, 500))
     if (v.blur != null) html += range('v.blur', 'Blur (px)', v.blur, 0, 120, 0.25)
+    if (v.kind === 'blur') html += check('v.preserveAlpha', 'Preserve transparency', !!v.preserveAlpha)
     if (v.spread != null) html += range('v.spread', 'Spread (px)', v.spread, 0, 100, 0.25)
     if (v.depth != null)
       html +=

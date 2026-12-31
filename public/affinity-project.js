@@ -227,7 +227,7 @@ const AffinityDocuments = (() => {
       o.appearance = { paints }
     return o
   }
-  function adjustment(a, notes, options) {
+  function adjustment(a, notes, options, view) {
     if (!a.visible && !options.includeHidden) return
     if (a.masked || a.blend) {
       notes.add(
@@ -247,6 +247,30 @@ const AffinityDocuments = (() => {
     const t = TonalAdjustments
     try {
       switch (a.tag) {
+        case 'FlRN': {
+          if (!p.Radi) {
+            notes.add('An unsupported live filter was omitted. Check the original preview.')
+            return
+          }
+          // The live radius spans roughly three standard deviations. The
+          // ordinary layer-effect radius uses different units.
+          const radius = (val('Radi') * view.s) / 3
+          check(radius >= 0)
+          if (radius > 120)
+            notes.add('A Gaussian blur exceeded the available radius and was limited to 120 px.')
+          return make({ kind: 'blur', blur: Math.min(120, radius), preserveAlpha: !!val('ProA') })
+        }
+        case 'ExRA': {
+          check(p.Expo)
+          const gamma = val('Gamm', 2.2)
+          if (val('Lega'))
+            notes.add('An older exposure adjustment uses display values. Check the midtones.')
+          return make({
+            kind: 'exposure',
+            stopsEV: val('Expo'),
+            workingGamma: val('Lega') ? 1 : Math.round(gamma * 1e6) / 1e6,
+          })
+        }
         case 'LeRA': {
           check(p.Blac && p.Whit && p.Gamm)
           const channel = ([b, w, g, l, h]) => [b, w, clamp(1 / g, 0.1, 10), l, h]
@@ -1163,13 +1187,15 @@ const AffinityDocuments = (() => {
     const count = (ns, counts, hidden = false) => {
       for (const n of ns) {
         const off = hidden || n.visible === false
-        counts[n.kind] = (counts[n.kind] || 0) + 1
-        if (n.kind !== 'adjustment' && n.adjustments?.length)
-          counts.adjustment = (counts.adjustment || 0) + n.adjustments.length
+        if (n.kind !== 'adjustment') counts[n.kind] = (counts[n.kind] || 0) + 1
+        for (const a of n.adjustments || []) {
+          const key = a.tag === 'FlRN' ? 'filter' : 'adjustment'
+          counts[key] = (counts[key] || 0) + 1
+        }
         if (!off || options.includeHidden)
           assets.add(assetName(n), n.image ? (n.assetLinked ? 'cached' : 'embedded') : 'missing')
         if (off) counts.hidden = (counts.hidden || 0) + 1
-        if (n.children) count(n.children, counts, off)
+        if (n.children) count(n.children, counts, off || n.kind === 'adjustment')
       }
     }
     const pages = sourcePages(raw, options).map(({ nodes, box, name, master }, i) => {
@@ -1284,9 +1310,11 @@ const AffinityDocuments = (() => {
       cost: path.reduce((n, x) => n + 30 + x.curves.length * 32, 0),
     })
     function adjustments(n) {
-      const list = (n.adjustments || []).map((a) => adjustment(a, notes, options)).filter(Boolean)
-      for (const value of list) note('adjustment')
-      if (list.length)
+      const list = (n.adjustments || []).map((a) => adjustment(a, notes, options, view)).filter(Boolean)
+      for (const value of list) note(value.correction.kind === 'blur' ? 'filter' : 'adjustment')
+      if (list.some((v) => v.correction.kind === 'blur'))
+        notes.add('Gaussian blur stays editable. Compare its softness and edges with the original.')
+      if (list.some((v) => v.correction.kind !== 'blur'))
         notes.add(
           'Color adjustments are editable. Verify interpolation, channel weights and clipping against the original.',
         )
@@ -1305,15 +1333,42 @@ const AffinityDocuments = (() => {
         const node = nodes[i]
         if (node.kind === 'adjustment') {
           const tail = adjustments(node)
+          if (node.children?.length) {
+            // A clipping child of a correction has no visible shape of its
+            // own on the page. Never promote it to a visible sibling.
+            notes.add(
+              options.includeHidden
+                ? 'Content clipped to an adjustment is available in a hidden group.'
+                : 'Content clipped to an adjustment is hidden. Enable Include hidden layers to recover the group.',
+            )
+            if (options.includeHidden) scopes[i] = []
+            else note('hidden')
+          }
           if (tail.length && i > 1)
             notes.add(
-              'Group color adjustments are editable on each affected member. Check overlapping artwork.',
+              'Group adjustments and filters are editable on each affected member. Check overlapping artwork.',
             )
           post = chain(tail, post)
         } else scopes[i] = post
       }
       for (let i = 0; i < nodes.length; i++)
-        if (scopes[i]) walk(nodes[i], { ...parent, effects: scopes[i] })
+        if (scopes[i]) {
+          const n = nodes[i]
+          if (n.kind === 'adjustment')
+            walk(
+              {
+                ...n,
+                kind: 'group',
+                name: n.name || 'Clipped content',
+                visible: false,
+                opacity: 1,
+                adjustments: [],
+                effects: [],
+              },
+              { ...parent, effects: [] },
+            )
+          else walk(n, { ...parent, effects: scopes[i] })
+        }
     }
     function walk(n, parent) {
       if (n.visible === false && !options.includeHidden) {

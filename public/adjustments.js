@@ -55,7 +55,7 @@ const TonalAdjustments = (() => {
     const fields = {
       curves: 'channels interpolation',
       levels: 'channels extend',
-      exposure: 'stopsEV gamma offset',
+      exposure: 'stopsEV gamma offset workingGamma',
       brightnessContrast: 'brightness contrast preserveEnds',
       balance: 'tones',
       mixer: 'matrix',
@@ -104,6 +104,7 @@ const TonalAdjustments = (() => {
       }
       case 'exposure':
         out.stopsEV = n(v.stopsEV ?? 0, -10, 10)
+        if (v.workingGamma != null) out.workingGamma = n(v.workingGamma, 0.1, 10)
         out.offset = n(v.offset ?? 0, -1, 1)
         out.gamma = n(v.gamma ?? 1, 0.1, 10)
         break
@@ -287,7 +288,9 @@ const TonalAdjustments = (() => {
             }
             break
           case 'exposure':
-            fn = (x) => clip(2 ** v.stopsEV * x + v.offset) ** (1 / v.gamma)
+            // Convert the exposure gain back to display space. Offset and output
+            // gamma still operate after the gain, as on existing documents.
+            fn = (x) => clip(2 ** (v.stopsEV / (v.workingGamma ?? 1)) * x + v.offset) ** (1 / v.gamma)
             break
           default:
             throw Error('Choose a tonal adjustment.')
@@ -439,7 +442,7 @@ const TonalAdjustments = (() => {
     color:
       'For mixer give three output rows [red,green,blue,bias] in −2…2. For balance give tones in shadows, midtones, highlights order with RGB offsets in −1…1. For monochrome set three weights. For gradientMap set map to 2–20 [brightness,hex] pairs in ascending order and space to srgb, linear, oklab or step.',
     range:
-      'Exposure uses stopsEV from −10 to 10, offset −1 to 1 and gamma 0.1–10. Recolor hue is 0–360, saturation 0–1 and lightness −1 to 1. Brightness −1 to 1 and contrast 0–4. Threshold uses cutoff 0–1. Posterize uses 2–64 integer steps.',
+      'Exposure uses stopsEV from −10 to 10, offset −1 to 1 and output gamma 0.1–10. Optional input workingGamma from 0.1 to 10 divides the display gain exponent. Use 1 for direct display values (default) or 2.2 to approximate linear light. Recolor hue is 0–360, saturation 0–1 and lightness −1 to 1. Brightness −1 to 1 and contrast 0–4. Threshold uses cutoff 0–1. Posterize uses 2–64 integer steps.',
   }
   return {
     is,

@@ -168,6 +168,7 @@ const supportedEffects = new Set([
   'emboss',
 ])
 const adjustmentKinds = new Set([
+  'exposure',
   'levels',
   'curves',
   'brightnessContrast',
@@ -199,14 +200,26 @@ function encodeAdjustment(v, ctx) {
 function extractEffects(copy, layer, ctx) {
   if (!copy.appearance?.effects?.length) return
   const active = copy.appearance.effects.filter((v) => !v.hidden && (v.opacity > 0 || v.lightOpacity > 0))
-  const firstFx = active.findIndex((v) => !adjustmentKinds.has(v.kind))
-  const split = firstFx === -1 ? active.length : firstFx
+  // An attached live filter may precede or separate color corrections.
+  // Leave ordinary trailing blurs in the layer-effect stack unless the
+  // document requests the live filter's transparency control.
+  let split = 0
+  while (
+    split < active.length &&
+    (adjustmentKinds.has(active[split].kind) || active[split].kind === 'blur')
+  )
+    split++
+  while (split > 0 && active[split - 1].kind === 'blur' && active[split - 1].preserveAlpha == null) split--
   const effects = active.slice(split)
   if (
-    active.some((v) => v.range) ||
+    active.some((v) => v.range || (v.kind === 'exposure' && (v.gamma !== 1 || v.offset !== 0))) ||
     active.length + Number(!!layer.shadow) + Number(!!layer.blur) > 16 ||
     effects.some(
-      (v) => !supportedEffects.has(v.kind) || v.spread || (['bevel', 'emboss'].includes(v.kind) && !v.blur),
+      (v) =>
+        !supportedEffects.has(v.kind) ||
+        v.preserveAlpha ||
+        v.spread ||
+        (['bevel', 'emboss'].includes(v.kind) && !v.blur),
     )
   ) {
     note(ctx, 'An effect stack contains unsupported settings and keeps its rendered appearance.')
@@ -367,8 +380,15 @@ async function object(page, o, ctx) {
   if (!data) return
   if (clip) data = { type: 'group', children: [data], mask: clip }
   if (layer.adjustments?.length) {
-    ctx.liveAdjustments += layer.adjustments.length
-    note(ctx, 'Review live color adjustments after opening. Interpolation, clipping and colors may differ.')
+    const filters = layer.adjustments.filter((v) => v.kind === 'blur').length
+    ctx.liveFilters += filters
+    ctx.liveAdjustments += layer.adjustments.length - filters
+    if (filters) note(ctx, 'Gaussian blur uses editable live filters. Check edge softness after opening.')
+    if (filters < layer.adjustments.length)
+      note(
+        ctx,
+        'Review live color adjustments after opening. Interpolation, clipping and colors may differ.',
+      )
   }
   const live = (layer.liveEffects?.length || 0) + Number(!!layer.blur) + Number(!!layer.shadow)
   if (live) {
@@ -474,6 +494,7 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       end: Date.now() + 90000,
       liveEffects: 0,
       liveAdjustments: 0,
+      liveFilters: 0,
       textFrames: 0,
       lineFrames: 0,
       imageFiles: new Map(),
@@ -522,6 +543,7 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         totals,
         liveEffects: ctx.liveEffects,
         liveAdjustments: ctx.liveAdjustments,
+        liveFilters: ctx.liveFilters,
         textFrames: ctx.textFrames,
         embeddedImages: ctx.embeddedImages,
         lineFrames: ctx.lineFrames,

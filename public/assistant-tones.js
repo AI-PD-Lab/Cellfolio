@@ -7,7 +7,7 @@ const AssistantTones = (() => {
   const stop =
     /\b(?:how|where|why|which|what|when|help|find|except|unless|never|avoid|don['’]t|not|instead|without|erase|delete|remove|discard|hide|script|unlock|run|save|export|import|download|overwrite|ignore|diagram|flowchart|example|template|chart|axis|worksheet|calculate|measure|crop|cut|resize|raw pixels|source data)\b|["“”\u2192?]|->|=>/
   const marker =
-    /\b(?:exposure|gamma|levels?|s[- ]curve|contrast curve|tone curve|rgb curve|(?:red|green|blue) (?:channel )?curve|brightness|contrast|saturation|hue shift|posterize|posterization|gr[ea]yscale|black (?:and|&) white|monochrome|negative colors?|invert (?:the |this |my |selected )*(?:colors?|image|layer|selection)|gradi[e]nt map|color overlay|(?:outer |inner |drop )?shadow|bevel|emboss|(?:outer |inner )?glow|(?:live |color |tonal )?adjustment|effect (?:#|number )?\d+|outline effect|hsl)\b/
+    /\b(?:live (?:gaussian )?blur|gaussian blur effect|exposure|gamma|levels?|s[- ]curve|contrast curve|tone curve|rgb curve|(?:red|green|blue) (?:channel )?curve|brightness|contrast|saturation|hue shift|posterize|posterization|gr[ea]yscale|black (?:and|&) white|monochrome|negative colors?|invert (?:the |this |my |selected )*(?:colors?|image|layer|selection)|gradi[e]nt map|color overlay|(?:outer |inner |drop )?shadow|bevel|emboss|(?:outer |inner )?glow|(?:live |color |tonal )?adjustment|effect (?:#|number )?\d+|outline effect|hsl)\b/
   const clean = (s) =>
     s
       .toLowerCase()
@@ -135,7 +135,29 @@ const AssistantTones = (() => {
     if (numbered && amount && number.length === 1) return { index: +numbered[1] - 1, values }
     const channel = s.match(/\b(red|green|blue|rgb)\b/)?.[1] || 'rgb'
     let patch
-    if (/\b(?:curve|s-curve)\b/.test(s)) {
+    if (/\b(?:live (?:gaussian )?blur|gaussian blur effect)\b/.test(s)) {
+      if (number.length > 1 || /\b(?:radius|blur)\b.*%/.test(s))
+        throw Error('Use one blur size in pixels. Try “Add a live Gaussian blur of 5 px”.')
+      kind = 'blur'
+      const keep =
+        /\b(?:preserv(?:e|ing)|keep(?:ing)?|retain(?:ing)?) (?:the )?(?:transparency|alpha|edges)\b/.test(s)
+      const spill = /\b(?:blur|soften) (?:the )?(?:transparency|alpha|edges)\b/.test(s)
+      if (keep && spill) throw Error('Choose whether to preserve transparency or blur the edges.')
+      patch = (old) => ({
+        ...old,
+        blur:
+          a == null
+            ? old.blur
+            : /^(?:increase|reduce|raise|lower)\b/.test(s)
+              ? old.blur + direction * a
+              : a,
+        preserveAlpha: keep ? true : spill ? false : (old.preserveAlpha ?? false),
+      })
+    } else if (/\b(?:input|output) gamma\b/.test(s)) {
+      if (number.length !== 1) throw Error('Choose one input or output gamma, from 0.1 to 10.')
+      kind = 'exposure'
+      values[s.includes('input gamma') ? 'workingGamma' : 'gamma'] = a
+    } else if (/\b(?:curve|s-curve)\b/.test(s)) {
       kind = 'curves'
       const preset = /\b(?:s[- ]curve|contrast curve)\b/.test(s)
         ? 'contrast'

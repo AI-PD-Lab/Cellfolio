@@ -191,12 +191,68 @@ function effects({ blur, shadow, liveEffects = [] }) {
 }
 // Parameter records for supported live corrections. Construct each mask from
 // constant white tiles so the exported layer carries no source raster bytes.
+// A live Gaussian filter includes the control-layer bitmap and empty
+// per-channel records. Only a numeric radius and preservation flag are live.
+function liveGaussian(v, fields) {
+  const indices = [
+    3, 4, 6, 7, 1, 10, 12, 11, 8, 9, 5, 14, 16, 25, 17, 18, 19, 13, 21, 22, 23, 24, 26, 27, 28, 2, 29, 15,
+  ]
+  const filter = shared(
+    'RGBC',
+    [
+      num('Radi', v.blur * 3),
+      refs('OlCm'),
+      ref('NwCm', null),
+      bool('Live', true),
+      bool('AbrP', false),
+      inline('IRec', 'SpRV', [rows('Rcts', 'SpRe')]),
+      refs('RedT'),
+      ['PMin', 9, 0],
+      ['PMax', 9, 1],
+      ...indices.flatMap((i) => [
+        refs((i < 10 ? 'Fir' : 'Fr') + i),
+        rows((i < 10 ? 'Sec' : 'Sc') + i, 'PSRe'),
+      ]),
+      refs('lnkd'),
+      refs('ulkd'),
+      ref('Sele', null),
+      ref('Layr', null),
+      refs('CCms'),
+      en('Dire'),
+      bool('Prev', false),
+      bool('ArtC', false),
+      bool('AAtC', false),
+      bool('CArC', false),
+    ],
+    [
+      ['RDPF', 0],
+      ['RasC', 0],
+      ['SCBa', 0],
+      ['DcCm', 0],
+    ],
+  )
+  return shared(
+    'FlRN',
+    [ref('Filt', filter), bool('ProA', !!v.preserveAlpha), ['CdXf', 0x28, ident], ...fields],
+    [['EncR', 0], 'Rstr', ...node],
+  )
+}
 function adjustment(v, w, h) {
   let cls, parameter
   const f = (tag, value) => [tag, 0x09, value]
   const floats = (tag, values) => [tag, 0x89, values]
   const params = (tag, fields) => inline('AdjP', tag, fields)
   switch (v.kind) {
+    case 'blur':
+      break
+    case 'exposure':
+      cls = 'ExRA'
+      parameter = params('ExpP', [
+        f('Expo', v.stopsEV),
+        bool('Lega', false),
+        f('Gamm', v.workingGamma ?? 1),
+      ])
+      break
     case 'levels': {
       cls = 'LeRA'
       const levels = (name) => {
@@ -301,6 +357,7 @@ function adjustment(v, w, h) {
     ['Sta1', 0x81, Buffer.alloc(Math.ceil(w / 256) * Math.ceil(h / 256), 2)],
   ])
   const fields = raster({ name: v.name || '', opacity: v.opacity }, w, h, bitmap, false, true).fields
+  if (v.kind === 'blur') return liveGaussian(v, fields)
   return shared(
     cls,
     [parameter, ['LeRA', 'CrRA'].includes(cls) && en('Spac', 2), ...fields],

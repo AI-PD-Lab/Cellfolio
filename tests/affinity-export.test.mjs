@@ -622,3 +622,95 @@ test('Keeping original pictures is explicit and preserves bytes and editable vec
   assert.equal(report.embeddedImages, 2)
   await assert.rejects(run('export_figure', { id, format: 'png', embedImages: true }))
 })
+
+test('Keep editable live blur between corrections and preserve source picture data, opacity and order', async () => {
+  const { src } = await pictureFile()
+  const effects = [
+    { kind: 'invert' },
+    { kind: 'blur', blur: 4.7, preserveAlpha: true, name: 'Edge softening', opacity: 0.68 },
+    { kind: 'exposure', stopsEV: 1.75, workingGamma: 2.2, opacity: 0.9 },
+    { kind: 'blur', blur: 2.6, preserveAlpha: false },
+    { kind: 'shadow', blur: 5, color: '#381267' },
+  ]
+  let doc = E.validate({
+    ...simple,
+    things: [{ id: 'p', kind: 'image', src, x: 34, y: 40, w: 316, h: 225, appearance: { effects } }],
+  })
+  const g = E.graphics()
+  const expected = await g.pixels(doc, 480, true)
+  for (let i = 0; i < 2; i++) {
+    const { report, data } = await E.writeAffinity(doc, { embedImages: true })
+    assert.equal(report.embeddedImages, 1)
+    assert.equal(report.liveAdjustments, 2)
+    assert.equal(report.liveFilters, 2)
+    assert.equal(report.liveEffects, 1)
+    assert.equal(report.totals.rendered, 0)
+    const raw = await read(data)
+    assert.deepEqual(raw.warnings, [])
+    const a = A.overview(raw)
+    assert.equal(a.pages[0].counts.filter, 2)
+    assert.equal(a.pages[0].counts.adjustment, 2)
+    const c = A.convert(raw, 'Test.af')
+    assert.equal(c.pages[0].counts.filter, 2)
+    doc = E.validate(c.project)
+    assert.equal(doc.things[0].src, src)
+    const r = doc.things[0].appearance.effects
+    assert.deepEqual(
+      Array.from(r, (e) => e.kind),
+      effects.map((e) => e.kind),
+    )
+    assert.equal(r[1].name, 'Edge softening')
+    assert.equal(r[1].preserveAlpha, true)
+    assert.equal(r[3].preserveAlpha, false)
+    assert.equal(r[2].workingGamma, 2.2)
+    assert.ok(Math.abs(r[2].stopsEV - 1.75) < 1e-6)
+    for (const k of [1, 3]) assert.ok(Math.abs(r[k].blur - effects[k].blur) < 1e-5)
+    for (const k of [1, 2]) assert.ok(Math.abs(r[k].opacity - effects[k].opacity) < 1e-6)
+    const actual = await g.pixels(doc, 480, true)
+    let sum = 0
+    for (let j = 0; j < expected.pixels.length; j++) sum += Math.abs(expected.pixels[j] - actual.pixels[j])
+    assert.ok(sum / expected.pixels.length < 0.05)
+  }
+  const run = service(E, fileStore(), origin).execute
+  const { id } = await run('import_figure', { project: doc })
+  const result = await run('export_figure', { id, format: 'af', embedImages: true })
+  assert.equal(result.liveFilters, 2)
+  for (const changed of [
+    [{ kind: 'exposure', offset: 0.2 }],
+    [{ kind: 'exposure', gamma: 1.2 }],
+    [{ kind: 'glow' }, { kind: 'blur', preserveAlpha: true }],
+  ]) {
+    const { report } = await E.writeAffinity({
+      ...simple,
+      things: [{ ...simple.things[0], appearance: { effects: changed } }],
+    })
+    assert.equal(report.liveFilters, 0)
+    assert.equal(report.liveEffects, 0)
+    assert.equal(report.liveAdjustments, 0)
+    assert.equal(report.totals.rendered, 1)
+  }
+})
+test('Unsupported live filters do not become blurs and clipped children never leak into a visible layer', async () => {
+  const raw = await read((await E.writeAffinity({ ...simple, things: [simple.things[0]] })).data)
+  const page = raw.spreads[0],
+    node = page.nodes[0]
+  const data = { tag: 'FlRN', name: 'Soften', visible: true, opacity: 0.75, values: { Radi: [12] } }
+  page.nodes.push({
+    kind: 'adjustment',
+    name: 'Filter',
+    visible: true,
+    adjustments: [data],
+    children: [{ ...node, name: 'Clipped' }],
+  })
+  const first = A.convert(raw, 'Layers.af')
+  assert.equal(first.project.things.length, 1)
+  assert.equal(first.project.things[0].appearance.effects[0].blur, 4)
+  assert.ok(first.notes.some((n) => n.includes('clipped to an adjustment')))
+  const all = E.validate(A.convert(raw, 'Layers.af', { includeHidden: true }).project)
+  assert.equal(all.things.length, 2)
+  assert.equal(all.things[1].hidden, true)
+  data.values = {}
+  const unsupported = A.convert(raw, 'Layers.af')
+  assert.ok(!unsupported.project.things[0].appearance?.effects?.length)
+  assert.ok(unsupported.notes.some((n) => n.includes('unsupported live filter')))
+})

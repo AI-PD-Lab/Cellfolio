@@ -435,3 +435,21 @@ test('Hue selection follows both directions around red, ignores neutral colors a
     }
   }
 })
+
+test('Exposure can use an input transfer gamma and edge-preserving blur keeps alpha unchanged', async () => {
+  close(await render({ kind: 'exposure', workingGamma: 2, stopsEV: 2 }), [128, 255, 255, 255])
+  const graphic = E.graphics()
+  const frame = async (effects) => graphic.pixels(subject(effects, { opacity: 0.65 }), 320, true)
+  const base = await frame([])
+  const sharp = await frame([{ kind: 'blur', blur: 11, preserveAlpha: true }])
+  const soft = await frame([{ kind: 'blur', blur: 11 }])
+  let count = 0
+  for (let i = 3; i < base.pixels.length; i += 4) {
+    assert.equal(base.pixels[i], sharp.pixels[i])
+    if (soft.pixels[i] !== base.pixels[i]) count++
+  }
+  assert.ok(count > 1000)
+  assert.throws(() => A.effect({ kind: 'exposure', workingGamma: 0 }))
+  assert.throws(() => A.effect({ kind: 'shadow', preserveAlpha: true }))
+  assert.throws(() => A.effect({ kind: 'blur', preserveAlpha: 'yes' }))
+})
