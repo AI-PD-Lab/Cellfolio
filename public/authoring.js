@@ -84,7 +84,7 @@ function createAuthoring(engine, library) {
     ],
     illustration: [BioDesign.argumentsList,'Add or update an adjustable biological or laboratory illustration. Use illustration_guide for the preset catalog, drawing options, and groups. Inspect individual layers with inspect_illustration or edit a single path with parts.'],
     bioBrush: [
-      'action preset palette from samples pad form smooth follow closed points unit spacing offset flipY rot id x y w h layerName ribbon values index section to individual keep',
+      'action preset palette from samples pad form smooth follow closed points unit spacing offset flipY rot id x y w h layerName ribbon values index copy section to individual keep',
       'Draw a custom scientific brush along an editable path. Use browse_brushes for membranes, cells, nerves, junctions, filaments and extracellular matrix and inspect_brush for details.',
     ],
     shape: [

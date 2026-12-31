@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict'
+import { inStudio } from './harness.mjs'
+await inStudio(async ({ page: p, run, click, wait }) => {
+  await run('replaceDoc(engine.validate({name:"Brush edits",w:850,h:540,things:[]}))')
+  await p.setViewportSize({ width: 1410, height: 910 })
+  await run("BrushGallery.open(null,null,'synapticContacts')")
+  const go = (k) => click('#lab [data-cmd="' + k + '"]')
+  const field = (k) => p.locator('#lab [data-bind="' + k + '"]').first()
+  const numeric = async (k, n) => {
+    const a = field('single.' + k)
+    await a.fill('' + n)
+    await a.press('Tab')
+  }
+  await go('view:copies')
+  await p.locator('#bbCategory').selectOption({ label: 'Vessels & nerves' })
+  const instances = await run(
+    'Array.from(new Set(Array.from(document.querySelectorAll("#bbStage [data-copy-instance]"),p=>p.dataset.copyInstance)))',
+  )
+  assert.ok(instances.length > 8)
+  const pos = async (id) => {
+    const el = await p
+      .locator('#bbStage [data-copy-instance="' + id + '"]')
+      .first()
+      .boundingBox()
+    return { x: el.x + el.width / 2, y: el.y + el.height * 0.72 }
+  }
+  const hit = await pos(instances[8])
+  await p.mouse.click(hit.x, hit.y)
+  assert.equal(await field('singleLayer').inputValue(), '3')
+  assert.equal(await field('singleIndex').inputValue(), '2')
+  await field('single.color').fill('#f68b60')
+  await numeric('size', 1.22)
+  await numeric('turn', -12)
+
+  await go('hideSingle')
+  await go('undo')
+  const m = await pos(instances[8])
+  await p.mouse.move(m.x, m.y)
+  await p.mouse.down()
+  await p.mouse.move(m.x + 22, m.y - 13, { steps: 10 })
+  await p.mouse.up()
+  assert.ok(Number(await field('single.position').inputValue()) > 42)
+  await go('accept')
+  const obj = await run('one().ribbon.tracks.map(t=>t.copies??[])')
+  assert.deepEqual(obj.slice(0, 3), [[], [], []])
+  assert.ok(obj[3][0].position > 0)
+  assert.equal(obj[3][0].size, 1.22)
+  assert.equal(obj[3][0].color.toLowerCase(), '#f68b60')
+
+  await run('doc=engine.validate(JSON.parse(JSON.stringify(doc)));acts.bioBrush()')
+  await go('view:copies')
+  await field('singleLayer').selectOption('3')
+  assert.equal(await field('singleIndex').inputValue(), '2')
+  assert.equal(await field('single.size').inputValue(), '1.22')
+  await go('nextSingle')
+  assert.equal(await field('singleIndex').inputValue(), '3')
+  await go('prevSingle')
+  await field('single.kind').selectOption('swelling')
+  await go('hideSingle')
+  assert.match(await p.locator('#bbPanel [data-cmd=hideSingle]').textContent(), /Show/)
+  await go('page')
+  await go('hideSingle')
+  await go('page')
+  assert.equal(await field('single.kind').inputValue(), 'swelling')
+  await go('resetTrackCopies')
+  assert.equal(await field('single.kind').inputValue(), 'bouton')
+  await go('accept')
+  assert.equal(await run('one().ribbon.tracks[3].copies'), undefined)
+  await run('acts.undo()')
+  assert.equal(await run('doc.things[0].ribbon.tracks[3].copies[0].size'), 1.22)
+})

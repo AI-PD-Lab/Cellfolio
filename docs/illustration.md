@@ -51,6 +51,14 @@ Choose **Brushes → Brush studio**. Search by name or by part. For example, “
 
 <p align="center"><img src="images/brush-nerve.png" width="930" alt="Synaptic contacts drawn with independently editable spines and terminals"></p>
 
+### Change a single repeat
+
+In **Brush studio → Copies**, click a shape on the preview or choose its layer and copy number. Drag to move it. You can also change the motif, size, angle, edge and fill, or use **Hide** to leave an empty space. The stroke stays editable. **Restore** removes the changes from one shape. **Restore layer copies** and **Reset all** clear larger selections of edits.
+
+<p align="center"><img src="images/brush-single.png" width="930" alt="The third terminal selected and recolored in orange, with the other five still blue"></p>
+
+Copies inherit the layer settings until you change them. If you change spacing or reshape a curve, edits follow the nearest repeat. When two edits fall on one position the closer edit is shown. Increase the number of repeats to see both again. Cutting a brush keeps each change on the piece that contains it.
+
 ## DNA brushes
 
 Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and drag on the canvas. Try the [editable DNA style sheet](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) to compare letters, color blocks, beads, a helix, a ladder and a single strand.

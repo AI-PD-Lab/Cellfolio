@@ -191,6 +191,9 @@
 }
 #bbTabs button {
   flex: 1;
+  min-width: 0;
+  padding-inline: 5px;
+  font-size: 12px;
 }
 #bbPanel .bb-title {
   margin: 0 0 10px;
@@ -287,4 +290,38 @@
   #lab.bb-studio:not(.hide-right) {
     --right: 280px;
   }
+}
+#bbStage [data-copy-instance] {
+  cursor: grab;
+  touch-action: none;
+}
+#bbStage [data-copy-instance]:active {
+  cursor: grabbing;
+}
+#bbStage .bb-copy-rect {
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  fill: none;
+  stroke: #6646df;
+  stroke-width: 1.75;
+}
+#bbPanel .bb-copy-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+  margin: 8px 0;
+}
+#bbPanel .bb-copy-row label {
+  margin: 0;
+  min-width: 0;
+}
+#bbPanel .bb-copy-row select {
+  width: 100%;
+}
+#bbPanel .bb-copy-buttons {
+  margin-bottom: 10px;
+}
+#bbPanel .bb-copy-buttons button {
+  flex: 1;
 }

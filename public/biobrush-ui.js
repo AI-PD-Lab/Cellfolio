@@ -83,6 +83,7 @@ const BrushGallery = (() => {
       changed = false,
       active = 'shape',
       focus = 0,
+      copy = -1,
       kind = 'pore',
       last = null,
       draw = null,
@@ -116,12 +117,13 @@ const BrushGallery = (() => {
     })
     const { query: q, all } = ui
     const stage = q('#bbStage')
-    const stamp = () => ({ o: clone(o), form, active, focus })
+    const stamp = () => ({ o: clone(o), form, active, focus, copy })
     const restore = (v) => {
       o = v.o
       form = v.form
       active = v.active
       focus = v.focus
+      copy = v.copy
     }
     const commit = (old) => {
       history.push(old)
@@ -269,6 +271,7 @@ const BrushGallery = (() => {
         [
           ['shape', 'Path'],
           ['tracks', 'Layers'],
+          ['copies', 'Copies'],
           ['pins', 'Markers'],
         ],
         active,
@@ -357,7 +360,116 @@ const BrushGallery = (() => {
         )
       )
     }
-    function panels() {
+    const setCopy = (values, action = 'editCopy') => M.revise(o, { action, index: focus, copy, values })
+    const rowCopies = (data) => data.copies.filter((p) => p.track === focus)
+    function copiesPanel(data) {
+      const layers = [...new Set(data.copies.map((p) => p.track))]
+      const total = o.ribbon.tracks.reduce((n, t) => n + (t.copies?.length || 0), 0)
+      let html = pair(
+        'Edit one copy',
+        b(
+          'resetAllCopies',
+          'rotate-ccw',
+          'Reset all',
+          'Clear changes on every layer',
+          '',
+          total ? '' : 'disabled',
+        ),
+      )
+      if (!layers.length) {
+        html += help(
+          'Choose a layer with visible repeats. Bands, continuous lines and markers have separate controls.',
+        )
+        unfold(q('#bbPanel'), html)
+        icons()
+        return
+      }
+      if (!layers.includes(focus)) focus = layers[0]
+      const rows = rowCopies(data)
+      const current = rows.find((p) => p.copy === copy) || rows.find((p) => p.edited) || rows[0]
+      copy = current.copy
+      const t = o.ribbon.tracks[focus]
+      const style = M.copyStyle(t, current.edit)
+      const amount = (key, label) => num('single.' + key, label, style[key], ...M.limits[key])
+      const swatch = (key, label) => color('single.' + key, label, style[key])
+      html +=
+        select(
+          'singleLayer',
+          'Layer',
+          String(focus),
+          layers.map((i) => [String(i), i + 1 + ' · ' + M.alphabet[o.ribbon.tracks[i].kind]]),
+        ) +
+        '<div class="bb-copy-row">' +
+        b('prevSingle', 'chevron-left', '', 'Previous repeat') +
+        select(
+          'singleIndex',
+          'Copy',
+          String(copy),
+          rows.map((p) => [
+            String(p.copy),
+            String(p.copy + 1) + (p.hidden ? ' · hidden' : p.edited ? ' · edited' : ''),
+          ]),
+        ) +
+        b('nextSingle', 'chevron-right', '', 'Next repeat') +
+        '</div>' +
+        '<div class="lab-row bb-copy-buttons">' +
+        b('hideSingle', style.hidden ? 'eye' : 'eye-off', style.hidden ? 'Show' : 'Hide') +
+        b(
+          'resetSingle',
+          'rotate-ccw',
+          'Restore',
+          'Use the layer settings',
+          '',
+          current.edited ? '' : 'disabled',
+        ) +
+        '</div>' +
+        select('single.kind', 'Motif', style.kind, list(M.icons)) +
+        both(swatch('color', 'Fill'), swatch('edge', 'Edge')) +
+        swatch('detail', 'Detail') +
+        both(amount('size', 'Scale'), amount('turn', 'Rotation')) +
+        both(
+          num('single.position', 'Along path (%)', current.at * 100, 0, 100),
+          amount('offset', 'Distance'),
+        ) +
+        amount('width', 'Edge width') +
+        check('single.flip', 'Flip motif', style.flip) +
+        help(
+          total +
+            ' customized. Drag a copy in the preview to reposition it. A change in spacing keeps edits near the same point on the path.',
+        ) +
+        b(
+          'resetTrackCopies',
+          'rotate-ccw',
+          'Restore layer copies',
+          'Clear changes on this layer',
+          '',
+          t.copies?.length ? '' : 'disabled',
+        )
+      unfold(q('#bbPanel'), html)
+      icons()
+    }
+    function highlight(data, z) {
+      const p = data.copies.find((t) => t.track === focus && t.copy === copy)
+      if (!p) return ''
+      const box = M.bounds({ paths: data.paths.filter((t) => t.instance === p.instance) })
+      if (!box) return '<circle class="bb-copy-rect" cx="' + p.x + '" cy="' + p.y + '" r="' + z * 8 + '"/>'
+      const pad = z * 4
+      return (
+        '<rect class="bb-copy-rect" x="' +
+        (box.x - pad) +
+        '" y="' +
+        (box.y - pad) +
+        '" width="' +
+        (box.width + 2 * pad) +
+        '" height="' +
+        (box.height + 2 * pad) +
+        '" rx="' +
+        3 * z +
+        '"/>'
+      )
+    }
+    function panels(data) {
+      if (active === 'copies') return copiesPanel(data)
       if (active === 'shape') {
         unfold(q('#bbPanel'), shapePanel())
         icons()
@@ -459,17 +571,26 @@ const BrushGallery = (() => {
       '" r="' +
       (k === 'mid' ? 4.4 : 6) * last.z +
       '"/>'
-    function preview() {
-      const data = M.compile(o),
-        g = data.geometry
+    const compute = () => M.compile(o, active === 'copies')
+    function preview(data = compute()) {
+      const g = data.geometry
       if (page) {
+        last = { ...last, data }
         stage.innerHTML = svgDoc(draft())
         stage.className = 'bb-page'
       } else {
         stage.className = pending ? 'bb-placing' : ''
         const svg = stage.firstElementChild || document.createElementNS('http://www.w3.org/2000/svg', 'svg')
         if (!svg.parentNode) stage.append(svg)
-        svg.innerHTML = '<g>' + M.svg(data) + '</g>'
+        const single = active === 'copies'
+        svg.innerHTML = '<g>' + M.svg(data, single) + '</g>'
+        if (single) {
+          const ids = new Set(data.copies.map((p) => p.instance))
+          for (const el of svg.querySelectorAll('[data-ink-instance]')) {
+            const instance = el.dataset.inkInstance
+            if (ids.has(+instance)) el.dataset.copyInstance = instance
+          }
+        }
         const box = svg.firstElementChild.getBBox()
         const left = Math.min(0, box.x),
           top = Math.min(0, box.y)
@@ -482,9 +603,11 @@ const BrushGallery = (() => {
             height / Math.max(130, stage.clientHeight - 70),
           )
         const view = draw?.view || bounds({ x: left, y: top, width, height }, z * 22)
-        last = { g, z, view }
+        last = { g, z, view, data }
         svg.setAttribute('viewBox', view)
-        if (guides || pending) {
+        if (single) {
+          if (guides) svg.insertAdjacentHTML('beforeend', highlight(data, z))
+        } else if (guides || pending) {
           let overlay = '<path d="' + g.trace + '" class="bb-guide"/>'
           if (active === 'pins') {
             for (const [i, t] of o.ribbon.pins.entries()) {
@@ -517,11 +640,13 @@ const BrushGallery = (() => {
         ? 'Position in current artboard'
         : pending
           ? 'Click to place ' + M.alphabet[kind].toLowerCase() + ' on the curve'
-          : !guides
-            ? 'Handles are hidden'
-            : active === 'pins'
-              ? 'Drag a dot along the curve to move a marker.'
-              : 'Drag a point to reshape. Click a white dot to insert. Option-click to remove.'
+          : active === 'copies'
+            ? 'Click a repeated shape to edit it. Drag to move it.'
+            : !guides
+              ? 'Handles are hidden'
+              : active === 'pins'
+                ? 'Drag a dot along the curve to move a marker.'
+                : 'Drag a point to reshape. Click a white dot to insert. Option-click to remove.'
       const message = [
         Math.round(g.length) + ' px',
         o.ribbon.tracks.length + ' layers',
@@ -534,9 +659,10 @@ const BrushGallery = (() => {
       q('[data-cmd=redo]').disabled = !future.length
     }
     function render() {
+      const data = compute()
       top()
-      panels()
-      preview()
+      panels(data)
+      preview(data)
     }
     function draft() {
       const d = { ...doc, things: doc.things.map((v) => (target === v ? o : v)) }
@@ -552,7 +678,8 @@ const BrushGallery = (() => {
       )
     }
     const setTab = (k) => {
-      if (k !== active) focus = 0
+      if (k === 'copies') copy = -1
+      if (k !== active && !['tracks', 'copies'].every((v) => [k, active].includes(v))) focus = 0
       active = k
       pending = false
       page = false
@@ -640,6 +767,22 @@ const BrushGallery = (() => {
           },
         )
       if (key === 'view') return setTab(v)
+      if (active === 'copies') {
+        if (key === 'nextSingle' || key === 'prevSingle') {
+          const rows = rowCopies(last.data)
+          const i = rows.findIndex((p) => p.copy === copy)
+          if (!rows.length) return
+          copy = rows[(i + (key === 'nextSingle' ? 1 : -1) + rows.length) % rows.length].copy
+          return render()
+        }
+        if (key === 'hideSingle') {
+          const item = last.data.copies.find((p) => p.track === focus && p.copy === copy)
+          if (item) return edit(() => setCopy({ hidden: item.hidden ? null : true }))
+        }
+        if (key === 'resetSingle') return edit(() => setCopy({}, 'resetCopy'))
+        if (key === 'resetTrackCopies') return edit(() => setCopy({}, 'resetCopies'))
+        if (key === 'resetAllCopies') return edit(() => M.revise(o, { action: 'resetCopies' }))
+      }
       if (key === 'reset')
         return edit(() => {
           o.ribbon = M.preset(o.ribbon.preset)
@@ -712,12 +855,24 @@ const BrushGallery = (() => {
           : ['range', 'number'].includes(el.type)
             ? Number(el.value)
             : el.value
+      if (part === 'singleLayer' || part === 'singleIndex') {
+        if (evt !== 'change') return
+        if (part === 'singleLayer') {
+          focus = +v
+          copy = -1
+        } else copy = +v
+        return render()
+      }
       if (part === 'kind') {
         kind = v
         return
       }
       const change = () => {
-        if (part === 'form') {
+        if (part === 'single') {
+          if (el.type === 'number' && (!el.value || !el.checkValidity()))
+            throw Error('Enter a value in range.')
+          setCopy({ [k]: k === 'position' ? v / 100 : v })
+        } else if (part === 'form') {
           form = v
           if (v !== 'free') {
             if (!target && !source) {
@@ -782,12 +937,43 @@ const BrushGallery = (() => {
       }
     }
     ui.dirty = () => changed
+    const normalOffset = (h, x, y) =>
+      ((y - h.y) * Math.cos(h.angle) - (x - h.x) * Math.sin(h.angle)) / (o.flipY ? -h.unit : h.unit)
     stage.addEventListener('pointerdown', (e) => {
       if (page || e.button !== 0 || !last) return
       const svg = stage.firstElementChild,
         inv = svg.getScreenCTM().inverse(),
         [x, y] = at(svg, e, inv)
       if (pending) return edit(() => insert(kind, true, last.g.closest(x, y)))
+      if (active === 'copies') {
+        const instance = e.target.dataset.copyInstance
+        if (!instance) return
+        const part = last.data.copies.find((v) => v.instance === +instance)
+        if (!part) return
+        e.preventDefault()
+        focus = part.track
+        copy = part.copy
+        const t = o.ribbon.tracks[focus],
+          style = M.copyStyle(t, part.edit)
+        const h = last.g.at(part.at)
+        const jitter = normalOffset(h, part.x, part.y) - style.offset
+        draw = {
+          ...last,
+          inv,
+          old: stamp(),
+          k: 'copy',
+          part,
+          x,
+          y,
+          jitter,
+          changed: false,
+          ranges: last.g.ranges(t),
+        }
+        stage.setPointerCapture(e.pointerId)
+        panels(last.data)
+        preview(last.data)
+        return
+      }
       const { bb, index } = e.target.dataset
       if (!bb) return
       e.preventDefault()
@@ -820,6 +1006,36 @@ const BrushGallery = (() => {
       if (!draw) return
       const { k, i, g, inv } = draw
       const [x, y] = at(stage.firstElementChild, e, inv)
+      if (k === 'copy') {
+        const { part, jitter, ranges } = draw
+        const dx = x - draw.x,
+          dy = y - draw.y
+        if (!draw.changed && Math.hypot(dx, dy) < draw.z * 2) return
+        const px = part.x + dx,
+          py = part.y + dy
+        const nearest = g.closest(px, py)
+        const position = ranges
+          .map(([lo, hi]) => Math.max(lo, Math.min(hi, nearest)))
+          .reduce((a, b) => (Math.abs(a - nearest) < Math.abs(b - nearest) ? a : b))
+        const h = g.at(position)
+        const offset = Math.min(8, Math.max(-8, normalOffset(h, px, py) - jitter))
+        try {
+          setCopy({ position, offset })
+          draw.changed = true
+          preview()
+          const fields = { 'single.position': position * 100, 'single.offset': offset }
+          for (const [key, value] of Object.entries(fields)) {
+            const field = q('[data-bind="' + key + '"]')
+            if (field) field.value = +value.toFixed(3)
+          }
+        } catch (error) {
+          restore(draw.old)
+          draw = null
+          render()
+          ui.check(error)
+        }
+        return
+      }
       if (k === 'pt') {
         o.points[i] = [Math.min(1, Math.max(0, x / o.w)), Math.min(1, Math.max(0, y / o.h))]
         form = 'free'
@@ -832,8 +1048,10 @@ const BrushGallery = (() => {
     })
     stage.addEventListener('pointerup', () => {
       if (!draw) return
-      if (M.spine(o).length > 0.01) commit(draw.old)
-      else restore(draw.old)
+      if (draw.k !== 'copy' || draw.changed) {
+        if (M.spine(o).length > 0.01) commit(draw.old)
+        else restore(draw.old)
+      }
       draw = null
       render()
     })

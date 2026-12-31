@@ -225,13 +225,27 @@ const BrushPath = (() => {
       const at = position(pin.at, o.closed)
       return at == null ? [] : [{ ...pin, at }]
     })
-    r.tracks = r.tracks.flatMap((track) => {
-      const freq = Math.max(
-        o.closed ? 3 : 1,
-        Math.min(460, Math.round(g.length / Math.max(0.5, track.step * o.unit * o.spacing))),
-      )
+    const frequencies = BioBrush.frequencies(o, g)
+    r.tracks = r.tracks.flatMap((track, index) => {
+      const freq =
+        frequencies[index] ||
+        Math.max(
+          o.closed ? 3 : 1,
+          Math.min(460, Math.round(g.length / Math.max(0.5, track.step * o.unit * o.spacing))),
+        )
       const phase = BioBrush.lines.includes(track.kind) ? track.phase : (track.phase - freq * lo) % 1
-      return project(track.start, track.end).map(([start, end]) => ({ ...track, start, end, phase }))
+      return project(track.start, track.end).map(([start, end]) => {
+        const out = { ...track, start, end, phase }
+        if (track.copies) {
+          out.copies = track.copies.flatMap((edit) => {
+            const assigned = position(edit.position ?? edit.at, o.closed)
+            if (assigned == null || assigned < start - EPS || assigned > end + EPS) return []
+            const at = position(edit.at, o.closed) ?? assigned
+            return [{ ...edit, at, ...(edit.position == null ? {} : { position: assigned }) }]
+          })
+        }
+        return out
+      })
     })
     check(r.pins.length || r.tracks.length, 'One section would be empty. Choose another cut.')
     return BioBrush.validate(r)

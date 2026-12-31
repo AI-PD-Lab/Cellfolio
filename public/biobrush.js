@@ -124,8 +124,30 @@ const BioBrush = (() => {
   }
   const layerKeys = ['kind', 'color', 'edge', 'detail', 'size', 'offset', 'turn', 'flip', 'width', 'hidden']
   const options = {
-    tracks: [...layerKeys, 'step', 'phase', 'start', 'end', 'jitter', 'amplitude', 'ignoreGaps'],
+    tracks: [...layerKeys, 'step', 'phase', 'start', 'end', 'jitter', 'amplitude', 'ignoreGaps', 'copies'],
     pins: [...layerKeys, 'at', 'gap'],
+  }
+  const copyKeys = [...layerKeys, 'position']
+  const swatches = ['color', 'edge', 'detail']
+  function overrides(value) {
+    const used = new Set()
+    return list(value, 461).map((item) => {
+      fields(item, ['at', ...copyKeys])
+      const at = n(item.at, 0, 1)
+      check(!used.has(at), 'A repeat can only be customized once.')
+      used.add(at)
+      const out = { at }
+      for (const [key, v] of Object.entries(item)) {
+        if (key === 'at') continue
+        if (key === 'kind') out.kind = one(v, icons)
+        else if (swatches.includes(key)) out[key] = ink(v)
+        else if (key === 'hidden' || key === 'flip') out[key] = bit(v)
+        else if (key === 'position') out[key] = n(v, 0, 1)
+        else out[key] = n(v, ...limits[key])
+      }
+      check(Object.keys(out).length > 1, 'Choose a setting to override on this copy.')
+      return out
+    })
   }
   function unit(raw, pin = false) {
     fields(raw, pin ? options.pins : options.tracks)
@@ -150,7 +172,13 @@ const BioBrush = (() => {
       const value = raw[k] ?? d
       v[k] = typeof d === 'boolean' ? bit(value) : n(value, ...limits[k])
     }
-    if (!pin) check(v.start < v.end, 'End a track after its start.')
+    if (!pin) {
+      check(v.start < v.end, 'End a track after its start.')
+      if (raw.copies != null) {
+        const value = overrides(raw.copies)
+        if (value.length) v.copies = value
+      }
+    }
     return v
   }
   const fieldsTop = ['preset', 'palette', 'tracks', 'pins', 'fill', 'profile', 'gaps', 'seed']
@@ -159,6 +187,10 @@ const BioBrush = (() => {
     const preset = one(r.preset ?? 'bilayer', Object.keys(recipes))
     const palette = one(r.palette ?? 'ocean', Object.keys(colors))
     const tracks = list(r.tracks, 18).map((v) => unit(v))
+    check(
+      tracks.reduce((n, t) => n + (t.copies?.length || 0), 0) <= 2400,
+      'Keep up to 2,400 customized copies.',
+    )
     const pins = list(r.pins || [], 96).map((v) => unit(v, true))
     check(tracks.length || pins.length, 'Keep a track or an individual marker.')
     const profile = list(r.profile || [], 24)
@@ -576,7 +608,10 @@ const BioBrush = (() => {
     const tones = colors[one(key, Object.keys(colors))]
     const convert = (c) => (old.includes(c) ? tones[old.indexOf(c)] : c)
     for (const t of [...v.tracks, ...v.pins]) {
-      for (const k of ['edge', 'detail', 'color']) t[k] = convert(t[k])
+      for (const k of swatches) {
+        t[k] = convert(t[k])
+        for (const v of t.copies || []) if (v[k]) v[k] = convert(v[k])
+      }
     }
     if (v.fill) v.fill = convert(v.fill)
     v.palette = key
@@ -1368,23 +1403,98 @@ const BioBrush = (() => {
         [0.022, 0],
       ])
   }
+  function frequencies(o, g) {
+    const units = o.ribbon.tracks.map((t) =>
+      lines.includes(t.kind) || t.hidden
+        ? 0
+        : Math.max(1, Math.min(460, Math.round(g.length / Math.max(0.5, t.step * o.unit * o.spacing)))),
+    )
+    const rate = Math.min(1, 2400 / (units.reduce((a, b) => a + b, 0) || 1))
+    return units.map((n) => (n ? Math.max(o.closed ? 3 : 1, Math.floor(n * rate)) : 0))
+  }
+  // An override follows the closest original repeat in arc length as spacing,
+  // path length or count changes. Keep displaced edits for later expansion.
+  function slots(t, n, closed) {
+    const phase = ((t.phase % 1) + 1) % 1
+    const last = closed || phase > 1e-8 * n ? n - 1 : n
+    const anchor = (i) => clamp(0, 1, (i + phase) / n)
+    const changes = new Map()
+    for (const [index, edit] of (t.copies || []).entries()) {
+      const candidate = Math.round(edit.at * n - phase)
+      const i = closed ? ((candidate % n) + n) % n : clamp(0, last, candidate)
+      const delta = Math.abs(edit.at - anchor(i))
+      const distance = closed ? Math.min(delta, 1 - delta) : delta
+      const previous = changes.get(i)
+      if (!previous || distance < previous.distance) changes.set(i, { index, distance, edit })
+    }
+    return { anchor, changes, last }
+  }
+  function changeCopy(o, options) {
+    const { index: layer, copy, action, values } = options
+    const layers = o.ribbon.tracks
+    if (action === 'resetCopies' && layer == null) {
+      for (const t of layers) delete t.copies
+      return
+    }
+    const t = layers[index(layer, layers)]
+    if (action === 'resetCopies') {
+      delete t.copies
+      return
+    }
+    const n = frequencies(o, spine(o))[layer]
+    check(n, 'Choose a visible layer with repeated motifs.')
+    const { last, anchor, changes } = slots(t, n, o.closed)
+    check(
+      Number.isInteger(copy) && copy >= 0 && copy <= last,
+      'Choose a repeat on this layer. Inspect the brush to see copy numbers.',
+    )
+    const current = changes.get(copy)
+    const item = { ...(current?.edit || { at: anchor(copy) }) }
+    if (action === 'editCopy') {
+      fields(values, copyKeys)
+      if (values.position != null)
+        check(
+          geometry(o)
+            .ranges(t)
+            .some(([a, b]) => values.position >= a && values.position <= b),
+          'Choose a position on the visible part of this layer.',
+        )
+      for (const [key, v] of Object.entries(values)) {
+        if (v === null) delete item[key]
+        else item[key] = v
+      }
+    }
+    const next = [...(t.copies || [])]
+    if (current) next.splice(current.index, 1)
+    if (action === 'editCopy' && Object.keys(item).length > 1) next.push(item)
+    if (next.length) t.copies = overrides(next)
+    else delete t.copies
+  }
+  function copyStyle(track, edit) {
+    const { copies, ...base } = track
+    if (!edit) return base
+    const { at, position, ...style } = edit
+    return { ...base, ...style }
+  }
   function compile(o, individual = false) {
     const r = o.ribbon,
       g = geometry(o)
     const paths = [],
       positions = [],
+      copies = [],
       counts = []
     let cursor = 0,
       total = 0
     const begin = (category, index, label) => {
-      const batches = new Map()
+      const batches = new Map(),
+        instance = cursor
       const add = (d, fill, stroke, width, order) => {
         if (!d) return
         const weight = stroke === 'none' ? 0 : clamp(0.1, 100, round(width))
         const key = [order, fill, stroke, weight].join('.')
         let a = batches.get(key)
         if (!a || a.d.length + d.length > 90000) {
-          a = { d: '', fill, stroke, weight, category, index, label, order, instance: cursor }
+          a = { d: '', fill, stroke, weight, category, index, label, order, instance }
           batches.set(key, a)
           paths.push(a)
         }
@@ -1397,12 +1507,7 @@ const BioBrush = (() => {
       start(g.trace + 'Z', r.fill, 'none', 0, 0)
       if (o.drawProgress != null) paths.at(-1).alpha = Math.min(1, (o.drawProgress - 0.72) / 0.28)
     }
-    const countsAll = r.tracks.map((t) =>
-      lines.includes(t.kind) || t.hidden
-        ? 0
-        : Math.max(1, Math.min(460, Math.round(g.length / Math.max(0.5, t.step * o.unit * o.spacing)))),
-    )
-    const rate = Math.min(1, 2400 / (countsAll.reduce((a, b) => a + b, 0) || 1))
+    const rates = frequencies(o, g)
     let state = (r.seed * 37 + 233) >>> 0
     const random = () => {
       state = (Math.imul(state, 1664525) + 1013904223) >>> 0
@@ -1419,19 +1524,42 @@ const BioBrush = (() => {
         counts[index] = 1
         continue
       }
-      const n = Math.max(o.closed ? 3 : 1, Math.floor(countsAll[index] * rate))
+      const n = rates[index]
+      const { anchor, changes, last } = slots(t, n, o.closed)
       const pieces = g.ranges(t)
       for (let i = 0; i <= n; i++) {
-        const s = (i + (((t.phase % 1) + 1) % 1)) / n
         const z = random()
-        if (s > 1 + 1e-8 || (o.closed && s >= 1 - 1e-8) || !pieces.some(([a, b]) => s >= a && s <= b))
-          continue
+        if (i > last) continue
+        const base = anchor(i)
+        const edit = changes.get(i)?.edit
+        const s = edit?.position ?? base
+        if (!pieces.some(([a, b]) => s >= a && s <= b)) continue
+        const stamp = edit ? copyStyle(t, edit) : t
         const h = g.at(s)
-        if (individual) cursor++
-        motif(o, t, h, z * t.jitter, individual ? begin('tracks', index, label) : layer)
+        const separate = individual || !!edit
+        if (separate) cursor++
+        const [x, y] = h.shift(stamp.offset + z * t.jitter * 0.23)
+        const position = {
+          track: index,
+          copy: i,
+          at: s,
+          x,
+          y,
+          ...(edit ? { edited: true, anchor: base } : {}),
+        }
+        if (individual)
+          copies.push({
+            ...position,
+            instance: cursor,
+            anchor: base,
+            hidden: stamp.hidden,
+            edit,
+            kind: stamp.kind,
+          })
+        if (stamp.hidden) continue
+        motif(o, stamp, h, z * t.jitter, separate ? begin('tracks', index, alphabet[stamp.kind]) : layer)
         counts[index]++
-        const [x, y] = h.shift(t.offset + z * t.jitter * 0.23)
-        positions.push({ track: index, at: s, x, y })
+        positions.push(position)
         total++
       }
     }
@@ -1445,15 +1573,25 @@ const BioBrush = (() => {
       total++
     }
     paths.sort((a, b) => a.instance - b.instance || a.order - b.order)
-    return { paths, positions, counts, total, length: g.length, geometry: g }
+    return {
+      paths,
+      positions,
+      counts,
+      total,
+      length: g.length,
+      geometry: g,
+      ...(individual ? { copies } : {}),
+    }
   }
-  function svg(output) {
+  function svg(output, editable = false) {
     return (
       '<g stroke-linejoin="round" stroke-linecap="round">' +
       output.paths
         .map(
           (p) =>
-            '<path d="' +
+            '<path' +
+            (editable && p.category === 'tracks' ? ' data-ink-instance="' + p.instance + '"' : '') +
+            ' d="' +
             p.d +
             '" fill="' +
             p.fill +
@@ -1520,7 +1658,8 @@ const BioBrush = (() => {
     check(l.paths.length && l.paths.length <= 1500, 'Choose fewer elements or release by layer.')
     const groups = new Map()
     return l.paths.map((p) => {
-      if (!groups.has(p.instance)) groups.set(p.instance, uid())
+      const group = a.individual ? p.instance : p.category + '.' + p.index
+      if (!groups.has(group)) groups.set(group, uid())
       const shape = {
         kind: 'path',
         id: uid(),
@@ -1534,7 +1673,7 @@ const BioBrush = (() => {
         layerName: p.label + ' · ' + (p.index + 1),
         d: p.d,
         matrix: [1 / o.w, 0, 0, 1 / o.h, 0, 0],
-        group: groups.get(p.instance),
+        group: groups.get(group),
         join: 'round',
         cap: 'round',
       }
@@ -1619,7 +1758,10 @@ const BioBrush = (() => {
     const action = a.action || 'set'
     const original = o.ribbon
     let r = structuredClone(o.ribbon || preset(a.preset || 'bilayer', a.palette))
-    if (action === 'set') {
+    if (['editCopy', 'resetCopy', 'resetCopies'].includes(action)) {
+      check(original, 'Choose a biological brush with repeated motifs.')
+      changeCopy({ ...o, ribbon: r }, a)
+    } else if (action === 'set') {
       if (a.preset) {
         r = preset(a.preset, a.palette)
         if (!o.layerName || o.layerName === recipes[o.ribbon?.preset]?.label)
@@ -1685,12 +1827,13 @@ const BioBrush = (() => {
   }
   function inspect(o, a = {}) {
     check(o?.ribbon, 'Choose a biological brush.')
-    const info = compile(o)
+    const info = compile(o, true)
     const skip = Math.floor(n(a.offset ?? 0, 0, 2600)),
       max = Math.floor(n(a.limit ?? 80, 1, 2600))
     return {
       id: o.id,
       settings: o.ribbon,
+      hiddenCopies: info.copies.filter((p) => p.hidden).map(({ track, copy, at }) => ({ track, copy, at })),
       counts: info.counts,
       length: info.length,
       total: info.total,
@@ -1698,7 +1841,19 @@ const BioBrush = (() => {
     }
   }
   const guide = () => ({
-    actions: ['insert', 'set', 'add', 'update', 'remove', 'move', 'release'],
+    actions: [
+      'insert',
+      'set',
+      'add',
+      'update',
+      'remove',
+      'move',
+      'editCopy',
+      'resetCopy',
+      'resetCopies',
+      'release',
+    ],
+    copyFields: copyKeys,
     forms,
     palettes: colors,
     tracks: repeats,
@@ -1708,6 +1863,7 @@ const BioBrush = (() => {
     units:
       'Track and pin offsets, sizes, gaps, spacings and line widths are fractions of the brush unit in pixels. Pin at, start and end are fractions of length. turn is degrees. Profile pairs [fraction, size] adjust thickness, gaps are [from,to] pairs.',
     notes: [
+      'Use editCopy with zero-based index (track) and copy from inspect_brush. Set values to change color, detail, edge, kind, size, offset, width, turn, flip, hidden or position (0 to 1). A null value inherits the track again. ResetCopy restores one. Use resetCopies with index for one track or without for all.',
       'Browse presets with browse_brushes. Request one preset to obtain all settings. Use from to sample the chosen path, ellipse, line or rectangle at insert. Path coordinates are snapshots.',
       'Set can replace the preset, palette or values containing tracks, pins, fill, profile, gaps and seed. Use section tracks or pins with index and values for a single change. Release creates native vector layers. keep leaves a copy of the source. individual groups by motif.',
     ],
@@ -1749,6 +1905,8 @@ const BioBrush = (() => {
     spine,
     geometry,
     compile,
+    frequencies,
+    copyStyle,
     bounds,
     matches,
     draw,
