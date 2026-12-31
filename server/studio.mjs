@@ -124,6 +124,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ...base,
         ids: array(layerId, 80),
         question: text('A short task or question, for example “Align and space the selected layers”.'),
+        skill: {
+          ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
+          description: 'Optional shortcut for one question. Omit for automatic routing.',
+        },
         mode: oneOf('chat', 'edit', 'draft'),
         preview: simple('boolean', 'Include the proposed page as a PNG when changes are available.'),
         useModel: simple(
@@ -2638,15 +2642,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     )
     const findIcon = (key) => engine.search(key, 6).find((o) => o.id === key)
     const { context, refs } = editor.AssistantEdits.context(doc, ids, doc.things, findIcon)
-    const request = { question: a.question, mode: a.mode || 'chat', context }
+    const request = { question: a.question, skill: a.skill, mode: a.mode || 'chat', context }
+    const task = editor.StudioAssistant.route(request)
     const env = { refs, doc }
     const modelAvailable = !!engine.localAI?.available()
     const result = { saved: false, modelAvailable, source: 'tools', board: B.active(doc) }
+    if (task.skill) result.skill = task.skill
     let r = editor.StudioAssistant.suggest(engine, request, env)
     if (
       science &&
       (r.actions?.length || r.topic) &&
-      /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(a.question)
+      /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(task.question)
     ) {
       if (!searchIndex) await workspaceGuide({ limit: 1 })
       if (searchIndex) {
@@ -2661,7 +2667,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const mode = r.generate
       if (modelAvailable && a.useModel !== false) {
         r = await engine.localAI.respond({
-          question: a.question,
+          question: task.question,
           context: r.context || context,
           edit: mode === 'edit',
           draft: mode === 'draft',
@@ -2696,7 +2702,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         return { title, ...(icon ? { icon } : {}) }
       })
       const title = label(r.title, 76) || 'New diagram'
-      result.draft = { title, stages }
+      const options = editor.StudioAssistant.appearance(task.raw)
+      result.draft = { title, stages, ...options }
+      if (stages.every((s) => s.icon)) {
+        result.figure = {
+          name: title,
+          ...options,
+          steps: stages.map(({ title: label, icon }) => ({ label, icon })),
+        }
+      }
       commands = [
         { op: 'diagram', options: { layerName: title, values: { style: 'solid', steps: stages } } },
       ]
@@ -2707,11 +2721,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       result.changes = review.changes
       result.next =
         'Inspect the changed layers and commands. To test them against this page, pass commands to edit_figure with dryRun true and the same source and board.'
+      if (result.figure)
+        result.next =
+          'Review the new figure and pass figure to create_figure to save it. The optional diagram commands insert a compact version into the current page.'
       if (a.preview) {
         check(engine.graphics?.png, 'Use a desktop edition for PNG previews.')
-        const width = Math.max(1, Math.min(Math.round(doc.w), 1080, Math.floor((1500 * doc.w) / doc.h)))
-        result.preview =
-          'data:image/png;base64,' + (await engine.graphics().png(review.doc, { width })).bytes
+        const view = result.figure ? engine.compose(result.figure) : review.doc
+        const width = Math.max(1, Math.min(Math.round(view.w), 1080, Math.floor((1500 * view.w) / view.h)))
+        result.preview = 'data:image/png;base64,' + (await engine.graphics().png(view, { width })).bytes
       }
     }
     return result

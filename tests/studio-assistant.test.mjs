@@ -383,3 +383,64 @@ test('The local assistant proposes matched graph layouts and offers analysis gui
   ])
     assert.match(ask(question, 'chat', ids, doc).text, expected)
 })
+
+test('The same chat handles subject requests, action verbs and questions without a selector', () => {
+  const skill = (question) => A.StudioAssistant.route({ question }).skill
+  for (const q of [
+    'Can you build a figure comparing two groups?',
+    'Turn this into a diagram',
+    'Draw a 3-stage figure about stem cells',
+    'I would like a model diagram of the steps',
+    'Input → Encoder → Classifier',
+    '/build DNA, RNA, protein',
+  ])
+    assert.equal(skill(q), 'build', q)
+  for (const q of [
+    'How can I build a diagram?',
+    'What does DNA → RNA mean?',
+    'Change “A → B” to “A B”',
+    'Add a model block called “Encoder”',
+    'Set my figure title to “Draft”',
+  ])
+    assert.notEqual(skill(q), 'build', q)
+  for (const q of [
+    'Build me a figure of DNA, RNA, and protein?',
+    'Please draw a pathway from DNA to RNA to protein.',
+    '/build DNA\nRNA\nprotein',
+    'Workflow: DNA then RNA then protein',
+  ]) {
+    assert.deepEqual(
+      ask(q).stages?.map((s) => s.label),
+      ['DNA', 'RNA', 'protein'],
+      q,
+    )
+  }
+  assert.equal(ask('/check').review, null)
+  assert.ok(ask('/edit Align the labels along their top edge').review)
+  assert.ok(ask('/find DNA brush').actions?.length)
+})
+test('MCP chooses the build skill, returns an editable recipe and renders the same diagram as the app', async () => {
+  const api = service(E, {}, 'http://127.0.0.1:4173')
+  const result = await api.execute('assist_figure', {
+    question: 'Build a teal cycle of DNA → RNA → protein',
+    preview: true,
+    useModel: false,
+  })
+  assert.equal(result.skill, 'build')
+  assert.equal(result.figure.layout, 'cycle')
+  assert.equal(result.figure.palette, 'teal')
+  assert.deepEqual(
+    result.figure.steps.map((o) => o.label),
+    ['DNA', 'RNA', 'protein'],
+  )
+  const fig = E.compose(result.figure)
+  const expected = await E.graphics().png(fig, { width: 1080 })
+  assert.ok(result.preview.endsWith(expected.bytes))
+  assert.equal(result.saved, false)
+  const use = await api.execute('assist_figure', {
+    question: 'Input, Encoder and Classifier',
+    skill: 'build',
+  })
+  assert.equal(use.figure.steps.length, 3)
+  await assert.rejects(api.execute('assist_figure', { question: 'hi', skill: 'other' }))
+})

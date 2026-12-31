@@ -17,7 +17,6 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await run(
     'providers=[{id:"codex",name:"Codex",connected:true},{id:"apple",name:"Apple Intelligence"}];modelId="codex";sel=["caption","cap2"];openPanel("assistant")',
   )
-  await p.locator('#chatMode').selectOption('edit')
 
   const message = async (text) => {
     await p.locator('#prompt').fill(text)
@@ -67,7 +66,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await wait('!$("#assistantReview")&&!$(".ar-review")')
   assert.equal(await run('JSON.stringify(doc)'), original)
   reply = { used: true, text: 'Unsafe', commands: [{ op: 'delete', ids: ['L1'] }] }
-  await message('Reject unsafe commands')
+  await message('Make the selected text bolder')
   assert.match(await run('messages.at(-1).text'), /supported/)
   assert.equal(await run('JSON.stringify(doc)'), original)
   reply = {
@@ -86,6 +85,6 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   assert.match(await run('messages.at(-1).text'), /selection changed/)
   assert.equal(await run('JSON.stringify(doc)'), original)
   await p.locator('#models').selectOption('apple')
-  assert.equal(await run('$("#chatMode").value'), 'chat')
-  assert.equal(await p.locator('#chatMode [value=edit]').count(), 0)
+  assert.equal(await p.locator('#chatMode').count(), 0)
+  assert.equal(await run('messages.length'), 0)
 })

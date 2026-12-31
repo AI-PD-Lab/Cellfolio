@@ -102,6 +102,7 @@ export const extensions = [
   'public/review.js',
   'public/versions.js',
   'public/assistant-edits.js',
+  'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',
   'public/artwork-kit.js',

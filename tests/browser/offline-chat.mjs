@@ -21,7 +21,7 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
     await wait('!chatBusy&&messages.length>=' + String(n + 2))
   }
   const original = await run('JSON.stringify(doc)')
-  assert.equal(await run('$("#chatMode").value'), 'chat')
+  assert.equal(await p.locator('#chatMode').count(), 0)
   await message('What am I editing?')
   assert.match(await run('messages.at(-1).text'), /2 selected layers/)
   assert.doesNotMatch(await run('messages.at(-1).text'), /hidden|recognition of/)
@@ -55,7 +55,6 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await p.keyboard.press('Escape')
   await wait('!$("dialog[open]")')
   await run('openPanel("assistant");resetChat()')
-  await p.locator('#chatMode').selectOption('edit')
   await message('Add a 24 base pair DNA brush')
   await click('.ar-review')
   await wait('$("#arPreview1")?.naturalWidth>0')

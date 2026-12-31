@@ -941,6 +941,11 @@ const GuideBook = (() => {
         'panel:assistant',
       ],
       [
+        'Build and refine a draft',
+        'Ask “Build a figure showing Input → Encoder → Classifier”. Try “Use the teal palette” or “Make it a cycle”. Review the draft, insert the group or open a new tab. Type / for shortcuts that work for one message.',
+        'builder',
+      ],
+      [
         'Inspect a proposal',
         'Compare the original and the proposed layers. Check the wording and visual result before you apply. A single undo restores the original.',
       ],

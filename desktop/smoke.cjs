@@ -34,6 +34,11 @@ module.exports = async function audit(win) {
       const spots=await LabUI.request('image',{sources:[{sample:'spots'}],recipe:{steps:['fiji.gaussian','fiji.auto_threshold','fiji.particles'].map(op=>({op}))}})
       if(!spots.preview||!spots.tables?.some(t=>t.rows?.length))throw Error('Built-in ImageJ workflow is incomplete')
       counts.measured=spots.tables[0].rows.length
+      const scans=await LabUI.request('image',{sources:[{sample:'motion'}],recipe:{steps:[{op:'scan.kinetics',roi:{type:'line',x1:13,y1:69,x2:124,y2:81},params:{first:1,last:20,view:'Kymograph',width:5}}]}})
+      if(scans.plots?.[0]?.raster?.height!==20||typeof LineScan.open!=='function'||counts.image<431)throw Error('Missing line scans')
+      const scanPlot=ScienceData.chart({plot:scans.plots[0]})
+      if(!ScientificDrawing.svg(scanPlot).includes('data:image/png;base64,'))throw Error('Missing calibrated intensity map')
+      counts.scanSamples=scanPlot.plot.raster.width
     }
     if(${process.env.CELLFOLIO_CONNECTED_TEST === '1'}){
       const desktopApps=await DesktopExchange.request({action:'info'})
@@ -73,12 +78,14 @@ module.exports = async function audit(win) {
     if(!messages.at(-1)?.proposal?.count||!document.querySelector('.ar-review'))throw Error('Missing built-in editing proposal '+messages.at(-1)?.text)
     resetChat()
     await sendChat('Draft DNA → RNA → protein')
-    if(messages.at(-1)?.plan?.steps.length!==3)throw Error('Built-in draft failed')
+    if(messages.at(-1)?.plan?.steps.length!==3||document.querySelector('#chatMode'))throw Error('Built-in draft failed')
+    await sendChat('Make it a cycle')
+    if(messages.at(-1)?.plan?.layout!=='cycle'||!document.querySelector('.reviewDraft'))throw Error('Follow-up failed')
     resetChat()
     if(offline[0].model){
-      await sendChat('Design a three-stage diagram of data input, model training and testing.',true)
+      await sendChat('Design a three-stage diagram of image classification.')
       const reply=messages.at(-1)
-      if(!reply?.plan||reply.plan.steps.length<2)throw Error('Built-in model failed '+(reply?.text||''))
+      if(!reply?.plan||reply.plan.steps.length<2||!reply.source?.includes('model'))throw Error('Built-in model failed '+(reply?.text||''))
       resetChat()
       ai='Built-in model'
     }
@@ -110,7 +117,7 @@ module.exports = async function audit(win) {
     }
     if(available.some(p=>p.id==='apple') && ${process.env.CELLFOLIO_LOCAL_MODEL_TEST === '1'}){
       panel='assistant';providers=available;modelId='apple';panelUI()
-      await sendChat('Draw gene expression from DNA to RNA to protein.',true)
+      await sendChat('Draw a figure of gene expression from DNA to RNA to protein.')
       const plan=messages.at(-1).plan
       if(!plan)throw Error('Draft failed: '+messages.at(-1).text)
       builder(plan)

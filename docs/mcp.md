@@ -28,9 +28,14 @@ Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs t
 | “How do I import a CDXML file?” | A step from the guide and a button to open the chemical editor |
 | “Draft Input → Encoder → Classifier” | A new figure with your exact stage labels |
 
-- **Chat** recognizes figure commands and questions about tools. A request to change the page opens a proposal for review. The language model can also suggest titles or captions.
-- **Draft figure** builds a short sequence of labeled stages for review. Supply two to eight labels separated by arrows to preserve your wording.
-- **Propose edits** accepts changes to selected or named layers. Compare the preview, then discard or apply. Applying creates one undo step. If the selection or page has changed, request an updated proposal.
+<p align="center"><img src="images/assistant-skills.png" width="1040" alt="The assistant updates the title on a draft comparison of two cell types. Both drafts have a preview alongside the unchanged working figure."></p>
+
+Use the same conversation for questions, drawings and edits. The **Skills** button and `/` offer shortcuts for a single message. **Build** in the toolbar opens the same composer.
+
+1. Ask “Build a figure showing Input → Encoder → Classifier”. Use two to eight short labels. Arrows preserve the sequence.
+2. Continue with “Make it a cycle”, “Use the teal palette” or “Add Output after Classifier”. Each version has its own preview.
+3. Choose **Review draft** to change artwork, text and order. **Insert in this figure** places the drawing as a group. **Open in new tab** creates a separate page in a new project.
+4. Ask a question or describe a change. For edits to existing layers compare the preview, then discard or apply. Applying creates one undo step. If the page or selection changes, request an updated proposal.
 
 The built-in model can make mistakes. Check generated text, stage names, comparisons and figures before using them. Layout checks use bounded layer metadata. The model cannot see the contents of an image. The browser and lighter builds keep layout, editing, exact drafts and guide lookup without generative writing.
 
@@ -42,7 +47,7 @@ The connected session exposes a single read-only tool called `current_figure`. I
 
 **Information sent.** The provider can receive your message, recent conversation and figure metadata. Ordinary chat can include the figure name, dimensions and up to 40 visible object labels and positions. Edit proposals can include up to 80 visible layers, selected attributes and diagram labels within the text budget. Cellfolio omits raw worksheet cells, image pixels and molecular coordinates from this tool. Text on the page may itself contain sensitive information. The selected provider's usage and data policies apply.
 
-Some optional connections support only chat and drafting. Cellfolio’s own editing tools remain available by switching back to **Cellfolio**.
+For connections that support only questions and drafting, Cellfolio handles supported layer edits locally.
 
 ## Connect a project collection
 
@@ -80,14 +85,14 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
   "id": "PROJECT_ID",
   "ids": ["caption-a", "caption-b", "caption-c"],
   "question": "Align the labels along their top edge and use 24 px gaps",
-  "mode": "edit",
   "useModel": false,
   "preview": true
 }
 ```
 
-- Replace the example IDs with values from `inspect_figure`. Choose `chat`, `edit` or `draft`. Set `useModel` to false for deterministic commands and guide lookup only.
+- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
+- For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. The diagram command places a compact alternative on an existing page.
 - Pass approved commands to `edit_figure` with the same project and board IDs. Set `dryRun` to true to check the edit before making a revision.
 
 ## Use an included protein

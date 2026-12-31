@@ -1,6 +1,6 @@
 let messages = [],
   chatBusy = false,
-  chatMode = 'chat',
+  chatSkill = '',
   modelId = '',
   chatInput = '',
   providers,
@@ -50,14 +50,7 @@ function makePlan(result, prompt) {
   })
   return {
     name: String(result.title || 'Figure draft').slice(0, 80),
-    layout: /cycle|circular/i.test(prompt)
-      ? 'cycle'
-      : /compar|versus/i.test(prompt)
-        ? 'comparison'
-        : /grid/i.test(prompt)
-          ? 'grid'
-          : 'pathway',
-    palette: 'violet',
+    ...AssistantSkills.appearance(prompt),
     steps,
     fromChat: true,
     unmatched,
@@ -73,12 +66,22 @@ const builtInChatTools = () => ({
   model: false,
 })
 
-async function chatResult(provider, prompt, mode, state, previous, signal) {
+async function chatResult(provider, intent, state, previous, signal) {
   const local = provider.id === 'built-in'
-  const ask = { question: prompt, mode, context: state?.context }
-  let requested = mode,
-    context = mode === 'edit' ? state.context : canvasSummary()
-  if (local) {
+  const nativeTools =
+    local ||
+    (intent.skill === 'edit' && !provider.connected) ||
+    (intent.forced && ['find', 'check'].includes(intent.skill))
+  const prompt = intent.question
+  const mode = intent.mode
+  const ask = {
+    question: intent.raw,
+    ...(intent.forced ? { skill: intent.skill } : {}),
+    context: state.context,
+  }
+  let requested = intent.skill === 'edit' ? 'edit' : mode,
+    context = requested === 'edit' ? state.context : canvasSummary()
+  if (nativeTools) {
     const env = { refs: state.refs, doc }
     let answer = StudioAssistant.suggest(engine, ask, env)
     if (
@@ -92,12 +95,12 @@ async function chatResult(provider, prompt, mode, state, previous, signal) {
     }
     if (!answer.generate) return { ...answer, source: 'On this device' }
     requested = answer.generate
-    if (!provider.model)
+    if (!local || !provider.model)
       return {
         ...StudioAssistant.fallback(engine, { ...ask, mode: requested }, env),
         source: 'On this device',
       }
-    if (answer.context) context = answer.context
+    context = answer.context || (requested === 'edit' ? state.context : canvasSummary())
   }
   const response = await fetch('/api/assistant', {
     method: 'POST',
@@ -128,10 +131,48 @@ async function chatResult(provider, prompt, mode, state, previous, signal) {
   if (requested === 'draft') return { source, title: r.title, stages: r.stages, draft: true }
   return { text: r.text, source }
 }
-async function sendChat(prompt, asDraft = false, propose = false) {
+function draftMessage(plan, source) {
+  plan.steps = plan.steps.map((s) => {
+    if (s.icon) return { label: s.label, icon: s.icon }
+    const match = StudioAssistant.draftIcon(engine, { label: s.label, icon: s.label }, plan.steps)
+    return { label: s.label, icon: match?.id || null }
+  })
+  plan.unmatched = plan.steps.filter((s) => !s.icon).map((s) => s.label)
+  return {
+    plan,
+    source,
+    skill: 'build',
+    revision: saveIteration,
+    text:
+      plan.name +
+      '\n' +
+      plan.steps.map((s) => s.label).join(['comparison', 'grid'].includes(plan.layout) ? ' · ' : ' → ') +
+      (plan.unmatched.length
+        ? '\nChoose artwork for ' + plan.unmatched.join(', ') + ' in the preview.'
+        : ''),
+  }
+}
+function selectChatSkill(id = '', preset) {
+  if (chatBusy) return
+  chatSkill = id
+  if (preset != null) chatInput = preset
+  if (panel !== 'assistant') openPanel('assistant')
+  else refreshChat()
+  $('#prompt')?.focus()
+}
+async function sendChat(prompt, skill = '') {
   const provider = providers?.find((p) => p.id === modelId)
-  if (chatBusy || !provider || !prompt.trim()) return
-  const state = propose || provider.id === 'built-in' ? AssistantReview.capture() : null
+  if (chatBusy || !provider) return
+  const shortcut = AssistantSkills.split(prompt)
+  const requested = shortcut.skill || skill
+  if (!shortcut.text && requested !== 'check') {
+    if (requested) selectChatSkill(requested, '')
+    return
+  }
+  prompt = shortcut.text || 'Check the layout'
+  const last = messages.at(-1)
+  const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
+  const state = AssistantReview.capture()
   const previous = messages
     .slice(-6)
     .map((m) => (m.me ? 'You' : 'Assistant') + ': ' + m.text)
@@ -140,39 +181,37 @@ async function sendChat(prompt, asDraft = false, propose = false) {
   const key = chatKey
   const task = (chatTask = new AbortController())
   chatInput = ''
+  chatSkill = ''
   chatBusy = true
-  messages.push({ me: true, text: prompt })
+  messages.push({ me: true, text: prompt, shortcut: requested })
   refreshChat()
   try {
-    const r = await chatResult(
-      provider,
-      prompt,
-      asDraft ? 'draft' : propose ? 'edit' : 'chat',
-      state,
-      previous,
-      task.signal,
-    )
+    // Only the most recent, unplaced draft can receive an implicit follow-up.
+    // If the canvas has changed since, ordinary editing takes precedence.
+    if (
+      !requested &&
+      last?.plan &&
+      !last.placed &&
+      (last.revision === saveIteration || /\bdraft\b/i.test(prompt))
+    ) {
+      const revision = AssistantSkills.refine(prompt, last.plan)
+      if (revision) {
+        messages.push(
+          revision.error
+            ? { text: revision.error }
+            : draftMessage(revision.plan, 'Revised draft · On this device'),
+        )
+        return
+      }
+    }
+    const r = await chatResult(provider, intent, state, previous, task.signal)
     if (key !== chatKey || task.signal.aborted || !r) return
     const source = r.source
     if (r.review || Array.isArray(r.commands))
-      messages.push({ ...AssistantReview.receive(r, state), source })
-    else if (r.draft || Array.isArray(r.stages)) {
-      const plan = makePlan(r, prompt)
-      messages.push({
-        plan,
-        source,
-        text:
-          plan.name +
-          '\n' +
-          plan.steps.map((s) => s.label).join(' → ') +
-          (plan.unmatched.length
-            ? '\nCheck the icons for ' +
-              plan.unmatched.join(', ') +
-              '. You can choose replacements in the draft.'
-            : '\nReview the icons and labels before opening.'),
-      })
-    } else if (typeof r.text === 'string')
-      messages.push({ text: r.text, source, actions: r.actions, topic: r.topic })
+      messages.push({ ...AssistantReview.receive(r, state), skill: 'edit', source })
+    else if (r.draft || Array.isArray(r.stages)) messages.push(draftMessage(makePlan(r, prompt), source))
+    else if (typeof r.text === 'string')
+      messages.push({ text: r.text, skill: intent.skill, source, actions: r.actions, topic: r.topic })
     else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey && !task.signal.aborted) messages.push({ text: err.message })
@@ -206,7 +245,7 @@ function resetChat(state) {
   const keep = state && state.modelId === modelId
   messages = keep ? state.messages : []
   chatInput = keep ? state.chatInput : ''
-  if (keep) chatMode = state.chatMode
+  chatSkill = keep ? state.chatSkill || '' : ''
   refreshChat()
 }
 async function discoverModels(connections = false) {
@@ -225,7 +264,7 @@ async function discoverModels(connections = false) {
       modelId = 'built-in'
       messages = []
     }
-    modelNote = r.error || (connections ? 'Choose an assistant above to start a separate chat.' : '')
+    modelNote = r.error || (connections ? 'Switching assistants clears the conversation.' : '')
   } catch {
     if (key !== providerCheck) return
     modelNote = connections ? 'No optional assistants found. Use Cellfolio on this device.' : ''
@@ -236,6 +275,27 @@ async function discoverModels(connections = false) {
     }
   }
 }
+const chatPreviews = new WeakMap()
+async function renderChatDraft(el, plan) {
+  try {
+    let source = chatPreviews.get(plan)
+    if (!source) {
+      const scene = engine.compose(plan)
+      await loadDoc(scene)
+      source = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgDoc(scene))
+      if (source.length < 1000000) chatPreviews.set(plan, source)
+    }
+    el.src = source
+  } catch {
+    el.remove()
+  }
+}
+function updateChatScope() {
+  const scope = $('#chatScope')
+  if (scope)
+    scope.textContent =
+      chatSkill === 'build' ? 'New draft' : sel.length ? sel.length + ' selected' : 'Current figure'
+}
 function chatPanel(p) {
   const desktop = location.protocol === 'cellfolio:'
   if (!providers) {
@@ -245,8 +305,6 @@ function chatPanel(p) {
   }
   const provider = providers.find((o) => o.id === modelId) || providers[0] || builtInChatTools()
   const local = provider.id === 'built-in'
-  const canEdit = local || provider.connected
-  if (chatMode === 'edit' && !canEdit) chatMode = 'chat'
   p.insertAdjacentHTML(
     'beforeend',
     `<div id="chatPane">
@@ -255,11 +313,12 @@ function chatPanel(p) {
     ${btn('clearChat', 'message-square-plus', '', 'New chat')}</div>
     ${modelNote ? '<small id="connectionNote" role="status">' + esc(modelNote) + '</small>' : ''}
     <div id="messages" class="scroll" aria-live="polite"></div>
-    <form id="composer"><textarea placeholder="Ask about this figure…" aria-label="Message" maxlength="1600" id="prompt"></textarea>
-    <div class="row"><select id="chatMode" aria-label="Assistant mode">
-    <option value="chat">Chat</option>
-    ${canEdit ? '<option value="edit">Propose edits</option>' : ''}
-    <option value="draft">Draft figure</option></select>
+    <form id="composer" autocomplete="off">
+    <div id="chatChoices" role="group" aria-label="Assistant skills" hidden></div>
+    <div id="chatTag" hidden></div>
+    <textarea placeholder="Ask a question or describe a change…" aria-label="Message" maxlength="1600" id="prompt"></textarea>
+    <div class="row"><button id="chatSkills" aria-expanded="false" aria-controls="chatChoices" type="button" title="Choose a skill or type /">${ico('plus')}Skills</button>
+    <span id="chatScope"></span>
     <button class="primary" type="submit" title="${chatBusy ? 'Stop' : 'Send'}" aria-label="${chatBusy ? 'Stop' : 'Send'}">${ico(chatBusy ? 'square' : 'arrow-up')}</button></div></form>
     <small id="dataNotice"></small></div>`,
   )
@@ -296,30 +355,21 @@ function chatPanel(p) {
     log.innerHTML =
       '<div class="chatStart">' +
       ico('sparkles') +
-      '<h2>Work on this figure</h2><p>' +
-      (local
-        ? 'Check the layout, preview edits or draft a new diagram.'
-        : 'Ask for feedback or turn an idea into an editable draft.') +
-      '</p></div>'
+      '<h2>Work on this figure</h2><p>Ask a question, build a diagram or preview changes to your selection.</p></div>'
     const prompts = [
-      ['Suggest a clearer layout', 'chat'],
-      ...(canEdit
-        ? [[sel.length > 1 ? 'Align and space the selected layers' : 'Make all labels 18 px', 'edit']]
-        : []),
-      ...(provider.model || provider.connected ? [['Shorten my figure labels', 'edit']] : []),
-      ['Draft DNA → RNA → protein', 'draft'],
-      ...(local ? [['How do I edit one DNA strand?', 'chat']] : []),
+      ['workflow', 'Build a figure', () => selectChatSkill('build')],
+      [
+        'align-vertical-justify-center',
+        sel.length > 1 ? 'Align and space the selection' : 'Make all labels 18 px',
+      ],
+      ['scan-eye', 'Check the layout'],
+      ['book-open', 'How do I edit one DNA strand?'],
     ]
-    for (const [text, mode] of prompts) {
+    for (const [image, text, run] of prompts) {
       const b = document.createElement('button')
-      b.textContent = text
+      b.innerHTML = ico(image) + '<span>' + esc(text) + '</span>'
       b.className = 'border suggestion'
-      b.onclick = () => {
-        chatInput = input.value = text
-        $('#chatMode').value = mode
-        $('#chatMode').dispatchEvent(new Event('change'))
-        input.focus()
-      }
+      b.onclick = run || (() => selectChatSkill('', text))
       log.append(b)
     }
   }
@@ -340,6 +390,10 @@ function chatPanel(p) {
       b.onclick = run
       bubble.append(b)
     }
+    if (m.shortcut) {
+      const key = AssistantSkills.skills.find((k) => k.id === m.shortcut)
+      if (key) line(key.name)
+    }
     if (m.source) line(m.source)
     if (m.proposal)
       button(
@@ -348,8 +402,19 @@ function chatPanel(p) {
         'ar-review',
       )
     if (m.receipt) line(m.receipt)
-    if (m.plan) button('Review draft', () => builder(m.plan))
-    if (local) {
+    if (m.plan) {
+      const ready = !m.plan.unmatched?.length
+      if (ready) {
+        const preview = document.createElement('img')
+        preview.alt = 'Draft of ' + m.plan.name
+        preview.className = 'chatPreview'
+        bubble.append(preview)
+        renderChatDraft(preview, m.plan)
+      }
+      button(m.placed ? 'Review a copy' : 'Review draft', () => builder(m.plan, m), 'chatTool reviewDraft')
+      if (m === messages.at(-1) && !m.placed) line('You can ask for a different layout, palette or step.')
+    }
+    if (local || m.actions?.length || m.topic) {
       for (const id of m.actions || []) {
         if (!StudioAssistant.canOpen(id)) continue
         const tool = ToolFinder.inspect(id)
@@ -368,28 +433,89 @@ function chatPanel(p) {
         '</p>',
     )
   input.value = chatInput
-  input.oninput = () => (chatInput = input.value)
+  note()
   input.disabled = chatBusy
-  $('#chatMode').value = chatMode
-  $('#chatMode').disabled = chatBusy
-  $('#chatMode').onchange = (e) => {
-    chatMode = e.target.value
-    note()
-    input.placeholder =
-      chatMode === 'edit'
-        ? 'Describe a change to preview…'
-        : chatMode === 'chat'
-          ? 'Ask about this figure…'
-          : 'Describe the figure to draft…'
+  const tag = $('#chatTag'),
+    toggle = $('#chatSkills'),
+    menu = $('#chatChoices')
+  const skill = AssistantSkills.skills.find((s) => s.id === chatSkill)
+  if (skill) {
+    tag.hidden = false
+    tag.innerHTML =
+      `<button type="button" class="selectedSkill" title="Remove skill" aria-label="Remove ${skill.name}">${ico(skill.icon)}${esc(skill.name)}${ico('x')}</button>` +
+      (chatSkill === 'build' ? '<button type="button" class="manualPlan">Manual</button>' : '')
+    tag.querySelector('.selectedSkill').onclick = () => selectChatSkill('')
+    const manual = tag.querySelector('.manualPlan')
+    if (manual) manual.onclick = () => builder()
+    input.placeholder = skill.example
   }
-  $('#chatMode').onchange({ target: $('#chatMode') })
+  updateChatScope()
+  toggle.disabled = chatBusy
+  let selected = 0
+  function shortcuts(show = true, query = '') {
+    const list = AssistantSkills.skills.filter((s) => s.id.startsWith(query))
+    menu.hidden = !show || !list.length
+    toggle.setAttribute('aria-expanded', String(!menu.hidden))
+    input.removeAttribute('aria-activedescendant')
+    if (menu.hidden) return
+    menu.innerHTML = list
+      .map(
+        (s) =>
+          `<button type="button" data-skill="${s.id}" id="choice-${s.id}">${ico(s.icon)}<span><b>${esc(s.name)}</b><small>${esc(s.description)}</small></span><kbd>/${s.id}</kbd></button>`,
+      )
+      .join('')
+    icons()
+    selected = 0
+    for (const [i, b] of Array.from(menu.children).entries()) {
+      b.onclick = () => selectChatSkill(list[i].id, input.value.replace(/^\s*\/\w*\s*/, ''))
+      b.onpointermove = () => mark(i)
+    }
+    mark(0)
+  }
+  function mark(i) {
+    selected = (i + menu.children.length) % menu.children.length
+    for (const [j, b] of Array.from(menu.children).entries()) b.classList.toggle('on', j === selected)
+    input.setAttribute('aria-activedescendant', menu.children[selected].id)
+    menu.children[selected].scrollIntoView({ block: 'nearest' })
+  }
+  toggle.onclick = () => {
+    shortcuts(menu.hidden)
+    input.focus()
+  }
+  $('#composer').onfocusout = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget) && !menu.hidden) shortcuts(false)
+  }
+  input.oninput = () => {
+    chatInput = input.value
+    const slash = /^\/(\w*)$/.exec(chatInput)
+    shortcuts(!!slash, slash?.[1]?.toLowerCase() || '')
+    if (!slash && /^\/(build|check|find|edit)\s/i.test(chatInput)) {
+      const parsed = AssistantSkills.split(chatInput)
+      selectChatSkill(parsed.skill, parsed.text)
+    }
+  }
   $('#composer').onsubmit = (e) => {
     e.preventDefault()
     if (chatBusy) return cancelChat()
-    sendChat(input.value.trim(), chatMode === 'draft', chatMode === 'edit' && canEdit)
+    shortcuts(false)
+    sendChat(input.value.trim(), chatSkill)
   }
   input.onkeydown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (e.isComposing) return
+    if (!menu.hidden && ['Escape', 'ArrowUp', 'ArrowDown', 'Enter', 'Tab'].includes(e.key) && !e.shiftKey) {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') shortcuts(false)
+      else if (e.key === 'Enter' || e.key === 'Tab') menu.children[selected].click()
+      else mark(selected + (e.key === 'ArrowDown' ? 1 : -1))
+      return
+    }
+    if (((e.key === 'Backspace' && !input.value) || e.key === 'Escape') && chatSkill) {
+      e.preventDefault()
+      e.stopPropagation()
+      return selectChatSkill('')
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
       $('#composer').requestSubmit()
     }

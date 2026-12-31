@@ -217,3 +217,137 @@
 #chatPane .suggestion {
   margin: 4px 0;
 }
+
+/* One composer. Shortcuts belong only to the current message. */
+#chatPane #composer {
+  position: relative;
+  background: #fff;
+}
+#chatPane #chatSkills,
+#chatPane .selectedSkill,
+#chatPane .manualPlan {
+  gap: 5px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #5340ae;
+  min-height: 28px;
+  white-space: normal;
+}
+#chatPane #chatSkills,
+#chatPane .selectedSkill {
+  background: #f2effe;
+}
+#chatPane #chatSkills[aria-expanded='true'],
+#chatPane #chatSkills:hover,
+#chatPane .selectedSkill:hover {
+  background: #e8e1ff;
+}
+#chatPane #chatTag:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+#chatPane #chatTag svg,
+#chatPane #chatSkills svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+#chatPane #chatScope {
+  flex: auto;
+  font-size: 11px;
+  color: var(--dim);
+  text-align: left;
+}
+#chatPane #chatChoices {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: -1px;
+  right: -1px;
+  z-index: 4;
+  border: 1px solid #dedcec;
+  background: white;
+  border-radius: 14px;
+  box-shadow:
+    0 12px 30px #29245422,
+    0 1px 5px #2924540a;
+  padding: 6px;
+  max-height: min(310px, 46vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#chatPane #chatChoices button {
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) max-content;
+  align-items: start;
+  gap: 8px;
+  padding: 10px 8px;
+  line-height: 1.4;
+  border-radius: 9px;
+  font-size: 13px;
+}
+#chatPane #chatChoices button.on {
+  background: #f2effe;
+}
+#chatPane #chatChoices svg,
+#chatPane .suggestion svg {
+  width: 17px;
+  height: 17px;
+  color: var(--purple);
+  flex: none;
+}
+#chatPane #chatChoices kbd {
+  font: 500 11px/1.5 Inter;
+  color: #6f6695;
+}
+#chatPane #chatChoices b,
+#chatPane #chatChoices small {
+  display: block;
+}
+#chatPane #chatChoices b {
+  font-weight: 620;
+  margin-bottom: 2px;
+}
+#chatPane #chatChoices small {
+  font-weight: 400;
+}
+#chatPane .suggestion {
+  font-size: 12px;
+  line-height: 1.35;
+  gap: 9px;
+}
+#chatPane .chatPreview {
+  width: 100%;
+  display: block;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid #e6e5ec;
+  margin: 10px 0 0;
+}
+#chatPane #messages {
+  overflow-x: hidden;
+}
+#chatPane textarea {
+  height: clamp(54px, 9vh, 84px);
+}
+#dialog .draftActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  margin: 20px 0 0;
+  gap: 10px;
+}
+#dialog .draftActions button {
+  min-height: 38px;
+  margin: 0;
+  width: auto;
+  padding-inline: 16px;
+}

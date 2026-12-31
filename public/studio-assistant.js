@@ -100,32 +100,37 @@ const StudioAssistant = (() => {
     /\b(?:review|audit|check|proof|feedback|critique|evaluate|inspect|suggest|improve|clearer|tidy|improving|readable|legible)\b/i
   const guideWords =
     /\b(?:how (?:to|can|do|should|would)|how (?:can|do|should) i|where|explain|which tool|find|open|show me|learn to|help (?:me )?(?:to |with )?|can i|tutorial|what (?:tool|command|menu)|is there)\b/i
+  function route(request) {
+    if (request.mode != null && !['chat', 'draft', 'edit'].includes(request.mode))
+      throw Error('Use a supported assistant request.')
+    const task = AssistantSkills.parse(request.question, request)
+    const q = task.question
+    if (!task.skill && (actionWords.test(q) || shorten.test(q)) && !guideWords.test(q) && !feedback.test(q))
+      task.skill = 'edit'
+    return task
+  }
   function explicitDraft(q, mode) {
-    const s = q
-      .replace(
-        /^(?:(?:can|could|would) you )?(?:please )?(?:create|draft|draw|make|build|design|generate|insert|add)\s*(?::|\s)\s*/i,
-        '',
-      )
-      .replace(
-        /^(?:an? )?(?:(?:new|simple|three[- ]stage|editable|pathway|flow|model) )*(?:figure|flowchart|cycle|pipeline|diagram|comparison|workflow|pathway|timeline|grid)(?:\s+of|\s+for|\s+showing|\s+from|\s+with|\s+about)?(?:\s*:\s*|\s+)/i,
-        '',
-      )
     if (
       mode !== 'draft' &&
-      !/(?:→|⇒|⟶|--?>|=>)/.test(s) &&
-      !/\b(?:draft|diagram|workflow|flowchart|pipeline)\b/i.test(q)
+      (mode !== 'edit' ||
+        !/(?:→|⇒|⟶|--?>|=>)/.test(q) ||
+        (/\b(?:replace|rename|label|text|caption)\b/i.test(q) && quotes(q).length))
     )
       return null
-    if (mode !== 'draft' && /\b(?:replace|rename|label|text|caption)\b/i.test(q) && quotes(q).length)
-      return null
-    const pieces = s.split(/\s*(?:→|⇒|⟶|--?>|=>)\s*|\s+(?:then|followed by)\s+/i)
-    if (pieces.length < 2) return null
-    if (mode !== 'draft' && mode !== 'edit' && s === q && /[?]/.test(q)) return null
-    const stages = pieces.map((t) => clean(t).replace(/[,.;]$/, ''))
+    const stages = AssistantSkills.steps(q)
+    if (!stages) return null
     const short = stages.length <= 8 && stages.every((t) => t && t.length <= 48)
     if (!short)
       return reply('Write two to eight steps separated by arrows. Use at most 48 characters per step.')
-    const title = stages.length > 2 ? stages[0] + ' to ' + stages.at(-1) : stages.join(' → ')
+    const layout = AssistantSkills.appearance(q).layout
+    const title =
+      layout === 'comparison'
+        ? stages.join(' vs. ')
+        : layout === 'grid'
+          ? stages.join(' · ')
+          : stages.length > 2
+            ? stages[0] + ' to ' + stages.at(-1)
+            : stages.join(' → ')
     if (mode === 'edit')
       return proposal('Preview a connected diagram. The labels and routes stay editable.', [
         {
@@ -980,12 +985,12 @@ const StudioAssistant = (() => {
     return commands.length ? finish() : null
   }
   function suggest(E, request, env = {}) {
-    const q = clean(request.question)
+    const task = route(request)
+    const { question: q, mode } = task
     const c = typeof request.context === 'string' ? JSON.parse(request.context) : request.context
     if (!q || q.length > 1600 || !c || !Array.isArray(c.layers))
       throw Error('Provide a short figure request.')
-    const mode = request.mode ?? 'chat'
-    if (!['chat', 'draft', 'edit'].includes(mode)) throw Error('Choose chat, draft or edit.')
+    if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && guideWords.test(q.replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, ' ')))
       return (
         help(E, q, env.rows) ||
@@ -1011,15 +1016,9 @@ const StudioAssistant = (() => {
         /^(?:delete|remove|erase|unlock|lock|hide|execute)\b/i.test(q))
     )
       return warning()
-    const stages = explicitDraft(q, mode)
+    const stages = explicitDraft(task.raw, mode)
     if (stages) return stages
-    const drafting =
-      mode === 'draft' ||
-      (mode === 'chat' &&
-        /^(?:please )?(?:draft|design|create|draw|make)(?: me)?(?: an?)?(?: new| simple| editable)? (?:workflow|figure|flowchart|pipeline|diagram|model)\b/i.test(
-          q,
-        ))
-    if (drafting) return { generate: 'draft' }
+    if (mode === 'draft') return { generate: 'draft' }
     if (
       mode === 'chat' &&
       feedback.test(q) &&
@@ -1144,5 +1143,13 @@ const StudioAssistant = (() => {
     }
     return E.search(term, 1)[0] || E.search(clean(step.label), 1)[0]
   }
-  return { suggest, canOpen, fallback, draftIcon }
+  return {
+    suggest,
+    canOpen,
+    fallback,
+    draftIcon,
+    route,
+    skills: AssistantSkills.skills,
+    appearance: AssistantSkills.appearance,
+  }
 })()

@@ -34,10 +34,10 @@ async function templatesUI(container) {
   )
 }
 let draft
-function builder(plan) {
+function builder(plan, message) {
   draft = clone(plan || presets[0])
   modal(
-    'Figure builder',
+    plan?.fromChat ? 'Review draft' : 'Build a figure',
     '<div class="build"><div class="inputs"><label>Figure title<input id="draftTitle" required maxlength="80"></label><div class="row"><label>Layout<select id="typeLayout">' +
       ['Pathway', 'Comparison', 'Cycle', 'Grid']
         .map((n) => '<option value="' + n.toLowerCase() + '">' + n + '</option>')
@@ -47,12 +47,54 @@ function builder(plan) {
         .map((n) => '<option value="' + n.toLowerCase() + '">' + n + '</option>')
         .join('') +
       '</select></label></div><h3>Objects</h3><div id="steps"></div><button id="plusStep" class="border" type="button">+ Add object</button></div><div class="buildPreview"><div id="diagram"></div><div id="finder" hidden></div></div></div>',
-    'Open editable figure',
+    'Open in new tab',
     () => {
-      if (draft.steps.every((s) => s.label.trim()) && draft.name.trim()) replaceDoc(engine.compose(draft))
-      else toast('Enter a title and all labels.')
+      if (draft.steps.every((s) => s.label.trim()) && draft.name.trim()) {
+        const page = engine.compose(draft)
+        rememberDraft()
+        replaceDoc(page)
+      } else toast('Enter a title and all labels.')
     },
   )
+  function rememberDraft() {
+    if (!message || !messages.includes(message)) return
+    const updated = draftMessage(clone(draft), message.source)
+    Object.assign(message, updated, { placed: true })
+    refreshChat()
+  }
+  const openNew = dialog.querySelector('button.primary')
+  const place = document.createElement('button')
+  place.type = 'button'
+  place.className = 'border'
+  place.id = 'placeDraft'
+  place.textContent = 'Insert in this figure'
+  place.onclick = () => {
+    if (!place.form.reportValidity()) return
+    try {
+      const artwork = engine.compose(draft)
+      const next = clone(doc)
+      const items = ArtworkKit.place(engine, next, { artwork, fit: true, group: true })
+      const verified = engine.validate(next)
+      change(() => {
+        doc = verified
+        sel = items.map((o) => o.id)
+      })
+      dialog.close()
+      rememberDraft()
+      chatSkill = ''
+      openPanel('assistant')
+      messages.push({
+        text: 'Inserted as an editable group. Ungroup it to change individual layers, or undo to remove it.',
+      })
+      refreshChat()
+    } catch (e) {
+      toast(e.message)
+    }
+  }
+  const actions = document.createElement('div')
+  actions.className = 'draftActions'
+  openNew.before(actions)
+  actions.append(place, openNew)
   $('#typeLayout').value = draft.layout || 'pathway'
   $('#palette').value = draft.palette || 'violet'
   $('#draftTitle').value = draft.name
@@ -100,7 +142,7 @@ const unknownIcon =
     '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><text x="12" y="36" font-size="38" fill="#6a48dd">?</text></svg>',
   )
 function stepUI() {
-  $('#dialog button.primary').disabled = draft.steps.some((s) => !s.icon)
+  $('#placeDraft').disabled = $('#dialog button.primary').disabled = draft.steps.some((s) => !s.icon)
   draft.steps.forEach((s, i) => {
     if (s.icon)
       loadIcon(s.icon)
@@ -383,7 +425,7 @@ function printFigure() {
   setTimeout(() => window.print(), 100)
 }
 Object.assign(acts, {
-  builder,
+  builder: () => selectChatSkill('build'),
   saveCopy,
   refreshProjects: panelUI,
   group: toggleGroup,

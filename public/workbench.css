@@ -249,13 +249,6 @@ header .brand {
   min-height: 34px;
   padding: 7px;
 }
-#chatMode {
-  max-width: 145px;
-  font-size: 12px;
-  border: 0;
-  background-color: #f4f2fb;
-  margin-right: auto;
-}
 #home {
   position: fixed;
   inset: 0;

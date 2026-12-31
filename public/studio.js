@@ -256,6 +256,7 @@ function fit() {
   canvas()
 }
 function paint() {
+  if (panel === 'assistant') updateChatScope()
   if (panel === 'brushes') brushPanel()
   if (panel === 'arrange') inspector()
   WorkspaceUI.refresh()
