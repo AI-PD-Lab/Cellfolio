@@ -37,13 +37,17 @@ def register(c, methods):
     add("survival rmst competing aft_groups", 2)
     add("fit_groups formula_groups", 2, shiftWhen="fitSD")
     add("factor_map", 0, 2)
-    add("sparse_map", 0, 1)
+    add("sparse_map color_strip", 0, 1)
+    add("grouped_values", positions=[0, 2])
+    add("paired_values", positions=[0, 3])
 
 
 def slots(a):
     spec = a.meta.get("categorySlots")
     if not spec or any(a.opt(k, None) == v for k, v in spec.get("unless", {}).items()):
         return range(0)
+    if "positions" in spec:
+        return [i for i in spec["positions"] if i < a.k]
     start = (
         spec["start"] + int(a.opt(spec["shiftWhen"], False) is True) if "shiftWhen" in spec else spec["start"]
     )

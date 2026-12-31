@@ -363,6 +363,11 @@ const ScienceData = (() => {
     })
     const out = { title: text(value.title), x: text(value.x), y: text(value.y), series }
     for (const k of ['categories', 'rowLabels']) if (value[k]?.length) out[k] = strings(value[k], 2000)
+    if (value.slotWidth != null) {
+      valid(out.categories && numeric(value.slotWidth, 0.01, 1), 'Use a width within the category.')
+      out.slotWidth = value.slotWidth
+      if (value.jitterColor === true) out.jitterColor = true
+    }
     if (value.tests?.length) {
       valid(
         Array.isArray(value.tests) && value.tests.length <= 1000 && out.categories,

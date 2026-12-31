@@ -1208,7 +1208,7 @@ const ScientificDrawing = (() => {
     const coord = (x, y) => (horizontal ? [Ypos(y), Xpos(x)] : [Xpos(x), Ypos(y)])
     const swap = (a, b) => (horizontal ? [b, a] : [a, b])
     const xLength = horizontal ? h : w
-    const groupWidth = xLength / Math.max(1, cats.length)
+    const groupWidth = xLength / Math.max(1, cats.length) * (p.slotWidth || 1)
     const barWidth = groupWidth * (s.barWidth ?? 0.66)
     const along = (x, y, x2, y2, stroke, sw, pattern) =>
       line(...swap(x, y), ...swap(x2, y2), stroke, sw, pattern)
@@ -1335,7 +1335,7 @@ const ScientificDrawing = (() => {
         const r = Math.sin((i + 1) * 137.93 + k * 74.091) * 12345.6789
         return r - Math.floor(r) - 0.5
       }
-      const caps = s.caps ?? 6
+      const caps = s.caps ?? (p.slotWidth ? Math.min(6, groupWidth * 0.26) : 6)
       function whisker(x, lo, hi, col, thick, width = caps) {
         if (s.errors === 'none') return
         along(x, lo, x, hi, col, thick)
@@ -1395,6 +1395,11 @@ const ScientificDrawing = (() => {
         selectSeries(a)
         const { shape, points, color: col, dot, weight } = a
         const thickness = Math.min(weight, 2.1)
+        const drawDot = (point, radius, tint) => {
+          if (p.slotWidth && s.fill === 'solid' && !s.hollow)
+            marker(...point, radius + 0.9, a.marker, bg)
+          marker(...point, radius, a.marker, tint, s.hollow)
+        }
         const pattern = shape === 'dash' ? 'dash' : a.pattern
         const fill = fillFor(col, shape === 'violin' ? 0.34 : 0.24)
         const px = points.map(([x, y]) => coord(x, y))
@@ -1451,7 +1456,8 @@ const ScientificDrawing = (() => {
           continue
         }
         if (shape === 'link') {
-          path(pathLine(px, 'line', horizontal), mix(mute, bg, 0.51), Math.max(0.7, weight * 0.58))
+          const ink = p.slotWidth ? mix(col, bg, 0.68) : mix(mute, bg, 0.51)
+          path(pathLine(px, 'line', horizontal), ink, Math.max(0.7, weight * 0.58))
           continue
         }
         const isLine = [
@@ -1528,13 +1534,18 @@ const ScientificDrawing = (() => {
           const extent = groupedBar ? barWidth / barSeries.length : barWidth
           const bb = groupedBar ? barSeries.findIndex((d) => d.rawIndex === a.rawIndex) : 0
           if (groupedBar) at += -barWidth / 2 + extent * (bb + 0.5)
-          if (shape === 'strip' && !paired)
-            at += jitter(a.paint, j) * Math.min(60, groupWidth * (s.jitter ?? 0.42))
+          if ((shape === 'strip' || (p.jitterColor && shape === 'heatPoints')) && !paired) {
+            const shift = jitter(a.paint, j)
+            const right = p.jitterColor && layers.some((q) => q.shape === 'cloudLeft')
+            at += right
+              ? groupWidth * 0.15 + (shift + 0.5) * Math.min(60, groupWidth * Math.min(0.31, s.jitter ?? 0.31))
+              : shift * Math.min(60, groupWidth * (s.jitter ?? 0.42))
+          }
           if (packed) at += packed.offsets[j] + (rain ? side * (barWidth * 0.15 + packed.r + 1) : 0)
           const point = swap(at, v)
           if (!clipped(...point) && !['band', 'link', 'rug', 'rugBottom', 'bridges'].includes(shape))
             locations.sample(a, j, point, x, shape === 'stack' ? m : y, tint)
-          if (packed) marker(...point, packed.r, a.marker, tint, s.hollow)
+          if (packed) drawDot(point, packed.r, tint)
           if (shape === 'nested')
             marker(...point, dot * (s.groupPoint ?? 0.6), a.marker, mix(tint, bg, 0.41), s.hollow)
           if (shape === 'groupMean') {
@@ -1667,7 +1678,7 @@ const ScientificDrawing = (() => {
           ) {
             const radius =
               shape === 'bubble' || shape === 'heatBubble' ? Math.sqrt(l / (largest || 1)) * dot * 4.4 : dot
-            marker(...point, radius, a.marker, tint, s.hollow)
+            drawDot(point, radius, tint)
           }
           const dataLabel = s.labels === false ? '' : a.labels?.[j]
           const showValue =

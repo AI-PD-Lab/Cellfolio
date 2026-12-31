@@ -147,6 +147,21 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(repeated.tables.find((t) => t.name === 'Estimated means').rows[0][0], 'B')
   assert.ok(Math.abs(repeated.tables[0].rows[0][3] - 6) < 1e-5)
   assert.ok(repeated.tables.find((t) => t.name === 'Pairwise contrasts').headers.includes('df'))
+  const portrait = await api.execute('analyze_data', {
+    method: 'paired_values',
+    table: {
+      headers: ['Time', 'ID', 'Volume'],
+      rows: [
+        ['After', 'A', 14],
+        ['Before', 'B', 12],
+        ['Before', 'A', 8],
+        ['After', 'B', 9],
+      ],
+    },
+    options: { columns: ['Time', 'Volume', 'ID'], levelOrder: { 0: ['Before'] }, categoryLayer: 'plain' },
+  })
+  const paths = ScienceData.chart({ plot: portrait.plots[0] }).plot.series.filter((v) => v.shape === 'link')
+  assert.deepEqual(paths.map((s) => s.points.map((p) => p[1])), [[8, 14], [12, 9]])
   const selection = await api.execute('science_catalog', { area: 'analysis', id: 'curve_set' })
   assert.equal(Object.keys(selection.equations).length, Object.keys(selection.models).length)
   const curves = await api.execute('analyze_data', {

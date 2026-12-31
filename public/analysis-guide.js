@@ -20,7 +20,7 @@ const AnalysisGuide = (() => {
       'points',
       'Show individual observations',
       'Show the distribution as well as a summary. For repeated observations, retain the pairing.',
-      'dotplot beeswarm boxplot violin raincloud nested_scatter long_groups',
+      'dotplot beeswarm boxplot violin raincloud nested_scatter long_groups grouped_values paired_values color_strip',
     ],
     [
       'frequencies',
@@ -32,13 +32,13 @@ const AnalysisGuide = (() => {
       'paired',
       'Show how values change',
       'Place observations from the same unit on a row or identify the subject in a long table.',
-      'before_after paired_change dumbbell waterfall sequence_plot rank gantt',
+      'before_after paired_change paired_values dumbbell waterfall sequence_plot rank gantt',
     ],
     [
       'bars',
       'Compare amounts or ranges',
       'Use a meaningful baseline for bars and label what the uncertainty or range represents.',
-      'bars meanbar summary_columns floating butterfly tornado candles',
+      'bars meanbar grouped_values summary_columns floating butterfly tornado candles',
     ],
     [
       'xy',
@@ -145,7 +145,7 @@ const AnalysisGuide = (() => {
       'long',
       'A group label and a value per row',
       'Choose a long table for individual observations. Each label identifies the group. Distinguish repeated observations from independent rows.',
-      't_long anova_long long_groups',
+      't_long anova_long long_groups grouped_values paired_values',
     ],
     [
       'spread',

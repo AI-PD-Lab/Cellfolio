@@ -5,6 +5,7 @@ const VariablePicker = (() => {
     const s = m.categorySlots
     if (!s || config.facet?.series || Object.entries(s.unless || {}).some(([k, v]) => config[k] === v))
       return []
+    if (s.positions) return s.positions.filter((v) => v < cols.length)
     const start = s.start + (s.shiftWhen && config[s.shiftWhen] ? 1 : 0)
     return cols
       .map((_, j) => j)

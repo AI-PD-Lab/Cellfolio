@@ -309,3 +309,46 @@ test('Flow geometry validates endpoints, stages, weights, set masks and plain te
     /connections/,
   )
 })
+
+test('Clustered categories retain their hit labels and value positions for both orientations', () => {
+  const plot = {
+    categories: ['First', 'Second'],
+    slotWidth: 0.42,
+    series: [
+      series('barerror', [
+        [-0.21, 7, 5, 8],
+        [0.79, 10, 7, 13],
+      ]),
+      {
+        ...series('barerror', [
+          [0.21, 6, 5, 9],
+          [1.21, 8, 7, 9],
+        ]),
+        name: 'Pair 2',
+        paint: 1,
+      },
+      series('strip', [
+        [-0.21, 9],
+        [0.79, 12],
+      ]),
+    ],
+  }
+  for (const horizontal of [false, true]) {
+    const chart = panel(plot, { horizontal, fill: 'solid' })
+    const audit = { collect: true }
+    const svg = D.render(chart, null, audit)
+    assert.equal(chart.plot.slotWidth, 0.42)
+    assert.doesNotMatch(svg, /NaN|Infinity|undefined/)
+    const samples = [...audit.samples.values()]
+    assert.equal(samples.length, 6)
+    assert.deepEqual(
+      samples.map((v) => v.xLabel),
+      Array.from({ length: 3 }, () => plot.categories).flat(),
+    )
+    const coord = horizontal ? 'cy' : 'cx'
+    const step = samples[1][coord] - samples[0][coord]
+    assert.ok(Math.abs((samples[2][coord] - samples[0][coord]) / step - 0.42) < 1e-6)
+    assert.ok(Math.abs((samples[4][coord] - samples[0][coord]) / step) < 0.1)
+  }
+  assert.throws(() => S.plot({ ...plot, slotWidth: 8 }), /within the category/)
+})

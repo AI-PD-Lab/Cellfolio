@@ -32,6 +32,7 @@ import model_terms
 import association
 import roles
 import category_order
+import category_plots
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -329,6 +330,7 @@ ALIASES = {
     "power": "sample size planning",
 }
 
+category_plots.register(CONTROLS, ALIASES, select, number, check, vector)
 charts.register(CONTROLS, ALIASES, select, number, check, vector)
 displays.register(CONTROLS, ALIASES, select, number, check, vector)
 multiview.register(CONTROLS, ALIASES, select, number, check, vector)
@@ -363,7 +365,7 @@ category_order.register(CONTROLS, METHODS)
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {
     "XY and trends": "xy replicates replicates_long bubble color_scatter color_bubble sequence_plot candles rank function vector_field parallel_plot biplot dual_axis combo",
-    "Compare groups": "dotplot meanbar bars long_groups nested_scatter before_after paired_change dumbbell",
+    "Compare groups": "dotplot meanbar grouped_values paired_values color_strip bars long_groups nested_scatter before_after paired_change dumbbell",
     "Distributions": "boxplot violin beeswarm raincloud density_plot ridge hist cumulative qq",
     "Intervals and change": "intervals forest summary_columns error_xy quantile_band residuals_plot waterfall floating gantt butterfly tornado",
     "Parts of a whole": "pie rings waffle stack_area treemap sunburst stage_funnel ternary",
@@ -433,7 +435,8 @@ def sample(name):
     design = METHODS[name]["design"]
     rng = np.random.default_rng(42)
     custom = (
-        charts.sample(name, rng)
+        category_plots.sample(name, rng)
+        or charts.sample(name, rng)
         or displays.sample(name, rng)
         or multiview.sample(name, rng)
         or flows.sample(name, rng)

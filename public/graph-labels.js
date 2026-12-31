@@ -17,7 +17,7 @@ const GraphLabels = (() => {
         { ...settings, digits: settings.digits ?? (settings.format === 'percent' ? 2 : 6) },
         format,
       )
-      const category = p.categories?.[x]
+      const category = p.categories?.[p.slotWidth ? Math.round(x) : x]
       const xLabel = category || GraphAxes.customFormat(x, GraphAxes.tickStyle(g.s, 'x'), format)
       const note = a.labels?.[j] || ''
       const raw = a.points[j]

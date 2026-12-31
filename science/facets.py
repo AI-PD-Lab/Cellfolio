@@ -7,7 +7,7 @@ from core import MAX_CELLS, MAX_OUTPUT, adjust, missing, require, rows_to_table
 # These methods emit ordinary Cartesian plots or numeric tables. Simulations,
 # global estimators, matrix layouts and models with cross-group designs are separate.
 METHODS = frozenset(
-    """xy replicates before_after meanbar dotplot boxplot violin bars bubble intervals volcano qq beeswarm raincloud long_groups density_plot ridge hist cumulative nested_scatter paired_change dumbbell waterfall gantt floating candles butterfly tornado summary_columns error_xy quantile_band stack_area rank vector_field residuals_plot sequence_plot replicates_long combo dual_axis describe row_summary outliers auc esd rout auc_replicates normality distribution compare_distributions fit_distribution test_distribution variance repeated friedman kruskal brown_forsythe welch_anova anova summary_anova anova_long planned_trend contrasts one_sample paired student welch sign signed_rank wilcoxon mann_whitney permutation bootstrap multi_t equivalence ratio_test trimmed_t variance_ratio summary_t t_long partial_corr repeated_corr robust logistic polynomial multiple weighted linear deming spline contingency proportions two_proportions roc bland_altman concordance passing_bablok peak_area peak_find spectrum lag_correlation""".split()
+    """xy replicates before_after meanbar dotplot boxplot violin bars bubble intervals volcano qq beeswarm raincloud long_groups grouped_values paired_values density_plot ridge hist cumulative nested_scatter paired_change dumbbell waterfall gantt floating candles butterfly tornado summary_columns error_xy quantile_band stack_area rank vector_field residuals_plot sequence_plot replicates_long combo dual_axis describe row_summary outliers auc esd rout auc_replicates normality distribution compare_distributions fit_distribution test_distribution variance repeated friedman kruskal brown_forsythe welch_anova anova summary_anova anova_long planned_trend contrasts one_sample paired student welch sign signed_rank wilcoxon mann_whitney permutation bootstrap multi_t equivalence ratio_test trimmed_t variance_ratio summary_t t_long partial_corr repeated_corr robust logistic polynomial multiple weighted linear deming spline contingency proportions two_proportions roc bland_altman concordance passing_bablok peak_area peak_find spectrum lag_correlation""".split()
 )
 WIDE = frozenset(
     "xy cumulative qq density_plot hist distribution normality linear deming robust polynomial spline".split()
@@ -266,6 +266,8 @@ def combined_plots(names, outputs, series):
         stable = {}
         keyed = outputs[0][1]["method"] in {
             "long_groups",
+            "paired_values",
+            "grouped_values",
             "t_long",
             "anova_long",
             "replicates_long",
@@ -289,7 +291,7 @@ def combined_plots(names, outputs, series):
             for j, s in enumerate(plot["series"]):
                 npoints += len(s["points"])
                 paint = s.get("paint", j)
-                if keyed and s["shape"] != "link":
+                if keyed and (s["shape"] != "link" or result["method"] == "paired_values"):
                     paint = stable.setdefault(s["name"], len(stable))
                 curves.append({**s, "paint": paint})
         require(
@@ -329,6 +331,7 @@ def analyze(body, runner):
     # Keep factor order (including the sign of a long-format comparison)
     # consistent where each subset contains the same levels in a different order.
     categorical = {"t_long": 0, "anova_long": 0, "long_groups": 0, "replicates_long": 1, "nested_scatter": 0}
+    categorical.update(grouped_values=0, paired_values=0)
     if key in categorical and len(selected) > categorical[key]:
         col = selected[categorical[key]]
         ranking = dict.fromkeys(str(row[col]).strip() for row in data["rows"])

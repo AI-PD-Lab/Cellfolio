@@ -331,3 +331,28 @@
     width: 90px;
   }
 }
+
+#lab .dl-category-gallery {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: -1px;
+  margin-bottom: 5px;
+}
+#lab .dl-category-gallery button {
+  min-width: 0;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  padding: 4px;
+  height: 37px;
+}
+#lab .dl-category-gallery svg.mini {
+  width: 100%;
+  max-height: 27px;
+}
+#lab .dl-category-gallery button[aria-pressed='true'] {
+  border-color: #795fe2;
+  background: #f3f1ff;
+  box-shadow: inset 0 0 0 0.5px #795fe2;
+}

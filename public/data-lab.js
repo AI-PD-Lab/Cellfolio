@@ -1338,6 +1338,9 @@ function methodThumb(key) {
     paired_change: 'before_after',
     nested_scatter: 'beeswarm',
     long_groups: 'dotplot',
+    grouped_values: 'meanbar',
+    paired_values: 'before_after',
+    color_strip: 'beeswarm',
     sequence_plot: 'xy',
     floating: 'candles',
     butterfly: 'tornado',
@@ -2355,7 +2358,9 @@ async function openDataLab({
       showData: () =>
         !m.controls.includes('groupGraph') ||
         ['meanbar', 'boxplot', 'violin', 'raincloud'].includes(settings.groupGraph),
+      clusterGap: () => colIndices.length === m.max,
       bandwidth: () =>
+        m.design === 'category_layers' ? ['violin','rain'].includes(settings.categoryLayer) :
         !m.controls.includes('groupGraph') || ['violin', 'raincloud'].includes(settings.groupGraph),
       error: () =>
         !m.controls.includes('groupGraph') ||
@@ -2426,6 +2431,18 @@ async function openDataLab({
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
         if (ctl.type === 'levelOrder') return ''
+        if (k === 'categoryLayer') {
+          const shapes = { bars: 'meanbar', plain: 'dotplot', box: 'boxplot', violin: 'violin', rain: 'raincloud' }
+          const tiles = ctl.choices.map(([id, name]) =>
+            '<button type="button" data-cmd="categoryShape:' + id + '" title="' + esc(name) +
+            '" aria-label="' + esc(name) + '" aria-pressed="' + (v === id) + '">' +
+            methodThumb({ id: shapes[id] }) + '</button>'
+          )
+          return f('option.' + k, ctl.label, v, 'select', { choices: ctl.choices }) +
+            '<div class="dl-category-gallery">' + tiles.join('') + '</div>'
+        }
+        if (k === 'categoryDots' && settings.categoryLayer === 'rain')
+          return f('option.' + k, ctl.label, v, 'select', { choices: ctl.choices.filter(([id]) => !['aligned','strip'].includes(id)) })
         if (k === 'mapSummary') {
           const choices = ctl.choices.filter(([id]) => settings.mapValues === 'category'
             ? ['error','count','mode'].includes(id)
@@ -3245,6 +3262,7 @@ async function openDataLab({
           : meta.controls[k]?.type === 'number'
             ? Number(v)
             : v
+      if (k === 'categoryLayer' && v === 'rain' && ['aligned','strip'].includes(settings.categoryDots)) settings.categoryDots='auto'
       if (k === 'mapOrder' && v !== 'input') delete settings.levelOrder
       if (k === 'mapValues') {
         if (v === 'category' && !['error','count','mode'].includes(settings.mapSummary)) settings.mapSummary = 'error'
@@ -3420,6 +3438,11 @@ async function openDataLab({
         },
         'table-2',
       )
+    }
+    if (action === 'categoryShape') {
+      const field = q('[data-bind="option.categoryLayer"]')
+      field.value = arg
+      return ui.field(field.dataset.bind, field, 'change')
     }
     if (action === 'pickVariables' || action === 'orderLevels')
       return VariablePicker.open(ui, lookup(), settings, source(), colIndices, action === 'orderLevels', (cols, order) => {
