@@ -57,6 +57,23 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
   assert.deepEqual(histogram.analysis.columns, ['Area'])
   assert.deepEqual(histogram.tools[0].analyze.arguments.options.columns, [1])
   assert.equal(histogram.saved, false)
+  const measured = await run('assist_figure', {
+    question: 'Analyze particles',
+    imageSample: true,
+    preview: true,
+  })
+  assert.equal(measured.image.tables[0].rows, 30)
+  const proposal = await run('assist_figure', {
+    question: 'Plot a histogram of Area with 8 bins',
+    previousImage: measured.imagePlan,
+    preview: true,
+  })
+  const plan = proposal.tools[0].edit
+  assert.deepEqual(plan.arguments.measurementAnalysis.options, { columns: [1], bins: 8 })
+  assert.equal(plan.arguments.dryRun, true)
+  const linked = await run(plan.name, plan.arguments)
+  assert.equal(linked.analysis.method, 'hist')
+  assert.equal(linked.outputs[0].sheet, linked.outputs[1].sheet)
   await run('search_icons', { query: 'cell', limit: 4 })
   await run('browse_icons', { library: 'ml', limit: 5 })
   await run('get_figure', { id: source.id })

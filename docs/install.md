@@ -17,7 +17,7 @@ Download from the [Cellfolio release page](https://github.com/Jetzu/Cellfolio/re
 
 ### Mac
 
-For all included tools, use macOS 14 or later on Apple silicon and macOS 15 or later on Intel. The built-in analysis libraries target macOS 14. The Intel camera file decoder targets macOS 15.
+Use macOS 14 or later on Apple silicon or Intel. The editor, science tools and built-in assistant are included in both downloads.
 
 In the Apple menu, open **About This Mac**. If the **Chip** name begins with Apple M, get [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg). If **Processor** says Intel, get [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg).
 

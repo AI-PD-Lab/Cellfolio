@@ -10,6 +10,8 @@ import tempfile
 
 import dmgbuild
 
+from mac_targets import TARGET, verify_targets
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "release"
 VERSION = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
@@ -26,6 +28,9 @@ def check(app):
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
     if info["CFBundleShortVersionString"] != VERSION or info["CFBundleIdentifier"] != "studio.cellfolio.editor":
         raise RuntimeError("The app version or identity is incorrect")
+    if info.get("LSMinimumSystemVersion") != ".".join(map(str, TARGET[:2])):
+        raise RuntimeError("The launch requirement differs from the native build target")
+    verify_targets(app, ARCH)
     run("codesign", "--verify", "--deep", "--strict", app)
 
 

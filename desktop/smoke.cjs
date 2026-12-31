@@ -107,6 +107,25 @@ module.exports = async function audit(win) {
     await sendChat('Make it a cycle')
     if(messages.at(-1)?.plan?.layout!=='cycle'||!document.querySelector('.reviewDraft'))throw Error('Follow-up failed')
     resetChat()
+    if(${process.env.CELLFOLIO_WITH_SCIENCE === '1'}){
+      const onPage=JSON.stringify(doc)
+      setSelection([])
+      await sendChat('Analyze particles')
+      const measurement=messages.at(-1)
+      if(!measurement.image)throw Error('Missing image card')
+      await ChatImage.preview(measurement)
+      if(measurement.image.outcome?.tables?.[0]?.rows!==30)throw Error('Image measurement failed '+measurement.image.error)
+      await sendChat('Plot a histogram of Area with 8 bins')
+      const trial=messages.at(-1)
+      for(let i=0;i<500&&trial.data?.pending;i++)await new Promise(r=>setTimeout(r,40))
+      if(trial.data?.sample?.rows?.length!==30||!trial.data?.result)throw Error('Histogram preview failed '+(trial.data?.error||trial.text))
+      await sendChat('Use 12 bins')
+      const graph=messages.at(-1)?.plotEdit?.chart
+      if(graph?.plot?.x!=='Area (µm²)'||graph.link.options.bins!==12)throw Error('Missing calibrated area plot')
+      if(JSON.stringify(doc)!==onPage)throw Error('A preview changed the original page')
+      counts.measured=trial.data.sample.rows.length
+      resetChat()
+    }
     if(offline[0].model){
       const start=Date.now()
       await sendChat('Design a three-stage diagram of image classification.')
@@ -166,7 +185,8 @@ module.exports = async function audit(win) {
     width.dispatchEvent(new Event('change',{bubbles:true}))
     if(one().w!==340||one().h!==height)throw Error('Free resize failed')
     await imageIcon(art.tc,'T cell')
-    if(!document.querySelector('#stylePreview svg path')||document.querySelectorAll('[data-look]').length!==5)throw Error('Style preview failed')
+    const looks=Array.from(document.querySelectorAll('#dialog .styleChoice [data-look]'),el=>el.dataset.look)
+    if(!document.querySelector('#stylePreview svg path')||looks.length!==6||!['science','flat','duo','outline','solid','photo'].every(key=>looks.includes(key)))throw Error('Style preview failed')
     document.querySelector('[data-look=outline]').click()
     if(document.querySelector('#stylePreview path')?.getAttribute('fill')!=='none')throw Error('Line art failed')
     dialog.close()

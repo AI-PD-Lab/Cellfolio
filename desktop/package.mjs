@@ -100,6 +100,7 @@ try {
       win32metadata: { CompanyName: 'Cellfolio Studio', ProductName: 'Cellfolio', FileDescription: 'Cellfolio scientific figure editor' },
       extendInfo: {
         NSHighResolutionCapable: true,
+        ...(includeScience && platform === 'darwin' ? { LSMinimumSystemVersion: '14.0' } : {}),
         CFBundleDocumentTypes: [{
           CFBundleTypeName:'Cellfolio Project',
           CFBundleTypeRole:'Editor',

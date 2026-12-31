@@ -42,6 +42,9 @@ if __name__ == "__main__":
             "external/LibRaw-cmake",
             cwd=source,
         )
+        # Let the camera decoder inherit the science engine's deployment
+        # target instead of requiring the OS of the current build machine.
+        os.environ["MACOSX_DEPLOYMENT_TARGET"] = "14.0"
         run(*pip, "install", "--no-deps", source)
     run(*pip, "install", "--no-cache-dir", "-r", requirements)
     run(*pip, "check")
