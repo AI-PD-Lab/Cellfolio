@@ -992,14 +992,22 @@ function plotAppearance(c) {
               ['events', 'Cumulative events'],
               ['censored', 'Cumulative censorings'],
               ['full', 'Risk / events / censored'],
+              ['probability', 'Survival percentage'],
+              ['riskPercent', 'Risk / survival percentage'],
             ],
             p.risk.length <= 6 ? 'risk' : 'none',
           ) +
+            (p.riskTimes?.length ? select('riskSchedule','Times',[
+              ['axis','Time-axis ticks'],['readings','Selected readings'],
+            ],'axis') : '') +
             num('riskSize', 'Table font size', 12.6, 7, 24, 0.1) +
+            (p.medians ? select('medianGuides','Median guides',[
+              ['none','None'],['horizontal','50% line'],['both','50% and median times'],
+            ],'none') : '') +
             help(
               s.horizontal
                 ? 'Switch to a horizontal time axis to show the table.'
-                : 'Counts align to time ticks. Risk is measured just before each time, events and censorings through that time.',
+                : 'Risk is measured just before each time. Events, censorings and survival include that time. A dash means follow-up has ended.',
             ),
           true,
         )
@@ -2363,6 +2371,14 @@ async function openDataLab({
       ratingWeights: () => settings.ratingScale === 'ordinal',
       loaBands: () => settings.agreementBoot !== 0,
       dfMethod: () => settings.estimateMethod !== 'ml',
+      fhEarly: () => settings.weighting === 'fh',
+      fhLate: () => settings.weighting === 'fh',
+      survivalScores: () => settings.scoreTrend,
+      ties: () => !m.controls.includes('hazardRatio') || settings.hazardRatio === 'cox',
+      weighting: () => key !== 'survival' || colIndices.length >= 3,
+      pairSurvival: () => colIndices.length >= 3,
+      scoreTrend: () => colIndices.length >= 3,
+      hazardRatio: () => colIndices.length >= 3,
       contrastPlan: () => planned,
       contrastInference: () => hasContrasts,
       contrastDraws: () => joint,
@@ -2661,7 +2677,11 @@ async function openDataLab({
         }
         if (ctl.type === 'vector')
           return f('option.' + k, ctl.label, Array.isArray(v) ? v.join(', ') : v, 'text', {
-            placeholder: k.startsWith('histogram') ? 'Automatic' : 'Automatic · comma-separated',
+            placeholder: ({
+              survivalScores: '1, 2, 3, …',
+              survivalTimes: 'e.g. 3, 6, 12',
+              timePercentiles: '25, 50, 75',
+            })[k] || (k.startsWith('histogram') ? 'Automatic' : 'Automatic · comma-separated'),
           })
         if (k === 'contrastFactor') {
           const names = colIndices.slice(m.id === 'factorial' ? 0 : 1, -1).map((j) => t.headers[j])

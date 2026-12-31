@@ -440,6 +440,24 @@ const ScienceData = (() => {
         })
         return { name: text(row.name), points }
       })
+      if (value.riskTimes) {
+        valid(
+          Array.isArray(value.riskTimes) &&
+            value.riskTimes.length <= 40 &&
+            value.riskTimes.every((v, i, a) => numeric(v, 0) && (!i || v > a[i - 1])),
+          'Use up to 40 distinct risk table times in order.',
+        )
+        out.riskTimes = value.riskTimes.slice()
+      }
+      if (value.medians) {
+        valid(
+          Array.isArray(value.medians) &&
+            value.medians.length === out.risk.length &&
+            value.medians.every((v) => v === null || numeric(v, 0)),
+          'Check the median times for each group.',
+        )
+        out.medians = value.medians.slice()
+      }
     }
     if (value.rules?.length) {
       valid(Array.isArray(value.rules) && value.rules.length <= 40, 'Use at most 40 reference lines.')
@@ -500,7 +518,9 @@ const ScienceData = (() => {
     yFormat: GraphAxes.formats,
     format: ['auto', 'fixed', 'scientific', 'percent'],
     angle: ['auto', 'flat', 'diagonal', 'vertical'],
-    riskMode: ['none', 'risk', 'events', 'censored', 'full'],
+    riskMode: ['none', 'risk', 'events', 'censored', 'full', 'probability', 'riskPercent'],
+    riskSchedule: ['axis', 'readings'],
+    medianGuides: ['none', 'horizontal', 'both'],
     testMode: ['off', 'all', 'control', 'significant', 'chosen', 'letters'],
     testFormat: ['p', 'stars', 'both'],
     testAlphabet: ['lower', 'upper'],
@@ -1537,18 +1557,21 @@ const ScienceData = (() => {
     const rows = risk.map((row, i) => ({ ...row, i })).filter((row) => !s.tones?.[row.i]?.hidden)
     const size = s.riskSize || Math.max(9, Math.min(16, (s.size || 14) * 0.9)),
       line = Math.ceil(size * 1.55)
-    return { height: line * (1 + rows.length) + 19, mode, size, line, rows }
+    const times = s.riskSchedule === 'readings' && c.plot.riskTimes?.length ? c.plot.riskTimes : null
+    return { height: line * (1 + rows.length + Number(!!times)) + 19, mode, size, line, rows, times }
   }
   function riskCounts(row, ticks) {
     let j = 0,
       events = 0,
-      censored = 0
+      censored = 0,
+      probability = 1
     const pts = row.points
     return ticks.map((t) => {
       const eps = 1e-12 * Math.abs(t)
       while (j < pts.length && pts[j][0] < t - eps) {
         events += pts[j][2]
         censored += pts[j][3]
+        probability *= 1 - pts[j][2] / pts[j][1]
         j++
       }
       const tied = pts[j] && Math.abs(pts[j][0] - t) <= eps
@@ -1556,6 +1579,7 @@ const ScienceData = (() => {
         risk: pts[j]?.[1] ?? 0,
         events: events + (tied ? pts[j][2] : 0),
         censored: censored + (tied ? pts[j][3] : 0),
+        survival: pts[j] ? probability * (tied ? 1 - pts[j][2] / pts[j][1] : 1) : null,
       }
     })
   }

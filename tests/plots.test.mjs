@@ -311,6 +311,30 @@ test('The survival risk table tracks ties and time axis settings without clippin
     assert.ok(new Resvg(svg).render().width > 0)
   }
   assert.doesNotMatch(D.svg({ plot, style: { riskMode: 'none' } }), /Number at risk/)
+  assert.deepEqual(
+    counts.map((v) => v.survival),
+    [1, 0.75, 0.75, 0.5, 0.5, 0, null],
+  )
+  const selected = S.plot({ ...plot, riskTimes: [0, 1.5, 2.4, 4], medians: [2] })
+  const styled = {
+    plot: selected,
+    style: { medianGuides: 'both', riskMode: 'riskPercent', riskSchedule: 'readings', xStep: 2 },
+  }
+  const svg = D.svg(S.chart(styled))
+  assert.match(svg, /At risk  \/  survival probability/)
+  assert.match(svg, /3 \/ 75.0%/)
+  assert.match(svg, /1 \/ 50.0%/)
+  assert.match(svg, /1 \/ 0.0%/)
+  assert.match(svg, /1\.5/)
+  assert.match(svg, /stroke-dasharray/)
+  assert.doesNotMatch(svg, /NaN|undefined/)
+  assert.throws(() => S.plot({ ...selected, riskTimes: [0, 2, 1] }), /distinct risk/)
+  assert.throws(() => S.plot({ ...selected, medians: [1, 2] }), /median times/)
+  assert.throws(
+    () => D.svg(S.chart({ ...styled, plot: { ...selected, riskTimes: [1, 1.01] } })),
+    /too close/,
+  )
+  assert.ok(new Resvg(svg).render().width > 0)
   assert.throws(() =>
     S.plot({
       ...plot,

@@ -48,6 +48,118 @@ class Times(unittest.TestCase):
         null = run("survival", [[0, 0], [0, 0]])
         self.assertEqual(len(null[0]["Number at risk"][0]), 2)
 
+    def test_landmark_followup_and_median(self):
+        rows = [[1, 1], [2, 1], [2, 0], [4, 1]]
+        t, p = run(
+            "survival", rows, survivalTimes="0,1.5, 2, 4, 5", reverseKM=True, timePercentiles=[25, 50, 75]
+        )
+        estimates = t["Survival at selected times"]
+        close([r[2:6] for r in estimates[:-1]], [[4, 0, 0, 1], [3, 1, 0, 0.75], [3, 2, 1, 0.5], [1, 3, 1, 0]])
+        self.assertIsNone(estimates[-1][5])
+        self.assertEqual(p[0]["medians"], [2])
+        self.assertEqual(p[0]["riskTimes"], [0, 1.5, 2, 4, 5])
+        reverse = t["Reverse Kaplan–Meier"]
+        close([r[4] for r in reverse], [1, 0.5, 0.5])
+        close([r[2] for r in reverse], [3, 2, 0])
+        self.assertEqual(t["Potential follow-up"][1][2], 2)
+        self.assertEqual(t["Potential follow-up"][2][2], "Not reached")
+        self.assertEqual([r[2] for r in t["Event time percentiles"]], [1, 2, 4])
+        self.assertEqual(t["Event time percentiles"][2][-1], "Not reached")
+        c, _ = run("survival", [[0, 0], [1, 0], [2, 0], [3, 0]], reverseKM=True)
+        self.assertEqual(c["Event time percentiles"][1][2], "Not reached")
+        self.assertEqual(c["Potential follow-up"][1][2], 1)
+        with self.assertRaisesRegex(ValueError, "increasing"):
+            run("survival", rows, survivalTimes=[2, 2])
+        with self.assertRaisesRegex(ValueError, "timePercentiles"):
+            run("survival", rows, timePercentiles="102")
+
+    def test_score_and_group_cox(self):
+        from statsmodels.duration.hazard_regression import PHReg
+
+        rows = sample("survival")["rows"]
+        time, status, groups = zip(*rows)
+        t, _ = run("survival", rows, hazardRatio="score")
+        row = t["Group hazard ratios"][0]
+        self.assertEqual(row[:2], ["B", "A"])
+        close(row[5], (row[2] - row[3]) / row[4])
+        close((row[5] / row[6]) ** 2, t["Log-rank"][0][0])
+        for ties in ("breslow", "efron"):
+            model = PHReg(
+                np.asarray(time),
+                np.array([int(v == "B") for v in groups])[:, None],
+                status=np.asarray(status),
+                ties=ties,
+            ).fit(disp=False)
+            t, p = run("survival", rows, hazardRatio="cox", ties=ties, weighting="fh", fhEarly=0, fhLate=1)
+            h = t["Group hazard ratios"][0]
+            close(h[5:7], [model.params[0], model.bse[0]])
+            close(h[-2:], np.exp(model.conf_int()[0]))
+            close(p[1]["series"][0]["points"][0], [0, *h[-3:]])
+            t, _ = run("survival", rows, hazardRatio="cox", ties=ties, levelOrder={"2": ["B"]})
+            close(h[-3:], 1 / np.array(t["Group hazard ratios"][0][-3:])[[0, 2, 1]])
+        # All early failures in A, with only B under observation thereafter.
+        sep, p = run("survival", [[1, 1, "A"], [1, 1, "A"], [3, 1, "B"], [5, 0, "B"]], hazardRatio="cox")
+        self.assertIsNone(sep["Group hazard ratios"][0][7])
+        self.assertEqual(len(p), 1)
+
+    def test_weighted_scores(self):
+        from statsmodels.duration.survfunc import survdiff
+
+        rows = sample("survival")["rows"]
+        for weight, title in (
+            ("logrank", "Log-rank"),
+            ("gb", "Gehan–Breslow"),
+            ("tw", "Tarone–Ware"),
+            ("fh", "Fleming–Harrington"),
+        ):
+            t, _ = run("survival", rows, weighting=weight, pairSurvival=True)
+            with np.errstate(divide="ignore"):
+                ref = survdiff(
+                    *(np.array(col) for col in zip(*rows)),
+                    weight_type=None if weight == "logrank" else weight,
+                    fh_p=1,
+                )
+            close(t[title][0], [ref[0], 1, ref[1]])
+            close(t["Pairwise " + title][0][2:5], t[title][0])
+        rows = [[1, 1, "A"], [3, 1, "A"], [4, 0, "A"], [2, 1, "B"], [3, 0, "B"], [6, 1, "B"]]
+        for weight, title, w in [
+            ("peto", "Peto–Peto", np.array([6 / 7, 5 / 7, 4 / 7])),
+            ("fh", "Fleming–Harrington", np.array([0, 1 / 6, 2 / 6])),
+        ]:
+            t, _ = run("survival", rows, weighting=weight, fhEarly=0, fhLate=1)
+            score = w @ [0.5, -2 / 5, 0.5]
+            var = w**2 @ [0.25, 6 / 25, 0.25]
+            close(t[title][0][0], score**2 / var)
+        t, _ = run("survival", [[1, 1, "A"], [1, 1, "B"]], hazardRatio="score")
+        self.assertNotIn("Log-rank", t)
+        self.assertIsNone(t["Group hazard ratios"][0][-3])
+
+    def test_trend(self):
+        rows = [
+            [time + 2 * j, event, label]
+            for j, label in enumerate(["A", "B", "C"])
+            for time, event in [(1, 1), (2, 0), (3, 1), (5, 1), (6, 0)]
+        ]
+        a, _ = run("survival", rows, scoreTrend=True, hazardRatio="score")
+        b, _ = run(
+            "survival",
+            rows,
+            scoreTrend=True,
+            levelOrder={"2": ["C", "B", "A"]},
+            pairSurvival=True,
+            hazardRatio="score",
+        )
+        self.assertEqual(len(a["Group hazard ratios"]), 2)
+        self.assertEqual(len(b["Group hazard ratios"]), 3)
+        ta = a["Trend · Log-rank"][0]
+        tb = b["Trend · Log-rank"][0]
+        self.assertLess(ta[0], 0)
+        close(ta[0], -tb[0])
+        close(ta[1:], tb[1:])
+        self.assertEqual([r[0] for r in b["Group scores"]], list("CBA"))
+        with self.assertRaisesRegex(ValueError, "score per"):
+            run("survival", rows, scoreTrend=True, survivalScores=[1, 4])
+
     def test_restricted(self):
         # Without censoring the restricted mean is the sample mean of min(T,tau).
         data = [[1, 1], [2, 1], [3, 1], [4, 1]]

@@ -974,6 +974,8 @@ const ScientificDrawing = (() => {
         xmax = center + dy / 4.7
       }
     }
+    if (s.riskSchedule === 'readings' && s.riskMode !== 'none' && p.riskTimes?.length)
+      xmax = Math.max(xmax, p.riskTimes.at(-1))
     if (g.measure)
       return g.measure({
         x: [xmin, xmax],
@@ -1124,11 +1126,21 @@ const ScientificDrawing = (() => {
       ? Math.max(...risk.rows.map((row) => String(row.points[0][1]).length), 1)
       : 1
     const sampleCount = '8'.repeat(riskDigits)
+    const riskCell =
+      risk.mode === 'full'
+        ? [sampleCount, sampleCount, sampleCount].join(' / ')
+        : risk.mode === 'probability'
+          ? '100.0%'
+          : risk.mode === 'riskPercent'
+            ? sampleCount + ' / 100.0%'
+            : sampleCount
     const riskEdge = risk.height
       ? Math.ceil(
-          estimate(
-            risk.mode === 'full' ? [sampleCount, sampleCount, sampleCount].join(' / ') : sampleCount,
-            risk.size,
+          Math.max(
+            estimate(riskCell, risk.size),
+            ...(risk.times || [])
+              .filter((v) => v >= xa.min && v <= xa.max)
+              .map((t) => estimate(xtick(t), risk.size)),
           ) * 0.55,
         ) + 6
       : 0
@@ -1332,6 +1344,22 @@ const ScientificDrawing = (() => {
           along(Xpos(n), Ypos(ya.min), Xpos(n), Ypos(ya.max), mute, 1.25, 'dash')
         if (a === 'y' && ya.min <= n && ya.max >= n)
           along(Xpos(xa.min), Ypos(n), Xpos(xa.max), Ypos(n), mute, 1.25, 'dash')
+      }
+      if (
+        p.medians &&
+        ['horizontal', 'both'].includes(s.medianGuides) &&
+        ya.min <= 0.5 &&
+        ya.max >= 0.5 &&
+        (!ya.contains || ya.contains(0.5))
+      ) {
+        along(Xpos(xa.min), Ypos(0.5), Xpos(xa.max), Ypos(0.5), mute, 1.2, 'dash')
+        if (s.medianGuides === 'both') {
+          p.medians.forEach((v, i) => {
+            if (v == null || v < xa.min || v > xa.max || (xa.contains && !xa.contains(v)) || tone(i).hidden)
+              return
+            along(Xpos(v), Ypos(ya.min), Xpos(v), Ypos(0.5), tone(i).color, 1.35, 'dash')
+          })
+        }
       }
       const later = [],
         above = [],
@@ -1855,17 +1883,30 @@ const ScientificDrawing = (() => {
         events: 'Cumulative events',
         censored: 'Cumulative censorings',
         full: 'At risk  /  cumulative events  /  cumulative censorings',
+        probability: 'Survival probability',
+        riskPercent: 'At risk  /  survival probability',
       }[risk.mode]
-      const ticks = xa.ticks.filter((t) => t >= 0 && t >= xa.min && t <= xa.max)
+      const ticks = (risk.times || xa.ticks).filter(
+        (t) => t >= 0 && t >= xa.min && t <= xa.max && (!xa.contains || xa.contains(t)),
+      )
+      if (risk.times && !ticks.length)
+        throw Error('Choose a reading time in the visible range or use time-axis ticks.')
       const rows = risk.rows.map((row) => {
-        const values = ScienceData.riskCounts(row, ticks).map((count) =>
-          risk.mode === 'full'
-            ? [count.risk, count.events, count.censored].join(' / ')
-            : String(count[risk.mode]),
-        )
+        const values = ScienceData.riskCounts(row, ticks).map((count) => {
+          const survival = count.survival == null ? '—' : (100 * count.survival).toFixed(1) + '%'
+          if (risk.mode === 'riskPercent') return count.risk + ' / ' + survival
+          if (risk.mode === 'probability') return survival
+          if (risk.mode === 'full') return [count.risk, count.events, count.censored].join(' / ')
+          return String(count[risk.mode])
+        })
         return { row, values }
       })
-      const need = Math.max(16, ...rows.flatMap((r) => r.values.map((v) => estimate(v, size) + 8)))
+      const timeNames = risk.times ? ticks.map((t) => xtick(t)) : []
+      const need = Math.max(
+        16,
+        ...timeNames.map((v) => estimate(v, size) + 8),
+        ...rows.flatMap((r) => r.values.map((v) => estimate(v, size) + 8)),
+      )
       let last = -Infinity
       const keep = ticks.map((t) => {
         const x = Xpos(t)
@@ -1873,11 +1914,26 @@ const ScientificDrawing = (() => {
         last = x
         return true
       })
+      if (risk.times && keep.includes(false))
+        throw Error('The reading times are too close. Use fewer times or a wider graph.')
       line(9, start - size - 3, R, start - size - 3, hair, 1)
       label(12, start + size * 0.12, title, size, 'start', ink, true, W - 22)
+      if (risk.times) {
+        label(
+          L - 8 - riskEdge,
+          start + risk.line,
+          xTitle || 'Time',
+          size,
+          'end',
+          ink,
+          true,
+          L - 19 - riskEdge,
+        )
+        ticks.forEach((v, j) => label(Xpos(v), start + risk.line, timeNames[j], size, 'middle', ink, true))
+      }
       for (const [idx, { row, values }] of rows.entries()) {
         const col = tone(row.i),
-          y = start + (idx + 1) * risk.line
+          y = start + (idx + 1 + Number(!!risk.times)) * risk.line
         label(L - 8 - riskEdge, y, col.name || row.name, size, 'end', col.color, true, L - 19 - riskEdge)
         ticks.forEach((v, j) => {
           if (keep[j]) label(Xpos(v), y, values[j], size, 'middle', ink)

@@ -4,6 +4,7 @@ import numpy as np
 from itertools import combinations
 from scipy import stats
 from core import method, require, adjust, series, ci_header
+import event_comparisons as comparisons
 
 SURV = "Survival"
 SETUP = "Time, event (1) or right-censored (0), then up to six grouping factors. Every observed combination defines a curve."
@@ -34,19 +35,6 @@ def risk_table(name, x, n, d, c):
     return dict(name=name, points=np.column_stack([x, n, d, c]).tolist())
 
 
-def logrank(t, status, groups, weighting):
-    from statsmodels.duration.survfunc import survdiff
-
-    try:
-        chi, _ = survdiff(t, status, groups, weight_type=None if weighting == "logrank" else weighting)
-        df = len(set(groups)) - 1
-        if np.isfinite(chi) and chi >= 0:
-            return [chi, df, stats.chi2.sf(chi, df)]
-    except (np.linalg.LinAlgError, ValueError, ZeroDivisionError, IndexError):
-        pass
-    return [None, None, None]
-
-
 def intervals(s, g, z):
     sel = (s > 0) & (s < 1)
     margin = np.zeros_like(s)
@@ -66,7 +54,24 @@ def step_data(x, values, start):
     SURV,
     "survival",
     SETUP,
-    ["confidence", "weighting", "eventView", "curveCI", "censorTicks", "pairSurvival", "adjust"],
+    [
+        "eventView",
+        "curveCI",
+        "censorTicks",
+        "confidence",
+        "survivalTimes",
+        "timePercentiles",
+        "reverseKM",
+        "weighting",
+        "fhEarly",
+        "fhLate",
+        "scoreTrend",
+        "survivalScores",
+        "pairSurvival",
+        "adjust",
+        "hazardRatio",
+        "ties",
+    ],
     2,
     8,
 )
@@ -79,6 +84,12 @@ def survival(a):
     risks = []
     risk = []
     hazards = []
+    points = comparisons.numeric_list(a, "survivalTimes")
+    probs = comparisons.numeric_list(a, "timePercentiles", 12, 0.0001, 99.9999)
+    if not len(probs):
+        probs = [25, 50, 75]
+    reverse = a.opt("reverseKM", False)
+    estimates, percentiles, follow_lines, follow_pct, follow_rows = [], [], [], [], []
     mode = a.opt("eventView", "survival")
     step_ci = bool(a.opt("curveCI", False))
     show_ticks = a.opt("censorTicks", True)
@@ -89,7 +100,23 @@ def survival(a):
         x, n, d, c, s, g = life(times, event)
         green = np.cumsum(g)
         lo, hi = intervals(s, green, z)
-        median = x[np.nonzero(s <= 0.5)[0][0]] if (s <= 0.5).any() else "Not reached"
+        estimates.extend(comparisons.readings(name, points, x, n, d, c, s, green, lo, hi))
+        percentiles.extend(comparisons.quantiles(name, x, s, lo, hi, probs))
+        if reverse:
+            f, green_f = comparisons.reversed_curve(n, d, c)
+            lf, hf = intervals(f, green_f, z)
+            follow_pct.extend(comparisons.quantiles(name, x, f, lf, hf, probs))
+            follow_rows.extend([[name, *r] for r in zip(x, n - d, c, f, lf, hf)])
+            if step_ci:
+                xx, yy = step_data(x, f, 1)
+                follow_lines.append(
+                    series(name, "band", xx, yy, step_data(x, lf, 1)[1], step_data(x, hf, 1)[1], paint=i)
+                )
+            else:
+                follow_lines.append(series(name, "step", np.r_[0, x], np.r_[1, f], paint=i))
+        median = comparisons.first_crossing(x, s, 0.5)
+        if median is None:
+            median = "Not reached"
         summary.append([name, len(times), int(sum(event)), int(len(times) - sum(event)), median])
         table.extend([[name, *row] for row in zip(x, n, d, c, s, s * np.sqrt(green), lo, hi)])
         risk.append(risk_table(name, x, n, d, c))
@@ -117,28 +144,39 @@ def survival(a):
         if show_ticks and (c > 0).any():
             lines.append(series(name, "censor", x[c > 0], values[c > 0], paint=i))
     a.table("Survival summary", ["Group", "N", "Events", "Censored", "Median time"], summary)
-    if a.k >= 3 and len(names) > 1 and sum(status) > 0:
-        weighting = a.opt("weighting", "logrank")
-        title = {"logrank": "Log-rank", "gb": "Gehan–Breslow", "tw": "Tarone–Ware"}[weighting]
-        global_test = logrank(t, status, groups, weighting)
-        if global_test[-1] is not None:
-            a.table(title, ["Chi-square", "df", "p"], [global_test])
-        else:
-            a.note("No group test is estimable from the available events and overlapping risk sets.")
-        if a.opt("pairSurvival", False):
-            tests = []
-            for g, h in combinations(names, 2):
-                use = np.isin(groups, [g, h])
-                tests.append([g, h, *logrank(t[use], status[use], groups[use], weighting)])
-            finite = [r for r in tests if r[-1] is not None]
-            if finite:
-                corrected = iter(adjust([r[-1] for r in finite], a.opt("adjust", "holm")))
-                a.table(
-                    "Pairwise " + title,
-                    ["First", "Second", "Chi-square", "df", "p", "Adjusted p"],
-                    [[*r, next(corrected) if r[-1] is not None else None] for r in tests],
-                )
-                a.note("Pairwise adjustment includes all estimable comparisons.")
+    extra = comparisons.compare(a, t, status, groups, names)
+    a.table("Event time percentiles", ["Group", "Percentile", "Time", *ci_header(a.level)], percentiles)
+    a.note(
+        "Event percentiles use the first time survival reaches the threshold. Inverted pointwise limits bound the crossing time. An upper crossing only at zero survival is not reported."
+    )
+    if estimates:
+        a.table(
+            "Survival at selected times",
+            [
+                "Group",
+                "Time",
+                "At risk",
+                "Events to date",
+                "Censored to date",
+                "Survival",
+                "SE",
+                *ci_header(a.level),
+            ],
+            estimates,
+        )
+        a.note(
+            "At selected times, events and censors include the named time. Blank probabilities are beyond the last observation in that group."
+        )
+    if reverse:
+        a.table("Potential follow-up", ["Group", "Percentile", "Time", *ci_header(a.level)], follow_pct)
+        a.table(
+            "Reverse Kaplan–Meier",
+            ["Group", "Time", "At risk after events", "Censored", "Follow-up probability", *ci_header(a.level)],
+            follow_rows,
+        )
+        a.note(
+            "Reverse Kaplan–Meier estimates the distribution of potential follow-up. At ties, observed events leave before censoring is counted."
+        )
     if hazards:
         a.table("Nelson–Aalen", ["Group", "Time", "Cumulative hazard", "SE", *ci_header(a.level)], hazards)
         a.note(
@@ -162,11 +200,24 @@ def survival(a):
         lines,
         bounds=[0, None, 0, None if hazards else 1],
         risk=risk,
+        **({"riskTimes": points.tolist()} if len(points) else {}),
+        **({"medians": [r[-1] if r[-1] != "Not reached" else None for r in summary]} if not hazards else {}),
         legend=len(names) <= 9,
     )
     a.note(
         "Right-censored data. At-risk counts precede each time. Events precede censoring at ties. Pointwise survival limits use Greenwood variance on the log–log scale."
     )
+    if extra:
+        a.plot(**extra)
+    if reverse:
+        a.plot(
+            "Potential follow-up",
+            a.names[0],
+            "Follow-up probability",
+            follow_lines,
+            bounds=[0, None, 0, 1],
+            legend=len(names) <= 9,
+        )
     if show_ticks:
         a.note("Tick marks indicate censoring. Tied censors share a mark.")
     if mode == "event":
