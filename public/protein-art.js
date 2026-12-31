@@ -1,7 +1,9 @@
 // Make a schematic drawing from a coordinate file. Discard the source
-// records, scale, coordinate origin, residue labels and all non-trace sites.
+// records, scale, coordinate origin and sequence labels. Optional components
+// retain only their short code and schematic marker geometry.
 // A saved drawing contains short integer polylines in illustration space.
 const ProteinArt = (() => {
+  const C = ProteinComponents
   const limit = 24 * 1024 * 1024
   const maxSites = 10000
   const maxChains = 256
@@ -198,10 +200,31 @@ const ProteinArt = (() => {
         run++
         continue
       }
-      if (!s.startsWith('ATOM  ') || s.slice(12, 16).trim() !== 'CA' || s.length < 54) continue
+      if (s.startsWith('CONECT')) {
+        const serial = s.slice(6, 11).trim()
+        for (let i = 11; i < 31 && i < s.length; i += 5) {
+          const other = s.slice(i, i + 5).trim()
+          if (serial && other) yield { link: [serial, other] }
+        }
+        continue
+      }
+      const extra = s.startsWith('HETATM')
+      if (s.length < 54 || (!extra && (!s.startsWith('ATOM  ') || s.slice(12, 16).trim() !== 'CA')))
+        continue
+      const label = s.slice(12, 16).trim()
+      const component = extra
+        ? {
+            code: s.slice(17, 20),
+            symbol: s.slice(76, 78).trim() || (s[12] === ' ' ? label[0] : label.match(/^[a-z]{1,2}/i)?.[0]),
+            serial: s.slice(6, 11).trim(),
+            label,
+            scope: run,
+          }
+        : undefined
       yield {
         model,
         run,
+        component,
         key: s[21].trim() || '_',
         id: s.slice(22, 27),
         author: boundary(s[21], s.slice(22, 26), s[26]),
@@ -210,7 +233,7 @@ const ProteinArt = (() => {
       }
     }
   }
-  // The CIF reader is deliberately limited to tabular ATOM entries. Multi-line
+  // The CIF reader is deliberately limited to illustration records. Multi-line
   // strings, quoted tokens and unrelated loops are skipped as whole values.
   function* tokens(source) {
     let multi = false
@@ -248,15 +271,29 @@ const ProteinArt = (() => {
       t = list.next().value
     }
     const stop = () => !t || (!t.quoted && /^(?:_|loop_$|stop_$|data_|save_|global_)/i.test(t.value))
-    const category = (s) => s.toLowerCase().match(/^_(?:struct_conf|struct_sheet_range|atom_site)\./)?.[0]
+    const category = (s) =>
+      s.toLowerCase().match(/^_(?:struct_conf|struct_sheet_range|atom_site|chem_comp_bond)\./)?.[0]
     function decode(prefix, read) {
+      if (prefix === '_chem_comp_bond.')
+        return { template: [read('comp_id'), read('atom_id_1'), read('atom_id_2')] }
       if (prefix !== '_atom_site.') return cifAnnotation(prefix, read)
-      if (read('group_pdb').toUpperCase() !== 'ATOM' || read('label_atom_id', 'auth_atom_id') !== 'CA')
-        return null
+      const group = read('group_pdb').toUpperCase(),
+        label = read('label_atom_id', 'auth_atom_id')
+      if (group !== 'HETATM' && (group !== 'ATOM' || label !== 'CA')) return null
+      const component =
+        group === 'HETATM'
+          ? {
+              code: read('label_comp_id', 'auth_comp_id'),
+              symbol: read('type_symbol'),
+              label,
+              scope: read('label_asym_id').slice(0, 32),
+            }
+          : undefined
       const chain = read('auth_asym_id', 'label_asym_id') || '_'
       const ins = read('pdbx_pdb_ins_code')
       return {
         run: runs,
+        component,
         model: Number(read('pdbx_pdb_model_num') || 1),
         key: chain,
         id: read('auth_seq_id', 'label_seq_id') + ':' + ins,
@@ -332,8 +369,18 @@ const ProteinArt = (() => {
       seen = new Set()
     const available = mmcif ? cif(source) : records(source)
     let total = 0
-    const annotations = []
+    let componentModel = model
+    const annotations = [],
+      marks = C.collect()
     for (const row of available) {
+      if (row.template) {
+        marks.template(...row.template)
+        continue
+      }
+      if (row.link) {
+        marks.link(...row.link)
+        continue
+      }
       if (row.annotation) {
         check(annotations.length < 24000, 'Too many secondary structure annotations.')
         annotations.push(row.annotation)
@@ -347,6 +394,12 @@ const ProteinArt = (() => {
         !['', 'A', '1'].includes(row.alt)
       )
         continue
+      if (row.component) {
+        componentModel ??= model ?? row.model
+        if (row.model === componentModel)
+          marks.atom({ ...row.component, id: row.id, chain: row.key, point: row.point })
+        continue
+      }
       models.add(row.model)
       model ??= row.model
       if (row.model !== model) continue
@@ -374,11 +427,13 @@ const ProteinArt = (() => {
         ? 'No trace in this model. Choose another model.'
         : 'No continuous Cα drawing found. Choose a PDB or mmCIF file with connected positions.',
     )
+    if (componentModel != null && componentModel !== model) return parse(source, model)
     assignSecondary([...byKey.values()], annotations)
     return {
       model,
       models: [...models],
       format: mmcif ? 'mmCIF' : 'PDB',
+      ...marks.finish(),
       chains: [...byKey.values()].map(({ key, points, breaks, secondary }) => ({
         key,
         points,
@@ -452,7 +507,7 @@ const ProteinArt = (() => {
         }
       : {}
   const index = () => (typeof StructureDrawings !== 'undefined' ? Object.keys(StructureDrawings) : [])
-  function sketch(parsed, selection) {
+  function sketch(parsed, selection, components) {
     let ids = null
     if (selection != null) {
       check(
@@ -471,7 +526,8 @@ const ProteinArt = (() => {
       n > 1 && n <= maxSites && chains.length <= maxChains,
       'Choose up to 10,000 positions and 256 chains for one icon.',
     )
-    const points = chains.flatMap((v) => v.points)
+    const groups = C.select(parsed, components)
+    const points = [...chains, ...groups].flatMap((v) => v.points)
     const box = [0, 1, 2].map((j) => {
       const v = points.map((p) => p[j]),
         lo = Math.min(...v),
@@ -479,13 +535,15 @@ const ProteinArt = (() => {
       return [(lo + hi) / 2, hi - lo]
     })
     const scale = 2046 / Math.max(0.00001, ...box.map(([m, r]) => r))
+    const pack = (q) => q.map((t, j) => Math.round((t - box[j][0]) * scale) || 0)
     return {
       model: parsed.model,
+      ...C.normalize(groups, pack),
       chains: chains.map((v) => ({
         key: v.key,
         breaks: v.breaks.slice(),
         ...(v.secondary ? { secondary: v.secondary } : {}),
-        xyz: v.points.flatMap((q) => q.map((t, j) => Math.round((t - box[j][0]) * scale))),
+        xyz: v.points.flatMap(pack),
       })),
     }
   }
@@ -514,20 +572,24 @@ const ProteinArt = (() => {
       }
     })
     check(total >= 2)
-    return { model: integer(d.model, 1, 100000), chains }
+    return { model: integer(d.model, 1, 100000), ...C.validate(d.components), chains }
   }
   function style(raw = {}, d) {
     const settings = { ...design },
       keys = d ? new Set(d.chains.map((c) => c.key)) : null
     check(raw && typeof raw === 'object' && !Array.isArray(raw))
-    const validKeys = new Set([...Object.keys(design), 'chains', 'bands'])
+    const validKeys = new Set([...Object.keys(design), 'chains', 'bands', 'components', 'componentLayer'])
     for (const [k, v] of Object.entries(raw)) {
       check(validKeys.has(k), 'Unknown illustration setting ' + k.slice(0, 40) + '.')
       if (k in choices && Object.hasOwn(choices, k)) {
         check(typeof v === 'string' && Object.hasOwn(choices[k], v), 'Choose an available ' + k + '.')
         settings[k] = v
       } else if (Object.hasOwn(ranges, k)) settings[k] = num(v, ...ranges[k])
-      else if (k === 'bands') {
+      else if (k === 'components') settings.components = C.overrides(v, d)
+      else if (k === 'componentLayer') {
+        check(['depth', 'front'].includes(v), 'Use depth or front for the component layer.')
+        settings.componentLayer = v
+      } else if (k === 'bands') {
         check(Array.isArray(v) && v.length <= 128, 'Use up to 128 highlighted ranges.')
         const axes = new Map(d?.chains.map((c) => [c.key, c.xyz.length / 3]))
         settings.bands = v.map((item) => {
@@ -607,7 +669,7 @@ const ProteinArt = (() => {
       return [(u * cc - t * sc) * scale, (u * sc + t * cc) * scale, h]
     }
   }
-  function project(drawing, raw = {}, retain = true, hitList) {
+  function project(drawing, raw = {}, retain = true, hitList, componentHits) {
     const d = validateDrawing(drawing),
       v = style(raw, d)
     const ribbons = ProteinRibbon.look(v),
@@ -668,6 +730,7 @@ const ProteinArt = (() => {
       }
     }
     check(lines.length, 'No connected paths are visible. Choose another chain or model.')
+    const detail = C.scene(d, v, rotate, grow)
     const xy = Math.max(1, b[0] - a[0], b[1] - a[1])
     const nominal = clip(100 / Math.sqrt(lines.length), 3, 9)
     const thickness = {
@@ -683,7 +746,10 @@ const ProteinArt = (() => {
     const width = round(clip(nominal * v.size * thickness, 0.15, 15))
     const details = lines.map((s) => round(clip(s.scale * width, 0.12, 32)))
     const maximum = Math.max(...details)
-    const extent = maximum * ((v.style === 'beads' ? 0.84 : ribbons ? 0.89 : 0.5) + v.edge * 0.5) + 1.4
+    const extent = Math.max(
+      detail.extent,
+      maximum * ((v.style === 'beads' ? 0.84 : ribbons ? 0.89 : 0.5) + v.edge * 0.5) + 1.4,
+    )
     const mag = ((256 - 2 * extent) * v.fit) / xy
     const map = (point) => [0, 1].map((i) => round(128 + (point[i] - (a[i] + b[i]) / 2) * mag))
     const segments = [],
@@ -747,6 +813,13 @@ const ProteinArt = (() => {
         edge: v.edge,
         widths,
         ...(ribbons ? { rails } : {}),
+        ...detail.place(
+          map,
+          lines.filter((g) => g.visible).map((g) => g.depth),
+          a[2],
+          b[2],
+          componentHits,
+        ),
       },
       ...(retain ? { drawing: d, view: v } : {}),
     }
@@ -764,6 +837,7 @@ const ProteinArt = (() => {
         light: num(light, 0, 1),
         edge: num(edge, 0, 1),
         widths: widths.map((v) => num(v, 0.1, 32)),
+        ...C.validateMarks(t.marks, widths.length),
       },
     }
     if (ProteinRibbon.look(t)) {
@@ -794,6 +868,7 @@ const ProteinArt = (() => {
       body = ''
     // Put the glint across the join after both neighboring pieces are
     // painted. Otherwise round end caps break the highlight into dots.
+    const marks = C.paint(trace.illustration, shade)
     const joins = new Map()
     const highlights = []
     if (shiny && light > 0) {
@@ -803,6 +878,7 @@ const ProteinArt = (() => {
       }
     }
     for (const [i, s] of trace.segments.entries()) {
+      body += marks[i] || ''
       const [color, x, y, ...p] = s
       const d = 'M' + x + ' ' + y + 'C' + p.join(' '),
         w = widths[i]
@@ -854,7 +930,11 @@ const ProteinArt = (() => {
       }
     }
     return (
-      '<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">' + rim + body + '</g>'
+      '<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">' +
+      rim +
+      body +
+      (marks[trace.segments.length] || '') +
+      '</g>'
     )
   }
   function leaflet(t) {
@@ -866,7 +946,14 @@ const ProteinArt = (() => {
       paths: c.breaks.length + 1,
       ...spanInfo(c),
     }))
-    return { editable: true, segments: t.segments.length, model: t.drawing.model, chains, values: t.view }
+    return {
+      editable: true,
+      segments: t.segments.length,
+      model: t.drawing.model,
+      chains,
+      ...C.summary(t.drawing),
+      values: t.view,
+    }
   }
   function preview(text, model) {
     return describe(parse(text, model))
@@ -878,6 +965,7 @@ const ProteinArt = (() => {
       models: d.models.slice(0, 100),
       modelCount: d.models.length,
       positions: d.count,
+      ...C.summary(d),
       chains: d.chains.map((c) => ({
         key: c.key,
         positions: c.points.length,
@@ -896,12 +984,15 @@ const ProteinArt = (() => {
       modes,
       palettes,
       defaults: design,
+      componentStyles: C.looks,
+      components:
+        'Use inspect_protein for the component list. On import, provide components as a list of IDs to include. Only selected groups are retained. Up to 512 groups, 2048 points and 4096 explicit links. Set values.componentLayer to front or depth. Use values.components to replace style overrides with [{id,style?,color?,hidden?,size?}]. Size ranges from 0.2 to 3. No bonds are inferred.',
       ranges,
       maxSites,
       maxChains,
       library: index(),
       usage:
-        'Use edit_figure with op protein. Supply text (PDB or mmCIF) or pdbCode for an included drawing. Optionally select model and a list of chain keys in include. Use import_protein for online requests. It draws schematic Cα paths only. Set retain false for fixed projected paths. The editable version keeps a normalized 3D illustration of the selected chains, including hidden ones. No source file, residue labels or session is retained.',
+        'Use edit_figure with op protein. Supply text (PDB or mmCIF) or pdbCode for an included drawing. Optionally select model and a list of chain keys in include. Use import_protein for online requests. It draws schematic Cα paths and optional components. Set retain false for fixed projected paths. The editable version keeps a normalized 3D illustration of the selected chains, including hidden ones. No source file, sequence labels or session is retained.',
       editing:
         'Select one editable illustration. Use action update with values, or action fix to discard the 3D drawing. values.chains replaces chain overrides with a list of {key,color?,size?,hidden?}. Position, rotation, scaling and cropping of the layer remain independent. Reprojection resets per-path paint overrides only when resetParts is true. Use inspect_protein for the chain list and view settings.',
       styling:
@@ -989,5 +1080,6 @@ const ProteinArt = (() => {
     design,
     maxSites,
     maxChains,
+    components: C,
   }
 })()

@@ -11,15 +11,21 @@ Use **Open file** or drag the session onto a figure. The picker offers an indivi
 
 ## What is saved
 
-The editor keeps the selected chain paths, helix and sheet marks, view settings and any transferred color overrides. It normalizes the drawing to the icon frame. An editable 3D layer includes hidden chains that were left in the drawing. Turn **Keep editable 3D view** off to store the projected drawing only. The original viewer files, selections outside the chosen drawing, absolute coordinates, session settings and sequence labels are discarded. The drawing is for illustration.
+The editor keeps the selected chain paths, helix and sheet marks, view settings and any transferred color overrides. The **Ligands** tab can also keep selected extra groups with short codes, chain labels, element symbols, normalized marker positions and links. It normalizes the drawing to the icon frame. An editable 3D layer includes hidden chains that were left in the drawing. Turn **Keep editable 3D view** off to store the projected drawing only. The original viewer files, selections outside the chosen drawing, absolute coordinates, session settings and sequence labels are discarded. The drawing is for illustration.
 
-A saved camera angle preserves orientation. Zoom, clipping, projection, lighting, line weights and rendering settings are local to the icon. Gaps in the trace remain visible. Check assemblies that use symmetry, alternate conformers or merged chains. An object needs a connected pair of Cα positions. Ligands, nucleic acids, density volumes, measurements, surfaces, movies, external references, custom extensions and scripts are outside this reader.
+A saved camera angle preserves orientation. Zoom, clipping, projection, lighting, line weights and rendering settings are local to the icon. Gaps in the trace remain visible. Check assemblies that use symmetry, alternate conformers or merged chains. An object needs a connected pair of Cα positions. Nucleic acid traces, density volumes, measurements, surfaces, movies, external references, custom extensions and scripts are outside this reader.
+
+## Extra components
+
+[Choose the components to keep](illustration.md#choose-components-in-a-structure). They start excluded. PSE drawings use the saved heteroatom flag. For CXS, the reader offers small groups without a Cα position, skipping common polymer codes. A missing backbone record or an unusual polymer may affect this list. In a combined drawing, visible component objects can be included alongside the protein. A named selection keeps only its own markers.
+
+Links stay within one group. The reader uses saved connection pairs, PDB connectivity records or mmCIF component links when available. It draws a single line for each pair and omits hydrogen. It does not reconstruct missing links, depict bond order or interpret interactions. Check the original file for chemical detail.
 
 ## Local reader and checks
 
 The browser isolates each import in a worker. The desktop MCP uses the same readers in a bounded thread. The limit is 32 MB per session and 96 MB after expansion. A single icon can include 10,000 positions across 256 chains. The [PSE reader](../public/session-pickle.js) recognizes a restricted set of data records and two metadata or byte wrappers. It never invokes a Python interpreter, session constructor or stored instruction. The [CXS reader](../public/session-pack.js) reads numeric arrays as data and leaves unknown extension records opaque.
 
-The [tests](../tests/session-files.test.mjs) use artificial polylines, malformed inputs and different compression methods. Additional local checks used PSE and CXS sessions of [1UBQ](https://www.rcsb.org/structure/1UBQ) saved at matching angles. All 76 normalized positions and secondary structure marks agreed in that example. The example is illustrative, and its result does not establish accuracy on every session.
+The [tests](../tests/session-files.test.mjs) use artificial polylines, malformed inputs and different compression methods. Additional local checks used PSE and CXS sessions of [1UBQ](https://www.rcsb.org/structure/1UBQ) saved at matching angles. All 76 normalized backbone positions and secondary structure marks agreed in that example. The 58 water markers also agreed across nine session files after normalization with matching views. The example is illustrative, and its result does not establish accuracy on every session.
 
 ## File format references
 

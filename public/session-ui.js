@@ -26,7 +26,7 @@ const SessionUI = (() => {
         <div id="ssMessage" role="status">Reading locally…</div>
       </section>
     </div>
-    <div class="ss-bottom"><p>Only the selected Cα drawing and its helix and sheet marks are imported. You can edit the colors, chains and view next.</p>
+    <div class="ss-bottom"><p>Select a backbone drawing. In the next step you can edit chains and colors, then choose which extra components to keep.</p>
     <button type="button" class="border" id="ssBack">Other file</button><button type="submit" class="primary" id="ssStyle" disabled>Style drawing ${ico('arrow-right')}</button></div>`,
     )
     const form = dialog.querySelector('form'),
@@ -126,7 +126,8 @@ const SessionUI = (() => {
           (source.chains.length === 1 ? '' : 's') +
           ' · ' +
           source.count.toLocaleString('en-US') +
-          ' positions'
+          ' positions' +
+          (source.components?.length ? ' · ' + source.components.length + ' extra groups in Ligands' : '')
         message(
           text +
             (n < source.count ? ' · Only the first chains that fit are shown.' : '') +

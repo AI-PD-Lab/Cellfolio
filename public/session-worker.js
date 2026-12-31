@@ -3,6 +3,7 @@ importScripts(
   'session-bytes.js',
   'session-lz4.js',
   'session-pack.js',
+  'protein-components.js',
   'session-view.js',
   'session-chimera.js',
   'session-pickle.js',

@@ -178,6 +178,131 @@ const ProteinUI = (() => {
       view.chains = (view.chains || []).filter((v) => v.key !== key)
       if (Object.keys(record).length > 1) view.chains.push(record)
     }
+    const C = P.components
+    let componentId,
+      componentFilter = 'all'
+    const sourceGroups = () => (parsed || drawing).components || []
+    const chosenGroups = () => new Set((drawing.components || []).map((g) => g.id))
+    const record = (id) => (view.components || []).find((g) => g.id === id) || {}
+    function updateGroup(id, changes) {
+      const t = { id, ...record(id), ...changes }
+      for (const k of Object.keys(t)) if (t[k] == null || t[k] === false) delete t[k]
+      view.components = (view.components || []).filter((o) => o.id !== id)
+      if (Object.keys(t).length > 1) view.components.push(t)
+      if (!view.components.length) delete view.components
+    }
+    function filteredGroups(filter = componentFilter) {
+      const ids = chosenGroups()
+      return sourceGroups().filter(
+        (c) => filter === 'all' || (filter === 'included' ? ids.has(c.id) : C.kind(c) === filter),
+      )
+    }
+    function components() {
+      const selected = chosenGroups()
+      const categories = {
+        all: 'All components',
+        group: 'Ligands and groups',
+        single: 'Single atoms and ions',
+        water: 'Water',
+        included: 'Included',
+      }
+      const filters = Object.fromEntries(
+        Object.entries(categories).flatMap(([k, title]) => {
+          const count = filteredGroups(k).length
+          return count ? [[k, title + ' (' + count + ')']] : []
+        }),
+      )
+      if (!filters[componentFilter]) componentFilter = 'all'
+      const groups = filteredGroups()
+      const active = groups.find((c) => c.id === componentId) || groups[0]
+      if (!active) return '<p>This drawing has no extra components.</p>'
+      componentId = active.id
+      const included = selected.has(componentId)
+      const current = record(componentId)
+      const style = { ...C.defaults(active), ...current }
+      const count = active.elements.length
+      const labels = Object.fromEntries(
+        groups.map((c) => [
+          c.id,
+          (selected.has(c.id) ? '✓  ' : '') + c.code + '  ·  ' + c.chain + '  ·  #' + c.id,
+        ]),
+      )
+      const modes = { ...C.looks }
+      if (!active.bonds.length && !['ball', 'sticks'].includes(style.style)) {
+        delete modes.ball
+        delete modes.sticks
+      }
+      return `<div class="prComponents">
+        ${select('filterGroups', 'Show', filters, componentFilter)}
+        <div class="prComponentPick">${select('pickGroup', 'Component · chain · number', labels, String(componentId))}
+        ${button('cycleGroup:back', '‹')}${button('cycleGroup:next', '›')}</div>
+        <div class="prComponentStats"><span>${count} ${count === 1 ? 'point' : 'points'} · ${active.bonds.length} ${active.bonds.length === 1 ? 'link' : 'links'}</span>
+        ${parsed ? button('toggleGroup', included ? 'Remove' : 'Include', included) : ''}
+        ${included ? button('showGroup', current.hidden ? 'Show' : 'Hide') : ''}</div>
+        ${
+          included
+            ? `<div class="prMarkStyle">
+           ${select('groupStyle', 'Draw as', modes, style.style)}
+           <div class="prChainInk">
+             ${color('groupColor', 'Color', style.color)}
+             ${range('groupSize', 'Size', style.size, 0.2, 3)}
+           </div>
+           <div class="prActions">${button('resetGroup', 'Reset appearance')}${button('clearGroup', 'Restore colors')}</div>
+        </div>`
+            : '<p>Include this component to see it on the drawing and adjust its appearance.</p>'
+        }
+        ${selected.size ? select('componentLayer', 'Place all included components', { front: 'In front of the backbone', depth: 'At their relative depth' }, view.componentLayer || 'front') : ''}
+        ${parsed && groups.length > 1 ? `<div class="prActions">${button('allGroups', 'Include listed')}${button('removeGroups', 'Remove listed')}<span>${selected.size} included</span></div>` : ''}
+        <p>Numbers refer to this list. Only links recorded in the source are drawn. ${parsed ? 'Include the groups you want to keep with the icon.' : ''}</p>
+        ${parsed?.componentLimit ? '<p class="prComponentLimit">Some groups exceeded the drawing limits. Use a smaller file to see them.</p>' : ''}
+      </div>`
+    }
+    function componentAction(cmd, arg) {
+      if (cmd === 'cycleGroup') {
+        const groups = filteredGroups()
+        const i = groups.findIndex((g) => g.id === componentId)
+        componentId = groups[(i + (arg === 'next' ? 1 : -1) + groups.length) % groups.length].id
+      } else if (['toggleGroup', 'allGroups', 'removeGroups'].includes(cmd) && parsed) {
+        const ids = chosenGroups()
+        if (cmd === 'toggleGroup') {
+          if (ids.has(componentId)) ids.delete(componentId)
+          else ids.add(componentId)
+        } else
+          for (const g of filteredGroups()) {
+            if (cmd === 'allGroups') ids.add(g.id)
+            else ids.delete(g.id)
+          }
+        drawing = P.sketch(
+          parsed,
+          drawing.chains.map((c) => c.key),
+          Array.from(ids),
+        )
+        if (view.components) view.components = view.components.filter((c) => ids.has(c.id))
+        if (!view.components?.length) delete view.components
+      } else if (cmd === 'showGroup') updateGroup(componentId, { hidden: !record(componentId).hidden })
+      else if (cmd === 'resetGroup')
+        updateGroup(componentId, { style: null, color: null, size: null, hidden: null })
+      else if (cmd === 'clearGroup') updateGroup(componentId, { color: null })
+      else return false
+      redraw()
+      return true
+    }
+    function groupInput(key, el) {
+      if (key === 'filterGroups') {
+        componentFilter = el.value
+        componentId = undefined
+        populate()
+      } else if (key === 'pickGroup') {
+        componentId = Number(el.value)
+        populate()
+      } else if (['groupSize', 'groupStyle', 'groupColor'].includes(key)) {
+        const prop = { groupSize: 'size', groupStyle: 'style', groupColor: 'color' }[key]
+        updateGroup(componentId, { [prop]: key === 'groupSize' ? +el.value : el.value })
+        if (key === 'groupSize') $('#prOut-groupSize').value = valueText(+el.value, '%')
+        schedule()
+      } else return false
+      return true
+    }
     const visible = () => drawing.chains.filter((c) => !over(c.key).hidden)
     let previewing = false
     let draftBand = null,
@@ -361,7 +486,7 @@ const ProteinUI = (() => {
       else schedule()
     }
     function closestPosition(e) {
-      if (tab !== 'details' || !hits.length) return null
+      if (!['details', 'components'].includes(tab) || !hits.length) return null
       const box = scene.getBoundingClientRect()
       const extent = Math.min(box.width, box.height)
       const x = ((e.clientX - box.x - box.width / 2) * 256) / extent + 128,
@@ -369,13 +494,41 @@ const ProteinUI = (() => {
       let nearest = null,
         best = Math.max(7, 3800 / extent)
       for (const point of hits) {
-        const dist = Math.hypot(point.x - x, point.y - y)
+        const dist = Math.max(0, Math.hypot(point.x - x, point.y - y) - (point.radius || 0))
         if (dist <= best) {
           nearest = point
           best = dist
         }
       }
       return nearest
+    }
+    function focusGroup() {
+      const svg = scene.querySelector('svg')
+      if (!svg) return
+      svg.querySelector('[data-component-focus]')?.remove()
+      if (tab !== 'components') return
+      const points = hits.filter((p) => p.component === componentId)
+      if (!points.length) return
+      const outline = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
+      const a = Math.min(...points.map((p) => p.x - p.radius)) - 3,
+        b = Math.min(...points.map((p) => p.y - p.radius)) - 3
+      const w = Math.max(...points.map((p) => p.x + p.radius)) - a + 3,
+        h = Math.max(...points.map((p) => p.y + p.radius)) - b + 3
+      for (const [k, v] of Object.entries({
+        x: a,
+        y: b,
+        width: w,
+        height: h,
+        rx: Math.min(5, w / 2, h / 2),
+        fill: 'none',
+        stroke: '#6749c7',
+        'stroke-width': 1.5,
+        'stroke-dasharray': '4 3',
+        'vector-effect': 'non-scaling-stroke',
+        'data-component-focus': componentId,
+      }))
+        outline.setAttribute(k, v)
+      svg.appendChild(outline)
     }
     function mark(point) {
       const tag = scene.querySelector('.prPicked')
@@ -391,6 +544,12 @@ const ProteinUI = (() => {
     function pick(e) {
       const pt = closestPosition(e)
       if (!pt) return
+      if (pt.component) {
+        if (!filteredGroups().some((c) => c.id === pt.component)) componentFilter = 'included'
+        componentId = pt.component
+        populate()
+        return
+      }
       if (!firstPoint || firstPoint.key !== pt.key) {
         if (!draftBand || pt.key !== draftBand.key) startBand(drawing.chains.find((c) => c.key === pt.key))
         firstPoint = pt
@@ -411,7 +570,9 @@ const ProteinUI = (() => {
 
     function info() {
       q('note').textContent = q('retain').checked
-        ? 'The editable icon includes a simplified 3D drawing of included chains, even if hidden. The original file is discarded.'
+        ? 'The editable icon keeps simplified shapes for included chains' +
+          (drawing.components?.length ? ' and components' : '') +
+          ', even if hidden. The source file is discarded.'
         : 'Only the current 2D projection will be saved. You can still recolor individual paths.'
       if (layer?.parts || layer?.partSets)
         q('note').textContent += ' Changing the view resets individual path edits.'
@@ -431,7 +592,12 @@ const ProteinUI = (() => {
         (list.length === 1 ? ' chain' : ' chains') +
         ' · ' +
         count.toLocaleString() +
-        ' positions'
+        ' positions' +
+        (drawing.components?.length
+          ? ' · ' +
+            drawing.components.length +
+            (drawing.components.length === 1 ? ' component' : ' components')
+          : '')
     }
     function render() {
       if (frame) cancelAnimationFrame(frame)
@@ -439,15 +605,24 @@ const ProteinUI = (() => {
       if (!form.isConnected) return
       try {
         hits.length = 0
-        const t = P.project(drawing, previewBand(), true, tab === 'details' ? hits : undefined)
+        const t = P.project(
+          drawing,
+          previewBand(),
+          true,
+          tab === 'details' ? hits : undefined,
+          tab === 'components' ? hits : undefined,
+        )
         current = t
-        if (gesture?.moved && t.segments.length > 400) fastProjection(scene, t)
+        if (gesture?.moved && t.segments.length > 400 && !t.illustration.marks) fastProjection(scene, t)
         else scene.innerHTML = svg(t)
         q('point').textContent =
           tab === 'details'
             ? 'Click the start and end of a range · Drag to turn'
             : 'Drag to turn · Shift-drag to roll · Scroll to zoom'
-        scene.classList.toggle('prSelect', tab === 'details')
+        if (tab === 'components' && hits.length)
+          q('point').textContent = 'Click a component to edit it · Drag to turn'
+        focusGroup()
+        scene.classList.toggle('prSelect', tab === 'details' || tab === 'components')
         q('error').textContent = ''
       } catch (e) {
         scene.replaceChildren()
@@ -495,6 +670,7 @@ const ProteinUI = (() => {
               illustration: {
                 ...trace.illustration,
                 style: k,
+                marks: stride === 1 ? trace.illustration?.marks : undefined,
                 widths: segments.map(() => w),
                 rails:
                   trace.illustration?.style === k
@@ -507,11 +683,13 @@ const ProteinUI = (() => {
           return button('style:' + k, iconKey(k), k === view.style, mark)
         })
         .join('')
+      if (tab === 'components' && !sourceGroups().length) tab = 'look'
       q('tabs').innerHTML =
         button('tab:look', 'Style', tab === 'look') +
         button('tab:turn', 'Camera', tab === 'turn') +
         button('tab:chains', 'Chains', tab === 'chains') +
-        button('tab:details', 'Ranges', tab === 'details')
+        button('tab:details', 'Ranges', tab === 'details') +
+        (sourceGroups().length ? button('tab:components', 'Ligands', tab === 'components') : '')
       let html = ''
       if (tab === 'look') {
         const swatches = Object.entries(P.palettes)
@@ -583,6 +761,8 @@ const ProteinUI = (() => {
           range('near', 'Front', view.near, 0.01, 1) +
           '</div>' +
           '<p>Illustration only. Width and shading describe the drawing. They do not measure molecular volume or surface area.</p>'
+      } else if (tab === 'components') {
+        html = components()
       } else if (tab === 'details') {
         html = details()
       } else {
@@ -647,7 +827,16 @@ const ProteinUI = (() => {
       }
       const last = q('fields').scrollTop
       q('fields').innerHTML = html
+      for (const [k, v] of [
+        ['back', 'Previous component'],
+        ['next', 'Next component'],
+      ]) {
+        q('fields')
+          .querySelector('[data-pr="cycleGroup:' + k + '"]')
+          ?.setAttribute('aria-label', v)
+      }
       q('fields').scrollTop = last
+      focusGroup()
       info()
     }
     function redraw() {
@@ -663,7 +852,7 @@ const ProteinUI = (() => {
     }
     const at = (i) => (parsed?.chains || drawing.chains)[i]
     function setIncluded(keys) {
-      drawing = P.sketch(parsed, keys)
+      drawing = P.sketch(parsed, keys, Array.from(chosenGroups()))
       view.chains = (view.chains || []).filter((t) => keys.includes(t.key))
       if (view.bands) view.bands = view.bands.filter((b) => keys.includes(b.key))
       previewing = false
@@ -675,6 +864,9 @@ const ProteinUI = (() => {
         parsed = load(m)
         drawing = starting()
         view.chains = []
+        delete view.components
+        componentId = undefined
+        componentFilter = 'all'
         delete view.bands
         previewing = false
         startBand()
@@ -693,6 +885,7 @@ const ProteinUI = (() => {
       }
       try {
         const [key, i] = k.split(':')
+        if (groupInput(key, el)) return
         if (key === 'band') return bandInput(i, el)
         if (key === 'model') {
           changeModel(+el.value)
@@ -739,7 +932,7 @@ const ProteinUI = (() => {
           )
           return
         }
-        if (bandAction(cmd, arg)) return
+        if (bandAction(cmd, arg) || componentAction(cmd, arg)) return
         if (cmd === 'fullDepth') {
           view.far = 0
           view.near = 1
@@ -749,6 +942,8 @@ const ProteinUI = (() => {
           firstPoint = null
           draftBand = null
           view = clone(originalView)
+          componentId = undefined
+          componentFilter = 'all'
           if (parsed && parsed.model !== (original?.drawing?.model || firstModel)) parsed = load(firstModel)
           drawing = starting()
         } else if (cmd === 'tab') {
@@ -807,7 +1002,12 @@ const ProteinUI = (() => {
     scene.onpointermove = (e) => {
       if (!gesture) {
         const h = closestPosition(e)
-        if (h && !firstPoint)
+        if (tab === 'components') {
+          const g = h && sourceGroups().find((c) => c.id === h.component)
+          q('point').textContent = g
+            ? g.code + ' · ' + g.chain + ' · #' + g.id + ' · Click to edit'
+            : 'Click a component to edit it · Drag to turn'
+        } else if (h && !firstPoint)
           q('point').textContent =
             'Chain ' +
             h.key +
@@ -832,7 +1032,8 @@ const ProteinUI = (() => {
       scene.onpointerup =
         (e) => {
           if (!gesture) return
-          const selecting = tab === 'details' && !gesture.moved && e.type === 'pointerup'
+          const selecting =
+            ['details', 'components'].includes(tab) && !gesture.moved && e.type === 'pointerup'
           gesture = null
           scene.classList.remove('spin')
           if (selecting) return pick(e)

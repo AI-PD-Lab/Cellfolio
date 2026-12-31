@@ -246,8 +246,8 @@ function createAuthoring(engine, library) {
       'Insert or update a native molecular drawing. For SMILES, structure files, layout and calculated properties, use draw_chemical and inspect_chemical.',
     ],
     protein: [
-      'action id layerName x y w h name text pdbCode model include drawing values retain resetParts',
-      'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
+      'action id layerName x y w h name text pdbCode model include components drawing values retain resetParts',
+      'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Use inspect_protein for the optional components to include by ID. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
     ],
     branch: [
       'action id layerName start end root targets count route arms color weight values index',
@@ -1550,13 +1550,13 @@ function createAuthoring(engine, library) {
         if (action === 'insert') {
           let art = a.drawing
           if (art != null) {
-            check(a.text == null && a.pdbCode == null && a.include == null && a.model == null, 'Choose one protein source.')
+            check(a.text == null && a.pdbCode == null && a.include == null && a.model == null && a.components == null, 'Choose one protein source.')
           } else {
             const info =
               a.text == null && a.pdbCode
                 ? ProteinArt.bundled(a.pdbCode, a.model)
                 : ProteinArt.parse(a.text, a.model)
-            art = ProteinArt.sketch(info, a.include)
+            art = ProteinArt.sketch(info, a.include, a.components)
           }
           const trace = ProteinArt.project(art, a.values, a.retain !== false)
           if (a.pdbCode != null) check(ProteinArt.validCode(a.pdbCode), 'Check the PDB accession.')
@@ -1579,7 +1579,7 @@ function createAuthoring(engine, library) {
             (!icon.parts && !icon.partSets) || a.resetParts === true,
             'Set resetParts to replace individual path edits.',
           )
-          const art = ProteinArt.sketch(ProteinArt.bundled(code, a.model), a.include)
+          const art = ProteinArt.sketch(ProteinArt.bundled(code, a.model), a.include, a.components)
           icon.kind = 'image'
           icon.pdbCode = code
           icon.iconName = title(a.name || library.find((row) => row.id === icon.key)?.name || 'PDB ' + code)

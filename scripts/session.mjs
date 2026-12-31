@@ -9,6 +9,7 @@ function workerURL() {
     const modules = ['bytes', 'lz4', 'pack', 'view', 'chimera', 'pickle', 'pymol', 'files']
     const code = [
       "import {parentPort,workerData} from 'node:worker_threads'",
+      readFileSync(new URL('../public/protein-components.js', import.meta.url), 'utf8'),
       ...modules.map((k) =>
         readFileSync(new URL('../public/session-' + k + '.js', import.meta.url), 'utf8'),
       ),

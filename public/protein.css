@@ -850,3 +850,70 @@
     flex-basis: 100%;
   }
 }
+
+#pr-tabs:has([data-pr='tab:components']) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#dialog .pr #pr-tabs:has([data-pr='tab:components']) button {
+  font-size: 12px;
+  padding: 4px 2px;
+}
+.prComponents,
+.prMarkStyle {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.prComponentPick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px 32px;
+  gap: 5px;
+  align-items: end;
+}
+.prComponentPick button {
+  font-size: 19px;
+  min-height: 33px;
+  padding: 0;
+}
+.prComponentStats {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.prComponentStats span,
+.prComponents .prActions span {
+  margin-right: auto;
+  color: #62677d;
+  font-size: 12px;
+}
+.prComponents .prActions span {
+  margin-right: 0;
+  margin-left: auto;
+}
+.prComponentStats button {
+  padding: 4px 10px;
+  font-size: 12px;
+  min-height: 30px;
+}
+#dialog .pr .prComponents button[data-pr='toggleGroup']:not(.is-pr) {
+  color: white;
+  background: #6149bf;
+}
+.prMarkStyle {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 12px;
+  background: #fafaff;
+  gap: 9px;
+}
+.prComponents .prActions {
+  flex-wrap: wrap;
+}
+.prComponents label,
+.prComponents select {
+  min-width: 0;
+  max-width: 100%;
+}
+.pr .prComponents .prComponentLimit {
+  color: #8f530b;
+}

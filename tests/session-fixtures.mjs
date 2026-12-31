@@ -32,27 +32,49 @@ export function pyFixture({
   name = 'Sample',
   state = true,
   extra = false,
+  markers = false,
   gzip = false,
 } = {}) {
-  const xyz = points
+  const keys = markers ? ids.concat([8, 9, 10]) : ids
+  const xyz = markers ? points.concat([3, 5, 0, 4, 6, 0, 2, 7, 0]) : points
   function table() {
     if (!binary)
-      return ids.map((i) => [
-        i + 1,
-        'A',
-        '',
-        '' + (i + 1),
-        '',
-        'GLY',
-        'CA',
-        'C',
-        '',
-        '',
-        i < 4 ? 'H' : 'S',
-        ...Array(10).fill(0),
-        11,
-      ])
-    const lex = cat(num(2), num(1), num(2), text('A\0CA\0'))
+      return keys.map((i) =>
+        i > 7
+          ? [
+              40,
+              'A',
+              '',
+              '40',
+              '',
+              'DOT',
+              'A' + i,
+              i === 8 ? 'O' : 'C',
+              '',
+              '',
+              '',
+              ...Array(8).fill(0),
+              1,
+              0,
+              11,
+            ]
+          : [
+              i + 1,
+              'A',
+              '',
+              '' + (i + 1),
+              '',
+              'GLY',
+              'CA',
+              'C',
+              '',
+              '',
+              i < 4 ? 'H' : 'S',
+              ...Array(10).fill(0),
+              11,
+            ],
+      )
+    const lex = cat(num(6), ...[1, 2, 3, 4, 5, 6].map((i) => num(i)), text('A\0CA\0DOT\0A8\0A9\0A10\0'))
     const atom = (i) => {
       const b = Buffer.alloc(120)
       for (const [k, v] of [
@@ -65,22 +87,46 @@ export function pyFixture({
       b[105] = 6
       b[107] = 67
       b[112] = i < 4 ? 72 : 83
+      if (i > 7) {
+        b.writeInt32LE(3, 20)
+        b.writeInt32LE(i - 4, 24)
+        b.writeInt32LE(40, 40)
+        b[100] = 1
+        b[105] = i === 8 ? 8 : 6
+      }
       return b
     }
-    return [181, cat(...ids.map(atom)), lex]
+    return [181, cat(...keys.map(atom)), lex]
   }
   const frame = (row) => [
-    ids.length,
-    ids.length,
+    keys.length,
+    keys.length,
     binary ? cat(...row.map((v) => num(v, 'FloatLE'))) : row,
-    binary ? cat(...ids.map((i) => num(i))) : ids,
+    binary ? cat(...keys.map((i) => num(i))) : keys,
   ]
   const frames = [frame(xyz)]
   if (state) frames.push(frame(xyz.map((v, i) => (i === 8 ? 3 : v))))
-  const molecule = [[], frames.length, 0, ids.length, frames, null, null, table()]
+  const bonds = [
+    [8, 9],
+    [9, 10],
+    [4, 9],
+    [8, 9],
+  ]
+  const links = binary ? [181, cat(...bonds.map(([a, b]) => cat(num(a), num(b), Buffer.alloc(12))))] : bonds
+  const molecule = [
+    [],
+    frames.length,
+    markers ? bonds.length : 0,
+    keys.length,
+    frames,
+    null,
+    markers ? links : null,
+    table(),
+  ]
   const names = [null, [name, 0, 1, null, 1, molecule]]
   if (extra) names.push(['Other', 0, 1, null, 1, molecule])
   names.push(['Section', 1, 0, null, -1, [[name, [0, 1, 2, 3]]]])
+  if (markers) names.push(['Partial', 1, 0, null, -1, [[name, [0, 1, 2, 8, 9]]]])
   const data = cat(
     pick({
       version: 3000000,
@@ -114,18 +160,37 @@ const numbers = (row, float = false) => {
     }),
   )
 }
-export function cxFixture({ name = 'Draw', version = 21, atomType = 6, gzip = false, lz4 = false } = {}) {
-  const coords = numbers(points, true)
-  const set = numbers([1, 1, 0, 0, ids.length])
+export function cxFixture({
+  name = 'Draw',
+  version = 21,
+  atomType = 6,
+  gzip = false,
+  lz4 = false,
+  components = false,
+} = {}) {
+  const coords = numbers(components ? points.concat([3, 5, 0, 4, 6, 0, 2, 7, 0]) : points, true)
+  const set = numbers([1, 1, 0, 0, ids.length + (components ? 3 : 0)])
   const markers = numbers(
-    ids.flatMap((i) => [i + 1, 32, ...colors, ...colors, 32, 1, 1, 0, 1, i < 4 ? 1 : 2, 0, 0, 1, i]),
+    ids
+      .flatMap((i) => [i + 1, 32, ...colors, ...colors, 32, 1, 1, 0, 1, i < 4 ? 1 : 2, 0, 0, 1, i])
+      .concat(components ? [40, 32, ...colors, ...colors, 32, 0, 1, 0, -1, 0, 0, 0, 3, 8, 9, 10] : []),
   )
-  const atomNames = ids.map(() => 'CA')
-  const atoms = numbers(ids.map(() => atomType))
-  const residues = [ids.map(() => 'GLY'), ids.map(() => 'A')]
+  const atomNames = ids.map(() => 'CA').concat(components ? ['A8', 'A9', 'A10'] : [])
+  const atoms = numbers(ids.map(() => atomType).concat(components ? [8, 6, 6] : []))
+  const residues = [
+    ids.map(() => 'GLY').concat(components ? ['DOT'] : []),
+    ids.map(() => 'A').concat(components ? ['A'] : []),
+  ]
   const data = {
     version,
-    ints: [numbers([1, 0, 0, 1]), atoms, null, set, null, markers],
+    ints: [
+      numbers([1, 0, 0, 1]),
+      atoms,
+      components ? numbers([3, 8, 9, 9, 10, 4, 9]) : null,
+      set,
+      null,
+      markers,
+    ],
     floats: [null, null, null, coords],
     misc: [null, [atomNames], null, null, null, residues],
   }

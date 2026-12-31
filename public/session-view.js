@@ -1,5 +1,5 @@
-// Common view for imported molecular drawings. Only the backbone, derived
-// annotation marks and a small set of display colors can leave this worker.
+// Return only schematic positions, marker groups, annotation marks and limited colors.
+// References, scripts and arbitrary session contents never leave this worker.
 const SessionView = (() => {
   const { check } = SessionBytes
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
@@ -36,6 +36,10 @@ const SessionView = (() => {
           .replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g, '')
           .trim()
       : '') || fallback
+  const elements =
+    'X H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(
+      ' ',
+    )
   function author(format, items, camera, notes = []) {
     const count = items.length
     check(count, 'No Cα trace found. Choose a session that contains protein chains.')
@@ -45,10 +49,12 @@ const SessionView = (() => {
     for (const item of items) {
       total += item.states.length
       check(item.states.length && total <= 20000, 'Choose a session with fewer states.')
-      if (item.visible) for (const id of item.states) models.add(id)
+      if (item.visible && !item.componentsOnly) for (const id of item.states) models.add(id)
     }
     const visible = items.filter((v) => v.visible)
-    if (visible.length > 1) {
+    items = items.filter((v) => !v.componentsOnly)
+    check(items.length, 'No Cα trace found. Choose a session that contains protein chains.')
+    if (visible.length > 1 && models.size) {
       const states = [...models].sort((a, b) => a - b)
       items.unshift({
         name: 'All visible objects',
@@ -80,14 +86,19 @@ const SessionView = (() => {
       let count = 0
       const lens = view && info.view ? camera : identity
       let inspected = 0
-      for (const obj of parts) {
+      const groups = ProteinComponents.collect()
+      let componentLimit = false
+      for (const [part, obj] of parts.entries()) {
         const frame = obj.states.includes(state) ? state : obj.states.length === 1 ? obj.states[0] : null
         if (frame == null) continue
         const marks = obj.points(frame)
         inspected += marks.length
         check(inspected <= 250000, 'Choose a smaller selection or an individual object.')
         const rows = new Map(),
-          seen = new Set()
+          seen = new Set(),
+          extra = [],
+          labels = new Map()
+        if (marks.componentLimit) componentLimit = true
         for (const p of marks) {
           const { point, chain, ss, color, site } = p
           check(
@@ -97,6 +108,15 @@ const SessionView = (() => {
           const key = title(chain, '_')
             .replace(/[^a-zA-Z0-9._:+-]/g, '_')
             .slice(0, 24)
+          if (p.component) {
+            const v = apply(lens, point)
+            check(
+              v.every((n) => Number.isFinite(n) && Math.abs(n) < 1e7),
+              'Invalid marker transform in this session.',
+            )
+            extra.push({ ...p.component, chain: key, point: v })
+            continue
+          }
           if (site != null) {
             const id = key + ' ' + site
             if (seen.has(id)) continue
@@ -127,6 +147,7 @@ const SessionView = (() => {
             suffixes.set(c.key, n)
           }
           used.add(key)
+          labels.set(c.key, key)
           const secondary = c.marks.join('')
           chains.push({
             key,
@@ -137,14 +158,32 @@ const SessionView = (() => {
           })
           check(chains.length <= 4096, 'Choose a smaller group of chains.')
         }
+        for (const m of extra)
+          groups.atom({
+            ...m,
+            scope: part,
+            chain: labels.get(m.chain) || m.chain,
+            serial: part + ':' + m.serial,
+          })
+        if (extra.length && marks.links) marks.links((a, b) => groups.link(part + ':' + a, part + ':' + b))
       }
       check(
         count > 1 && chains.some((c) => c.points.length - c.breaks.length >= 2),
         'This selection has no connected Cα trace. Choose another object or state.',
       )
-      return { format, name: row.name, model: state, models: [state], index, chains, count }
+      return {
+        format,
+        name: row.name,
+        model: state,
+        models: [state],
+        index,
+        chains,
+        count,
+        ...groups.finish(),
+        ...(componentLimit ? { componentLimit: true } : {}),
+      }
     }
     return { info, select }
   }
-  return { identity, valid, apply, transpose, color, title, author }
+  return { identity, valid, apply, transpose, color, title, author, elements }
 })()

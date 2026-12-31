@@ -521,6 +521,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         source: oneOf('auto','library','archive'),
         title: text('Illustration title'),
         include: array(text('Chain label'), 256),
+        components: array(index, 512),
         model: index,
         values: obj,
         retain: bool,
@@ -4260,7 +4261,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           choice:
             'Choose item from items[].index and model from its states. keepView uses the saved orientation by default. keepColors uses available uniform chain colors. Both are optional.',
           limits:
-            'Drawings include Cα paths and available helix and sheet marks. No scripts, other objects, surfaces or session metadata are restored.',
+            'Drawings include Cα paths, helix and sheet marks and selected components. Inspect the file first, then pass components as a list of IDs. No scripts, other objects, surfaces or session metadata are restored.',
         }
       return guide
     }
@@ -4286,7 +4287,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         coloredChains: data.chains.filter((c) => c.color).map((c) => c.key),
       }
       if (name === 'inspect_protein' || a.inspectOnly) return detail
-      const drawing = P.sketch(data, a.include)
+      const drawing = P.sketch(data, a.include, a.components)
       const options = {
         ...a.box,
         action: 'insert',
@@ -4358,6 +4359,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         text,
         model: a.model,
         include: a.include,
+        components: a.components,
         values: a.values,
         retain: a.retain,
       }

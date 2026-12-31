@@ -331,6 +331,27 @@ For a PDB icon already on the page, use the `protein` editor command with `actio
 
 Use `inspect_protein` with `file` containing the session filename in `name` and its base64 data in `bytes`. Check the returned `items`, the chosen `item` and the available `states`. Pass the same file to `import_protein` and set `item` to an object's one-based index. Use `model` for the state number, `keepView` for the saved camera angle and `keepColors` to reuse supported chain colors. For an editable preview, use `dryRun` and `preview`. Both file operations run locally. A session input cannot be combined with a PDB accession or an archive lookup. See the [supported formats](session-files.md).
 
+### Include and revise structure components
+
+Read `components` from `inspect_protein` for the chosen file, model and session item. Each entry gives the short code, chain, group ID, kind and counts of points and links. A `componentLimit` flag means the source contains more groups than the reader can offer. For a lookup, call `import_protein` with `inspectOnly` first. The bundled drawings omit extra groups.
+
+On import, pass `components` as a list of IDs to include. For example, merge these options into a protein command with the original text or into the corresponding session import.
+
+```json
+{
+  "components": [1, 2],
+  "values": {
+    "componentLayer": "depth",
+    "components": [
+      { "id": 1, "style": "ball", "size": 1.4 },
+      { "id": 2, "style": "ring", "color": "#c65624" }
+    ]
+  }
+}
+```
+
+Later, use the same `values` block in a `protein` update. It replaces the list of appearance overrides. Styles include `ball`, `beads`, `sticks`, `dot` and `ring`. Use `hidden` to hide one group, `size` from 0.2 to 3 to scale it, and `front` or `depth` to order the set. Only included components can be edited. A fixed projection discards the editable geometry.
+
 ## Verify the connection
 
 Use `copy_layers` for direct transfer from a saved `source` to a new project or a destination `id`. Set `sourceBoard` and `ids` to choose a subset. For a publication layout, call `assemble_panels` with a `panels` array of sources. Each panel can specify `name`, `label`, `spanX`, `spanY`, `scale` and `align`. Set `includeData: true` to copy full worksheets and source images. Add `shareData: true` to reuse worksheets across panels from the same project and reconnect uniquely placed measured images. Start with `dryRun: true` for a check without adding a revision. For later layout changes, supply the saved `id` and either omit `panels` or send each existing panel group ID once, in the new order. Inspect `panelLayout` with `inspect_figure`.

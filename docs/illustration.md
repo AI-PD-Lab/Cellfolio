@@ -303,9 +303,22 @@ Open **Icons → My icons → Protein structure** and search the [169 included d
 - **Cartoon** uses the helix and sheet annotations in the file. **Ribbon** traces the whole backbone as one continuous strip within each connected section. Change the width, color, shading and twist under **Style**. Unannotated segments appear as loops in the cartoon.
 - To emphasize part of a chain, open **Ranges**. Click its start and end on the drawing, type the positions or select a helix or sheet from the file. Change the width and color or hide that section, then choose **Add range**. For example, highlight positions 23–34 of chain A in ubiquitin. Positions start at 1 on each chain and may differ from residue numbers in the file.
 - Choose **SVG** to save the visible view as a vector file. **Save icon** adds it to your personal library and optionally places it on the canvas.
-- Keep the 3D view to revise it later. The figure contains simplified Cα paths and annotation marks for the included chains, including hidden ones. Turn this option off to save the current projection only. The limit is 10,000 positions and 256 chains per icon.
+- Keep the 3D view to revise it later. The figure keeps simplified Cα paths, annotation marks and any extra components you include, even if hidden. Turn this option off to save the current projection only. The limit is 10,000 positions and 256 chains per icon.
 
 <p align="center"><img src="images/protein.png" width="960" alt="A cartoon of ubiquitin in Cellfolio with a helix highlighted in red and controls for marking a range"></p>
+
+### Choose components in a structure
+
+Open a PDB, mmCIF or supported session file. **Ligands** appears when the chosen drawing contains extra groups. The bundled backbone drawings omit these records.
+
+<p align="center"><img src="images/protein-components.png" width="1000" alt="The Ligands tab with one of two artificial groups outlined for editing, a size slider and individual color controls"></p>
+
+1. Filter the list by group, single atom or water. Choose a component by its short code, chain and list number. Click **Include**, or **Include listed** to bring in all matches. The number refers to the current list.
+2. Click a component in the drawing. A dashed outline identifies it while you edit. Choose spheres, a single marker or a ring. **Ball and stick** and **Sticks** use the connections in the file. The editor leaves unconnected points separate.
+3. Adjust the size and color of just this group. **Restore colors** brings back the element colors. Place all components in front of the backbone for emphasis or at their relative depth.
+4. **Hide** keeps a group available for later edits. **Remove** excludes it during import. Components are chosen separately from chains. Review your selection before saving.
+
+Each icon can include up to 512 extra groups, 2,048 points and 4,096 links. The reader skips hydrogen and duplicate alternatives. Marker size, color, placement and overlap are illustrative. [Check how session files are read](session-files.md).
 
 ### Open a saved molecular session
 
@@ -315,9 +328,9 @@ Drop a saved molecular session onto your figure, choose **File → Open** or use
 
 1. Choose an object or a saved selection. **All visible objects** preserves the relative placement of displayed structures. If a drawing has several states, choose one.
 2. **Use saved camera angle** starts the icon at the orientation of the saved view. Turn it off to use the model axes. **Use saved chain colors** is available for uniform ribbon colors in CXS files and custom chain colors in PSE files stored in the file.
-3. Choose **Style drawing**. Edit the angle, chains, ranges and palette as for any other protein. Saving the icon keeps a simplified drawing of the included chains. Closing the session picker discards the original records.
+3. Choose **Style drawing**. Edit the angle, chains, ranges and palette as for any other protein. Open **Ligands** to add available components before saving. Closing the session picker discards the original records.
 
-The reader accepts `.pse`, `.pze`, `.psw` and `.pzw` sessions and version 3 `.cxs` files. Files can be up to 32 MB, or 96 MB after expansion. Use a PDB or mmCIF file if the session contains unsupported records. Only connected Cα traces and available secondary structure marks are drawn. Camera zoom, viewer-specific materials, ligands, maps, surfaces and movie timelines do not transfer. [Reader details](session-files.md) explain format compatibility.
+The reader accepts `.pse`, `.pze`, `.psw` and `.pzw` sessions and version 3 `.cxs` files. Files can be up to 32 MB, or 96 MB after expansion. Use a PDB or mmCIF file if the session contains unsupported records. The drawing requires a connected Cα trace. Camera zoom, viewer-specific materials, maps, surfaces and movie timelines do not transfer. [Reader details](session-files.md) explain format compatibility.
 
 ### Import an open drawing or molecular view
 

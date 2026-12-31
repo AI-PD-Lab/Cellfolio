@@ -188,7 +188,7 @@ const GuideBook = (() => {
       ],
       [
         'Illustrate a protein',
-        'Search the included drawings by PDB code, open a coordinate file or choose an object from a PSE or CXS session. Drag to rotate and use Ranges to highlight part of a chain.',
+        'Search the included drawings by PDB code, open a coordinate file or choose an object from a PSE or CXS session. Drag to rotate and use Ranges to highlight part of a chain. Open Ligands to include available components and change each marker.',
         'proteinIcon',
       ],
       [
