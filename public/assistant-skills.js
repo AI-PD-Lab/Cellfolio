@@ -179,6 +179,7 @@ const AssistantSkills = (() => {
     const plan = revision.plan
     return {
       title: plan.name,
+      ...(plan.placement ? { placement: plan.placement } : {}),
       layout: plan.layout,
       palette: plan.palette,
       stages: plan.steps.map((s) => ({
@@ -373,6 +374,8 @@ const AssistantSkills = (() => {
     if (question.test(q) || /\b(?:don['’]t|not|never|without|instead of|except|unless)\b/i.test(plain(q)))
       return null
     const plan = { ...source, steps: source.steps.map((s) => ({ ...s })) }
+    const placement = DraftPlacement.request(q)
+    if (placement) return { plan: { ...plan, placement } }
     const list = plan.steps
     const ordinal = {
       first: 0,

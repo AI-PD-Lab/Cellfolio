@@ -1315,8 +1315,37 @@ const StudioAssistant = (() => {
     if (step.key) return E.search(step.key, 6).find((o) => o.id === step.key)
     if (step.artwork) return E.search(term, 1)[0]
     const topic = stages.map((s) => s.label).join(' ')
+    const microscopy = {
+      microscopy: 'b1211',
+      'image acquisition': 'b1211',
+      imaging: 'b1211',
+      'microscopy image': 'ml_image',
+      'input micrograph': 'ml_image',
+      micrograph: 'ml_image',
+      'image processing': 'ml_aug',
+      preprocessing: 'ml_aug',
+      'segmentation mask': 'ml_segmentation',
+      segmentation: 'ml_segmentation',
+      'object detection': 'ml_segmentation',
+      measurement: 'ml_bars',
+      measurements: 'ml_bars',
+      quantification: 'ml_bars',
+      counts: 'ml_bars',
+      histogram: 'ml_histogram',
+      'intensity histogram': 'ml_histogram',
+      statistics: 'ml_scatter',
+    }[basic(step.label)]
+    if (
+      typeof microscopy === 'string' &&
+      /\b(?:imaging|images?|microscop\w*|micrographs?|segmentation|histogram|quantification|pixels?|masks?|spots?)\b/i.test(
+        topic,
+      )
+    ) {
+      const candidate = E.search(microscopy, 6).find((o) => o.id === microscopy)
+      if (candidate) return candidate
+    }
     const ml =
-      /\b(?:neural|classifier|encoder|decoder|classification|dataset|model|embedding|transformer|attention|cnn|convolution|ml|mlp|machine learning|training|inference|feature extraction|tokenizer|tokenization|convolutional)\b/i.test(
+      /\b(?:neural|classifier|encoder|decoder|classification|dataset|model|embedding|segmentation|transformer|attention|cnn|convolution|ml|mlp|machine learning|training|inference|feature extraction|tokenizer|tokenization|convolutional)\b/i.test(
         topic,
       )
     if (ml) {

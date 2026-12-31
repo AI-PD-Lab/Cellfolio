@@ -160,6 +160,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
           description: 'Optional shortcut for one question. Omit for automatic routing.',
         },
+        placement:{
+          ...record({mode:oneOf(...Object.keys(editor.DraftPlacement.modes)),x:number,y:number,width:number},['mode']),
+          description:'Optional page preview for a completed draft. Use auto for empty space or a new artboard, center, board, right or below to arrange both groups, or custom with center x, y and width in px.',
+        },
         previousFigure: {
           ...record(
             {
@@ -2912,11 +2916,20 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       request.previousFigure = f
     }
     const task = editor.StudioAssistant.route(request)
-    if(a.imageSample!=null||a.imageOptions!=null||a.imageScope!=null||a.imageBeforeMeasurements!=null)
-      check(science&&task.skill==='image','Use image options only with a local image request.')
-    if(a.sheet!=null||a.inputColumns!=null){
-      check(science&&a.id&&['plot','stats'].includes(task.skill),'Use sheet or inputColumns for graph and analysis requests with a saved figure.')
-      if (a.sheet!=null) lookup(doc,a.sheet)
+    if (a.placement) check(task.skill === 'build', 'Use placement with a figure draft.')
+    if (
+      a.imageSample != null ||
+      a.imageOptions != null ||
+      a.imageScope != null ||
+      a.imageBeforeMeasurements != null
+    )
+      check(science && task.skill === 'image', 'Use image options only with a local image request.')
+    if (a.sheet != null || a.inputColumns != null) {
+      check(
+        science && a.id && ['plot', 'stats'].includes(task.skill),
+        'Use sheet or inputColumns for graph and analysis requests with a saved figure.',
+      )
+      if (a.sheet != null) lookup(doc, a.sheet)
     }
     const env = { refs, doc }
     const modelAvailable = !!engine.localAI?.available()
@@ -2968,11 +2981,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           },
         },
       }))
-      result.next = 'Search example_gallery for additional matches. Use open_example to preview a copy, then dryRun false to save a project.'
+      result.next =
+        'Search example_gallery for additional matches. Use open_example to preview a copy, then dryRun false to save a project.'
       if (a.preview && result.examples.length) {
         const first = result.examples[0].open.arguments
-        const {doc, source} = await editor.ExampleShelf.open(engine, first, engine.readExample)
-        result.preview = (await finish(doc, {...first, preview:true})).preview
+        const { doc, source } = await editor.ExampleShelf.open(engine, first, engine.readExample)
+        result.preview = (await finish(doc, { ...first, preview: true })).preview
         result.previewExample = source
       }
     }
@@ -2999,10 +3013,9 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ? 'Review the method and input roles with science_catalog. Use analyze_data for supplied data or analyze_figure with a saved worksheet and dryRun true to preview the result.'
           : 'Use image_example to try a simulated source, or inspect the operation with science_catalog. Review the source and settings before process_image or an edit_image preview with dryRun true.'
     }
-    if (science && a.id && r.lab==='data' && r.assignment && result.tools?.length)
-      await suggestAnalysis(a,doc,task,r,result)
-    if(science && r.lab==='image' && result.tools?.length)
-      await suggestImage(a,doc,result)
+    if (science && a.id && r.lab === 'data' && r.assignment && result.tools?.length)
+      await suggestAnalysis(a, doc, task, r, result)
+    if (science && r.lab === 'image' && result.tools?.length) await suggestImage(a, doc, result)
     let commands = r.commands
     if (r.stages) {
       check(
@@ -3015,9 +3028,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         return { title, ...(icon ? { icon } : {}) }
       })
       const title = label(r.title, 80) || 'New diagram'
-      const options = r.layout && r.palette
-        ? { layout: r.layout, palette: r.palette }
-        : editor.StudioAssistant.appearance(task.raw)
+      const options =
+        r.layout && r.palette
+          ? { layout: r.layout, palette: r.palette }
+          : editor.StudioAssistant.appearance(task.raw)
       result.draft = { title, stages, ...options }
       if (stages.every((s) => s.icon)) {
         result.figure = {
@@ -3025,6 +3039,27 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...options,
           steps: stages.map(({ title: label, icon }) => ({ label, icon })),
         }
+      }
+      if (result.figure && (a.placement || r.placement || a.id)) {
+        check(
+          !a.placement || !r.placement || a.placement.mode === r.placement.mode,
+          'The placement in the request differs from the placement option.',
+        )
+        const placed = editor.DraftPlacement.plan(engine, doc, result.figure, a.placement || r.placement)
+        result.placement = placed.info
+        result.commands = placed.commands
+        result.insert = {
+          name: 'edit_figure',
+          arguments: {
+            ...(a.id ? { id: a.id, board: B.active(doc) } : {}),
+            commands: placed.commands,
+            dryRun: true,
+          },
+        }
+        result.next =
+          'The preview includes the proposed placement. Review placement and the commands in insert, then use edit_figure with dryRun true. To save a separate project, use create_figure with figure.'
+        if (a.preview) result.preview = (await finish(placed.doc, { dryRun: true, preview: true })).preview
+        return result
       }
       commands = [
         { op: 'diagram', options: { layerName: title, values: { style: 'solid', steps: stages } } },

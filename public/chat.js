@@ -51,6 +51,7 @@ function makePlan(result, prompt) {
   })
   return {
     name: String(result.title || 'Figure draft').slice(0, 80),
+    ...(result.placement ? { placement: result.placement } : {}),
     ...(result.palette && result.layout
       ? { palette: result.palette, layout: result.layout }
       : AssistantSkills.appearance(prompt)),
@@ -371,6 +372,7 @@ async function renderChatDraft(el, plan) {
 function updateChatScope() {
   ChatData.sync()
   ChatImage.sync()
+  DraftPreview.sync()
   const scope = $('#chatScope')
   const from = $('#chatTag .selectionPlan')
   if (from) from.hidden = sel.length < 2
@@ -516,7 +518,8 @@ function chatPanel(p) {
         preview.alt = 'Draft of ' + m.plan.name
         preview.className = 'chatPreview'
         bubble.append(preview)
-        renderChatDraft(preview, m.plan)
+        if (m.placed) renderChatDraft(preview, m.plan)
+        else DraftPreview.chat(bubble, preview, m)
       }
       button(m.placed ? 'Review a copy' : 'Review draft', () => builder(m.plan, m), 'chatTool reviewDraft')
       button('Revise in chat', () => selectChatSkill('', undefined, m), 'chatTool reviseDraft')
