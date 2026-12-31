@@ -480,7 +480,7 @@ def grouped(a, matched):
     else:
         require(a.k == 2, "Choose only the grouping column and the numerical response for independent groups.")
     g, x, *subject = a.complete(text=[0, 2], minimum=4)
-    names = list(dict.fromkeys(g.tolist()))
+    names = a.levels(0, g.tolist())
     require(
         2 <= len(names) <= 40 and all(len(h) <= 120 for h in names),
         "Use 2–40 groups with short, distinct names.",
@@ -510,7 +510,7 @@ def grouped(a, matched):
     "Two groups from long data",
     COMPARE,
     "long",
-    "Group then response. For matched designs, add a third subject ID column. The first observed group is A.",
+    "Group then response. For matched designs, add a third subject ID column. The first listed group is A. Change category order to choose it.",
     ["longT", *INTERVAL, *DRAW],
     2,
     3,
@@ -534,7 +534,12 @@ def long_test(a):
     if a.key == "anova_long":
         opts["posthoc"] = a.opt("longFollow", "none")
     nested = analyze(dict(method=method, table=table, options=opts))
-    a.note("Comparison · " + nested["title"] + ". Group order follows first occurrence.")
+    a.note(
+        "Comparison · "
+        + nested["title"]
+        + ". "
+        + ("Custom group order." if a.order.custom else "Group order follows first occurrence.")
+    )
     a.out["plots"] = nested["plots"]
     a.out["tables"] = nested["tables"]
     a.out["software"].update(nested["software"])

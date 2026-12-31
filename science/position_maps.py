@@ -3,6 +3,7 @@
 from collections import Counter, defaultdict
 import re
 import numpy as np
+from core import category_label
 from core import method, require, finite, integer, missing, series
 from plots import PLOTS
 
@@ -95,7 +96,7 @@ def letters(n):
 
 def label(v, title):
     require(not missing(v), f"Enter {title}. Empty values are allowed only in data cells.")
-    s = str(v).strip()
+    s = category_label(v)
     require(len(s) <= 120, f"Keep {title} under 121 characters.")
     return s
 
@@ -187,7 +188,7 @@ def positions(a, plate, wide):
     order = a.choice("mapOrder", "input", ["input", "natural", "reverse"])
 
     def axis(k):
-        values = list(dict.fromkeys(row[k] for row in locations))
+        values = a.levels(k, (row[k] for row in locations))
         if order == "natural":
             return sorted(
                 values,

@@ -13,8 +13,8 @@ ANOVA = "Analysis of variance"
 FOLLOW = ["contrastFactor", "compareAt", "contrastSet", "family", "adjust", "confidence"]
 
 
-def levels(xs):
-    return [list(dict.fromkeys(x)) for x in xs]
+def levels(a, xs, first=0):
+    return [a.levels(j, x) for j, x in enumerate(xs, first)]
 
 
 def effect_matrix(dims, terms):
@@ -230,7 +230,7 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
             legend=False,
         )
     a.note(
-        "Differences are level minus reference in first-observed order. Intervals are pointwise. Adjustment is "
+        "Differences are level minus reference in the reported order. Intervals are pointwise. Adjustment is "
         + correction
         + (
             " within each factor and combination of other levels."
@@ -245,7 +245,7 @@ def contrasts(a, factors, levels, estimates, covariance, df, *, plot=True):
 
 
 def independent_contrasts(a, xs, grouped, mse, df):
-    lev = levels(xs)
+    lev = levels(a, xs)
     groups = list(product(*lev))
     means = [grouped.loc[g, "mean"] for g in groups]
     cov = np.diag([mse / grouped.loc[g, "count"] for g in groups])
@@ -293,8 +293,8 @@ def repeated(a):
     n = len(subjects)
     sid = {v: i for i, v in enumerate(subjects)}
     group_vars = xs[:between]
-    group_lev = levels(group_vars)
-    lev = levels(xs[between:])
+    group_lev = levels(a, group_vars, 1)
+    lev = levels(a, xs[between:], start)
     group_dims = [len(v) for v in group_lev]
     dims = [len(u) for u in lev]
     d = math.prod(dims)
@@ -456,7 +456,7 @@ def mixed_factorial(a):
     import statsmodels.api as sm
 
     ids, *xs, y = a.complete(text=range(a.k - 1), minimum=9)
-    lev = levels(xs)
+    lev = levels(a, xs, 1)
     dims = [len(l) for l in lev]
     m = int(np.prod(dims))
     n = len(set(ids))
@@ -524,7 +524,7 @@ def ancova(a):
     import statsmodels.api as sm
 
     g, x, y = a.complete(text=[0], minimum=6)
-    lev = levels([g])[0]
+    lev = a.levels(0, g)
     k = len(lev)
     require(2 <= k <= 30 and 2 * k < len(y) <= 30000, "Use 2–30 groups with residual degrees of freedom.")
     require(all(np.ptp(x[g == v]) > 0 for v in lev), "The covariate must vary within each group.")
@@ -618,7 +618,7 @@ def trend(a):
     import statsmodels.api as sm
 
     ids, groups, x, y = a.complete(text=[0, 1], minimum=12)
-    lev = levels([groups])[0]
+    lev = a.levels(1, groups)
     k = len(lev)
     subjects = list(dict.fromkeys(ids))
     require(

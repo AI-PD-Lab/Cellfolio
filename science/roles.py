@@ -109,6 +109,7 @@ def register(methods):
     assign("bubble", "X|Y|Area|Label?")
     assign("volcano", "log₂ change|Probability|Label?")
     assign("long_groups", "Category|Value")
+    assign("replicates_long", "X|Series|Response")
     assign("summary_columns", "Group|Center|Lower|Upper")
     assign("error_xy", "X|Y|X low|X high|Y low|Y high")
     assign("dot_matrix", "Column|Row|Color|Size")

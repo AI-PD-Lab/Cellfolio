@@ -62,6 +62,21 @@ def missing(v):
     return v is None or isinstance(v, str) and not v.strip()
 
 
+def category_label(v):
+    """Match the worksheet's shortest decimal labels for numeric category codes."""
+    if type(v) is float and math.isfinite(v):
+        if not v:
+            return "0"
+        n = abs(v)
+        if 1e-6 <= n < 1e21:
+            from decimal import Decimal
+
+            s = format(Decimal(repr(v)), "f")
+            return s[:-2] if s.endswith(".0") else s
+        return str(v).replace("e-0", "e-")
+    return str(v).strip()
+
+
 def rows_to_table(headers, rows):
     require(isinstance(headers, list) and 1 <= len(headers) <= MAX_COLS, "Provide 1 to 256 column headings.")
     require(
@@ -233,6 +248,10 @@ class Analysis:
         }
         self._dropped = set()
         self.pairs = []
+        from category_order import LevelOrder
+
+        self.order = LevelOrder(self)
+        self.levels = self.order.levels
 
     def opt(self, key, default):
         return self.options.get(key, default)
@@ -269,7 +288,9 @@ class Analysis:
                 continue
             a.append(
                 [
-                    str(v).strip() if j in text else finite(v, f"{self.names[j]} in row {i + 1}")
+                    (category_label(v) if j in self.order.slots else str(v).strip())
+                    if j in text
+                    else finite(v, f"{self.names[j]} in row {i + 1}")
                     for j, v in enumerate(row)
                 ]
             )
@@ -279,7 +300,7 @@ class Analysis:
     def group_labels(self, columns, first, n):
         """One label per complete row. A tuple, not its display name, defines a group."""
         if not columns:
-            return np.repeat("All", n)
+            return np.repeat("All", n), ["All"]
         values = list(zip(*columns))
         mapping = {}
         used = set()
@@ -297,12 +318,13 @@ class Analysis:
                 mapping[combo] = key
                 used.add(key)
             sizes[combo] = sizes.get(combo, 0) + 1
+        mapping = self.order.combinations(columns, first, mapping)
         if len(columns) > 1 or any(len(str(c[0])) > 88 for c in mapping):
             self._group_definitions = (
                 ["Group ID", "N", *self.names[first : first + len(columns)]],
                 [[name, sizes[c], *c] for c, name in mapping.items()],
             )
-        return np.asarray([mapping[combo] for combo in values])
+        return np.asarray([mapping[combo] for combo in values]), list(mapping.values())
 
     def note(self, value):
         if value not in self.out["notes"]:
@@ -380,6 +402,7 @@ class Analysis:
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             RUNNERS[self.key](self)
+            self.order.report()
             if hasattr(self, "_group_definitions"):
                 self.table("Group definitions", *self._group_definitions)
         if self._dropped:

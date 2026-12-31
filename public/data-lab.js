@@ -1606,6 +1606,7 @@ async function openDataLab({
       settings.worksheetWhen = 'A >= mean(A)'
   }
   function useSheet(t, { example = false, add = true, edit = true, columns } = {}) {
+    if (colIndices.length && t.id !== currentId && !workflow) delete settings.levelOrder
     if (add) {
       const current = source()
       if (current && scratch.has(current.id) && current.id !== t.id) {
@@ -1674,6 +1675,7 @@ async function openDataLab({
       out.contrastFactor = 'first'
     if (out.estimateMethod === 'ml' && m.controls.includes('dfMethod')) out.dfMethod = 'wald'
     if (out.fitSD) out.curveWeights = 'equal'
+    if (out.levelOrder && !Object.keys(out.levelOrder).length) delete out.levelOrder
     if (m.id === 'curve_set' && colIndices.length !== 3) out.absolute = false
     if (m.facets && settings.facet) out.facet = clone(settings.facet)
     out.columns = colIndices.slice()
@@ -2423,6 +2425,7 @@ async function openDataLab({
           return ''
         const ctl = meta.controls[k],
           v = settings[k] ?? ctl.default
+        if (ctl.type === 'levelOrder') return ''
         if (k === 'mapSummary') {
           const choices = ctl.choices.filter(([id]) => settings.mapValues === 'category'
             ? ['error','count','mode'].includes(id)
@@ -2609,7 +2612,8 @@ async function openDataLab({
       })
       .join('')
     const roleFields = settings.facet?.series ? '' : VariableUI.fields(m, settings, colIndices, t)
-    const variables = roleFields ? section('Variables', roleFields, true, 'roles') : ''
+    const assignment = roleFields + VariablePicker.entry(m, settings, colIndices, t)
+    const variables = assignment ? section('Variables', assignment, true, 'roles') : ''
     const columns = section(
       'Input columns · ' + colIndices.length,
       inputs,
@@ -3138,10 +3142,15 @@ async function openDataLab({
     changed = true
     preview()
   }
+  function assignColumns(next) {
+    if (settings.levelOrder)
+      settings.levelOrder = VariablePicker.reassign(lookup(), settings, colIndices, next)
+    colIndices = next
+  }
   function setRole(index, value) {
     const t = source()
     const rows = VariableUI.slots(lookup(), settings, colIndices, t.headers.length)
-    colIndices = VariableUI.assign(rows[index], value, colIndices)
+    assignColumns(VariableUI.assign(rows[index], value, colIndices))
     changed = true
     drawInspector()
     schedule()
@@ -3167,7 +3176,7 @@ async function openDataLab({
     }
     if (event !== 'change') return
     if (bind.startsWith('facet.')) {
-      colIndices = FacetUI.update(bind.slice(6), v, source(), settings, colIndices, lookup())
+      assignColumns(FacetUI.update(bind.slice(6), v, source(), settings, colIndices.slice(), lookup()))
       ordinal = 0
       tableIndex = tablePage = 0
       changed = true
@@ -3236,13 +3245,14 @@ async function openDataLab({
           : meta.controls[k]?.type === 'number'
             ? Number(v)
             : v
+      if (k === 'mapOrder' && v !== 'input') delete settings.levelOrder
       if (k === 'mapValues') {
         if (v === 'category' && !['error','count','mode'].includes(settings.mapSummary)) settings.mapSummary = 'error'
         if (v === 'number' && settings.mapSummary === 'mode') settings.mapSummary = 'error'
       }
       if (['mapValues','mapSummary'].includes(k) && settings.mapValues === 'category' && settings.mapSummary !== 'count') settings.mapScale = 'none'
       if (lookup().roleControl === k) {
-        colIndices = VariableUI.fit(lookup(), settings, colIndices)
+        assignColumns(VariableUI.fit(lookup(), settings, colIndices))
         const required = VariableUI.slots(lookup(), settings, colIndices, source().headers.length).filter(
           (r) => !r.optional,
         ).length
@@ -3299,7 +3309,7 @@ async function openDataLab({
           throw Error('Deselect a column first. Use up to ' + limit + ' inputs.')
         }
       }
-      colIndices = v ? [...colIndices, i] : colIndices.filter((j) => j !== i)
+      assignColumns(v ? [...colIndices, i] : colIndices.filter((j) => j !== i))
       drawInspector()
       schedule()
     }
@@ -3411,6 +3421,18 @@ async function openDataLab({
         'table-2',
       )
     }
+    if (action === 'pickVariables' || action === 'orderLevels')
+      return VariablePicker.open(ui, lookup(), settings, source(), colIndices, action === 'orderLevels', (cols, order) => {
+        colIndices = cols
+        if (lookup().categorySlots) {
+          settings.levelOrder = order
+          if (Object.keys(order).length && settings.mapOrder) settings.mapOrder = 'input'
+        }
+        changed = true
+        ordinal = tablePage = tableIndex = 0
+        drawInspector()
+        schedule(0)
+      })
     if (action === 'termBuilder')
       return RegressionUI.open(ui, lookup(), source(), colIndices, inputOptions(), (updates) => {
         settings = { ...settings, ...updates }
@@ -3649,13 +3671,16 @@ async function openDataLab({
     }
     if (action === 'upCol' || action === 'downCol') {
       const at = colIndices.indexOf(+arg)
-      colIndices.splice(at, 1)
-      colIndices.splice(at + (action === 'upCol' ? -1 : 1), 0, +arg)
+      const reordered = colIndices.slice()
+      reordered.splice(at, 1)
+      reordered.splice(at + (action === 'upCol' ? -1 : 1), 0, +arg)
+      assignColumns(reordered)
       drawInspector()
       schedule()
       return
     }
     if (action === 'resetColumns' || action === 'clearColumns') {
+      delete settings.levelOrder
       colIndices =
         action === 'resetColumns'
           ? Worksheets.selectColumns(source().headers, lookup(), null, source().rows)

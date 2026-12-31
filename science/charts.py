@@ -285,14 +285,14 @@ def group_views(a):
     "Categorical plot from long data",
     PLOTS,
     "long_groups",
-    "Category and numeric observation, one row per observation. Groups keep their order of appearance.",
+    "Category and numeric observation, one row per observation. Choose a category order or keep order of appearance.",
     ["scatterSummary", "error", "confidence", "showData", "bandwidth", "cloud", "graphOrientation"],
     2,
     2,
 )
 def long_groups(a):
     labels, y = a.complete(text=[0])
-    names = list(dict.fromkeys(labels))
+    names = a.levels(0, labels)
     require(len(names) <= 32, "Choose up to 32 categories.")
     grouped(
         a,
@@ -444,7 +444,7 @@ def ecdf(a):
 )
 def nested_scatter(a):
     g, r, x = a.complete(text=[0, 1])
-    groups = list(dict.fromkeys(g))
+    groups = a.levels(0, g)
     require(len(groups) <= 24, "Use at most 24 groups.")
     out = []
     details = []
@@ -958,7 +958,7 @@ def long_replicates(a):
     x, g, y = a.complete(text=[1])
     out = []
     results = []
-    names = list(dict.fromkeys(g))
+    names = a.levels(1, g)
     require(len(names) <= 32, "Select at most 32 series.")
     buckets = {name: {} for name in names}
     for t, name, v in zip(x, g, y):

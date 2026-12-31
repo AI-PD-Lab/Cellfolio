@@ -262,8 +262,7 @@ def ratio(v):
 
 def profiles(a, additional, labels, n):
     if a.key == "aft_groups":
-        group = a.group_labels(additional, 2, len(additional[0]))
-        keys = list(dict.fromkeys(group))
+        group, keys = a.group_labels(additional, 2, len(additional[0]))
         require(2 <= len(keys) <= 12, "Choose between 2 and 12 groups.")
         design = np.column_stack([np.ones(len(group)), *[(group == name).astype(float) for name in keys[1:]]])
         rows = [(k, design[group == k][0], group == k) for k in keys]

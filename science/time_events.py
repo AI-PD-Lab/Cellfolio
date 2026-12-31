@@ -15,8 +15,7 @@ def read(a):
         np.isin(status, [0, 1]).all() and np.all(t >= 0),
         "Use nonnegative times and event indicators of 0 or 1.",
     )
-    groups = a.group_labels(rest, 2, len(t))
-    names = list(dict.fromkeys(groups))
+    groups, names = a.group_labels(rest, 2, len(t))
     require(len(names) <= 20, "Use up to 20 survival groups.")
     return t, status, groups, names
 
@@ -268,8 +267,7 @@ def competing(a):
         np.all(t >= 0) and np.all(d == np.floor(d)) and np.all((d >= 0) & (d <= 12)) and np.any(d > 0),
         "Use nonnegative times and integer event codes 0 through 12.",
     )
-    groups = a.group_labels(rest, 2, len(t))
-    names = list(dict.fromkeys(groups))
+    groups, names = a.group_labels(rest, 2, len(t))
     codes = np.unique(d[d > 0]).astype(int)
     require(
         len(names) * len(codes) <= 36 and len(names) <= 20 and len(codes) * len(t) <= 180000,

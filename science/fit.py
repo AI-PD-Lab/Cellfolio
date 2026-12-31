@@ -617,8 +617,7 @@ def grouped(a):
     x, y, *rest = a.complete(text=range(first, a.k), minimum=3)
     sd = rest.pop(0) if known else None
     scale = scales(a.opt("curveWeights", "equal"), y, sd)
-    labels = a.group_labels(rest, first, len(x))
-    groups = list(dict.fromkeys(labels))
+    labels, groups = a.group_labels(rest, first, len(x))
     require(len(groups) <= 12, "Choose up to 12 distinct factor combinations.")
     data = []
     for group in groups:

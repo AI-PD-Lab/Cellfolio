@@ -127,6 +127,8 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.deepEqual(power.tables[0].rows[0].slice(0, 3), [34, 34, 40])
   assert.equal(power.plots.length, 2)
   const mixed = await api.execute('science_catalog', { area: 'analysis', id: 'mixed_factorial' })
+  assert.match(mixed.controls.levelOrder.help, /reference/)
+  assert.equal(mixed.command.categorySlots.start, 1)
   assert.deepEqual(
     mixed.controls.dfMethod.choices.map(([id]) => id),
     ['wald', 'kr', 'sat'],
@@ -140,8 +142,9 @@ test('The same private worker handles editor requests and local MCP', enabled, a
         [i, 'B', a + 1 + (i % 3)],
       ]),
     },
-    options: { dfMethod: 'kr' },
+    options: { dfMethod: 'kr', levelOrder: { 1: ['B', 'A'] } },
   })
+  assert.equal(repeated.tables.find((t) => t.name === 'Estimated means').rows[0][0], 'B')
   assert.ok(Math.abs(repeated.tables[0].rows[0][3] - 6) < 1e-5)
   assert.ok(repeated.tables.find((t) => t.name === 'Pairwise contrasts').headers.includes('df'))
   const selection = await api.execute('science_catalog', { area: 'analysis', id: 'curve_set' })

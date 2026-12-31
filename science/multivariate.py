@@ -69,8 +69,8 @@ def sample(name, rng):
     ]
 
 
-def categories(group, min_n=2, max_groups=20):
-    keys = list(dict.fromkeys(group))
+def categories(a, group, min_n=2, max_groups=20):
+    keys = a.levels(0, group)
     require(2 <= len(keys) <= max_groups, f"Choose 2 to {max_groups} groups.")
     codes = np.array([keys.index(v) for v in group], int)
     counts = np.bincount(codes)
@@ -127,7 +127,7 @@ def hotelling(a):
     fields = a.names[first:]
     p = len(fields)
     if mode != "one":
-        keys, group, counts = categories(values[0], max_groups=2)
+        keys, group, counts = categories(a, values[0], max_groups=2)
         summaries(a, y, fields, keys, group)
         title = keys[0] + " − " + keys[1]
         if mode == "pairs":
@@ -220,7 +220,7 @@ def manova(a):
     a.out["software"]["statsmodels"] = statsmodels.__version__
     g, *values = a.complete(text=[0], minimum=6)
     require(len(g) <= 10000, "Use up to 10,000 complete observations.")
-    keys, group, n = categories(g)
+    keys, group, n = categories(a, g)
     k = len(keys)
     count = a.int("covariateN", 1, 1, 16) if a.key == "mancova" else 0
     require(len(values) >= count + 2, "Select at least two outcomes after the covariates.")
@@ -525,7 +525,7 @@ def distance_groups(a):
     first = 1 + int(blocked)
     require(a.k > first and a.n <= 500, "Choose measurements after the labels for up to 500 observations.")
     values = a.complete(text=range(first), minimum=5)
-    keys, codes, counts = categories(values[0], min_n=3 if a.key == "dispersion_test" else 2)
+    keys, codes, counts = categories(a, values[0], min_n=3 if a.key == "dispersion_test" else 2)
     block = values[1] if blocked else None
     n = len(codes)
     k = len(keys)

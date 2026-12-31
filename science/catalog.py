@@ -31,6 +31,7 @@ import model_checks
 import model_terms
 import association
 import roles
+import category_order
 import comparisons  # noqa: F401
 import survival  # noqa: F401
 import time_events  # noqa: F401
@@ -357,6 +358,7 @@ simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 curve_selection.register(CONTROLS, ALIASES, select, number, check)
 curve_readings.register(CONTROLS, ALIASES, METHODS)
 roles.register(METHODS)
+category_order.register(CONTROLS, METHODS)
 
 # Each graph lives in one gallery family. The same names are available over MCP.
 GALLERY = {

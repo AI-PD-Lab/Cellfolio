@@ -539,6 +539,9 @@ def factorial(a):
             "Some cells have no observations. Estimated means for these combinations rely on the reduced model."
         )
     grouped = df.groupby(factors, sort=False)["outcome"].agg(["count", "mean", "std"])
+    if a.order.custom:
+        ordered = [a.levels(i, x) for i, x in enumerate(xs)]
+        grouped = grouped.reindex([p for p in product(*ordered) if p in grouped.index])
     a.table(
         "Cell summaries",
         [*a.names[:-1], "N", "Mean", "SD"],
@@ -550,7 +553,7 @@ def factorial(a):
         from patsy import build_design_matrices
         from designs import levels, contrasts
 
-        lev = levels(xs)
+        lev = levels(a, xs)
         grid = pd.DataFrame(list(product(*lev)), columns=factors)
         m = np.asarray(build_design_matrices([model.model.data.model_spec], grid)[0])
         contrasts(
@@ -600,7 +603,7 @@ def mixed(a):
     import statsmodels.api as sm
 
     ids, cond, y = a.complete(text=(0, 1), minimum=6)
-    levels = list(dict.fromkeys(cond))
+    levels = a.levels(1, cond)
     require(
         2 <= len(levels) <= 30 and 2 < len(set(ids)) < len(y) - 1 and len(y) <= 10000,
         "Use 2–30 conditions and at least three subjects with repeated observations.",
@@ -631,7 +634,7 @@ def mixed(a):
         [[fit.cov_re[0, 0], fit.scale, len(set(ids)), len(y)]],
     )
     a.note(
-        "REML random intercept for subject. Fixed-effect tests use large-sample Wald z statistics with the first observed level as reference."
+        "REML random intercept for subject. Fixed-effect tests use large-sample Wald z statistics with the first listed condition as reference."
     )
 
 
@@ -662,6 +665,7 @@ def nested(a):
     means = {}
     for (group, name), vals in units.items():
         means.setdefault(group, []).append(np.mean(vals))
+    means = {k: means[k] for k in a.levels(0, g)}
     require(
         len(means) > 1 and min(map(len, means.values())) > 1,
         "Use two or more groups with at least two independent units per group.",
