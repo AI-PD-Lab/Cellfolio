@@ -55,6 +55,7 @@ EXAMPLES = {
     "motion": "Motion along a path · 2 channels",
     "volume": "Fluorescent beads · 3D phantom",
     "rgb": "RGB color chart",
+    "cutouts": "Cell cutouts · transparent edges",
     "camera": "Camera RAW · Bayer chart",
     "hdr": "HDR · 12 stops of light",
     "spectra": "Spectral mixture · five bands",
@@ -77,6 +78,10 @@ def example(key):
     from lumen.core.image import LumenImage, Calibration
 
     require(key in EXAMPLES, "Select an image example.")
+    if key == "cutouts":
+        from image_examples import cutouts
+
+        return cutouts()
     if key == "motion":
         from scanlines import moving_peaks
 

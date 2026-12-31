@@ -37,6 +37,8 @@ test('One chat finds data and image methods with their real catalog entry before
     assert.equal(r.tools?.[0]?.id, id, question)
     assert.deepEqual(r.tools[0].options, options, question)
     const [kind, method] = id.split(':')
+    if (kind === 'data') assert.equal(r.tools[0].example, undefined)
+    else assert.deepEqual(r.tools[0].example, { name: 'image_example', arguments: { id } })
     assert.deepEqual(
       r.tools[0].mcp,
       {

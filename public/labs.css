@@ -3899,3 +3899,23 @@
   padding-inline: 8px;
   font-size: 12px;
 }
+
+#lab #ilExampleQuery {
+  width: 100%;
+  padding-left: 12px;
+}
+#lab #ilExampleList {
+  height: min(295px, 41vh);
+  padding: 5px;
+  scrollbar-width: thin;
+}
+#lab #ilExampleList optgroup {
+  font-size: 12px;
+  color: var(--accent, #5942bd);
+  padding: 6px;
+}
+#lab #ilExampleList option {
+  padding: 6px 9px;
+  font-size: 13px;
+  color: #253452;
+}

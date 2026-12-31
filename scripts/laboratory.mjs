@@ -113,7 +113,7 @@ const sourceImage = obj({
       'For the hdr example only. Simulate a 16-bit sRGB exposure at this EV offset. Omit for the original linear 32-bit target.',
   },
   sample: {
-    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera', 'hdr', 'spectra', 'motion'],
+    enum: ['spots', 'stack', 'timelapse', 'rgb', 'volume', 'camera', 'hdr', 'spectra', 'motion', 'cutouts'],
     description: 'Use a synthetic example instead of uploaded bytes.',
   },
   part: {
@@ -487,6 +487,12 @@ export const laboratoryTools = [
     'Get a deterministic synthetic worksheet for an analysis or graph. The output table is ready for analyze_data.',
     { method: { type: 'string' } },
     ['method'],
+  ),
+  def(
+    'image_example',
+    'Get a runnable example with synthetic sources and editable steps. Use an image operation ID such as scan.kinetics, or prefix a layer effect with effect: as in effect:shadow. Send the returned sources and recipe directly to process_image to preview it. No project is created.',
+    { id: { type: 'string', minLength: 1, maxLength: 120 } },
+    ['id'],
   ),
   def(
     'read_worksheet',
@@ -1022,6 +1028,7 @@ export async function scienceCall(service, name, args) {
     }
   }
   if (name === 'analysis_example') return service.run('sample', args)
+  if (name === 'image_example') return service.run('image_example', args)
   if (name === 'write_workbook') return service.run('workbook', args)
   if (name === 'read_worksheet') return service.run('import', args)
   if (name === 'analyze_data') {

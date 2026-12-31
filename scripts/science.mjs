@@ -21,6 +21,7 @@ const actions = new Set([
   'pdf_document',
   'print_proof',
   'image_catalog',
+  'image_example',
   'color_lut',
   'image_palette',
   'image_macro',

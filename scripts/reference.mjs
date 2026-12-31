@@ -159,7 +159,11 @@ try {
       effects.length +
       ' layer effects. Use ' +
       code('science_catalog') +
-      ' for accepted parameters. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.',
+      ' for accepted parameters and ' +
+      code('image_example') +
+      ' for an editable example with simulated data. Use the operation ID or prefix a layer effect with ' +
+      code('effect:') +
+      '. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.',
   )
   for (const [k, list] of by(images.commands, 'category').sort(([a], [b]) => a.localeCompare(b, 'en'))) {
     section(photo, md(k) + ' (' + list.length + ')')

@@ -2736,13 +2736,16 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           title,
           ...(mcp && available.has(mcp.name) ? { mcp } : {}),
           ...(r.settings?.[id] ? { options: r.settings[id] } : {}),
+          ...(r.lab === 'image' && /^(image|effect):/.test(id) && available.has('image_example')
+            ? { example: { name: 'image_example', arguments: { id } } }
+            : {}),
         }))
     }
     if (r.lab && result.tools?.length) {
       result.next =
         r.lab === 'data'
           ? 'Review the method and input roles with science_catalog. Use analyze_data for supplied data or analyze_figure with a saved worksheet and dryRun true to preview the result.'
-          : 'Inspect the operation with science_catalog. Review the source and settings before process_image or an edit_image preview with dryRun true.'
+          : 'Use image_example to try a simulated source, or inspect the operation with science_catalog. Review the source and settings before process_image or an edit_image preview with dryRun true.'
     }
     let commands = r.commands
     if (r.stages) {

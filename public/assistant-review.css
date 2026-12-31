@@ -395,3 +395,25 @@
   font-size: 12px;
   color: #292644;
 }
+
+#chatPane .chatImageAction {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 5px;
+  align-items: stretch;
+}
+#chatPane .chatImageAction .chatTool,
+#chatPane .chatImageAction .chatDemo {
+  min-width: 0;
+  margin: 0;
+}
+#chatPane .chatImageAction .chatDemo {
+  font-size: 12px;
+  font-weight: 650;
+  height: auto;
+  padding: 5px 8px;
+  color: #5436b6;
+  background: #f5f2ff;
+  border-color: #e0d9fa;
+}

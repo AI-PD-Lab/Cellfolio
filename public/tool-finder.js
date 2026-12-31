@@ -219,6 +219,8 @@ const ToolFinder = (() => {
           initialOptions: source?.options,
         })
       }
+      if (source?.example && ['image', 'effect'].includes(prefix))
+        return await openImageLab({ example: id })
       if (['image', 'effect', 'lab'].includes(prefix)) {
         const target =
           sel.length === 1 &&

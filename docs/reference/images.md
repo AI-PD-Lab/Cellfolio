@@ -2,7 +2,7 @@
 
 # Image operations and layer effects
 
-The Image Lab catalog has 431 operations and 104 layer effects. Use `science_catalog` for accepted parameters. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.
+The Image Lab catalog has 431 operations and 104 layer effects. Use `science_catalog` for accepted parameters and `image_example` for an editable example with simulated data. Use the operation ID or prefix a layer effect with `effect:`. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.
 
 Generated from the Cellfolio 3.6.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 

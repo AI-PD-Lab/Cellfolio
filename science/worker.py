@@ -128,6 +128,10 @@ def calculate(data):
         from display_luts import palette_job
 
         return palette_job(params)
+    if op == "image_example":
+        from image_examples import example
+
+        return example(params)
     if op in ("image_catalog", "image"):
         import images
 

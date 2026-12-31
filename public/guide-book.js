@@ -727,7 +727,7 @@ const GuideBook = (() => {
     [
       [
         'Inspect a source',
-        'Open a file in Image Lab or use a built-in sample to try the tools. Check the channels, slices, time points and scale.',
+        'Open your image or choose Examples and search for a tool. Each example uses simulated images. Check the channels, slices, time points and scale.',
         'lab:examples',
       ],
       [

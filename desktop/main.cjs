@@ -338,7 +338,14 @@ function openWindow() {
     title: 'Cellfolio',
     backgroundColor: '#f6f7fb',
     icon: path.join(__dirname, 'app.png'),
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      // Exercise the hidden test window at the same rate as a visible editor.
+      backgroundThrottling: !smoke,
+    },
   })
   win.on('closed', () => {
     win = null

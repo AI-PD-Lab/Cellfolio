@@ -12,7 +12,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
-[![MCP](https://img.shields.io/badge/desktop%20MCP-97%20tools-5144aa)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/desktop%20MCP-98%20tools-5144aa)](docs/mcp.md)
 
 [Download](#quick-start) · [Gallery](#gallery) · [Examples](#editable-examples) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
@@ -129,12 +129,16 @@ The [data catalog](docs/reference/data.md) includes 89 graph methods, 171 analys
 
 ### Inspect stacks, volumes and trajectories
 
+Try any image tool in **Image Lab → Examples**, or type “Analyze particles” in the assistant and choose **Sample**. You can change the threshold, check which objects were counted and add the result as a separate image.
+
 Review slices and channels, calibrate an image, segment objects, edit tracks and measure regions. Image Lab includes the [Lumen processing library](science/lumen/UPSTREAM.md) and 30 [built-in filters and measurements](tests/fixtures/README.md). All 431 operations run inside Cellfolio without installing another imaging program. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
 
 <p align="center"><img src="docs/images/volume.png" width="930" alt="Two-channel synthetic bead volume with rotation, density and clipping controls"></p>
 
 <details>
 <summary>Track editing and image layers</summary>
+
+<p align="center"><img src="docs/images/image-example.png" width="900" alt="Changing a shadow on an editable layer in a simulated image"></p>
 
 <p align="center"><img src="docs/images/track-editor.png" width="900" alt="Inspecting individual trajectories in a time series"></p>
 <p align="center"><img src="docs/images/image-mesh.png" width="900" alt="Image layer with a movable warp mesh and sampling controls"></p>
@@ -212,7 +216,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram in the same conversation. Refine the draft in chat, open a graph on the selected worksheet or find an image filter. **Skills** offers shortcuts for individual messages. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. You can connect another assistant if you prefer. [Try these examples](docs/mcp.md#in-app-assistant).
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 97 tools. One of them, `edit_figure`, supports 94 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The full desktop science build exposes 98 tools. One of them, `edit_figure`, supports 94 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

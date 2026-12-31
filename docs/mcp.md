@@ -44,7 +44,7 @@ To start with artwork you already placed, select two to eight icons or text labe
 
 Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
 
-**Plot data**, **Analyze data** and **Work on an image** find built-in methods on this device. Choose the worksheet in chat or select an image before opening a tool. Without data, Data Lab starts with a labeled example. Confirm the variables, sample type and settings before adding the output. The assistant does not infer a study design or report a statistic from a prompt.
+**Plot data**, **Analyze data** and **Work on an image** find built-in methods on this device. Choose the worksheet in chat or select an image before opening a tool. For an image tool, **Open** uses your selection and **Sample** opens an editable example on simulated images. Adding the sample leaves your original in place. Without data, Data Lab starts with a labeled example. Confirm the variables, sample type and settings before adding the output. The assistant does not infer a study design or report a statistic from a prompt.
 
 <p align="center"><img src="images/assistant-data.png" width="1040" alt="A graph of paired changes in a simulated worksheet. The next chat message offers to open a paired t test with that worksheet selected."></p>
 
@@ -114,7 +114,7 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 ```
 
 - Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
-- For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. These lookups do not send worksheet values or pixels to the assistant.
+- For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. For an image tool, the `example` field includes the tool name and arguments to request a simulated input. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. These lookups do not send worksheet values or pixels to the assistant.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
 - For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. The diagram command places a compact alternative on an existing page.
 - To build from a selection, include `id` and the selected `ids` and ask for a diagram from the selected icons or labels. To revise one version, pass its `figure` as `previousFigure` with a question such as “Make it a cycle”. This produces a fresh preview when `preview` is true. It does not update a saved project.
@@ -151,7 +151,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 72 tools, the local science engine adds 24 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 72 tools, the local science engine adds 25 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |
@@ -160,7 +160,7 @@ Ask the client to list the available tools. Use `editor_guide` to check the avai
 | Copy layers and assemble panels | `inspect_figure` | `copy_layers`, `assemble_panels` |
 | Draw and revise | `browse_icons`, `browse_shapes`, `browse_brushes` | `edit_figure` and the inspection tools |
 | Work with data | `analysis_guide`, `science_catalog`, `analysis_example` | `analyze_data` for a result or `analyze_figure` for a project |
-| Process images | `science_catalog`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |
+| Process images | `science_catalog`, `image_example`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |
 | Finish a figure | `preflight_figure` | `export_figure`, `print_figure` |
 
 ## Work with editable brushes
@@ -309,6 +309,8 @@ For a science installation, test these arguments with `run_workflow`. The simula
 ```
 
 ## Measure a line or trace motion
+
+**Try a complete image recipe.** Call `image_example` with `{"id":"scan.map"}` for a distance–time map or `{"id":"effect:extrude"}` for a shadow layer. Pass the returned `sources` and `recipe` to `process_image`. You can edit the settings and run the same request again. All source images in these examples are simulated. No figure is saved.
 
 Use `science_catalog` with `area: "images"` and `id: "scan.kinetics"` to read the scan parameters and coordinate conventions. Use `scan.profile` for one plane, `scan.compare` to compare saved lines, `scan.map` for a new distance–time or distance–depth image and `scan.straighten` for a resampled strip.
 

@@ -122,6 +122,10 @@ The [data catalog](reference/data.md) lists the available methods, equation gall
 
 ## Image Lab
 
+**Try a tool on a sample.** Open **Image Lab → Examples**. Search for a tool, a layer effect or a simulated image. Choose **Analyze particles** to see a threshold and a count together, or **Long shadow** to adjust the shadow on a layer. In **Assistant**, type the same name and choose **Sample**. Each example opens independently of the selected image. You can change the settings, add the result as a new image or close the example. Opening another example replaces the current unsaved work in Image Lab.
+
+<p align="center"><img src="images/image-example.png" width="1000" alt="Long shadow on a simulated image with editable layer controls"></p>
+
 The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 431 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 71 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
 
 | To do this | In Image Lab |

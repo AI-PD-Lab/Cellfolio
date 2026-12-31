@@ -429,6 +429,7 @@ function chatPanel(p) {
       b.className = 'border ' + cls
       b.onclick = run
       bubble.append(b)
+      return b
     }
     if (m.shortcut) {
       const key = AssistantSkills.skills.find((k) => k.id === m.shortcut)
@@ -476,19 +477,27 @@ function chatPanel(p) {
         }
       }
       if (m.lab === 'image')
-        line(
-          'Uses the image selected when you open the tool. With no image selected, choose a source in Image Lab.',
-        )
+        line('Open works with your selected image. Sample opens a separate example with simulated data.')
       for (const id of m.actions || []) {
         if (!StudioAssistant.canOpen(id)) continue
         const tool = ToolFinder.inspect(id)
-        if (tool && !tool.blocked)
-          button('Open ' + tool.title, () =>
+        if (tool && !tool.blocked) {
+          const open = button('Open ' + tool.title, () =>
             ToolFinder.launch(
               id,
               m.lab === 'data' ? { sheetId: m.sheetId, options: m.labOptions?.[id] } : undefined,
             ),
           )
+          if (m.lab === 'image' && /^(?:image|effect):/.test(id)) {
+            const group = document.createElement('div')
+            group.className = 'chatImageAction'
+            const sample = button('Sample', () => ToolFinder.launch(id, { example: true }), 'chatDemo')
+            sample.title = 'Try ' + tool.title + ' on simulated data'
+            sample.setAttribute('aria-label', sample.title)
+            group.append(open, sample)
+            bubble.append(group)
+          }
+        }
       }
       if (m.topic && GuideBook.topics.some((t) => t.id === m.topic))
         button('Read the guide', () => GuideUI.open('read', m.topic), 'chatGuide')

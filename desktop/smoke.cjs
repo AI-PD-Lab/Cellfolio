@@ -226,9 +226,17 @@ module.exports = async function audit(win) {
     document.querySelector('[data-swatch]').click()
     document.querySelector('#peApply').click()
     if(Object.keys(engine.validate(doc).things[0].parts).length!==95)throw Error('Missing layer edits')
-    const editedImage=new Image()
-    editedImage.src=partURI(one())
-    await editedImage.decode()
+    await new Promise((resolve,reject)=>{
+      const editedImage=new Image()
+      const timer=setTimeout(()=>reject(Error('Timed out rendering edited cell')),15000)
+      editedImage.onload=()=>{
+        clearTimeout(timer)
+        if(editedImage.naturalWidth && editedImage.naturalHeight)resolve()
+        else reject(Error('Empty edited cell'))
+      }
+      editedImage.onerror=()=>{clearTimeout(timer);reject(Error('Cannot render edited cell'))}
+      editedImage.src=partURI(one())
+    })
     const pair=[item('rect',140,140,200,200,{color:'#225588'}),item('ellipse',220,140,200,200,{color:'#227777'})]
     await replaceDoc(engine.validate({name:'Tools',w:600,h:500,things:pair}))
     setSelection(pair.map(o=>o.id));acts.unite()

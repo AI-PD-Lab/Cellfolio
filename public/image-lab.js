@@ -5,6 +5,7 @@ async function openImageLab({
   files = null,
   command: initialCommand = null,
   effect = null,
+  example: initialExample = null,
 } = {}) {
   if (target && (target.locked || target.kind !== 'image')) return toast('Select an unlocked image.')
   const linkedResults = target ? Worksheets.dependents(doc, target.id) : []
@@ -3066,19 +3067,80 @@ async function openImageLab({
       'download',
     )
   }
+  // A demonstration is never written back to a selected image or its results.
+  function separateExample() {
+    if (target) {
+      target = null
+      linkedResults.length = 0
+      q('[data-cmd="copy"]')?.remove()
+      q('[data-cmd="linkedResults"]')?.remove()
+    }
+    changed = false
+    keep = true
+    if (q('[data-bind="keep"]')) q('[data-bind="keep"]').checked = true
+  }
+  async function loadToolExample(id, from) {
+    const row = await request('image_example', { id })
+    if (!ready() || (from && !from.isConnected)) return
+    const sample = ScienceData.imageLab(row)
+    if (!sample.sources.every((s) => s.sample && !s.bytes))
+      throw Error('This example needs a simulated source.')
+    if (!(await open(sample.sources, sample.recipe)))
+      throw Error(lastMessage || 'Could not open this example.')
+    if (!ready()) return
+    separateExample()
+    const adjustment = sample.recipe.layers?.[0]
+    left = adjustment ? 'tools' : 'history'
+    view = 'image'
+    drawHistory()
+    views()
+    if (adjustment) {
+      message('Simulated image · Change the adjustment, then add a separate image to the figure.')
+      effect = null
+      if (from) ui.dismiss()
+      await ui.event(ui.action, 'imageLayers')
+    } else {
+      const current = q('#ilHistory .il-step:last-child')
+      current?.scrollIntoView({ block: 'nearest' })
+      message('Simulated image · Choose Edit on the last step to change its settings.')
+    }
+    return true
+  }
   async function pickExample() {
+    const rows = [
+      ...Object.entries(meta.examples).map(([id, name]) => ({ id, name, group: 'Images' })),
+      ...meta.commands
+        .filter((v) => !v.unavailable)
+        .map((v) => ({
+          id: 'image:' + v.id,
+          name: cleanTitle(v.name),
+          section: v.category,
+          tags: v.keywords,
+          group: 'Tools',
+        })),
+      ...meta.layers.effects.map((v) => ({
+        id: 'effect:' + v.id,
+        name: v.name,
+        section: v.section,
+        group: 'Layer effects',
+      })),
+    ]
     ui.overlay(
       'Open example',
-      f('sample', 'Synthetic image', sources[0]?.sample || 'spots', 'select', {
-        choices: Object.entries(meta.examples),
-      }) +
+      '<label class="lab-search"><input type="search" autocomplete="off" id="ilExampleQuery" placeholder="Search images, tools and layer effects" aria-label="Search examples"></label>' +
+        '<label class="lab-field">Simulated data<select size="8" id="ilExampleList"></select></label>' +
+        '<p class="lab-help" id="ilExampleNote" aria-live="polite"></p>' +
         help(
-          'This replaces the open image in Image Lab. The figure stays unchanged until you add the result.',
+          (changed || trial ? 'Opening an example replaces unsaved changes in Image Lab. ' : '') +
+            'Your figure stays unchanged until you add the result.',
         ),
       'Open',
       async (layer) => {
-        const sample = layer.querySelector('select').value
-        await open(
+        const input = layer.querySelector('#ilExampleList')
+        const sample = input.value
+        if (!sample) return false
+        if (sample.includes(':')) return loadToolExample(sample, input)
+        const ok = await open(
           [{ sample }],
           sample === 'stack'
             ? { steps: [], position: { z: 4 } }
@@ -3086,10 +3148,80 @@ async function openImageLab({
               ? { steps: [], roi: LineScan.demo() }
               : { steps: [] },
         )
+        if (!ok || !ready()) return false
+        separateExample()
         view = 'image'
+        views()
       },
       'flask-conical',
     )
+    const lookup = q('#ilExampleQuery'),
+      picker = q('#ilExampleList'),
+      note = q('#ilExampleNote')
+    const submit = picker.form.querySelector('[type=submit]')
+    const describe = () => {
+      const sel = rows.find((v) => v.id === picker.value)
+      submit.disabled = !sel
+      note.textContent = !sel
+        ? 'No matches. Try a shorter search.'
+        : sel.group === 'Images'
+          ? 'Start with a simulated image and an empty recipe.'
+          : sel.group === 'Tools'
+            ? 'Open the result and all its editable steps as a separate sample.'
+            : 'Open a separate sample with the adjustment ready to edit in Layers.'
+    }
+    const normalize = (s) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[\W_]+/g, ' ')
+        .trim()
+    const active = sources[0]?.sample || 'spots'
+    const groupRank = { Images: 0, Tools: 1, 'Layer effects': 2 }
+    function fill() {
+      const text = normalize(lookup.value),
+        words = text.split(' ')
+      const rank = (v) =>
+        normalize(v.name) === text
+          ? 0
+          : normalize(v.name).startsWith(text)
+            ? 1
+            : normalize(v.name).includes(text)
+              ? 2
+              : 3
+      const matches = rows.filter((v) => {
+        const label = normalize([v.name, v.id, v.section, v.tags].join(' '))
+        return words.every((w) => label.includes(w))
+      })
+      const parts = new Map()
+      for (const row of matches.sort((a, b) =>
+        text
+          ? rank(a) - rank(b) || a.name.localeCompare(b.name)
+          : groupRank[a.group] - groupRank[b.group] ||
+            (a.group === 'Images' ? 0 : a.name.localeCompare(b.name)),
+      )) {
+        let group = parts.get(row.group)
+        if (!group) {
+          group = document.createElement('optgroup')
+          group.label = row.group
+          parts.set(row.group, group)
+        }
+        group.append(new Option(row.name, row.id))
+      }
+      picker.replaceChildren(...parts.values())
+      picker.value = text ? matches[0]?.id || '' : active
+      if (!picker.value && picker.options.length) picker.selectedIndex = 0
+      describe()
+    }
+    picker.onchange = describe
+    lookup.onkeydown = (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        picker.focus()
+      }
+    }
+    lookup.oninput = fill
+    fill()
+    lookup.focus()
   }
   function pickFile(append = false) {
     adding = append
@@ -3869,6 +4001,10 @@ async function openImageLab({
     )
     leftTabs()
     commandList()
+    if (initialExample) {
+      await loadToolExample(initialExample)
+      return
+    }
     if (target?.imageLab) {
       const lab = target.imageLab
       await open(lab.sources, lab.recipe)
