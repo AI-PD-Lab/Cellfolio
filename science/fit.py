@@ -22,6 +22,7 @@ class Trace:
     x: np.ndarray
     y: np.ndarray
     scale: np.ndarray
+    rows: np.ndarray | None = None
 
 
 def scales(kind, y, sd):
@@ -43,6 +44,7 @@ def traces(a, multi=False, calibration=False):
 
     def column(j):
         data = []
+        ordinals = []
         for i, row in enumerate(a.rows):
             if (
                 missing(row[0])
@@ -55,6 +57,7 @@ def traces(a, multi=False, calibration=False):
                 if not calibration:
                     a._dropped.add((i, j))
                 continue
+            ordinals.append(i + 1)
             data.append(
                 [
                     finite(row[k], a.names[k] + " in row " + str(i + 1))
@@ -64,7 +67,13 @@ def traces(a, multi=False, calibration=False):
         require(len(data) >= 3, "Provide at least three observations for " + a.names[j] + ".")
         x, y, *sd = np.asarray(data).T
         require(np.ptp(x) > 0 and np.ptp(y) > 0, "Use varying X and Y values in " + a.names[j] + ".")
-        return Trace(a.names[j], x, y, scales(a.opt("curveWeights", "equal"), y, sd[0] if sd else None))
+        return Trace(
+            a.names[j],
+            x,
+            y,
+            scales(a.opt("curveWeights", "equal"), y, sd[0] if sd else None),
+            np.asarray(ordinals),
+        )
 
     result = [column(j) for j in (range(1, a.k) if multi else [1])]
     require(sum(len(t.x) for t in result) <= 25000, "Use up to 25,000 complete pairs.")
@@ -620,13 +629,14 @@ def grouped(a):
     labels, groups = a.group_labels(rest, first, len(x))
     require(len(groups) <= 12, "Choose up to 12 distinct factor combinations.")
     data = []
+    ordinals = np.asarray([i + 1 for i in range(a.n) if (i, None) not in a._dropped])
     for group in groups:
         take = labels == group
         require(
             sum(take) >= 3 and np.ptp(x[take]) > 0 and np.ptp(y[take]) > 0,
             f"Provide at least three observations with varying X and Y in {group}.",
         )
-        data.append(Trace(group, x[take], y[take], scale[take]))
+        data.append(Trace(group, x[take], y[take], scale[take], ordinals[take]))
     formula = a.opt("formula", "c + A*exp(-k*x)") if a.key == "formula_groups" else None
     fit_collection(a, data, a.opt("shared", "all") if a.opt("fitShare", False) else None, formula)
     a.note(

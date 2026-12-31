@@ -523,6 +523,22 @@ Set `dryRun` to false with explicit view IDs to save a new revision. Previous ar
 
 For a conversation use `assist_figure` with the project ID and `question` set to “What could I plot from this worksheet?”. Return its `graphPlan` as `previousExploration` with a follow-up such as “Keep panels 1 and 2”. Review the returned `edit` arguments before saving. The plan holds IDs, roles and layout settings. Ask for a new plan if the worksheet changes.
 
+## Compare candidate curves
+
+Request `science_catalog` with `area: "analysis"` and `id: "curve_set"` to inspect the equations and parameter order. Use the table from `analysis_example` for `curve_set`, or supply your own X and Y columns with an optional measurement SD. Pass this options object to `analyze_data` or `analyze_figure` with the same method.
+
+```json
+{
+  "curveModels": ["line", "quadratic", "exp_decay"],
+  "curvePairs": "all",
+  "curveScore": "aicc",
+  "fitChecks": "all",
+  "reviewCurve": 3
+}
+```
+
+The example checks the third input model even if its rank changes. Use zero for a unique leader. Check **Diagnostic model**, **Nested curve tests** and **Curve test details** before interpreting the plots. Skipped tests return blank statistics and p values. The [comparison guide](graphs.md#compare-candidate-curves) explains the test conditions.
+
 ## Match graphs and check their data
 
 Import the [paired task project](../examples/paired-tasks.cellfolio) with `import_figure`. Use the returned project ID with `inspect_chart` and set `object` to `graph0`. The `style` property holds the individual graph settings. The `axes` property describes the rendered axes. The optional `plotGroup` holds the reference, members, shared limits, frame and any warning.

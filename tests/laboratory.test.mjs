@@ -303,6 +303,26 @@ test('The same private worker handles editor requests and local MCP', enabled, a
   assert.equal(curves.tables[0].rows[0][0], 'Offset decay')
   assert.equal(curves.plots.length, 4)
   for (const plot of curves.plots) ScienceData.chart({ plot })
+  assert.match(selection.curveGuide.comparison, /reviewCurve/)
+  const compared = await api.execute('analyze_data', {
+    method: 'curve_set',
+    table: await api.execute('analysis_example', { method: 'curve_set' }),
+    options: {
+      curveModels: selection.curveGuide.example,
+      curvePairs: 'all',
+      fitChecks: 'all',
+      reviewCurve: 3,
+    },
+  })
+  const tableNamed = (name) => compared.tables.find((t) => t.name === name).rows
+  assert.deepEqual(
+    tableNamed('Nested curve tests').map((r) => r[2]),
+    ['F', 'Skipped', 'Skipped'],
+  )
+  assert.equal(tableNamed('Diagnostic model')[0][0], 'Offset decay')
+  assert.equal(tableNamed('Residual coordinates').length, 34)
+  assert.ok(compared.plots.some((p) => p.title === 'Scale–location'))
+  for (const plot of compared.plots) ScienceData.chart({ plot })
   const summarySpec = await api.execute('science_catalog', { area: 'analysis', id: 'global_fit' })
   const readings = await api.execute('analyze_data', {
     method: 'global_fit',

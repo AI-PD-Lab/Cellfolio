@@ -176,6 +176,21 @@ def residual_shapes(a, pred, err, observations):
     if len(err) >= 8:
         j = stats.jarque_bera(err)
         tests.append(["Jarque–Bera", j.statistic, j.pvalue])
+    if len(err) >= 20:
+        omnibus = stats.normaltest(err)
+        tests.append(["D’Agostino–Pearson", omnibus.statistic, omnibus.pvalue])
+    if len(err) >= 5:
+        from statsmodels.stats.diagnostic import normal_ad, lilliefors
+
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ad, p = normal_ad(err)
+            if np.isfinite(ad) and np.isfinite(p):
+                tests.append(["Anderson–Darling", ad, p])
+            d, p = lilliefors(err, dist="norm", pvalmethod="table")
+            tests.append(["Lilliefors", d, p])
+        a.note(
+            "The Lilliefors test estimates both normal parameters. Its tabulated p values stop at 0.001 and 0.99. The omnibus skewness and kurtosis check is shown for 20 or more residuals."
+        )
     if np.ptp(pred) > 0 and np.ptp(err**2) > 0:
         # Studentized Breusch–Pagan with a prespecified single variance regressor.
         stat = len(err) * np.corrcoef(err**2, pred)[0, 1] ** 2
@@ -278,19 +293,93 @@ def influence(a, labels, ordinals, scaled, h, df, p, known=False):
         )
 
 
+def residual_views(a, groups, pred, scaled, h, ordinals, df, known):
+    """Linked diagnostic views with one row identifier per fitted observation."""
+    obs = np.concatenate([g[2] for g in groups])
+    labs = [name for name, x, *_ in groups for _ in x]
+    raw = obs - pred
+    gap = np.maximum(0, 1 - np.clip(h, 0, 1))
+    variance = 1.0 if known else scaled @ scaled / df
+    student = np.full(len(h), np.nan)
+    valid = (gap > 1e-12) & (variance > 0)
+    if np.isfinite(variance):
+        student[valid] = scaled[valid] / np.sqrt(variance * gap[valid])
+    size = np.sqrt(np.abs(student))
+    a.table(
+        "Residual coordinates",
+        [
+            "Response",
+            "Row",
+            "Observed",
+            "Fitted",
+            "Residual",
+            "Scaled residual",
+            "Internal residual",
+            "√|Internal residual|",
+        ],
+        zip(labs, ordinals, obs, pred, raw, scaled, student, size),
+    )
+    if len(pred) > 49998:
+        a.note("Use fewer observations to display all residual graphs.")
+        return
+
+    def points(x, y, mask=None):
+        items = []
+        start = 0
+        for label, xx, *_ in groups:
+            loc = slice(start, start + len(xx))
+            start += len(xx)
+            subset = slice(None) if mask is None else mask[loc]
+            if len(x[loc][subset]):
+                items.append(series(label, "points", x[loc][subset], y[loc][subset], paint=len(items)))
+        return items
+
+    extent = [min(obs.min(), pred.min()), max(obs.max(), pred.max())]
+    a.plot(
+        "Observed and fitted",
+        "Fitted",
+        "Observed",
+        points(pred, obs) + [series("Equality", "dash", extent, extent)],
+        legend=len(groups) > 1,
+    )
+    span = [pred.min(), pred.max()]
+    a.plot(
+        "Residuals by fit",
+        "Fitted",
+        "Scaled residual",
+        points(pred, scaled) + ([series("Zero", "dash", span, [0, 0])] if span[0] < span[1] else []),
+        legend=len(groups) > 1,
+    )
+    valid = np.isfinite(size)
+    if np.any(valid):
+        a.plot(
+            "Scale–location",
+            "Fitted",
+            "√|Internal residual|",
+            points(pred, size, valid),
+            legend=len(groups) > 1,
+        )
+        a.note(
+            "The scale–location plot shows the square root of the absolute internally studentized residual. Look for changes in spread as fitted values increase. Cases with leverage one have no standardized residual."
+        )
+
+
 def checks(a, groups, p, known, hat, ordinals):
     mode = a.opt("fitChecks", "basic")
     if mode == "basic":
         return
     scaled = np.concatenate([(y - pred) / scale for _, _, y, pred, scale in groups])
     n = len(scaled)
+    leverage = hat()
     if mode in ("patterns", "all"):
         pred = np.concatenate([g[3] for g in groups])
         lack_of_fit(a, groups, p, scaled @ scaled, known)
         residual_shapes(a, pred, scaled, n)
     if mode in ("influence", "all"):
         labels = [name for name, x, *_ in groups for _ in x]
-        influence(a, labels, ordinals, scaled, hat(), n - p, p, known)
+        influence(a, labels, ordinals, scaled, leverage, n - p, p, known)
+    if mode in ("patterns", "all"):
+        residual_views(a, groups, pred, scaled, leverage, ordinals, n - p, known)
 
 
 def linear_checks(a, features, X, y, pred, w, name):
@@ -321,8 +410,8 @@ def curve_checks(a, p):
         jac = np.vstack([p.gradient(i, t.x) / t.scale[:, None] for i, t in enumerate(p.data)])
         return np.sum(np.linalg.qr(jac, mode="reduced")[0] ** 2, axis=1)
 
-    ordinals = [j + 1 for t in p.data for j in range(len(t.x))]
+    ordinals = [int(t.rows[j]) if t.rows is not None else j + 1 for t in p.data for j in range(len(t.x))]
     checks(a, groups, p.p, p.known, hat, ordinals)
     a.note(
-        "Nonlinear lack-of-fit and case-deletion results use a local linear approximation. Rows count retained observations within each curve. Fit order follows the curves in the table."
+        "Nonlinear lack-of-fit and case-deletion results use a local linear approximation. Row numbers refer to input rows. Fit order follows the curves in the table."
     )

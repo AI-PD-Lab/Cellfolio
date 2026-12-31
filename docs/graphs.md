@@ -4,7 +4,7 @@
 
 Open **Graphs → Data & graphs** to work on a worksheet and its linked plots. All calculations, graph rendering and export run in the full desktop app.
 
-[Edit the example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
+[Edit the example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Compare candidate curves](#compare-candidate-curves) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
 
 <p align="center"><img src="images/paired-tasks.png" width="1030" alt="Three paired plots with a shared vertical range. Each panel includes a linked sample size and a confidence interval."></p>
 
@@ -81,6 +81,20 @@ For a difference, assign +1 to the mean of interest and −1 to the reference me
 A plan holds up to 60 named contrasts. Each uses 2–32 distinct cells with nonzero weights summing to zero. Plans refer to level names. If a level disappears, review the plan before computing again. For a longitudinal slope comparison, coefficients weight slopes.
 
 Choose the comparison family before interpreting any results. Pointwise intervals and adjusted p values have different coverage. For joint procedures, check which comparisons share a correction. The available interval methods depend on the fitted model. The simulated maximum statistic uses the supplied seed and draw count. Record both. The Šidák setting assumes independence. Tukey–Kramer requires a complete set of pairwise comparisons of independent means with a common error estimate. See the [NIST discussion of pairwise comparisons](https://www.itl.nist.gov/div898/handbook/prc/section4/prc471.htm) and [general linear hypotheses](https://cran.r-project.org/web/packages/multcomp/vignettes/generalsiminf.pdf).
+
+## Compare candidate curves
+
+Open **Analyze → Compare candidate curves** and load the example. Choose two to ten equations for the same response. To evaluate prediction on new X values, choose **Shuffle unique X** so identical X values stay in the same fold. Decide on comparisons, constraints and validation before looking at the ranking.
+
+- **Pairwise comparisons** can compare the first candidate with each other model or compare all pairs. **Nested curve tests** reports the statistic, p value and Holm-adjusted p value. Open **Results → Curve test details** to inspect the restriction, degrees of freedom and any reason for skipping a test.
+- **Fit diagnostics** adds residual plots and influence estimates. Choose a **Model to check** to keep one specific candidate under review. The automatic choice requires a unique leader. Diagnostics after selection are exploratory.
+- **Residual coordinates** preserves the original one-based data row even when earlier measurements are missing. Compare the scale–location graph against **Residuals by fit** to look for changes in spread.
+
+<p align="center"><img src="images/curve-diagnostics.png" width="930" alt="Normal quantile plot for the exponential candidate with the model and diagnostic settings visible"></p>
+
+The example compares a line, a quadratic and an exponential decay. Setting the quadratic coefficient to zero gives the line. The exponential cannot be compared to either polynomial by that restriction. The two skipped tests still count toward the Holm adjustment, with p set to one for adjustment only. **Pairwise model support** compares scores within each pair for AIC, AICc and BIC. Its relative weights depend on the pair and criterion.
+
+An extra sum of squares F test estimates residual variance from the larger model. With known independent measurement SDs and absolute uncertainty enabled, Cellfolio compares the change in weighted sum of squares to a chi-squared distribution. Nonlinear reference distributions are approximate. Check independence, measurement errors, identifiable parameters and convergence before reporting a test. [Try the same comparison through MCP](mcp.md#compare-candidate-curves).
 
 ## Study time to an event
 

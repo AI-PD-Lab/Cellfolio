@@ -2492,6 +2492,7 @@ async function openDataLab({
       span: () => settings.smoother === 'lowess',
       iterations: () => key !== 'goodness' || settings.gofSimulation,
       curveFolds: () => settings.curveSplit !== 'none',
+      reviewCurve: () => (settings.fitChecks ?? 'basic') !== 'basic',
       curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
       seed: () =>
         joint ||
@@ -2610,6 +2611,17 @@ async function openDataLab({
         }
         if (k === 'curveReadings') return CurveReadingsUI.summary(v)
         if (k === 'curveModels') return EquationGallery.entry(k, v, meta)
+        if (k === 'reviewCurve') {
+          const candidates = settings.curveModels || meta.controls.curveModels.default
+          const choices = [
+            ['0', 'Top-ranked model'],
+            ...candidates.map((model, i) => {
+              const equation = typeof model === 'string' ? model : model.equation
+              return [String(i + 1), (i + 1) + ' · ' + (model.name || meta.curveGallery[equation]?.title || 'Custom equation')]
+            }),
+          ]
+          return f('option.' + k, ctl.label, String(v), 'select', { choices })
+        }
         if (ctl.type === 'study') return SimulationUI.title(m, meta, settings)
         const model = RegressionUI.field(m, k, ctl, settings, colIndices, t)
         if (model !== null) return model
@@ -3787,6 +3799,14 @@ async function openDataLab({
         if (field === 'equation' && value !== settings.equation) {
           for (const k of CurveUI.fields) delete settings[k]
           delete settings.curveReadings
+        }
+        if (field === 'curveModels' && settings.reviewCurve) {
+          const previous = settings.curveModels?.[settings.reviewCurve - 1]
+          const identity = (entry) => JSON.stringify(typeof entry === 'string' ? { equation: entry } : entry)
+          const match = value.findIndex((entry) => identity(entry) === identity(previous))
+          const label = typeof previous === 'object' && previous?.name
+          const named = label ? value.findIndex((entry) => entry?.name === label) : -1
+          settings.reviewCurve = (match >= 0 ? match : named) + 1
         }
         settings[field] = value
         changed = true

@@ -137,7 +137,7 @@ Open **Graphs → Compare graphs** to see how the same worksheet looks as a scat
 
 ### Compare models and report uncertainty
 
-Paste a table, open a workbook or import a `.pzfx` table. Use **Help me choose** to explore suitable methods and check the variables. Compare candidate equations, constrain parameters, inspect residuals and calculate derived quantities. Keep estimates, uncertainty intervals and plots linked to the worksheet.
+Paste a table, open a workbook or import a `.pzfx` table. Use **Help me choose** to explore suitable methods and check the variables. [Compare candidate equations](docs/graphs.md#compare-candidate-curves), test nested models, check individual residuals and calculate derived quantities. Keep estimates, uncertainty intervals and plots linked to the worksheet.
 
 <p align="center"><img src="docs/images/curve-ranking.png" width="930" alt="Comparison of five candidate curves fitted to synthetic observations, with validation settings"></p>
 

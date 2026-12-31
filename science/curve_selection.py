@@ -9,6 +9,7 @@ from core import method, require, series, ci_header
 from fit import Problem, Trace, traces, PARAMS
 from regression import REG, EQUATIONS, equation
 from curve_library import MODELS, expression
+from curve_comparisons import comparisons, diagnostics
 
 DEFAULT = ["line", "quadratic", "exp_decay"]
 META = {}
@@ -22,6 +23,7 @@ GUIDE = {
         {"formula": "C+A*exp(-k*x)", "name": "Offset decay", "initial": [1, 6, 0.5], "lower": [None, None, 0]},
     ],
     "validation": "Use curveSplit randomX, blocks, interleaved or rows with curveFolds 2–10. All candidates use the same complete observations and held-out rows. Values of X are kept together except for rows. With curveSplit none, use AICc, AIC or BIC.",
+    "comparison": "Use curvePairs first or all for nested tests and pairwise support. Only verified restrictions receive a test. Holm adjustment covers the requested pairs. Set fitChecks to patterns, influence or all. reviewCurve is the one-based input number, or zero for a unique leader.",
     "ranking": "Gaussian weighted likelihood on the full sample, or pooled out-of-fold error in Y units. No automatic causal claim, test or post-selection inference. Custom starts and bounds must be chosen without consulting the held-out observations.",
 }
 
@@ -91,9 +93,13 @@ def register(c, a, select, number, check):
         ),
         curveFolds=number("Folds", 5, 2, 10, 1),
         curveAverage=check("Weighted average curve", False),
+        curvePairs=select(
+            "Pairwise comparisons", "none=Scores only|first=First vs each other model|all=All pairs"
+        ),
+        reviewCurve=number("Model to check", 0, 0, 10, 1),
     )
     a["curve_set"] = (
-        "compare multiple nonlinear models AICc AIC BIC equation selection Akaike weights prediction K fold validation fit by X custom regression average"
+        "compare multiple nonlinear models AICc AIC BIC equation selection Akaike weights prediction K fold validation fit by X custom regression average nested F test evidence ratio residual diagnostics leverage PRESS"
     )
     titles = dict(c["equation"]["choices"])
     for family, items in FAMILIES.items():
@@ -311,6 +317,9 @@ def score_fit(a, t, x, split, setting, criterion, folds, held):
         "absolute",
         "curveWeights",
         "curveAverage",
+        "curvePairs",
+        "fitChecks",
+        "reviewCurve",
         "showData",
         "confidence",
     ],
@@ -520,3 +529,5 @@ def compare(a):
             [series(r.name, "points", t.y, held[r.name], paint=r.index) for r in rows if r.name in held]
             + [series("Equality", "dash", [t.y.min(), t.y.max()], [t.y.min(), t.y.max()])],
         )
+    comparisons(a, rows, candidates, criterion, metric)
+    diagnostics(a, rows, ordered)
