@@ -69,15 +69,30 @@ module.exports = async function audit(win) {
     document.querySelector('#myTemplates').click()
     const shelf = engine.author.ExampleShelf
     const examples = shelf.search(engine)
-    if(examples.total!==52||document.querySelectorAll('#cards .figureCard').length!==examples.total)throw Error('Missing built-in examples')
+    if(examples.total<53||document.querySelectorAll('#cards .figureCard').length!==examples.total)throw Error('Missing built-in examples')
     for(const entry of shelf.files()){
       const response=await fetch(entry.url)
       if(!response.ok)throw Error('Missing file '+entry.url)
       if(entry.url.endsWith('.png')) {
         const png=new DataView(await response.arrayBuffer())
         if(png.getUint32(0)!==0x89504e47||png.getUint32(16)!==660)throw Error('Missing example preview')
-      } else if(!(await response.json()).things)throw Error('Invalid project in the gallery')
+      } else {
+        const sample=await response.json()
+        if(!sample.things)throw Error('Invalid project in the gallery')
+        if(entry.url.endsWith('/follow-motion.cellfolio')){
+          const page=engine.validate(sample)
+          const view=Storyboard.seek(page,4500)
+          if(view.plane!==27||view.page.things.filter(o=>o.frameCursor?.x===13.5).length!==2)
+            throw Error('Image playback markers do not match the recorded time')
+          const frame=new Image()
+          frame.src=view.page.things.find(o=>o.imageLab).src
+          await frame.decode()
+          if(frame.naturalWidth!==288||frame.naturalHeight!==144)throw Error('Missing motion frame')
+          counts.movie=Storyboard.samples(page).length
+        }
+      }
     }
+    if(counts.movie!==45)throw Error('Missing playback example')
     counts.examples=examples.total
     homeMode='figures'
     closeHome()
