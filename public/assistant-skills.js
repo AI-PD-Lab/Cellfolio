@@ -147,7 +147,7 @@ const AssistantSkills = (() => {
         ? labels.join(' vs. ')
         : layout === 'grid'
           ? labels.join(' · ')
-          : layout === 'pathway' && labels.length > 2
+          : (layout === 'pathway' || layout === 'cycle') && labels.length > 2
             ? labels[0] + ' to ' + labels.at(-1)
             : labels.join(' → ')
     return full.length <= 80 ? full : full.slice(0, 79).trimEnd() + '…'

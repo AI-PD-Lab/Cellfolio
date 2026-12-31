@@ -199,6 +199,153 @@ function createEngine(library) {
     berry: ['#be4469', '#fff0f3', '#943658'],
     ocean: ['#2866b1', '#e6f3ff', '#1e4d88'],
   }
+  function cycleFigure(name, steps, accent, tint, ink) {
+    // All geometry remains native. Only the initial placement is computed.
+    const n = steps.length
+    const radius = [0, 0, 180, 211, 235, 268, 298, 334, 372][n]
+    const node = [0, 0, 97, 96, 88, 84, 78, 73, 71][n]
+    const step = (2 * Math.PI) / n
+    const point = (theta) => ({ x: Math.cos(theta) * radius, y: Math.sin(theta) * radius })
+    const angles = steps.map((_, i) => -Math.PI / 2 + i * step)
+    const margin = 52
+    // A native bent arrow is a quadratic. Match its sagitta to the circle and
+    // trim both ends by chord length so the arrow tips clear every node.
+    const trim = 2 * Math.asin((node + 14) / (2 * radius))
+    const arrows = angles.map((theta) => {
+      const a = point(theta + trim),
+        b = point(theta + step - trim)
+      const curve = edge(a.x, a.y, b.x, b.y, accent, 'arrow', n <= 4 ? 5.5 : 5)
+      curve.bend = -Math.tan((step - 2 * trim) / 4)
+      return curve
+    })
+    const things = [...arrows]
+    const titleSize = n <= 4 ? 34 : 38
+    const inner = radius - node - 15
+    const titleWidth = n === 2 ? 246 : Math.min(inner * 2, 560)
+    const titleHeight = Math.min(inner * 2, 200)
+    const heading = cycleText(
+      name,
+      titleSize,
+      titleWidth,
+      titleHeight,
+      '#27324c',
+      n === 2 ? Infinity : inner,
+    )
+    heading.x = -heading.w / 2
+    heading.y = -heading.h / 2
+    things.unshift(heading)
+    let extentX = radius + 8,
+      top = -radius - 8,
+      bottom = radius + 8
+    for (const [i, s] of steps.entries()) {
+      const caption = text(s.label, 48)
+      const key = s.icon || search(caption, 1)[0]?.id
+      requireValue(
+        index.has(key),
+        'No matching icon for “' + caption + '”. Choose an icon using search_icons.',
+      )
+      const { x, y } = point(angles[i])
+      const side = Math.abs(x) > radius * 0.71
+      const mark = cycleText(caption, n <= 5 ? 26 : 23, side ? 238 : 260, 99, ink)
+      if (side) {
+        mark.x = x + Math.sign(x) * (node + 18) - (x < 0 ? mark.w : 0)
+        mark.y = y - mark.h / 2
+        mark.align = x < 0 ? 'end' : 'start'
+      } else {
+        // On the diagonals, keep the inner end of long lines outside the arc.
+        const inset = n === 8 && Math.abs(x) > radius * 0.5 ? Math.max(0, mark.w / 2 - 78) : 0
+        mark.x = x - mark.w / 2 + Math.sign(x) * inset
+        mark.y = y + Math.sign(y) * (node + 12) - (y < 0 ? mark.h : 0)
+      }
+      things.push(
+        box('ellipse', x, y, node * 2, node * 2, { color: tint }),
+        icon(key, x, y, node * 1.6),
+        mark,
+      )
+      extentX = Math.max(extentX, Math.abs(x) + node, Math.abs(mark.x), Math.abs(mark.x + mark.w))
+      top = Math.min(top, y - node, mark.y)
+      bottom = Math.max(bottom, y + node, mark.y + mark.h)
+    }
+    const w = 2 * Math.ceil(extentX + margin),
+      h = Math.ceil(bottom - top + 2 * margin)
+    for (const o of things) {
+      o.x += w / 2
+      o.y += margin - top
+    }
+    return { name, w, h, things }
+  }
+  // Wrap at a word boundary, retaining a single editable label and its exact text.
+  function cycleText(value, maxSize, width, height, color, clearance = Infinity) {
+    // When the bundled glyphs are available, use their advances. Use a
+    // conservative estimate for unsupported characters and the small editor.
+    const face = typeof Letterforms === 'function' ? Letterforms('sans1') : null
+    const glyphs = []
+    let cursor = 0
+    for (const c of value) {
+      const size = face?.body[c]?.[0]
+      const em = size
+        ? size / face.units
+        : /\s/.test(c)
+          ? 0.36
+          : /[MW@%→\u2e80-\u9fff]/u.test(c)
+            ? 1.05
+            : /[Iil.:,'|!]/.test(c)
+              ? 0.34
+              : /[A-Z]/.test(c)
+                ? 0.8
+                : 0.65
+      glyphs.push({ index: cursor, gap: /\s/.test(c), em })
+      cursor += c.length
+    }
+    for (let fs = maxSize; fs >= 3; fs -= 0.5) {
+      const wraps = []
+      let line = 0,
+        used = 0,
+        broken = false
+      while (line < glyphs.length) {
+        let size = 0,
+          end = line,
+          space = -1,
+          untilSpace = 0
+        while (end < glyphs.length) {
+          const next = glyphs[end]
+          if (next.gap && end > line) {
+            space = end
+            untilSpace = size
+          }
+          if (end > line && (size + next.em) * fs > width) break
+          size += next.em
+          end++
+        }
+        if (end < glyphs.length && space > line) {
+          end = space + 1
+          size = untilSpace
+        } else if (end < glyphs.length) broken = true
+        used = Math.max(used, size)
+        while (end < glyphs.length && glyphs[end].gap) end++
+        if (end < glyphs.length) wraps.push(glyphs[end].index)
+        line = end
+      }
+      const w = used * fs + 2,
+        h = (1.34 + wraps.length * 1.21) * fs
+      if (
+        fs > 3 &&
+        ((broken && fs > maxSize * 0.68) ||
+          w > width + 2 ||
+          h > height ||
+          Math.hypot(w / 2, h / 2) > clearance)
+      )
+        continue
+      return box('text', 0, 0, w, h, {
+        text: value,
+        fs,
+        color,
+        bold: true,
+        leading: 1.21,
+        ...(wraps.length ? { wraps } : {}),
+      })
+    }
+  }
   function compose({ name, steps, layout = 'pathway', palette = 'violet' }) {
     name = text(name)
     requireValue(
@@ -208,40 +355,30 @@ function createEngine(library) {
     requireValue(['pathway', 'cycle', 'comparison', 'grid'].includes(layout), 'Unknown layout')
     requireValue(Object.hasOwn(palettes, palette), 'Unknown palette')
     const [accent, tint, ink] = palettes[palette]
+    if (layout === 'cycle') return cycleFigure(name, steps, accent, tint, ink)
     const n = steps.length,
-      loop = layout === 'cycle',
       grid = layout === 'grid'
     const cols = grid ? Math.ceil(n / 2) : n,
-      w = loop ? 1280 : Math.max(1120, cols * 320)
-    const h = loop ? 1060 : grid ? 910 : 650,
+      w = Math.max(1120, cols * 320)
+    const h = grid ? 910 : 650,
       span = (w - 100) / cols
     const things = [label(name, w / 2, 80, Math.min(42, (w - 120) / (0.62 * name.length)), true)]
     const centers = steps.map((s, i) => {
-      const theta = -Math.PI / 2 + (2 * Math.PI * i) / n
       const occupied = grid && i >= cols ? n - cols : cols
-      const x = loop ? w / 2 + 435 * Math.cos(theta) : (w - occupied * span) / 2 + span * (0.5 + (i % cols))
-      const y = loop ? 545 + 338 * Math.sin(theta) : grid ? 270 + 374 * Math.floor(i / cols) : 315
+      const x = (w - occupied * span) / 2 + span * (0.5 + (i % cols))
+      const y = grid ? 270 + 374 * Math.floor(i / cols) : 315
       return { x, y }
     })
-    const size = loop ? 133 : Math.min(grid || layout === 'comparison' ? 174 : 200, span * 0.54)
-    if (loop || layout === 'pathway')
+    const size = Math.min(grid || layout === 'comparison' ? 174 : 200, span * 0.54)
+    if (layout === 'pathway')
       centers.forEach(({ x, y }, i) => {
-        if (!loop && i === n - 1) return
-        const next = centers[(i + 1) % n],
+        if (i === n - 1) return
+        const next = centers[i + 1],
           dx = next.x - x,
           dy = next.y - y
         const dist = Math.hypot(dx, dy),
           delta = (size * 0.55 + 17) / dist
-        if (loop && n === 2) {
-          const left = i === 0 ? -1 : 1
-          things.push(edge(x + left * 157, y, x + left * 157, next.y, accent, 'arrow', 4))
-        } else if (loop) {
-          const tangent = (2 * Math.PI * (i + 0.5)) / n - Math.PI / 2
-          const mx = w / 2 + 435 * Math.cos(tangent),
-            my = 545 + 338 * Math.sin(tangent)
-          const f = Math.min(0.18, 55 / dist)
-          things.push(edge(mx - f * dx, my - f * dy, mx + f * dx, my + f * dy, accent, 'arrow', 4))
-        } else things.push(edge(x + dx * delta, y, next.x - dx * delta, next.y, accent, 'arrow', 4))
+        things.push(edge(x + dx * delta, y, next.x - dx * delta, next.y, accent, 'arrow', 4))
       })
     steps.forEach((s, i) => {
       const { x, y } = centers[i],
@@ -252,12 +389,12 @@ function createEngine(library) {
         'No matching icon for “' + caption + '”. Choose an icon using search_icons.',
       )
       const radius = size * 0.55
-      const panelWidth = loop ? 254 : span - 18
+      const panelWidth = span - 18
       if (layout === 'comparison' || grid)
         things.push(box('rect', x, y + 46, panelWidth, 352, { color: tint }))
       else things.push(box('ellipse', x, y, radius * 2, radius * 2, { color: tint }))
       things.push(icon(key, x, y, size * 0.89))
-      const max = loop ? 19 : 26
+      const max = 26
       const wrap = (value, maxChars) => {
         const lines = []
         for (const word of value.split(/\s+/)) {
@@ -274,7 +411,7 @@ function createEngine(library) {
         66 / lines.length,
       )
       lines.forEach((t, j) => things.push(label(t, x, y + radius + 26 + j * fs * 1.12, fs, true, ink)))
-      if (s.detail && !loop) {
+      if (s.detail) {
         const note = text(s.detail, 64)
         const parts = wrap(note, Math.floor(panelWidth / 10.6))
         const f = Math.min(

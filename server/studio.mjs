@@ -2783,7 +2783,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       if (a.preview) {
         check(engine.graphics?.png, 'Use a desktop edition for PNG previews.')
         const view = result.figure ? engine.compose(result.figure) : review.doc
-        const width = Math.max(1, Math.min(Math.round(view.w), 1080, Math.floor((1500 * view.w) / view.h)))
+        // A composed figure is vector artwork. A small cycle should get the
+        // same detail as a wide pathway, subject to the preview height limit.
+        const preferred = result.figure ? 1080 : Math.min(Math.round(view.w), 1080)
+        const width = Math.max(1, Math.min(preferred, Math.floor((1500 * view.w) / view.h)))
         result.preview = 'data:image/png;base64,' + (await engine.graphics().png(view, { width })).bytes
       }
     }

@@ -287,7 +287,15 @@ test('assist_figure supplies draft, tool and metadata through the normal MCP pro
   })
   assert.deepEqual(
     draft.draft.stages.map((s) => s.icon),
-    ['ml_image', 'ml_encoder', 'ml_softmax'],
+    ['ml_image', 'ml_encoder', 'ml_probability'],
+  )
+  const stages = await api.execute('assist_figure', {
+    question: 'Input image → Feature extraction → Classification output',
+    useModel: false,
+  })
+  assert.deepEqual(
+    stages.figure.steps.map((o) => o.icon),
+    ['ml_image', 'ml_maps', 'ml_probability'],
   )
   assert.ok(draft.commands[0].op === 'diagram')
   const check = await api.execute('edit_figure', { commands: draft.commands, dryRun: true })

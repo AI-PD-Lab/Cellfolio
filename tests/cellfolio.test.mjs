@@ -180,3 +180,54 @@ test('real stdio server speaks newline JSON-RPC and writes to the editor project
   assert.equal(JSON.parse(responses[3].result.content[0].text).figures[0].id, meta.id)
   assert.equal((await diskStore(dir).read(meta.id)).doc.name, sample.name)
 })
+test('cycle arrows span consecutive stages and their editable labels stay clear at every supported size', () => {
+  const overlap = (a, b) =>
+    Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.01 &&
+    Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.01
+  const gap = (p, b) =>
+    Math.hypot(Math.max(0, b.x - p.x, p.x - b.x - b.w), Math.max(0, b.y - p.y, p.y - b.y - b.h))
+  const radial = (p, b) => Math.hypot(p.x - b.x - b.w / 2, p.y - b.y - b.h / 2) - b.w / 2
+  for (let n = 2; n <= 8; n++) {
+    for (const [title, label] of [
+      ['Lymphocytes', 'Memory cell'],
+      ['W'.repeat(80), 'M'.repeat(48)],
+      ['An overview of the cycle', 'Multiple lines with small and large letters'],
+      ['測定結果と比較', 'β cells 🔬 grouped by sampling period'],
+    ]) {
+      const entries = Array.from({ length: n }, (_, i) => ({ ...steps[i % 2], label }))
+      const d = engine.validate(engine.compose({ name: title, steps: entries, layout: 'cycle' }))
+      const arrows = d.things.filter((o) => o.kind === 'arrow')
+      const nodes = d.things.filter((o) => o.kind === 'ellipse')
+      const captions = d.things.filter((o) => o.kind === 'text')
+      assert.equal(captions.length, n + 1)
+      assert.equal(captions[0].text, title)
+      for (const [i, t] of captions.entries()) {
+        if (i) assert.equal(t.text, label)
+        const lines = [0, ...(t.wraps || []), t.text.length]
+        for (let l = 1; l < lines.length; l++)
+          assert.ok(t.text.slice(lines[l - 1], lines[l]).isWellFormed())
+        assert.ok(t.x > 0 && t.y > 0 && t.x + t.w < d.w && t.y + t.h < d.h)
+        assert.ok(!captions.some((c) => c !== t && overlap(c, t)), n + ' captions with ' + label)
+        for (const node of nodes)
+          assert.ok(gap({ x: node.x + node.w / 2, y: node.y + node.h / 2 }, t) > node.w / 2 + 3)
+      }
+      for (const [i, a] of arrows.entries()) {
+        const start = { x: a.x + (a.rx ? a.w : 0), y: a.y + (a.ry ? a.h : 0) }
+        const dx = (a.rx ? -1 : 1) * a.w,
+          dy = (a.ry ? -1 : 1) * a.h
+        const end = { x: start.x + dx, y: start.y + dy }
+        assert.ok(a.bend < 0 && Math.hypot(dx, dy) > 100)
+        assert.ok(Math.abs(radial(start, nodes[i]) - 14) < 1e-4)
+        assert.ok(Math.abs(radial(end, nodes[(i + 1) % n]) - 14) < 1e-4)
+        for (let j = 0; j <= 32; j++) {
+          const t = j / 32,
+            b = 2 * t * (1 - t) * a.bend
+          const p = { x: start.x + t * dx - b * dy, y: start.y + t * dy + b * dx }
+          assert.ok(p.x > 8 && p.y > 8 && p.x < d.w - 8 && p.y < d.h - 8)
+          assert.ok(nodes.every((o) => radial(p, o) > 11))
+          assert.ok(captions.every((o) => gap(p, o) > 9))
+        }
+      }
+    }
+  }
+})
