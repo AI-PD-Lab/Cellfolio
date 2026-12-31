@@ -8,7 +8,8 @@
 
 Cellfolio is a local scientific illustration and analysis workspace. Draw biological mechanisms and model architectures, work with microscopy stacks, fit curves and lay out a paper or a slide deck. Keep the source, measurements and figure together so you can revise a panel without rebuilding it.
 
-![Version](https://img.shields.io/badge/version-3.9.0-6947dc)
+[![Desktop](https://img.shields.io/badge/desktop-3.8.0-6947dc)](#quick-start)
+![Source version](https://img.shields.io/badge/source%20version-3.9.0--dev-536785)
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
@@ -24,7 +25,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 ## Quick start
 
-**Choose one installer from either column.** Both repositories offer the same files. No terminal is needed. The editor, image and statistics tools, icon library and on-device assistant work offline.
+**Choose one installer for Cellfolio 3.8.0 from either column.** Both repositories offer the same files. No terminal is needed. The editor, image and statistics tools, icon library and on-device assistant work offline.
 
 | System | [Jetzu](https://github.com/Jetzu/Cellfolio/releases/latest) | [AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/latest) | Install |
 | --- | --- | --- | --- |
@@ -36,6 +37,8 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [Which file do I need?](docs/install.md) · [First open](docs/install.md#first-open) · [Jetzu checksums](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [AI-PD-Lab checksums](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [Component licenses](docs/credits.md)
 
 The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. In version 3.7 and later, use **Help → Check for Updates** to look for a newer installer.
+
+The rest of this page describes the current source. **Compare graphs**, chat revisions for graph comparisons and the signal traces example are in development. See the [3.8.0 guide](https://github.com/AI-PD-Lab/Cellfolio/blob/v3.8.0/docs/guide.md) for the installed edition.
 
 **Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 

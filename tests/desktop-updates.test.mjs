@@ -34,6 +34,13 @@ test('Match all installers and choose a native build on translated Macs', () => 
   assert.equal(updates.describe(latest(), '3.10.0', 'darwin', 'arm64').links.length, 1)
   assert.equal(updates.describe(latest(), '3.9.0', 'linux', 'unknown').links.length, 1)
 })
+test('Development installations can move to the matching stable release', () => {
+  const local = '3.9.0-dev'
+  assert.match(updates.describe(latest('v3.8.0'), local).label, /newer build/)
+  assert.match(updates.describe(latest('v3.9.0'), local).label, /3\.9\.0 is available/)
+  assert.throws(() => updates.describe(latest('v3.9.0-dev'), local))
+  assert.throws(() => updates.describe(latest(), '3.9.0-dev-dev'))
+})
 test('Only suggest uploaded installers with known names and validated release tags', () => {
   for (const tag of [
     'v3.01.0',

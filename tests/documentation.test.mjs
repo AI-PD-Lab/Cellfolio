@@ -48,7 +48,7 @@ test('User guides and screenshots resolve inside the repository', () => {
 
 test('README, artwork sources and documented tool lists describe the checked-in editor', async () => {
   const pkg = JSON.parse(read('package.json'))
-  assert.ok(main.includes('version-' + pkg.version + '-'))
+  assert.ok(main.includes('version-' + pkg.version.replaceAll('-', '--') + '-'))
   const toolsDoc = read('docs/reference/mcp.md')
   const sc = exchange.withExchange(
     { tools: laboratoryTools },

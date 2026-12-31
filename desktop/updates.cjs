@@ -24,9 +24,10 @@ function describe(body, installed, platform = process.platform, arch = process.a
   )
     throw Error('Not a stable release')
   const version = body.tag_name.slice(1)
-  const before = parse(installed),
+  const dev = typeof installed === 'string' && installed.endsWith('-dev')
+  const before = parse(dev ? installed.slice(0, -4) : installed),
     after = parse(version)
-  const delta = after.map((n, i) => n - before[i]).find((n) => n !== 0) || 0
+  const delta = after.map((n, i) => n - before[i]).find((n) => n !== 0) || (dev ? 1 : 0)
   const label =
     delta > 0
       ? 'Cellfolio ' + version + ' is available'
