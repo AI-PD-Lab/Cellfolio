@@ -154,6 +154,7 @@ const Artboards = (() => {
       for (const page of records(doc)) if (page.things.some((o) => o.route)) geo.connect(page.things)
     }
     const all = items(doc)
+    if (typeof FigureMovie !== 'undefined') FigureMovie.capacity(all)
     const ids = new Set(all.map((o) => o.id))
     ok(ids.size === all.length, 'Each layer needs a unique ID across all artboards.')
     if (typeof TypeStyles !== 'undefined') TypeStyles.load(raw, doc)

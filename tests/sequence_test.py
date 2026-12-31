@@ -76,6 +76,15 @@ class Sequence(unittest.TestCase):
         self.assertEqual(s["sequence"]["unit"], "s")
         self.assertEqual(list(decode(s["sequence"]["frames"][0]).size), s["sequence"]["size"])
 
+    def test_playback_label_background(self):
+        for bg, ink in [("#00FF80", (24, 32, 52)), ("#111111", (255, 255, 255))]:
+            fields = seq("player", labels="overlay", background=bg, fontSize=14)["sequence"]
+            p = decode(fields["frames"][0]).convert("RGB")
+            self.assertEqual(p.getpixel((0, 0)), tuple(bytes.fromhex(bg[1:])))
+            self.assertIn(ink, {color for _, color in p.crop((0, 0, 80, 20)).getcolors(1600)})
+            original = decode(seq("player", labels="none")["sequence"]["frames"][0]).convert("RGB")
+            self.assertEqual(p.crop((0, 24, 120, 65)).tobytes(), original.crop((0, 24, 120, 65)).tobytes())
+
     def test_graph_positions(self):
         depth = seq("player", reverse=True, zOrigin=-1)["sequence"]
         self.assertEqual(depth["values"], [11, 8, 5, 2, -1])

@@ -70,6 +70,19 @@ const play = (d = page(), opts2 = {}) => edit(d, 'movie', { movie: opts, holdMs:
 const visible = (o) => !o.hidden
 test('One step holds every plane and joins the same label and calibrated graph without changing the source', async () => {
   const p = play()
+  const things = [
+    ...p.things,
+    { kind: 'text', id: 'title', text: 'Results' },
+    { kind: 'text', id: 'index', text: '{index}' },
+  ]
+  assert.deepEqual(
+    M.selectedCaptions(
+      things,
+      things.map((o) => o.id),
+    ),
+    ['stamp', 'index'],
+  )
+  assert.deepEqual(M.selectedCaptions(things, ['title', 'movie']), ['title'])
   const before = JSON.stringify(p)
   const info = B.info(p)
   assert.equal(info.durationMs, 713)
@@ -111,8 +124,8 @@ test('Trimmed, reversed playback and transitions use the same positions and timi
   p = edit(p, 'duplicate', { transition: 'fade', transitionMs: 440 })
   p = edit(p, 'movie', { step: 2, movie: { ...opts, link: 'index' }, fps: 5 })
   assert.equal(B.info(p).durationMs, 713 + 440 + 1000)
-  assert.equal(B.seek(p,713).page.things[0].src,clip.frames[1])
-  assert.equal(B.seek(p,713+439).page.things[0].src,clip.frames[1])
+  assert.equal(B.seek(p, 713).page.things[0].src, clip.frames[1])
+  assert.equal(B.seek(p, 713 + 439).page.things[0].src, clip.frames[1])
   assert.equal(B.seek(p, 713 + 440).page.things[2].frameCursor.x, 3)
   assert.equal(B.seek(p, 713 + 440 + 400).page.things[0].src, clip.frames[2])
   assert.equal(
@@ -196,6 +209,9 @@ test('Reject unsafe or inconsistent planes, ambiguous tracks, incompatible stack
     { values: [1, 2, 3, 4, Infinity] },
     { frames: clip.frames.with(2, 'https://example.org/1.png') },
     { frames: clip.frames.with(1, clip.frames[1] + '!') },
+    { frames: clip.frames.with(2, clip.frames[2].slice(0, -4)) },
+    { frames: clip.frames.with(2, clip.frames[2].slice(0, -2) + '=A') },
+    { frames: clip.frames.with(2, clip.frames[2].slice(0, -4) + 'AAAA') },
     { size: [64, 31] },
     { unit: 's\nx' },
     { payload: 'a' },
@@ -220,6 +236,14 @@ test('Reject unsafe or inconsistent planes, ambiguous tracks, incompatible stack
   second.id = 'second'
   d.things.push(second)
   const request = { ...opts, images: ['movie', 'second'], fps: 10 }
+  const each = second.src.length + clip.frames.reduce((t, f) => t + f.length, 0)
+  M.capacity([second], each + 1)
+  assert.throws(() => M.capacity(d.things, each * 2), /project file/)
+  assert.throws(
+    () =>
+      M.capacity([{ ...second, imageLab: { ...second.imageLab, sources: [{ bytes: 'a' }] } }], each + 1),
+    /project file/,
+  )
   const result = await M.prepare(d, request)
   assert.equal(B.seek(result.page, 101).page.things[3].src, clip.frames[1])
   second.imageLab.movie.values[0] = 0

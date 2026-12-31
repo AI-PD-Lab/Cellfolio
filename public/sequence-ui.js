@@ -334,8 +334,8 @@ function sequenceDialog(ui, { image, recipe, run, apply, place, name, axis, play
       button.disabled=true
       err.textContent=''
       try{
-        const {axis,first,last,step,merge,mono,units,labels,prefix,timeOrigin,zOrigin,fontSize}=config
-        const options=Object.fromEntries(Object.entries({axis,first,last,step,merge,mono,units,labels:labels==='margin'?'overlay':labels,prefix,timeOrigin,zOrigin,fontSize}).filter(([,v])=>v!=null))
+        const {axis,first,last,step,merge,mono,units,labels,prefix,timeOrigin,zOrigin,fontSize,background}=config
+        const options=Object.fromEntries(Object.entries({axis,first,last,step,merge,mono,units,labels:labels==='margin'?'overlay':labels,prefix,timeOrigin,zOrigin,fontSize,...(labels!=='none'?{background}:{})}).filter(([,v])=>v!=null))
         await place(options,config.fps,config.reverse)
       }catch(error){if(open())err.textContent=error.message}
       finally{if(open())button.disabled=false}

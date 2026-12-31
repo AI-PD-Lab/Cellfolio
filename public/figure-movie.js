@@ -79,9 +79,14 @@ const FigureMovie = (() => {
     if (
       raw.length % 4 ||
       /[^a-zA-Z0-9+/]/.test(raw.slice(0, -2)) ||
-      !/^[a-zA-Z0-9+/=]{2}$/.test(raw.slice(-2))
+      !/^(?:[a-zA-Z0-9+/]{2}|[a-zA-Z0-9+/]=|==)$/.test(raw.slice(-2))
     )
       return false
+    // Inspect just the two ends of the encoded image. A truncated stack can
+    // have a valid header and still leave a blank frame in every export.
+    const tail = raw.slice(-20)
+    const end = atob(tail)
+    if (btoa(end) !== tail || !end.endsWith('\0\0\0\0IEND\xaeB\x60\x82')) return false
     const bytes = Uint8Array.from(atob(raw.slice(0, 32)), (ch) => ch.charCodeAt(0))
     const view = new DataView(bytes.buffer)
     return view.getUint32(16) === w && view.getUint32(20) === h
@@ -139,11 +144,34 @@ const FigureMovie = (() => {
       frames: [...frames],
     }
   }
+  // The desktop file limit applies across all boards, including the original
+  // image and each poster. Avoid decoding the base64 data just to count it.
+  function capacity(layers, limit = 128 * 1024 * 1024) {
+    if (!layers.some((o) => o.imageLab?.movie)) return
+    let size = 0
+    for (const o of layers) {
+      size += o.src?.length || 0
+      for (const src of o.imageLab?.sources || []) size += src.bytes?.length || 0
+      for (const f of o.imageLab?.movie?.frames || []) size += f.length
+      check(
+        size < limit,
+        'The images and playback frames exceed the project file limit. Use a larger sampling interval or remove unused playback frames.',
+      )
+    }
+  }
   const source = (o) =>
     o?.kind === 'image' && o.imageLab?.sources?.length && !o.imageLab.recipe?.presentation
   const graph = (o) =>
     o?.kind === 'chart' && ScientificDrawing.canDraw(o.chart) && !o.chart.plot.categories?.length
   const caption = (o) => o?.kind === 'text' && !o.typeset && !o.field
+  function selectedCaptions(layers, ids) {
+    const picked = layers.filter((o) => caption(o) && ids.includes(o.id))
+    // A group selection often contains panel letters, headings and credits.
+    // Only opt into multiple captions when their text has placeholders.
+    return picked
+      .filter((o) => picked.length === 1 || /\{(?:value|label|unit|index)\}/.test(o.text))
+      .map((o) => o.id)
+  }
   const summary = ({ frames, ...rest }) => ({ ...rest, count: frames.length })
   async function render(lab, options, request) {
     check(lab?.sources?.length, 'Place an editable image stack from Image Lab first.')
@@ -367,6 +395,7 @@ const FigureMovie = (() => {
       if (page.storyboard) page.storyboard = Storyboard.validate(page.storyboard, page.things)
       return { page, clips }
     }
+    capacity(Artboards.items(page))
     const movie = { images, graphs: options.graphs, captions: options.captions }
     for (const k of trackFields) if (options[k] != null) movie[k] = options[k]
     const { name, step, fps, holdMs } = options
@@ -391,11 +420,13 @@ const FigureMovie = (() => {
     trackFields,
     settings,
     validate,
+    capacity,
     summary,
     render,
     refresh,
     graph,
     caption,
+    selectedCaptions,
     source,
     same,
     track,

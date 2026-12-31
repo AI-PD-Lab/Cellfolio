@@ -150,7 +150,9 @@ const MovieUI = (() => {
               ? o.chart.style?.xTitle || o.chart.plot.x || 'X'
               : key === 'images'
                 ? o.imageLab.sources[0].name || 'Stack'
-                : ''
+                : key === 'captions' && o.text !== title
+                  ? String(o.text || '').slice(0, 100)
+                  : ''
           return `<label title="${text(title)}"><input type="checkbox" data-ml="${key}" value="${text(o.id)}" ${ids.has(o.id) ? 'checked' : ''}><span><b>${text(title)}</b>${sub ? `<small>${key === 'graphs' ? 'X · ' : ''}${text(sub)}</small>` : ''}</span></label>`
         })
         .join('')}</div>`
@@ -165,7 +167,7 @@ const MovieUI = (() => {
           ...choices.filter((o) => o !== source && picked.includes(o.id)).map((o) => o.id),
         ],
         graphs: graphs.filter((o) => picked.includes(o.id)).map((o) => o.id),
-        captions: texts.filter((o) => picked.includes(o.id)).map((o) => o.id),
+        captions: M.selectedCaptions(texts, picked),
         reverse: !!options.reverse,
         mode: 'line',
         color: M.accent,
@@ -217,6 +219,7 @@ const MovieUI = (() => {
       const side = q('#mvSource'),
         y = side.scrollTop
       const existing = source.imageLab.movie
+      const expanded = !!side.querySelector('[data-range][open]')
       const available =
         shape &&
         Object.fromEntries(
@@ -239,12 +242,12 @@ const MovieUI = (() => {
       ${field('title', 'Step name', stamp, 'maxlength="100" placeholder="' + text(M.axes[axis]) + '"')}
       ${num('fps', 'Frames per second', rate, 0.1, 50, 'any')}
       ${toggle('reverse', 'Play backwards', parameters.reverse)}
-      <details class="mvDetails"><summary>Range and labels</summary>
+      <details data-range class="mvDetails" ${expanded ? 'open' : ''}><summary>Range and labels</summary>
       ${hint('Trim this step within the sampled frames. Other steps keep their range.')}
       ${row(num('startFrame', 'Start frame', parameters.startFrame ?? 1, 1, 239), num('endFrame', 'End frame', parameters.endFrame ?? '', 2, 240))}
       ${axis === 'c' ? '' : num(axis === 't' ? 'timeOrigin' : 'zOrigin', axis === 't' ? 'Time origin' : 'Depth origin', cfg[axis === 't' ? 'timeOrigin' : 'zOrigin'] ?? 0, -1e9, 1e9, 'any')}
       ${field('prefix', 'Label prefix', cfg.prefix || '', 'maxlength="50"')}
-      ${cfg.labels === 'overlay' ? num('fontSize', 'Label size (px)', cfg.fontSize ?? Math.max(10, Math.min(96, Math.round(shape.x * 0.05))), 6, 360) : ''}
+      ${cfg.labels === 'overlay' ? num('fontSize', 'Label size (px)', cfg.fontSize ?? Math.max(10, Math.min(96, Math.round(shape.x * 0.05))), 6, 360) + toggle('badge', 'Solid label background', !!cfg.background) + (cfg.background ? field('background', 'Label background', cfg.background, 'type="color"') : '') : ''}
       </details>
       ${extra.length ? `<details class="mvDetails" ${parameters.images.length > 1 ? 'open' : ''}><summary>Other stacks (${extra.length})</summary>${hint('Choose stacks with matching planes and units.')}${list('images', extra)}</details>` : ''}
       ${linked ? toggle('changeAll', 'Update range on other steps too', changeAll) : ''}`
@@ -282,8 +285,8 @@ const MovieUI = (() => {
           : ''
       }
       <h3>${ico('type')}Live caption</h3>
-      ${texts.length ? pick('caption', 'Text layer', Object.fromEntries([['', 'None'], ...texts.map((o) => [o.id, label(o)])]), parameters.captions[0] || '') : ''}
-      ${hint(parameters.captions.length ? 'Only playback changes this text. Use {value}, {unit}, {label} or {index} in your text box for a custom caption.' : texts.length ? 'Choose a text layer to display the active time, slice or channel.' : 'Add a text box for a live timestamp or use Show label on image.')}
+      ${texts.length ? list('captions', texts) : ''}
+      ${hint(texts.length ? 'Choose up to eight text layers. Playback updates these labels. Add {value}, {unit}, {label} or {index} to customize the text.' : 'Add a text box for a live timestamp or use Show label on image.')}
       <div id="mvDetails"></div>`
       side.scrollTop = y
       icons(side)
@@ -495,10 +498,10 @@ const MovieUI = (() => {
               : el.value
         if (l) {
           const ids = selected(l)
-          if (el.checked) ids.add(v)
-          else ids.delete(v)
+          if (el.checked) ids.add(el.value)
+          else ids.delete(el.value)
           parameters[l] = [...ids]
-          if (l === 'graphs') drawLinks()
+          if (l === 'graphs' && (el.checked ? ids.size === 1 : !ids.size)) drawLinks()
         } else if (k === 'target') return chooseStep(v)
         else if (k === 'source') {
           source = byId.get(v)
@@ -511,9 +514,10 @@ const MovieUI = (() => {
         else if (k === 'title') stamp = v
         else if (k === 'fps') rate = v
         else if (k === 'changeAll') changeAll = v
-        else if (k === 'caption') {
-          parameters.captions = v ? [v] : []
-          drawLinks()
+        else if (k === 'badge') {
+          if (v) cfg.background = '#10131b'
+          else delete cfg.background
+          drawSource()
         } else if (M.trackFields.includes(k)) {
           if (v == null && ['startFrame', 'endFrame'].includes(k)) delete parameters[k]
           else parameters[k] = v

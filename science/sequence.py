@@ -84,6 +84,7 @@ def controls(img, options, kind):
         units=bool_value(options.get("units", True), "Use calibrated labels"),
         prefix=prefix,
         background=bg,
+        badge=kind == "player" and labels == "overlay" and "background" in options,
         fontSize=integer(options.get("fontSize", max(10, min(96, round(width * 0.05)))), "Font size", 6, 360),
         zOrigin=finite(options.get("zOrigin", 0), "Z origin", -1e9, 1e9),
         timeOrigin=finite(options.get("timeOrigin", 0), "Time origin", -1e9, 1e9),
@@ -148,13 +149,20 @@ def title_bar(image, text, config, size, margin):
         "Use a larger tile, shorter label or turn off labels.",
     )
     position = (pad, pad) if overlay else (w // 2, margin // 2)
+    badge = config.get("badge", False)
+    if badge:
+        right = math.ceil(draw.textlength(text, font=font)) + 2 * pad
+        bottom = draw.textbbox(position, text, font=font, anchor="lt")[3] + pad
+        require(bottom <= h, "Use a shorter or smaller label.")
+        draw.rectangle((0, 0, right - 1, bottom - 1), fill=bg)
+    outlined = overlay and not badge
     draw.text(
         position,
         text,
         font=font,
         anchor="lt" if overlay else "mm",
-        fill="#ffffff" if overlay or not brighten(bg) else "#182034",
-        stroke_width=max(1, round(size / 14)) if overlay else 0,
+        fill="#ffffff" if outlined or not brighten(bg) else "#182034",
+        stroke_width=max(1, round(size / 14)) if outlined else 0,
         stroke_fill="#111521",
     )
     return canvas

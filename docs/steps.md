@@ -60,8 +60,10 @@ Open [Follow moving signals](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/hea
 1. Choose **Images → Image Lab**, open a stack and keep its source. Use **Playback → Play in figure**, or right-click an editable stack already on the page and choose **Play in figure**.
 2. Select time, depth or channels. Set **From**, **To** and **Every**. For 45 time points, 1 to 45 with an interval of 2 uses 23 images. The frame rate changes how fast they play. It leaves the original acquisition interval unchanged.
 3. In **Follow a graph**, select a graph with a numeric X axis. **Recorded position** uses calibrated coordinates when available. Check the units. To plot seconds against minutes, multiply seconds by 0.0166666667. **Plane number** uses the one-based source number. **Across the plot** sweeps the axis uniformly, independent of the measurements.
-4. Choose a moving line, a progressive reveal or both. Add a **Live caption** to an existing text box. A plain text box shows the current label. For a custom label use placeholders such as `Time {value} {unit}` or `Slice {index}`.
+4. Choose a moving line, a progressive reveal or both. Under **Live caption**, check up to eight text boxes. If you have selected multiple text boxes, Cellfolio initially checks only those with placeholders. A checked plain text box shows the current label. For a custom label use placeholders such as `Time {value} {unit}` or `Slice {index}`.
 5. Check the preview and add the step. In **Figure steps**, choose **Edit playback** to revise it. A single step with an image sequence can be exported as a movie. Static step pages and slides show its final image. A regular still export uses the original poster.
+
+For a timestamp directly on the image, turn on **Show label on image**. Under **Range and labels**, choose **Solid label background** and a color if the image gets too bright or dark for the timestamp. This affects the preview and export. The original measurements stay unchanged.
 
 To show two stacks together, open **Other stacks** and choose matching planes with the same coordinates and units. For a shorter excerpt of the same recording, use **Range and labels** to trim a single step. When a channel sequence ends in a merged image, that composite has no channel number for a numeric marker.
 
