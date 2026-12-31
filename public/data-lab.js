@@ -2371,6 +2371,9 @@ async function openDataLab({
       ratingWeights: () => settings.ratingScale === 'ordinal',
       loaBands: () => settings.agreementBoot !== 0,
       dfMethod: () => settings.estimateMethod !== 'ml',
+      grayPower: () => settings.grayTest !== 'none',
+      grayStrata: () => settings.grayTest !== 'none' || settings.grayStrata,
+      cifCompare: () => colIndices.length >= 3 || settings.cifCompare !== 'none',
       fhEarly: () => settings.weighting === 'fh',
       fhLate: () => settings.weighting === 'fh',
       survivalScores: () => settings.scoreTrend,
@@ -2385,6 +2388,7 @@ async function openDataLab({
       adjust: () =>
         (!hasContrasts || settings.contrastInference === 'pointwise') &&
         (key !== 'roc' || colIndices.length > 2) &&
+        (key !== 'competing' || settings.cifCompare !== 'none' || settings.grayTest !== 'none') &&
         settings.distancePairs !== false &&
         settings.summaryFollow !== 'none' &&
         settings.longFollow !== 'none' &&
@@ -2648,6 +2652,12 @@ async function openDataLab({
                 )
               : '')
           )
+        if (k === 'cifCause') {
+          const codes = new Set(t.rows.map((r) => Number(r[colIndices[1]])).filter((d) => Number.isInteger(d) && d > 0 && d <= 12))
+          if (v) codes.add(Number(v))
+          const choices = [['0', 'All events'], ...Array.from(codes).sort((a,b) => a-b).map((d) => [String(d), 'Event ' + d])]
+          return f('option.' + k, 'Event of interest', v, 'select', { choices })
+        }
         if (ctl.type === 'number') {
           if (k === 'colorFeature') {
             const skip = { name: 1, group: 1, both: 2 }[settings.projectionKeys] || 0
@@ -2680,6 +2690,7 @@ async function openDataLab({
             placeholder: ({
               survivalScores: '1, 2, 3, …',
               survivalTimes: 'e.g. 3, 6, 12',
+              incidenceTimes: 'e.g. 3, 6, 12',
               timePercentiles: '25, 50, 75',
             })[k] || (k.startsWith('histogram') ? 'Automatic' : 'Automatic · comma-separated'),
           })

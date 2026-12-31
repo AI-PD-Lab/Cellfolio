@@ -307,69 +307,27 @@ def restricted(a):
     "Competing risks",
     SURV,
     "competing",
-    "Time, event code (0 right censored, 1–12 distinct events) and up to six grouping factors.",
-    ["censorTicks"],
+    "Time, event code (0 censored, 1–12 distinct events), optional stratum for Gray’s test, then grouping factors. Estimate and compare cumulative incidence.",
+    [
+        "cifCause",
+        "curveCI",
+        "censorTicks",
+        "stateCharts",
+        "confidence",
+        "grayTest",
+        "grayPower",
+        "grayStrata",
+        "incidenceTimes",
+        "cifCompare",
+        "adjust",
+    ],
     2,
     8,
 )
 def competing(a):
-    t, d, *rest = a.complete(text=range(2, a.k), minimum=2)
-    require(
-        np.all(t >= 0) and np.all(d == np.floor(d)) and np.all((d >= 0) & (d <= 12)) and np.any(d > 0),
-        "Use nonnegative times and integer event codes 0 through 12.",
-    )
-    groups, names = a.group_labels(rest, 2, len(t))
-    codes = np.unique(d[d > 0]).astype(int)
-    require(
-        len(names) * len(codes) <= 36 and len(names) <= 20 and len(codes) * len(t) <= 180000,
-        "Use up to 36 group-by-event curves and 180,000 event-by-time observations.",
-    )
-    lines = []
-    rows = []
-    summary = []
-    for name in names:
-        times = t[groups == name]
-        events = d[groups == name]
-        x, n, all_events, c, s, _ = life(times, (events != 0).astype(float))
-        prev = np.r_[1, s[:-1]]
-        ordering = np.searchsorted(x, times)
-        for code in codes:
-            counts = np.bincount(ordering, weights=(events == code).astype(float), minlength=len(x)).astype(int)
-            f = np.cumsum(prev * counts / n)
-            label = str(name) + " · " + str(code) if rest else "Event " + str(code)
-            i = len(summary)
-            lines.append(series(label, "step", np.r_[0, x], np.r_[0, f], paint=i))
-            if a.opt("censorTicks", True) and (c > 0).any():
-                lines.append(series(label, "censor", x[c > 0], f[c > 0], paint=i))
-            rows.extend([[name, code, *r] for r in zip(x, n, counts, all_events, c, s, f)])
-            summary.append([name, code, len(times), int(sum(counts)), x[-1], f[-1]])
-    a.table("Incidence summary", ["Group", "Event", "N", "Cases", "Last observed time", "Incidence"], summary)
-    a.table(
-        "Aalen–Johansen estimates",
-        [
-            "Group",
-            "Event",
-            "Time",
-            "At risk",
-            "Events of type",
-            "All events",
-            "Censored",
-            "Event-free",
-            "Cumulative incidence",
-        ],
-        rows,
-    )
-    a.plot(
-        "Cumulative incidence",
-        a.names[0],
-        "Event probability",
-        lines,
-        bounds=[0, None, 0, 1],
-        legend=len(names) * len(codes) <= 9,
-    )
-    a.note(
-        "Aalen–Johansen cumulative incidence for mutually exclusive first events. Each event type contributes its own hazard weighted by survival immediately before the event time. Tied events precede censoring."
-    )
+    import incidence
+
+    incidence.estimates(a, life, step_data)
 
 
 def hazard_regression(a):

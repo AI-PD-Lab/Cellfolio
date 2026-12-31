@@ -181,7 +181,12 @@ def register(methods):
     assign("turnbull", "Lower|Upper")
     assign("aft_groups", "Time|Event 0/1" + factors)
     methods["aft_groups"]["groupFields"] = True
-    assign("competing", "Time|Event code" + factors)
+    assign(
+        "competing",
+        "Time|Event code" + factors,
+        "grayStrata",
+        **{"true": "Time|Event code|Stratum|Group|Factor 2?|Factor 3?|Factor 4?|Factor 5?"},
+    )
     for k in ("survival", "rmst", "competing"):
         methods[k]["groupFields"] = True
     assign(
