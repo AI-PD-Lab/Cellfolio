@@ -144,7 +144,7 @@ const json = Array.from(read('docs/mcp.md').matchAll(/\x60{3}json\n(.*?)\n\x60{3
 )
 test('The documented drawing preview and client configuration work without a project store', async () => {
   const api = service(E, {}, 'http://127.0.0.1:4173')
-  assert.ok(json[0].mcpServers['cellfolio-desktop'].args.includes('--mcp'))
+  assert.ok(json.find((v) => v.mcpServers).mcpServers['cellfolio-desktop'].args.includes('--mcp'))
   const drawing = await api.execute(
     'edit_figure',
     json.find((o) => o.commands),
@@ -160,6 +160,20 @@ test('The documented drawing preview and client configuration work without a pro
   assert.equal(protein.structureSource, 'library')
   assert.match(protein.preview, /^data:image\/png/)
 })
+test('The motion path in the guide works on the exact downloaded example and keeps its six source steps', () => {
+  const packed = readFileSync(path.join(root, 'docs/downloads/ml/gradient-descent.cfpack'))
+  const project = E.validate(E.author.ProjectPackage.read(new Uint8Array(packed)))
+  const list = json.find((o) => Array.isArray(o) && o[0]?.op === 'storyboard')
+  const { doc } = E.author.edit(project, list)
+  assert.equal(project.storyboard.length, 6)
+  assert.equal(doc.storyboard.length, 2)
+  assert.equal(E.author.Storyboard.info(doc).durationMs, 3400)
+  assert.equal(doc.storyboard[1].poses[0].track.at, 0.75)
+  const pose = E.author.Storyboard.frame(doc, 1, 0.5).things.find((o) => o.id === 'iterate')
+  assert.ok(Number.isFinite(pose.x + pose.y))
+  assert.deepEqual(doc.things, project.things)
+})
+
 test('The documented connected analysis uses a real worksheet and remains a dry run', async (t) => {
   const sc = scienceService()
   if (!sc) return t.skip('Requires the local science runtime')
@@ -194,7 +208,10 @@ test('The desktop download links cover every native installer and the checksum l
       const releases = 'https://github.com/' + owner + '/Cellfolio/releases/'
       assert.ok(doc.includes('(' + releases + 'tag/v3.6.0)'))
       const prefix = releases + 'latest/download/'
-      const names = doc.split(prefix).slice(1).map((suffix) => suffix.split(/[\s)]/)[0])
+      const names = doc
+        .split(prefix)
+        .slice(1)
+        .map((suffix) => suffix.split(/[\s)]/)[0])
       assert.deepEqual(new Set(names), new Set(links), owner)
     }
   }

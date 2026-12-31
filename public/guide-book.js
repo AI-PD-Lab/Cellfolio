@@ -899,6 +899,42 @@ const GuideBook = (() => {
   )
   add(
     'work',
+    'steps',
+    'Present a figure in steps',
+    'clapperboard',
+    'Reveal a mechanism, trace a graph or move a group along a path. Each step uses the original artwork on one artboard.',
+    [
+      [
+        'Build the sequence',
+        'Open Figure steps. Choose Auto steps to show groups in order, keep one group in focus or draw strokes and graphs. Choose Keep current steps to add a new sequence at the end.',
+        'figureSteps',
+      ],
+      [
+        'Animate selected objects',
+        'Select one or more objects and right-click to bring them in together. Pick the second step to change the transition, duration and speed. Preview before applying.',
+        'animateSelection',
+      ],
+      [
+        'Follow a curve',
+        'Select artwork and a single open or closed path. Choose the motion path, drag Start and End, then build two steps. Keep text upright or let the objects turn with the path.',
+        'followPath',
+      ],
+      [
+        'Change a single step',
+        'Click a layer in the preview to change its position, size, angle or opacity for that step. Duplicate the step to add a waypoint. Edit On path or Drawn length as a percentage.',
+        'figureSteps',
+      ],
+      [
+        'Present or save',
+        'Use Present to step through the figure. Export a GIF, animated PNG or WebP, or save each step as a page or slide. Choose Apply steps to keep them in the project.',
+        'figureSteps',
+      ],
+    ],
+    'Hiding part of a graph changes its appearance only. Editable files can still include the complete dataset.',
+    ['allTemplates', 'export'],
+  )
+  add(
+    'work',
     'publish',
     'Proof and export a figure',
     'scan-eye',

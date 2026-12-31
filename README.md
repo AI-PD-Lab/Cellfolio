@@ -56,7 +56,7 @@ Open [127.0.0.1:4173](http://127.0.0.1:4173). The standard editor includes the a
 
 </details>
 
-Use **⌘ K** or **Ctrl K** to find a tool, pin a favorite or assign a shortcut. **Guide** opens 29 task walkthroughs. **Installed tools** shows which calculations, filters and connected commands are available on this computer.
+Use **⌘ K** or **Ctrl K** to find a tool, pin a favorite or assign a shortcut. **Guide** opens 30 task walkthroughs. **Installed tools** shows which calculations, filters and connected commands are available on this computer.
 
 ## Gallery
 
@@ -103,6 +103,14 @@ Draw a membrane or a DNA strand, then bend or cut it anywhere along its path. En
 <p align="center"><img src="docs/images/dna-styles.png" width="860" alt="Six editable DNA drawings with paired and unpaired strands"></p>
 
 [Illustration and layout guide](docs/illustration.md) · [Shape, brush and illustration presets](docs/reference/artwork.md)
+
+### Present the figure in steps
+
+Open **File → Figure steps** to reveal a mechanism, trace a graph or move a group along an editable curve. Ask the assistant to “Reveal this figure in steps”, then change the timing in the same chat. Export a short animation, slides or a page for each step.
+
+<p align="center"><img src="docs/images/cell-steps.gif" width="920" alt="Six steps reveal a cell, draw the membrane and show the paired bases in a DNA strand"></p>
+
+[Try the step editor](docs/steps.md) · [Download this editable figure](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-detail.cfpack) · [Follow a marker down a loss curve](docs/ml.md#show-how-a-model-changes)
 
 ### Keep a figure linked to its data
 
@@ -208,6 +216,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | Package a complete project | [Resource manager](docs/guide.md#manage-resources-and-collect-a-project) shows print resolution, copies and measurements. Collect a `.cfpack` with all worksheets, retained images and optional artwork files. Open it directly in Cellfolio. |
 | Retain full editability | Open a `.cellfolio` file directly. [Save](docs/guide.md#open-and-save-a-project-file) updates that file. **Save copy** keeps a separate version in Projects. |
 | Publish artwork | Export SVG, PNG, PDF, artboards or named slices. Proof print size and inspect the actual file. |
+| Present a sequence | [Export figure steps](docs/steps.md#export-the-result) as GIF, animated PNG, WebP, PDF, PPTX or a ZIP of individual images. |
 | Edit a slide deck | Import selected slides from a `.pptx` file. Export presentations with native tables and optional editable charts for compatible series. |
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
 | Exchange data | CSV, TSV, XLSX and PZFX tables. Inspect the imported values and exclusions. |

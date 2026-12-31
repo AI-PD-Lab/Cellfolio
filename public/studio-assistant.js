@@ -81,7 +81,7 @@ const StudioAssistant = (() => {
       .find(([name]) => (' ' + value + ' ').includes(' ' + name + ' '))?.[1]
   }
   const nativeToolIds = new Set(
-    'panel:icons panel:layers panel:arrange panel:brushes bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio typeStudio textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
+    'panel:icons panel:layers panel:arrange panel:brushes figureSteps animateSelection followPath bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio typeStudio textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
       ' ',
     ),
   )
@@ -230,6 +230,7 @@ const StudioAssistant = (() => {
     return audit.issues.filter((o) => ids.has(o.id)).map((o) => ({ ...o, ref: ids.get(o.id) }))
   }
   const guides = [
+    [/\b(?:animat(?:e|ed|ing|ion|ions)|storyboards?|figure steps|motion paths?|presentations?|reveal in steps|follow (?:a |the )?(?:curve|path)|move (?:.* )?along (?:a |the )?(?:curve|path))\b/, 'steps'],
     [
       /\b(?:survival|kaplan meier|cox|fine gray|competing risks?|cumulative incidence|hazards?|risk table|log rank|schoenfeld)\b/,
       'event-curves',
@@ -543,11 +544,13 @@ const StudioAssistant = (() => {
                 : -1
       if (topicId === 'chemical' && /\b(?:chemdraw|import|file|open|cdx|cdxml|smiles|mol|sdf)\b/.test(q))
         steps[1].score += 200
+      if (topicId === 'steps' && /\b(?:motion path|follow|along)\b/.test(q)) steps[2].score += 200
       if (steps[preferred]) steps[preferred].score += 200
       const step = steps.sort((a, b) => b.score - a.score)[0]
       if (step) {
         answers.push(step.detail)
         offer(step.tool)
+        if (topicId === 'steps') offer('figureSteps')
         if (topicId === 'layers') offer('imageLab')
       }
       if (!actions.length) for (const step of steps) offer(step.tool)

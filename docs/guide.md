@@ -54,6 +54,10 @@ Try the [editable panel example](https://github.com/Jetzu/Cellfolio/raw/refs/hea
 4. **Include source data** copies original images and complete linked worksheets into the project. **Share worksheets across panels** keeps selections from the same source project linked. When exactly one copy of the measured image is present, its results can refresh graphs in other panels. Different source projects keep separate worksheets even if their names match.
 5. **Create export slices** makes one named export area per panel. Create the figure and double-click a panel to work on its layers. Reopen **Assemble figure** to update the arrangement. Keep the top-level panel groups intact for layout edits. Use **Figure presets** in a new layout for the original graph and strand starters.
 
+## Present a figure in steps
+
+Choose **File → Figure steps** to reveal a diagram or graph. To bring in selected objects together, right-click and choose **Animate selection**. For motion along a curve, select the artwork and the curve, then choose **Follow path**. [Try the step editor and export an animation, pages or slides](steps.md).
+
 ## Publish a linked report
 
 Open the [five-page illustrated guide](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/linked-report.cfpack). **File → Present figure** runs inside Cellfolio. Click **DNA brush styles** in the contents to jump to the drawing. Use the arrow keys to advance and Backspace to return. Press Escape to leave the presentation. The page list, link outlines and full screen controls are at the top.

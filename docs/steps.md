@@ -1,0 +1,66 @@
+[Cellfolio](../README.md) · [Install](install.md) · [Worked examples](gallery.md) · [Assistant and MCP](mcp.md#make-and-revise-figure-steps)
+
+# Present a figure in steps
+
+Open **Home → Templates** and search for **From cell to molecule**. Choose **File → Figure steps**, click the first thumbnail and press **Play**. The first step introduces the cell. The next steps draw the membrane and the two DNA strands.
+
+<p align="center"><img src="images/figure-steps.png" width="1040" alt="The fifth step draws a DNA duplex below the membrane. The filmstrip gives each step a name and a duration."></p>
+
+[Open the editable cell project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-detail.cfpack) · [Watch the animation](images/cell-steps.gif)
+
+## Start with your own figure
+
+1. Select the objects you want to introduce. Right-click and choose **Animate selection**. For a sequence across the entire page, clear the selection and choose **File → Figure steps**.
+2. Choose **Auto steps**. Use **Reveal in sequence** to build a diagram, **Highlight each group** to dim its surroundings, or **One group at a time** to show alternatives. **Smart** tries to keep labels with their artwork. Choose **Selection order** for precise control.
+3. Choose **Build**. To add a second sequence after the first, select **Keep current steps**. The new sequence starts with a cut.
+4. Drag thumbnails to reorder them. In **Step**, give each one a name. **Hold for** sets the time spent on that step. **Transition in** controls the movement from the preceding step. The first step appears immediately.
+5. Press **Preview** to check one transition. Use **Present** for a full-screen view. Advance by clicking or using the arrow keys. Press **Esc** to leave the presentation.
+6. Choose **Apply steps** to keep the sequence, then save the project. One undo restores the previous sequence. **Cancel** discards your changes in the editor.
+
+Each artboard has its own sequence of up to 60 steps. Changes to the original drawing update every step that uses it. New layers stay out until you include them. Unhide layers on the page before using them.
+
+## Adjust one step
+
+Click an object in the preview to open **Layers**. Shift-click or Option/Alt-click to add more. Use the eye beside a layer to show or hide it in this step. Drag the selection to move it. Use the arrow keys to nudge it by one pixel, or Shift and an arrow key for ten.
+
+Change the scale, angle or opacity for this step. **Reset for this step** returns the selected layers to their original appearance and removes their motion settings. Move the endpoint objects to reposition a linked connector.
+
+For **Slide**, set the distance in pixels and the direction in degrees. Use 0° for right, 90° for down, 180° for left and 270° for up. A distance of zero lets Cellfolio choose a distance based on the object.
+
+## Draw a curve or graph
+
+Open [Learning curves](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/learning-curves.cfpack). In the editor, select both graphs, right-click and choose **Animate selection**. Preview the last transition. The graph axes stay fixed as the training and validation curves appear.
+
+<p align="center"><img src="images/graph-reveal.png" width="1040" alt="A two-step preview with both learning curves partway through the same transition. The plot scales and labels stay visible."></p>
+
+For line art, ink or a membrane, choose **Auto steps → Draw strokes and graphs**. Use **Layers → Drawn length** to pause at a particular percentage. For a graph this is a fraction of the displayed X axis. For a brush it is the distance along its stroke.
+
+## Follow a motion path
+
+Open [Gradient descent](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/gradient-descent.cfpack) to see six positions on a single curve. The coordinates represent calculated updates. Movement between positions illustrates the change. It does not represent additional observations.
+
+<p align="center"><img src="images/motion-path.png" width="1040" alt="Start and End handles sit on the loss curve. The side panel gives their exact positions as percentages and controls marker orientation."></p>
+
+1. Select the artwork to move and a single line, curve, shape or brush stroke. Use an unlinked path with one continuous contour.
+2. Right-click and choose **Follow path**. Check **Motion path** if you selected several possible guides. Other selected layers move as a group.
+3. Drag **Start** and **End** along the path or enter percentages. Reverse their order to move backwards. For a full circuit of a closed path, use 0% and 100%.
+4. Keep labels upright or rotate the group along the curve. **Face backwards** turns it against the original path direction. Clear **Show path in playback** to use an invisible guide.
+5. Build the two steps. Select the second step and click **Preview**. To pause partway, duplicate the first step, select the moving object in the copy and set **Layers → On path**. Give the copy a hold time.
+
+Reshape the original guide to update the motion. Deleting the guide removes the path link. You can also use chat to ask “Move the selected marker along the selected path in two seconds”, then “Reverse the motion” or “Hide the guide”.
+
+## Export the result
+
+Choose **Export** inside Figure steps. The export uses the current preview. To keep the steps in the editable project as well, choose **Apply steps**.
+
+| Output | What it contains |
+| --- | --- |
+| GIF | A looping or single-play animation with a shared palette of up to 256 colors. |
+| Animated PNG or WebP | Full-color motion with optional transparency. Some viewers show only the first frame. |
+| PDF | A page for each completed step. |
+| PPTX | One slide per completed step. Compatible full graphs can stay editable. Partly drawn graphs become pictures. |
+| ZIP | A PNG and an SVG for each step, plus artwork credits. |
+
+The desktop app encodes animations locally. It uses a single frame for each hold. Shorten transitions, lower the frame rate or reduce the width if the preview exceeds the export limits of 300 frames or 90 million pixels across the frames.
+
+**Before sharing**, review the actual file. A cropped graph or partially drawn line can still contain the full data or vector geometry. To share only the visible pixels, export a raster image or animation and check every frame.

@@ -46,6 +46,39 @@ To start with artwork you already placed, select two to eight icons or text labe
 
 Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
 
+### Make and revise figure steps
+
+Ask **“Reveal this figure in six steps”** on an open diagram. Use the arrows in the reply to check the sequence. Ask “Hold step 4 for three seconds” or “Make the last transition a fade”. **Play** previews the proposal. Choose **Review steps → Apply steps** to keep it. Use `/present` to direct a single message to this skill.
+
+<p align="center"><img src="images/chat-steps.png" width="1040" alt="The assistant previews step four of six for a model diagram with the full figure unchanged."></p>
+
+For a graph, select it and ask “Animate the selected graph over two seconds”. For artwork on a curve, select the artwork and the guide. Ask “Move the selection along the path from 20% to 90% in two seconds” and then “Hide the guide”. [Try these steps on a worked example](steps.md).
+
+With MCP, pass the saved project `id`, selected layer `ids` and a `question` to `assist_figure`. Supply the returned `stepPlan` as `previousSteps` on the same board to revise the preview. The returned `edit.arguments` use `dryRun: true`. Review them before setting `dryRun` to `false` and calling `edit_figure` to save a new revision.
+
+For explicit motion, open the **Gradient descent** example. Use the following `commands` in `edit_figure`. They replace the six steps in the preview with a two-step move. Set `append` to `true` inside `options` to keep the six original steps.
+
+```json
+[
+  {
+    "op": "storyboard",
+    "ids": ["iterate"],
+    "options": {
+      "action": "build",
+      "mode": "path",
+      "guide": "objective",
+      "start": 0.04,
+      "end": 0.75,
+      "facing": "fixed",
+      "showGuide": true,
+      "transitionMs": 2400
+    }
+  }
+]
+```
+
+Use `inspect_figure` with `storyboard: true` to list step times. Include `step: 2` to inspect the second step's layers and positions. For `export_figure`, set `format` to `gif`, `apng` or `webp` for animation, or set `storyboard: true` with `pdf`, `pptx` or `zip`. Use an SVG or PNG export with either a one-based `step` or elapsed `timeMs` to review one frame.
+
 ### Place a draft on the current page
 
 Click **Show on page** or ask “Put it beside the chart” or “Place it below the image”. The placement preview includes the current artwork. Click **Insert diagram** to confirm. If you edit the page, refresh the preview before inserting it.

@@ -45,6 +45,14 @@ Open the package with **Home → Open file**. In the **Learning** worksheet, fin
 
 To reproduce the legend, ask **“Rename the first series to ‘Training’ and rename the second series to ‘Validation’”** and **“Move the legend to the bottom and hide the grid”** before inserting each graph. The example uses an accuracy axis from 40 to 100 and a loss axis from 0 to 0.8. Check both ranges again if you replace the simulated data.
 
+## Show how a model changes
+
+Open **Home → Templates → Learning curves** and choose **File → Figure steps**. The first four steps introduce the classifier. The last two draw the accuracy and loss series from the worksheet. [Watch the sequence](images/model-steps.gif) or [download the six-step project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/learning-curves.cfpack).
+
+[Gradient descent](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/gradient-descent.cfpack) starts at a weight of −4. The loss is half the squared weight. With a learning rate of 0.4 each update multiplies the weight by 0.6. A second marker identifies the corresponding table row. Move between steps to see each calculated value, or [edit the path and timing](steps.md#follow-a-motion-path).
+
+<p align="center"><img src="images/gradient-descent.gif" width="850" alt="A marker moves along a quadratic loss curve while six rows of weights and loss values appear."></p>
+
 ## Plot your own values
 
 The [evaluation example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/model-metrics.cfpack) uses synthetic data. Right-click a chart and choose **Edit chart data**. Paste a table with a header row or load a simple CSV or TSV file under 150 KB. Use a decimal point and avoid embedded delimiters in labels. Data is stored with the figure.

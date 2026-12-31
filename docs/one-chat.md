@@ -8,6 +8,10 @@ In chat, type `/example Measuring simulated spots` and choose **Open copy**. You
 
 <p align="center"><img src="images/one-chat.png" width="1040" alt="The assistant checks the layout of a four-step diagram above the binary mask and a histogram of the areas of 30 simulated spots."></p>
 
+## Present the result
+
+On the open figure, ask **“Reveal this figure in steps”**. Use **Review steps** to check which labels belong to each stage. Adjust the hold time, preview the sequence and choose **Apply steps**. You can [export pages, slides or a short animation](steps.md#export-the-result) directly from the step editor.
+
 ## Change the threshold
 
 Double-click the black and white image. Under **Steps**, edit **Make Binary**. Change **Method** to **Li**, apply the step and choose **Update image**. The first area in **Measurements** changes from about 26.09 to 41.04 µm². Both masks contain 30 objects, but the object boundaries and the bars change. **Undo** restores the mask, the worksheet and the graph together.
