@@ -120,6 +120,8 @@ run('cmake', [
   'cellfolio_language',
   '-j' + Math.min(4, availableParallelism()),
 ])
+if (windows)
+  await fs.copyFile(path.join(build, 'Release', 'CellfolioMCP.exe'), path.join(out, 'CellfolioMCP.exe'))
 const binding = 'cellfolio_language.node'
 await fs.copyFile(
   path.join(build, (await exists(path.join(build, binding))) ? '' : 'Release', binding),

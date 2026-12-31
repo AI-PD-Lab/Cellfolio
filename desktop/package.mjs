@@ -158,6 +158,8 @@ try {
           'LICENSE-jsonhpp.txt',
         ])
           await fs.copyFile(path.join(language, entry), path.join(dest, entry))
+        if (platform === 'win32')
+          await fs.copyFile(path.join(language, 'CellfolioMCP.exe'), path.join(result[0], 'CellfolioMCP.exe'))
         console.log('Included offline language model for ' + pair)
       } else if (process.env.CELLFOLIO_WITH_ASSISTANT === '1')
         throw Error('Run npm run assistant:build first.')

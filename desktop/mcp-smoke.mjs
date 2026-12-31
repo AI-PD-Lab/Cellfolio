@@ -9,7 +9,11 @@ import { readFileSync } from 'node:fs'
 import { asFile, cxFixture, pyFixture } from '../tests/session-fixtures.mjs'
 const executable = process.argv[2]
 assert.ok(executable, 'Pass the packaged Cellfolio executable.')
-const proc = spawn(path.resolve(executable), ['--smoke-test', '--mcp'], {
+const server =
+  process.platform === 'win32'
+    ? path.resolve(path.dirname(executable), 'CellfolioMCP.exe')
+    : path.resolve(executable)
+const proc = spawn(server, ['--smoke-test', '--mcp'], {
   stdio: ['pipe', 'pipe', 'inherit'],
 })
 const exit = once(proc, 'exit')
@@ -20,7 +24,8 @@ async function ask(method, params = {}) {
   const id = ++index
   proc.stdin.write(JSON.stringify({ jsonrpc: '2.0', method, id, params }) + '\n')
   const { value } = await replies.next()
-  assert.ok(value, 'The desktop tool process stopped.')
+  assert.notEqual(value, undefined, 'The desktop tool process stopped at ' + method + ' on request ' + id)
+  assert.ok(value, 'Unexpected blank line at ' + method + ' on request ' + id)
   const v = JSON.parse(value)
   assert.equal(v.id, id)
   assert.ok(v.result && !v.error, v.error?.message)
