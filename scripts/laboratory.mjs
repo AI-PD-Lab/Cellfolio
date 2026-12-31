@@ -516,7 +516,7 @@ export const laboratoryTools = [
   ),
   def(
     'read_worksheet',
-    'Read pasted text, XLS, XLSX or PZFX tables or compressed data projects. Use listOnly for a sheet inventory, sheet for one table, all or indices for several. Excluded XML cells are blank by default. Check exclusions after importing a compressed project. No macros or graphs run.',
+    'Read pasted text, XLS, XLSX or PZFX tables or compressed data projects. Use listOnly to inspect sheets, graphs, layouts and analysis proposals. Set includeResults for saved views and records to the zero-based analysis indices for saved parameters and values. Use sheet for one table or indices for several. Exclusions are blank by default. No saved commands run.',
     {
       format: { enum: ['csv', 'tsv', 'semicolon', 'auto', 'xlsx', 'xls', 'pzfx', 'prism', 'prismt'] },
       sheet: index,
@@ -525,6 +525,7 @@ export const laboratoryTools = [
       listOnly: { type: 'boolean' },
       includeExcluded: { type: 'boolean' },
       includeResults: { type: 'boolean' },
+      records: list(index, 24),
       skipEmpty: { type: 'boolean' },
       layout: {
         enum: ['wide', 'long'],

@@ -328,42 +328,52 @@ def prism_xml(raw):
     return meta, lambda i, params: xml_table(tables[i], params), warning
 
 
-def modern(raw, stack, include_results=False):
+def modern(raw, stack, payload):
+    from workbook_projects import SUMMARY, excluded_rows, key, obj, outline, project, shift, text
+
+    include_results = payload.get("includeResults", False)
     z = stack.enter_context(get_zip(raw))
     paths = set(z.namelist())
+    budget = 260_000_000
 
     def content(path):
-        require(
-            path in paths and z.getinfo(path).file_size <= MAX_DOC, "Missing or oversized Prism data entry."
-        )
+        nonlocal budget
+        require(path in paths and z.getinfo(path).file_size <= MAX_DOC, "Missing or oversized workbook entry.")
+        budget -= z.getinfo(path).file_size
+        require(budget >= 0, "Too much linked data in one project. Choose fewer worksheets.")
         return z.read(path)
 
     def read(path):
         data = json.loads(content(path).decode("utf-8-sig"))
-        require(isinstance(data, dict), "Expected a Prism data descriptor.")
+        require(isinstance(data, dict), "Expected a worksheet descriptor.")
         return data
 
     def uid(v):
-        require(isinstance(v, str) and re.fullmatch(r"[\w-]{1,128}", v), "Unexpected Prism table identifier.")
+        require(isinstance(v, str) and key(v), "Unexpected table identifier.")
         return v
 
-    require("document.json" in paths, "This archive does not contain a Prism document.")
+    require("document.json" in paths, "This archive does not contain a workbook document.")
     document = read("document.json")
-    ordered = [uid(k) for k in document.get("sheets", {}).get("data", [])]
-    declared = {f"data/sheets/{k}/sheet.json" for k in ordered}
+    order = obj(document.get("sheets")).get("data", [])
+    require(isinstance(order, list) and len(order) <= 4096, "Check the workbook index.")
+    ordered = [uid(k) for k in order]
+    require(len(set(ordered)) == len(ordered), "The workbook repeats a sheet identifier.")
     routes = [f"data/sheets/{k}/sheet.json" for k in ordered]
     if include_results or not routes:
+        declared = set(routes)
         routes.extend(
             n for n in sorted(paths) if n not in declared and re.fullmatch(r"data/sheets/[\w-]+/sheet\.json", n)
         )
-    require(len(routes) <= 4096, "This Prism workbook contains too many sheets.")
+    require(len(routes) <= 4096, "This workbook contains too many sheets.")
     meta = []
     tables = []
+    identifiers = []
     skipped = 0
     for k in routes:
         s = read(k)
-        tb = s.get("table", {})
-        derived = "ANALYSIS_VIEW" in s.get("flags", ())
+        tb = obj(s.get("table"))
+        flags = s.get("flags")
+        derived = tb.get("format") == "view" or isinstance(flags, list) and "ANALYSIS_VIEW" in flags
         if derived and not include_results:
             continue
         if not tb.get("uid"):
@@ -376,102 +386,98 @@ def modern(raw, stack, include_results=False):
         details = read(prefix + "content.json") if prefix + "content.json" in paths else {}
         meta.append(
             dict(
-                name=title(s.get("title"), "Table " + str(len(tables) + 1)),
-                kind=title(tb.get("format"), "Prism"),
-                columns=details.get("numberOfColumns"),
-                rows=details.get("numberOfRows"),
+                name=text(s.get("title"), "Table " + str(len(tables) + 1)),
+                kind=text(tb.get("format"), "Worksheet"),
+                format=text(tb.get("dataFormat")),
+                columns=details.get("numberOfColumns") if type(details.get("numberOfColumns")) == int else None,
+                rows=details.get("numberOfRows") if type(details.get("numberOfRows")) == int else None,
                 result=derived,
             )
         )
+        identifiers.append(k.split("/")[2])
         tables.append((tb, prefix))
-    require(tables, "No embedded Prism data tables were found. Save the worksheets as PZFX or Excel.")
+    require(tables, "No embedded data tables were found. Save the worksheets as PZFX or XLSX.")
+    notes = ["Check exclusions, category codes and subcolumn order against the original before analysis."]
+    if skipped:
+        notes.append(f"Skipped {skipped} sheet(s) without embedded CSV data.")
+    links = project(document, paths, read, meta, tables, identifiers, payload.get("records"), notes)
 
     def get(i, params):
         tb, prefix = tables[i]
-        notes = []
+        extra = []
         csv_data = content(prefix + "data.csv").decode("utf-8-sig")
-        labels = []
-        design = []
-        istext = []
-        sets = tb.get("dataSets", [])
-        require(isinstance(sets, list) and len(sets) <= MAX_COLS, "This table has too many columns.")
-        ordered = []
-        for key in ["rowTitlesDataSet", "xDataSet", "xDataSetId"]:
-            if tb.get(key) and tb[key] not in sets and tb[key] not in ordered:
-                ordered.append(tb[key])
-        ordered.extend(sets)
-        for key in ordered:
-            k = uid(key)
-            ref = "data/sets/" + k + ".json"
-            item = read(ref) if ref in paths else {}
-            row = key == tb.get("rowTitlesDataSet")
-            label = title(item.get("title"), "Row" if row else "Column " + str(len(labels) + 1))
-            rep = item.get("replicates", []) or [{}]
-            require(len(labels) + len(rep) <= MAX_COLS, "Too many Prism subcolumns.")
-            valtype = item.get("currentType")
-            obs = (
-                not row
-                and k in sets
-                and "DS_ATTR_X" not in item.get("attributes", [])
-                and tb.get("format") != "multivariable"
-            )
-            for j, sub in enumerate(rep):
-                suffix = title(sub.get("title"), str(j + 1))
-                labels.append(label if len(rep) == 1 else label + " · " + suffix)
-                design.append((label, suffix) if obs else None)
-                istext.append(
-                    row or valtype in {"label", "categorical"} or sub.get("valueType") in {"text", "string"}
-                )
+        spec, labels, design, istext, props, series = outline(tb, lambda n: read(n) if n in paths else {})
         rows = []
         width = 0
         for line in csv.reader(io.StringIO(csv_data, newline=""), strict=True):
             width = max(width, len(line))
             require(
                 len(rows) < MAX_ROWS and width <= MAX_COLS and width * (len(rows) + 1) <= MAX_CELLS,
-                "Choose a smaller Prism table.",
+                "Choose a smaller table.",
             )
             rows.append(line)
-        require(width and rows, "Prism data table is empty.")
+        require(width and rows, "Workbook data table is empty.")
+        # An implicit arithmetic sequence has no physical CSV column. Only
+        # reconstruct it when the storage width accounts for every column.
+        if spec.get("row") == [0] and width == len(labels) - len(series) - 1:
+            labels, design, istext, props = labels[1:], design[1:], istext[1:], props[1:]
+            series = [(j - 1, start, delta) for j, start, delta in series if j]
+            shift(spec)
+        if series and width + len(series) == len(labels):
+            require(len(rows) * len(labels) <= MAX_CELLS, "Choose a smaller table.")
+            for r, line in enumerate(rows):
+                line.extend([None] * (width - len(line)))
+                for j, start, delta in series:
+                    line.insert(j, start + delta * r)
+            width = len(labels)
+            extra.append("Reconstructed generated values from the saved start and interval.")
         if width != len(labels):
-            notes.append("Column counts differ from the Prism metadata. Check the CSV order before analysis.")
-            if width < len(labels) and len(labels) == width + 1 and tb.get("rowTitlesDataSet"):
-                labels, design, istext = labels[1:], design[1:], istext[1:]
-            if width != len(labels):
-                labels = names([None] * width)
-                design = [None] * width
-                istext = [False] * width
+            extra.append("Column counts differ from the metadata. Check the CSV order before analysis.")
+            labels = names([None] * width)
+            design, props, istext = [None] * width, [{}] * width, [False] * width
+            spec["uncertain"] = True
+        fmt = spec["format"]
+        summary = fmt in SUMMARY or any(word in fmt.lower() for word in ("sd", "sem", "cv", "error", "limit"))
+        storage = {item["storage"] for item in spec["sets"]}
+        summary = summary or any(k in SUMMARY for k in storage)
+        if summary and fmt not in storage and storage:
+            extra.append(
+                "Kept the stored measurement units. The original worksheet displays a converted uncertainty format."
+            )
+        if summary:
+            extra.append("Each series keeps its summary and uncertainty columns. These are not raw replicates.")
+        if meta[i]["result"]:
+            extra.append("Saved result. Changes to source data will not recalculate these values.")
+        exclusions = [excluded_rows(sub, len(rows)) for sub in props]
         arrays = [[] for _ in range(width)]
         excluded = 0
-        for row in rows:
+        for r, row in enumerate(rows):
             for j, x in enumerate(row):
-                if not istext[j] and (x.startswith("*") or x.endswith("*")) and FLOAT.fullmatch(x.strip("*")):
+                marked = (
+                    not istext[j]
+                    and isinstance(x, str)
+                    and (x.startswith("*") or x.endswith("*"))
+                    and FLOAT.fullmatch(x.strip("*"))
+                )
+                if marked or r in exclusions[j]:
                     excluded += 1
-                    x = x.strip("*") if params.get("includeExcluded") else None
+                    if marked:
+                        x = x.strip("*")
+                    if not params.get("includeExcluded"):
+                        x = None
                 arrays[j].append(value(x, text=istext[j]))
             for j in range(len(row), width):
                 arrays[j].append(None)
         if excluded:
-            notes.append(
+            extra.append(
                 f"{excluded} marked value(s) "
                 + ("included." if params.get("includeExcluded") else "left blank.")
             )
-        return arrange(
-            labels,
-            arrays,
-            design,
-            params,
-            notes,
-            summary=any(
-                word in str(tb.get("dataFormat", "")).lower() for word in ("sd", "sem", "cv", "error", "limit")
-            ),
-        )
+        if not spec.get("uncertain") and (params.get("layout") != "long" or summary or not any(design)):
+            meta[i]["mapping"] = spec
+        return arrange(labels, arrays, design, params, extra, summary=summary)
 
-    notes = [
-        "Reads stored CSV data and column titles. Confirm exclusions, category codes and subcolumn order against the original before analysis. Graphs and analysis settings are not imported."
-    ]
-    if skipped:
-        notes.append(f"Skipped {skipped} sheet(s) without embedded CSV data.")
-    return meta, get, notes
+    return meta, get, notes, links
 
 
 def legacy_excel(raw, stack):
@@ -522,6 +528,7 @@ def read_workbook(payload):
             raise ValueError("Provide the original workbook as base64.") from e
     require(0 < len(raw) <= MAX_DOC, "Choose a workbook up to 36 MiB.")
     with ExitStack() as stack:
+        project = None
         if kind == "xlsx":
             meta, get, notes = spreadsheet(raw, stack)
         elif kind == "xls":
@@ -529,9 +536,11 @@ def read_workbook(payload):
         elif kind == "pzfx":
             meta, get, notes = prism_xml(raw)
         else:
-            meta, get, notes = modern(raw, stack, payload.get("includeResults", False))
+            meta, get, notes, project = modern(raw, stack, payload)
         require(meta, "No data sheets in the workbook.")
         result = dict(sheets=[m["name"] for m in meta], details=meta, notes=notes)
+        if project is not None:
+            result["project"] = project
         if payload.get("listOnly"):
             return result
         bulk = payload.get("all") or "indices" in payload

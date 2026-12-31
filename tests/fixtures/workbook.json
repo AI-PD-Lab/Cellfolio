@@ -1,0 +1,376 @@
+{
+  "document.json": {
+    "sheets": {
+      "data": [
+        "time",
+        "groups",
+        "rate",
+        "cells",
+        "follow"
+      ],
+      "analyses": [
+        "test",
+        "fit",
+        "area",
+        "factor",
+        "survive"
+      ],
+      "graphs": [
+        "first",
+        "second",
+        "third",
+        "unknown",
+        "fourth",
+        "fifth"
+      ],
+      "layouts": [
+        "page"
+      ]
+    }
+  },
+  "data/sheets/time/sheet.json": {
+    "title": "Signal over time",
+    "table": {
+      "uid": "A",
+      "format": "xy",
+      "dataFormat": "y_replicates",
+      "dataSets": [
+        "a",
+        "b"
+      ],
+      "xDataSet": "x",
+      "replicatesCount": 3
+    }
+  },
+  "data/sets/x.json": {
+    "title": "Minute",
+    "attributes": [
+      "DS_ATTR_X"
+    ]
+  },
+  "data/sets/a.json": {
+    "title": "Control",
+    "format": "y_replicates",
+    "replicate ranges": [
+      {
+        "range": "0~1",
+        "replicate": {
+          "valueType": "real"
+        }
+      },
+      {
+        "range": "2",
+        "replicate": {
+          "cellAttributes": [
+            {
+              "rows": "3",
+              "attributes": [
+                "EXCLUDED"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "data/sets/b.json": {
+    "title": "Treated",
+    "format": "y_replicates",
+    "replicate ranges": [
+      {
+        "range": "0~2",
+        "replicate": {}
+      }
+    ]
+  },
+  "data/tables/A/data.csv": "0,1.9,1.8,2,2.1,2.2,2.1\n1,2.1,2.3,1.9,2.8,3.2,3.5\n2,2.7,2.2,2.3,4.7,5.1,4.9\n3,2.6,2.5,20,6.1,5.5,6.5\n4,2.2,2.7,2.4,6.7,6.1,7.2\n",
+  "data/sheets/groups/sheet.json": {
+    "title": "Endpoint response",
+    "table": {
+      "uid": "B",
+      "format": "column",
+      "dataFormat": "y_single",
+      "dataSets": [
+        "c",
+        "d",
+        "e"
+      ]
+    }
+  },
+  "data/sets/c.json": {
+    "title": "Control"
+  },
+  "data/sets/d.json": {
+    "title": "Untested"
+  },
+  "data/sets/e.json": {
+    "title": "Treated"
+  },
+  "data/tables/B/data.csv": "2,3,4\n3,3,6\n5,2,7\n4,4,8\n",
+  "data/sheets/rate/sheet.json": {
+    "title": "Rate",
+    "table": {
+      "uid": "C",
+      "format": "xy",
+      "dataFormat": "y_single",
+      "dataSets": [
+        "f"
+      ],
+      "xDataSet": "xc"
+    }
+  },
+  "data/sets/xc.json": {
+    "title": "Time"
+  },
+  "data/sets/f.json": {
+    "title": "Rate"
+  },
+  "data/tables/C/data.csv": "0,4\n1,8\n2,6\n3,4\n4,3\n5,2\n6,1\n",
+  "data/sheets/cells/sheet.json": {
+    "title": "Signal by condition",
+    "table": {
+      "uid": "D",
+      "format": "grouped",
+      "dataFormat": "y_replicates",
+      "dataSets": [
+        "g",
+        "h"
+      ],
+      "rowTitlesDataSet": "r",
+      "replicatesCount": 3
+    }
+  },
+  "data/sets/r.json": {
+    "title": "Condition",
+    "currentType": "label"
+  },
+  "data/sets/g.json": {
+    "title": "Standard",
+    "format": "y_replicates"
+  },
+  "data/sets/h.json": {
+    "title": "Adjusted",
+    "format": "y_replicates"
+  },
+  "data/tables/D/data.csv": "Low,2,5,4,2,3,4\nMedium,3,7,5,6,9,7\nHigh,6,8,7,11,16,14\n",
+  "data/sheets/follow/sheet.json": {
+    "title": "Event record",
+    "table": {
+      "uid": "E",
+      "format": "survival",
+      "dataFormat": "y_single",
+      "dataSets": [
+        "i",
+        "j"
+      ],
+      "xDataSet": "xe"
+    }
+  },
+  "data/sets/xe.json": {
+    "title": "Days"
+  },
+  "data/sets/i.json": {
+    "title": "Group A"
+  },
+  "data/sets/j.json": {
+    "title": "Group B"
+  },
+  "data/tables/E/data.csv": "1,1,\n2,1,\n3,0,\n5,1,\n8,1,\n9,0,\n2,,1\n3,,0\n6,,1\n7,,1\n9,,0\n10,,1\n",
+  "data/sheets/curve/sheet.json": {
+    "title": "Saved curve",
+    "table": {
+      "uid": "P",
+      "format": "view",
+      "dataFormat": "y_single",
+      "dataSets": [
+        "yfit"
+      ],
+      "xDataSet": "timefit",
+      "xDataSetFormat": "series"
+    }
+  },
+  "data/sets/timefit.json": {
+    "title": "Minute",
+    "replicates": [
+      {
+        "@class": "SeriesReplicate",
+        "startValue": 0,
+        "interval": 0.5
+      }
+    ]
+  },
+  "data/sets/yfit.json": {
+    "title": "Fit"
+  },
+  "data/tables/P/data.csv": "2\n2.5\n3.2\n4\n4.8\n5.6\n6.1\n6.4\n6.7\n",
+  "analyses/test/sheet.json": {
+    "title": "Compare endpoints",
+    "analysisClass": "T_TESTS_AND_NONPARAMETRIC",
+    "inputDataSets": [
+      {
+        "uid": "c"
+      },
+      {
+        "uid": "e"
+      }
+    ],
+    "inputSheets": [
+      {
+        "uid": "groups"
+      }
+    ],
+    "isCalculated": true
+  },
+  "analyses/test/parameters.json": {
+    "content": {
+      "experimentalDesign": "WELCH_T_TEST",
+      "options": {
+        "pValueTailType": "P_VALUE_TWO_TAILED",
+        "swapDirection": true
+      }
+    }
+  },
+  "analyses/test/results.json": {
+    "content": {
+      "status": {
+        "error": "VALID"
+      },
+      "differenceOfMeans": {
+        "difference": 2.75
+      }
+    }
+  },
+  "analyses/fit/sheet.json": {
+    "title": "Fit to treated signal",
+    "analysisClass": "NONLINEAR_REGRESSION",
+    "inputDataSets": [
+      {
+        "uid": "b"
+      }
+    ],
+    "resultSheets": [
+      {
+        "uid": "v",
+        "title": "Curve"
+      }
+    ],
+    "isCalculated": true
+  },
+  "analyses/fit/parameters.json": {
+    "content": {
+      "model": {
+        "equation": {
+          "name": "User curve",
+          "definition": "Y=custom(X)"
+        }
+      }
+    }
+  },
+  "analyses/fit/result_sheets/v.json": {
+    "name": "Curve",
+    "dataSheet": "curve"
+  },
+  "analyses/area/sheet.json": {
+    "title": "Integrated response",
+    "analysisClass": "AREA_UNDER_CURVE",
+    "inputDataSets": [
+      {
+        "uid": "f"
+      }
+    ]
+  },
+  "analyses/area/parameters.json": {
+    "content": {
+      "calc": {
+        "baseline": {
+          "useSpecificValue": true,
+          "value": 1
+        }
+      }
+    }
+  },
+  "analyses/factor/sheet.json": {
+    "title": "Effect of condition",
+    "analysisClass": "TWO_WAY_ANOVA",
+    "inputDataSets": [
+      {
+        "uid": "g"
+      },
+      {
+        "uid": "h"
+      }
+    ]
+  },
+  "analyses/factor/parameters.json": {
+    "content": {
+      "experimentalDesign": "ORDINARY_ANOVA"
+    }
+  },
+  "analyses/survive/sheet.json": {
+    "title": "Time to event",
+    "analysisClass": "SURVIVAL",
+    "inputDataSets": [
+      {
+        "uid": "i"
+      },
+      {
+        "uid": "j"
+      }
+    ]
+  },
+  "analyses/survive/parameters.json": {
+    "content": {
+      "data": {
+        "eventCode": 1,
+        "censorCode": 0
+      }
+    }
+  },
+  "graphs/first/sheet.json": {
+    "title": "Signal trajectory",
+    "inputDataSets": [
+      "a",
+      "b",
+      "yfit"
+    ]
+  },
+  "graphs/second/sheet.json": {
+    "title": "Endpoint",
+    "inputDataSets": [
+      "c",
+      "e"
+    ]
+  },
+  "graphs/third/sheet.json": {
+    "title": "Rate over time",
+    "inputDataSets": [
+      "f"
+    ]
+  },
+  "graphs/unknown/sheet.json": {
+    "title": "Unlinked",
+    "inputDataSets": []
+  },
+  "graphs/fourth/sheet.json": {
+    "title": "Variation across conditions",
+    "inputDataSets": [
+      "g",
+      "h"
+    ]
+  },
+  "graphs/fifth/sheet.json": {
+    "title": "Time to event by group",
+    "inputDataSets": [
+      "i",
+      "j"
+    ]
+  },
+  "layouts/page/sheet.json": {
+    "title": "Experimental readouts",
+    "linkedGraphSheets": [
+      "first",
+      "second",
+      "third"
+    ]
+  }
+}
