@@ -34,6 +34,7 @@ export const extensions = [
   'public/forest-plots.js',
   'public/science-data.js',
   'public/plot.js',
+  'public/plot-groups.js',
   'public/artboards.js',
   'public/links.js',
   'public/publication.js',

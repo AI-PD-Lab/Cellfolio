@@ -776,6 +776,10 @@ const Preflight = (() => {
           scope = c.link?.sheet,
           source = sheets.get(scope),
           style = c.style || {}
+        if (c.groupView?.warning)
+          raise(o,'science','plot-unmatched','Graph matching paused',c.groupView.warning,'error')
+        if (c.groupView?.narrowed?.length)
+          raise(o,'science','plot-narrowed','Check the shared range',c.groupView.narrowed.join(' and ') + ' limits from a reference graph are narrower than this graph’s individual limits. Check for clipped observations.','review')
         if (o.seriesError)
           raise(o, 'science', 'series-missing', 'Graph uses saved points', o.seriesError, 'error')
         if (s.reviewExamples && c.composition && SeriesGraph.sources(c).some((k) => sheets.get(k)?.example))

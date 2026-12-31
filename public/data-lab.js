@@ -2959,6 +2959,16 @@ async function openDataLab({
       }
       if (value.plot?.dual && style.secondAxis == null) style.secondAxis = 'series'
       if (style.secondAxis === 'series' && value.plot) AxisUI.assign(style, value.plot)
+      if (target?.plotGroup && value.plot) {
+        const items = doc.things
+          .filter((o) => o.plotGroup?.id === target.plotGroup.id)
+          .map((o) => (o.id === target.id ? { ...o, chart: value } : { ...o }))
+        const current = items.find((o) => o.id === target.id)
+        if (current) {
+          PlotGroups.refresh({ things: items })
+          value = current.chart
+        }
+      }
       inspectorSource = value
       const box = q('#dlPreview')
       const metrics = q('#dlDesign')
@@ -3008,6 +3018,15 @@ async function openDataLab({
         info = present + ' values · ' + missing + ' missing' +
           (clipped ? ' · ' + clipped + ' outside scale' : '') +
           (labelsOmitted ? ' · ' + labelsOmitted + ' labels too small' : '')
+      }
+      if (value.groupView) {
+        const { warning, narrowed, limits } = value.groupView
+        const axes = ['x', 'y'].filter((k) => limits?.[k + 'Min'] != null).map((k) => k.toUpperCase()).join(' and ')
+        info += warning
+          ? ' · Graph matching paused. ' + warning
+          : narrowed
+            ? ' · Reference narrows the ' + narrowed.join(' and ') + ' range'
+            : axes ? ' · Shared ' + axes + (axes.length > 1 ? ' ranges' : ' range') : ' · Matched graphs'
       }
       if (value.plot?.facets) info += ' · ' + value.plot.facets.cells.length + ' panels'
       if (rotate) info += ' · Drag to rotate'

@@ -601,12 +601,13 @@ const Worksheets = (() => {
       const updated = {
         ...Artboards.replaceItems(
           d,
-          Artboards.items(d).map((o) => (o.table?.link || o.chart?.composition ? { ...o } : o)),
+          Artboards.items(d).map((o) => (o.table?.link || o.chart?.composition || o.plotGroup ? { ...o } : o)),
         ),
         sheets: checked,
       }
       if (typeof FigureTables !== 'undefined') FigureTables.refresh(updated)
       if (typeof SeriesGraph !== 'undefined') SeriesGraph.refresh(updated)
+      if (typeof PlotGroups !== 'undefined') PlotGroups.refresh(updated)
       return { doc: updated, logs }
     }
     const things = []
@@ -614,7 +615,7 @@ const Worksheets = (() => {
       const link = o.chart?.link
       const sheet = link && index.get(link.sheet)
       if (!link || !sheet || skipped.has(o.id) || (!force && sheet.revision === link.revision)) {
-        things.push(o.table?.link || o.chart?.composition ? { ...o } : o)
+        things.push(o.table?.link || o.chart?.composition || o.plotGroup ? { ...o } : o)
         continue
       }
       try {
@@ -647,6 +648,7 @@ const Worksheets = (() => {
     const updated = { ...Artboards.replaceItems(d, things), sheets: checked }
     if (typeof FigureTables !== 'undefined') FigureTables.refresh(updated)
     if (typeof SeriesGraph !== 'undefined') SeriesGraph.refresh(updated)
+    if (typeof PlotGroups !== 'undefined') PlotGroups.refresh(updated)
     return { doc: updated, logs }
   }
   return {

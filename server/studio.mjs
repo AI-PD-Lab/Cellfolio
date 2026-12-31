@@ -3024,9 +3024,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         })(),
         link: c.link || null,
         ...editor.SeriesGraph.inspect(d, layer),
+        ...(layer.plotGroup ? { plotGroup: editor.PlotGroups.inspect(d,layer) } : {}),
         ...(source ? { source: meta(source), current: source.revision === c.link.revision } : {}),
         change:
-          'Use edit_figure with chartStyle for formatting. See chart_guide for fields and presets. Use analyze_figure with outputs[].target for a new analysis or edit_worksheet for linked data changes.',
+          'Use edit_figure with chartStyle for formatting or matchGraphs to share limits and align plot areas. See chart_guide for fields and presets. Use analyze_figure with outputs[].target for a new analysis or edit_worksheet for linked data changes.',
       }
       if (c.table) {
         check(a.series == null, 'Use offset and limit for table rows.')

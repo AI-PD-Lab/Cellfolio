@@ -334,6 +334,7 @@ function createEngine(library) {
     if(typeof DataFields!=='undefined') DataFields.refresh(checked,index)
     if(typeof FigureTables!=='undefined') FigureTables.refresh(checked)
     if(typeof SeriesGraph!=='undefined') SeriesGraph.refresh(checked)
+    if(typeof PlotGroups!=='undefined') PlotGroups.refresh(checked)
     return checked
   }
   function validatePage(d) {
@@ -528,7 +529,10 @@ function createEngine(library) {
       else if (o.kind === 'table') a.table = FigureTables.validate(o.table,index)
       else if (o.kind === 'diagram') a.diagram = Diagrams.validate(o.diagram,index)
       else if (o.kind === 'inset') a.inset = Insets.validate(o.inset, validatePage)
-      else if (o.kind === 'chart') a.chart = chartData(o.chart)
+      else if (o.kind === 'chart') {
+        a.chart = chartData(o.chart)
+        if (o.plotGroup && a.chart.type === 'scientific') a.plotGroup = PlotGroups.validate(o.plotGroup)
+      }
       else if (o.kind === 'icon' || (o.kind === 'strand'&&!a.motif)) {
         requireValue(index.has(o.key), 'Missing library icon')
         a.key = o.key

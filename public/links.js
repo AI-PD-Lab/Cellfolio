@@ -159,6 +159,7 @@ const FigureLinks = (() => {
   }
   function remap(copies) {
     if (typeof TypeLayout !== 'undefined') TypeLayout.remap(copies)
+    if (typeof PlotGroups !== 'undefined') PlotGroups.remap(copies)
     const instances = new Map()
     for (const o of copies) {
       if (!o.symbol) continue

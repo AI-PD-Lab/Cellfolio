@@ -1,0 +1,224 @@
+#dialog:has(#mgRoot) {
+  width: min(1130px, 96vw);
+  max-width: 96vw;
+  max-height: 96vh;
+  overflow: auto;
+  min-width: 0;
+  padding: 20px 23px;
+}
+#dialog:has(#mgRoot) form > .row:first-child {
+  margin-bottom: 13px;
+}
+#dialog:has(#mgRoot) form > button.primary {
+  margin-top: 9px;
+  width: auto;
+  min-width: 165px;
+  float: right;
+}
+#mgRoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 28vw, 320px);
+  gap: 0 20px;
+  grid-template-rows: clamp(380px, calc(92vh - 163px), 680px) auto;
+  min-width: 0;
+  color: #333652;
+  font:
+    500 13px/1.45 Inter,
+    Arial,
+    sans-serif;
+}
+#mgRoot [hidden] {
+  display: none;
+}
+#mgRoot .mg-main {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(160px, 1fr) auto auto minmax(106px, 23%);
+  gap: 9px;
+  min-height: 0;
+}
+#mgRoot .mg-head,
+#mgRoot .mg-check,
+#mgMembers article,
+#mgMembers label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+#mgRoot .mg-head {
+  justify-content: space-between;
+}
+#mgRoot .mg-head span,
+#mgMembers b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 510;
+}
+#mgRoot .mg-head span {
+  color: var(--subtle);
+}
+#mgRoot .mg-head strong {
+  flex-shrink: 0;
+}
+#mgRoot small,
+#mgSummary {
+  display: block;
+  color: var(--subtle);
+  font-size: 12px;
+  line-height: 1.55;
+  font-weight: 420;
+}
+#mgSummary {
+  text-align: center;
+  min-height: 19px;
+}
+#mgPreview {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  padding: 16px;
+  background: #eff1f7;
+  border-radius: 12px;
+  overflow: hidden;
+}
+#mgPreview > svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  filter: drop-shadow(0 1px 5px #1321431d);
+}
+#mgMembers {
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+}
+#mgMembers article {
+  padding: 5px 9px;
+  border-bottom: 1px solid var(--rule);
+  min-height: 41px;
+}
+#mgMembers article:last-child {
+  border-bottom: none;
+}
+#mgMembers article label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  letter-spacing: normal;
+  flex: auto;
+  cursor: pointer;
+}
+#mgMembers article label span {
+  width: 19px;
+  text-align: right;
+  font-size: 12px;
+  flex-shrink: 0;
+  color: var(--purple);
+}
+#mgMembers article button {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  flex-shrink: 0;
+}
+#mgMembers article svg {
+  height: 15px;
+  width: 15px;
+  flex-shrink: 0;
+}
+#mgRoot input[type='checkbox'] {
+  accent-color: var(--purple);
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  margin: 0;
+}
+#mgRoot .mg-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  min-height: 0;
+  min-width: 0;
+  gap: 10px;
+  padding: 0 8px 8px 17px;
+  border-left: 1px solid var(--rule);
+}
+#mgRoot h3 {
+  margin: 0;
+  color: #31314e;
+  font-size: 14px;
+}
+#mgRoot h3:not(:first-child) {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+#mgRoot label {
+  display: block;
+  line-height: 1.4;
+  font-weight: 550;
+  font-size: 12px;
+  color: #444563;
+  min-width: 0;
+}
+#mgRoot label.mg-check {
+  display: flex;
+  font-size: 13px;
+}
+#mgRoot :is(input:not([type='checkbox']), select) {
+  width: 100%;
+  min-width: 0;
+  height: 33px;
+  padding: 5px 8px;
+  font-size: 13px;
+  line-height: normal;
+  font-weight: 450;
+  margin: 4px 0 0;
+  background-color: white;
+}
+#mgPlacement {
+  display: grid;
+  gap: 10px;
+}
+#mgRoot .mg-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#mgRoot #mgDetach {
+  min-height: 34px;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--purple);
+}
+#mgMessage {
+  grid-column: 1/-1;
+  color: #855222;
+  margin-top: 8px;
+}
+#mgMessage.mg-error {
+  color: #a73537;
+}
+@media (max-width: 775px) {
+  #mgRoot {
+    grid-template-columns: 1fr;
+    grid-template-rows: 420px auto auto;
+    gap: 12px;
+  }
+  #mgRoot .mg-panel {
+    overflow: visible;
+    border: none;
+    padding: 0;
+  }
+  #mgPreview {
+    padding: 9px;
+  }
+}

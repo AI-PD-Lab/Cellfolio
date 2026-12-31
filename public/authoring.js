@@ -367,6 +367,10 @@ function createAuthoring(engine, library) {
       'action values style at to name x y w h rot id layerName',
       'Build one scientific graph from multiple worksheets with optional filters and summaries by X. Use series_guide for column roles, series types and examples. Edit an existing series with update, or add, move and remove series by index. Extract converts the visible coordinates of a basic graph into an editable data sheet.',
     ],
+    matchGraphs: [
+      'action x y align reference layout ratio area columns gap margin copy',
+      'Match 2–24 scientific graphs on this artboard. action is match or detach. align (default true) aligns plot interiors. Set x and y to none, union or reference for live ranges. Choose reference by layer ID, default first selected. Check units. Reference limits can clip points. layout is keep, grid, row or column in the selected order. area is page or selection. Set margin and gap in page pixels, columns for grid, ratio reference, landscape, classic, wide, square, portrait or strip. copy none, chart or series optionally copies appearance once. Detach restores independent scales and keeps positions.',
+    ],
     chartStyle: [
       'values clear preset replace keepBox from copySeries copyScales',
       'Use chart_guide for the style options and inspect_chart for current values. Editing styles preserves data. Set keepBox to true to preserve the original layer size when changing aspect ratio. For tests use testMode all, significant, control, chosen or off, testPairs like ["0-1"], testFormat p, stars or both, testAlpha and testLimit 1–10.',
@@ -512,6 +516,7 @@ function createAuthoring(engine, library) {
     seriesGraph: {
       values: { xMode: 'number', series: [{ sheet: 'data', shape: 'linepoints', x: 'Time', y: 'Score' }] },
     },
+    matchGraphs: {layout:'row',x:'union',y:'none',align:true,gap:20},
     chartStyle: { values: { palette: 'plum', ratio: 'wide', grid: 'major' } },
     module: { label: 'Encoder', subtitle: 'Four stages', tone: 2, style: { mode: 'solid' } },
     network: { widths: [3, 5, 3] },
@@ -1910,6 +1915,10 @@ function createAuthoring(engine, library) {
       if(op==='patternBrush')return BrushPattern.apply(d,items,a,libraryIndex,a.sources?resolve(a.sources):null)
       if (op === 'brushEdit') return BrushPath.apply(d,items,a,libraryIndex)
       if (op === 'bioBrush') return BioBrush.apply(d, items, a)
+      if (op === 'matchGraphs') {
+        const ordered = (ids ?? selected).flatMap(ref => resolve([ref]))
+        return PlotGroups.apply(d, ordered, a.reference == null ? a : {...a, reference:key(a.reference).id})
+      }
       if (op === 'releaseChart') return ChartLayers.apply(d, items, a)
       if (op === 'curve') return PathStudio.edit(d, items, a)
       if (op === 'appearance') {
@@ -2151,6 +2160,7 @@ function createAuthoring(engine, library) {
         geometry.connect(d.things)
         const changes = beforeSequences && Sequences.sync(beforeSequences, d)
         if (changes?.changed) geometry.connect(d.things)
+        if (d.things.some(o=>o.plotGroup)) PlotGroups.refresh(d)
         if (d.threads) Review.sync(d, geometry)
         log.push({
           op: cmd.op,
@@ -2310,6 +2320,7 @@ function createAuthoring(engine, library) {
     safeOptions,
     ScienceData,
     ChartLayers,
+    PlotGroups,
     ScientificDrawing,
     Worksheets,
     Artboards,

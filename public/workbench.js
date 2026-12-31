@@ -527,6 +527,7 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1&&one().table?[['editTable','table-2','Edit table…'],['releaseTable','ungroup','Separate table layers…']]:[]),
         ...(sel.length===1&&one().chart?.table?[['tableFromChart','table-2','Make editable table copy…']]:[]),
         ...(sel.length===1&&one().diagram?[['editDiagram','workflow','Edit diagram…'],['releaseDiagram','ungroup','Separate diagram layers']]:[]),
+        ...(current().some(o=>o.plotGroup)||current().filter(PlotGroups.eligible).length>1 ? [['matchGraphs','align-end-horizontal','Match graphs…']] : []),
         ...(sel.length === 1 && one().kind === 'chart'
           ? [['editChart', 'chart-no-axes-combined', one().chart?.composition ? 'Edit graph series…' : 'Edit chart data…'],
              ...(one().chart?.plot ? [one().chart.composition

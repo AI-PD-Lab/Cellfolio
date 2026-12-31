@@ -189,6 +189,8 @@ function finish() {
     if (sync.released) toast(sync.warnings[0] || 'Edited copies are now independent layers.')
   }
   linkSnapshot=null
+  const graphNotes = PlotGroups.refresh(doc)
+  if (graphNotes.length) toast('Graph matching paused. ' + graphNotes[0])
   if (doc.threads) Review.sync(doc,geo)
   ProofUI.schedule()
   paint()
@@ -337,6 +339,8 @@ function paint() {
       (sel.length===1&&o.chart?.plot ? o.chart.composition
         ? btn('formatSeries','sliders-horizontal','Format','Edit axes, labels, comparisons and graph style','toolCaption')
         : btn('extractSeries','chart-spline','Series','Make a new graph from a worksheet of plotted values','toolCaption') : '')+
+      (current().some(v=>v.plotGroup) || current().filter(PlotGroups.eligible).length>1
+        ? btn('matchGraphs','align-end-horizontal','Match graphs','Align plot areas and share axis ranges','toolCaption') : '') +
       (sel.length===1&&o.kind==='chart'&&o.chart.type==='scientific'?btn('releaseChart','ungroup','Layers','Turn the graph into editable text and vector layers','toolCaption'):'')+
       (sel.length===1&&o.kind==='image'&&!o.chemical?btn('inset','zoom-in','','Magnify a region')+btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
       (sel.length === 1 && PictureFrames.supported(o)

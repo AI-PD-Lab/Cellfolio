@@ -1200,9 +1200,14 @@ const ScientificDrawing = (() => {
     if (g.measureFrame) {
       const signature = (axis, tick, title) =>
         JSON.stringify([axis.min, axis.max, title, axis.ticks.map((t) => [t, tick(t)])])
-      return g.measureFrame(L, T, R, B, signature(hAxis, tickH, hTitle), signature(vAxis, tickV, vTitle))
+      return g.measureFrame(L, T, R, B, signature(hAxis, tickH, hTitle), signature(vAxis, tickV, vTitle),
+        { x: [xa.min, xa.max], y: [ya.min, ya.max], horizontal, equal: !!(s.equal ?? p.equal) && !cats.length })
     }
-    if (g.commonFrame) [L, T, R, B] = g.commonFrame
+    if (g.commonFrame) {
+      ;[L, T, R, B] = g.commonFrame
+      if (c.groupView?.frame)
+        chartLeg.bottom = B + risk.height + tickSpace + (!offH && hTitle ? fs * 1.65 : 0)
+    }
     if ((s.equal ?? p.equal) && !cats.length) {
       if ((s.xScale || 'linear') !== 'linear' || (s.yScale || 'linear') !== 'linear')
         throw Error('Use two linear axes for equal distances.')
@@ -2019,9 +2024,27 @@ const ScientificDrawing = (() => {
     )
     chartLeg.draw()
   }
+  // Match only the displayed scales. Keep each graph's independent style
+  // intact so unlinking can restore all of its original axis settings.
+  function effective(c) {
+    return c.groupView?.limits ? {...c, style:{...c.style,...c.groupView.limits}} : c
+  }
+  function measure(c) {
+    const shape = c?.plot?.series?.[0]?.shape
+    if (!shape || c.plot.facets || ['heat','donut','pie'].includes(shape) || SpecialPlots.kind(shape))
+      throw Error('Choose individual graphs with X and Y axes.')
+    const g = context(c, null)
+    let measurement
+    g.measureFrame=(l,t,r,b,h,v,axes)=>{ measurement={frame:[l,t,r,b],...axes} }
+    cartesian(c,g)
+    if (!measurement) throw Error('This graph has no common axis frame.')
+    return measurement
+  }
   function render(c, trace, audit) {
+    c = effective(c)
     const g = context(c, typeof trace === 'function' ? trace : null)
     g.audit = audit
+    if (c.groupView?.frame) g.commonFrame = c.groupView.frame
     if (c.table) table(c, g)
     else if (c.plot.facets) FacetPlots.draw(c, g, trace, { context, cartesian, legend, fmt })
     else if (typeof SpecialPlots !== 'undefined' && SpecialPlots.kind(c.plot.series[0].shape))
@@ -2056,5 +2079,5 @@ const ScientificDrawing = (() => {
       '</svg>'
     )
   }
-  return { render, svg, format, packDots }
+  return { render, svg, format, packDots, measure, effective }
 })()

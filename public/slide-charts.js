@@ -106,7 +106,7 @@ const SlideCharts = (() => {
     )
       return picture('transformed, clipped or stale graph')
     const quickChart = o.chart?.type !== 'scientific'
-    const c = quickChart ? quick(o.chart, palettes) : o.chart
+    const c = quickChart ? quick(o.chart, palettes) : ScientificDrawing.effective(o.chart)
     const s = c?.style || {},
       p = c?.plot
     if (!p || !p.series?.length || p.series.length > 120) return picture('custom layout or table')
@@ -642,7 +642,16 @@ const SlideCharts = (() => {
       : axisXml('x', 0, false) +
         axisXml('y', 0, true) +
         (parts.some((q) => q.axis) ? axisXml('x', 1, false) + axisXml('right', 1, true) : '')
-    const plot = tag('plotArea', '<c:layout/>' + charts + definitions + tag('spPr', nofill + emptyLine))
+    let layout = '<c:layout/>'
+    if (c.groupView?.frame) {
+      const [l,t,r,b] = c.groupView.frame
+      const [width,height] = ScienceData.sizes(c)
+      layout = tag('layout',tag('manualLayout',
+        value('layoutTarget','inner') + value('xMode','edge') + value('yMode','edge') +
+        value('wMode','factor') + value('hMode','factor') +
+        value('x',l/width) + value('y',t/height) + value('w',(r-l)/width) + value('h',(b-t)/height)))
+    }
+    const plot = tag('plotArea', layout + charts + definitions + tag('spPr', nofill + emptyLine))
     const key =
       legend === 'none'
         ? ''

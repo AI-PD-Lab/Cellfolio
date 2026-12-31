@@ -617,6 +617,11 @@ const GuideBook = (() => {
         'facetLab',
       ],
       [
+        'Line up separate graphs',
+        'Select multiple graphs. Match their plot edges and choose shared ranges only for axes in comparable units. Reopen Match graphs from a linked member to restore independent scales.',
+        'matchGraphs',
+      ],
+      [
         'Check the finished chart',
         'Check units and label legibility at publication width. Make sure a second axis is clearly identified.',
         'preflight',
