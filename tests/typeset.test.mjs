@@ -270,3 +270,21 @@ test('Malformed marks, unsupported glyphs, invalid stories and untrusted values 
     run(source, story(['a', 'b']), { op: 'symbol', ids: ['b'], options: { action: 'create' } }),
   )
 })
+
+test('Extended phonetic, Greek and supplementary-plane symbols have offline outlines and safe offsets', () => {
+  const text = 'ʊʃʰ ἀἁᾱ ⢹ 😀'
+  for (const bold of [true, false]) {
+    const d = E.validate({
+      ...source,
+      things: [{ ...label('a', 32, 55, text), bold, typeset: { mode: 'frame' } }],
+    })
+    const o = d.things[0]
+    const layout = T.layout(o)
+    assert.deepEqual(layout.missing, [])
+    const last = layout.glyphs.at(-1)
+    assert.ok(last.d.length > 20)
+    assert.equal(last.c, '😀')
+    assert.equal(last.next, text.length)
+    assert.equal(last.position, text.length - 2)
+  }
+})

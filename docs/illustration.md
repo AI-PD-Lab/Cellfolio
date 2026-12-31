@@ -304,7 +304,7 @@ Keep the original file. The reader recovers supported curves, multiple fills and
 
 Choose **Export** and select the `.af` format. Select the artboards you want to send. The preview shows the source page. The layer report and file size describe the actual file that **Save .af** will download.
 
-- **Editable layers** keeps named groups, editable labels, curves, rectangles, ellipses, gradients and pixel layers. Under **Advanced text**, choose **Keep frames** to edit paragraphs and columns in one text box. This keeps paragraph breaks, indents, alignment, spacing, font changes and colored words. The writing area becomes the frame for padded or vertically aligned text. Check the report and compare line breaks if fonts change.
+- **Editable layers** keeps named groups, editable labels, curves, rectangles, ellipses, gradients and pixel layers. Under **Advanced text**, choose **Keep frames** to edit paragraphs and columns in one text box. This keeps paragraph breaks, indents, alignment, spacing, font changes and colored words. Small capitals and uppercase styling keep the original spelling. Superscripts and subscripts in frames and simple labels stay editable. Check the destination font for script support. The writing area becomes the frame for padded or vertically aligned text. Check the report and compare line breaks if fonts change.
 - **Separate lines** keeps each line editable at its current position. This also happens automatically for some lists, linked frames and special spacing. **Outlines** turns advanced text into curves to preserve glyph shapes. Curved type and complex decorations can also become outlines. Simple labels stay editable.
 ![The layered drawing export with a two-column legend and its frame count](images/advanced-text-export.png)
 
@@ -468,6 +468,8 @@ Choose **Arrange → Resize → Free** to change width and height independently.
 Press **T**, then click or drag to draw a text box. Double-click an existing label to edit it in place. Select characters to apply bold, italics, underline, subscript or superscript. In the example below, only the plus sign in CD8⁺ is raised. Font, size, color, alignment and line spacing apply to the whole box.
 
 <p align="center"><img src="images/text.png" width="960" alt="In-place editing of CD8 positive CAR-T cell with the plus sign selected and superscript enabled"></p>
+
+For mixed-case abbreviations, small capitals and inline scripts, keep the text editable. The bundled outlines include extended Greek, phonetic letters and mathematical symbols. If a character has no local outline, review the warning and check the exported figure.
 
 Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Enter** to finish. **Escape** cancels the edit. Drag a side handle to wrap text at a different width without changing the font size. An edit counts as one undo step.
 

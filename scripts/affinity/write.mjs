@@ -324,6 +324,13 @@ async function object(page, o, ctx) {
       data = frameText(copy, editor.TypeLayout, options.textMode)
     if (data?.frame) {
       ctx.textFrames++
+      if (data.features)
+        note(
+          ctx,
+          'Small capitals and scripts use font features. Verify their size and position after opening.',
+        )
+      if (data.substituted)
+        note(ctx, 'Characters without local outlines stay editable as text. Check the receiving fonts.')
       note(
         ctx,
         'Editable text frames keep their paragraphs and columns. Check font availability and line breaks.',

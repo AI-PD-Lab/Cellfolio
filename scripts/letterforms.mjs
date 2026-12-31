@@ -18,15 +18,18 @@ const sources = {
 }
 const ranges = [
   [32, 126],
-  [160, 0x24f],
-  [0x300, 0x52f],
-  [0x1e00, 0x1eff],
+  [160, 0x58f], // Extended Latin, phonetic modifiers, Greek, Cyrillic and Armenian.
+  [0x10a0, 0x10ff],
+  [0x1400, 0x167f],
+  [0x1d00, 0x1fff], // Phonetic extensions, extended Greek and Latin.
   [0x2000, 0x230f],
   [0x2310, 0x27ff],
-  [0x2900, 0x2bff],
-  [0x1d00, 0x1d7f],
+  [0x2800, 0x2e7f], // Braille patterns, additional operators and letters.
+  [0xa640, 0xa7ff],
   [0x1d400, 0x1d7ff],
   [0xfb00, 0xfb06],
+  [0xfffc, 0xfffd],
+  [0x1f300, 0x1f64f], // Symbols with monochrome outlines in the bundled fonts.
 ]
 const chars = []
 for (const [min, max] of ranges) for (let i = min; i <= max; i++) chars.push(i)

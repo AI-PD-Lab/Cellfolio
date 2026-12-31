@@ -310,7 +310,7 @@ const TypeLayout = (() => {
 
   const face = (name, bold) => Letterforms(name + (bold ? 1 : 0))
   const lowerGuard = (t) => t.toUpperCase() !== t.toLowerCase() && t === t.toLowerCase()
-  function tokens(o, t, from = 0) {
+  function tokens(o, t, from = 0, story = false) {
     const { flags, styles } = info(o)
     const out = []
     let prev = null
@@ -378,6 +378,17 @@ const TypeLayout = (() => {
           d: glyph?.[1] || '',
           missing: !glyph && !space,
         }
+        // The visible glyph can differ from its source character. Exchange
+        // text using the original spelling, size and typographic features.
+        if (story)
+          u.source = {
+            raw,
+            first: j === 0,
+            mode,
+            size: em * size,
+            manualShift: !!((m.baseline ?? 0) + t.baseline),
+            script: g & 8 ? 'sups' : g & 16 ? 'subs' : '',
+          }
         out.push(u)
         prev = u
       }
@@ -830,7 +841,7 @@ const TypeLayout = (() => {
       })
       start = end + 1
     }
-    return { paragraphs, letters: tokens(o, t), wrapped: TextWrap.active(o) }
+    return { paragraphs, letters: tokens(o, t, 0, true), wrapped: TextWrap.active(o) }
   }
   function layout(o) {
     const t = validate(o.typeset || {}, o.text.length)

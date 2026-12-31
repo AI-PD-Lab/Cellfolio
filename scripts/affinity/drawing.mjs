@@ -1089,6 +1089,18 @@ function typeDefaults() {
   return { blank, pen, glyphObjects, paragraphs, paragraph }
 }
 function letterStyle(layer, t) {
+  const settings = []
+  const feature = (code, on = true) => settings.push([uint('Feat', code), int('Valu', on ? 1 : 0)])
+  if (layer.capitals) feature(0x43415001)
+  if (layer.smallCaps) feature(0x736d6370) // smcp
+  if (layer.script === 'sups') feature(0x73757073)
+  if (layer.script === 'subs') feature(0x73756273)
+  if (layer.kern === false) feature(0x6b65726e, false)
+  let objects = t.glyphObjects
+  if (settings.length) {
+    objects = objects.slice()
+    objects[4] = shared('OtAt', [rows('Setn', 'OTFS', settings)])
+  }
   const font = (tag, { family = '', post = '', bold = false, italic = false }) =>
     inline(tag, 'Font', [
       str('Post', post),
@@ -1115,7 +1127,7 @@ function letterStyle(layer, t) {
         fill(layer.fill || black),
         layer.stroke ? fill(layer.stroke) : t.blank,
         layer.stroke ? line(layer) : t.pen,
-        ...t.glyphObjects,
+        ...objects,
       ]),
       font('DFnt', layer),
       font('RFnt', {}),

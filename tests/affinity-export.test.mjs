@@ -714,3 +714,101 @@ test('Unsupported live filters do not become blurs and clipped children never le
   assert.ok(!unsupported.project.things[0].appearance?.effects?.length)
   assert.ok(unsupported.notes.some((n) => n.includes('unsupported live filter')))
 })
+
+test('Scientific labels keep subscripts, superscripts and emphasis in plain labels and reflowable frames', async () => {
+  const text = 'CO2 + Ca2+ → Δx'
+  const runs = [
+    [0, 2, 0],
+    [2, 3, 16],
+    [3, 8, 0],
+    [8, 10, 8],
+    [10, 13, 0],
+    [13, 15, 2],
+  ]
+  const label = {
+    kind: 'text',
+    x: 10,
+    y: 15,
+    w: 452,
+    h: 90,
+    fs: 19,
+    align: 'start',
+    color: '#173259',
+    text,
+    runs,
+  }
+  let doc = E.validate({
+    ...simple,
+    things: [
+      { ...label, id: 'plain' },
+      { ...label, y: 135, id: 'frame', typeset: { mode: 'frame', kern: false } },
+    ],
+  })
+  for (let i = 0; i < 2; i++) {
+    const { data, report } = await E.writeAffinity(doc)
+    assert.equal(report.textFrames, 1)
+    assert.equal(report.totals.images, 0)
+    assert.equal(report.totals.labels, 2)
+    const raw = await read(data)
+    assert.deepEqual(raw.warnings, [])
+    doc = E.validate(A.convert(raw, 'Chemical notation.af').project)
+    assert.equal(doc.things.length, 2)
+    for (const t of doc.things) {
+      assert.equal(t.text, text)
+      assert.deepEqual(t.runs, runs)
+    }
+    assert.equal(doc.things[0].typeset, undefined)
+    assert.equal(doc.things[1].typeset.kern, false)
+    const glyphs = E.author.TypeLayout.layout(doc.things[1]).glyphs
+    assert.equal(glyphs.filter((g) => g.baseline < 0).length, 1)
+    assert.equal(glyphs.filter((g) => g.baseline > 0).length, 2)
+  }
+})
+test('Keep the author spelling when one letter displays as two capitals or a font lacks an outline', async () => {
+  const text = 'Straße / Écart type / Δσ ◉ x² 🥼'
+  const marks = [
+    { start: 0, end: 6, style: { case: 'uppercase' } },
+    { start: 9, end: 19, style: { case: 'smallCaps' } },
+  ]
+  let doc = E.validate({
+    ...simple,
+    things: [
+      {
+        kind: 'text',
+        id: 'styled',
+        x: 10,
+        y: 15,
+        w: 452,
+        h: 196,
+        fs: 17,
+        align: 'start',
+        color: '#154f48',
+        text,
+        typeset: { mode: 'frame', marks },
+      },
+    ],
+  })
+  const glyphs = (d) =>
+    E.author.TypeLayout.layout(d.things[0]).glyphs.map((g) => [g.c, Math.round(g.fs * 100), g.missing])
+  const expected = glyphs(doc)
+  assert.equal(
+    expected
+      .slice(0, 7)
+      .map((g) => g[0])
+      .join(''),
+    'STRASSE',
+  )
+  for (let i = 0; i < 2; i++) {
+    const { data, report } = await E.writeAffinity(doc)
+    assert.equal(report.textFrames, 1)
+    assert.equal(report.totals.images, 0)
+    assert.equal(report.totals.labels, 1)
+    assert.ok(report.notes.some((n) => n.includes('without local outlines')))
+    const raw = await read(data)
+    assert.deepEqual(raw.warnings, [])
+    doc = E.validate(A.convert(raw, 'Capitalization.af').project)
+    assert.equal(doc.things[0].text, text)
+    assert.deepEqual(doc.things[0].typeset.marks, marks)
+    assert.deepEqual(glyphs(doc), expected)
+  }
+})

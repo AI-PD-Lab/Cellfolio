@@ -170,6 +170,7 @@ const inherited = [
   'font-style',
   'text-decoration',
   'text-anchor',
+  'baseline-shift',
   'letter-spacing',
   'visibility',
   'paint-order',
@@ -395,7 +396,7 @@ function textLayer(el, s, ctx) {
           a.transform ||
           a.opacity ||
           a.rotate ||
-          (a['baseline-shift'] && a['baseline-shift'] !== 'baseline')
+          (a['baseline-shift'] && !['baseline', 'super', 'sub'].includes(a['baseline-shift']))
         )
           raster('positioned text')
         read(n, inherit(style, a))
@@ -406,6 +407,9 @@ function textLayer(el, s, ctx) {
         face = font(style),
         fs = num(style['font-size'], size)
       if (fs <= 0 || fs > 1e4 || /[\0\r\n\u2028\u2029]/.test(text)) raster('special typography')
+      const shift = style['baseline-shift']
+      const script = shift === 'super' ? 'sups' : shift === 'sub' ? 'subs' : ''
+      if (script && Math.abs(fs - size * 0.7) > 0.001) raster('custom script size')
       const tracking = style['letter-spacing'] === 'normal' ? 0 : num(style['letter-spacing']) / fs
       const decoration = style['text-decoration'] || ''
       const paint = appearance(style, ctx, [0, -fs, fs, 0])
@@ -426,7 +430,8 @@ function textLayer(el, s, ctx) {
         ...face,
         ...paint,
         text,
-        size: fs,
+        size: script ? size : fs,
+        script,
         tracking,
         underline: decoration.includes('underline'),
         strike: decoration.includes('line-through'),
@@ -715,17 +720,17 @@ function columnFrame(o, data, TypeLayout) {
       else prefix += '\u2029'
       continue
     }
-    if (
-      g.inlineId ||
-      g.highlight ||
-      g.missing ||
-      g.tab ||
-      g.baseline ||
-      g.c !== o.text.slice(g.position, g.next)
-    )
-      return
+    const source = g.source
+    if (g.inlineId || g.highlight || g.tab || !source || source.manualShift) return
+    // A single Unicode character can produce more than one visible capital.
+    if (!source.first) continue
+    if (!['normal', 'uppercase', 'smallCaps'].includes(source.mode)) return
     const settings = {
-      size: g.fs,
+      size: source.size,
+      capitals: source.mode === 'uppercase',
+      smallCaps: source.mode === 'smallCaps',
+      kern: t.kern,
+      script: source.script,
       family: TypeLayout.fonts[g.font],
       bold: g.bold,
       italic: g.italic,
@@ -736,14 +741,14 @@ function columnFrame(o, data, TypeLayout) {
       strike: g.strike,
     }
     const key = JSON.stringify(settings)
-    if (previous === key) runs.at(-1).text += g.c
+    if (previous === key) runs.at(-1).text += source.raw
     else {
       const suffix =
         (g.bold ? 'Bold' : '') +
         (g.italic ? (g.font === 'inter' || g.font === 'serif' ? 'Italic' : 'Oblique') : '')
       const root = settings.family.replaceAll(' ', '')
       const post = root + (suffix ? '-' + suffix : g.font === 'inter' ? '-Regular' : '')
-      runs.push({ ...settings, post, text: prefix + g.c })
+      runs.push({ ...settings, post, text: prefix + source.raw })
       previous = key
       prefix = ''
     }
@@ -761,7 +766,17 @@ function columnFrame(o, data, TypeLayout) {
     inset: !!(x || y),
     paragraphs,
   }
-  return { type: 'text', ...runs[0], text, width, runs, matrix, frame }
+  return {
+    type: 'text',
+    ...runs[0],
+    text,
+    width,
+    runs,
+    matrix,
+    frame,
+    substituted: story.letters.some((g) => g.missing),
+    features: runs.some((r) => r.smallCaps || r.script),
+  }
 }
 
 // Keep measured lines editable when a shared frame would substantially
@@ -790,11 +805,12 @@ export function frameText(o, TypeLayout, mode = 'frames') {
     !data.glyphs.length ||
     data.attachments?.length ||
     (t.clip && data.overflow) ||
-    data.glyphs.some((g) => g.leader || g.highlight || g.missing || g.tab || g.angle)
+    data.glyphs.some((g) => g.leader || g.highlight || g.tab || g.angle)
   )
     return null
   const native = mode === 'frames' && columnFrame(o, data, TypeLayout)
   if (native) return native
+  if (data.glyphs.some((g) => g.missing)) return null
   const lines = []
   for (const g of data.glyphs) {
     let row = lines.at(-1)

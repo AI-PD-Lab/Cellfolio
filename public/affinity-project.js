@@ -846,14 +846,25 @@ const AffinityDocuments = (() => {
       if (r.size && r.size !== px) style.scale = clamp(r.size / px, 0.1, 10)
       if (r.tracking) style.tracking = clamp(r.tracking, -0.2, 1.5)
       if (r.strike) style.strike = true
+      const features = r.features || []
       if (r.caps) style.case = 'uppercase'
+      else if (features.includes('smcp')) style.case = 'smallCaps'
+      const script = features.includes('sups')
+        ? 8
+        : features.includes('subs') || features.includes('sinf')
+          ? 16
+          : 0
       const paragraph = paragraphOverrides(r, n, p, o, scale, px, notes)
       if (paragraph) style.paragraph = paragraph
       if (Object.keys(style).length) marks.push({ start, end, style })
-      const flags = (r.weight >= 600 ? 1 : 0) | (r.italic ? 2 : 0) | (r.underline ? 4 : 0)
+      const flags = (r.weight >= 600 ? 1 : 0) | (r.italic ? 2 : 0) | (r.underline ? 4 : 0) | script
       if (o.runs.at(-1)?.[2] === flags) o.runs.at(-1)[1] = end
       else o.runs.push([start, end, flags])
-      if (r.stroke || r.features?.length || (r.horizontal || 1) !== (head.horizontal || 1))
+      if (
+        r.stroke ||
+        features.some((k) => !['smcp', 'sups', 'subs', 'sinf', '-kern', 'kern'].includes(k)) ||
+        (r.horizontal || 1) !== (head.horizontal || 1)
+      )
         notes.add('Check text outlines, OpenType features and character spacing.')
     }
     if (!o.text.trim()) return
@@ -862,7 +873,7 @@ const AffinityDocuments = (() => {
       if (bits & 1) o.bold = true
       if (bits & 2) o.italic = true
       if (bits & 4) o.underline = true
-      delete o.runs
+      if (!(bits & 24)) delete o.runs
     }
     // Keep common single-line artistic labels in the normal text editor.
     // The font, alignment and baseline can transfer without changing metrics.
@@ -889,7 +900,7 @@ const AffinityDocuments = (() => {
           r.font === head.font &&
           !r.caps &&
           !r.strike &&
-          !r.features?.length &&
+          !r.features?.some((k) => !['sups', 'subs', 'sinf'].includes(k)) &&
           !r.stroke &&
           !r.fill?.stops &&
           (r.horizontal || 1) === (head.horizontal || 1) &&
@@ -913,6 +924,9 @@ const AffinityDocuments = (() => {
       return place(o, x + u * dx - v * dy, y + v * dx + u * dy, axes, notes)
     }
     const t = { mode: 'frame', font, vertical: 'top', clip: false, marks }
+    if (runs.every((r) => r.features?.includes('-kern'))) t.kern = false
+    else if (runs.some((r) => r.features?.includes('-kern')))
+      notes.add('Selected kerning settings use the frame default.')
     if (p.after) t.paraGap = clamp(p.after * scale.sy, 0, 2000)
     if (p.first) t.indent = clamp(p.first * scale.sx, -500, 1000)
     if (n.align === 'Justify') t.justify = true
