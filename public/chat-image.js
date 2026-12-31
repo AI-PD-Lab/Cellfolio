@@ -153,7 +153,7 @@ const ChatImage = (() => {
     'effect:light',
     'effect:levels',
   ])
-  const target = (d) => (d.attachment ? null : LabUI.selectedImage())
+  const target = (d) => (d.attachment || d.prior?.ref.sample ? null : LabUI.selectedImage())
   const key = (d) =>
     [activeDraft, Artboards.active(doc), d.id, d.attachment ? 'file' : target(d)?.id || 'sample'].join(
       '\u0000',
@@ -182,6 +182,7 @@ const ChatImage = (() => {
     if (!methods.length) return false
     const d = (m.image = {
       methods,
+      library,
       id: methods[0].id,
       attachment,
       values: { ...m.labOptions?.[methods[0].id] },
@@ -199,6 +200,185 @@ const ChatImage = (() => {
       return methods.length === 1 && quick.has(d.id) && small
     }
     return false
+  }
+  function step(d) {
+    return ImageSequence.step(d.id, d.values, d.scope, d.beforeMeasurements)
+  }
+  function follow(last, text) {
+    const d = last?.image
+    if (!d?.input || !d.outcome || d.receipt || d.pending || !matches(d, target(d))) return
+    const action = ImageSequence.follow(step(d), text)
+    if (action) return { d, action }
+  }
+  function anchor(d) {
+    if (d.prior) return d.prior.ref
+    const o = target(d)
+    return {
+      board: Artboards.active(doc),
+      draft: activeDraft,
+      sample: !!d.sample,
+      object: o?.id,
+      stamp: fingerprint(o),
+      pixels: o?.src,
+      bytes: o?.imageLab?.sources.map((s) => s.bytes),
+    }
+  }
+  function stable(d) {
+    if (!d.prior) return true
+    const r = d.prior.ref
+    if (r.board !== Artboards.active(doc) || r.draft !== activeDraft) return false
+    if (!r.object) return true
+    const o = target(d)
+    return (
+      o?.id === r.object &&
+      fingerprint(o) === r.stamp &&
+      o.src === r.pixels &&
+      (o.imageLab?.sources || []).every((s, i) => s.bytes === r.bytes?.[i])
+    )
+  }
+  async function continuePreview({ d, action }, signal) {
+    const library = await LabUI.catalog('image_catalog')
+    if (signal.aborted) return
+    if (d.receipt || !d.input || !matches(d, target(d)) || !stable(d)) stale()
+    const params = ImageSequence.clean(library, action.step)
+    const previous = d.prior?.steps || []
+    const prior = action.replace
+      ? d.prior
+      : {
+          steps: [...previous, step(d)],
+          input: d.input,
+          after: d.after,
+          original: d.prior?.original || d.before,
+          ref: anchor(d),
+        }
+    if (prior?.steps.length >= ImageSequence.limit)
+      throw Error('Apply these 12 steps to the image before continuing.')
+    const { id, values, scope, beforeMeasurements } = params
+    const tool = B.info(library, id)
+    const m = {
+      skill: 'image',
+      lab: 'image',
+      actions: [id],
+      localOnly: true,
+      text: (action.replace ? 'Revised settings · ' : 'Next step · ') + tool.title,
+      source: 'On this device',
+      labOptions: { [id]: values },
+    }
+    const next = (m.image = {
+      id,
+      methods: [tool],
+      attachment: d.attachment,
+      values,
+      scope,
+      beforeMeasurements,
+      library,
+      prior,
+      sample: action.replace && !prior ? d.sample : null,
+    })
+    next.key = key(next)
+    return m
+  }
+  function history(d, root) {
+    const n = d.prior.steps.length
+    const details = el('details', 'ci-details ci-history')
+    const list = el('ol')
+    for (const entry of d.prior.steps) list.append(el('li', '', ImageSequence.label(d.library, entry)))
+    list.append(el('li', '', chosen(d).title + ' · Current settings'))
+    const text = el(
+      'small',
+      'cd-order',
+      'Changes stay in this preview until you insert or update the image. Display layers render after processing and do not change pixel measurements.',
+    )
+    details.append(
+      el(
+        'summary',
+        '',
+        n +
+          1 +
+          ' steps · ' +
+          (d.prior.ref.sample ? 'Simulated image' : d.attachment?.name || 'Selected image'),
+      ),
+      list,
+      text,
+    )
+    if (d.input) {
+      const order = ImageSequence.sequence(d.input)
+      if (order.processing.length)
+        details.append(
+          el(
+            'small',
+            'cd-order',
+            'Processing · ' +
+              order.processing
+                .map((id) => d.library.commands.find((t) => t.id === id)?.name || id)
+                .join(' → '),
+          ),
+        )
+      if (order.display.length)
+        details.append(
+          el(
+            'small',
+            'cd-order',
+            'Display · ' +
+              order.display
+                .map((id) => d.library.layers.effects.find((t) => t.id === id)?.name || id)
+                .join(' → '),
+          ),
+        )
+    }
+    root.append(details)
+  }
+  function picker(m, body) {
+    const d = m.image
+    const box = el('details', 'ci-details ci-picker')
+    box.append(el('summary', '', 'Add a step'))
+    const filter = el('input')
+    filter.type = 'search'
+    filter.placeholder = 'Find a filter, measurement or effect'
+    filter.setAttribute('aria-label', 'Find an image step')
+    filter.onkeydown = (e) => e.stopPropagation()
+    const items = el('div', 'ci-next')
+    const candidates = [
+      ...d.library.commands.filter((t) => !t.unavailable).map((t) => [t.name, 'image:' + t.id]),
+      ...d.library.layers.effects.filter((t) => !t.unavailable).map((t) => [t.name, 'effect:' + t.id]),
+    ]
+    const first = [
+      'image:filters.gaussian',
+      'image:process.subtract_background',
+      'image:binary.make',
+      'image:analyze.particles',
+      'image:analyze.histogram',
+      'image:edit.invert',
+      'effect:light',
+    ]
+    function show() {
+      const words = filter.value.toLowerCase().trim().split(/\s+/).filter(Boolean)
+      const found = words.length
+        ? candidates.filter((pair) => words.every((w) => pair.join(' ').toLowerCase().includes(w)))
+        : first.map((id) => candidates.find((t) => t[1] === id)).filter(Boolean)
+      items.replaceChildren()
+      for (const [name, id] of found.slice(0, 40)) {
+        const b = button('border', '', () => sendChat(id, 'image', m))
+        b.title = id
+        b.append(el('span', '', name), el('small', '', id.startsWith('effect:') ? 'Display' : 'Process'))
+        items.append(b)
+      }
+      if (!found.length) items.append(el('small', 'cd-order', 'No match. Try a shorter search.'))
+      if (found.length > 40)
+        items.append(
+          el('small', 'cd-order', 'Showing the first 40 matches. Refine the search to see others.'),
+        )
+    }
+    filter.oninput = show
+    box.ontoggle = () => {
+      if (box.open) {
+        show()
+        filter.focus()
+        filter.scrollIntoView({ block: 'nearest' })
+      }
+    }
+    box.append(filter, items)
+    body.append(box)
   }
   function clear(m) {
     const d = m.image
@@ -281,9 +461,14 @@ const ChatImage = (() => {
     const d = m.image
     clear(m)
     const item = chosen(d)
+    if (!stable(d)) {
+      d.error = 'Reselect the original image to continue.'
+      paint(m)
+      return
+    }
     const t = target(d)
     if (d.key !== key(d)) reset(m)
-    const worked = !d.attachment && !t
+    const worked = !d.attachment && !t && !d.prior
     d.key = key(d)
     d.origin = t?.id
     d.stamp = fingerprint(t)
@@ -299,7 +484,7 @@ const ChatImage = (() => {
         check()
         d.sample = ScienceData.imageLab(demo)
       }
-      const base = worked ? d.sample : d.attachment?.input || B.source(t)
+      const base = worked ? d.sample : d.prior?.input || d.attachment?.input || B.source(t)
       const { input } = B.assemble(item, base, {
         worked,
         values: d.values,
@@ -313,6 +498,7 @@ const ChatImage = (() => {
       )
       check()
       const before =
+        d.prior?.after ||
         d.attachment?.preview ||
         t?.src ||
         (
@@ -487,7 +673,7 @@ const ChatImage = (() => {
       add(label, f.key, f.advanced)
     }
     const currentTarget = target(d)
-    if (B.measurementIndex(tool, currentTarget?.imageLab?.recipe) >= 0) {
+    if (B.measurementIndex(tool, d.prior?.input.recipe || currentTarget?.imageLab?.recipe) >= 0) {
       const order = select(
         'ci-order',
         'Filter order',
@@ -593,7 +779,7 @@ const ChatImage = (() => {
     const d = m.image,
       t = target(d),
       tool = chosen(d),
-      worked = !t && !d.attachment
+      worked = !t && !d.attachment && !d.prior
     if (d.error) body.append(el('small', 'cd-warn', d.error))
     if (!d.outcome) {
       if (tool.roi && !worked)
@@ -608,6 +794,23 @@ const ChatImage = (() => {
       return
     }
     const r = d.outcome
+    if (d.prior) {
+      const mode = select(
+        'ci-origin',
+        'Compare to',
+        [
+          ['last', 'Previous step'],
+          ['original', 'Original image'],
+        ],
+        d.compareOriginal ? 'original' : 'last',
+        (v) => {
+          d.compareOriginal = v === 'original'
+          updateBody(m, body)
+        },
+      )
+      body.append(mode)
+      d.before = d.compareOriginal ? d.prior.original : d.prior.after
+    }
     const caption = [size(r), tool.effect ? 'Display adjustment' : r.step].filter(Boolean).join(' · ')
     if (d.before === d.after && (r.tables.length || r.plots.length)) {
       const retained = el('details', 'ci-details')
@@ -636,6 +839,7 @@ const ChatImage = (() => {
     )
     trace.disabled = messages.at(-1) !== m
     if (!trace.disabled) body.append(trace)
+    if ((d.prior?.steps.length || 0) + 1 < ImageSequence.limit) picker(m, body)
     const line = el('div', 'ci-actions')
     const more = button('border ci-settings', '', () => openReview(m))
     more.title = 'Edit the preview in Image Lab'
@@ -694,6 +898,17 @@ const ChatImage = (() => {
       )
       return
     }
+    d.stable = stable(d)
+    if (!d.stable) {
+      root.append(
+        el(
+          'small',
+          'cd-warn',
+          'The selection or source changed. Reselect the original image or start a new preview.',
+        ),
+      )
+      return
+    }
     if (d.receipt || key(d) !== d.key || (d.outcome && !matches(d, target(d)))) {
       reset(m)
     }
@@ -711,6 +926,7 @@ const ChatImage = (() => {
         ),
       )
     }
+    if (d.prior) history(d, root)
     if (d.sample?.recipe?.steps.length > 1) {
       const n = d.sample.recipe.steps.length - 1
       root.append(
@@ -734,7 +950,12 @@ const ChatImage = (() => {
     for (const m of messages) {
       const d = m.image
       if (!d || !views.get(m)?.isConnected || d.pending) continue
-      if (d.receipt ? !receiptCurrent(d) : key(d) !== d.key || (d.outcome && !matches(d, target(d))))
+      if (
+        d.receipt
+          ? !receiptCurrent(d)
+          : d.stable !== stable(d) ||
+            (d.stable && (key(d) !== d.key || (d.outcome && !matches(d, target(d)))))
+      )
         paint(m)
     }
   }
@@ -751,7 +972,7 @@ const ChatImage = (() => {
   }
   function openReview(m) {
     const d = m.image
-    if (!d.input || !messages.includes(m) || d.pending || !matches(d, target(d)))
+    if (!d.input || !messages.includes(m) || d.pending || !stable(d) || !matches(d, target(d)))
       return toast('Preview again with the current source.')
     return openImageLab({
       target: target(d),
@@ -774,7 +995,7 @@ const ChatImage = (() => {
       $('#lab').open
     )
       return
-    if (!matches(d, t) || (update && !t)) {
+    if (!stable(d) || !matches(d, t) || (update && !t)) {
       reset(m)
       d.error = 'Choose the image and preview the result again.'
       paint(m)
@@ -790,6 +1011,7 @@ const ChatImage = (() => {
         d.input !== input ||
         doc !== here ||
         revision !== saveIteration ||
+        !stable(d) ||
         !matches(d, target(d)) ||
         dialog.open ||
         !home.hidden ||
@@ -869,5 +1091,18 @@ const ChatImage = (() => {
       job.finish()
     }
   }
-  return { supported, attach, review, starter, prepare, show, preview, launch, cancel, sync }
+  return {
+    supported,
+    attach,
+    review,
+    starter,
+    prepare,
+    show,
+    preview,
+    launch,
+    cancel,
+    sync,
+    follow,
+    continuePreview,
+  }
 })()

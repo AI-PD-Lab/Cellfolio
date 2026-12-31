@@ -2301,6 +2301,7 @@ function createAuthoring(engine, library) {
     ExampleShelf,
     AssistantData,
     AssistantImage,
+    ImageSequence,
     DraftPlacement,
     PlotRevision,
     IconTrace,

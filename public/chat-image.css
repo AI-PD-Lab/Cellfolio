@@ -198,3 +198,48 @@
 #chatPane .bubble:has(.ci-image .ci-copy) .chatImageAction:has(.chatDemo):only-of-type {
   margin-top: 5px;
 }
+
+#chatPane .ci-history ol {
+  margin: 5px 0 8px;
+  padding: 0 0 0 20px;
+}
+#chatPane .ci-history li {
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  font-size: 12px;
+  margin: 4px 0;
+}
+#chatPane .ci-history .cd-order {
+  display: block;
+  margin: 4px 0;
+  overflow-wrap: anywhere;
+}
+#chatPane .ci-picker input[type='search'] {
+  width: 100%;
+  margin: 7px 0;
+  font-size: 12px;
+  height: 30px;
+}
+#chatPane .ci-next {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 185px;
+  overflow: auto;
+}
+#chatPane .ci-next button {
+  background: white;
+  min-height: 32px;
+  flex-shrink: 0;
+  justify-content: space-between;
+  text-align: left;
+  gap: 5px;
+}
+#chatPane .ci-next button small {
+  font-size: 10px;
+  font-weight: 450;
+  color: #666780;
+}
+#chatPane .ci-body .ci-origin {
+  grid-template-columns: 80px minmax(0, 1fr);
+}

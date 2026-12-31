@@ -30,6 +30,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   const name = text('Name for the saved revision.')
   const layerId = text('Exact layer ID from inspect_figure.')
   const sheet = text('Worksheet ID in this project.')
+  const imageSteps = array(record({
+    id:text('Exact image: or effect: tool ID.'),
+    values:simple('object','Scalar method parameters, labeled as in science_catalog.'),
+    scope:oneOf('stack','channel','slice','plane'),
+    beforeMeasurements:bool
+  },['id']),editor.ImageSequence.limit)
   const box = record({
     x: number,
     y: number,
@@ -151,6 +157,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ids: array(layerId, 80),
         sheet: text('Worksheet ID in this saved project for a graph or statistical request. Omit to use a named sheet, the selected chart or the single worksheet.'),
         inputColumns: array(text('Exact column heading in its intended method order.'), 256),
+        previousImage:{
+          ...record({sample:bool,project:id,board,object:layerId,steps:imageSteps},['sample','steps']),
+          description:'Pass back imagePlan from a prior preview. Ask for the next image or display operation, use the exact tool ID, or revise the last setting. The plan holds tool names and settings, never pixel data.',
+        },
         imageSample: simple('boolean','Request the worked example for an image tool. Omit to use one image from ids.'),
         imageOptions: simple('object','Explicit scalar parameters for a single image operation or adjustment. Use the exact parameter names in science_catalog.'),
         imageScope: oneOf('stack','channel','slice','plane'),
@@ -1151,7 +1161,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'edit_image',
-        'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original.',
+        'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. imageSteps adds a sequence of up to 12 catalog tools and their scalar settings. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original.',
         {
           ...base,
           object: layerId,
@@ -1159,6 +1169,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           develop: image.sources.items.properties.develop,
           sourceIndex: index,
           recipe: image.recipe,
+          imageSteps,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
           hideBase:image.recipe.properties.hideBase,
@@ -1184,7 +1195,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'read_image',
-        'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Uses only this project’s image data. Develop previews camera RAW settings on sourceIndex (default 0).',
+        'Inspect a saved image or try a recipe without saving. Return measurements, pixel values, a display preview or the calibrated processed stack. Use imageSteps for a sequence of up to 12 catalog tools. Uses only this project’s image data. Develop previews camera RAW settings on sourceIndex (default 0).',
         {
           id,
           board,
@@ -1192,6 +1203,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           develop: image.sources.items.properties.develop,
           sourceIndex: index,
           recipe: image.recipe,
+          imageSteps,
           append: image.recipe.properties.steps,
           layers: image.recipe.properties.layers,
           hideBase:image.recipe.properties.hideBase,
@@ -2213,8 +2225,16 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     return finish(d, a, { outputs, completed, failed, report, ...(a.includeResults ? { tables } : {}) })
   }
   async function image(a, readonly) {
-    const d = await root(a),
-      { target, sources, recipe } = setupImage(d, a)
+    const d = await root(a)
+    const source=setupImage(d,a)
+    const {target,sources}=source
+    let {recipe}=source
+    if(a.imageSteps){
+      check(['recipe','append','layers','hideBase','tone','develop','sourceIndex'].every(key=>a[key]==null),
+        'Use imageSteps separately from a full recipe, display layers or raw development options.')
+      const catalog=await science.run('image_catalog')
+      recipe=editor.ImageSequence.assemble(catalog,source,a.imageSteps).input.recipe
+    }
     if (readonly) {
       const { maxSide, probe, includeRegions, returnPreview, thresholdPreview } = a
       return science.run('image', {
@@ -2844,8 +2864,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       return
     }
     const row = candidates[0]
-    const tool = binding.info(await science.run('image_catalog'), row.id)
-    const base = sample ? await science.run('image_example', { id: row.id }) : binding.source(target)
+    const catalog = await science.run('image_catalog')
+    const chain = editor.ImageSequence
+    const tool = binding.info(catalog, row.id)
+    const prefix = a.previousImage?.steps || []
+    const initial = sample
+      ? await science.run('image_example', { id: prefix[0]?.id || row.id })
+      : binding.source(target)
+    const base = prefix.length ? chain.assemble(catalog, initial, prefix, sample).input : initial
+    const worked = sample && !prefix.length
     const values = { ...row.options, ...a.imageOptions }
     if (a.imageOptions)
       for (const [k, v] of Object.entries(a.imageOptions))
@@ -2853,17 +2880,42 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           !Object.hasOwn(row.options || {}, k) || v === row.options[k],
           'The image options disagree with the request. Check ' + k.slice(0, 40) + '.',
         )
-    const order=sample?-1:binding.measurementIndex(tool,base.recipe)
-    const { input, patch } = binding.assemble(tool, base, { worked: sample, values, scope: a.imageScope, beforeMeasurements:a.imageBeforeMeasurements })
+    const order = worked ? -1 : binding.measurementIndex(tool, base.recipe)
+    const assembled = binding.assemble(tool, base, {
+      worked,
+      values,
+      scope: a.imageScope,
+      beforeMeasurements: a.imageBeforeMeasurements,
+    })
+    const { input } = assembled
+    const steps = [...prefix, chain.step(row.id, values, a.imageScope, a.imageBeforeMeasurements)]
+    result.imagePlan = {
+      sample,
+      ...(a.id ? { project: a.id, board: B.active(doc) } : {}),
+      ...(!sample ? { object: target.id } : {}),
+      steps,
+    }
+    result.imageOrder = chain.sequence(input)
+    const patch = !prefix.length
+      ? assembled.patch
+      : sample
+        ? { sources: input.sources, recipe: input.recipe }
+        : { imageSteps: steps }
+    if (prefix.length) result.text = steps.map((s, i) => i + 1 + '. ' + chain.label(catalog, s)).join('\n')
     const step = a.imageBeforeMeasurements ? input.recipe.steps[order] : binding.last(tool, input.recipe)
     row.inputs = {
       ...(sample ? { sample: true } : { object: target.id, locked: !!target.locked }),
       name: label,
-      ...(order>=0?{beforeMeasurements:!!a.imageBeforeMeasurements,measurementSteps:base.recipe.steps.slice(order).map(s=>s.op)}:{}),
+      ...(order >= 0
+        ? {
+            beforeMeasurements: !!a.imageBeforeMeasurements,
+            measurementSteps: base.recipe.steps.slice(order).map((s) => s.op),
+          }
+        : {}),
       ...(tool.roi ? { region: tool.roi } : {}),
       ...(tool.scope ? { scope: step.scope || 'stack' } : {}),
       options: values,
-      ...(step.params && sample
+      ...(step.params && worked
         ? {
             exampleSettings: tool.fields
               .map((f) => f.key)
@@ -2872,7 +2924,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
               .reduce((a, k) => ({ ...a, [k]: step.params[k] }), {}),
           }
         : {}),
-      ...(sample && input.recipe.steps.length > 1
+      ...(worked && input.recipe.steps.length > 1
         ? { preparation: input.recipe.steps.slice(0, -1).map((s) => s.op) }
         : {}),
     }
@@ -2906,7 +2958,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       simulated: input.sources.some((o) => o.sample),
     }
     result.preview = outcome.preview
-    if (outcome.tables.length) result.image.table = editor.AssistantData.excerpt(outcome.tables[0])
+    if (outcome.tables.length)
+      result.image.table = editor.AssistantData.excerpt(
+        prefix.length ? outcome.tables.at(-1) : outcome.tables[0],
+      )
   }
   async function traceIcon(a) {
     check(!!a.object !== !!a.src, 'Choose either an image layer or embedded pixels.')
@@ -2992,8 +3047,75 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     return response
   }
+  async function continueImage(a) {
+    const chain = editor.ImageSequence,
+      prior = a.previousImage
+    check(
+      science &&
+        prior &&
+        typeof prior.sample === 'boolean' &&
+        Array.isArray(prior.steps) &&
+        prior.steps.length &&
+        prior.steps.length <= chain.limit,
+      'Use imagePlan from an earlier image preview with 1 to 12 steps.',
+    )
+    check(
+      (!a.skill || a.skill === 'image') &&
+        !a.previousFigure &&
+        !a.placement &&
+        !a.sheet &&
+        !a.inputColumns &&
+        !['edit', 'draft'].includes(a.mode),
+      'Use previousImage for a single image preview.',
+    )
+    const { sample, project, board, object } = prior
+    check(
+      (sample && !object) || (!sample && project && board && object),
+      'Keep the original image as the source for this plan.',
+    )
+    check(
+      (a.id == null || a.id === project) &&
+        (a.board == null || a.board === board) &&
+        (a.imageSample == null || a.imageSample === sample) &&
+        (!a.ids?.length || (a.ids.length === 1 && a.ids[0] === object)),
+      'The project, page or selected image differs from the original preview. Start a new plan for another source.',
+    )
+    const catalog = await science.run('image_catalog')
+    const steps = prior.steps.map((s) => chain.clean(catalog, s))
+    const action = chain.follow(steps.at(-1), a.question)
+    check(
+      action,
+      'Name one next step or use an exact image: or effect: tool ID. To edit the last step, give its new setting.',
+    )
+    const next = chain.clean(catalog, action.step)
+    if (action.replace) steps.pop()
+    check(
+      steps.length < chain.limit,
+      'Preview up to 12 changes at once. Apply these steps before continuing.',
+    )
+    for (const [key, value] of Object.entries(a.imageOptions || {})) {
+      check(
+        !Object.hasOwn(next.values, key) || next.values[key] === value,
+        'The requested image options disagree with the follow-up. Check ' + key.slice(0, 40) + '.',
+      )
+    }
+    return {
+      ...a,
+      id: project,
+      board,
+      question: next.id,
+      skill: 'image',
+      imageSample: sample,
+      ids: object ? [object] : [],
+      previousImage: { ...prior, steps },
+      imageOptions: { ...next.values, ...a.imageOptions },
+      imageScope: a.imageScope ?? next.scope,
+      imageBeforeMeasurements: a.imageBeforeMeasurements ?? next.beforeMeasurements,
+    }
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    if(a.previousImage)a=await continueImage(a)
     check(!a.board || a.id, 'Provide a saved project for a specific board.')
     const doc = await root(a)
     const ids = a.ids || []

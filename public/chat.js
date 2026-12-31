@@ -174,7 +174,7 @@ function selectChatSkill(id = '', preset, message) {
   else refreshChat()
   $('#prompt')?.focus()
 }
-async function sendChat(prompt, skill = '') {
+async function sendChat(prompt, skill = '', continueFrom = null) {
   const provider = providers?.find((p) => p.id === modelId)
   if (chatBusy || !provider) return
   const shortcut = AssistantSkills.split(prompt)
@@ -208,7 +208,14 @@ async function sendChat(prompt, skill = '') {
     !chosen &&
     (!requested || ['image', 'edit'].includes(requested)) &&
     ChatIcon.request(prompt, attachment, last, origin)
+  const continuing =
+    !chosen &&
+    !attachment &&
+    !iconRequest &&
+    (!requested || requested === 'image') &&
+    ChatImage.follow(continueFrom || last, prompt)
   const graph =
+    !continuing &&
     !iconRequest &&
     !attachment &&
     !chosen?.plan &&
@@ -231,13 +238,31 @@ async function sendChat(prompt, skill = '') {
     text:
       attachment?.choice && prompt === 'data:' + attachment.choice.method
         ? attachment.choice.title
-        : prompt,
+        : continueFrom
+          ? 'Add ' + (ToolFinder.inspect(prompt)?.title || prompt)
+          : prompt,
     shortcut: requested,
-    localOnly: !!attachment || !!iconRequest || !!graph || !!chosen?.plotEdit || !!chosen?.data,
+    localOnly:
+      !!attachment || !!continuing || !!iconRequest || !!graph || !!chosen?.plotEdit || !!chosen?.data,
     attachmentName: attachment?.sheet?.name || attachment?.name,
   })
   refreshChat()
   try {
+    if (continuing) {
+      const answer = await ChatImage.continuePreview(continuing, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        messages.push(answer)
+        if (continuing.action.replace || !answer.image.methods[0].more) ChatImage.preview(answer)
+      }
+      return
+    }
+    if (continueFrom) {
+      messages.push({
+        text: 'The earlier image preview changed. Check the source and preview again.',
+        localOnly: true,
+      })
+      return
+    }
     if (iconRequest) {
       const answer = await ChatIcon.prepare(iconRequest, task.signal)
       if (answer && key === chatKey && !task.signal.aborted) {
@@ -324,7 +349,10 @@ async function sendChat(prompt, skill = '') {
     } else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey && !task.signal.aborted)
-      messages.push({ text: err.message, localOnly: !!attachment || !!iconRequest || !!graph })
+      messages.push({
+        text: err.message,
+        localOnly: !!attachment || !!continuing || !!iconRequest || !!graph,
+      })
   } finally {
     if (chatTask === task) {
       chatBusy = false
@@ -587,7 +615,11 @@ function chatPanel(p) {
           bubble.append(label)
         }
       }
-      if (m.lab === 'image' && m.actions?.some((id) => /^(?:lab|image|effect):/.test(id))) {
+      if (
+        m.lab === 'image' &&
+        !m.image?.prior &&
+        m.actions?.some((id) => /^(?:lab|image|effect):/.test(id))
+      ) {
         const note = line('')
         note.classList.add('chatImageTarget')
         if (m.image?.attachment) note.dataset.file = m.image.attachment.name

@@ -109,6 +109,7 @@ export const extensions = [
   'public/variables.js',
   'public/assistant-data.js',
   'public/assistant-image.js',
+  'public/image-sequence.js',
   'public/draft-placement.js',
   'public/plot-revision.js',
   'public/icon-trace.js',
