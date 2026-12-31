@@ -8,7 +8,7 @@
 
 Cellfolio is a local scientific illustration and analysis workspace. Draw biological mechanisms and model architectures, work with microscopy stacks, fit curves and lay out a paper or a slide deck. Keep the source, measurements and figure together so you can revise a panel without rebuilding it.
 
-![Version](https://img.shields.io/badge/version-3.5.0-6947dc)
+![Version](https://img.shields.io/badge/version-3.6.0-6947dc)
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)

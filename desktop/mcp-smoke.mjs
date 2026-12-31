@@ -84,6 +84,8 @@ try {
     useModel: false,
   })
   assert.equal(proposed.saved, false)
+  assert.equal(proposed.skill, 'build')
+  assert.equal(proposed.figure.steps.length, 3)
   assert.equal(proposed.commands[0].op, 'diagram')
   assert.equal((await call('list_figures')).figures.length, 0)
   const protein = await call('import_protein', {
@@ -202,6 +204,22 @@ try {
   const modelData = await call('analysis_example', { method: 'fine_gray' })
   const model = await call('analyze_data', { method: 'fine_gray', table: modelData })
   assert.ok(model.tables.length > 1)
+  const map = await call('process_image', {
+    sources: [{ sample: 'motion' }],
+    recipe: {
+      steps: [
+        {
+          op: 'scan.kinetics',
+          roi: { type: 'line', x1: 14, y1: 69, x2: 124, y2: 81 },
+          params: { first: 1, last: 20, view: 'Kymograph', width: 5 },
+        },
+      ],
+    },
+    returnPreview: false,
+    includeScan: true,
+  })
+  assert.equal(map.scan.rows, 20)
+  assert.equal(map.plots[0].raster.height, 20)
   const fiji = !!images.fiji?.builtIn
   assert.ok(fiji, 'Missing the built-in ImageJ tools')
   const steps = [{ op: 'fiji.projection' }, { op: 'fiji.measure' }]

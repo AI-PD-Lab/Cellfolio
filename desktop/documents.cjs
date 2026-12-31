@@ -4,6 +4,7 @@
 const fs = require('node:fs/promises')
 const { constants } = require('node:fs')
 const path = require('node:path')
+const { fileURLToPath } = require('node:url')
 const { randomUUID } = require('node:crypto')
 const LIMIT = 128 * 1024 * 1024
 const project = (name) => /\.cellfolio$/i.test(name)
@@ -147,7 +148,19 @@ function documents({ chooseOpen, chooseSave, remember = () => {}, show, validate
     return true
   }
   function fromArgs(args) {
-    for (const file of args) enqueue(file)
+    for (const file of args) {
+      // The desktop launcher may supply a local file URI instead of a path.
+      if (typeof file === 'string' && /^file:\/\/\//i.test(file)) {
+        try {
+          const url = new URL(file)
+          if (url.host || url.search || url.hash) continue
+          const local = fileURLToPath(url)
+          if (!/^[\\/]{2}/.test(local)) enqueue(local)
+        } catch {
+          /* Ignore malformed launch arguments. */
+        }
+      } else enqueue(file)
+    }
   }
   async function processRequest(req, action) {
     const key = req.headers.get('x-cellfolio-key') || ''

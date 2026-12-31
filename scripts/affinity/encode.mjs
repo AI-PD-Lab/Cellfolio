@@ -347,7 +347,7 @@ export function archive({ data, entries = [], thumbnail, title = '', pages = 1, 
         document: {
           artboardCount: artboards,
           author: '',
-          clientVersion: '3.5.0',
+          clientVersion: '3.6.0',
           hasLinkedResources: false,
           isBeta: false,
           pageCount: pages,

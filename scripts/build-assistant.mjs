@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 import { availableParallelism } from 'node:os'
+import { electronVersion } from '../desktop/version.mjs'
 const root = fileURLToPath(new URL('../', import.meta.url))
 const cache = path.resolve(root, '.assistant-build')
 const release = '7b923e60af99239b876f33c192b736623ab573cf'
@@ -26,7 +27,28 @@ const manifest = [
   ],
 ]
 const out = path.join(cache, 'dist', process.platform + '-' + process.arch)
-const headers = process.env.NODE_HEADERS || path.resolve(path.dirname(process.execPath), '../include/node')
+const windows = process.platform === 'win32'
+const sdk = path.join(cache, 'node_headers', 'include', 'node')
+const headers =
+  process.env.NODE_HEADERS ||
+  (windows ? sdk : path.resolve(path.dirname(process.execPath), '../include/node'))
+const importLibrary = process.env.NODE_LIBRARY || path.join(cache, 'node.lib')
+if (windows) {
+  if (process.arch !== 'x64') throw Error('Use an x64 build host for Windows.')
+  const base = 'https://artifacts.electronjs.org/headers/dist/v' + electronVersion + '/'
+  if (!process.env.NODE_HEADERS)
+    manifest.push([
+      'electron-headers.tar.gz',
+      base + 'node-v' + electronVersion + '-headers.tar.gz',
+      '4fca631fff33d3bdee968e834a39bf85b5175d044b80568408b9b453a0187bb6',
+    ])
+  if (!process.env.NODE_LIBRARY)
+    manifest.push([
+      'node.lib',
+      base + 'win-x64/node.lib',
+      '27dd137ec0edade74bbd9499a6e7927bc07586f32355e262ef2e4b0054c477f5',
+    ])
+}
 const build = path.join(cache, 'build', process.platform + '-' + process.arch)
 const source = path.join(cache, 'llama.cpp-' + release)
 const run = (program, args) => execFileSync(program, args, { stdio: 'inherit', cwd: cache })
@@ -41,8 +63,6 @@ async function exists(file) {
     () => false,
   )
 }
-if (!(await exists(path.join(headers, 'node_api.h'))))
-  throw Error('Set NODE_HEADERS to the directory containing node_api.h for the build.')
 await fs.mkdir(out, { recursive: true })
 for (const [name, url, digest] of manifest) {
   const file = path.join(cache, name)
@@ -72,6 +92,12 @@ for (const [name, url, digest] of manifest) {
     await fs.rename(temp, file)
   } else await verify(file, digest)
 }
+if (windows && !process.env.NODE_HEADERS) {
+  await fs.mkdir(path.join(cache, 'node_headers'), { recursive: true })
+  run('tar', ['-xzf', 'electron-headers.tar.gz', '-C', 'node_headers', '--strip-components', '1'])
+}
+if (!(await exists(path.join(headers, 'node_api.h'))))
+  throw Error('Set NODE_HEADERS to the directory containing node_api.h for the build.')
 run('tar', ['-xzf', path.join(cache, 'llama.tgz')])
 const options = ['-DLLAMA_SOURCE=' + source, '-DNODE_HEADERS=' + headers, '-DCMAKE_BUILD_TYPE=Release']
 if (process.platform === 'darwin')
@@ -81,8 +107,8 @@ if (process.platform === 'darwin')
     '-DGGML_METAL=ON',
   )
 if (process.platform === 'win32') {
-  if (!process.env.NODE_LIBRARY) throw Error('Set NODE_LIBRARY to the Node API import library.')
-  options.push('-DNODE_LIBRARY=' + process.env.NODE_LIBRARY)
+  if (!(await exists(importLibrary))) throw Error('Missing the GUI runtime import library.')
+  options.push('-DNODE_LIBRARY=' + importLibrary, '-A', 'x64')
 }
 run('cmake', ['-S', path.join(root, 'desktop', 'assistant'), '-B', build, ...options])
 run('cmake', [

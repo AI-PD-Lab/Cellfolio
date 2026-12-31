@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
+import { pathToFileURL } from 'node:url'
 import bridge from '../desktop/documents.cjs'
 import { engine } from '../scripts/common.mjs'
 
@@ -104,11 +105,17 @@ test('Only explicit project files are accepted from the OS. Pending opens are in
   local.fromArgs([
     '--mcp',
     'https://example.test/fig.cellfolio',
+    'file://example.test/remote.cellfolio',
+    'file:////example.test/remote.cellfolio',
+    'file:///bad%00name.cellfolio',
+    'file:///broken%%.cellfolio',
+    pathToFileURL(filename).href + '?query',
+    pathToFileURL(filename).href + '#hash',
     'unknown.cellfolio',
     path.join(root, 'data.csv'),
+    pathToFileURL(filename).href,
     filename,
-    filename,
-    second,
+    pathToFileURL(second).href,
   ])
   assert.equal(await (await post('pending')).text(), project())
   assert.equal(await (await post('pending')).text(), project('Other'))

@@ -2,6 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { packager } from '@electron/packager'
+import { electronVersion } from './version.mjs'
 import os from 'node:os'
 import { execFileSync } from 'node:child_process'
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -81,7 +82,7 @@ try {
       platform,
       arch,
       name: 'Cellfolio',
-      electronVersion: '45.8.1',
+      electronVersion,
       appVersion: version,
       electronZipDir: process.env.ELECTRON_ZIP_DIR,
       asar: true,
@@ -91,7 +92,7 @@ try {
       appCategoryType: 'public.app-category.education',
       icon: path.join(root, 'desktop/app'),
       protocols: [{ name: 'Cellfolio figure', schemes: ['cellfolio'] }],
-      win32metadata: { CompanyName: 'Cellfolio Studio', ProductName: 'Cellfolio' },
+      win32metadata: { CompanyName: 'Cellfolio Studio', ProductName: 'Cellfolio', FileDescription: 'Cellfolio scientific figure editor' },
       extendInfo: {
         NSHighResolutionCapable: true,
         CFBundleDocumentTypes: [{
@@ -120,7 +121,7 @@ try {
           UTTypeTagSpecification:{'public.filename-extension':['cfpack']}
         }],
         NSAppleEventsUsageDescription:
-          'Import drawings from ChemDraw when you choose a document or selection.',
+          'Import a chemical drawing when you choose a document or selection.',
       },
     })
     if (platform === 'darwin' && arch === 'arm64' && process.platform === 'darwin') {
@@ -174,6 +175,7 @@ try {
       const packages = extensions.filter(
         (k) => k === 'resvg-js' || k.startsWith('resvg-js-' + platform + '-' + arch),
       )
+      if (includeScience && packages.length < 2) throw Error('The native PNG renderer is required for this platform.')
       if (packages.length > 1) {
         for (const name of packages)
           await fs.cp(path.join(base, name), path.join(res, 'graphics/node_modules/@resvg', name), {

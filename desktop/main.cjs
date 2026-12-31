@@ -5,6 +5,8 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 const base = 'cellfolio://studio'
 app.setName('Cellfolio')
+if (process.platform === 'win32') app.setAppUserModelId('Studio.Cellfolio.Editor')
+if (process.platform === 'linux') app.setDesktopName('cellfolio.desktop')
 const smoke = process.argv.includes('--smoke-test')
 const standaloneCheck =
   smoke && process.env.CELLFOLIO_CONNECTED_TEST !== '1' && process.env.CELLFOLIO_LOCAL_MODEL_TEST !== '1'
