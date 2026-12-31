@@ -392,3 +392,86 @@
     display: none;
   }
 }
+
+#dialog .bis-tabs button[hidden] {
+  display: none;
+}
+#dialog .bis-tabs:has([data-bis='tab:wells']:not([hidden])) button {
+  font-size: 12px;
+  flex: auto;
+  padding-inline: 3px;
+}
+#dialog .bis-tabs:has([data-bis='tab:wells']:not([hidden])) {
+  gap: 3px;
+}
+#dialog #bis-svg.bis-well-brush [data-section] {
+  cursor: default;
+}
+#dialog #bis-svg.bis-well-brush [data-section^='row'] path {
+  cursor: crosshair;
+}
+#dialog #bis-svg.bis-well-brush [data-section^='row'] path:hover {
+  stroke: #5725ce;
+  stroke-width: 1.75px;
+}
+#dialog .bis-well-panel .bis-well-colors {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 0 11px;
+}
+#dialog .bis-well-panel .bis-well-colors button {
+  padding: 4px;
+}
+#dialog .bis-well-panel i {
+  display: inline-block;
+  border-radius: 5px;
+  height: 21px;
+  width: 100%;
+  border: 1px solid #20326736;
+}
+#dialog #bis-wellColor {
+  width: 35px;
+  height: 30px;
+  padding: 2px;
+  cursor: pointer;
+}
+#dialog .bis-well-panel .bis-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+#dialog .bis-well-panel .bis-row button {
+  flex: 1;
+  padding: 5px 6px;
+  font-size: 12px;
+}
+#dialog .bis-well-panel .bis-well-mode {
+  gap: 3px;
+}
+#dialog #bis-address {
+  width: 100%;
+  margin-bottom: 9px;
+}
+#dialog #bis-activeInk {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#dialog #bis-activeInk i {
+  width: 18px;
+  height: 18px;
+}
+#dialog #bis-coord {
+  font-weight: 550;
+  min-height: 33px;
+  padding: 8px;
+  border-radius: 6px;
+  color: #523ab3;
+  background: #f4f1ff;
+  font-size: 12px;
+}

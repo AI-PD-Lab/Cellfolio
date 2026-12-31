@@ -65,7 +65,7 @@ Search **editable antibody** or open the [eight antibody schematics](https://git
 
 <p align="center"><img src="images/antibody-parts.png" width="960" alt="One Fab arm selected in the editor with controls for its heavy and light chains"></p>
 
-Of the 6,546 library drawings, 6,114 have multiple shape elements and 432 have one. Named biological groups are available on selected illustrations. Other icons expose the original paths, shapes or color groups. Embedded raster regions remain images. Traced icons and protein drawings also support part edits. If you move parts outside the original icon bounds they can be clipped. Separate a part first to move it freely on the canvas.
+Of the 6,586 library drawings, 6,154 have multiple shape elements and 432 have one. Named biological groups are available on selected illustrations. Other icons expose the original paths, shapes or color groups. Embedded raster regions remain images. Traced icons and protein drawings also support part edits. If you move parts outside the original icon bounds they can be clipped. Separate a part first to move it freely on the canvas.
 
 ### Change a whole family of colors
 
@@ -75,7 +75,23 @@ Open **Edit parts → Colors** to see related shades together. Pick a family and
 
 ### Start with adjustable artwork
 
-Open **Illustration studio**. Choose a cell, antibody, particle, microbe or organelle. Drag the handles on the preview or adjust the parameters under **Structure**. **Colors** changes the palette and **Groups** controls the components. Save a reusable version to **My icons** or place it on the page. Select the placed icon to resume editing. Release a copy into ordinary shapes when each component needs independent editing.
+Open **Illustration studio**. Choose a biological structure or a piece of lab equipment. Drag the handles on the preview or adjust the parameters under **Structure**. **Colors** changes the palette and **Groups** controls the components. Save a reusable version to **My icons** or place it on the page. Select the placed icon to resume editing. Release a copy into ordinary shapes when each component needs independent editing.
+
+### Draw labware and paint wells
+
+Open **Illustration studio → Tubes and glassware** to choose a tube, flask, bottle or dish. Drag the handles to set its width, height and liquid level. On a hinged tube you can rotate the cover. In **Structure**, try two liquid phases, bands or particles. Adjust the boundary between phases, then choose **Groups** to move, recolor or hide an individual component. The level shows a fraction of the inside height. Use the level for illustration only. It does not measure volume.
+
+<p align="center"><img src="images/glassware.png" width="930" alt="Hinged tube with handles for the lid, liquid level and tube dimensions"></p>
+
+In **Plates and grids**, choose a plate, rack or array. Adjust the rows, columns, spacing, tilt and mark shape. **Row and column labels** draws the addresses as editable paths. A background pattern fills any unpainted position.
+
+<p align="center"><img src="images/paint-wells.png" width="930" alt="A plate with rows A to H, columns 1 to 12 and a block of wells selected for painting"></p>
+
+1. Open **Wells**. Choose a palette color to follow later palette changes, or set a fixed color with **Custom**.
+2. Drag over positions or select **Row**, **Column** or **Block**. To paint by address, enter `A1:B4 C6 H` and click **Paint range**. Use `2:4` for several columns or `*` for all positions.
+3. Hold Option or Alt as you paint to restore the pattern. Undo reverses the last gesture. **Clear custom colors** resets every position, including those outside a resized grid.
+
+Shrinking the grid preserves painted positions. Expand the grid to see them again. A whole-row color in **Groups** takes precedence over individual wells until you remove it.
 
 ## Vector tools
 
@@ -390,7 +406,7 @@ Keep a `.cellfolio` project to revise the text. Converting to outlines or export
 
 ### Find an illustration
 
-Open **Icons** and switch between **Bio icons** (6,204 illustrations) and **ML icons** (342 illustrations). Each collection keeps its search, filters and scroll position while you switch. Pin categories or topics and mark favorites with the heart. Cellfolio remembers the last library you used on this device.
+Open **Icons** and switch between **Bio icons** (6,244 illustrations) and **ML icons** (342 illustrations). Each collection keeps its search, filters and scroll position while you switch. Pin categories or topics and mark favorites with the heart. Cellfolio remembers the last library you used on this device.
 
 **Bio icons** has 20 subject categories. **Cells** brings 521 entries together across collections. Choose **Simple cells** within that category to see 86 simplified or adjustable illustrations, including helper and cytotoxic T cells, dendritic cells, microglia and epithelial cells. **Cell structures** and **Membranes** contain components. **Proteins** includes receptors, transporters, antibodies and structure drawings. Search still recognizes original source categories. Pin any subject to keep it above the results.
 

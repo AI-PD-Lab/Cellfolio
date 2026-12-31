@@ -564,7 +564,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'illustration_guide',
-      'Find adjustable cells, antibodies, microbes, particles and organelles. Choose a preset to inspect its fields, groups, colors and handles. Use edit_figure with op illustration.',
+      'Find adjustable cells, antibodies, microbes, particles, organelles and laboratory artwork. Choose a preset to inspect its fields, groups, colors and handles. Use edit_figure with op illustration.',
       { preset: text('Illustration key from the catalog, such as bio_antibody.') },
     ),
     make(

@@ -33,11 +33,11 @@ function validateSource(t, key) {
         assert.ok(+v >= q.weight / 2 - 0.01 && +v <= 256 - q.weight / 2 + 0.01, key + ' ' + q.key)
   }
 }
-test('The catalog contains 114 deterministic illustrations with stable named groups and individually addressable paths', () => {
+test('The catalog contains 154 deterministic illustrations with stable named groups and individually addressable paths', () => {
   const keys = new Set(library.map((q) => q.id))
   const list = M.list()
-  assert.equal(list.length, 114)
-  assert.equal(new Set(list.map((p) => p.key)).size, 114)
+  assert.equal(list.length, 154)
+  assert.equal(new Set(list.map((p) => p.key)).size, 154)
   for (const { key } of list) {
     assert.ok(keys.has(key))
     const t = M.paint(key)
@@ -61,7 +61,7 @@ test('Every preset can be separated into native paths and keeps an outer layer g
     }
     count += result.things.length
   }
-  assert.equal(count, 3554)
+  assert.equal(count, 5961)
 })
 test('At both structural limits the geometry and all brush widths fit inside the viewport', () => {
   for (const family in M.families)
@@ -186,4 +186,99 @@ test('The MCP guide, inspection and edit transaction use the same structure, pal
   const z = await api.execute('inspect_illustration', { id: next.id, object: 'a' })
   assert.ok(z.settings.values.left < 43)
   assert.equal(z.settings.groups, undefined)
+})
+
+test('Wells accept mixed and reversed ranges, with strict bounds and no duplicates', () => {
+  const v = M.normal('bio_plate96').values
+  const get = (expr) => M.wellTargets(v, expr)
+  assert.deepEqual(get('b2 : A1, B1; a1'), ['A1', 'A2', 'B1', 'B2'])
+  assert.equal(get('b:e').length, 48)
+  assert.equal(get('6:2').length, 40)
+  assert.equal(get('*').length, 96)
+  assert.equal(get('A1 A:H 4 H12').length, 96)
+  for (const expr of ['A1:2', 'A1:H', 'H13', 'Q1', '0', 'A0', '1:2:3', '', '__proto__', null])
+    assert.throws(() => get(expr))
+  for (const wells of [{ P24: 'accent' }, { B4: 'constructor' }, { C8: true }, { D9: '#ef0' }])
+    assert.throws(() => a.edit(make('bio_plate96'), [update({ wells })]))
+  assert.throws(() => a.edit(make('bio_animal'), [update({ wells: { B2: 'feature' } })]))
+})
+
+test('Position colors, organic motifs, variable walls and lettered addresses survive native separation', () => {
+  const s = a.edit(make('bio_plate384'), [
+    update({
+      values: { shape: 'cut', labels: true, inset: true, shine: true, skew: -55, tilt: 72 },
+      wells: { 'A:P': 'feature', P24: '#DD0066', O23: 'core' },
+      colors: { core: '#37b3c9' },
+    }),
+  ]).doc
+  const art = M.paint('bio_plate384', s.things[0].illustration)
+  validateSource(art, '384')
+  assert.equal(art.groups.find((g) => g.key === 'addresses').parts.length, 40)
+  assert.equal(art.parts.find((p) => p.name === 'Well P24').fill, '#dd0066')
+  assert.equal(art.parts.find((p) => p.name === 'Well O23').fill, '#37b3c9')
+  const paths = a.edit(s, [update({ action: 'release' })]).doc.things
+  assert.equal(paths.length, art.parts.length)
+  assert.ok(paths.every((o) => o.kind === 'path'))
+  for (const { key } of M.list().filter((p) => p.family === 'vessel')) {
+    for (const level of [0, 1, 55, 100]) {
+      const t = M.paint(key, { values: { level, pattern: 'layer', wall: M.options.vessel.wall.max } })
+      validateSource(t, key)
+      assert.equal(
+        t.groups.some((g) => g.key === 'liquid'),
+        level !== 0,
+      )
+      const h = t.handles.find((h) => h.key === 'level')
+      assert.equal(M.moveHandle(key, t.settings, 'level', ...h.point, t).values.level, level)
+    }
+  }
+})
+
+test('MCP edits individual wells, handles, and whole row colors without losing temporarily hidden positions', async () => {
+  const api = service(E, memory(), 'http://127.0.0.1:4173')
+  const g = await api.execute('illustration_guide', { preset: 'bio_plate96' })
+  assert.match(g.wells, /B2:C4/)
+  const p = await api.execute('import_figure', { project: d })
+  let id = p.id
+  const edit = async (...commands) => {
+    id = (await api.execute('edit_figure', { id, commands })).id
+  }
+  const inspect = (object = 'a') => api.execute('inspect_illustration', { id, object })
+  await edit(
+    {
+      op: 'illustration',
+      options: { preset: 'bio_plate96', id: 'a', wells: { 'H9:H12': '#FFDDAA', 'a1:c2': 'core' } },
+    },
+    add('bio_microtube', 'v'),
+  )
+  let t = await inspect()
+  assert.equal(Object.keys(t.settings.wells).length, 10)
+  assert.equal(t.settings.wells.H11, '#ffddaa')
+  await edit(
+    update({
+      values: { rows: 4, cols: 5, labels: false },
+      wells: { B1: null },
+      groups: { rowA: { color: '#bb0066' } },
+    }),
+  )
+  t = await inspect()
+  assert.equal(t.settings.wells.B1, undefined)
+  assert.equal(t.settings.wells.H11, '#ffddaa')
+  assert.ok(!t.parts.some((p) => p.name === 'Well H11' || p.group === 'addresses'))
+  await edit(update({ values: { rows: 8, cols: 12, labels: true }, wells: { H10: null } }))
+  const next = await inspect()
+  assert.equal(next.settings.wells.H11, '#ffddaa')
+  assert.ok(next.parts.some((p) => p.name === 'Well H11'))
+  assert.ok(next.parts.some((p) => p.name === 'Column 12'))
+  assert.equal(next.groups.find((g) => g.key === 'rowA').color, '#bb0066')
+  assert.equal(next.settings.wells.H10, undefined)
+  await edit(
+    update({ groups: { cap: { rotation: 60, scale: 1.55 }, liquid: { rotation: 90, scale: 0.6 } } }, 'v'),
+  )
+  const tube = await inspect('v')
+  const h = tube.handles.find((q) => q.key === 'level')
+  const cap = tube.handles.find((q) => q.key === 'open')
+  await edit(update({ action: 'handle', handle: 'open', x: cap.point[0], y: cap.point[1] }, 'v'))
+  assert.equal((await inspect('v')).settings.values.opening, tube.settings.values.opening)
+  await edit(update({ action: 'handle', handle: 'level', x: h.point[0] + 15, y: h.point[1] }, 'v'))
+  assert.ok((await inspect('v')).settings.values.level > tube.settings.values.level)
 })

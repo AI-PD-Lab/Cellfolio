@@ -87,6 +87,7 @@ export const extensions = [
   'public/bio-design.js',
   'public/bio-motifs.js',
   'public/bio-presets.js',
+  'public/bio-lab.js',
   'public/layer-project.js',
   'public/slide-project.js',
   'public/pdf-project.js',
@@ -174,7 +175,7 @@ const { catalog: entries, art: nativeArtwork } = vm.runInNewContext(
     read('public/art.js') +
     ';' +
     read('public/ml-art.js') +
-    ';' + ['bio-design','bio-motifs','bio-presets','bio-catalog'].map(k=>read('public/'+k+'.js')).join(';\n') +
+    ';' + ['bio-design','bio-motifs','bio-presets','bio-lab','bio-catalog'].map(k=>read('public/'+k+'.js')).join(';\n') +
     ';({catalog:[...own,...bio],art})',
 )
 export const catalog = entries

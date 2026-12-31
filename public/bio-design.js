@@ -15,6 +15,8 @@ const BioDesign = (() => {
     particle: 'Particles',
     microbe: 'Microbes',
     organelle: 'Cell structures',
+    vessel: 'Tubes and glassware',
+    array: 'Plates and grids',
   }
   const palettes = {
     lagoon: ['#224d70', '#94deda', '#477cba', '#32a89f', '#f3ac52', '#e5f8ee'],
@@ -261,6 +263,92 @@ const BioDesign = (() => {
       count: field('Speckles', 12, 0, 44),
       seed: field('Variation', 7, 1, 999),
     },
+    array: {
+      form: choice('Support', 'plate', {
+        plate: 'Plate',
+        rack: 'Tube rack',
+        array: 'Grid',
+        strip: 'Connected strip',
+      }),
+      labels: flag('Row and column labels'),
+      rows: field('Rows', 8, 1, 16),
+      cols: field('Columns', 12, 1, 24),
+      depth: field('Base height', 12, 0, 45),
+      tilt: field('Row spacing (%)', 82, 32, 115),
+      skew: field('Side offset', 0, -93, 93),
+      shape: choice('Mark shape', 'round', {
+        round: 'Round',
+        square: 'Square',
+        cut: 'Rounded square',
+        diamond: 'Diamond',
+      }),
+      size: field('Diameter (%)', 78, 24, 96),
+      inset: flag('Inner ring', true),
+      shine: flag('Highlight', false),
+      pattern: choice('Pattern', 'empty', {
+        empty: 'Empty',
+        filled: 'One color',
+        row: 'Alternating rows',
+        col: 'Alternating columns',
+        checks: 'Checkerboard',
+        edge: 'Border',
+        cross: 'Diagonals',
+        step: 'Steps',
+        ramp: 'Light to dark',
+        center: 'Center',
+        spots: 'Scattered',
+      }),
+      tones: field('Repeating colors', 3, 2, 5),
+      seed: field('Variation', 27, 1, 999),
+    },
+    vessel: {
+      form: choice('Vessel', 'tube', {
+        tube: 'Round bottom tube',
+        micro: 'Tapered tube',
+        cone: 'Conical tube',
+        vial: 'Straight vial',
+        cuvette: 'Cuvette',
+        beaker: 'Beaker',
+        cylinder: 'Graduated cylinder',
+        flask: 'Conical flask',
+        round: 'Round flask',
+        bottle: 'Reagent bottle',
+        dish: 'Dish',
+      }),
+      width: field('Width', 64, 32, 215),
+      height: field('Height', 174, 28, 220),
+      neck: field('Neck width (%)', 38, 20, 85),
+      wall: field('Glass thickness', 4, 2, 8),
+      closure: choice('Top', 'none', {
+        none: 'Open',
+        screw: 'Threaded cap',
+        lid: 'Cover',
+        flip: 'Hinged cap',
+        plug: 'Stopper',
+      }),
+      opening: field('Opening angle', 0, 0, 164),
+      lift: field('Lift cap', 0, 0, 72),
+      level: field('Liquid level (%)', 55, 0, 100),
+      pattern: choice('Contents', 'plain', {
+        plain: 'Uniform',
+        layer: 'Two phases',
+        bands: 'Separated bands',
+        pellet: 'Sediment',
+        bubbles: 'Bubbles',
+        dots: 'Particles',
+        speckles: 'Colonies',
+      }),
+      lower: field('Lower portion (%)', 27, 4, 91),
+      count: field('Count', 11, 1, 42),
+      seed: field('Variation', 9, 1, 999),
+      graduations: field('Scale divisions', 0, 0, 24),
+      label: choice('Label', 'none', {
+        none: 'None',
+        white: 'Blank',
+        stripe: 'Colored stripe',
+        barcode: 'Bar code',
+      }),
+    },
     organelle: {
       form: choice('Structure', 'mito', {
         mito: 'Folded organelle',
@@ -306,6 +394,17 @@ const BioDesign = (() => {
       Fibers: 'pili length tails reach wave curl tailSide',
       Contents: 'sites count seed',
     },
+    array: {
+      Layout: 'form rows cols labels depth tilt skew',
+      Marks: 'shape size inset shine',
+      Colors: 'pattern tones seed',
+    },
+    vessel: {
+      Shape: 'form width height neck wall',
+      Contents: 'level pattern lower count seed',
+      Cap: 'closure opening lift',
+      Markings: 'graduations label',
+    },
     organelle: { Structure: 'form aspect width count depth curve', Details: 'detail seed' },
   }
   const presetMap = new Map()
@@ -317,6 +416,8 @@ const BioDesign = (() => {
       antibody: 'Proteins',
       particle: 'Nanotechnology',
       organelle: 'Intracellular_components',
+      vessel: 'Lab_apparatus',
+      array: 'Lab_apparatus',
       microbe: 'Microbes & parasites',
     }[family]
     presetMap.set(id, { key: id, title, family, palette, look, values, tags, category: cat })
@@ -350,7 +451,7 @@ const BioDesign = (() => {
     assert(presetMap.has(id), 'Choose an adjustable illustration.')
     return presetMap.get(id)
   }
-  const fields = ['look', 'palette', 'weight', 'colors', 'values', 'groups']
+  const fields = ['look', 'palette', 'weight', 'colors', 'values', 'groups', 'wells']
   const normal = (id, a = {}) => {
     const preset = definition(id),
       schema = options[preset.family]
@@ -398,11 +499,20 @@ const BioDesign = (() => {
       if (v.color != null) q.color = color(v.color)
       if (Object.keys(q).length) groups[k] = q
     }
+    const wells = {}
+    if (a.wells != null) {
+      assert(preset.family === 'array' && literal(a.wells), 'Only plates and grids have well colors.')
+      for (const [k, v] of Object.entries(a.wells)) {
+        assert(/^[A-P](?:[1-9]|1[0-9]|2[0-4])$/.test(k), 'Use a position from A1 through P24.')
+        wells[k] = typeof v === 'string' && Object.hasOwn(roles, v) ? v : color(v)
+      }
+    }
     return {
       look,
       palette,
       weight,
       values,
+      ...(Object.keys(wells).length ? { wells } : {}),
       ...(Object.keys(colors).length ? { colors } : {}),
       ...(Object.keys(groups).length ? { groups } : {}),
     }
@@ -603,13 +713,14 @@ const BioDesign = (() => {
       // Direct controls follow a part even after a group-level transform. The
       // center translates the pivot itself, so its drag stays in drawing axes.
       const owner =
-        preset.family === 'antibody'
+        axes.group ||
+        (preset.family === 'antibody'
           ? key
           : preset.family === 'particle'
             ? { width: 'envelope', reach: 'markers', size: 'core' }[key]
             : preset.family === 'cell' && key !== 'width'
               ? 'nucleus'
-              : 'body'
+              : 'body')
       const g = groups.find((v) => v.key === owner)
       if (g?.hidden) return
       const angle = (g?.rotation || 0) + (owner === 'nucleus' && key === 'size' ? a.values.angle : 0)
@@ -767,6 +878,16 @@ const BioDesign = (() => {
       preset: p,
       defaults: art.settings,
       fields: options[p.family],
+      ...(p.family === 'array'
+        ? {
+            wells:
+              'Set wells to a map from A1, B2:C4, rows B:D, columns 2:6 or * to a color role or hex color. Set null to clear a position. Rows A to P, columns 1 to 24. Hidden positions reappear when the grid expands.',
+            example: {
+              op: 'illustration',
+              options: { preset: 'bio_plate96', wells: { A1: 'accent', B4: '#009d92' } },
+            },
+          }
+        : {}),
       sections: sections[p.family],
       groups: art.groups,
       handles: art.handles,
@@ -840,7 +961,7 @@ const BioDesign = (() => {
   function merge(id, previous, a) {
     const base = normal(id, previous)
     const out = { ...base, ...param(a) }
-    for (const k of ['values', 'groups', 'colors'])
+    for (const k of ['values', 'groups', 'colors', 'wells'])
       if (a[k] != null) {
         assert(literal(a[k]), 'Check ' + k + '.')
         out[k] = { ...base[k] }
@@ -854,6 +975,59 @@ const BioDesign = (() => {
       }
     return normal(id, out)
   }
+  function wellTargets(values, expression) {
+    const { rows, cols } = values
+    assert(
+      typeof expression === 'string' && expression.trim() && expression.length <= 2048,
+      'Choose positions such as A1 or B2:D6.',
+    )
+    const list = expression
+      .toUpperCase()
+      .trim()
+      .replace(/\s*:\s*/g, ':')
+      .split(/[\s,;]+/)
+    assert(list.length <= 384, 'Choose up to 384 position ranges.')
+    const result = new Set()
+    const parse = (token) => {
+      if (token === '*') return [-1, -1]
+      const match = /^([A-P])?([1-9]|1\d|2[0-4])?$/.exec(token)
+      assert(match && token, 'Use A1, A1:C4, a row letter, a column number or * for all positions.')
+      const r = match[1] ? match[1].charCodeAt(0) - 65 : -1,
+        c = match[2] ? +match[2] - 1 : -1
+      assert(r < rows && c < cols, 'Position ' + token + ' falls outside this grid.')
+      return [r, c]
+    }
+    for (const token of list) {
+      const pair = token.split(':')
+      assert(pair.length <= 2, 'Choose a first and last position.')
+      const [y, x] = parse(pair[0]),
+        [b, a] = parse(pair.at(-1))
+      assert(x < 0 === a < 0 && y < 0 === b < 0, 'Use two cells, two rows or two columns per range.')
+      for (let r = y < 0 ? 0 : Math.min(y, b); r <= (y < 0 ? rows - 1 : Math.max(y, b)); r++)
+        for (let c = x < 0 ? 0 : Math.min(x, a); c <= (x < 0 ? cols - 1 : Math.max(x, a)); c++)
+          result.add(String.fromCharCode(65 + r) + (c + 1))
+    }
+    return [...result]
+  }
+  function expandWells(key, input, previous) {
+    if (input.wells == null) return input
+    assert(
+      definition(key).family === 'array' && literal(input.wells) && Object.keys(input.wells).length <= 384,
+      'Choose up to 384 position colors on a plate or grid.',
+    )
+    const values = normal(key, { values: { ...previous?.values, ...input.values } }).values
+    const wells = {}
+    for (const [range, tone] of Object.entries(input.wells)) {
+      // A settings snapshot may contain painted positions temporarily
+      // outside a smaller grid. New requests are always checked in bounds.
+      const addresses =
+        input.action === 'change' && /^[A-P](?:[1-9]|1[0-9]|2[0-4])$/.test(range)
+          ? [range]
+          : wellTargets(values, range)
+      for (const where of addresses) wells[where] = tone
+    }
+    return { ...input, wells }
+  }
   function update(o, a = {}) {
     assert(o?.kind === 'icon' && has(o.key) && !o.locked, 'Choose an unlocked adjustable illustration.')
     const key = a.preset || o.key
@@ -864,6 +1038,7 @@ const BioDesign = (() => {
     )
     assert(key === o.key || action === 'change', 'Use change to replace the illustration preset.')
     const prev = paint(o.key, o.illustration)
+    a = expandWells(key, a, action === 'change' ? null : prev.settings)
     let settings
     if (action === 'handle') settings = moveHandle(key, o.illustration, a.handle, a.x, a.y, prev)
     else if (action === 'reset' || action === 'change') {
@@ -899,7 +1074,8 @@ const BioDesign = (() => {
       else delete o.parts
     }
     if (o.partSets)
-      PartSets.assign(o,
+      PartSets.assign(
+        o,
         action !== 'reset' && definition(o.key).family === definition(key).family
           ? PartSets.remap(o.partSets, prev.parts, next.parts)
           : [],
@@ -1015,7 +1191,7 @@ const BioDesign = (() => {
     return result
   }
   const argumentsList =
-    'action preset look palette weight colors values groups group handle x y w h rot layerName id'
+    'action preset look palette weight colors values groups group wells handle x y w h rot layerName id'
   function create(d, a, put) {
     const key = definition(a.preset).key
     const target = put(d, 'icon', a, 182, 182, { key, rot: num(a.rot ?? 0, -36000, 36000) })
@@ -1043,6 +1219,7 @@ const BioDesign = (() => {
     update,
     create,
     argumentsList,
+    wellTargets,
     release,
   }
 })()

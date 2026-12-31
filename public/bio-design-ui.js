@@ -113,6 +113,18 @@ const BioDesignUI = (() => {
       if (!v.tails) drop('tailSide reach wave curl')
       if (v.form === 'sphere') drop('aspect')
       if (['pair', 'chain'].includes(v.form)) drop('count')
+    } else if (family === 'array') {
+      if (['array', 'strip'].includes(v.form)) drop('depth')
+      if (v.form === 'array') drop('skew')
+      if (v.pattern !== 'spots') drop('seed')
+      if (!['spots', 'checks', 'row', 'col'].includes(v.pattern)) drop('tones')
+    } else if (family === 'vessel') {
+      if (!['round', 'bottle', 'flask'].includes(v.form)) drop('neck')
+      if (v.closure !== 'flip') drop('opening')
+      if (['flip', 'none'].includes(v.closure)) drop('lift')
+      if (!v.level) drop('pattern lower count seed')
+      if (!['layer', 'pellet'].includes(v.pattern)) drop('lower')
+      if (!['dots', 'bubbles', 'speckles'].includes(v.pattern)) drop('count seed')
     } else if (family === 'organelle') {
       if (!['mito', 'plastid', 'golgi', 'reticulum', 'ribosome'].includes(v.form)) drop('curve')
       if (['ribosome', 'pool', 'droplet'].includes(v.form)) drop('count')
@@ -172,6 +184,7 @@ const BioDesignUI = (() => {
         b('tab:form', null, 'Structure') +
         b('tab:paint', null, 'Colors') +
         b('tab:groups', null, 'Groups') +
+        b('tab:wells', null, 'Wells') +
         '</div><div id="bis-props"></div></div></div>' +
         '<div class="bis-bottom">' +
         b('save', 'bookmark-plus', 'Save to My icons') +
@@ -250,6 +263,9 @@ const BioDesignUI = (() => {
       library.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
     }
     function draw() {
+      if (view === 'wells' && family() !== 'array') view = 'form'
+      action('tab:wells').hidden = family() !== 'array'
+      stage.classList.toggle('bis-well-brush', view === 'wells')
       rendered = M.paint(key, settings)
       if (!selected()) group = rendered.groups.find((g) => !g.hidden)?.key || rendered.groups[0].key
       const ink = mapping(),
@@ -264,7 +280,7 @@ const BioDesignUI = (() => {
       stage.style.width = stage.style.height = zoom * 100 + '%'
       action('zoomIn').disabled = zoom >= 3
       action('zoomOut').disabled = zoom <= 1
-      action('handles').classList.toggle('chosen', showHandles && view !== 'groups')
+      action('handles').classList.toggle('chosen', showHandles && !['groups', 'wells'].includes(view))
       const g = selected()
       if (view === 'groups') {
         const element = stage.querySelector('[data-section="' + group + '"]')
@@ -282,7 +298,7 @@ const BioDesignUI = (() => {
             '" rx="4"/>'
           stage.insertAdjacentHTML('beforeend', box)
         }
-      } else if (showHandles) {
+      } else if (showHandles && view !== 'wells') {
         const handles = rendered.handles
           .map(
             (h) =>
@@ -300,11 +316,13 @@ const BioDesignUI = (() => {
         stage.insertAdjacentHTML('beforeend', handles)
       }
       tip.textContent =
-        view === 'groups'
-          ? 'Drag a group to position it. Adjust its size and rotation on the right.'
-          : showHandles
-            ? 'Drag the purple handles, or click a part to edit its group.'
-            : 'Click a part to edit the whole group.'
+        view === 'wells'
+          ? 'Click or drag to paint. Hold Option or Alt to restore the pattern.'
+          : view === 'groups'
+            ? 'Drag a group to position it. Adjust its size and rotation on the right.'
+            : showHandles
+              ? 'Drag the purple handles, or click a part to edit its group.'
+              : 'Click a part to edit the whole group.'
       if (!gest) status(rendered.groups.length + ' groups · ' + rendered.parts.length + ' paths')
       const ok = rendered.groups.some((g) => !g.hidden && g.parts.length)
       if (!ok) error('Keep a visible group.')
@@ -407,19 +425,121 @@ const BioDesignUI = (() => {
       )
     }
     const folds = new Map()
+    let markInk = 'feature',
+      customInk = '#ff7747',
+      brushMode = 'one',
+      addresses = '',
+      lastAddress = ''
+    function wellFields() {
+      const palette = M.colors(settings)
+      const n = Object.keys(settings.wells || {}).length
+      const override = Object.values(settings.groups || {}).some((g) => g.color)
+      const ink = markInk === 'custom' ? customInk : palette[markInk]
+      return `<div class="bis-well-panel">
+        <h4>Paint positions</h4>
+        <div class="bis-well-colors">
+          ${Object.entries(palette)
+            .map(
+              ([k, tone]) =>
+                `<button data-bis="wellInk:${k}" title="${esc(M.roles[k])}" aria-label="Paint with ${esc(M.roles[k])}" type="button" class="${markInk === k ? 'chosen' : ''}"><i style="background:${tone}"></i></button>`,
+            )
+            .join('')}
+        </div>
+        <div class="bis-row">
+          ${b('wellInk:custom', 'pipette', 'Custom', 'Paint with custom color', markInk === 'custom')}
+          <input type="color" id="bis-wellColor" aria-label="Custom position color" value="${customInk}">
+          ${b('wellInk:erase', 'eraser', 'Erase', 'Return to pattern', markInk === 'erase')}
+        </div>
+        <div class="bis-row bis-well-mode">
+          ${[
+            ['one', 'One'],
+            ['row', 'Row'],
+            ['col', 'Column'],
+            ['block', 'Block'],
+          ]
+            .map(([k, title]) => b('wellMode:' + k, null, title, title, brushMode === k))
+            .join('')}
+        </div>
+        <p id="bis-coord" role="status">${esc(lastAddress || 'Move over a position to see its address.')}</p>
+        <h4>By address</h4>
+        <input id="bis-address" type="text" maxlength="2048" placeholder="A1:C3, D5, H8" aria-label="Well addresses" value="${esc(addresses)}">
+        <div class="bis-row bis-well-apply">
+          ${b('wellRange', markInk === 'erase' ? 'eraser' : 'paint-bucket', markInk === 'erase' ? 'Erase range' : 'Paint range')}
+          ${ink ? `<span id="bis-activeInk"><i style="background:${ink}"></i>${esc(ink)}</span>` : ''}
+        </div>
+        ${hint('Use A1 for one position, B2:C4 for a block, A for a row, 3 for a column, or * for all. Separate ranges with commas.')}
+        ${['outline', 'solid', 'mono'].includes(settings.look) ? hint('Choose Flat color or Shaded to see the individual colors in full.') : ''}
+        ${override ? hint('Groups with their own color take precedence. Clear that color in Groups to see the individual marks.') : ''}
+        <h4>${n} custom ${n === 1 ? 'position' : 'positions'}</h4>
+        ${b('wellClear', 'rotate-ccw', 'Clear custom colors', 'Restore the pattern at all positions')}
+      </div>`
+    }
+    function hitAddress(event) {
+      const piece = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-piece]')
+      if (piece && stage.contains(piece))
+        return /^(?:Well|Rim|Shine) ([A-P]\d{1,2})$/.exec(piece.getAttribute('data-name'))?.[1]
+    }
+    function markPositions(expression, paint, original = null) {
+      const list = M.wellTargets(settings.values, expression)
+      if (!gest) record()
+      const wells = { ...(original || settings.wells) }
+      for (const location of list) {
+        if (paint === null) delete wells[location]
+        else wells[location] = paint
+      }
+      settings.wells = wells
+    }
+    function wellBrush(event, start) {
+      const address = hitAddress(event)
+      if (!address) return
+      const row = address[0],
+        col = address.slice(1)
+      lastAddress = address + ' · row ' + row + ' · column ' + col
+      if (e('coord')) e('coord').textContent = lastAddress
+      if (start) {
+        event.preventDefault()
+        record()
+        const brush =
+          event.altKey || markInk === 'erase' ? null : markInk === 'custom' ? customInk : markInk
+        gest = {
+          id: event.pointerId,
+          well: true,
+          brush,
+          changed: true,
+          origin: address,
+          initial: { ...settings.wells },
+        }
+        stage.setPointerCapture(event.pointerId)
+      }
+      if (!gest?.well || event.pointerId !== gest.id || gest.last === address) return
+      gest.last = address
+      const expr =
+        brushMode === 'row'
+          ? row
+          : brushMode === 'col'
+            ? col
+            : brushMode === 'block'
+              ? gest.origin + ':' + address
+              : address
+      markPositions(expr, gest.brush, brushMode === 'block' ? gest.initial : null)
+      draw()
+      status(expr + ' · ' + (gest.brush ? M.roles[gest.brush] || gest.brush : 'Restored'))
+    }
     function inspect() {
       const last = panelBox.dataset.mode,
         y = panelBox.scrollTop,
         scroll = panelBox.querySelector('.bis-groups')?.scrollTop
       for (const el of panelBox.querySelectorAll('details')) folds.set(el.dataset.bisbox, el.open)
-      panelBox.innerHTML = { form: controls, paint: paintFields, groups: groupFields }[view]()
+      panelBox.innerHTML = { form: controls, paint: paintFields, groups: groupFields, wells: wellFields }[
+        view
+      ]()
       panelBox.dataset.mode = view
       panelBox.scrollTop = view === last ? y : 0
       for (const el of panelBox.querySelectorAll('details'))
         if (folds.has(el.dataset.bisbox)) el.open = folds.get(el.dataset.bisbox)
       if (scroll && view === 'groups') panelBox.querySelector('.bis-groups').scrollTop = scroll
       if (view === 'groups') action('group:' + group)?.scrollIntoView({ block: 'nearest' })
-      for (const name of ['form', 'paint', 'groups'])
+      for (const name of ['form', 'paint', 'groups', 'wells'])
         action('tab:' + name).classList.toggle('chosen', name === view)
       icons()
     }
@@ -447,6 +567,7 @@ const BioDesignUI = (() => {
     }
     stage.onpointerdown = (event) => {
       if (working || gest || event.button !== 0) return
+      if (view === 'wells') return wellBrush(event, true)
       const handle = event.target.closest('[data-bih]')?.dataset.bih
       const target = event.target.closest('[data-section]')?.dataset.section
       if (!handle && !target) return
@@ -465,6 +586,7 @@ const BioDesignUI = (() => {
       stage.setPointerCapture(event.pointerId)
     }
     stage.onpointermove = (event) => {
+      if (view === 'wells') return wellBrush(event, false)
       if (!gest || event.pointerId !== gest.id) return
       if (!gest.changed && Math.hypot(event.clientX - gest.client[0], event.clientY - gest.client[1]) < 2)
         return
@@ -550,6 +672,19 @@ const BioDesignUI = (() => {
     }
     panelBox.oninput = (event) => {
       try {
+        if (event.target.id === 'bis-address') {
+          addresses = event.target.value
+          return
+        }
+        if (event.target.id === 'bis-wellColor') {
+          customInk = event.target.value
+          markInk = 'custom'
+          for (const btn of panelBox.querySelectorAll('[data-bis^="wellInk:"]'))
+            btn.classList.toggle('chosen', btn.dataset.bis === 'wellInk:custom')
+          if (e('activeInk'))
+            e('activeInk').innerHTML = '<i style="background:' + customInk + '"></i>' + esc(customInk)
+          return
+        }
         adjust(event.target)
       } catch (e) {
         error(e)
@@ -558,6 +693,7 @@ const BioDesignUI = (() => {
     panelBox.onchange = (event) => {
       try {
         const el = event.target
+        if (el.id === 'bis-wellColor') return inspect()
         if (!el.matches('[data-biv]')) return
         if (el.type === 'number' && !el.value) {
           inspect()
@@ -578,6 +714,10 @@ const BioDesignUI = (() => {
     root.addEventListener('keydown', (event) => {
       const el = event.target
       if (event.isComposing) return
+      if (el.id === 'bis-address' && event.key === 'Enter') {
+        event.preventDefault()
+        return action('wellRange').click()
+      }
       if (el.tagName === 'INPUT' && event.key === 'Enter') {
         event.preventDefault()
         el.blur()
@@ -627,7 +767,13 @@ const BioDesignUI = (() => {
         const options = { action: source ? 'change' : 'insert', preset: key, layerName: name, ...values() }
         const ids = source ? [source.id] : []
         const ops = source && !keep ? [{ op: 'illustration', ids, options: { action: 'reset' } }] : []
-        ops.push({ op: 'illustration', ids, options })
+        // Preserve painted positions outside the current view of a newly resized plate.
+        if (!source && options.wells) {
+          ops.push(
+            { op: 'illustration', as: 'plate', options: { preset: key, layerName: name } },
+            { op: 'illustration', ids: ['@plate'], options: { ...options, action: 'change' } },
+          )
+        } else ops.push({ op: 'illustration', ids, options })
         const result = engine.author.edit(origin, ops)
         if (source) result.doc.things.find((o) => o.id === source.id).layerName = name
         await loadDoc(result.doc)
@@ -667,8 +813,8 @@ const BioDesignUI = (() => {
             zoom = 1
             break
           case 'handles':
-            showHandles = view === 'groups' || !showHandles
-            if (showHandles && view === 'groups') view = 'form'
+            showHandles = ['groups', 'wells'].includes(view) || !showHandles
+            if (showHandles && ['groups', 'wells'].includes(view)) view = 'form'
             break
           case 'undo':
             return restore(past, future)
@@ -710,6 +856,22 @@ const BioDesignUI = (() => {
             keep = false
             group = ''
             zoom = 1
+            break
+          case 'wellInk':
+            markInk = k
+            break
+          case 'wellMode':
+            brushMode = k
+            break
+          case 'wellRange':
+            markPositions(
+              addresses,
+              markInk === 'erase' ? null : markInk === 'custom' ? customInk : markInk,
+            )
+            break
+          case 'wellClear':
+            record()
+            delete settings.wells
             break
           case 'palette':
             record()

@@ -95,7 +95,7 @@ Choose **Images → Picture frame** to give a photograph, micrograph or icon a f
 
 ### Draw cells, complexes and membranes
 
-Choose **Bio icons** for 6,204 illustrations. Start with one of 114 adjustable designs, then change the structure, palette, stroke or individual parts. Make a reusable group of details inside an icon, save a variant to **My icons** or save an entire annotated panel as reusable artwork.
+Choose **Bio icons** for 6,244 illustrations. Start with one of 154 adjustable designs, then change the structure, palette, stroke or individual parts. [Paint individual wells or whole ranges](docs/illustration.md#draw-labware-and-paint-wells) and adjust the liquid level in a tube by dragging. Make a reusable group of details inside an icon, save a variant to **My icons** or save an entire annotated panel as reusable artwork.
 
 <p align="center"><img src="docs/images/illustration-studio.png" width="930" alt="Illustration studio controls for cell shape, surface projections, the nucleus and granules"></p>
 
@@ -260,7 +260,7 @@ File formats preserve different information. Keep the original projects and revi
 
 ## Artwork and credits
 
-The 6,546 included icons come from five collections. The [catalog](public/data.js) records credits for imported drawings.
+The 6,586 included icons come from five collections. The [catalog](public/data.js) records credits for imported drawings.
 
 | Collection | Icons | Origin |
 | --- | ---: | --- |
@@ -268,7 +268,7 @@ The 6,546 included icons come from five collections. The [catalog](public/data.j
 | [Bioicons](https://bioicons.com/) | 2,520 | [Source SVGs](https://github.com/duerrsimon/bioicons/tree/main/static/icons) under the license of each contribution, including CC0, CC BY 3.0 and CC BY 4.0. |
 | [Health Icons](https://healthicons.org/) | 727 | Recolored [CC0](https://creativecommons.org/publicdomain/zero/1.0/) illustrations. |
 | [Protein Data Bank](https://www.rcsb.org/) | 169 | Editable 3D illustrations of [these PDB entries](desktop/accessions.txt). [Source records and credits](docs/structure-sources.md). |
-| Cellfolio | 561 | Original [drawings](public/art.js), [ML components](public/ml-art.js) and [adjustable schematics](public/bio-design.js). |
+| Cellfolio | 601 | Original [drawings](public/art.js), [ML components](public/ml-art.js) and [adjustable schematics](public/bio-design.js). |
 
 **File → Artwork credits** lists the sources used in the figure. Keep the credits with exported artwork, identify modifications, check each license and cite source structures. SVG descriptions can include source names. See [component notices](docs/credits.md) for software, fonts, Lumen and the optional science build.
 

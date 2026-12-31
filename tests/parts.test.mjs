@@ -22,7 +22,7 @@ test('library artwork keeps stable shape indices and does not expose definitions
     else multi++
     assert.equal(expanded.replace(/ data-slot="\d+"/g, ''), svg, o.id)
   }
-  assert.equal(multi, 6114)
+  assert.equal(multi, 6154)
   assert.equal(single, 432)
   const svg = '<svg><defs><mask id="a"><path/></mask></defs><path/><g><rect/></g></svg>'
   assert.equal(

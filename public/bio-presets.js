@@ -1,4 +1,4 @@
-// Distinct, named starting points for the five adjustable drawing families.
+// Distinct, named starting points for adjustable biological illustrations.
 BioDesign.register((add) => {
   const cells = [
     [

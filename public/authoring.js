@@ -82,7 +82,7 @@ function createAuthoring(engine, library) {
       'action values format style start end clear bold italic underline script fit from index padding keepBox hideSource keep separate',
       'Style a frame, range of letters, or curved text. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options.',
     ],
-    illustration: [BioDesign.argumentsList,'Add or update an adjustable cell, antibody, particle, organelle or microbe. Use illustration_guide for the preset catalog, drawing options, and groups. Inspect individual layers with inspect_illustration or edit a single path with parts.'],
+    illustration: [BioDesign.argumentsList,'Add or update an adjustable biological or laboratory illustration. Use illustration_guide for the preset catalog, drawing options, and groups. Inspect individual layers with inspect_illustration or edit a single path with parts.'],
     bioBrush: [
       'action preset palette from samples pad form smooth follow closed points unit spacing offset flipY rot id x y w h layerName ribbon values index section to individual keep',
       'Draw a custom scientific brush along an editable path. Use browse_brushes for tissue, membrane, vessel and filament presets and inspect_brush for details.',

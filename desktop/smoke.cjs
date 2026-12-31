@@ -248,7 +248,7 @@ module.exports = async function audit(win) {
     document.querySelector('[data-library="personal"]').click()
     if(!document.querySelector('.personalGrid'))throw Error('My icons switch failed')
     document.querySelector('[data-library="bio"]').click()
-    if(document.querySelector('[data-a="panel-models"]')||iconLibraries.bio.items.length!==6204)throw Error('Unexpected ML navigation')
+    if(document.querySelector('[data-a="panel-models"]')||iconLibraries.bio.items.length!==6244)throw Error('Unexpected ML navigation')
     document.querySelector('[data-library="ml"]').click()
     if(activeLibrary.items.length!==342||!document.querySelector('[data-icon="ml_mlp"]')||!document.querySelector('[data-a="modelGallery"]'))throw Error('Missing ML icons')
     document.querySelector('[data-library="bio"]').click()

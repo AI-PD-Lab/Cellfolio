@@ -8,7 +8,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Adjustable illustrations (114)
+## Adjustable illustrations (154)
 
 | Category | Illustration | Preset |
 | --- | --- | --- |
@@ -126,6 +126,46 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Intracellular_components | Centriole | `bio_centriole` |
 | Intracellular_components | Lipid droplet | `bio_lipid` |
 | Intracellular_components | Nuclear pore | `bio_pore` |
+| Lab_apparatus | Test tube | `bio_test_tube` |
+| Lab_apparatus | Capped tube | `bio_culture_tube` |
+| Lab_apparatus | Two liquid phases | `bio_two_layers` |
+| Lab_apparatus | Banded tube | `bio_banded_tube` |
+| Lab_apparatus | Tube with stopper | `bio_stopper_tube` |
+| Lab_apparatus | Hinged microtube | `bio_microtube` |
+| Lab_apparatus | Closed microtube | `bio_closed_microtube` |
+| Lab_apparatus | Tube with particles | `bio_micro_suspension` |
+| Lab_apparatus | Graduated conical tube | `bio_graduated_conical` |
+| Lab_apparatus | Tube with sediment | `bio_spin_tube` |
+| Lab_apparatus | Sample vial | `bio_sample_vial` |
+| Lab_apparatus | Marked vial | `bio_cryo_vial` |
+| Lab_apparatus | Optical cuvette | `bio_cuvette` |
+| Lab_apparatus | Empty beaker | `bio_empty_beaker` |
+| Lab_apparatus | Beaker with liquid | `bio_full_beaker` |
+| Lab_apparatus | Beaker with bubbles | `bio_foam_beaker` |
+| Lab_apparatus | Graduated cylinder | `bio_measuring_cylinder` |
+| Lab_apparatus | Conical flask | `bio_erlenmeyer` |
+| Lab_apparatus | Stoppered flask | `bio_shaker_flask` |
+| Lab_apparatus | Round bottom flask | `bio_round_flask` |
+| Lab_apparatus | Flask with two phases | `bio_phase_flask` |
+| Lab_apparatus | Reagent bottle | `bio_stock_bottle` |
+| Lab_apparatus | Glass bottle | `bio_amber_bottle` |
+| Lab_apparatus | Covered dish | `bio_dish_cover` |
+| Lab_apparatus | 6-well plate | `bio_plate6` |
+| Lab_apparatus | 12-well plate | `bio_plate12` |
+| Lab_apparatus | 24-well plate | `bio_plate24` |
+| Lab_apparatus | 48-well plate | `bio_plate48` |
+| Lab_apparatus | 96-well plate | `bio_plate96` |
+| Lab_apparatus | 384-well plate | `bio_plate384` |
+| Lab_apparatus | Plate with color ramp | `bio_plate_shades` |
+| Lab_apparatus | Plate with marked border | `bio_plate_groups` |
+| Lab_apparatus | 8-tube strip | `bio_tube_strip` |
+| Lab_apparatus | Tube rack | `bio_tube_rack` |
+| Lab_apparatus | Sample rack | `bio_vial_block` |
+| Lab_apparatus | Square-well plate | `bio_square_wells` |
+| Lab_apparatus | Spot array | `bio_dot_array` |
+| Lab_apparatus | Tile array | `bio_square_array` |
+| Lab_apparatus | Diamond grid | `bio_diamond_grid` |
+| Lab_apparatus | Rows of strips | `bio_strip_grid` |
 
 ## Biological brushes (51)
 

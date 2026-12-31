@@ -465,6 +465,20 @@ Pass these arguments to `edit_figure`. The preview uses a new canvas and the ser
 }
 ```
 
+## Paint a plate or edit a vessel
+
+Request `illustration_guide` with `preset: "bio_plate96"` or `preset: "bio_microtube"`. The [labware editor](illustration.md#draw-labware-and-paint-wells) uses the same fields. These commands create two independent vector illustrations in `edit_figure`.
+
+```json
+[
+  {"op":"illustration","as":"plate","options":{"preset":"bio_plate96","x":40,"y":50,"w":300,"h":300,"values":{"labels":true},"wells":{"A1:B4 C6":"accent","D10:E12":"#018a77"}}},
+  {"op":"illustration","ids":["@plate"],"options":{"action":"update","wells":{"B2":null,"H":"core"}}},
+  {"op":"illustration","options":{"preset":"bio_microtube","x":370,"y":50,"w":210,"h":300,"values":{"level":40,"opening":88}}}
+]
+```
+
+A null color restores the current pattern. Send the resulting project ID and object ID to `inspect_illustration` to see the expanded position colors, handles and groups. Setting the liquid level controls height in the drawing.
+
 ## Check and collect resources
 
 Use `inspect_resources` with the project ID. The results list placements, repeat counts, source numbers, print dimensions in millimeters, effective ppi, credits and links to measurements. The response omits image bytes. Filter with `condition: "low"`, `minPpi: 300`, `type: "lab"` or a filename query. The source number groups matching artwork in that revision. Use stable layer IDs for edits.

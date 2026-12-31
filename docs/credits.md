@@ -12,7 +12,7 @@ Cellfolio records a source and license for each built-in entry. Use **File → A
 | [Bioicons](https://github.com/duerrsimon/bioicons/tree/main/static/icons) | 2,520 | 465 CC0, 1,376 CC BY 3.0 and 679 CC BY 4.0 drawings. Authorship varies by entry. |
 | [Health Icons](https://healthicons.org/) | 727 | Recolored icons from the CC0 collection. |
 | [Protein Data Bank](https://www.rcsb.org/) | 169 | Cellfolio projections from the [accession list](../desktop/accessions.txt). Cite the relevant structure and paper. Verify the projection in a molecular viewer. |
-| Cellfolio | 561 | Includes 315 original ML components and 114 adjustable schematics. |
+| Cellfolio | 601 | Includes 315 original ML components and 154 adjustable schematics. Cellfolio draws the [vessels and plates](../public/bio-lab.js) from editable vector paths, including the lettering. |
 
 The **Bio icons** and **ML icons** tabs classify the same library by use. Their totals differ from the source collections above. The ML tab also includes 27 sourced icons. Personal artwork remains separate. Cellfolio cannot determine rights to uploaded images, pasted files or private collections. A file name in the credits is a reminder to identify the source.
 
