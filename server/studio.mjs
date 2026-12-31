@@ -119,7 +119,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, guide, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
@@ -2693,8 +2693,9 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     let r = editor.StudioAssistant.suggest(engine, request, env)
     if (
       science &&
-      (r.actions?.length || r.topic) &&
-      /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(task.question)
+      (task.catalog ||
+        ((r.actions?.length || r.topic) &&
+          /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(task.question)))
     ) {
       if (!searchIndex) await workspaceGuide({ limit: 1 })
       if (searchIndex) {
@@ -2730,7 +2731,18 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         .filter(editor.StudioAssistant.canOpen)
         .map((id) => catalog.find((row) => row.id === id))
         .filter(Boolean)
-        .map(({ id, title, mcp }) => ({ id, title, ...(mcp && available.has(mcp.name) ? { mcp } : {}) }))
+        .map(({ id, title, mcp }) => ({
+          id,
+          title,
+          ...(mcp && available.has(mcp.name) ? { mcp } : {}),
+          ...(r.settings?.[id] ? { options: r.settings[id] } : {}),
+        }))
+    }
+    if (r.lab && result.tools?.length) {
+      result.next =
+        r.lab === 'data'
+          ? 'Review the method and input roles with science_catalog. Use analyze_data for supplied data or analyze_figure with a saved worksheet and dryRun true to preview the result.'
+          : 'Inspect the operation with science_catalog. Review the source and settings before process_image or an edit_image preview with dryRun true.'
     }
     let commands = r.commands
     if (r.stages) {

@@ -277,6 +277,179 @@ const StudioAssistant = (() => {
     [/\b(?:assistant|chat|codex|claude)\b/, 'assistant'],
     [/\b(?:tools|workspace|shortcut|preferences|theme)\b/, 'setup'],
   ]
+  // Match a tool, never a worksheet value or a user-supplied executable.
+  // Choosing a suggestion opens the normal review screen for that method.
+  function labReply(E, task, rows) {
+    const { skill } = task
+    const image = skill === 'image'
+    const tools = (rows || []).filter(
+      (row) =>
+        !row.unavailable &&
+        canOpen(row.id) &&
+        (image ? /^(image|effect):/.test(row.id) : /^data:/.test(row.id)),
+    )
+    if (!tools.length)
+      return reply('Open the full desktop app for the built-in graph, statistics and image tools.')
+    const norm = (s) =>
+      basic(s)
+        .replace(/\bt ?tests?\b/g, 't test')
+        .replace(/\bplots?\b/g, 'plot')
+    const phrase = norm(task.raw)
+    const q = phrase
+      .replace(
+        /^(?:(?:please|(?:can|could|would) you|i need|i want|i d like|i would like|me|an?|the|do|use|give|run|make|apply|perform|conduct|carry out|create|generate|compute|show|build|fit|draw|prepare|calculate|open|extract|add|give me|try|new|simple)\s+)+/,
+        '',
+      )
+      .replace(/^(?:plot|graph|chart|visuali[sz]e)\s+/, '')
+      .replace(
+        /\b(?:using|on|to|of|from|for|in|with)\s+(?:(?:the|my|this|these|that|current|selected|first|active|two|three)\s+){0,3}(?:data|results?|worksheet|table|sheet|stack|image|photo|selection|column|chart|graph|sample|micrograph)s?\b.*/,
+        '',
+      )
+      .replace(
+        /\b(?:my|this|the|selected|current)\s+(?:data|image|photo|stack|table|worksheet|sheet)\b/g,
+        '',
+      )
+      .replace(/^(?:an?|the)\b\s*/, '')
+      .trim()
+    const exact = tools.find(
+      (t) =>
+        norm(t.id) === phrase ||
+        norm(t.title) === phrase ||
+        norm(t.title) === q ||
+        t.id.slice(t.id.indexOf(':') + 1) ===
+          task.raw
+            .toLowerCase()
+            .trim()
+            .replace(/^classic\./, 'fiji.'),
+    )
+    const suggestions = []
+    function offer(id) {
+      const o = tools.find((r) => r.id === id)
+      if (!o || suggestions.includes(o) || suggestions.some((r) => basic(r.title) === basic(o.title)))
+        return
+      suggestions.push(o)
+    }
+    const aliases = image
+      ? [
+          [/\b(?:kymograph|line scan|intensity profile|line profile)\b/, 'scan.kinetics scan.profile'],
+          [/\b(?:count|detec\w*|analy\w*)\b.*\bparticles?\b/, 'analyze.particles'],
+          [/\bgaussian blur 3d\b/, 'filters.gaussian3d'],
+          [/\bgaussian blur\b/, 'filters.gaussian'],
+          [
+            /\b(?:rolling ball|subtract background|background subtraction)\b/,
+            'process.subtract_background',
+          ],
+          [/\bz (?:stack )?projection\b/, 'stacks.z_project'],
+          [/\blocal contrast\b/, 'process.clahe'],
+          [/\b(?:image histogram|histogram)\b/, 'analyze.histogram'],
+          [/\b(?:sharpen)\b/, 'process.sharpen'],
+          [/\bdenoise\b/, 'filters.nlmeans filters.rof_denoise'],
+        ]
+      : [
+          [/\b(?:paired|matched)(?: samples?)? t test\b/, 'paired'],
+          [/\b(?:welch|unequal variance)\b.*t test\b/, 'welch'],
+          [/\b(?:unpaired|independent)(?: samples?)? t test\b/, 'welch student'],
+          [/\bone sample t test\b/, 'one_sample'],
+          [/^(?:t test|paired test)$/, 'paired welch student one_sample'],
+          [/^(?:anova|analysis of variance)$/, 'anova repeated factorial'],
+          [
+            /\b(?:(?:two|three|2|3) way repeated measures|repeated measures (?:two|three|2|3) way) anova\b/,
+            'within split_plot',
+          ],
+          [/\b(?:two|three|2|3) way anova\b/, 'factorial'],
+          [/\brepeated measures anova\b/, 'repeated'],
+          [/\b(?:kaplan meier|survival (?:plot|curve|graph)|log rank|survival analysis)\b/, 'survival'],
+          [/\b(?:cox model|cox regression|cox proportional hazards)\b/, 'cox'],
+          [/\bfine gray\b/, 'fine_gray'],
+          [/\b(?:wilcoxon matched|wilcoxon paired|wilcoxon signed rank)\b/, 'wilcoxon signed_rank'],
+          [/\b(?:mann whitney)\b/, 'mann_whitney'],
+          [/\b(?:fisher s? ?exact|chi square|chi squared)\b/, 'contingency'],
+          [/\b(?:roc curve)\b/, 'roc'],
+          [/\b(?:linear model|linear regression)\b/, 'linear'],
+          [
+            /^(?:(?:pearson|spearman|kendall)(?: s)? )?(?:rank )?correlation(?: matrix| coefficient)?$/,
+            'correlation',
+          ],
+          [/^confidence intervals?$/, 'describe proportions poisson_rates'],
+          [/\bdescriptive statistics\b/, 'describe'],
+          [/\b(?:pca|principal component|biplot)\b/, skill === 'plot' ? 'biplot' : 'pca'],
+          [/\b(?:3d scatter|scatter 3d)\b/, 'scatter3d'],
+          [/\b(?:scatterplot matrix|scatter plot matrix)\b/, 'scatter_matrix'],
+          [/^(?:line|scatter|xy|scatterplot|lineplot|point)(?: plot| graph| chart)?\b/, 'xy'],
+          [/\b(?:grouped|stacked|horizontal|vertical|percent|percentage) bar/, 'bars'],
+          [/^(?:barplot|bars?|column)(?: plot| graph| chart)?$/, 'meanbar bars'],
+          [/\b(?:box plot|boxplot|box and whisker)\b/, 'boxplot'],
+          [/^histogram\b/, 'hist'],
+          [/\b(?:donut|pie chart|piechart)\b/, 'pie'],
+          [/^heat map\b/, 'heatmap'],
+          [/\b(?:dot plot|strip plot)\b/, 'dotplot color_strip'],
+          [/\bforest plot\b/, 'forest intervals'],
+        ]
+    if (image && !exact && /\bbrightness\b/.test(q)) offer('effect:light')
+    if (image && /^blur(?:\s|$)/.test(q)) offer('image:filters.gaussian')
+    if (image && /^(?:a |an )?(?:kymograph|line (?:profile|scan)|intensity profile)$/.test(q))
+      offer('image:scan.kinetics')
+    if (!image && /^(?:unpaired|independent)(?: samples?)? t test$/.test(q)) {
+      offer('data:welch')
+      offer('data:student')
+    }
+    if (!suggestions.length && exact) offer(exact.id)
+    if (!suggestions.length) {
+      const alias = aliases.find(([pattern]) => pattern.test(q))
+      if (alias) for (const id of alias[1].split(' ')) offer((image ? 'image:' : 'data:') + id)
+    }
+    if (!suggestions.length && q) {
+      const preferred = tools.filter((r) =>
+        skill === 'stats' ? r.section !== 'graph' : image || r.section === 'graph',
+      )
+      const keywords = q
+        .replace(/\b(?:test|plot|chart|graph|diagram|calculate|analy[sz]e|measure|run)\b/g, ' ')
+        .trim()
+      for (const term of new Set([q, keywords])) {
+        if (!term || term.length > 256) continue
+        for (const row of E.author.ToolIndex.search(preferred, { query: term, limit: 4 }).items)
+          offer(row.id)
+        if (suggestions.length) break
+      }
+    }
+    if (!suggestions.length)
+      return reply(
+        image
+          ? 'Name an image operation, for example “Gaussian blur” or “Analyze particles”.'
+          : 'Give a graph or analysis name, for example “Violin plot” or “Paired t test”.',
+        [image ? 'imageLab' : 'dataLab'],
+      )
+    const first = suggestions[0],
+      actions = suggestions.map((s) => s.id)
+    if (image && first.id.startsWith('image:scan.') && rows.some((r) => r.id === 'lab:lineScan'))
+      actions.unshift('lab:lineScan')
+    const detail = clean(first.help)
+    const note = detail.length <= 210 ? detail : detail.slice(0, 209).replace(/\s+\S*$/, '') + '…'
+    const text = sentences([
+      suggestions.length > 1 ? 'Choose the method that matches your data.' : first.title,
+      suggestions.length === 1 ? note : '',
+      image
+        ? 'Review the source and settings in Image Lab before applying.'
+        : 'Check the worksheet and column assignments in Data Lab before adding the result.',
+    ])
+    const settings = {}
+    if (actions.includes('data:correlation')) {
+      const match = /\b(pearson|spearman|kendall)\b/.exec(phrase)
+      if (match) settings['data:correlation'] = { correlation: match[1] }
+    }
+    if (actions.includes('data:xy')) {
+      if (/\b(?:scatter|scatterplot|point plot)\b/.test(phrase)) settings['data:xy'] = { mark: 'points' }
+      else if (/\bline (?:plot|graph|chart)\b/.test(phrase)) settings['data:xy'] = { mark: 'line' }
+    }
+    if (actions.includes('data:bars')) {
+      if (/\b(?:percent|percentage|100)\b/.test(phrase)) settings['data:bars'] = { barMode: 'percent' }
+      else if (/\bstacked\b/.test(phrase)) settings['data:bars'] = { barMode: 'stack' }
+      else if (/\bhorizontal\b/.test(phrase)) settings['data:bars'] = { barMode: 'horizontal' }
+    }
+    if (actions.includes('data:pie') && /\b(?:pie|piechart|donut)\b/.test(phrase))
+      settings['data:pie'] = { donut: phrase.includes('donut') }
+    return { ...reply(text, actions), lab: image ? 'image' : 'data', settings }
+  }
   function help(E, question, rows) {
     const q = basic(question)
     const keywords = q
@@ -986,6 +1159,7 @@ const StudioAssistant = (() => {
     if (request.previousFigure) return AssistantSkills.revisionRequest(request.previousFigure, task.raw)
     if (mode === 'draft' && AssistantSkills.selectionRequest(task.raw))
       return AssistantSkills.fromSelection(task.raw, c)
+    if (task.catalog) return labReply(E, task, env.rows)
     if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && guideWords.test(q.replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, ' ')))
       return (

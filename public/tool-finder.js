@@ -188,7 +188,7 @@ const ToolFinder = (() => {
       return 'Unlock the selection to edit'
     return ''
   }
-  async function run(row) {
+  async function run(row, source) {
     if (!row) return toast('This tool is unavailable.')
     const warning = blocked(row)
     if (warning) return toast(warning)
@@ -210,7 +210,15 @@ const ToolFinder = (() => {
         if (!record) throw Error('This icon has been removed.')
         return await placePersonal(record)
       }
-      if (prefix === 'data') return await openDataLab({ method: value })
+      if (prefix === 'data') {
+        if (source?.sheetId && !doc.sheets?.some((s) => s.id === source.sheetId))
+          return toast('This worksheet is no longer available. Choose a different sheet.')
+        return await openDataLab({
+          method: value,
+          sheetId: source?.sheetId,
+          initialOptions: source?.options,
+        })
+      }
       if (['image', 'effect', 'lab'].includes(prefix)) {
         const target =
           sel.length === 1 &&
@@ -539,10 +547,10 @@ const ToolFinder = (() => {
     const row = map.get(id)
     return row ? { ...row, blocked: blocked(row) } : null
   }
-  async function launch(id) {
+  async function launch(id, source) {
     staticList()
     if (!map.has(id)) await load()
-    return run(map.get(id))
+    return run(map.get(id), source)
   }
   // The guide only needs public tool names. Do not fetch a person's
   // artwork and icon drawers until they open Find or have custom bindings.

@@ -73,6 +73,7 @@ async function chatResult(provider, intent, state, previous, signal) {
   const local = provider.id === 'built-in'
   const nativeTools =
     local ||
+    intent.catalog ||
     (intent.skill === 'build' && AssistantSkills.selectionRequest(intent.raw)) ||
     (intent.skill === 'edit' && !provider.connected) ||
     (intent.forced && ['find', 'check'].includes(intent.skill))
@@ -80,7 +81,7 @@ async function chatResult(provider, intent, state, previous, signal) {
   const mode = intent.mode
   const ask = {
     question: intent.raw,
-    ...(intent.forced ? { skill: intent.skill } : {}),
+    ...(intent.forced || intent.catalog ? { skill: intent.skill } : {}),
     context: state.context,
   }
   let requested = intent.skill === 'edit' ? 'edit' : mode,
@@ -89,9 +90,10 @@ async function chatResult(provider, intent, state, previous, signal) {
     const env = { refs: state.refs, doc }
     let answer = StudioAssistant.suggest(engine, ask, env)
     if (
-      (answer.actions?.length || answer.topic) &&
-      mode !== 'draft' &&
-      /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(prompt)
+      intent.catalog ||
+      ((answer.actions?.length || answer.topic) &&
+        mode !== 'draft' &&
+        /\b(?:how|where|which|find|open|explain|help|tool|show)\b/i.test(prompt))
     ) {
       env.rows = await ToolFinder.assistantTools()
       if (signal.aborted) return null
@@ -185,6 +187,8 @@ async function sendChat(prompt, skill = '') {
   const recent = chosen || AssistantSkills.latest(messages)
   const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
   const state = AssistantReview.capture()
+  const origin = sel.length === 1 ? one() : null
+  const sheetId = origin?.chart?.link?.sheet || origin?.table?.link?.sheet || origin?.field?.sheet
   const previous = messages
     .slice(-6)
     .map((m) => (m.me ? 'You' : 'Assistant') + ': ' + m.text)
@@ -229,7 +233,16 @@ async function sendChat(prompt, skill = '') {
       messages.push({ ...AssistantReview.receive(r, state), skill: 'edit', source })
     else if (r.draft || Array.isArray(r.stages)) messages.push(draftMessage(makePlan(r, prompt), source))
     else if (typeof r.text === 'string')
-      messages.push({ text: r.text, skill: intent.skill, source, actions: r.actions, topic: r.topic })
+      messages.push({
+        text: r.text,
+        skill: intent.skill,
+        source,
+        actions: r.actions,
+        topic: r.topic,
+        lab: r.lab,
+        labOptions: r.settings,
+        ...(r.lab === 'data' ? { sheetId } : {}),
+      })
     else throw Error('Try rephrasing your request.')
   } catch (err) {
     if (key === chatKey && !task.signal.aborted) messages.push({ text: err.message })
@@ -382,7 +395,7 @@ function chatPanel(p) {
     log.innerHTML =
       '<div class="chatStart">' +
       ico('sparkles') +
-      '<h2>Work on this figure</h2><p>Ask a question, build a diagram or preview changes to your selection.</p></div>'
+      '<h2>Work on this figure</h2><p>Ask about a tool, draft a diagram or work with layers, data and images.</p></div>'
     const prompts = [
       ['workflow', 'Build a figure', () => selectChatSkill('build')],
       [
@@ -443,10 +456,39 @@ function chatPanel(p) {
       if (m === messages.at(-1) && !m.placed) line('Ask for a different layout, palette, step or icon.')
     }
     if (local || m.actions?.length || m.topic) {
+      if (m.lab === 'data') {
+        const sheets = doc.sheets || []
+        if (!sheets.length) line('An example opens first. Paste your data or import a table there.')
+        else {
+          const label = document.createElement('label')
+          label.className = 'chatWorksheet'
+          label.append('Worksheet')
+          const sheet = document.createElement('select')
+          sheet.setAttribute('aria-label', 'Worksheet for this request')
+          sheet.replaceChildren(...sheets.map((s) => new Option(s.name, s.id)))
+          if (sheets.some((s) => s.id === m.sheetId)) sheet.value = m.sheetId
+          m.sheetId = sheet.value
+          sheet.onchange = () => {
+            m.sheetId = sheet.value
+          }
+          label.append(sheet)
+          bubble.append(label)
+        }
+      }
+      if (m.lab === 'image')
+        line(
+          'Uses the image selected when you open the tool. With no image selected, choose a source in Image Lab.',
+        )
       for (const id of m.actions || []) {
         if (!StudioAssistant.canOpen(id)) continue
         const tool = ToolFinder.inspect(id)
-        if (tool && !tool.blocked) button('Open ' + tool.title, () => ToolFinder.launch(id))
+        if (tool && !tool.blocked)
+          button('Open ' + tool.title, () =>
+            ToolFinder.launch(
+              id,
+              m.lab === 'data' ? { sheetId: m.sheetId, options: m.labOptions?.[id] } : undefined,
+            ),
+          )
       }
       if (m.topic && GuideBook.topics.some((t) => t.id === m.topic))
         button('Read the guide', () => GuideUI.open('read', m.topic), 'chatGuide')
@@ -540,9 +582,9 @@ function chatPanel(p) {
     chatInput = input.value
     const slash = /^\/(\w*)$/.exec(chatInput)
     shortcuts(!!slash, slash?.[1]?.toLowerCase() || '')
-    if (!slash && /^\/(build|check|find|edit)\s/i.test(chatInput)) {
+    if (!slash && chatInput.startsWith('/') && /\s/.test(chatInput)) {
       const parsed = AssistantSkills.split(chatInput)
-      selectChatSkill(parsed.skill, parsed.text)
+      if (parsed.skill) selectChatSkill(parsed.skill, parsed.text)
     }
   }
   $('#composer').onsubmit = (e) => {

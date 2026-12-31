@@ -9,7 +9,7 @@ Use the in-app conversation for questions, draft figures and reviewed edits. For
 | Start | Open **Assistant** in the desktop app | Register a local server with an MCP client |
 | Context | A bounded description of the current selection or visible page | The connected Projects collection and its reusable artwork |
 | Editing | Review a proposed change and apply it in the editor | Run tools, preview changes, create revisions and manage library entries |
-| Science | Find and open built-in graphing, analysis and image tools | Analyze worksheets and images with the included desktop science engine |
+| Science | Choose a worksheet, open a graph or statistical method, or review an image operation | Analyze worksheets and images with the included desktop science engine |
 
 ## In-app Assistant
 
@@ -26,6 +26,9 @@ Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs t
 | “Shorten my figure labels to 6 words” | A suggested rewrite for up to six labels from the included model |
 | “Add a 24 base pair DNA brush” | An editable paired strand |
 | “How do I import a CDXML file?” | A step from the guide and a button to open the chemical editor |
+| “Plot a scatterplot” | Pick a worksheet and open the graph with points only. |
+| “Run a paired t test” | Check the two matched columns and settings in Data Lab. |
+| “Make a kymograph of my stack” | Open the path and trace editor for the selected image. |
 | “Draft Input → Encoder → Classifier” | A new figure with your exact stage labels |
 
 <p align="center"><img src="images/assistant-skills.png" width="1040" alt="The assistant updates the title on a draft comparison of two cell types. Both drafts have a preview alongside the unchanged working figure."></p>
@@ -40,6 +43,10 @@ Use the same conversation for questions, drawings and edits. The **Skills** butt
 To start with artwork you already placed, select two to eight icons or text labels. Choose **Skills → Build a figure → Use selection**, or ask “Turn my selected icons into a workflow”. Cellfolio reads rows from left to right and keeps the original icon IDs. Ask for “top to bottom” to use vertical order. You can ask a guide question between revisions.
 
 Use **Revise in chat** under any preview to make another version from that point, even after inserting a copy. Try “Swap steps 1 and 2”, “Move step 3 before step 1” or “Change the icon for step 2 to DNA”. Check the label after changing an icon. Each revision has its own preview and only changes the canvas when you insert it.
+
+**Plot data**, **Analyze data** and **Work on an image** find built-in methods on this device. Choose the worksheet in chat or select an image before opening a tool. Without data, Data Lab starts with a labeled example. Confirm the variables, sample type and settings before adding the output. The assistant does not infer a study design or report a statistic from a prompt.
+
+<p align="center"><img src="images/assistant-data.png" width="1040" alt="A graph of paired changes in a simulated worksheet. The next chat message offers to open a paired t test with that worksheet selected."></p>
 
 The built-in model can make mistakes. Check generated text, stage names, comparisons and figures before using them. Layout checks use bounded layer metadata. The model cannot see the contents of an image. The browser and lighter builds keep layout, editing, exact drafts and guide lookup without generative writing.
 
@@ -104,7 +111,8 @@ The read-only `assist_figure` tool uses the same local editing, guidance and dra
 }
 ```
 
-- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
+- Replace the example IDs with values from `inspect_figure`. The assistant identifies the task from the question. You can also specify `skill` as `build`, `edit`, `plot`, `stats`, `image`, `check` or `find`. Set `useModel` to false for deterministic commands and guide lookup only.
+- For graph, statistics and image requests, `tools` lists matching methods with their catalog lookups. A method can have proposed `options`, such as points for a scatterplot. Review the input requirements and settings before running the method. These lookups do not send worksheet values or pixels to the assistant.
 - Read `source`, `changes` and `commands` and inspect the preview. Rendering includes the visible artwork on the proposed page. No version is saved. The tool has no connection to an outside model.
 - For a draft with all icon matches, the preview shows the new figure. Pass `figure` to `create_figure` to save it with its layout and palette. The diagram command places a compact alternative on an existing page.
 - To build from a selection, include `id` and the selected `ids` and ask for a diagram from the selected icons or labels. To revise one version, pass its `figure` as `previousFigure` with a question such as “Make it a cycle”. This produces a fresh preview when `preview` is true. It does not update a saved project.

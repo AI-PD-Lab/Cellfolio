@@ -946,6 +946,11 @@ const GuideBook = (() => {
         'builder',
       ],
       [
+        'Choose a scientific method',
+        'Ask “Plot a scatterplot”, “Run a paired t test” or “Make a kymograph of my stack”. Choose a worksheet in chat or select an image. Check the input and settings in the editor before adding the output. Each shortcut applies to one message.',
+        'panel:assistant',
+      ],
+      [
         'Inspect a proposal',
         'Compare the original and the proposed layers. Check the wording and visual result before you apply. A single undo restores the original.',
       ],

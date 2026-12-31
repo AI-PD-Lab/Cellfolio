@@ -14,7 +14,7 @@ Generated from the Cellfolio 3.6.0 catalogs by [reference.mjs](../../scripts/ref
 | --- | --- |
 | `assemble_panels` | Build a new editable multi-panel figure from up to 36 saved artboards or selections, or reflow an existing assembly. For new layouts omit id and provide panels with source IDs. Set includeData to copy editable sources. For reflow set id, omit panels to keep order or pass every group id once. inspect_figure reports panelLayout. fitHeight trims extra height. |
 | `asset_guide` | Learn what saved artwork contains and how to exchange a kit or reuse a selection. |
-| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, guide, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
+| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram. Return a prior figure as previousFigure to revise its draft. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
 | `browse_brushes` | Find editable biological brush presets. Provide a preset name to retrieve its complete track and marker recipe. |
 | `browse_icons` | Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution. |
 | `browse_shapes` | List adjustable geometry, arrow, laboratory and flowchart shapes and their value ranges. Use shape in edit_figure to insert or update one. |

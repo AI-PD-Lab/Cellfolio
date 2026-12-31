@@ -7,28 +7,49 @@ const AssistantSkills = (() => {
         id: 'build',
         icon: 'workflow',
         name: 'Build a figure',
-        description: 'Describe a diagram or list its steps',
+        description: 'Describe a diagram',
         example: 'DNA → RNA → protein',
       },
       {
         id: 'edit',
         icon: 'mouse-pointer-2',
         name: 'Edit layers',
-        description: 'Preview changes to the current figure',
+        description: 'Preview a change',
         example: 'Align the selected labels at the top',
+      },
+      {
+        id: 'plot',
+        icon: 'chart-scatter',
+        name: 'Plot data',
+        description: 'Open a graph with a worksheet',
+        example: 'Violin plot',
+      },
+      {
+        id: 'stats',
+        icon: 'calculator',
+        name: 'Analyze data',
+        description: 'Choose a test or model',
+        example: 'Paired t test',
+      },
+      {
+        id: 'image',
+        icon: 'scan-line',
+        name: 'Work on an image',
+        description: 'Filter or measure',
+        example: 'Gaussian blur',
       },
       {
         id: 'check',
         icon: 'scan-eye',
         name: 'Check the layout',
-        description: 'Review spacing, type and contrast',
+        description: 'Spacing, type and contrast',
         example: 'Check the layout',
       },
       {
         id: 'find',
         icon: 'search',
         name: 'Find a tool',
-        description: 'Locate a command or learn how to use it',
+        description: 'Look up commands',
         example: 'Line profiles and motion',
       },
     ].map(Object.freeze),
@@ -53,7 +74,7 @@ const AssistantSkills = (() => {
     /^(?:please )?(?:try again|again|one more(?: time)?|redo that|another (?:one|version|attempt)|try another(?: one| version)?)[.?!]?$/i
   function split(message) {
     const s = String(message ?? '').trim()
-    const hit = /^\/(build|edit|check|find)(?:\s+|$)/i.exec(s)
+    const hit = /^\/(build|edit|check|find|plot|stats|image)(?:\s+|$)/i.exec(s)
     return hit ? { skill: hit[1].toLowerCase(), text: s.slice(hit[0].length).trim() } : { text: s }
   }
   // Match a request to *read* the current selection, never an instruction
@@ -160,6 +181,76 @@ const AssistantSkills = (() => {
       })),
     }
   }
+  function labIntent(q) {
+    const s = plain(q)
+      .toLowerCase()
+      .replace(/[-–]/g, ' ')
+      .replace(
+        /^(?:(?:please|(?:can|could|would) you(?: please)?|i (?:need|want)|i(?:['’]d| would) like)\s+)+/,
+        '',
+      )
+      .trim()
+    if (
+      !s ||
+      arrows.test(s) ||
+      question.test(s) ||
+      /\b(?:delete|remove all|send|run a script|overwrite|download|publish|never|avoid|don['’]t|not|instead of|except|unless)\b/i.test(
+        s,
+      )
+    )
+      return ''
+    if (
+      /^(?:kymograph|line (?:scan|profile)|intensity profile|analy[sz]e particles|subtract background|gaussian blur(?: 3d)?|z (?:stack )?projection|image histogram|median filter|local contrast|otsu threshold|brightness (?:and|&) contrast)[.!?]?$/.test(
+        s,
+      )
+    )
+      return 'image'
+    if (
+      /^(?:(?:one sample|paired|unpaired|independent|welch(?:['’]s)?|student(?:['’]s)?) t ?test|(?:one way |two way |three way |repeated measures )?anova|pca|cox regression|principal component analysis|descriptive statistics|linear regression|mann whitney(?: u)?(?: test)?|wilcoxon signed rank(?: test)?|survival analysis|chi square(?: test)?)[.!?]?$/.test(
+        s,
+      )
+    )
+      return 'stats'
+    if (
+      /^(?:add|build|make|apply|use|plot|draw|create|run|change|set|enhance|measure|extract|show|generate|calculate|get|process|adjust|edit|analy[sz]e|filter|crop|sharpen|blur|denoise|threshold|subtract|count|detect|segment|align)\b/.test(
+        s,
+      ) &&
+      /\b(?:kymograph|line (?:scan|profile)|particles?|z (?:stack )?projection|histogram of (?:(?:this|the|my|a|an|selected|current) )*(?:image|photo|stack)|image histogram|intensity profile|selected (?:image|micrograph|stack)|(?:blur|denoise|sharpen) (?:my |the |this |an )?(?:photo|image)|brightness (?:and|&) contrast|gaussian blur|local contrast|median filter|subtract background|rolling ball|otsu threshold|detection mask)\b/.test(
+        s,
+      ) &&
+      !/\b(?:border|frame|position|place|left|right|center|centre|top|bottom|align selected|group|ungroup|layer name|label|opacity|width|height|rotate|flip|resize)\b/.test(
+        s,
+      )
+    )
+      return 'image'
+    if (
+      /^(?:run|calculate|perform|do|use|compute|fit|carry out|conduct|analy[sz]e|test|compare|give me|a|an)\b/.test(
+        s,
+      ) &&
+      /\b(?:t ?test|z ?test|mann whitney|wilcoxon|anova|analysis of variance|ancova|kruskal|fisher|regression|kaplan meier|cox model|normality|survival analysis|correlation|pca|principal component|log rank|chi square|roc curve|fine gray|paired test|confidence intervals?|descriptive statistics|linear model|dose response|mixed model)\b/.test(
+        s,
+      ) &&
+      !/\b(?:graph|plot|biplot|icon|block|layer)\b/.test(s)
+    )
+      return 'stats'
+    if (
+      /^(?:plot|graph|chart|visuali[sz]e)\s+\S+/.test(s) &&
+      !/\b(?:style|font|change|color|colour|move|resize|legend|title|axis|ticks?|background|width|height)\b/.test(
+        s,
+      )
+    )
+      return 'plot'
+    if (
+      /^(?:(?:build|make|draw|generate|prepare|create|add|give me|use|show)\s+)?(?:me )?(?:(?:a|an|the|new|simple|paired|grouped|stacked|color|colour|horizontal|vertical|3d)\s+){0,5}(?:bar|bars|line|bubble|scatter|xy|box|box and whisker|density|paired|dot|violin|raincloud|ridge|forest|volcano|sankey|venn|network|alluvial|chord|correlation|strip|pie|donut|pca|ternary|survival|waterfall|radar|biplot|upset|quantile|gantt|area|polar|beeswarm|dumbbell|heat ?map|histogram|boxplot|scatterplot)\s*(?:plots?|charts?|graphs?|diagrams?|biplot|curves?)\b/.test(
+        s,
+      ) ||
+      /^(?:(?:build|make|draw|generate|prepare|create|add|give me|show)\s+)?(?:me )?(?:a |an |the )?(?:heat ?map|histogram|boxplot|scatterplot|biplot|piechart|barplot|treemap|correlogram)\b/.test(
+        s,
+      )
+    )
+      return 'plot'
+    return ''
+  }
   function parse(message, { skill, mode, previous } = {}) {
     const input = split(message)
     const raw = input.text,
@@ -169,6 +260,7 @@ const AssistantSkills = (() => {
     if (input.skill && skill && input.skill !== skill) throw Error('Use one shortcut per message.')
     let key = forced
     if (!key && previous && repeat.test(q)) key = previous
+    if (!key) key = labIntent(q)
     if (!key) {
       const base = plain(q)
       const tail = q.replace(start, '')
@@ -221,6 +313,7 @@ const AssistantSkills = (() => {
       question: prompt,
       raw,
       skill: key || '',
+      catalog: ['plot', 'stats', 'image'].includes(key),
       forced: !!forced,
       mode: key === 'build' ? 'draft' : key === 'edit' ? 'edit' : 'chat',
     }
