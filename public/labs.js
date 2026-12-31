@@ -561,7 +561,16 @@ const LabUI = (() => {
     toolbar()
     panelUI()
   }
+  // A drawing can also have kind 'image'. Only offer its pixels to Image Lab
+  // when a source actually exists, never substitute a sample under that drawing.
+  const imageSource = (o) => !!(o?.kind === 'image' && !o.chemical && (o.imageLab || o.src))
+  const selectedImage = () => {
+    const item = sel.length === 1 && one()
+    return imageSource(item) && !item.locked ? item : null
+  }
   const api = {
+    imageSource,
+    selectedImage,
     show,
     shelf,
     request,

@@ -133,6 +133,8 @@ const ToolFinder = (() => {
   }
   function blocked(row) {
     if (row.unavailable) return String(row.unavailable)
+    if (row.id === 'editImageLab' && !LabUI.selectedImage())
+      return 'Select an unlocked image with a pixel source'
     if (row.id === 'group' && LayerPanel.exact()) return 'Already grouped'
     if (!row.need) return ''
     const group = current(),
@@ -222,13 +224,7 @@ const ToolFinder = (() => {
       if (source?.example && ['image', 'effect'].includes(prefix))
         return await openImageLab({ example: id })
       if (['image', 'effect', 'lab'].includes(prefix)) {
-        const target =
-          sel.length === 1 &&
-          one()?.kind === 'image' &&
-          !one().locked &&
-          !['examples', 'newImage', 'bracket'].includes(value)
-            ? one()
-            : null
+        const target = ['examples', 'newImage', 'bracket'].includes(value) ? null : LabUI.selectedImage()
         return await openImageLab({
           target,
           command: prefix === 'effect' ? 'imageLayers' : prefix === 'image' ? 'op:' + value : value,
@@ -332,7 +328,7 @@ const ToolFinder = (() => {
       if (blocked(row)) return blocked(row)
       const [kind] = row.id.split(':')
       if (['effect', 'image'].includes(kind))
-        return sel.length === 1 && one()?.kind === 'image' && !one().locked
+        return LabUI.selectedImage()
           ? 'Open with the selected image'
           : 'Open on a sample image. Select a placed image to work on it.'
       if (['icon', 'mine'].includes(kind)) return 'Insert ' + row.title + ' at the page center'

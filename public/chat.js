@@ -326,6 +326,15 @@ function updateChatScope() {
   const scope = $('#chatScope')
   const from = $('#chatTag .selectionPlan')
   if (from) from.hidden = sel.length < 2
+  const image = LabUI.selectedImage()
+  for (const note of document.querySelectorAll('#chatPane .chatImageTarget')) {
+    const label = image && (image.layerName || image.iconName || 'Selected image')
+    const text = image
+      ? 'Open uses “' + label + '”.'
+      : 'Open starts on a demo. Select one unlocked image to use your own.'
+    const description = text + (note.dataset.sample ? ' Sample opens a separate worked example.' : '')
+    if (note.textContent !== description) note.textContent = description
+  }
   if (scope)
     scope.textContent =
       chatRevision >= 0
@@ -422,6 +431,7 @@ function chatPanel(p) {
       info.textContent = text
       info.className = 'contextReceipt'
       bubble.append(info)
+      return info
     }
     function button(text, run, cls = 'chatTool') {
       const b = document.createElement('button')
@@ -476,8 +486,11 @@ function chatPanel(p) {
           bubble.append(label)
         }
       }
-      if (m.lab === 'image')
-        line('Open works with your selected image. Sample opens a separate example with simulated data.')
+      if (m.lab === 'image' && m.actions?.some((id) => /^(?:lab|image|effect):/.test(id))) {
+        const note = line('')
+        note.classList.add('chatImageTarget')
+        if (m.actions.some((id) => /^(?:image|effect):/.test(id))) note.dataset.sample = 'true'
+      }
       for (const id of m.actions || []) {
         if (!StudioAssistant.canOpen(id)) continue
         const tool = ToolFinder.inspect(id)

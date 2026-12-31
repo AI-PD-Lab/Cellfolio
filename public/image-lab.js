@@ -7,7 +7,8 @@ async function openImageLab({
   effect = null,
   example: initialExample = null,
 } = {}) {
-  if (target && (target.locked || target.kind !== 'image')) return toast('Select an unlocked image.')
+  if (target && (target.locked || !LabUI.imageSource(target)))
+    return toast('Select an unlocked image with a pixel source.')
   const linkedResults = target ? Worksheets.dependents(doc, target.id) : []
   let retainLinks = true
   const {

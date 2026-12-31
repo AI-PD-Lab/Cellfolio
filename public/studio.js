@@ -343,7 +343,13 @@ function paint() {
       (current().some(v=>v.plotGroup) || current().filter(PlotGroups.eligible).length>1
         ? btn('matchGraphs','align-end-horizontal','Match graphs','Align plot areas and share axis ranges','toolCaption') : '') +
       (sel.length===1&&o.kind==='chart'&&o.chart.type==='scientific'?btn('releaseChart','ungroup','Layers','Turn the graph into editable text and vector layers','toolCaption'):'')+
-      (sel.length===1&&o.kind==='image'&&!o.chemical?btn('inset','zoom-in','','Magnify a region')+btn('scaleBar','ruler','','Calibrate image or add linked scale bar')+btn('editImageLab','scan-line','Image Lab','Edit and measure this image','toolCaption'):'')+
+      (sel.length === 1 && o.kind === 'image' && !o.chemical
+        ? btn('inset', 'zoom-in', '', 'Magnify a region') +
+          btn('scaleBar', 'ruler', '', 'Calibrate image or add linked scale bar') +
+          (LabUI.imageSource(o)
+            ? btn('editImageLab', 'scan-line', 'Image Lab', 'Edit and measure this image', 'toolCaption')
+            : '')
+        : '') +
       (sel.length === 1 && PictureFrames.supported(o)
         ? btn('pictureFrame', 'frame', o.picture ? 'Frame' : '', 'Picture frame · fit or replace artwork', 'toolCaption') : '') +
       (sel.length === 1 && !o.picture && ['icon', 'image'].includes(o.kind)
@@ -944,7 +950,8 @@ stage.onpointerdown = (e) => {
         Date.now() - lastClick.time < 370 &&
         (sel.length === 1 || clicked?.group) &&
         !d.toggle &&
-        (['text', 'path', 'chart', 'strand', 'inset', 'diagram', 'table', 'equation', 'contents'].includes(clicked?.kind) || clicked?.picture || hasParts(clicked)||(clicked&&isLine(clicked)&&!clicked.brush))
+        (['text', 'path', 'chart', 'strand', 'image', 'inset', 'diagram', 'table', 'equation', 'contents'].includes(clicked?.kind) ||
+          clicked?.picture || hasParts(clicked) || (clicked && isLine(clicked) && !clicked.brush))
       ) {
         if (sel.length > 1) setSelection([k])
         if (one().contents) acts.pageContents()
@@ -956,6 +963,7 @@ stage.onpointerdown = (e) => {
         else if (one().sequence) acts.sequences()
         else if (one().chemical) acts.editChemical()
         else if (one().trace?.drawing||ProteinArt.fromIcon(one())) acts.editProtein()
+        else if (one().kind === 'image' && !hasParts(one())) acts.editImageLab()
         else if (one().equation) acts.editEquation()
         else if (one().table) acts.editTable()
         else if (one().diagram) acts.editDiagram()

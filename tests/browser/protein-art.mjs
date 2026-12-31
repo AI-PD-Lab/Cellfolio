@@ -78,7 +78,9 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   assert.equal(await run('one().trace.view.chains.find(c=>c.key==="red").color'), '#36a295')
   assert.equal(await run('one().trace.view.chains.find(c=>c.key==="blue").size'), 1.45)
 
-  await click('#options [data-a=editProtein]')
+  await p.waitForSelector('#options [data-a=editProtein]')
+  const proteinId = await run('one().id')
+  await p.locator('#paper .obj[data-id="' + proteinId + '"] > .hit').dblclick()
   await act('style:beads')
   await act('tab:turn')
   await act('angle:Top')
