@@ -346,14 +346,14 @@
 }
 #storyEditor .stMoves {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 5px;
 }
 #storyEditor .stMoves button {
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line);
-  padding: 10px 0 7px;
+  padding: 6px 0;
   font-size: 11px;
   gap: 7px;
 }

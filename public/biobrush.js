@@ -683,7 +683,7 @@ const BioBrush = (() => {
       if (o.closed && k.at + dx > 1) gaps.push([0, k.at + dx - 1])
     }
     function ranges(t) {
-      let segments = [[t.start, t.end]]
+      let segments = [[t.start, Math.min(t.end, o.drawProgress ?? 1)]]
       if (!t.ignoreGaps)
         for (const [a, b] of gaps) {
           const result = []
@@ -1387,7 +1387,10 @@ const BioBrush = (() => {
       return add
     }
     const start = begin('fill', 0, 'Interior')
-    if (o.closed && r.fill) start(g.trace + 'Z', r.fill, 'none', 0, 0)
+    if (o.closed && r.fill && (o.drawProgress ?? 1) > 0.72) {
+      start(g.trace + 'Z', r.fill, 'none', 0, 0)
+      if (o.drawProgress != null) paths.at(-1).alpha = Math.min(1, (o.drawProgress - 0.72) / 0.28)
+    }
     const countsAll = r.tracks.map((t) =>
       lines.includes(t.kind) || t.hidden
         ? 0
@@ -1428,7 +1431,7 @@ const BioBrush = (() => {
     }
     for (const [i, t] of r.pins.entries()) {
       cursor++
-      if (t.hidden) continue
+      if (t.hidden || (o.drawProgress != null && t.at > o.drawProgress)) continue
       const h = g.at(t.at)
       motif(o, t, h, 0, begin('pins', i, alphabet[t.kind]))
       const [x, y] = h.shift(t.offset)
@@ -1449,6 +1452,7 @@ const BioBrush = (() => {
             '" fill="' +
             p.fill +
             '"' +
+            (p.alpha == null ? '' : ' fill-opacity="' + p.alpha + '"') +
             (p.stroke === 'none' ? '' : ' stroke="' + p.stroke + '" stroke-width="' + p.weight + '"') +
             '/>',
         )

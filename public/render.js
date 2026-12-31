@@ -52,6 +52,7 @@ function brushPath(o, stroke, color) {
     )
   }
   for (let i = 0; i <= count; i++) {
+    if (o.drawProgress != null && i / count > o.drawProgress) break
     const at = (i / count) * length
     while (idx < steps && dist[idx] < at) idx++
     const t = (idx - 1 + (at - dist[idx - 1]) / (dist[idx] - dist[idx - 1] || 1)) / steps
@@ -511,7 +512,8 @@ function drawDuplex(o, edit) {
     labels = [],
     beads = []
   const count = d.single ? 1 : 2
-  for (let i = 0; i < n; i++) {
+  const to = n * (o.drawProgress ?? 1)
+  for (let i = 0; i < n && i + 0.5 <= to; i++) {
     const t = (i + 0.5) / n,
       a = axis(t),
       p = side(0, t),
@@ -581,8 +583,12 @@ function drawDuplex(o, edit) {
     }
   }
   for (let s = 0; s < count; s++) {
-    const [l, r] = spans[s]
-    const steps = Math.max(16, (r - l) * (d.look === 'twist' ? 8 : 4))
+    const [l, end] = spans[s]
+    const r = Math.min(end, to)
+    if (r <= l) continue
+    const turns = d.turns ?? Math.max(1, Math.round(n / 10))
+    const samples = d.look === 'twist' ? Math.max(8, (turns * 24) / n) : 4
+    const steps = Math.max(16, Math.ceil((r - l) * samples))
     for (let j = 0; j <= steps; j++) {
       const t = (l + ((r - l) * j) / steps) / n,
         p = side(s, t)
@@ -592,15 +598,16 @@ function drawDuplex(o, edit) {
       '<g data-name="Strand ' +
         (s + 1) +
         '">' +
-        path(rails[s].join('') + (o.closed ? 'Z' : ''), 'none', ink[s], weight) +
+        path(rails[s].join('') + (o.closed && to === n ? 'Z' : ''), 'none', ink[s], weight) +
         '</g>',
     )
     if (d.look === 'twist') {
-      const turns = Math.max(1, Math.round(n / 10))
-      for (let j = 0; j < turns * 2; j++) {
+      // Crossings move with the chosen helix origin, including fractional turns.
+      const offset = (d.phase ?? 0) * 2
+      for (let j = Math.floor(offset); j < turns * 2 + offset; j++) {
         if (j % 2 !== s) continue
-        const a = Math.max(l / n, (j + 0.23) / (turns * 2)),
-          b = Math.min(r / n, (j + 0.77) / (turns * 2))
+        const a = Math.max(l / n, (j + 0.23 - offset) / (turns * 2)),
+          b = Math.min(r / n, (j + 0.77 - offset) / (turns * 2))
         if (a >= b) continue
         const segment = Array.from(
           { length: 25 },
@@ -615,6 +622,7 @@ function drawDuplex(o, edit) {
     }
     if (!o.closed && d.labels)
       for (const [i, t] of [l / n, r / n].entries()) {
+        if (i && r < end) continue
         const p = side(s, t),
           a = axis(t),
           dir = i ? 1 : -1,
@@ -667,6 +675,7 @@ function drawStrand(o, edit) {
     esc(partURI(o)) +
     '"/>'
   const uses = stamps
+    .filter((p) => o.drawProgress == null || p.at <= o.drawProgress)
     .map(
       (p) =>
         '<use href="#' +
@@ -698,8 +707,8 @@ const plotPalettes = {
   violet: ['#6d4ad2', '#139b96', '#d25875', '#b39224'],
   ember: ['#c85434', '#355fac', '#2e967d', '#934eab'],
 }
-function chartDrawing(c) {
-  if (c.type === 'scientific') return ScientificDrawing.render(c)
+function chartDrawing(c, drawProgress) {
+  if (c.type === 'scientific') return ScientificDrawing.render(c, null, null, drawProgress)
   const { type, title, y, headers, rows, palette } = c
   const colors = c.colors || plotPalettes[palette],
     weight = c.thickness ?? 3
@@ -957,6 +966,24 @@ function chartDrawing(c) {
   return b
 }
 
+// Match the moving tip to arc length without moving the original controls.
+function partialLine(l, curve, progress) {
+  const pos = (t) => [l * t, 2 * curve * (1 - t) * t]
+  const steps = 48,
+    dist = [0]
+  for (let i = 1; i <= steps; i++) {
+    const [x, y] = pos(i / steps),
+      [a, b] = pos((i - 1) / steps)
+    dist.push(dist.at(-1) + Math.hypot(x - a, y - b))
+  }
+  const along = dist.at(-1) * progress
+  let i = 1
+  while (i < steps && dist[i] < along) i++
+  const t = (i - 1 + (along - dist[i - 1]) / (dist[i] - dist[i - 1] || 1)) / steps
+  const [x, y] = pos(t)
+  const angle = (Math.atan2(2 * curve * (1 - 2 * t), l) * 180) / Math.PI
+  return { x, y, angle, d: 'M0 0Q' + [(t * l) / 2, t * curve, x, y].join(' ') }
+}
 function svgThing(o, edit) {
   if (o.hidden || o.maskLayer || o.folioHidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
@@ -1000,7 +1027,7 @@ function svgThing(o, edit) {
     b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
   if (o.kind === 'chart') {
     const [cw, ch] = o.chart.type === 'scientific' ? ScienceData.sizes(o.chart) : [640, 400]
-    b = group('scale(' + w / cw + ' ' + h / ch + ')', chartDrawing(o.chart))
+    b = group('scale(' + w / cw + ' ' + h / ch + ')', chartDrawing(o.chart, o.drawProgress))
   }
   if (o.kind === 'text') {
     if (!o.typeset && (o.glyphWidth || o.slant)) {
@@ -1063,7 +1090,8 @@ function svgThing(o, edit) {
       a = (Math.atan2(v - y, u - x) * 180) / Math.PI
     const curve = (o.bend || 0) * l,
       angle = (Math.atan2(2 * curve, l) * 180) / Math.PI
-    const trace = o.brush ? brushCurve(o).trace : 'M0 0Q' + l / 2 + ' ' + curve + ' ' + l + ' 0'
+    const partial = o.drawProgress == null ? null : partialLine(l, curve, o.drawProgress)
+    const trace = o.brush ? brushCurve(o).trace : partial?.d || 'M0 0Q' + l / 2 + ' ' + curve + ' ' + l + ' 0'
     const tip =
       o.tip === 'bar'
         ? path('M0 ' + -sw * 3 + 'V' + sw * 3, 'none', c, sw)
@@ -1074,10 +1102,10 @@ function svgThing(o, edit) {
       'translate(' + x + ' ' + y + ') rotate(' + a + ')',
       (o.brush ? brushPath(o, sw, c) : path(trace, 'none', c, sw)) +
         (o.kind === 'arrow'
-          ? group('translate(' + l + ' 0) rotate(' + -angle + ')', tip) +
+          ? group('translate(' + (partial?.x ?? l) + ' ' + (partial?.y ?? 0) + ') rotate(' + (partial?.angle ?? -angle) + ')', tip) +
             (o.tip === 'double' ? group('rotate(' + (180 + angle) + ')', tip) : '')
           : o.kind === 'leader'
-            ? cir(l, 0, 4, c)
+            ? cir(partial?.x ?? l, partial?.y ?? 0, 4, c)
             : '') +
         (edit ? path(trace, 'none', 'transparent', Math.max(14, o.brush ? sw * 10 : sw)) : ''),
     )

@@ -512,8 +512,32 @@ const Routes = (() => {
   }
   function draw(o, edit, source) {
     const data = source || trace(o)
-    if (data.parts) return data.parts.map((g) => draw(g.object, edit, g)).join('')
-    const { r, d, a, b, samples, label } = data
+    if (data.parts) {
+      if (o.drawProgress == null) return data.parts.map((g) => draw(g.object, edit, g)).join('')
+      const trunk = data.parts[0]
+      const stem = trunk.lengths.at(-1)
+      const reach = Math.max(0, ...data.parts.slice(1).map((g) => g.lengths.at(-1) + dist(trunk.b, g.a)))
+      const target = o.drawProgress * (stem + reach)
+      return data.parts
+        .map((g, i) => {
+          const local = target - (i ? stem + dist(trunk.b, g.a) : 0)
+          if (local <= 0) return ''
+          const size = g.lengths.at(-1)
+          return draw({ ...g.object, drawProgress: local < size ? local / size : undefined }, edit, g)
+        })
+        .join('')
+    }
+    const { r, a, samples, label } = data
+    let { d, b } = data
+    let tangent
+    if (o.drawProgress != null) {
+      const cut = data.at(o.drawProgress)
+      b = cut.p
+      tangent = cut.tangent
+      const length = data.lengths.at(-1) * o.drawProgress
+      const keep = samples.filter((_, i) => data.lengths[i] < length)
+      d = 'M' + [...keep, b].map(fmt).join('L')
+    }
     const c = o.color || '#39445e',
       w = o.weight || 3,
       t = w * r.tipScale
@@ -560,10 +584,10 @@ const Routes = (() => {
       segments ? 'stroke-dasharray="' + segments.map((n) => n * w).join(' ') + '"' : '',
     )
     const start = angle(samples[Math.min(1, samples.length - 1)], a),
-      end = angle(samples.at(-2), b)
+      end = tangent ?? angle(samples.at(-2), b)
     result += marker(r.start, a, start) + marker(r.end, b, end)
     if (edit) result += stroke('transparent', Math.max(14, w), 'pointer-events="stroke"')
-    if (r.label) {
+    if (r.label && (o.drawProgress == null || r.labelAt <= o.drawProgress)) {
       result +=
         '<g transform="translate(' +
         fmt(label.p) +

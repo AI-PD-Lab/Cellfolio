@@ -20,7 +20,7 @@ const StoryUI = (() => {
     `<label class="stCheck"><input data-field="${key}" type="checkbox" ${v ? 'checked' : ''} />${label}</label>`
   const tip = (s) => '<p class="stHint">' + esc(s) + '</p>'
   const sec = (ms) => (ms / 1000).toFixed(2).replace(/0$/, '') + ' s'
-  const anim = { cut: 'Cut', fade: 'Fade', rise: 'Rise', slide: 'Slide', zoom: 'Zoom' }
+  const anim = { cut: 'Cut', fade: 'Fade', rise: 'Rise', slide: 'Slide', zoom: 'Zoom', draw: 'Draw' }
   const formats = {
     gif: 'GIF',
     apng: 'Animated PNG',
@@ -379,7 +379,11 @@ const StoryUI = (() => {
         !matchMedia('(prefers-reduced-motion: reduce)').matches
       pause()
       range = ''
-      picks.clear()
+      // Keep layer controls open when comparing the same object between steps.
+      if (tab === 'layers' && !player) {
+        const keep = new Set(list()[i].layers)
+        for (const id of picks) if (!keep.has(id)) picks.delete(id)
+      } else picks.clear()
       if (animate) {
         seekTo(point.startMs)
         play(point.atMs)
@@ -439,13 +443,14 @@ const StoryUI = (() => {
           .map(([v, n], i) =>
             button(
               'fx-' + v,
-              ['scissors', 'blend', 'move-up', 'move-left', 'zoom-in'][i],
+              ['scissors', 'blend', 'move-up', 'move-left', 'zoom-in', 'pen-line'][i],
               n,
               s.transition === v ? 'active' : '',
             ),
           )
           .join('')}</div>
         ${s.transition === 'cut' ? '' : line(number('duration', 'Duration (s)', s.transitionMs / 1000, 0, 5, 0.05), select('ease', 'Speed', { smooth: 'Smooth', linear: 'Linear' }, s.ease))}
+        ${s.transition === 'draw' ? tip('New brush strokes, lines and graph marks draw in order. Other artwork fades in.') : ''}
         ${at === 0 ? tip('The first step opens immediately. Its transition plays if you move it later.') : ''}
         ${line(button('preview', 'play', 'Preview', 'border'), button('timing', 'copy-check', 'Apply to all', 'border'))}
         <h3>Artwork</h3>
@@ -455,13 +460,15 @@ const StoryUI = (() => {
        `
     }
     function autoForm() {
-      const demo = S.auto(d, chosen(), { order: auto.order })
-      const maximum = demo.length
+      const traceable = (chosen().length ? chosen() : objects).filter(S.drawable)
+      if (!traceable.length && auto.mode === 'draw') auto.mode = 'reveal'
+      const tracing = auto.mode === 'draw'
+      const maximum = tracing ? 2 : S.auto(d, chosen(), { order: auto.order }).length
       return `<div class="stSub">Auto steps</div>
        ${select('scope', 'Start with', { page: 'Entire artboard', ...(selected.length ? { selection: 'Selected layers · ' + selected.length } : {}) }, auto.scope)}
-       ${select('mode', 'Display', { reveal: 'Reveal in sequence', isolate: 'One group at a time', focus: 'Highlight each group' }, auto.mode)}
-       ${select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', layers: 'Every layer', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order', first: 'Selection first, then page' } : {}) }, auto.order)}
-       ${select('count', 'Number of steps', Object.fromEntries([['auto', 'Automatic · ' + maximum], ...Array.from({ length: Math.max(0, maximum - 1) }, (_, i) => ['n' + (i + 1), String(i + 1)])]), auto.count && auto.count < maximum ? 'n' + auto.count : 'auto')}
+       ${select('mode', 'Display', { reveal: 'Reveal in sequence', isolate: 'One group at a time', focus: 'Highlight each group', ...(traceable.length ? { draw: 'Draw strokes and graphs' } : {}) }, auto.mode)}
+       ${tracing ? tip('Two steps draw ' + traceable.length + ' ' + (traceable.length === 1 ? 'layer' : 'layers') + '. Paths keep their shape. Graph axes stay in place.') : select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', layers: 'Every layer', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order', first: 'Selection first, then page' } : {}) }, auto.order)}
+       ${tracing ? '' : select('count', 'Number of steps', Object.fromEntries([['auto', 'Automatic · ' + maximum], ...Array.from({ length: Math.max(0, maximum - 1) }, (_, i) => ['n' + (i + 1), String(i + 1)])]), auto.count && auto.count < maximum ? 'n' + auto.count : 'auto')}
        ${tip('This replaces the current steps in the preview. Undo any time before applying.')}
        ${button('build', 'wand-sparkles', 'Build ' + (auto.count || maximum) + ' ' + ((auto.count || maximum) === 1 ? 'step' : 'steps'), 'primary wide')}
        ${steps ? button('stepBack', 'arrow-left', 'Back to step', 'wide') : ''}`
@@ -494,7 +501,7 @@ const StoryUI = (() => {
        ${
          !o
            ? tip(
-               'Select a layer to edit its position here. Use Shift or ⌘/Ctrl to select more than one. The eye controls visibility for this step.',
+               'Select a layer to edit its position here. Use Shift, Option/Alt or ⌘/Ctrl to select more than one. The eye controls visibility for this step.',
              )
            : `<h3 class="clip" title="${esc(name(o))}">${active.length > 1 ? active.length + ' layers' : esc(name(o))}</h3>
           ${
@@ -510,6 +517,7 @@ const StoryUI = (() => {
               : tip('Move the linked objects to position this connector.')
           }
           ${number('opacity', 'Opacity (%)', 100 * p.opacity, 0, 100)}
+          ${active.every((k) => S.drawable(byId.get(k))) ? number('drawTo', 'Drawn length (%)', p.drawTo * 100, 0, 100, 1) + tip(o.chart ? 'Reveal marks along the X axis. This crops the drawing, leaving the full dataset in the project.' : 'Reveal the path from the start without trimming the original.') : ''}
           ${button('reset', 'rotate-ccw', 'Reset for this step', 'border wide')}
          `
        }`
@@ -723,7 +731,7 @@ const StoryUI = (() => {
         }
         if (tab === 'auto') {
           auto[k] = k === 'count' ? (v === 'auto' ? 0 : Number(v.slice(1))) : v
-          if (k === 'order' || k === 'scope') auto.count = 0
+          if (k === 'order' || k === 'scope' || k === 'mode') auto.count = 0
           if (k === 'scope' && v === 'page' && ['selection', 'first'].includes(auto.order))
             auto.order = 'smart'
           form()
@@ -732,8 +740,8 @@ const StoryUI = (() => {
         if (S.poseFields.includes(k)) {
           edit(
             'pose',
-            { [k]: ['scale', 'opacity'].includes(k) ? v / 100 : v },
-            poseIds(k !== 'opacity'),
+            { [k]: ['scale', 'opacity', 'drawTo'].includes(k) ? v / 100 : v },
+            poseIds(!['opacity', 'drawTo'].includes(k)),
             at,
             true,
           )

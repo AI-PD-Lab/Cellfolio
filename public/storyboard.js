@@ -4,10 +4,10 @@
 const Storyboard = (() => {
   const maxSteps = 60,
     maxLayers = 1500
-  const transitions = ['cut', 'fade', 'rise', 'slide', 'zoom']
+  const transitions = ['cut', 'fade', 'rise', 'slide', 'zoom', 'draw']
   const orders = ['smart', 'reading', 'horizontal', 'vertical', 'stack', 'selection', 'first', 'layers']
-  const modes = ['reveal', 'isolate', 'focus']
-  const poseFields = ['dx', 'dy', 'scale', 'angle', 'opacity']
+  const modes = ['reveal', 'isolate', 'focus', 'draw']
+  const poseFields = ['dx', 'dy', 'scale', 'angle', 'opacity', 'drawTo']
   const fields = ['name', 'holdMs', 'transition', 'transitionMs', 'ease']
   const valid = (ok, why) => {
     if (!ok) throw Error(why)
@@ -58,7 +58,7 @@ const Storyboard = (() => {
       ease: choice(v.ease ?? 'smooth', ['smooth', 'linear']),
     }
   }
-  const neutral = { dx: 0, dy: 0, scale: 1, angle: 0, opacity: 1 }
+  const neutral = { dx: 0, dy: 0, scale: 1, angle: 0, opacity: 1, drawTo: 1 }
   function pose(a) {
     object(a, ['layer', ...poseFields])
     const out = { layer: key(a.layer) }
@@ -68,6 +68,7 @@ const Storyboard = (() => {
       ['scale', 0.05, 10],
       ['angle', -1080, 1080],
       ['opacity', 0, 1],
+      ['drawTo', 0, 1],
     ])
       if (a[k] !== undefined && a[k] !== neutral[k]) out[k] = num(a[k], start, end, k)
     return out
@@ -147,6 +148,21 @@ const Storyboard = (() => {
   const link = (o) => ['arrow', 'line', 'leader'].includes(o.kind)
   const artwork = (o) =>
     ['icon', 'image', 'chart', 'table', 'diagram', 'inset', 'equation'].includes(o.kind)
+  // A draw position belongs to the source geometry. Chart axes and the
+  // sampling of repeated artwork stay fixed for the duration of a reveal.
+  function drawable(o) {
+    return (
+      !!o && (link(o) || o.kind === 'strand' || (o.kind === 'chart' && ScientificDrawing.canDraw(o.chart)))
+    )
+  }
+  function drawPair(all, chosen, a) {
+    valid(a.count == null || a.count === 2, 'Use two steps to draw artwork from beginning to end.')
+    const parts = chosen.filter(drawable)
+    valid(parts.length, 'Select a graph with X and Y axes, a brush stroke or a line.')
+    const clock = timing({ transition: 'draw', transitionMs: 1600, ease: 'linear', ...a })
+    const make = (name) => ({ id: crypto.randomUUID(), name, ...clock, layers: all.map((o) => o.id) })
+    return [{ ...make('Start'), poses: parts.map((o) => ({ layer: o.id, drawTo: 0 })) }, make('Complete')]
+  }
   function smart(items, g) {
     const fixed = [],
       blocks = [],
@@ -246,12 +262,13 @@ const Storyboard = (() => {
         'Select the objects to show first.',
       )
     const chosen =
-      items.length && order !== 'first'
+      items.length && (order !== 'first' || mode === 'draw')
         ? order === 'selection'
           ? items.filter((o) => eligible.has(o.id))
           : all.filter((o) => selected.has(o.id))
         : all
     valid(chosen.length, 'Choose visible layers on this page first.')
+    if (mode === 'draw') return drawPair(all, chosen, a)
     const { units, fixed } = unitsFor(chosen, order === 'first' ? 'reading' : order)
     if (order === 'first') {
       const starts = (u) => u.items.some((o) => selected.has(o.id))
@@ -259,7 +276,8 @@ const Storyboard = (() => {
         others = units.filter((u) => !starts(u))
       units.splice(0, units.length, { items: first.flatMap((u) => u.items) }, ...others)
     }
-    const backdrop = items.length && order !== 'first' ? all.filter((o) => !selected.has(o.id)) : []
+    const backdrop =
+      items.length && (order !== 'first' || mode === 'draw') ? all.filter((o) => !selected.has(o.id)) : []
     backdrop.push(...fixed)
     valid(units.length, 'Choose some artwork to reveal.')
     const count =
@@ -397,6 +415,8 @@ const Storyboard = (() => {
                 keep.delete(o.id)
                 continue
               }
+              if (a.drawTo != null)
+                valid(drawable(o), 'Use drawn length on a line, brush or chart with X and Y axes.')
               const p = { ...keep.get(o.id), layer: o.id }
               for (const k of poseFields) if (a[k] !== undefined) p[k] = a[k]
               valid(
@@ -425,7 +445,7 @@ const Storyboard = (() => {
     return link(o) && !!(o.from || o.to || o.route?.branch?.arms?.some((t) => t.target))
   }
   function info(d) {
-    const shown = new Set(content(d).map((o) => o.id)),
+    const shown = new Map(content(d).map((o) => [o.id, o])),
       used = new Set()
     let time = 0
     const steps = (d.storyboard || []).map((s, i) => {
@@ -433,6 +453,15 @@ const Storyboard = (() => {
       time += i === 0 || s.transition === 'cut' ? 0 : s.transitionMs
       const at = time,
         active = s.layers.filter((id) => shown.has(id))
+      const empty = new Set(
+        (s.poses || [])
+          .filter(
+            (p) =>
+              p.opacity === 0 ||
+              (p.drawTo === 0 && drawable(shown.get(p.layer)) && !shown.get(p.layer).chart),
+          )
+          .map((p) => p.layer),
+      )
       for (const id of active) used.add(id)
       time += s.holdMs
       return {
@@ -442,13 +471,13 @@ const Storyboard = (() => {
         startMs: start,
         atMs: at,
         endMs: time,
-        shown: active.length,
+        shown: active.filter((id) => !empty.has(id)).length,
         omitted: s.layers.length - active.length,
         transition: s.transition,
         ease: s.ease,
       }
     })
-    return { durationMs: time, steps, unused: [...shown].filter((id) => !used.has(id)) }
+    return { durationMs: time, steps, unused: [...shown.keys()].filter((id) => !used.has(id)) }
   }
 
   function motion(s) {
@@ -457,6 +486,7 @@ const Storyboard = (() => {
     return (id) => (layers.has(id) ? { ...neutral, ...map.get(id) } : null)
   }
   function entry(a, kind, o, reverse) {
+    if (kind === 'draw' && drawable(o)) return { ...a, drawTo: 0 }
     const v = { ...a, opacity: 0 }
     if (kind === 'slide') v.dx += (reverse ? -1 : 1) * Math.min(96, Math.max(14, 0.56 * o.w))
     if (kind === 'rise') v.dy += (reverse ? -1 : 1) * Math.min(72, Math.max(12, 0.4 * o.h))
@@ -494,6 +524,10 @@ const Storyboard = (() => {
         ? interpolate(a || entry(b, s.transition, o, false), b || entry(a, s.transition, o, true), t)
         : b
       if (!p || p.opacity <= 0) return z
+      if (p.drawTo < 1 && drawable(o)) {
+        if (!p.drawTo && !o.chart) return z
+        z.drawProgress = p.drawTo
+      }
       seen.add(o.id)
       z.opacity = (o.opacity ?? 1) * p.opacity
       if (!connected(o) && (p.scale !== 1 || p.angle || p.dx || p.dy)) {
@@ -622,6 +656,7 @@ const Storyboard = (() => {
       instructions: [
         'Use build to replace the storyboard on the active page. With a selection, other visible layers form a common background. The default smart order keeps workflow icons with their labels.',
         'Choose reveal, isolate or focus. Optionally request a smaller count. To specify an exact layer order, pass order selection with IDs or aliases in that order. Use first to introduce the selected groups before the rest of the page, or layers for each layer separately.',
+        'Choose mode draw for two steps that trace the selected lines, brush strokes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
         'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',
         'Set name, holdMs (50–60000), transition, transitionMs (0–5000) and ease (smooth or linear). Transition into the first step is skipped.',
@@ -645,6 +680,7 @@ const Storyboard = (() => {
     validate,
     remap,
     connected,
+    drawable,
     auto,
     edit,
     stepIndex,

@@ -1355,7 +1355,32 @@ const ScientificDrawing = (() => {
         panels: panes.map((v) => [v.left, v.top, v.right, v.bottom]),
       }
     }
+    // Clip only data marks. Keep the final scales, grid, ticks and labels,
+    // including layouts with axis breaks or a reversed or vertical X axis.
+    let reveal = ''
+    if (g.drawProgress != null) {
+      const along = xLength * g.drawProgress
+      const start = (horizontal ? T : L) + (xFlip ? xLength - along : 0)
+      const id = 'cftrace' + ++serial
+      const clip = horizontal ? [-8000, start, 16000, along] : [start, -8000, along, 16000]
+      const [x, y, width, height] = clip.map(fmt)
+      add(
+        '<defs><clipPath id="' +
+          id +
+          '"><rect x="' +
+          x +
+          '" y="' +
+          y +
+          '" width="' +
+          width +
+          '" height="' +
+          height +
+          '"/></clipPath></defs>',
+      )
+      reveal = '<g clip-path="url(#' + id + ')">'
+    }
     if (p.raster) {
+      if (reveal) add(reveal)
       const clip = 'cfmap' + ++serial
       add(
         '<defs><clipPath id="' +
@@ -1374,6 +1399,7 @@ const ScientificDrawing = (() => {
       )
       paintScan(g, p, ramp, coord)
       add('</g>')
+      if (reveal) add('</g>')
     }
     const grid = s.grid ?? (g.classic || s.theme === 'clean' ? 'none' : 'major')
     const gridDash = grid === 'dotted' ? 'dot' : 'solid'
@@ -1393,6 +1419,7 @@ const ScientificDrawing = (() => {
     if (['both'].includes(grid) || ((grid === 'major' || grid === 'dotted') && !horizontal)) {
       for (const tick of vAxis.ticks) GraphAxes.spine(g, horiz, Vpos(tick), true, hair, 1, false, gridDash)
     }
+    if (reveal) add(reveal)
     for (const pane of panes) {
       region = pane
       const { left: xl, right: xr, top: yt, bottom: yb } = pane
@@ -1905,6 +1932,7 @@ const ScientificDrawing = (() => {
       g.clipTrace(null)
       above.forEach((f) => f())
     }
+    if (reveal) add('</g>')
     region = null
     const keepH = GraphAxes.thin(hAxis, tickH, Hpos, fs, estimate, !angle)
     const keepV = GraphAxes.thin(vAxis, tickV, Vpos, fs, estimate, false)
@@ -2117,21 +2145,28 @@ const ScientificDrawing = (() => {
   function effective(c) {
     return c.groupView?.limits ? {...c, style:{...c.style,...c.groupView.limits}} : c
   }
-  function measure(c) {
+  function canDraw(c) {
     const shape = c?.plot?.series?.[0]?.shape
-    if (!shape || c.plot.facets || ['heat','donut','pie'].includes(shape) || SpecialPlots.kind(shape))
-      throw Error('Choose individual graphs with X and Y axes.')
+    return (
+      !!shape && !c.plot.facets && !['heat', 'donut', 'pie'].includes(shape) && !SpecialPlots.kind(shape)
+    )
+  }
+  function measure(c) {
+    if (!canDraw(c)) throw Error('Choose individual graphs with X and Y axes.')
     const g = context(c, null)
     let measurement
-    g.measureFrame=(l,t,r,b,h,v,axes)=>{ measurement={frame:[l,t,r,b],...axes} }
-    cartesian(c,g)
+    g.measureFrame = (l, t, r, b, h, v, axes) => {
+      measurement = { frame: [l, t, r, b], ...axes }
+    }
+    cartesian(c, g)
     if (!measurement) throw Error('This graph has no common axis frame.')
     return measurement
   }
-  function render(c, trace, audit) {
+  function render(c, trace, audit, drawProgress = 1) {
     c = effective(c)
     const g = context(c, typeof trace === 'function' ? trace : null)
     g.audit = audit
+    if (drawProgress >= 0 && drawProgress < 1) g.drawProgress = drawProgress
     if (c.groupView?.frame) g.commonFrame = c.groupView.frame
     if (c.table) table(c, g)
     else if (c.plot.facets) FacetPlots.draw(c, g, trace, { context, cartesian, legend, fmt })
@@ -2139,10 +2174,9 @@ const ScientificDrawing = (() => {
       SpecialPlots.draw(c, g, { legend, axis, format, mix, estimate, shade, pathLine, clamp, fmt, xml })
     else if (c.plot.series[0].shape === 'heat') {
       if (typeof PositionMaps !== 'undefined' && PositionMaps.active(c.plot, g.s))
-        PositionMaps.draw(c,g,{estimate,format,shade,fmt,xml,clamp,mix})
+        PositionMaps.draw(c, g, { estimate, format, shade, fmt, xml, clamp, mix })
       else heatmap(c, g)
-    }
-    else if (['donut', 'pie'].includes(c.plot.series[0].shape)) circular(c, g)
+    } else if (['donut', 'pie'].includes(c.plot.series[0].shape)) circular(c, g)
     else cartesian(c, g)
     const out = g.out.join('') + '</g>'
     if (/(?:d|x|y|cx|cy|width|height|r)="[^"]*(?:NaN|Infinity)/.test(out))
@@ -2167,5 +2201,5 @@ const ScientificDrawing = (() => {
       '</svg>'
     )
   }
-  return { render, svg, format, packDots, measure, effective }
+  return { render, svg, format, packDots, measure, effective, canDraw }
 })()

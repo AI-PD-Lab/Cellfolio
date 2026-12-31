@@ -414,7 +414,9 @@ async function createSlides(lib, project, pages, a, report, nav) {
       )
     }
     function slideChart(o, id) {
-      const result = special(o) ? { reason: 'raster effects' } : SlideCharts.plan(o, renderer.plotPalettes)
+      const result = o.drawProgress != null
+        ? { reason: 'partial chart in presentation' }
+        : special(o) ? { reason: 'raster effects' } : SlideCharts.plan(o, renderer.plotPalettes)
       if (result.reason) {
         report.chartPictures++
         if (report.notes.length < 100)
@@ -446,6 +448,7 @@ async function createSlides(lib, project, pages, a, report, nav) {
     }
     const native = (o, id) => {
       if (o.chart && a.editableCharts) return slideChart(o, id)
+      if (o.drawProgress != null) return ''
       if (o.table) return slideTable(o, id)
       const isLine = ['line', 'arrow', 'leader'].includes(o.kind)
       if (

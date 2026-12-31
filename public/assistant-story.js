@@ -44,12 +44,12 @@ const AssistantStory = (() => {
   const opening = /^(?:present|play|preview)(?: it| this| these| the figure| my figure)?[.!?]?$/
   const present = /^(?:present|play|run|start (?:the )?slide ?show)\b/
   const command =
-    /^(?:i want|i need|make|convert|turn|reveal|present|play|preview|start|show|animate|use|give|set|put|hold|change|switch|duplicate|rename|name|call|label|add|move|remove|delete|include|exclude|hide|scale|resize|rotate|reset|restore|build|create|generate|fade|slide|arrange|split|highlight|isolate|increase|reduce|slow|speed|shorten|lengthen|extend|cut|pause|zoom|bring|reorder|swap|repeat|replace|restart|rebuild|separate)\b/
+    /^(?:i want|i need|make|convert|turn|reveal|present|play|preview|start|show|animate|use|give|set|put|hold|change|switch|duplicate|rename|name|call|label|add|move|remove|delete|include|exclude|hide|draw|scale|resize|rotate|reset|restore|build|create|generate|fade|slide|arrange|split|highlight|isolate|increase|reduce|slow|speed|shorten|lengthen|extend|cut|pause|zoom|bring|reorder|swap|repeat|replace|restart|rebuild|separate)\b/
   function intent(value, context = false) {
     const s = plain(value)
     if (!s || protect.test(s) || inquiry.test(s) || s.length > 1600 || /→|⇒|⟶|--?>|=>/.test(s)) return false
     if (
-      /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these )?(?:chart|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
+      /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
         s,
       )
     )
@@ -139,7 +139,9 @@ const AssistantStory = (() => {
                   )
                 ? 'slide'
                 : null
-    if (transition) timing.transition = transition
+    if (/\b(?:draw[- ](?:in|on)(?: transition)?|draw transition|transition to draw)\b/.test(s))
+      timing.transition = 'draw'
+    else if (transition) timing.transition = transition
     if (/\blinear(?:ly)?\b/.test(s)) timing.ease = 'linear'
     else if (/\b(?:smooth(?:ly)?|ease in)\b/.test(s)) timing.ease = 'smooth'
     for (const m of s.matchAll(timePattern)) {
@@ -148,6 +150,7 @@ const AssistantStory = (() => {
       const l = s.slice(0, m.index),
         r = s.slice(m.index + m[0].length)
       const fx =
+        (/^animate\b/.test(s) && /\b(?:over|in)\s*$/.test(l)) ||
         /\b(?:transitions?|cross[- ]?fade|fade|dissolve|rise|slide in|zoom|fading)(?:\s+(?:in|over|last|for|to|at|time|of|duration|take|be|times|set|should|takes|is)){0,4}\s*$/.test(
           l,
         ) ||
@@ -161,6 +164,14 @@ const AssistantStory = (() => {
     return timing
   }
   function frameMode(s) {
+    if (
+      /^(?:animate|trace|reveal)\b.*\b(?:charts?|graphs?|plots?|curves?|data|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices)\b/.test(
+        s,
+      ) &&
+      !numbered.test(s) &&
+      !/\b(?:one at a time|in order|steps|slides)\b/.test(s)
+    )
+      return 'draw'
     if (/\b(?:highlight|emphasize|emphasise|dim the rest|focus|spotlight)\b/.test(s)) return 'focus'
     if (
       /\b(?:one (?:group|layer|object) at a time|in isolation|only (?:the )?(?:new|current)|isolate(?:d)?|separate (?:groups?|objects?)|(?:one |a )?(?:slide|frame) (?:per|for (?:each|every)))\b/.test(
@@ -260,7 +271,8 @@ const AssistantStory = (() => {
     if ((m = /\b(?:turn|rotate|tilt|angle)\b[^0-9-]{0,40}(-?\d+(?:\.\d+)?)\s*(?:deg(?:rees?)?|°)/.exec(s)))
       pose.angle = +m[1] * (/\b(?:counter|anti)[- ]?clockwise\b/.test(s) ? -1 : 1)
     if ((m = /(-?\d+(?:\.\d+)?)\s*%/.exec(s))) {
-      if (/\b(?:opacity|opaque)\b/.test(s)) pose.opacity = Number(m[1]) / 100
+      if (/\b(?:drawn length|draw up to|draw|reveal|show)\b/.test(s)) pose.drawTo = Number(m[1]) / 100
+      else if (/\b(?:opacity|opaque)\b/.test(s)) pose.opacity = Number(m[1]) / 100
       else if (/\b(?:scale|resize|size)\b/.test(s)) pose.scale = Number(m[1]) / 100
     }
     return pose
@@ -343,15 +355,68 @@ const AssistantStory = (() => {
       const amount = desired ?? (/^\d+$/.test(s) ? Number(s) : undefined)
       const opts = { action: 'build', order: sort, mode, ...timing }
       if (amount != null) opts.count = amount
-      const chosen = selection ? selectedIds() : []
+      let chosen = selection ? selectedIds() : []
+      if (mode === 'draw') {
+        const targets = S.content(source).filter(S.drawable)
+        const requested = chosen.length ? new Set(chosen) : null
+        const graphs = /\b(?:charts?|graphs?|plots?|curves?|data)\b/.test(s)
+        const arrows = /\b(?:arrows?|connectors?)\b/.test(s)
+        const dna = /\b(?:dna|helix|helices)\b/.test(s)
+        const membrane = /\bmembranes?\b/.test(s)
+        const strands = !dna && !membrane && /\bstrands?\b/.test(s)
+        const brushes = /\bbrush(?:es)?\b/.test(s)
+        const strokes = /\bstrokes?\b/.test(s)
+        const lines = /\blines?\b/.test(s)
+        chosen = targets
+          .filter((o) => {
+            if (requested && !requested.has(o.id)) return false
+            if (o.chart) return graphs
+            return (
+              strokes ||
+              (arrows && (o.kind === 'arrow' || o.kind === 'leader' || o.route)) ||
+              (lines && (o.kind === 'line' || o.kind === 'leader')) ||
+              (dna && (o.duplex || o.brush === 'helix')) ||
+              (membrane &&
+                (o.brush === 'membrane' ||
+                  [
+                    'cellEdge',
+                    'bilayer',
+                    'mixed',
+                    'mono',
+                    'fluid',
+                    'channel',
+                    'surface',
+                    'glycocalyx',
+                    'dense',
+                    'cartoon',
+                    'double',
+                    'vesicle',
+                    'pocket',
+                    'droplet',
+                    'poreRing',
+                    'organelle',
+                  ].includes(o.ribbon?.preset) ||
+                  o.ribbon?.tracks?.some((t) => t.kind === 'lipid'))) ||
+              (strands && o.kind === 'strand') ||
+              (brushes && (o.brush || o.kind === 'strand'))
+            )
+          })
+          .map((o) => o.id)
+        check(
+          chosen.length,
+          'No matching strokes or graphs. Check your selection and the visible layers on this page.',
+        )
+      }
       apply(opts, chosen)
       index = 1
       change =
-        mode === 'focus'
-          ? 'Highlight one group at a time'
-          : mode === 'isolate'
-            ? 'Separate groups'
-            : 'Reveal in sequence'
+        mode === 'draw'
+          ? 'Draw ' + chosen.length + (chosen.length === 1 ? ' layer' : ' layers') + ' from start to finish'
+          : mode === 'focus'
+            ? 'Highlight one group at a time'
+            : mode === 'isolate'
+              ? 'Separate groups'
+              : 'Reveal in sequence'
       if (selection) change += sort === 'first' ? ' · selection first' : ' · other layers stay visible'
     } else {
       check(n, 'Start with “Reveal this figure in steps”, then change an individual step.')

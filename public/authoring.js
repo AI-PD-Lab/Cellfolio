@@ -144,7 +144,7 @@ function createAuthoring(engine, library) {
       'Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard.',
     ],
     storyboard: [
-      'action id step at all name holdMs transition transitionMs ease mode order count dim dx dy scale angle opacity',
+      'action id step at all name holdMs transition transitionMs ease mode order count dim dx dy scale angle opacity drawTo',
       'Make a sequence of steps from page layers, adjust timing, visibility and movement or select the included layers. Use the storyboard guide for actions. The original drawing stays editable.',
     ],
     artboard: [
