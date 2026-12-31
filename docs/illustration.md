@@ -137,9 +137,10 @@ Right-click an unlocked layer and choose **Color & appearance → Color adjustme
 
 ![An editable red channel curve with a histogram and an image of simulated spots](images/adjustable-curves.png)
 
-- **Curves** uses the RGB curve first, followed by separate red, green and blue curves. Click to add points or enter input and output values from 0 to 255. Switch between smooth and straight segments. Use **Pick on image** and drag up or down over a tone to lighten or darken it.
+- **Curves** uses the RGB curve first, followed by separate red, green and blue curves. Click to add points or enter input and output values from 0 to 255. Use **Smooth** for a shape-preserving curve, **Natural cubic** for a continuous spline or **Straight** for straight segments. Use **Pick on image** and drag up or down over a tone to lighten or darken it.
 - **Levels** sets black, white, gamma and the output range. Pick a black or white point on the preview. **Auto** trims 0.5% at each end of the displayed channel. Check the extremes before using it.
 - **Gradient map** assigns colors by brightness. Pick a brightness in the image, change the color and drag it along the ramp. Choose stepped interpolation for discrete ranges.
+- **Selective color** adjusts cyan, magenta, yellow and black in one hue or tonal range. **Black & white by color** sets separate gray levels for six colors. **Hue, saturation & lightness** shifts all colors together.
 - **Channel mixer** combines color channels into each output. **Color balance** adjusts shadows, midtones and highlights separately. Use the layer eye buttons to compare corrections one at a time.
 
 The histogram is a downsampled display preview of the first layer before the selected adjustment. It weights partially transparent pixels by coverage and uses a logarithmic vertical scale. Original image values and analysis results stay unchanged. For quantitative comparisons, use the same display settings on every comparable image and report any nonlinear adjustments.
@@ -260,6 +261,8 @@ Choose **Home → Open file** and select a drawing. Cellfolio reads `.af`, `.afd
 3. Choose **New figure** or **Add as artboards**. With one page selected, **Place on this artboard** adds it as a group. Master content starts locked. You can omit it, unlock the copies or import the master pages separately.
 4. Open **Layers** to select a group or individual object. Inspect the stops, strokes, masks and effects in **Appearance**. For a photo mask, use its brightness or transparency channel. A linear or radial fade can have up to 20 visibility stops.
 
+Select **Color adjustments** to revise an imported curve, levels, brightness and contrast, hue and saturation, six-color black and white, inversion, recoloring or selective color. A correction above several layers becomes a separate control on each affected layer. Check overlaps and colors against **Original**. Masked adjustments and unsupported blend modes are skipped and listed in **Details**.
+
 Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Linked resources, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. For dense documents, import fewer pages or use a saved preview.
 
 ### Save a native drawing
@@ -267,6 +270,7 @@ Keep the original file. The reader recovers supported curves, multiple fills and
 Choose **Export** and select the `.af` format. Select the artboards you want to send. The preview shows the source page. The layer report and file size describe the actual file that **Save .af** will download.
 
 - **Editable layers** keeps named groups, editable labels, curves, rectangles, ellipses, gradients and pixel layers. Ordinary frame text can be edited line by line. Use **Outline advanced text** to retain its exact glyph shapes. Curved type and complex decorations can also become outlines.
+- **Editable adjustments** retain supported color corrections at the start of the effect stack. Keep corrections below shadows and outlines in the list. Smooth curves become natural cubic splines through the same points. Check the report for any rendered layers.
 - **Live effects** keep shadows, glows, outlines, color overlays, blur, bevels and embossing editable. Select the layer and open **Appearance** to change their order and strength. Give highlights their own strength or blend a colored overlay with the drawing. The export report counts live effects. When an effect uses spread or a stack includes unsupported settings, Cellfolio renders the stack together on its own layer. Check lighting, blur edges and stacking after reopening.
 - **Image scale** controls the resolution of images and effects that need rendering. The report lists any extra pixel layers. **One image per page** flattens everything to preserve the rendered layout.
 - **Include hidden layers** is off by default. Keep it off when sharing a figure. Clipping masks can be removed in another editor, revealing the artwork outside the mask. Choose flattened pages for a view-only rendering. Use **Credits** to save an attribution file. The document also includes artwork credits in its description.

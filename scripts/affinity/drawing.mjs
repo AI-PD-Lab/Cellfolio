@@ -189,6 +189,124 @@ function effects({ blur, shadow, liveEffects = [] }) {
     }
   })
 }
+// Parameter records for supported live corrections. Construct each mask from
+// constant white tiles so the exported layer carries no source raster bytes.
+function adjustment(v, w, h) {
+  let cls, parameter
+  const f = (tag, value) => [tag, 0x09, value]
+  const floats = (tag, values) => [tag, 0x89, values]
+  const params = (tag, fields) => inline('AdjP', tag, fields)
+  switch (v.kind) {
+    case 'levels': {
+      cls = 'LeRA'
+      const levels = (name) => {
+        const [black, white, gamma, low, high] = v.channels[name] || [0, 1, 1, 0, 1]
+        return [black, white, 1 / gamma, low, high]
+      }
+      const master = levels('rgb')
+      parameter = params('LevP', [
+        ...['Blac', 'Whit', 'Gamm', 'OutB', 'OutW'].map((tag, i) => f(tag, master[i])),
+        ...['BlkC', 'WhtC', 'GamC', 'OBlC', 'OWhC'].map((tag, i) =>
+          floats(
+            tag,
+            ['red', 'green', 'blue', 'alpha', 'extra'].map((n) => levels(n)[i]),
+          ),
+        ),
+      ])
+      break
+    }
+    case 'curves': {
+      cls = 'CrRA'
+      const splines = ['Mast', 'C1Sp', 'C2Sp', 'C3Sp', 'C4Sp', 'C5Sp'].map((key, i) => {
+        const [count, values] = v.splines[i] || [2, [0, 1, 0, 1, 0, 0]]
+        return ref(
+          key,
+          shared('Spln', [
+            int('Cnt ', count),
+            ['Vals', 0x8a, values],
+            bool('Linr', v.interpolation === 'linear'),
+            num('Bnd1', 1e300),
+            num('BndN', 1e300),
+          ]),
+        )
+      })
+      parameter = params('CrvP', [...splines, f('Min_', 0), f('Max_', 1)])
+      break
+    }
+    case 'brightnessContrast':
+      cls = 'BCRA'
+      parameter = params('B&CP', [
+        f('Brig', v.brightness),
+        f('Ctrs', v.contrast),
+        bool('Linr', !v.preserveEnds),
+      ])
+      break
+    case 'hsl': {
+      cls = 'HsRA'
+      const zeros = Array(6).fill(0)
+      const ranges = [0, 60, 120, 180, 240, 300].flatMap((h) =>
+        [-45, -15, 15, 45].map((d) => (h + d + 360) % 360),
+      )
+      parameter = params('HSSP', [
+        ['Vers', 2, 2],
+        bool('HSV ', false),
+        f('HueA', v.hue / 360),
+        f('SatA', v.saturation),
+        f('LumA', v.lightness),
+        floats('HueC', zeros),
+        floats('SatC', zeros),
+        floats('LumC', zeros),
+        floats('RngC', ranges),
+      ])
+      break
+    }
+    case 'grayMix':
+      cls = 'BWRA'
+      parameter = params(
+        'B&WP',
+        ['RedC', 'Gree', 'Blue', 'Cyan', 'Mage', 'Yell'].map((tag, i) =>
+          f(tag, v.grays[[0, 2, 4, 3, 5, 1][i]]),
+        ),
+      )
+      break
+    case 'invert':
+      cls = 'InRA'
+      break
+    case 'recolor':
+      cls = 'RcRA'
+      parameter = params('RecP', [f('RecH', v.hue / 360), f('RecS', v.saturation), f('RecL', v.lightness)])
+      break
+    case 'selective':
+      cls = 'SCRA'
+      parameter = params('SCoP', [
+        ['Vers', 2, 2],
+        floats('Weig', v.ranges.flat()),
+        bool('Rela', v.relative),
+      ])
+      break
+    default:
+      throw Error('Unsupported adjustment.')
+  }
+  const bitmap = shared('DyBm', [
+    en('Frmt', 6),
+    int('BmpW', w),
+    int('BmpH', h),
+    bool('DelA', true),
+    en('MipM', 4),
+    int('LInf'),
+    int('TInf'),
+    int('TWi1', Math.ceil(w / 256)),
+    int('THi1', Math.ceil(h / 256)),
+    refs('Idx1'),
+    ['Sta1', 0x81, Buffer.alloc(Math.ceil(w / 256) * Math.ceil(h / 256), 2)],
+  ])
+  const fields = raster({ name: v.name || '', opacity: v.opacity }, w, h, bitmap, false, true).fields
+  return shared(
+    cls,
+    [parameter, ['LeRA', 'CrRA'].includes(cls) && en('Spac', 2), ...fields],
+    [['AdjR', 0], ['EncR', 0], 'Rstr', ...node],
+  )
+}
 function base(layer = {}, children) {
   return [
     int('TrCn', 18),
@@ -218,6 +336,7 @@ function base(layer = {}, children) {
     en('CLiT'),
     uint('avin', 1073741823),
     children && refs('Chld', children),
+    layer.attached?.length && refs('AdCh', layer.attached),
   ]
 }
 function appearance(layer, curves) {
@@ -244,6 +363,16 @@ function appearance(layer, curves) {
   ]
 }
 function makeLayer(layer, ctx) {
+  if (layer.adjustments?.length || layer.mask) {
+    const attached = []
+    if (layer.mask) attached.push(makeLayer(layer.mask, ctx))
+    for (const a of layer.adjustments || []) {
+      ctx.controlTiles += Math.ceil(ctx.w / 256) * Math.ceil(ctx.h / 256)
+      if (ctx.controlTiles > 750000) throw Error('Use fewer layered adjustments on these large artboards.')
+      attached.push(adjustment(a, ctx.w, ctx.h))
+    }
+    layer = { ...layer, attached }
+  }
   if (layer.type === 'text') return lettering(layer, ctx)
   if (layer.type === 'image') return raster(layer, layer.width, layer.height, tileImage(layer, ctx))
   if (layer.type === 'path') {
@@ -296,7 +425,6 @@ function makeLayer(layer, ctx) {
           layer,
           layer.children.map((child) => makeLayer(child, ctx)),
         ),
-        layer.mask && refs('AdCh', [makeLayer(layer.mask, ctx)]),
         ...paint(),
         en('ComO'),
       ],
@@ -346,14 +474,14 @@ function bitmap(w, h) {
     ...tiles,
   ])
 }
-function raster(layer, w, h, bitm, selection = false) {
+function raster(layer, w, h, bitm, selection = false, adjustment = false) {
   const quad = [0, 1, 1, 0, 0, 0, 1, 1].map((x, i) => num((i > 3 ? 'Y' : 'X') + (i % 4) + '  ', x))
   const ras = [
     selection && en('ComO'),
     ...base(layer),
     ref('Bitm', bitm),
     ['BitR', 0x17, selection ? Array(4).fill(-2147483647) : [0, 0, w, h]],
-    ['BitI', 0x17, [0, 0, w, h]],
+    ['BitI', 0x17, adjustment ? Array(4).fill(-2147483647) : [0, 0, w, h]],
     int('CMsk', 31),
     en('ProT'),
     ref('Unpr', null),
@@ -363,8 +491,8 @@ function raster(layer, w, h, bitm, selection = false) {
     num('Roll'),
     num('FOV ', 75),
     inline('Psp*', 'Per*', [rows('Pers', 'Quad', [quad]), int('Curr')]),
-    bool('ExtE', true),
-    !selection && en('ComO'),
+    bool('ExtE', !adjustment),
+    !selection && !adjustment && en('ComO'),
   ]
   return selection ? shared('SRst', ras, ['MRst', ['EncR', 0], 'Rstr', ...node]) : shared('Rstr', ras, node)
 }
@@ -415,6 +543,8 @@ function page({ width, height, layers, name, transparent }, ctx) {
     throw Error('Use an artboard between 1 and 100,000 pixels per side.')
   const w = Math.ceil(width),
     h = Math.ceil(height)
+  ctx.w = w
+  ctx.h = h
   const scale = shared('ExSc', [en('SzTy'), num('Mult', 1)], [], 2)
   const format = shared('ExCm', [
     ref('ExOp', ctx.png),
@@ -645,7 +775,7 @@ export function encodeDocument({ pages, dpi = 96, title = '', thumbnail, credits
       escaped +
       '</rdf:li></rdf:Alt></dc:description></rdf:Description></rdf:RDF></x:xmpmeta>'
     : ''
-  const ctx = { entries: [], png: exportSettings(), xmp }
+  const ctx = { entries: [], png: exportSettings(), xmp, controlTiles: 0 }
   const data = encodeDrawing(drawing(pages, ctx, dpi))
   return archive({ data, entries: ctx.entries, title, thumbnail, pages: pages.length })
 }

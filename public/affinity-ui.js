@@ -270,13 +270,14 @@ async function importAffinityFile(file) {
       const art = Artboards.choose(project, current.id)
       await loadDoc(art)
       if (!alive() || ticket !== seq) return
-      const { path = 0, image = 0, text = 0, table = 0 } = current.counts
+      const { path = 0, image = 0, text = 0, table = 0, adjustment = 0 } = current.counts
       $a('count').textContent =
         [
           [path, 'curve'],
           [text, 'text frame'],
           [image, 'image'],
           [table, 'table'],
+          [adjustment, 'adjustment'],
         ]
           .filter(([n]) => n)
           .map(([n, k]) => n + ' ' + k + (n === 1 ? '' : 's'))
@@ -708,7 +709,8 @@ function affinitySaveDialog(figure, initial = {}) {
           count(t.labels, 'label') +
           ' · ' +
           count(t.images, 'image') +
-          (data.report.liveEffects ? ' · ' + count(data.report.liveEffects, 'live effect') : '')
+          (data.report.liveEffects ? ' · ' + count(data.report.liveEffects, 'live effect') : '') +
+          (data.report.liveAdjustments ? ' · ' + count(data.report.liveAdjustments, 'adjustment') : '')
       el('credits').disabled = !credits
       el('notes').textContent = notes.length
         ? notes.join('\n')

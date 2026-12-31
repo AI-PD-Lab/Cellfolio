@@ -340,6 +340,21 @@ impl Convert {
         if let Some(p) = &n.pixel_mask {
             result["pixelMask"] = self.image(p);
         }
+        if !n.adjustments.is_empty() {
+            let mut entries = Vec::new();
+            for a in &n.adjustments {
+                let mut values = serde_json::Map::new();
+                for (tag, series) in &a.fields {
+                    values.insert(format!("{tag:?}"), json!(series));
+                }
+                entries.push(json!({"tag":format!("{:?}", a.tag), "name":a.name, "visible":a.visible,
+                    "opacity":a.opacity, "masked":a.masked, "blend":a.blend, "values":values}));
+            }
+            if matches!(n.kind, Unsupported) && n.adjustments[0].tag == n.class {
+                result["kind"] = json!("adjustment");
+            }
+            result["adjustments"] = V::Array(entries);
+        }
         if !n.effects.is_empty() {
             result["effects"] = V::Array(n.effects.iter().map(effects).collect());
         }

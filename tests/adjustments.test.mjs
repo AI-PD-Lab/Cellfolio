@@ -92,7 +92,7 @@ test('Display corrections transform native SVG color channels in order without c
   close(await render({ kind: 'posterize', steps: 2 }), [0, 255, 255, 255])
   close(await render({ kind: 'threshold', cutoff: 0.42 }), [255, 255, 255, 255])
   close(await render({ kind: 'threshold', cutoff: 0.5 }), [0, 0, 0, 255])
-  close(await render({ kind: 'recolor', saturation: 0 }), [119, 119, 119, 255])
+  close(await render({ kind: 'recolor', saturation: 0 }), [128, 128, 128, 255])
   close(
     await render({
       kind: 'gradientMap',
@@ -282,4 +282,35 @@ test('MCP can inspect intermediate colors, use a levels suggestion and leave emb
   assert.equal(store.get(id).doc.things[0].appearance.masks[0].src, src)
   await assert.rejects(inspect({ before: 2 }))
   await assert.rejects(inspect({ trim: 0.25 }))
+})
+
+test('Natural interpolation follows the solved cubic and agrees at the end knots', () => {
+  const points = [
+    [0, 0],
+    [0.25, 0.15],
+    [0.75, 0.85],
+    [1, 1],
+  ]
+  close(T.secondDerivatives(points), [0, 4.8, -4.8, 0], 1e-9)
+  const f = T.curve(points, 'natural')
+  assert.ok(Math.abs(f(0.5) - 0.5) < 1e-6)
+  assert.deepEqual([f(0), f(1)], [0, 1])
+})
+test('Six hue ranges preserve neutrals and isolate changes to a chosen color', async () => {
+  const selective = A.effect({ kind: 'selective' })
+  selective.ranges[0] = [0, -0.8, 0, 0]
+  close(await render(selective, { color: '#ff0000' }), [255, 204, 0, 255])
+  close(await render(selective, { color: '#00ff00' }), [0, 255, 0, 255])
+  close(await render({ kind: 'hsl', hue: 90 }, { color: '#ff0000' }), [128, 255, 0, 255])
+  close(await render({ kind: 'hsl', hue: -40 }, { color: '#ff0000' }), [255, 0, 170, 255])
+  close(
+    await render({ kind: 'grayMix', grays: [1, 0, 0, 0, 0, 0] }, { color: '#ff0000' }),
+    [255, 255, 255, 255],
+  )
+  close(
+    await render({ kind: 'grayMix', grays: [1, 0, 0, 0, 0, 0] }, { color: '#808080' }),
+    [128, 128, 128, 255],
+  )
+  assert.throws(() => A.effect({ kind: 'selective', ranges: [[0, 1, 1, 0]] }))
+  assert.throws(() => A.effect({ kind: 'grayMix', grays: [1, 2, 1, -1, 1, 12] }))
 })

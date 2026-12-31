@@ -14,6 +14,7 @@ const TonalAdjustments = (() => {
     posterize: 'Posterize',
     gradientMap: 'Gradient map',
     recolor: 'Recolor',
+    ...ColorRanges.names,
   }
   const channels = ['rgb', 'red', 'green', 'blue']
   const luma = [0.2126, 0.7152, 0.0722]
@@ -49,12 +50,13 @@ const TonalAdjustments = (() => {
   const raw = { curves: presets.straight, levels: [0, 1, 1, 0, 1] }
   const blank = (kind) => structuredClone(raw[kind])
   const is = (kind) => typeof kind === 'string' && Object.hasOwn(names, kind)
-  function read(v, { check, obj, n, pick, arr, color }) {
+  function read(v, { check, obj, n, pick, arr, color, bool }) {
+    if (Object.hasOwn(ColorRanges.names, v.kind)) return ColorRanges.read(v, { n, check, arr, obj, bool })
     const fields = {
       curves: 'channels interpolation',
-      levels: 'channels',
+      levels: 'channels extend',
       exposure: 'stopsEV gamma offset',
-      brightnessContrast: 'brightness contrast',
+      brightnessContrast: 'brightness contrast preserveEnds',
       balance: 'tones',
       mixer: 'matrix',
       monochrome: 'weights',
@@ -72,7 +74,9 @@ const TonalAdjustments = (() => {
         const data = v.channels ?? {}
         obj(data, channels.join(' '))
         const ch = (out.channels = { rgb: blank(kind) })
-        if (kind === 'curves') out.interpolation = pick(v.interpolation ?? 'smooth', ['smooth', 'linear'])
+        if (kind === 'curves')
+          out.interpolation = pick(v.interpolation ?? 'smooth', ['smooth', 'natural', 'linear'])
+        if (kind === 'levels' && v.extend != null) out.extend = bool(v.extend)
         for (const [key, values] of Object.entries(data)) {
           if (kind === 'levels') {
             const [b, w, g, low, high] = arr(values, 5, 0, 10)
@@ -106,6 +110,7 @@ const TonalAdjustments = (() => {
       case 'brightnessContrast':
         out.brightness = n(v.brightness ?? 0, -1, 1)
         out.contrast = n(v.contrast ?? 1, 0, 4)
+        if (v.preserveEnds != null) out.preserveEnds = bool(v.preserveEnds)
         break
       case 'balance':
       case 'mixer': {
@@ -164,9 +169,27 @@ const TonalAdjustments = (() => {
     return out
   }
   const clip = (x) => Math.max(0, Math.min(1, x))
+  // Second derivatives for a natural cubic spline, also used when exchanging
+  // curve points with a layered drawing. Endpoints have zero curvature.
+  function secondDerivatives(knots) {
+    const y = knots.map(() => 0),
+      u = y.slice()
+    for (let i = 1; i < knots.length - 1; i++) {
+      const [x0, a] = knots[i - 1],
+        [x1, b] = knots[i],
+        [x2, c] = knots[i + 1]
+      const f = (x1 - x0) / (x2 - x0),
+        p = 2 + f * y[i - 1]
+      y[i] = (f - 1) / p
+      u[i] = ((6 * ((c - b) / (x2 - x1) - (b - a) / (x1 - x0))) / (x2 - x0) - f * u[i - 1]) / p
+    }
+    for (let i = y.length - 2; i > 0; i--) y[i] = y[i] * y[i + 1] + u[i]
+    return y
+  }
   // Monotone cubic Hermite interpolation. A reversal gets a horizontal
   // tangent so a flat section cannot acquire a spurious peak.
   function curve(knots, mode) {
+    const second = mode === 'natural' ? secondDerivatives(knots) : null
     const m = knots.length - 1
     const h = knots.slice(1).map(([x], i) => x - knots[i][0])
     const slope = h.map((d, i) => (knots[i + 1][1] - knots[i][1]) / d)
@@ -189,6 +212,10 @@ const TonalAdjustments = (() => {
       const t = (x - x0) / h[i],
         s = 1 - t
       if (mode === 'linear') return y0 * s + y1 * t
+      if (second)
+        return clip(
+          y0 * s + y1 * t + (((s ** 3 - s) * second[i] + (t ** 3 - t) * second[i + 1]) * h[i] ** 2) / 6,
+        )
       return clip(
         y0 * s * s * (1 + 2 * t) +
           y1 * t * t * (1 + 2 * s) +
@@ -196,12 +223,15 @@ const TonalAdjustments = (() => {
       )
     }
   }
-  function levels([b, w, g, low, high]) {
-    return (x) => low + (high - low) * clip((x - b) / (w - b)) ** (1 / g)
+  function levels([b, w, g, low, high], extend = false) {
+    return (x) => {
+      const t = (x - b) / (w - b)
+      return clip(low + (high - low) * (extend && (t < 0 || t > 1) ? t : clip(t) ** (1 / g)))
+    }
   }
   function channel(v, k) {
     const p = v.channels[k] || raw[v.kind]
-    return v.kind === 'curves' ? curve(p, v.interpolation) : levels(p)
+    return v.kind === 'curves' ? curve(p, v.interpolation) : levels(p, v.extend)
   }
   function shade(v, value) {
     const h = v.hue / 30,
@@ -250,7 +280,11 @@ const TonalAdjustments = (() => {
             fn = (x) => x
             break
           case 'brightnessContrast':
-            fn = (x) => clip((x - 0.5) * v.contrast + 0.5 + v.brightness)
+            fn = (x) => {
+              if (!v.preserveEnds) return clip((x - 0.5) * v.contrast + 0.5 + v.brightness)
+              const y = clip(x + 2 * v.brightness * x * (1 - x))
+              return clip(y + (v.contrast - 1) * 2 * y * (1 - y) * (2 * y - 1))
+            }
             break
           case 'exposure':
             fn = (x) => clip(2 ** v.stopsEV * x + v.offset) ** (1 / v.gamma)
@@ -263,6 +297,7 @@ const TonalAdjustments = (() => {
     }
   }
   function render(v, src, emit) {
+    if (Object.hasOwn(ColorRanges.names, v.kind)) return ColorRanges.render(v, src, emit)
     const mat = (rows) =>
       emit(
         'feColorMatrix',
@@ -274,7 +309,8 @@ const TonalAdjustments = (() => {
       )
     if (v.kind === 'mixer') return mat(v.matrix)
     if (v.kind === 'monochrome') return mat(Array(3).fill(v.weights))
-    if (['threshold', 'gradientMap', 'recolor'].includes(v.kind)) src = mat(Array(3).fill(luma))
+    if (['threshold', 'gradientMap'].includes(v.kind)) src = mat(Array(3).fill(luma))
+    if (v.kind === 'recolor') src = ColorRanges.render({ kind: 'intensity' }, src, emit)
     const type = ['posterize', 'threshold'].includes(v.kind) ? 'discrete' : 'table'
     const fs = tables(v).map(
       (a, i) => '<feFunc' + 'RGB'[i] + ' type="' + type + '" tableValues="' + a.map(keep).join(' ') + '"/>',
@@ -377,12 +413,18 @@ const TonalAdjustments = (() => {
     }
   }
   const guide = {
+    selective: {
+      rangeOrder: ColorRanges.labels,
+      componentOrder: ColorRanges.components,
+      usage:
+        'Set ranges to nine [cyan,magenta,yellow,black] rows in −1…1. relative true scales the change by available color. For grayMix set grays to six grayscale weights in −2…2 in the first six ranges. hsl accepts hue −180…180, saturation and lightness −1…1.',
+    },
     histogram:
       'Use inspect_figure with histogram:{layer, before, trim, bins} for an isolated layer. Omit before for final artwork. Use 0 for the input to the first effect. trim is 0–0.1 per tail. Set bins:true to include all 256 bins. Suggested levels are for display only.',
     intent:
       'Display adjustments only. Source files, values, units and measurements are unchanged. Add to effects in back-to-front order. Use hidden to compare. Set opacity to mix with the previous appearance.',
     channels:
-      'Curves and levels accept channels.rgb, red, green and blue. Apply rgb first. Omitted color channels are identity. Curve points are 2–32 increasing [input,output] pairs in 0–1 with smooth or linear interpolation. Level arrays are [black,white,gamma,outputBlack,outputWhite]. Gamma 0.1–10. All other levels 0–1. Black must be below white.',
+      'Curves and levels accept channels.rgb, red, green and blue. Apply rgb first. Omitted color channels are identity. Curve points are 2–32 increasing [input,output] pairs in 0–1 with smooth, natural or linear interpolation. Set extend:true for linear tails outside the input levels and preserveEnds:true for a curved brightnessContrast response. Level arrays are [black,white,gamma,outputBlack,outputWhite]. Gamma 0.1–10. All other levels 0–1. Black must be below white.',
     example: {
       kind: 'curves',
       channels: {
@@ -406,6 +448,7 @@ const TonalAdjustments = (() => {
     presets,
     read,
     blank,
+    secondDerivatives,
     curve,
     levels,
     channel,

@@ -177,3 +177,100 @@ test('Embedded table rows, cell styles and merged cells are editable', () => {
   assert.deepEqual(o.table.merges[0], [0, 0, 0, 1])
   assert.deepEqual(o.table.widths, [80, 140])
 })
+
+test('Eight correction scopes import independently and remain editable through native export', async () => {
+  const { doc, data, things, pages } = await fetchDoc('02')
+  assert.equal(A.overview(data).pages[0].counts.adjustment, 8)
+  assert.equal(pages[0].counts.adjustment, 8)
+  const fx = (d) => d.things.flatMap((t) => t.appearance?.effects || [])
+  const list = fx(doc)
+  const expected = [
+    'levels',
+    'curves',
+    'hsl',
+    'brightnessContrast',
+    'grayMix',
+    'invert',
+    'recolor',
+    'selective',
+  ]
+  assert.deepEqual(
+    list.map((t) => t.kind),
+    expected.flatMap((k) => [k, k]),
+  )
+  assert.equal(things.filter((t) => t.kind === 'text' && t.appearance?.effects?.length).length, 0)
+  assert.ok(Math.abs(list[0].channels.rgb[2] - 2 / 3) < 1e-6)
+  assert.equal(list[2].channels.rgb.length, 4)
+  assert.equal(list[2].interpolation, 'natural')
+  assert.equal(list[4].hue, -90)
+  assert.equal(list[15].ranges.length, 9)
+  assert.ok(Math.abs(list[15].ranges[7][3] - 0.2) < 1e-6)
+  const renderer = E.graphics()
+  const raw = await renderer.pixels(doc, 512)
+  const target = await renderer.pixels(
+    {
+      w: 512,
+      h: 341,
+      things: [
+        {
+          id: 'p',
+          kind: 'image',
+          src: 'data:image/png;base64,' + data.preview.data,
+          x: 0,
+          y: 0,
+          w: 512,
+          h: 341,
+          rot: 0,
+        },
+      ],
+    },
+    512,
+  )
+  assert.equal(target.width, raw.width)
+  for (let i = 0; i < 8; i++) {
+    let total = 0,
+      diff = 0
+    for (const dy of [0, 84])
+      for (let x = 3; x < 108; x++) {
+        const at = 4 * ((i % 4) * 128 + 9 + x + (31 + dy + Math.floor(i / 4) * 162) * 512)
+        for (let c = 0; c < 3; c++) {
+          diff += Math.abs(raw.pixels[at + c] - target.pixels[at + c])
+          total++
+        }
+      }
+    assert.ok(diff / total < 6, expected[i] + ' mean channel difference ' + diff / total)
+  }
+  const exported = await E.writeAffinity(doc)
+  assert.equal(exported.report.liveAdjustments, 16)
+  assert.equal(exported.report.totals.images, 0)
+  assert.equal(exported.report.totals.labels, 9)
+  const next = await E.readAffinity({ name: 'second.af', bytes: exported.data.toString('base64') })
+  const reloaded = E.validate(A.convert(next, 'second.af').project)
+  assert.deepEqual(
+    fx(reloaded).map((v) => v.kind),
+    list.map((v) => v.kind),
+  )
+  const again = await renderer.pixels(reloaded, 512)
+  for (const y of [65, 124, 206, 293])
+    for (let x = 5; x < 509; x++) {
+      const index = 4 * (y * 512 + x)
+      for (let c = 0; c < 3; c++) assert.ok(Math.abs(raw.pixels[index + c] - again.pixels[index + c]) < 4)
+    }
+})
+test('Stack corrections respect sibling order, hidden settings, masks and nested scopes', async () => {
+  const { data } = await fetchDoc('02')
+  const group = data.spreads[0].nodes.find((o) => o.name === 'curves')
+  const [a, b, curves] = group.children
+  const invert = { ...curves, adjustments: [{ tag: 'InRA', visible: true, opacity: 0.35, values: {} }] }
+  const masked = { ...curves, adjustments: [{ ...invert.adjustments[0], masked: true }] }
+  const hidden = { ...curves, visible: false, adjustments: [{ ...invert.adjustments[0], visible: false }] }
+  data.spreads[0].nodes = [a, { ...group, children: [a, curves, b, invert, masked, hidden] }, b]
+  const get = (includeHidden) => A.convert(data, 'trial.af', { includeHidden })
+  const result = get(false)
+  const stacks = (d) => d.project.things.map((o) => o.appearance?.effects?.map((v) => v.kind) || [])
+  assert.deepEqual(stacks(result), [[], ['curves', 'invert'], ['invert'], []])
+  assert.ok(result.notes.some((t) => t.includes('Masked or blended')))
+  const withHidden = get(true)
+  assert.deepEqual(stacks(withHidden), [[], ['curves', 'invert', 'invert'], ['invert', 'invert'], []])
+  assert.equal(withHidden.project.things[1].appearance.effects[2].hidden, true)
+})

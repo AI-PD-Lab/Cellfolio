@@ -168,7 +168,7 @@ const Appearance = (() => {
       return {
         kind: v.kind,
         ...shared(v),
-        ...TonalAdjustments.read(v, { check, obj, n, pick, arr, color }),
+        ...TonalAdjustments.read(v, { check, obj, n, pick, arr, color, bool }),
       }
     obj(
       v,

@@ -155,23 +155,56 @@ const supportedEffects = new Set([
   'bevel',
   'emboss',
 ])
+const adjustmentKinds = new Set([
+  'levels',
+  'curves',
+  'brightnessContrast',
+  'grayMix',
+  'hsl',
+  'recolor',
+  'selective',
+  'invert',
+])
+function encodeAdjustment(v, ctx) {
+  if (v.kind !== 'curves') return v
+  const T = ctx.editor.TonalAdjustments
+  if (v.interpolation === 'smooth')
+    note(ctx, 'Smooth curves use a natural spline with the same control points. Check the midtones.')
+  const splines = T.channels.map((c) => {
+    const p = v.channels[c]
+    if (!p) return null
+    return [
+      p.length,
+      [
+        ...p.map((a) => a[0]),
+        ...p.map((a) => a[1]),
+        ...(v.interpolation === 'linear' ? p.map(() => 0) : T.secondDerivatives(p)),
+      ],
+    ]
+  })
+  return { ...v, splines }
+}
 function extractEffects(copy, layer, ctx) {
   if (!copy.appearance?.effects?.length) return
   const active = copy.appearance.effects.filter((v) => !v.hidden && (v.opacity > 0 || v.lightOpacity > 0))
+  const firstFx = active.findIndex((v) => !adjustmentKinds.has(v.kind))
+  const split = firstFx === -1 ? active.length : firstFx
+  const effects = active.slice(split)
   if (
     active.length + Number(!!layer.shadow) + Number(!!layer.blur) > 16 ||
-    active.some(
+    effects.some(
       (v) => !supportedEffects.has(v.kind) || v.spread || (['bevel', 'emboss'].includes(v.kind) && !v.blur),
     )
   ) {
     note(ctx, 'An effect stack contains unsupported settings and keeps its rendered appearance.')
     return
   }
-  const { effects, ...appearance } = copy.appearance
+  const { effects: original, ...appearance } = copy.appearance
   if (Object.keys(appearance).length) copy.appearance = appearance
   else delete copy.appearance
   if (!active.length) return
-  layer.liveEffects = active.map((v) => ({
+  if (split) layer.adjustments = active.slice(0, split).map((v) => encodeAdjustment(v, ctx))
+  layer.liveEffects = effects.map((v) => ({
     ...v,
     ...(v.color ? { color: rgba(v.color) } : {}),
     ...(v.light ? { light: rgba(v.light) } : {}),
@@ -235,6 +268,10 @@ async function object(page, o, ctx) {
     }
   }
   if (!data) return
+  if (layer.adjustments?.length) {
+    ctx.liveAdjustments += layer.adjustments.length
+    note(ctx, 'Review live color adjustments after opening. Interpolation, clipping and colors may differ.')
+  }
   const live = (layer.liveEffects?.length || 0) + Number(!!layer.blur) + Number(!!layer.shadow)
   if (live) {
     ctx.liveEffects += live
@@ -338,6 +375,7 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       signal,
       end: Date.now() + 90000,
       liveEffects: 0,
+      liveAdjustments: 0,
       budget: { pixels: 18e6, layers: 24000, points: 400000, runs: 10000 },
       notes: new Set(),
       credits: new Set(),
@@ -381,6 +419,7 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         pages: ctx.pages,
         totals,
         liveEffects: ctx.liveEffects,
+        liveAdjustments: ctx.liveAdjustments,
         dpi: resolution,
         credits,
         notes: [...ctx.notes],

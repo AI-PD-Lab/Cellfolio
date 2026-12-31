@@ -19,7 +19,7 @@ git clone --filter=blob:none --sparse https://github.com/storytold/craft-libs.gi
 git -C upstream checkout --detach a9f0f456cd478e366efe76f9fd9a57e9f5e23efc
 git -C upstream sparse-checkout set crates/affinity crates/media crates/png
 git -C upstream apply ../cellfolio.patch
-RUSTFLAGS="-C link-arg=--max-memory=536870912" cargo build --locked --release --target wasm32-unknown-unknown
+RUSTFLAGS="-C link-arg=--max-memory=536870912 --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=$PWD=/reader" cargo build --locked --release --target wasm32-unknown-unknown
 cp target/wasm32-unknown-unknown/release/cellfolio_affinity.wasm reader.wasm
 python3 notices.py
 cd ../..

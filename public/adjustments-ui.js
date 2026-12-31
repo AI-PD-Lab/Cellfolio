@@ -282,6 +282,7 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
           both(f(0, 'Black input'), f(1, 'White input')) +
           range('tone.level.2', 'Gamma', round(a[2]), 0.1, 10, 0.01) +
           both(f(3, 'Black output'), f(4, 'White output')) +
+          LabUI.field('tone.extend', 'Extend beyond input range', !!v.extend, 'check') +
           '<div class="tone-actions">' +
           reset +
           '<span>' +
@@ -349,6 +350,7 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
           ]),
           pick('tone.interpolation', 'Curve', v.interpolation, [
             ['smooth', 'Smooth'],
+            ['natural', 'Natural cubic'],
             ['linear', 'Straight'],
           ]),
         ) +
@@ -413,7 +415,43 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
           r('gamma', 'Gamma', 0.1, 10)
         )
       case 'brightnessContrast':
-        return p('brightness', 'Brightness') + p('contrast', 'Contrast', 0, 4)
+        return (
+          p('brightness', 'Brightness') +
+          p('contrast', 'Contrast', 0, 4) +
+          LabUI.field('tone.preserveEnds', 'Preserve black and white', !!v.preserveEnds, 'check')
+        )
+      case 'hsl':
+        return (
+          r('hue', 'Hue shift (°)', -180, 180, 1) +
+          p('saturation', 'Saturation') +
+          p('lightness', 'Lightness')
+        )
+      case 'selective':
+        return (
+          pick('tone.plane', 'Color range', plane, options(ColorRanges.labels)) +
+          v.ranges[plane]
+            .map((n, i) =>
+              range('tone.mix.' + i, ColorRanges.components[i] + ' (%)', round(n * 100), -100, 100, 1),
+            )
+            .join('') +
+          pick('tone.relative', 'Method', v.relative ? 'relative' : 'absolute', [
+            ['relative', 'Relative'],
+            ['absolute', 'Absolute'],
+          ]) +
+          b('tone:row', 'rotate-ccw', 'Reset this range') +
+          help(
+            'Use positive values to add cyan, magenta, yellow or black. Negative values reduce them in the chosen range.',
+          )
+        )
+      case 'grayMix':
+        return (
+          v.grays
+            .map((n, i) =>
+              range('tone.mix.' + i, ColorRanges.labels[i] + ' (%)', round(n * 100), -200, 200, 1),
+            )
+            .join('') +
+          help('Set the shade of gray for each color. A value of 100% maps a pure color to white.')
+        )
       case 'recolor':
         return (
           r('hue', 'Hue (°)', 0, 360, 1) + p('saturation', 'Saturation', 0, 1) + p('lightness', 'Lightness')
@@ -466,10 +504,13 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
         v.map[point][1] = value
         break
       case 'mix': {
-        const data = (v.tones || v.matrix)?.[plane] || v.weights
+        const data = (v.tones || v.matrix || v.ranges)?.[plane] || v.weights || v.grays
         data[i] = value / 100
         break
       }
+      case 'relative':
+        v.relative = value === 'relative'
+        break
       case 'cutoff':
         v.cutoff = value / 255
         break
@@ -480,6 +521,8 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
       case 'contrast':
         v[key] = value / 100
         break
+      case 'extend':
+      case 'preserveEnds':
       case 'steps':
       case 'hue':
       case 'stopsEV':
@@ -539,6 +582,7 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
         const d = Appearance.effect({ kind: v.kind })
         if (v.matrix) v.matrix[plane] = d.matrix[plane]
         else if (v.tones) v.tones[plane] = d.tones[plane]
+        else if (v.ranges) v.ranges[plane] = d.ranges[plane]
         else v.weights = d.weights
         break
       }

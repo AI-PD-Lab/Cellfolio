@@ -227,7 +227,116 @@ const AffinityDocuments = (() => {
       o.appearance = { paints }
     return o
   }
+  function adjustment(a, notes, options) {
+    if (!a.visible && !options.includeHidden) return
+    if (a.masked || a.blend) {
+      notes.add(
+        'Masked or blended adjustments were skipped to avoid applying a local correction to the whole layer.',
+      )
+      return
+    }
+    const p = a.values || {}
+    const val = (k, d = 0) => p[k]?.[0] ?? d
+    const name = label(a.name).slice(0, 80)
+    const common = {
+      ...(name ? { name } : {}),
+      ...(!a.visible ? { hidden: true } : {}),
+      opacity: clamp(a.opacity ?? 1),
+    }
+    const make = (spec) => ({ type: 'adjustment', correction: Appearance.effect({ ...common, ...spec }) })
+    const t = TonalAdjustments
+    try {
+      switch (a.tag) {
+        case 'LeRA': {
+          check(p.Blac && p.Whit && p.Gamm)
+          const channel = ([b, w, g, l, h]) => [b, w, clamp(1 / g, 0.1, 10), l, h]
+          const channels = {
+            rgb: channel([val('Blac'), val('Whit', 1), val('Gamm', 1), val('OutB'), val('OutW', 1)]),
+          }
+          for (let i = 0; i < 5; i++) {
+            const data = channel(
+              ['BlkC', 'WhtC', 'GamC', 'OBlC', 'OWhC'].map((k, j) => p[k]?.[i] ?? [0, 1, 1, 0, 1][j]),
+            )
+            if (data.some((x, j) => Math.abs(x - [0, 1, 1, 0, 1][j]) > 1e-7)) {
+              if (i < 3) channels[t.channels[i + 1]] = data
+              else notes.add('Extra channel levels were omitted. Check transparency.')
+            }
+          }
+          return make({ kind: 'levels', channels, extend: true })
+        }
+        case 'CrRA': {
+          const channels = {}
+          check(p.Mast)
+          const interpolation = p.Mast.at(-1) ? 'linear' : 'natural'
+          for (const [i, key] of ['Mast', 'C1Sp', 'C2Sp', 'C3Sp', 'C4Sp', 'C5Sp'].entries()) {
+            const v = p[key]
+            if (!v) continue
+            const n = (v.length - 1) / 2
+            check(Number.isInteger(n) && n >= 2 && n <= 32)
+            const points = v.slice(0, n).map((x, j) => [clamp(x), clamp(v[j + n])])
+            if (i > 0 && n === 2 && points[0].every((x) => x === 0) && points[1].every((x) => x === 1))
+              continue
+            if (i >= 4) {
+              notes.add('Extra channel curves were omitted. Check transparency.')
+              continue
+            }
+            if (!!v.at(-1) !== (interpolation === 'linear'))
+              notes.add('Individual channel curves use the master interpolation setting.')
+            channels[t.channels[i]] = points
+          }
+          return make({ kind: 'curves', channels, interpolation })
+        }
+        case 'InRA':
+          return make({ kind: 'invert' })
+        case 'RcRA': {
+          check(p.RecH && p.RecS)
+          return make({
+            kind: 'recolor',
+            hue: clamp(val('RecH') * 360, 0, 360),
+            saturation: clamp(val('RecS')),
+            lightness: clamp(val('RecL'), -1, 1),
+          })
+        }
+        case 'BCRA': {
+          check(p.Brig && p.Ctrs)
+          return make({
+            kind: 'brightnessContrast',
+            brightness: val('Brig'),
+            contrast: val('Ctrs'),
+            preserveEnds: !val('Linr'),
+          })
+        }
+        case 'HsRA': {
+          check(p.HueA && p.SatA && p.LumA)
+          if (val('HSV ') || ['HueC', 'SatC', 'LumC'].some((k) => p[k]?.some((x) => x !== 0)))
+            notes.add('Only the master hue, saturation and lightness values were retained.')
+          return make({
+            kind: 'hsl',
+            hue: clamp(val('HueA') * 360, -180, 180),
+            saturation: val('SatA'),
+            lightness: val('LumA'),
+          })
+        }
+        case 'BWRA': {
+          const keys = ['RedC', 'Yell', 'Gree', 'Cyan', 'Blue', 'Mage']
+          check(keys.every((k) => p[k]))
+          return make({ kind: 'grayMix', grays: keys.map((k) => val(k)) })
+        }
+        case 'SCRA': {
+          check(p.Weig?.length === 36)
+          return make({
+            kind: 'selective',
+            ranges: Array.from({ length: 9 }, (_, i) => p.Weig.slice(4 * i, 4 * i + 4)),
+            relative: !!val('Rela', 1),
+          })
+        }
+      }
+    } catch {
+      notes.add('An adjustment with incomplete or out-of-range controls was omitted.')
+    }
+  }
   function effect(v, view, notes) {
+    if (v.type === 'adjustment') return structuredClone(v.correction)
     const p = ink(v.color || v.paint || v.shadow, notes)
     const e = { kind: v.type, color: p.color, opacity: clamp((v.alpha ?? v.shadowAlpha ?? 1) * p.opacity) }
     const px = (q, min = 0, max = 120) => clamp(q * view.s, min, max)
@@ -901,6 +1010,8 @@ const AffinityDocuments = (() => {
       for (const n of ns) {
         const off = hidden || n.visible === false
         counts[n.kind] = (counts[n.kind] || 0) + 1
+        if (n.kind !== 'adjustment' && n.adjustments?.length)
+          counts.adjustment = (counts.adjustment || 0) + n.adjustments.length
         if (off) counts.hidden = (counts.hidden || 0) + 1
         if (n.children) count(n.children, counts, off)
       }
@@ -973,7 +1084,8 @@ const AffinityDocuments = (() => {
         if (state.masks.length > 8) notes.add('Only the innermost eight masks on a layer are included.')
       }
       if (state.effects.length) {
-        notes.add('Layer effects are approximated. Check colors, blur and lighting.')
+        if (state.effects.some((v) => v.type !== 'adjustment'))
+          notes.add('Layer effects are approximated. Check colors, blur and lighting.')
         appearance.effects = state.effects
           .slice(-16)
           .map((v) => {
@@ -1013,6 +1125,38 @@ const AffinityDocuments = (() => {
       evenOdd,
       cost: path.reduce((n, x) => n + 30 + x.curves.length * 32, 0),
     })
+    function adjustments(n) {
+      const list = (n.adjustments || []).map((a) => adjustment(a, notes, options)).filter(Boolean)
+      for (const value of list) note('adjustment')
+      if (list.length)
+        notes.add(
+          'Color adjustments are editable. Verify interpolation, channel weights and clipping against the original.',
+        )
+      return list
+    }
+    function chain(a, b) {
+      if (a.length + b.length > 16) notes.add('Only the last 16 effects on a layer are included.')
+      return a.length ? [...a, ...b].slice(-16) : b
+    }
+    function siblings(nodes, parent) {
+      // A standalone adjustment affects preceding siblings in the same scope.
+      // Walk backwards once, then place visible artwork in original paint order.
+      const scopes = []
+      let post = parent.effects
+      for (let i = nodes.length - 1; i >= 0; i--) {
+        const node = nodes[i]
+        if (node.kind === 'adjustment') {
+          const tail = adjustments(node)
+          if (tail.length && i > 1)
+            notes.add(
+              'Group color adjustments are editable on each affected member. Check overlapping artwork.',
+            )
+          post = chain(tail, post)
+        } else scopes[i] = post
+      }
+      for (let i = 0; i < nodes.length; i++)
+        if (scopes[i]) walk(nodes[i], { ...parent, effects: scopes[i] })
+    }
     function walk(n, parent) {
       if (n.visible === false && !options.includeHidden) {
         note('hidden')
@@ -1045,7 +1189,7 @@ const AffinityDocuments = (() => {
           parent.opacity *
           clamp(n.opacity ?? 1) *
           (Array.isArray(n.transparency) ? ink(n.transparency, notes).opacity : 1),
-        effects: n.effects?.length ? [...parent.effects, ...n.effects] : parent.effects,
+        effects: chain([...adjustments(n), ...(n.effects || [])], parent.effects),
         blend: mode === 'normal' ? parent.blend : mode,
       }
       let top
@@ -1065,12 +1209,12 @@ const AffinityDocuments = (() => {
       }
       if (hasChildren) {
         const child = n.path?.length ? { ...state, masks: [...masks, clip(n.path, n.evenOdd)] } : state
-        for (const x of n.children) walk(x, child)
+        siblings(n.children, child)
       }
       if (top) insert(shape(top, view, notes), n, state)
     }
     const root = { opacity: 1, folders: [], masks: [], effects: [], blend: 'normal' }
-    for (const n of item.nodes) walk(n, root)
+    siblings(item.nodes, root)
     if (counts.hidden) notes.add('Hidden layers were omitted. Enable Include hidden layers to keep them.')
     if (!things.length) notes.add('At least one page has no supported visible artwork.')
     return {
