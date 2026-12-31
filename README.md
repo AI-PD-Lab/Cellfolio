@@ -104,6 +104,8 @@ Draw a membrane or a DNA strand, then bend or cut it anywhere along its path. En
 
 [Illustration and layout guide](docs/illustration.md) · [Shape, brush and illustration presets](docs/reference/artwork.md)
 
+[Warp the membrane as a group](docs/illustration.md#warp-several-layers-together) with a smooth mesh or four curved edges. [Download the 14-layer example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/warped-membrane.cfpack) to try it.
+
 ### Present the figure in steps
 
 Open **File → Figure steps** to reveal a mechanism, trace a graph or move a group along an editable curve. Ask the assistant to “Reveal this figure in steps”, then change the timing in the same chat. Export a short animation, slides or a page for each step.

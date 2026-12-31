@@ -59,6 +59,7 @@ export const extensions = [
   'public/chemistry.js',
   'public/chem-files.js',
   'public/geometry.js',
+  'public/vector-warp.js',
   'public/paths.js',
   'public/planes.js',
   'public/ink.js',

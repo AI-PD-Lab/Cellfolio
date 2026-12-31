@@ -1,13 +1,14 @@
 // Dialog for non-destructive constructions, region picking and precise page-space
 // path edits. The preview never writes back into the selection.
 function openPathStudio(requested) {
-  const P = PathStudio
+  const P = PathStudio,
+    W = P.warpTools
   const os = doc.things.filter((o) => sel.includes(o.id))
   if (!os.length || os.some((o) => o.locked || o.hidden || !P.shape(o)))
     return toast('Select unlocked shapes, curves or ordinary lines first.')
   const base = os[0],
     n = os.length
-  const current = n === 1 && base.construction?.settings
+  const current = (n === 1 || W.same(os)) && base.construction?.settings
   const boxes = geo.box(os)
   const { button: b, show, field: f, both, help, toggle } = LabUI
   const pair = (a, b) => [a, b],
@@ -141,6 +142,7 @@ function openPathStudio(requested) {
     compIndex = 0,
     pressure = 0,
     meshIndex = [0, 0],
+    meshDrag = 'point',
     nodeAction = 'transformNodes',
     knifeKind = 'line'
   let keep = false,
@@ -205,11 +207,12 @@ function openPathStudio(requested) {
     live = true
     compIndex = 0
     meshIndex = [0, 0]
+    meshDrag = 'point'
     pressure = 0
     nodeAction = 'transformNodes'
     knifeKind = 'line'
     revise = current && current.action === k
-    source = revise ? P.inputs(base) : os
+    source = revise ? os.flatMap((o) => P.inputs(o)) : os
     sourceShapes = source.map((o) => P.from(k === 'corners' && o.kind === 'rect' ? { ...o, radius: 0 } : o))
     sourceBox = geo.box(
       sourceShapes.map((p) => ({ x: p.bounds.x, y: p.bounds.y, w: p.bounds.width, h: p.bounds.height })),
@@ -252,7 +255,7 @@ function openPathStudio(requested) {
           side: 'center',
           miter: 4,
         })
-      if (k === 'warp') Object.assign(v, { warp: 'bend', amount: 0.23, samples: 90 })
+      if (k === 'warp') Object.assign(v, { warp: 'bend', amount: 0.23, samples: 90, together: n > 1 })
       if (k === 'blend') Object.assign(v, { steps: 5, ease: 'linear', samples: 100, match: true })
       if (k === 'knife')
         Object.assign(v, {
@@ -277,7 +280,21 @@ function openPathStudio(requested) {
     all('#ptTools button').forEach((el) => el.classList.toggle('is-on', el.dataset.cmd === 'mode:' + k))
     cmd('mode:' + k)?.scrollIntoView({ block: 'nearest' })
     const pad = Math.max(24, Math.max(w, h, boxes.w, boxes.h) * 0.23)
-    const box = geo.box([sourceBox, boxes])
+    const gridBox =
+      k === 'warp'
+        ? geo.box(
+            [
+              [0, 0],
+              [1, 0],
+              [0, 1],
+              [1, 1],
+            ].map((pair) => {
+              const [x, y] = warpFrame().page(pair)
+              return { x, y, w: 0, h: 0 }
+            }),
+          )
+        : null
+    const box = geo.box([sourceBox, boxes, ...(gridBox ? [gridBox] : [])])
     frame = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 }
     last = model()
     undo = []
@@ -483,45 +500,65 @@ function openPathStudio(requested) {
     )
   }
   function warpPanel(v) {
-    let out = select('warp', 'Distortion', v.warp, opts(P.modes))
-    if (['mesh', 'perspective'].includes(v.warp)) {
+    let out = select('warp', 'Distortion', v.warp, Object.entries(W.names))
+    if (n > 1)
+      out += revise
+        ? help('All ' + n + ' layers share one frame. Their colors stay separate.')
+        : check('together', 'Warp the selection together', v.together)
+    if (v.mesh) {
       const [r, c] = meshIndex
       const l = v.mesh
-      if (v.warp === 'mesh')
-        out += both(
-          select(
-            'rows',
-            'Rows',
-            l.length,
-            Array.from({ length: 8 }, (_, i) => '' + (i + 2)),
-          ),
-          select(
-            'cols',
-            'Columns',
-            l[0].length,
-            Array.from({ length: 8 }, (_, i) => '' + (i + 2)),
-          ),
-        )
+      if (W.canResize(v.warp)) {
+        const sizes = Array.from({ length: 8 }, (_, i) => '' + (i + 2))
+        out += both(select('rows', 'Rows', l.length, sizes), select('cols', 'Columns', l[0].length, sizes))
+      }
+      const handles = W.handles(v.warp, l)
+      const kind = (i, j) => (v.warp === 'envelope' ? (i % 3 || j % 3 ? 'Handle' : 'Corner') : 'Point')
       out +=
-        help(
-          'Drag a mesh point on the canvas or set its position below. Changing the grid size resets its points.',
-        ) +
         select(
           'meshIndex',
-          'Point',
+          'Selected control',
           r + '-' + c,
-          l.flatMap((row, i) => row.map((_, j) => [i + '-' + j, 'Row ' + (i + 1) + ', column ' + (j + 1)])),
+          handles.map(([i, j]) => [i + '-' + j, kind(i, j) + ' · row ' + (i + 1) + ', column ' + (j + 1)]),
         ) +
         both(
           number('meshX', 'X (%)', 100 * l[r][c][0], -1000, 1000),
           number('meshY', 'Y (%)', 100 * l[r][c][1], -1000, 1000),
         )
-    } else out += range('amount', 'Amount', v.amount, -1.5, 1.5, 0.01)
+      if (W.canResize(v.warp))
+        out += select('meshDrag', 'Move', meshDrag, [
+          ['point', 'One point'],
+          ['row', 'Whole row'],
+          ['column', 'Whole column'],
+          ['grid', 'Whole grid'],
+        ])
+      out += row(b('restorePoint', 'undo-2', 'Reset point') + b('restoreGrid', 'grid-3x3', 'Reset grid'))
+      out += help(
+        v.warp === 'envelope'
+          ? 'Drag the round handles to curve each edge. Moving a corner carries its two handles with it.'
+          : W.canResize(v.warp)
+            ? 'Drag a point or nudge it with the arrow keys. Grid changes sample the current warp. Add points to refine it.'
+            : 'Drag the four corners. Hold Shift to move along a single axis.',
+      )
+    } else {
+      out += range('amount', 'Amount', v.amount, -1.5, 1.5, 0.01)
+    }
+    if (!W.canResize(v.warp))
+      out += row(b('refine', 'grid-3x3', 'Refine as a smooth mesh', 'Fit a 5 by 5 grid to this warp'))
     return (
       out +
       check('flip', 'Transpose axes', v.flip) +
       range('samples', 'Resolution', v.samples || 90, 12, 240)
     )
+  }
+  function warpFrame() {
+    return (
+      (revise && W.recover(base)) || W.frame(settings.together ? sourceShapes : sourceShapes.slice(0, 1))
+    )
+  }
+  function movePoint(xy, original = settings.mesh, which = meshDrag) {
+    const v = settings
+    v.mesh = W.setPoint(v.warp, original, ...meshIndex, xy, W.canResize(v.warp) ? which : 'point')
   }
   function nodesPanel(v) {
     let out =
@@ -799,16 +836,44 @@ function openPathStudio(requested) {
             dot('cut', ...v.cuts[0]) +
             dot('cut', ...v.cuts.at(-1))
       } else if (mode === 'warp' && v.mesh) {
-        const { x, y, w, h } = sourceBox
-        const world = ([u, t]) => (v.flip ? [x + t * w, y + u * h] : [x + u * w, y + t * h])
+        const box = warpFrame()
+        const world = ([u, t]) => box.page(v.flip ? [t, u] : [u, t])
         const l = v.mesh
-        for (const row of [...l, ...l[0].map((_, i) => l.map((row) => row[i]))])
-          overlay += guide('M' + row.map((v) => keyPt(world(v))).join('L'))
-        l.forEach((row, i) =>
-          row.forEach((p, j) => {
-            overlay += dot('mesh-' + i + '-' + j, ...world(p), i === meshIndex[0] && j === meshIndex[1])
-          }),
-        )
+        if (v.warp === 'envelope') {
+          for (const row of [l[0], l[3], l.map((r) => r[0]), l.map((r) => r[3])]) {
+            for (const ends of [row.slice(0, 2), row.slice(-2)])
+              overlay += guide('M' + ends.map((p) => keyPt(world(p))).join('L'), '#b36728')
+          }
+        }
+        const lines = W.lines(v.warp, l, ['smoothMesh', 'envelope'].includes(v.warp) ? P.mapped(v) : null)
+        for (const row of lines) overlay += guide('M' + row.map((p) => keyPt(world(p))).join('L'))
+        for (const [i, j] of W.handles(v.warp, l)) {
+          const [x, y] = world(l[i][j])
+          const hot = i === meshIndex[0] && j === meshIndex[1]
+          const key = 'mesh-' + i + '-' + j
+          if (v.warp === 'envelope' && !(i % 3) && !(j % 3)) {
+            overlay +=
+              '<rect data-point="' +
+              key +
+              '" x="' +
+              (x - 5.5 * z) +
+              '" y="' +
+              (y - 5.5 * z) +
+              '" width="' +
+              11 * z +
+              '" height="' +
+              11 * z +
+              '" rx="' +
+              1.3 * z +
+              '" fill="' +
+              (hot ? '#5940c5' : '#fff') +
+              '" stroke="' +
+              (hot ? '#fff' : '#5940c5') +
+              '" stroke-width="' +
+              2 * z +
+              '"/>'
+          } else overlay += dot(key, x, y, hot)
+        }
       } else if (mode === 'nodes' || (mode === 'corners' && n === 1)) {
         const ids = new Set(activeInputs())
         overlay += guide(sourceShapes[0].pathData)
@@ -932,7 +997,21 @@ function openPathStudio(requested) {
     else if (k === 'nodeAll') v.nodes = anchors.map((_, i) => i)
     else if (k === 'nodeNone') v.nodes = []
     else if (k === 'nodeInvert') v.nodes = anchors.map((_, i) => i).filter((i) => !v.nodes.includes(i))
-    else if (k === 'pressureRemove') {
+    else if (k === 'refine') {
+      try {
+        v.mesh = P.resample(v, 5, 5)
+        v.warp = 'smoothMesh'
+        meshDrag = 'point'
+        meshIndex = [2, 2]
+      } catch (e) {
+        return ui.message(e.message, true)
+      }
+    } else if (k === 'restoreGrid') {
+      v.mesh = P.defaultMesh(v.mesh.length, v.mesh[0].length)
+    } else if (k === 'restorePoint') {
+      const [r, c] = meshIndex
+      movePoint([c / (v.mesh[0].length - 1), r / (v.mesh.length - 1)], v.mesh, 'point')
+    } else if (k === 'pressureRemove') {
       if (!pressure || pressure >= v.profile.length - 1)
         return ui.message('Keep the start and end handles.')
       v.profile.splice(pressure, 1)
@@ -965,21 +1044,36 @@ function openPathStudio(requested) {
       v.components[compIndex][key.slice(5)] = value
       if (key === 'part.enabled') controls = true
     } else if (key === 'warp') {
+      const keepGrid =
+        (W.canResize(v.warp) && W.canResize(value)) || (W.grid(v.warp) === 2 && W.grid(value) === 2)
       v.warp = value
-      if (value === 'mesh' || value === 'perspective') {
+      if (!keepGrid) {
         meshIndex = [0, 0]
-        v.mesh = P.defaultMesh(value === 'mesh' ? 3 : 2)
-      } else delete v.mesh
+        meshDrag = 'point'
+        if (W.grid(value)) v.mesh = P.defaultMesh(W.grid(value))
+        else delete v.mesh
+      }
     } else if (key === 'rows' || key === 'cols') {
-      v.mesh = P.defaultMesh(
-        key === 'rows' ? Number(value) : v.mesh.length,
-        key === 'cols' ? Number(value) : v.mesh[0].length,
-      )
-      meshIndex = [0, 0]
+      const rows = key === 'rows' ? Number(value) : v.mesh.length
+      const cols = key === 'cols' ? Number(value) : v.mesh[0].length
+      try {
+        const next = P.resample(v, rows, cols)
+        meshIndex = [
+          Math.round((meshIndex[0] * (rows - 1)) / (v.mesh.length - 1)),
+          Math.round((meshIndex[1] * (cols - 1)) / (v.mesh[0].length - 1)),
+        ]
+        v.mesh = next
+      } catch (e) {
+        inspector()
+        return ui.message(e.message, true)
+      }
     } else if (key === 'meshIndex') meshIndex = value.split('-').map(Number)
-    else if (key === 'meshX' || key === 'meshY')
-      v.mesh[meshIndex[0]][meshIndex[1]][key === 'meshX' ? 0 : 1] = value / 100
-    else if (key === 'offsetRange') {
+    else if (key === 'meshDrag') meshDrag = value
+    else if (key === 'meshX' || key === 'meshY') {
+      const xy = v.mesh[meshIndex[0]][meshIndex[1]].slice()
+      xy[key === 'meshX' ? 0 : 1] = value / 100
+      movePoint(xy)
+    } else if (key === 'offsetRange') {
       v.amount = value
       q('[data-bind="amount"]').value = value
     } else if (key === 'profilePreset') {
@@ -1029,7 +1123,7 @@ function openPathStudio(requested) {
       drag = { kind: 'cut' }
     } else if (key?.startsWith('mesh-')) {
       meshIndex = key.split('-').slice(1).map(Number)
-      drag = { kind: 'mesh' }
+      drag = { kind: 'mesh', initial: v.mesh, space: warpFrame(), from: p }
     } else if (key?.startsWith('node-')) {
       const i = Number(key.split('-')[1])
       if (mode === 'corners') {
@@ -1058,9 +1152,13 @@ function openPathStudio(requested) {
       if (knifeKind === 'line') v.cuts[1] = [p.x, p.y]
       else if (v.cuts.length < 1500 && Math.hypot(p.x - t[0], p.y - t[1]) > 1) v.cuts.push([p.x, p.y])
     } else if (drag.kind === 'mesh') {
-      const { x, y, w, h } = sourceBox
-      const a = [clamp(-10, 10, (p.x - x) / (w || 1)), clamp(-10, 10, (p.y - y) / (h || 1))]
-      v.mesh[meshIndex[0]][meshIndex[1]] = v.flip ? a.reverse() : a
+      const point = drag.initial[meshIndex[0]][meshIndex[1]]
+      const original = drag.space.page(v.flip ? point.slice().reverse() : point)
+      let dx = p.x - drag.from.x,
+        dy = p.y - drag.from.y
+      if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0)
+      const a = drag.space.unit([original[0] + dx, original[1] + dy]).map((t) => clamp(-10, 10, t))
+      movePoint(v.flip ? a.reverse() : a, drag.initial)
     } else if (drag.kind === 'regions') {
       const hit = document.elementFromPoint(e.clientX, e.clientY)
       if (hit?.dataset.region != null) overrideRegion(Number(hit.dataset.region), drag.on)
@@ -1103,7 +1201,30 @@ function openPathStudio(requested) {
       history(e.shiftKey || e.key.toLowerCase() === 'y')
       return
     }
-    if (mode !== 'nodes' || /input|textarea|select/i.test(e.target.tagName)) return
+    if (/input|textarea|select/i.test(e.target.tagName)) return
+    if (
+      mode === 'warp' &&
+      settings.mesh &&
+      !original &&
+      ['ArrowLeft', 'ArrowUp', 'ArrowDown', 'ArrowRight'].includes(e.key)
+    ) {
+      e.preventDefault()
+      const v = settings,
+        frame = warpFrame()
+      const point = v.mesh[meshIndex[0]][meshIndex[1]]
+      const [x, y] = frame.page(v.flip ? point.slice().reverse() : point)
+      const step = e.shiftKey ? 10 : 1
+      const a = frame
+        .unit([
+          x + step * ((e.key === 'ArrowRight') - (e.key === 'ArrowLeft')),
+          y + step * ((e.key === 'ArrowDown') - (e.key === 'ArrowUp')),
+        ])
+        .map((t) => clamp(-10, 10, t))
+      movePoint(v.flip ? a.reverse() : a)
+      update()
+      return
+    }
+    if (mode !== 'nodes') return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
       e.preventDefault()
       ui.action('nodeAll')
@@ -1138,6 +1259,7 @@ function openPathStudio(requested) {
   }
 }
 acts.pathStudio = () => openPathStudio()
+acts.vectorWarp = () => openPathStudio('warp')
 acts.shapeBuilder = () => openPathStudio('build')
 acts.knife = () => openPathStudio('knife')
 acts.pressure = () => openPathStudio('profile')

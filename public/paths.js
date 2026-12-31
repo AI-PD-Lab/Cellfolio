@@ -42,9 +42,10 @@ const PathStudio = (() => {
   const actions = [...ops, ...live, ...basic]
   const joins = ['round', 'miter', 'bevel'],
     caps = ['round', 'butt', 'square']
-  const modes = ['bend', 'arc', 'bulge', 'wave', 'twist', 'flag', 'mesh', 'perspective']
+  const W = VectorWarp
+  const modes = Object.keys(W.names)
   const settings =
-    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner width profile join cap side miter amount mesh warp nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase nib'
+    'action operations components operator index type enabled scale dx dy angle x y to reverse tolerance radius corner width profile join cap side miter amount mesh warp together gridSize handles nodes point handleIn handleOut edge align axis smooth closed t curve step path cuts regions separate discard base sourceSteps steps ease rotate samples flip winding keep live match count phase nib'
   const check = (condition, message = 'Check the curve settings.') => {
     if (!condition) throw Error(message)
   }
@@ -260,6 +261,7 @@ const PathStudio = (() => {
         ? {
             construction: {
               ...o.construction,
+              ...(o.construction.space ? { frameOnPage: W.recover(o).values } : {}),
               parts: o.construction.parts.map(({ name, operator, hidden }) => ({ name, operator, hidden })),
             },
           }
@@ -498,7 +500,17 @@ const PathStudio = (() => {
   function mapped(a) {
     const type = one(a.warp ?? 'bend', modes),
       u = num(a.amount ?? 0.21, -4, 4)
-    const m = readMesh(a.mesh || defaultMesh(type === 'perspective' ? 2 : 3))
+    const custom = W.shape(type, u)
+    if (custom) return custom
+    const n = W.grid(type)
+    const m = n ? readMesh(a.mesh || defaultMesh(n)) : null
+    if (n && !W.canResize(type))
+      check(
+        m.length === n && m[0].length === n,
+        'Use a ' + n + ' × ' + n + ' grid for ' + W.names[type] + '.',
+      )
+    if (type === 'envelope') return W.envelope(m)
+    if (W.canResize(type) || type === 'quad') return W.mesh(m, type === 'smoothMesh')
     if (type === 'perspective') {
       check(m.length === 2 && m[0].length === 2, 'Use a 2 × 2 corner grid for perspective.')
       const [[[x0, y0], [x1, y1]], [[x3, y3], [x2, y2]]] = m
@@ -519,17 +531,6 @@ const PathStudio = (() => {
       ]
     }
     return (x, y) => {
-      if (type === 'mesh') {
-        const v = clamp(0, 1, x) * (m[0].length - 1),
-          w = clamp(0, 1, y) * (m.length - 1)
-        const i = Math.min(Math.floor(v), m[0].length - 2),
-          j = Math.min(Math.floor(w), m.length - 2)
-        return pointLerp(
-          pointLerp(m[j][i], m[j][i + 1], v - i),
-          pointLerp(m[j + 1][i], m[j + 1][i + 1], v - i),
-          w - j,
-        )
-      }
       if (type === 'wave') return [x, y + u * Math.sin(Math.PI * 2 * x)]
       if (type === 'bend') return [x, y - u * 4 * x * (1 - x)]
       if (type === 'flag') return [x, y + u * x * Math.sin(2 * Math.PI * x)]
@@ -551,17 +552,18 @@ const PathStudio = (() => {
       ]
     }
   }
-  function warp(p, a) {
+  function resample(a, rows, cols = rows) {
+    return readMesh(W.resample(mapped(a), int(rows, 2, 9), int(cols, 2, 9)))
+  }
+  function warp(p, a, space = W.frame([p])) {
     const s = scope()
-    const { x, y, width: w, height: h } = p.bounds
     const map = mapped(a)
     const n = int(a.samples ?? 90, 4, 512)
     const convert = ([u, v]) => {
-      let xx = (u - x) / Math.max(w, 0.0001),
-        yy = (v - y) / Math.max(h, 0.0001)
+      let [xx, yy] = space.unit([u, v])
       if (a.flip) [xx, yy] = map(yy, xx).reverse()
       else [xx, yy] = map(xx, yy)
-      return [x + xx * w, y + yy * h]
+      return space.page([xx, yy])
     }
     let count = 0
     const out = asLines(p, num(a.tolerance ?? 0.15, 0.01, 8)).map(({ points, closed }) => {
@@ -570,15 +572,11 @@ const PathStudio = (() => {
       for (let i = 1; i < points.length; i++) {
         const a = points[i - 1],
           b = points[i]
+        const start = space.unit(a),
+          end = space.unit(b)
         const parts = Math.max(
           1,
-          Math.ceil(
-            n *
-              Math.max(
-                Math.abs(b[0] - a[0]) / Math.max(w, 0.01),
-                Math.abs(b[1] - a[1]) / Math.max(h, 0.01),
-              ),
-          ),
+          Math.ceil(n * Math.max(Math.abs(start[0] - end[0]), Math.abs(start[1] - end[1]))),
         )
         count += parts
         check(count <= 16000, 'Lower the sample count for this warp.')
@@ -823,6 +821,44 @@ const PathStudio = (() => {
 
   // A construction keeps source curves in a local unit square. The visible path
   // is a complete fallback, and editing recreates geometry after resize/rotation.
+  function adjustGrid(c, handles) {
+    check(c.mesh, 'Choose a grid or set gridSize to refine a preset before moving a point.')
+    check(Array.isArray(handles) && handles.length && handles.length <= 162, 'Choose 1–162 control points.')
+    const allowed = ['row', 'column', 'move', 'x', 'y', 'dx', 'dy', 'reset']
+    const permitted = W.handles(c.warp, c.mesh)
+    for (const a of handles) {
+      check(
+        a && typeof a === 'object' && !Array.isArray(a) && Object.keys(a).every((k) => allowed.includes(k)),
+        'Check the control point settings.',
+      )
+      const r = int(a.row, 0, c.mesh.length - 1),
+        j = int(a.column, 0, c.mesh[0].length - 1)
+      check(
+        permitted.some(([i, k]) => i === r && k === j),
+        'Choose an edge control on the envelope.',
+      )
+      const move = one(
+        a.move ?? 'point',
+        W.canResize(c.warp) ? ['point', 'row', 'column', 'grid'] : ['point'],
+      )
+      if (a.reset != null) check(typeof a.reset === 'boolean', 'Choose whether to reset this point.')
+      const fields = ['x', 'y', 'dx', 'dy'].filter((k) => a[k] != null)
+      check(
+        (a.reset ? !fields.length : fields.length) &&
+          (a.x == null || a.dx == null) &&
+          (a.y == null || a.dy == null),
+        'Choose an absolute coordinate or a relative change per axis, or use reset alone.',
+      )
+      const p = c.mesh[r][j]
+      const xy = a.reset
+        ? [j / (c.mesh[0].length - 1), r / (c.mesh.length - 1)]
+        : ['x', 'y'].map((k, i) =>
+            a[k] != null ? num(a[k], -10, 10) : num(p[i] + num(a['d' + k] ?? 0, -20, 20), -10, 10),
+          )
+      c.mesh = W.setPoint(c.warp, c.mesh, r, j, xy, move)
+    }
+    return c
+  }
   function recipe(a, type = a.action) {
     const c = { action: one(type, live) }
     if (['expand', 'profile'].includes(type)) c.width = num(a.width ?? 10, 0.1, 1000)
@@ -853,9 +889,26 @@ const PathStudio = (() => {
     }
     if (type === 'warp') {
       c.warp = one(a.warp ?? 'bend', modes)
-      if (a.mesh) c.mesh = readMesh(a.mesh)
+      const grid = W.grid(c.warp)
+      if (grid) {
+        c.mesh = readMesh(a.mesh ?? defaultMesh(grid))
+        if (!W.canResize(c.warp))
+          check(
+            c.mesh.length === grid && c.mesh[0].length === grid,
+            'Use a ' + grid + ' × ' + grid + ' grid for ' + W.names[c.warp] + '.',
+          )
+      }
+      if (a.together != null)
+        check(typeof a.together === 'boolean', 'Choose whether to warp the selection together.')
+      if (a.together) c.together = true
       c.amount = num(a.amount ?? 0.21, -4, 4)
       c.flip = !!a.flip
+      if (a.gridSize != null) {
+        check(Array.isArray(a.gridSize) && a.gridSize.length === 2, 'Set gridSize to [rows, columns].')
+        c.mesh = resample(c, ...a.gridSize)
+        if (!W.canResize(c.warp)) c.warp = 'smoothMesh'
+      }
+      if (a.handles != null) adjustGrid(c, a.handles)
     }
     return c
   }
@@ -893,7 +946,11 @@ const PathStudio = (() => {
         }
       return t
     })
-    return { settings, parts }
+    return {
+      settings,
+      parts,
+      ...(settings.action === 'warp' && v.space != null ? { space: W.check(v.space) } : {}),
+    }
   }
   function inputs(o) {
     check(o.construction, 'Choose a live shape or compound.')
@@ -910,7 +967,7 @@ const PathStudio = (() => {
       rot: o.rot,
     }))
   }
-  function build(ps, settings, parts) {
+  function build(ps, settings, parts, space) {
     const a = recipe(settings)
     const p = ps[0]
     if (a.action === 'compound') {
@@ -924,11 +981,11 @@ const PathStudio = (() => {
     }
     if (a.action === 'corners') return corners(p, a)
     if (a.action === 'profile') return a.nib ? InkStudio.nibOutline(p, a) : variable(p, a)
-    if (a.action === 'warp') return warp(p, a)
+    if (a.action === 'warp') return warp(p, a, space)
     if (a.action === 'expand') return offset(p, a, a.width, true)
     return offset(p, a, a.amount)
   }
-  function constructed(base, sources, ps, a, store) {
+  function constructed(base, sources, ps, a, store, space) {
     const settings = recipe(a)
     const parts = sources.map((o, i) => {
       const line = Routes.line(o)
@@ -945,14 +1002,19 @@ const PathStudio = (() => {
         evenOdd: !!o.evenOdd,
       }
     })
-    const result = build(ps, settings, parts)
+    if (!space && settings.action === 'warp') space = W.frame(ps)
+    const result = build(ps, settings, parts, space)
     const filled =
       ['expand', 'profile'].includes(settings.action) &&
       settings.action !== base.construction?.settings?.action
     const item = data(result, base, { filled })
     if (store) {
       const matrix = item.matrix.slice()
-      item.construction = validate({ parts: parts.map((v) => ({ ...v, matrix })), settings })
+      item.construction = validate({
+        parts: parts.map((v) => ({ ...v, matrix })),
+        settings,
+        ...(space ? { space: W.store(space, item) } : {}),
+      })
     }
     return item
   }
@@ -985,7 +1047,9 @@ const PathStudio = (() => {
     const sources = inputs(o)
     const paths = sources.map(from)
     adjust(sources, paths, a)
-    return constructed(o, sources, paths, { ...settings, ...a, action: settings.action }, true)
+    const next = { ...settings, ...a, action: settings.action }
+    if (a.warp && a.warp !== settings.warp && !a.mesh) delete next.mesh
+    return constructed(o, sources, paths, next, true, settings.action === 'warp' ? W.recover(o) : null)
   }
   function blend(os, ps, a) {
     const s = scope()
@@ -1112,6 +1176,7 @@ const PathStudio = (() => {
       adjust(sources, ps, a)
       return [constructed(base, sources, ps, a, true)]
     }
+    const space = action === 'warp' && a.together ? W.frame(ps) : undefined
     const results = os.flatMap((o, i) => {
       const p = ps[i]
       if (action === 'revise' || action === 'release' || action === 'bake') {
@@ -1119,6 +1184,11 @@ const PathStudio = (() => {
         if (action === 'bake') {
           const { construction, ...copy } = o
           return [copy]
+        }
+        if (action === 'release' && o.construction.settings.action === 'warp') {
+          // A warp has exactly one source per layer. Its colors, linked
+          // references and stacking order are still attached to that layer.
+          return [data(from(inputs(o)[0]), o)]
         }
         if (action === 'release')
           return inputs(o).map((v) => {
@@ -1144,7 +1214,7 @@ const PathStudio = (() => {
       if (live.includes(action)) {
         const width = a.width ?? clamp(0.1, 1000, (o.weight ?? 4) * Appearance.strokeFactor(o))
         if (action === 'corners' && o.kind === 'rect') ps[i] = from({ ...o, radius: 0 })
-        return [constructed(o, [o], [ps[i]], { ...a, width }, a.live !== false)]
+        return [constructed(o, [o], [ps[i]], { ...a, width }, a.live !== false, space)]
       }
       return changeNodes(p, a).map((t) => data(t, o))
     })
@@ -1156,7 +1226,9 @@ const PathStudio = (() => {
     const result = create(os, a)
     const keep = a.keep || a.action === 'blend'
     const oneToOne =
-      result.length === os.length && !['divide', 'build', 'release', 'break', 'separate'].includes(a.action)
+      result.length === os.length &&
+      (!['divide', 'build', 'release', 'break', 'separate'].includes(a.action) ||
+        (a.action === 'release' && os.every((o) => o.construction?.settings?.action === 'warp')))
     const selected = new Set(os)
     if (!keep && oneToOne) {
       for (const [i, v] of result.entries()) v.id = os[i].id
@@ -1195,6 +1267,7 @@ const PathStudio = (() => {
       live,
       profiles,
       modes,
+      warp: 'Use together true to warp all selected paths within one frame and retain each layer and its colors. Set flip true for the other axis. Mesh and smoothMesh take grids of 2–9 rows and columns. Supply normalized [x,y] pairs in row-major order. Quad and perspective use 2 × 2 corner points. Envelope uses four cubic edges on the border of a 4 × 4 grid. The interior four entries are ignored. Use revise on the original layers to change the warp. Set gridSize to [rows, columns] to sample the current warp as a mesh. Move handles with zero-based row and column, normalized x/y or dx/dy, or reset true. In a mesh, move can be point, row, column or grid. inspect_curve returns settings and the unit-to-page matrix frameOnPage.',
       coordinates:
         'Use artboard pixels. Curves are converted to paths. Node numbers are zero-based across the subpaths in order. Get coordinates, region indexes and handles with inspect_curve. A line converts to its centerline without labels, terminals or live connections. Use keep to create a copy.',
       construction:
@@ -1217,6 +1290,14 @@ const PathStudio = (() => {
         },
         { action: 'corners', radius: 8, corner: 'chamfer', nodes: [0, 1] },
         { action: 'warp', warp: 'mesh', mesh: defaultMesh() },
+        { action: 'revise', gridSize: [5, 5], handles: [{ row: 2, column: 2, dy: -0.14, move: 'column' }] },
+        { action: 'warp', warp: 'upperArc', together: true, amount: 0.24 },
+        {
+          action: 'warp',
+          warp: 'smoothMesh',
+          mesh: resample({ warp: 'bend', amount: 0.3 }, 3, 4),
+          together: true,
+        },
         {
           action: 'knife',
           cuts: [
@@ -1256,6 +1337,9 @@ const PathStudio = (() => {
     recipe,
     inputs,
     defaultMesh,
+    mapped,
+    warpTools: W,
+    resample,
     profiles,
     ops,
     modes,

@@ -81,7 +81,7 @@ const StudioAssistant = (() => {
       .find(([name]) => (' ' + value + ' ').includes(' ' + name + ' '))?.[1]
   }
   const nativeToolIds = new Set(
-    'panel:icons panel:layers panel:arrange panel:brushes figureSteps animateSelection followPath bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio typeStudio textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
+    'panel:icons panel:layers panel:arrange panel:brushes figureSteps animateSelection followPath bioBrush shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio appearance swatches colorPalettes parts pathStudio vectorWarp typeStudio textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
       ' ',
     ),
   )
@@ -230,6 +230,7 @@ const StudioAssistant = (() => {
     return audit.issues.filter((o) => ids.has(o.id)).map((o) => ({ ...o, ref: ids.get(o.id) }))
   }
   const guides = [
+    [/^(?!.*\b(?:photo|image|pixel|layer mask)\b).*\b(?:envelope|warp|warping|mesh|distort)\b/, 'vectors'],
     [/\b(?:animat(?:e|ed|ing|ion|ions)|storyboards?|figure steps|motion paths?|presentations?|reveal in steps|follow (?:a |the )?(?:curve|path)|move (?:.* )?along (?:a |the )?(?:curve|path))\b/, 'steps'],
     [
       /\b(?:survival|kaplan meier|cox|fine gray|competing risks?|cumulative incidence|hazards?|risk table|log rank|schoenfeld)\b/,

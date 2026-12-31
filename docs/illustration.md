@@ -92,6 +92,23 @@ Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. E
 
 Keep a `.cellfolio` project to preserve part edits, geometry and effects. SVG viewers and other editors vary in how they handle filters and blends.
 
+### Warp several layers together
+
+[Download the editable membrane](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/lessons/warped-membrane.cfpack). Select all 14 layers, then search for **Warp selection**. The channels, lipids and ions share a mesh. Select any one layer in the figure to change just its color.
+
+<p align="center"><img src="images/mesh-warp.png" width="1000" alt="The mesh follows the membrane contour. Moving one column changes all 14 layers without combining their colors."></p>
+
+1. For a new drawing, select shapes, curves or ordinary lines. Right-click and choose **Curves & brushes → Warp selection**. Keep **Warp the selection together** checked for one continuous bend across colors. Clear it to warp each object separately.
+2. Start with **Wave**, **Fish eye**, **Rise** or another preset. Adjust **Amount** and try **Transpose axes**. Choose **Refine as a smooth mesh** to sample the distortion on a five-by-five grid.
+3. Drag a point or select **Whole row**, **Whole column** or **Whole grid**. Shift-drag to constrain the direction. Arrow keys move a point by one pixel. Shift and an arrow key move it by ten.
+4. Adding rows or columns samples the current warp. A coarse grid can miss small details. Use **Undo** to compare and **Original** to see the source. Keep the sources for later editing, then choose **Apply to figure**.
+
+For an outline with four curved sides, choose **Curved envelope**. The square corners move both neighboring handles. Drag a round handle to change the tangent along that edge. **Four corners** uses straight edges. **Perspective** also changes the spacing between points.
+
+<p align="center"><img src="images/envelope.png" width="1000" alt="A curved envelope with independent edge handles, square corner controls and the multicolored membrane inside."></p>
+
+To change the whole warp again, select the same layers and open **Warp selection**. **Recover sources** removes the warp and restores the underlying paths. **Bake geometry** keeps the displayed result as curves. Converting a connector to a path removes its label, arrowhead and live endpoints. Use **Keep originals** to retain the original layers.
+
 ### Fill enclosed regions
 
 Select intersecting paths and open **Vector fill**. Click enclosed areas to paint them. Set a small gap tolerance only when a contour is slightly open. Inspect the numbered regions before applying. Keep the outlines if you want to move or restyle them separately.

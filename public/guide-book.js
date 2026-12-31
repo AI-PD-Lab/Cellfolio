@@ -328,6 +328,11 @@ const GuideBook = (() => {
         'pathStudio',
       ],
       [
+        'Warp separate colors together',
+        'Select shapes or paths. Choose a curved envelope to bend each edge or a smooth mesh to drag internal points. Keep the sources to revise the shape later.',
+        'vectorWarp',
+      ],
+      [
         'Fill enclosed areas',
         'Select the artwork that defines the edges. Preview the regions, close small gaps and paint the areas you want to keep.',
         'vectorFill',

@@ -285,6 +285,12 @@ Ask the client to list the available tools. Use `editor_guide` to check the avai
 | Process images | `science_catalog`, `image_example`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |
 | Finish a figure | `preflight_figure` | `export_figure`, `print_figure` |
 
+## Warp a multicolored drawing
+
+Choose `editor_guide` with `command: "curve"` for the available distortions. In `edit_figure` select the path IDs for one `curve` operation. Start with `{"action":"warp","warp":"wave","amount":-0.18,"together":true}` to bend all colors in the same frame. Use `inspect_curve` to see the source names and warp settings.
+
+To add a smooth mesh and raise one of its columns, send `{"action":"revise","gridSize":[5,7],"handles":[{"row":2,"column":3,"dy":-0.08,"move":"column"}]}` on the same IDs. Grid positions start at zero. The displacement is a proportion of the frame height. `reset: true` restores a control to its regular position. [Try the editable membrane](illustration.md#warp-several-layers-together).
+
 ## Work with editable brushes
 
 - Call `inspect_brush` on a stroke to read anchor positions and handles. The result also includes the biological tracks, displayed DNA letters or individual repeat placements for that kind of stroke.

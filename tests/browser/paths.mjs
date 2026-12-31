@@ -61,6 +61,43 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await go('accept')
   assert.ok(await run('one().construction.settings.mesh[1][0][0]>.05'))
   await run('acts.undo()')
+  // Reopen the selection as one warp, fit a mesh to the preset and
+  // preserve the deformation while adding rows and moving a column.
+  await run('setSelection(["a","b"]);acts.vectorWarp()')
+  await wait('!!$("#ptTools")')
+  assert.ok(await field('together').isChecked())
+  await field('warp').selectOption('wave')
+  await go('refine')
+  await wait('$("#lab [data-point=mesh-4-4]")')
+  assert.equal(await field('warp').inputValue(), 'smoothMesh')
+  await field('cols').selectOption('7')
+  await field('rows').selectOption('3')
+  await field('meshDrag').selectOption('column')
+  await drag('[data-point="mesh-1-2"]', 10, 17)
+  assert.equal(await p.locator('#ptSurface [data-point^="mesh-"]').count(), 21)
+  await go('accept')
+  await wait('!$("#lab").open')
+  assert.equal(await run('PathStudio.warpTools.same(current())'), true)
+  const { mesh } = await run('one().construction.settings')
+  assert.ok(mesh[0][2][0] > 1 / 3 && mesh[0][2][1] > 0)
+  assert.equal(mesh[2][2][0], mesh[0][2][0])
+  await open(['a', 'b'])
+  assert.equal(await field('warp').inputValue(), 'smoothMesh')
+  await field('warp').selectOption('envelope')
+  await wait('$("#lab [data-point=mesh-3-3]")')
+  assert.equal(await p.locator('#ptSurface [data-point^="mesh-"]').count(), 12)
+  await drag('[data-point="mesh-0-1"]', -12, -42)
+  await drag('[data-point="mesh-0-2"]', -10, 74)
+  await go('restorePoint')
+  await go('undo')
+  await go('accept')
+  await wait('!$("#lab").open')
+  assert.ok(
+    await run(
+      'current().every(o=>o.construction.settings.warp==="envelope"&&o.construction.settings.mesh[0][1][1]<0&&o.construction.settings.mesh[0][2][1]>0)',
+    ),
+  )
+  await run('acts.undo();acts.undo()')
   await open(['l'])
   await drag('[data-pressure="2"]', 10, 20)
 
