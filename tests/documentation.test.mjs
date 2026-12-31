@@ -190,11 +190,13 @@ test('The desktop download links cover every native installer and the checksum l
     'SHA256SUMS.txt',
   ]
   for (const doc of [main, read('docs/install.md')]) {
-    const names = Array.from(
-      doc.matchAll(/https:\/\/github\.com\/Jetzu\/Cellfolio\/releases\/latest\/download\/([^\s)]+)/g),
-      (m) => m[1],
-    )
-    assert.deepEqual(new Set(names), new Set(links))
+    for (const owner of ['Jetzu', 'AI-PD-Lab']) {
+      const releases = 'https://github.com/' + owner + '/Cellfolio/releases/'
+      assert.ok(doc.includes('(' + releases + 'tag/v3.6.0)'))
+      const prefix = releases + 'latest/download/'
+      const names = doc.split(prefix).slice(1).map((suffix) => suffix.split(/[\s)]/)[0])
+      assert.deepEqual(new Set(names), new Set(links), owner)
+    }
   }
   assert.ok(main.indexOf('Cellfolio-macOS-Apple-silicon.dmg') < main.indexOf('npm start'))
   assert.match(read('docs/mcp.md'), /CellfolioMCP\.exe/)

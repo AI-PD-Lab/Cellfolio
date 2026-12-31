@@ -24,18 +24,20 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 ## Quick start
 
-**Download Cellfolio for your computer.** Each installer includes the full editor, image and statistics tools, icon library and on-device assistant. You can work offline after installation.
+**Choose one installer from either column.** Both repositories offer the same files. No terminal is needed. The editor, image and statistics tools, icon library and on-device assistant work offline.
 
-| System | Download | Install |
-| --- | --- | --- |
-| macOS | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
-| Windows | [64-bit installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | Run the installer and open Cellfolio from Start. |
-| Linux · DEB | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | Open the package and choose **Install**. |
-| Linux · RPM | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | Open the package and choose **Install**. |
+| System | [Jetzu](https://github.com/Jetzu/Cellfolio/releases/latest) | [AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/latest) | Install |
+| --- | --- | --- | --- |
+| macOS | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | [Apple silicon](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
+| Windows | [x64 installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | [x64 installer](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | Run the installer and open Cellfolio from Start. |
+| Linux · DEB | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | [x64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | Open the package and choose **Install**. |
+| Linux · RPM | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | [x64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | Open the package and choose **Install**. |
 
-[Which file do I need?](docs/install.md) · [Release notes](https://github.com/Jetzu/Cellfolio/releases/latest) · [Checksums](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [Component licenses](docs/credits.md)
+[Which file do I need?](docs/install.md) · [First open](docs/install.md#first-open) · [Jetzu checksums](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [AI-PD-Lab checksums](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/SHA256SUMS.txt) · [Component licenses](docs/credits.md)
 
 The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. Check the [first-open notes](docs/install.md#first-open) before installing.
+
+**Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 
 **Already have Cellfolio?** Choose **Home → Open file** and open the [paired cells example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). Double-click a cell to adjust the illustration or double-click the plot to see the series. Open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
 

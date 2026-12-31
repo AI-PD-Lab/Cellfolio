@@ -2,16 +2,18 @@
 
 # Install Cellfolio
 
-Choose one download. You do not need a terminal, a separate language model or a scientific computing environment. The full editor runs on your computer. The files are large because the installers include the artwork, local assistant and analysis engine.
+Choose one installer from either repository. Both columns offer the same files. You do not need a terminal, a separate language model or a scientific computing environment. The full editor runs on your computer. The files are large because the installers include the artwork, local assistant and analysis engine.
 
-| System | Download | Install |
-| --- | --- | --- |
-| macOS | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
-| Windows | [64-bit installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | Run the installer and open Cellfolio from Start. |
-| Linux · DEB | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | Open the package and choose **Install**. |
-| Linux · RPM | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | Open the package and choose **Install**. |
+| System | [Jetzu](https://github.com/Jetzu/Cellfolio/releases/latest) | [AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/latest) | Install |
+| --- | --- | --- | --- |
+| macOS | [Apple silicon](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | [Apple silicon](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Apple-silicon.dmg) · [Intel](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-macOS-Intel.dmg) | Open the disk image and drag Cellfolio to Applications. |
+| Windows | [x64 installer](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | [x64 installer](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Windows-x64.exe) | Run the installer and open Cellfolio from Start. |
+| Linux · DEB | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | [x64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-amd64.deb) · [ARM64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-arm64.deb) | Open the package and choose **Install**. |
+| Linux · RPM | [x64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/Jetzu/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | [x64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-x86_64.rpm) · [ARM64](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/Cellfolio-Linux-aarch64.rpm) | Open the package and choose **Install**. |
 
-Download from the [Cellfolio release page](https://github.com/Jetzu/Cellfolio/releases/latest). The two source archives there are for developers. The [SHA-256 file](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) lists the digest of each installer.
+The source archives on each release page are for developers. For a specific version, open the release history on [Jetzu](https://github.com/Jetzu/Cellfolio/releases) or [AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases). The checksum lists from [Jetzu](https://github.com/Jetzu/Cellfolio/releases/latest/download/SHA256SUMS.txt) and [AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/latest/download/SHA256SUMS.txt) contain the SHA-256 digest of each installer.
+
+**Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 
 ## Choose a download
 
