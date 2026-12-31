@@ -1,6 +1,6 @@
 name: Desktop packages · copy verified release
 
-# Distribution branch for the two requested releases. Only a manual dispatch can
+# Distribution branch for the requested releases. Only a manual dispatch can
 # stage assets. There is no checkout, build, execution of downloaded files or publish.
 on:
   workflow_dispatch:
@@ -12,6 +12,7 @@ on:
         options:
           - v3.6.0
           - v3.7.0
+          - v3.8.0
       draft:
         description: Numeric release ID on AI-PD-Lab
         required: true
@@ -45,7 +46,7 @@ jobs:
           tag = os.environ['VERSION_TAG']
           draft = os.environ['DRAFT_ID']
           manifest = os.environ['MANIFEST_HASH']
-          commits = {'v3.6.0': '8721adaf21276fa3aaba5f1dce6b332bbda7325a', 'v3.7.0': '809a3b8107e1310f04a442276a5c341df894cdbf'}
+          commits = {'v3.6.0': '8721adaf21276fa3aaba5f1dce6b332bbda7325a', 'v3.7.0': '809a3b8107e1310f04a442276a5c341df894cdbf', 'v3.8.0': 'c8ee548a7594c0d2e7409e2c5b33b56d45a725b0'}
           sha = commits[tag]
           packages = {
             'Cellfolio-macOS-Apple-silicon.dmg', 'Cellfolio-macOS-Intel.dmg',
