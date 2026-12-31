@@ -45,6 +45,16 @@ Open [Compare signal traces](https://github.com/Jetzu/Cellfolio/raw/refs/heads/m
 
 A grouped mean with standard deviation is available when every observed group and X combination has at least two measurements. Repeated readings need not be independent. Check the sampling design before making inferences or reporting uncertainty.
 
+## Plot grouped measurements and error bars
+
+Use **Data & graphs → XY replicates** for several series on a shared X axis. Put X first and keep each group’s columns together. For six Y columns containing two groups of three observations, set **Columns per group** to **3**. Choose the summary and turn on **Show individual observations** to see how much each point varies. Blank groups break the line. When only one observation is available, the point has no estimated error bar.
+
+<p align="center"><img src="images/grouped-series.png" width="930" alt="Two series each use three replicate columns, with individual observations and standard deviations at every minute."></p>
+
+If the worksheet already contains summaries, choose **Columns after X** to match the saved values. For example, **Mean, SD, N** reads groups of three columns. N appears in the results table. **Mean, plus, minus** expects nonnegative distances from the mean. **Mean, low, high** expects endpoints. Enter CV as a percentage. Check the original units before comparing intervals.
+
+To change the data layout, choose **Prepare → Reshape or combine columns**. Group adjacent replicates by row label to get one row per observation, or stack event columns by time. Each new row keeps the source row number. Use **0** for a censored observation and **1** for an event. A replicate position alone does not establish a matched study design.
+
 ## Choose variables
 
 Search the worksheet by header. Review the data type, examples and missing counts before assigning columns. A numeric subject ID still identifies a subject. Assign it to the correct role. Double-check measurements imported as text, decimal separators and exclusion marks.

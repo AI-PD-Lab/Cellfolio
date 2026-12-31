@@ -2506,6 +2506,9 @@ async function openDataLab({
           (key === 'goodness' ? settings.gofSimulation : !m.controls.includes('posthoc'))),
       window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
       order: () => settings.operation === 'savgol',
+      seriesWidth: () => key === 'reshape' ? settings.reshape === 'blocks' : (settings.seriesData ?? 'raw') === 'raw',
+      seriesPoints: () => (settings.seriesData ?? 'raw') === 'raw',
+      confidence: () => key !== 'replicates' || ((settings.seriesData ?? 'raw') === 'raw' && (settings.error ?? 'ci') === 'ci'),
       start: () => settings.reshape === 'prune',
       stop: () => settings.reshape === 'prune',
       every: () => settings.reshape === 'prune',
@@ -2523,6 +2526,7 @@ async function openDataLab({
         m.design === 'category_layers' ? ['violin','rain'].includes(settings.categoryLayer) :
         !m.controls.includes('groupGraph') || ['violin', 'raincloud'].includes(settings.groupGraph),
       error: () =>
+        key === 'replicates' ? (settings.seriesData ?? 'raw') === 'raw' :
         !m.controls.includes('groupGraph') ||
         ['dotplot', 'meanbar', 'beeswarm'].includes(settings.groupGraph),
       lossScale: () => settings.curveLoss !== 'linear',

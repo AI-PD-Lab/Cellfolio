@@ -454,10 +454,14 @@ def transform(a):
     DATA,
     "groups",
     "Select columns in the required order. Arithmetic compares each column to the first.",
-    ["reshape", "start", "stop", "every"],
+    ["reshape", "seriesWidth", "start", "stop", "every"],
 )
 def reshape(a):
     mode = a.opt("reshape", "long")
+    if mode in ("blocks", "events"):
+        from grouped_series import calculate_table
+
+        return calculate_table(a)
     if mode == "long":
         a.table(
             "Stacked columns",

@@ -44,12 +44,16 @@ def xy(a):
     "XY replicates",
     PLOTS,
     "replicates",
-    "X followed by two or more Y replicate columns. Blanks are omitted within a row.",
-    ["error", "confidence", "connect"],
+    "X followed by adjacent series. Enter raw replicates or choose a saved summary and error format. Series width counts Y columns in each group.",
+    ["seriesData", "seriesWidth", "seriesPoints", "error", "confidence", "connect"],
     3,
-    80,
+    256,
 )
 def xy_replicates(a):
+    if a.opt("seriesData", "raw") != "raw" or a.opt("seriesWidth", 0) or a.opt("seriesPoints", False):
+        from grouped_series import draw
+
+        return draw(a)
     pts = []
     rows = []
     for i, r in enumerate(a.rows):

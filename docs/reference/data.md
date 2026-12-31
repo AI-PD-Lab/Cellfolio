@@ -68,7 +68,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Method | ID | Input or scope |
 | --- | --- | --- |
 | XY lines &amp; points | `xy` | First column X. One or more Y columns. Missing values break lines. |
-| XY replicates | `replicates` | X followed by two or more Y replicate columns. Blanks are omitted within a row. |
+| XY replicates | `replicates` | X followed by adjacent series. Enter raw replicates or choose a saved summary and error format. Series width counts Y columns in each group. |
 | Before and after | `before_after` | One matched observation per condition and row. |
 | Bars with individual values | `meanbar` | One numeric column per group. Leave missing observations blank. |
 | Individual observations | `dotplot` | One numeric column per group. Leave missing observations blank. |

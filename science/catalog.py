@@ -103,9 +103,15 @@ CONTROLS = {
     "factor": number("Factor", 1),
     "offset": number("Offset", 0),
     "precision": number("Decimal places", 3, 0, 12, 1),
+    "seriesData": select(
+        "Columns after X",
+        "raw=Raw replicates|sd=Mean, SD|se=Mean, SEM|cv=Mean, CV (%)|sdn=Mean, SD, N|sen=Mean, SEM, N|cvn=Mean, CV (%), N|distances=Mean, plus, minus|bounds=Mean, low, high",
+    ),
+    "seriesWidth": number("Columns per group · 0 for all", 0, 0, 255, 1),
+    "seriesPoints": check("Show individual observations"),
     "reshape": select(
         "Operation",
-        "long=Stack columns|wide=Split groups|transpose=Transpose|prune=Keep rows|swap=Swap X and Y|difference=Subtract first column|ratio=Divide by first column|fraction=Fraction of row",
+        "long=Stack columns|blocks=Group adjacent replicates by row label|events=Stack event columns by time|wide=Split groups|transpose=Transpose|prune=Keep rows|swap=Swap X and Y|difference=Subtract first column|ratio=Divide by first column|fraction=Fraction of row",
     ),
     "start": number("First row", 1, 1, 100000, 1),
     "stop": number("Last · 0 for end", 0, 0, 100000, 1),
@@ -275,7 +281,7 @@ CONTROLS["secondModel"] = {**CONTROLS["equation"], "label": "Second model", "def
 # Names that users search for in graphs, papers and statistical software.
 ALIASES = {
     "xy": "scatter plot scatterplot area line graph smoothing lollipop steps staircase time series",
-    "replicates": "x y error bars mean sem sd replicates",
+    "replicates": "x y error bars mean sem sd replicates grouped summary asymmetric confidence limits",
     "dotplot": "strip plot scatter one way individual points summary",
     "meanbar": "bar graph histogram of means columns error bars sd sem",
     "boxplot": "box and whisker median iqr",
@@ -295,7 +301,7 @@ ALIASES = {
     "adjust": "multiple comparisons false discovery rate FDR q values benjamini hochberg bonferroni",
     "auc": "area under the curve integral trapezoid",
     "pca": "principal components dimensionality reduction loadings scores eigenvalues",
-    "reshape": "stack unstack columns long wide transpose prune swap ratio difference fractions",
+    "reshape": "stack unstack columns long wide transpose prune swap ratio difference fractions reshape grouped adjacent blocks survival event censoring",
     "transform": "log normalize center standardize z score percentages scaling baseline fold change",
     "smooth": "savitzky golay moving average derivative integral",
     "one_sample": "one sample t test ttest",
