@@ -74,7 +74,9 @@ export function pyFixture({
               11,
             ],
       )
-    const lex = cat(num(6), ...[1, 2, 3, 4, 5, 6].map((i) => num(i)), text('A\0CA\0DOT\0A8\0A9\0A10\0'))
+    const lex = !markers
+      ? cat(num(2), num(1), num(2), text('A\0CA\0'))
+      : cat(num(6), ...[1, 2, 3, 4, 5, 6].map((i) => num(i)), text('A\0CA\0DOT\0A8\0A9\0A10\0'))
     const atom = (i) => {
       const b = Buffer.alloc(120)
       for (const [k, v] of [
