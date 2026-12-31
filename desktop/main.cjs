@@ -119,6 +119,18 @@ async function rpc() {
         return response === 0
       },
     )
+  if (local) {
+    local.stackFiles = require('./stack-files.cjs').stackFiles(async () => {
+      const result = await dialog.showOpenDialog({
+        title: 'Cellfolio · Share one stack with your connected assistant for 10 minutes',
+        message: 'The assistant can read ranges from this stack for 10 minutes and place selected pixels in figures.',
+        buttonLabel: 'Share stack',
+        properties: ['openFile'],
+        filters: [{ name: 'TIFF and MRC stacks', extensions: engine.author.StackReader.extensions }],
+      })
+      return result.canceled ? null : result.filePaths[0]
+    })
+  }
   const api = service(engine, diskStore(data), base, local)
   for await (const line of createInterface({ input, crlfDelay: Infinity })) {
     let response

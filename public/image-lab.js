@@ -34,6 +34,7 @@ async function openImageLab({
     toolbar:
       b('newImage', 'file-plus', 'New', 'Create a blank image or stack') +
       b('file', 'folder-open', 'Open', 'Open one or more images') +
+      b('openRange', 'scan', 'Open range', 'Choose part of a TIFF or MRC stack before loading') +
       b('append', 'image-plus', 'Add source', 'Add another image for merging or comparison') +
       b('examples', 'flask-conical', 'Examples', 'Explore synthetic images') +
       b('batch', 'files', 'Batch', 'Apply this recipe to independent images') +
@@ -70,7 +71,7 @@ async function openImageLab({
       '<label class="lab-check il-embed" title="Include original files and steps inside the editable project. Source metadata may contain private information."><input type="checkbox" data-bind="keep" checked>Keep source</label>',
     accept: target ? 'Update image' : 'Add image',
     extras:
-      '<input type="file" id="ilFile" multiple hidden><input type="file" id="ilRecipeFile" accept=".json,.cfrecipe" hidden>',
+      '<input type="file" id="ilFile" multiple hidden><input type="file" id="ilRangeFile" hidden><input type="file" id="ilRecipeFile" accept=".json,.cfrecipe" hidden>',
   })
   const { query: q, all } = ui
   const overlay = q('#ilMarks'),
@@ -833,7 +834,7 @@ async function openImageLab({
                     'sourceOptions:' + i,
                     'settings-2',
                     '',
-                    s.raw ? 'Raw pixel settings' : 'Choose series or level',
+                    s.raw?.window ? 'Review stored range' : s.raw ? 'Raw pixel settings' : 'Choose series or level',
                   )
                 : '') +
             '</div>',
@@ -1169,6 +1170,8 @@ async function openImageLab({
     icons()
   }
   function mapDetails(src) {
+    if (src.window)
+      return '<div class="il-range-detail"><h4>' + esc(src.name) + '</h4>' + StackWindow.detail(src.window) + '</div>'
     if (!src.map) return ''
     const m = src.map
     const xyz = (values) => values.map((n) => (n == null ? '?' : compact(n))).join(' × ')
@@ -1401,7 +1404,7 @@ async function openImageLab({
             'The project can retain the original bytes and editable steps. Remove private metadata before sharing source files.',
           ) +
           result.notes.map(help).join('') +
-          help(keep ? 'Original data will be embedded.' : 'Only the displayed PNG will be placed.'),
+          help(keep ? (sources.some(s => s.raw?.window) ? 'Only selected samples and settings are kept for ranges.' : 'Original data will be embedded.') : 'Only the displayed PNG will be placed.'),
       )
     )
   }
@@ -2225,8 +2228,22 @@ async function openImageLab({
       true,
     )
   }
+  async function openRange(file, append = false) {
+    if (!file) return
+    const used = append
+      ? sources.reduce((n, s) => n + Math.ceil((s.bytes?.length || 0) * 0.75), 0)
+      : 0
+    return StackWindow.open(ui, file, {
+      append,
+      replace: !append && !!(changed || trial),
+      limit: meta.maxBytes - used,
+      accept: (source) => replaceSources([source], { steps: [] }, append),
+    })
+  }
   async function openFiles(chosen, append = false) {
     if (!chosen.length) return
+    if (chosen.length === 1 && StackReader.supports(chosen[0].name) && chosen[0].size > meta.maxBytes)
+      return openRange(chosen[0], append)
     if (chosen.reduce((a, f) => a + f.size, 0) > meta.maxBytes || chosen.length > 12)
       throw Error('Choose up to 12 images, 64 MiB total.')
     const list = []
@@ -3440,6 +3457,7 @@ async function openImageLab({
     if (action === 'sourceOptions') {
       const i = +arg
       if (baseResult.sources[i]?.camera) return editCamera(i)
+      if (baseResult.sources[i]?.window) return StackWindow.review(ui, baseResult.sources[i])
       return ImageSources.series(ui, baseResult.sources[i], sources[i], (s) =>
         replaceSources(
           sources.map((v, k) => (k === i ? s : v)),
@@ -3447,6 +3465,7 @@ async function openImageLab({
         ),
       )
     }
+    if (action === 'openRange') return q('#ilRangeFile').click()
     if (action === 'file' || action === 'append') return pickFile(action === 'append')
     if (action === 'examples') return pickExample()
     if (action === 'leftView') {
@@ -3982,6 +4001,12 @@ async function openImageLab({
       e.preventDefault()
       ui.event(openFiles, images)
     }
+  }
+  q('#ilRangeFile').accept = StackReader.extensions.map((k) => '.' + k).join(',')
+  q('#ilRangeFile').onchange = (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    ui.event(openRange, file)
   }
   q('#ilFile').onchange = (e) => {
     const selected = Array.from(e.target.files)

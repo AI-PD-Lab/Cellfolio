@@ -2,7 +2,7 @@
 
 # Connected tools
 
-The full desktop server lists 103 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 104 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -14,7 +14,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | --- | --- |
 | `assemble_panels` | Build a new editable multi-panel figure from up to 36 saved artboards or selections, or reflow an existing assembly. For new layouts omit id and provide panels with source IDs. Set includeData to copy editable sources. For reflow set id, omit panels to keep order or pass every group id once. inspect_figure reports panelLayout. fitHeight trims extra height. |
 | `asset_guide` | Learn what saved artwork contains and how to exchange a kit or reuse a selection. |
-| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Use present for slides and animation, with previousSteps for follow-up timing and motion. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
+| `assist_figure` | Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Use present for slides and animation, with previousSteps for follow-up timing and motion or previousMovie for image playback. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure. |
 | `browse_brushes` | Find editable biological brush presets. Provide a preset name to retrieve its complete track and marker recipe. |
 | `browse_icons` | Browse the Bio and ML libraries by subject or topic. Includes more precise search, pagination and attribution. |
 | `browse_shapes` | List adjustable geometry, arrow, laboratory and flowchart shapes and their value ranges. Use shape in edit_figure to insert or update one. |
@@ -46,7 +46,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `inspect_chart` | Inspect a scientific chart, data source, result notes, styles and series. Page its values with a series index, or read rows of a result table. |
 | `inspect_chemical` | Inspect a local structure or a placed chemical layer without saving. Return its graph, formula, mass, charge, SMILES and drawing notes. Choose action clean for a new layout, expand for explicit hydrogens or condense to hide simple hydrogen atoms. |
 | `inspect_colors` | Read source paints from a project or a library icon. Return optional ready-to-use remapping commands for this page of results. On desktop sample takes 1–64 colors from a rendered artboard. No edits are applied. |
-| `inspect_curve` | Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines. |
+| `inspect_curve` | Inspect path lengths, areas, node positions and Bézier handles in page pixels. Use corners=true for source corners and actual radii or pressure=true for independent stroke widths. Use two or more IDs and regions=true to see stable Shape Builder region indexes. Request paths=true to include region outlines. |
 | `inspect_diagram` | Read an editable diagram, its connections, warnings and computed positions. |
 | `inspect_figure` | Inspect layers, bounds, graph links and worksheets. Use detail workbook to see the lineage of every calculation and graph. Select a sheet to page through its rows or specific layer IDs for exact native values. Uploaded bytes are omitted. |
 | `inspect_illustration` | Read an adjustable icon’s structure, color roles, drawing groups, named parts and handle positions. |
@@ -88,7 +88,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `workspace_guide` | Find tools by topic, including icons, brushes, shapes, graphs, statistics, image commands and adjustments where installed. Each result names the next MCP tool and any command or catalog ID. Use editor_guide for edit_figure command settings. Omit query to browse. |
 | `workspace_layout` | List panel presets or prepare a portable workspace layout file. Omit settings for the preset defaults. A user imports and applies this file in Workspace. No figure or device preferences change here. |
 
-## Science tools (27)
+## Science tools (28)
 
 | Name | Purpose |
 | --- | --- |
@@ -118,6 +118,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `read_regions` | Read a .roi file or a ZIP of saved regions. Optionally provide image shape for bounds and legacy stack positions. Use returned regions as recipe.rois, or in one processing step. |
 | `read_worksheet` | Read pasted text, XLS, XLSX or PZFX tables or compressed data projects. Use listOnly for a sheet inventory, sheet for one table, all or indices for several. Excluded XML cells are blank by default. Check exclusions after importing a compressed project. No macros or graphs run. |
 | `science_catalog` | Search graph, statistics, image commands and display layers. Use area layers to discover image adjustments, warp, brush, transform and mask settings. Pass id to get required columns, settings, model equations, limits and defaults. |
+| `stack_window` | Inspect a TIFF, BigTIFF or MRC stack before loading a region. Use file bytes, an original in a saved image (id + object), or chooseFile on desktop. The desktop picker returns a temporary ticket for the selected file. Omit ranges for inspection. Use zero-based inclusive ranges to preview the subset. Each axis accepts one index, [first,last] or [first,last,step]. Set dryRun false with ranges to place only those samples as a new image. A selected range is limited to 64 MiB. Never send a file path. |
 | `write_workbook` | Return XLSX or PZFX tables as an embedded resource. PZFX layouts can be set for each table. Result values are exported as data. |
 
 ## Desktop tools (1)
@@ -194,7 +195,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `patternBrush` | Repeat selected artwork or library icons along a curve. Edit the placement, variation, scale or angle of each repeat, then extract the motif or release individual layers. |
 | `pictureFrame` | Create an empty picture frame or crop, fit, rotate or replace the picture within a frame. Use editor_guide for the anchor, border and size options. |
 | `plane` | Project artwork onto a drawing plane, create a spaced stack, move along the three axes or return to a flat view. See editor_guide with command plane for available systems, faces and depth controls. |
-| `protein` | Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Update an editable drawing or keep only its current fixed projection. The original source file is discarded. |
+| `protein` | Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Use inspect_protein for the optional components to include by ID. Update an editable drawing or keep only its current fixed projection. The original source file is discarded. |
 | `publication` | Set section numbering, running headers and footers, mark bookmarks and figures, add a hyperlink or cross-reference or generate a live table of contents. |
 | `releaseChart` | Split a scientific graph or results table into editable Cellfolio shapes, curves and text. detail is auto, separate or compact. By default keepSource hides the live graph with its worksheet intact. Set background false to omit the graph page fill. |
 | `replaceColor` | Replace a six-digit hex color across selected editable paints, parts and graph palettes. |

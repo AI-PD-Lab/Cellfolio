@@ -229,6 +229,18 @@ export async function fullCoverage({ invoke, ids, used, task, revised, source, c
     const y = await run('import_' + (kind === 'layered' ? 'layered_figure' : kind), { file, dryRun: true })
     assert.equal(y.dryRun, true)
   }
+  const grids = await run('process_image', {
+    sources: [{canvas: {width: 64, height: 48, slices: 4, frames: 2, type: 'uint16', value: 123}}],
+    recipe: {calibration: {pixel_width: 2, pixel_height: 3, pixel_depth: 4, unit: 'nm'}},
+    export: 'mrc_stack',
+  }, true)
+  const section = await run('stack_window', {
+    file: {name: 'Maps.mrc', bytes: grids.blob},
+    ranges: {x: [2, 33], y: [3, 21, 2], z: [1, 2], t: 1}, preview: false,
+  })
+  assert.equal(section.dryRun, true)
+  assert.deepEqual(section.image.shape, {x: 32, y: 10, c: 1, z: 2, t: 1})
+  assert.equal(section.selected.calibration.pixel_height, 60)
   const stack = await run('edit_image', { name: 'Image playback', sources: [{ sample: 'motion' }] })
   const played = await run('play_image', {
     id: stack.id, images: [stack.object], sequence: { axis: 't', first: 2, last: 8, step: 2 },

@@ -167,6 +167,19 @@ The `.ijm` macro translator reads supported recorder statements and converts the
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
 
+### Open a range from a large stack
+
+Choose **Image Lab → Open range** and select a TIFF, BigTIFF or [volume map](#volume-maps). A single supported file over 64 MiB opens this picker automatically when dropped on the figure or opened from Image Lab.
+
+<p align="center"><img src="images/stack-window.png" width="930" alt="The large stack picker with a crop drawn over a simulated shell image. Slice positions 5 through 30 at step 2 keep 13 slices."></p>
+
+1. Choose a series if the file has several. Use the sliders below the image to inspect a slice, time point or channel. **This plane** limits the range to the preview. Moving a slider alone leaves the range unchanged.
+2. Drag a rectangle, then use **Zoom to crop** to inspect the details. Enter precise X and Y limits beside the image. Positions start at 1. **Step** controls the interval between samples. First 5, last 30 and step 2 keep 5, 7, 9 and so on through 29.
+3. Check the sample count, size and spacing. **Full detail** uses every sample, shortening the range as needed. **Fit by sampling** increases the intervals to stay within the limit. Neither option averages adjacent pixels. Use full detail for quantitative analysis when possible.
+4. Choose **Open range**. With **Keep source** enabled, the figure stores the selected pixels, source dimensions, bounds, intervals and available calibration. Open **Steps → Originals** to review them later. Keep the original file separately to change the bounds.
+
+Each selection can contain up to 64 MiB of sample data and 4,096 planes across Z and time. The preview adjusts contrast independently. Use the display controls after opening for comparisons. The reader accepts single-file stacks with byte-aligned grayscale or RGB samples, including uncompressed strips and tiles, LZW, Deflate and PackBits. It can read a single contiguous plane sequence from a shared directory. Separate files referenced from metadata stay closed. Very large compressed blocks, very sparse selections and unsupported layouts may require a smaller range or a different source.
+
 ### Volume maps
 
 Open a single-file `.mrc`, `.mrcs`, `.map`, `.ccp4` or `.rec` in **Image Lab**. Under **Display → Source and processing**, check storage order, grid, start and origin. Cellfolio rearranges the stored sections into X, Y and Z. Each volume in a series occupies one frame. Confirm the spacing in **Calibration** before adding a scale bar or measuring a surface. An image stack may have no physical Z spacing. Oblique cells retain array coordinates in pixels. Complex data opens as magnitude only.

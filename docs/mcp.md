@@ -108,6 +108,23 @@ For video, try `{"format":"mp4","width":1280,"fps":24,"videoQuality":"high"}` wi
 
 Set `videoFrame` to `wide`, `classic`, `square` or `portrait` to change the aspect ratio. At 1,280 px wide, `wide` gives a 1,280 × 720 video. `videoFit` defaults to `fit` and keeps the full page in view. With `crop`, the image fills the frame and the edges can be cut off. Set `videoPosition` from 0 at the left or top through 50 at the center to 100 at the right or bottom. These settings affect only the export.
 
+### Select pixels from a large stack
+
+Use `stack_window` to read a TIFF, BigTIFF or MRC file in pieces. On the desktop, send `{"chooseFile":true}` to display the system file picker. The user's choice gives this connection a ticket for that one file for ten minutes. The caller cannot supply a path. You can also send `file` with `name` and base64 `bytes` for files up to 64 MiB, or `id`, `object` and an optional `sourceIndex` for a complete original in a saved image.
+
+Omit `ranges` to see the file dimensions, storage type, scale and space available. Choose a zero-based `series` for a multi-series file. If the selection exceeds the limit, check `suggested.first` for full sampling over a smaller area or `suggested.sample` for a coarser selection. Nothing is placed during inspection.
+
+```json
+{
+  "ticket": "selection returned by the desktop picker",
+  "ranges": { "x": [30, 189], "y": [10, 149], "z": [4, 29, 2], "c": 1 },
+  "dryRun": true,
+  "preview": true
+}
+```
+
+Indices start at zero. Each axis accepts one index, an inclusive pair or an inclusive range with a positive step. An omitted axis keeps every sample. The example selects the second channel, 13 slices and every time point. Check the returned shape and spacing. Set `dryRun` to `false` with the same ranges to place a new image. A `run_workflow` step can reuse an existing ticket with explicit ranges. Choose the file outside the workflow. Use `{"ticket":"…","forget":true}` to end access early. The placed image remains editable from the embedded samples. See the [visual range picker](guide.md#open-a-range-from-a-large-stack).
+
 ### Open and export volume maps
 
 Supply `process_image` with a named MRC, MRCS, REC, MAP or CCP4 file and its base64 bytes. Inspect `sources[0].map` for the file's column, row and section axes, XYZ grid start, origin, sampling, angles and byte order. Outputs use spatial XYZ axes. A volume series advances along T. Use `recipe.position.c` and `recipe.position.t` to choose a zero-based channel and frame. Export `mrc` for that volume or `mrc_stack` for all 3D frames in the selected channel. Both write a new zero origin. Check calibration and warnings before using physical distances. See [Volume maps](guide.md#volume-maps).
@@ -378,7 +395,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 27 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 28 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |
@@ -388,7 +405,7 @@ Ask the client to list the available tools. Use `editor_guide` to check the avai
 | Draw and revise | `browse_icons`, `browse_shapes`, `browse_brushes` | `edit_figure` and the inspection tools |
 | Work with data | `analysis_guide`, `science_catalog`, `analysis_example` | `analyze_data` for a result or `analyze_figure` for a project |
 | Play an image stack | `read_image`, `inspect_figure` | `play_image`, `edit_figure`, `export_figure` |
-| Process images | `science_catalog`, `image_example`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |
+| Process images | `science_catalog`, `image_example`, `read_image`, `image_macro` | `process_image`, `stack_window`, `edit_image`, `batch_images` or `batch_figure` |
 | Finish a figure | `preflight_figure` | `export_figure`, `print_figure` |
 
 ## Warp a multicolored drawing

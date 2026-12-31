@@ -1294,6 +1294,44 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         'write',
       ),
       make(
+        'stack_window',
+        'Inspect a TIFF, BigTIFF or MRC stack before loading a region. Use file bytes, an original in a saved image (id + object), or chooseFile on desktop. The desktop picker returns a temporary ticket for the selected file. Omit ranges for inspection. Use zero-based inclusive ranges to preview the subset. Each axis accepts one index, [first,last] or [first,last,step]. Set dryRun false with ranges to place only those samples as a new image. A selected range is limited to 64 MiB. Never send a file path.',
+        {
+          ...base,
+          file: record(
+            {
+              name: text('Filename with extension.'),
+              bytes: text('A local TIFF or MRC in base64, up to 64 MiB.'),
+            },
+            ['name', 'bytes'],
+          ),
+          chooseFile: simple(
+            'boolean',
+            'Ask the desktop user to choose one file for 10 minutes of range access. Inspect before placing.',
+          ),
+          ticket: text('Selection ticket from a previous desktop call in this session.'),
+          forget: simple('boolean', 'Use with ticket alone to release this file selection.'),
+          object: text('Source image layer in id. The original stays unchanged.'),
+          sourceIndex: index,
+          series: index,
+          ranges: record(
+            Object.fromEntries(
+              [...'xyztc'].map((k) => [k, { anyOf: [index, { ...array(index, 3), minItems: 2 }] }]),
+            ),
+          ),
+          box,
+          recipe: image.recipe,
+          imageSteps,
+          probe: image.probe,
+          keepSource: bool,
+          includeResults: bool,
+          dryRun: bool,
+          preview: bool,
+        },
+        [],
+        'write',
+      ),
+      make(
         'edit_image',
         'Place or update an image and attach measurements, profiles and graphs. A recipe replaces the old settings. append adds operations to an existing recipe. imageSteps adds a sequence of up to 12 catalog tools and their scalar settings. Use measurementAnalysis to add one linked analysis of a result table in the same revision. Linked outputs refresh together. For camera RAW, patch develop on an existing sourceIndex (default 0) without resending the original.',
         {
@@ -1380,7 +1418,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   // has no access to the project library or a general tool dispatcher.
   const workflowTools = [
     'edit_figure',
-    ...(science ? ['edit_worksheet', 'analyze_figure', 'explore_worksheet', 'edit_image', 'play_image', 'batch_figure'] : []),
+    ...(science ? ['edit_worksheet', 'analyze_figure', 'explore_worksheet', 'edit_image', 'play_image', 'stack_window', 'batch_figure'] : []),
   ]
   const proof = tools.find((t) => t.name === 'preflight_figure').inputSchema.properties
   const proofSchema = record({
@@ -1645,10 +1683,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     for (const [i, { tool, as, arguments: input }] of a.steps.entries()) {
       try {
         const args = workflowArguments(input, bindings)
+        if (tool === 'stack_window') check(!args.chooseFile && !args.forget && args.ranges, 'Inspect a stack first. Use ranges with the supplied bytes, saved image or previously selected ticket.')
         const result = await stage.execute(tool, {
           ...args,
           id: key,
-          ...(['explore_worksheet', 'play_image'].includes(tool) ? { dryRun: false } : {}),
+          ...(['explore_worksheet', 'play_image', 'stack_window'].includes(tool) ? { dryRun: false } : {}),
         })
         check(saves === i + 1, 'This step did not produce an editable result.')
         const refs = references(result)
@@ -2544,6 +2583,116 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         width: Math.max(1, Math.min(Math.round(frame.w), 1000, Math.floor((1500 * frame.w) / frame.h))),
       })
     return { preview: 'data:image/png;base64,' + png.bytes, previewFrame: plane + 1 }
+  }
+  async function stackWindow(a) {
+    const stackFiles = science.stackFiles
+    if (a.forget) {
+      check(
+        Object.keys(a).every((k) => k === 'ticket' || k === 'forget') && a.ticket && stackFiles,
+        'Use forget with one desktop ticket.',
+      )
+      return { forgotten: stackFiles.clear(a.ticket) }
+    }
+    check(
+      [a.chooseFile, a.file, a.ticket, a.object].filter(Boolean).length === 1,
+      'Choose a file, an existing image, or one desktop selection.',
+    )
+    check(a.sourceIndex == null || a.object, 'Use sourceIndex with a saved image.')
+    check(!a.chooseFile || a.ranges == null, 'Choose and inspect a file before specifying ranges.')
+    check(
+      a.ranges != null || a.dryRun !== false,
+      'Choose ranges before saving. Use {} to select every available pixel.',
+    )
+    const reader = editor.StackReader
+    const process = async (input, grant = {}) => {
+      const stack = await engine.openStack(input, { series: a.series })
+      const { names, seriesNames, ...meta } = reader.info(stack)
+      const details = {
+        ...meta,
+        ...(names ? { names: names.slice(0, 96) } : {}),
+        ...(seriesNames ? { seriesNames: seriesNames.slice(0, 64) } : {}),
+      }
+      const selected = reader.plan(stack, a.ranges)
+      const description = { ...grant, stack: details, selected }
+      if (!selected.fits) {
+        check(a.dryRun !== false, selected.issues.join(' '))
+        description.suggested = {
+          sample: reader.fit(stack, a.ranges),
+          first: reader.fit(stack, a.ranges, reader.max, 'first'),
+        }
+      }
+      if (a.ranges == null || !selected.fits) return { ...description, dryRun: true }
+      const src = await reader.read(stack, a.ranges)
+      const { id, board, width, height, name, box, recipe, imageSteps, keepSource, probe, includeResults } =
+        a
+      const dryRun = a.dryRun !== false
+      const result = await image(
+        {
+          id,
+          board,
+          width,
+          height,
+          name,
+          box,
+          recipe,
+          imageSteps,
+          keepSource,
+          probe,
+          includeResults,
+          dryRun,
+          preview: a.preview ?? (dryRun && !!engine.graphics?.png),
+          sources: [src],
+        },
+        false,
+      )
+      return { ...result, ...description }
+    }
+    if (a.chooseFile || a.ticket) {
+      check(stackFiles, 'Use the desktop MCP server for the system file picker or provide stack bytes.')
+      const ticket = a.chooseFile ? await stackFiles.pick() : a.ticket
+      try {
+        return await stackFiles.withFile(ticket, process)
+      } catch (e) {
+        if (a.chooseFile) stackFiles.clear(ticket)
+        throw e
+      }
+    }
+    let file = a.file
+    if (a.object) {
+      check(a.id, 'Choose the saved project containing the source stack.')
+      const source = owner(await root(a), a.object)
+      file = source.imageLab?.sources?.[a.sourceIndex ?? 0]
+      check(
+        file?.bytes && !file.raw && !file.matrix,
+        'This layer has no complete TIFF or MRC source at that index. Choose the original file to change an embedded range.',
+      )
+    }
+    const { name, bytes } = file
+    check(
+      typeof name === 'string' &&
+        name.length > 0 &&
+        name.length <= 180 &&
+        !/[\\/]/.test(name) &&
+        reader.supports(name),
+      'Use a TIFF or MRC filename without a path.',
+    )
+    check(
+      typeof bytes === 'string' &&
+        bytes.length <= Math.ceil(reader.max / 3) * 4 &&
+        /^[A-Za-z0-9+/]+={0,2}$/.test(bytes),
+      'Provide base64 stack bytes up to 64 MiB.',
+    )
+    let data
+    try {
+      data =
+        typeof Uint8Array.fromBase64 === 'function'
+          ? Uint8Array.fromBase64(bytes)
+          : Uint8Array.from(atob(bytes), (c) => c.charCodeAt(0))
+    } catch {
+      throw Error('Check the base64 stack bytes.')
+    }
+    check(data.length <= reader.max, 'Use the desktop file picker for stacks over 64 MiB.')
+    return process({ name, size: data.length, read: (offset, n) => data.subarray(offset, offset + n) })
   }
   async function playImage(a) {
     const d = await root(a)
@@ -4709,6 +4858,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (name === 'edit_worksheet') return workbook(a)
     if (name === 'explore_worksheet') return exploreWorksheet(a)
     if (name === 'analyze_figure') return analysis(a)
+    if (name === 'stack_window') return stackWindow(a)
     if (name === 'play_image') return playImage(a)
     if (name === 'edit_image' || name === 'read_image') return image(a, name === 'read_image')
     throw Error('Choose an available tool from editor_guide.')

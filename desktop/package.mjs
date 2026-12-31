@@ -39,6 +39,7 @@ try {
     'desktop/assistant/runtime.cjs',
     'desktop/structures.cjs',
     'desktop/exchange.cjs',
+    'desktop/stack-files.cjs',
     'desktop/live.cjs',
     'desktop/connected.cjs',
     'desktop/figure-context.cjs',
