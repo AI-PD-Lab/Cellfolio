@@ -302,6 +302,27 @@ async function setup() {
           ...(app.isPackaged
             ? [
                 {
+                  id: 'updates',
+                  label: 'Check for Updates…',
+                  async click(item) {
+                    if (!item.enabled) return
+                    item.enabled = false
+                    try {
+                      await require('./updates.cjs').check({
+                        parent: win,
+                        dialog,
+                        open: (link) => shell.openExternal(link),
+                        installed: app.getVersion(),
+                        translated: isMac && app.runningUnderARM64Translation,
+                      })
+                    } catch {
+                      if (!win?.isDestroyed()) dialog.showErrorBox('Cellfolio updates', 'Please try again later.')
+                    } finally {
+                      item.enabled = true
+                    }
+                  },
+                },
+                {
                   id: 'mcp-settings',
                   label: 'Copy MCP Settings…',
                   click: () =>

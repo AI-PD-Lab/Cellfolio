@@ -68,6 +68,8 @@ To connect a separate client to saved projects, use **Help → Copy MCP Settings
 
 ## Update or remove
 
+In version 3.7 and later, choose **Help → Check for Updates**. Cellfolio checks the public release information only when you choose this command. No project content is sent. If a new version is available, choose the installer for this computer. The download opens in your browser. You can also read the release notes or close the window and keep working offline.
+
 Save your work, keep a separate copy of important `.cellfolio` files and quit Cellfolio before updating. Install the new version in the same place. On a Mac choose **Replace** when prompted. On Windows and Linux use the same package family as before.
 
 To remove the application, move Cellfolio out of Applications to the Trash on macOS, use **Settings → Apps → Installed apps** on Windows or choose **Remove** in the Linux software installer. Your saved files and local project collection are stored separately. See [storage and sharing](guide.md#storage-and-sharing).

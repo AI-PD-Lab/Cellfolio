@@ -41,6 +41,7 @@ try {
     'desktop/connected.cjs',
     'desktop/figure-context.cjs',
     'desktop/mcp-settings.cjs',
+    'desktop/updates.cjs',
     'desktop/smoke.cjs',
     'desktop/smoke.pze',
     'desktop/app.png',

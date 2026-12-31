@@ -4,6 +4,9 @@ module.exports = async function audit(win) {
     const { Menu } = require('electron')
     if (!Menu.getApplicationMenu()?.getMenuItemById('mcp-settings'))
       throw Error('Missing project connection menu')
+    if (!Menu.getApplicationMenu()?.getMenuItemById('updates') ||
+        !require('./updates.cjs').files[process.platform + '-' + process.arch]?.length)
+      throw Error('Missing native download option')
     const cfg = require('./mcp-settings.cjs').settings(process.execPath)
     if (process.env.CELLFOLIO_WITH_ASSISTANT === '1' && !require('node:fs').existsSync(cfg.command))
       throw Error('The project connection does not point to an installed executable.')
