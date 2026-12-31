@@ -155,7 +155,7 @@ Switch to **ML icons** for 342 components and 16 starter figures. Build a model 
 
 <p align="center"><img src="docs/images/ml-solid.png" width="930" alt="An editable U-Net diagram with solid feature blocks and skip connections"></p>
 
-[ML guide and paper references](docs/ml.md) · [All 16 examples](examples/ml)
+[Build two linked learning curves in one chat](docs/ml.md#plot-accuracy-and-loss-in-one-chat) · [ML guide and paper references](docs/ml.md) · [All 16 starter figures](examples/ml)
 
 ### Add an editable equation
 

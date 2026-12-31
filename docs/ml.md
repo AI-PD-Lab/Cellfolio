@@ -23,6 +23,28 @@ Apply a style to selected rectangles, all unlocked model boxes in the figure or 
 
 Open the [solid U-Net example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack) to see distinct colors for encoding, the bottleneck and decoding. To reuse the artwork in another document, select the blocks and save a [layered drawing](illustration.md#layered-drawings).
 
+## Plot accuracy and loss in one chat
+
+[Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/lessons/learning-curves.cfpack) · [Open the simulated data](lessons/learning-curves.tsv)
+
+The four curves share one worksheet named **Learning**. Its 31 rows describe epochs 0 through 30. The left graph shows accuracy as a percentage. The right shows cross-entropy loss. The values are simulated.
+
+<p align="center"><img src="images/learning-curves.png" width="850" alt="An editable diagram of four image classification stages, above training and validation curves for accuracy and cross-entropy loss."></p>
+
+### Check the link between the plots
+
+Open the package with **Home → Open file**. In the **Learning** worksheet, find epoch 30. Change **Validation accuracy** from 86 to 91 and **Validation loss** from 0.263 to 0.21. Apply the worksheet changes. The orange endpoint moves up in the left graph and down in the right graph. Both teal lines stay in place. Undo the changes or reopen the original package.
+
+### Build it in Assistant
+
+1. Start a blank figure. The example uses a 1,280 × 884 px page. Ask **“Build Image input → Convolution → Pooling → Classifier”**. Send **“Use the teal palette”** and **“Change the title to ‘Image classification’”** in the same chat.
+2. Choose **Insert in this figure**. With the new group selected, ask **“Resize to 1080 px wide and move to (100, 34)”**. Review and apply. Clear the selection and send `Add a label "Simulated training and validation curves" 780 x 44 at (250, 109)`.
+3. Paste the [table](lessons/learning-curves.tsv) into the message box, including its headings. Keep the header row, name the table **Learning** and attach it. Ask **“Plot a line graph of Epoch, Train accuracy and Validation accuracy”**.
+4. Before inserting the graph, try **“Use lines only and make the first series teal”**, then **“Make series 2 orange and label the X axis ‘Epoch’”**. Ask **“Label the Y axis ‘Accuracy (%)’ and set the title to ‘Classification accuracy’”**. Choose **Insert graph**. Move it below the diagram on the left.
+5. Click the blank page. Ask **“Plot a line graph of Epoch, Train loss and Validation loss on sheet Learning”**. Set the Y title to **Cross-entropy**, the chart title to **Classification loss** and the colors to match the first graph. Insert the second graph on the right.
+
+To reproduce the legend, ask **“Rename the first series to ‘Training’ and rename the second series to ‘Validation’”** and **“Move the legend to the bottom and hide the grid”** before inserting each graph. The example uses an accuracy axis from 40 to 100 and a loss axis from 0 to 0.8. Check both ranges again if you replace the simulated data.
+
 ## Plot your own values
 
 The [evaluation example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/model-metrics.cfpack) uses synthetic data. Right-click a chart and choose **Edit chart data**. Paste a table with a header row or load a simple CSV or TSV file under 150 KB. Use a decimal point and avoid embedded delimiters in labels. Data is stored with the figure.
@@ -43,7 +65,7 @@ Epoch,Training,Validation
 8,0.15,0.57
 ```
 
-For a confusion matrix, use the actual classes as row labels and predicted classes as column headings. Enter the counts or proportions you want to display. The color scale spans the supplied values. Cellfolio does not normalize the rows or calculate model metrics.
+For a confusion matrix, use the actual classes as row labels and predicted classes as column headings. Enter the counts or proportions you want to display. The quick chart displays the supplied values. To calculate the counts from individual predictions, use **Data & graphs → Multiclass confusion matrix** with an observed class column and a predicted class column. Choose a normalization for the display. The results include raw counts, overall accuracy and per-class precision, recall and F1.
 
 ## Paper references
 
