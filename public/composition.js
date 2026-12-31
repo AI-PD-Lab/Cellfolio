@@ -2,6 +2,7 @@
 function graphPanel(el) {
   el.innerHTML =
     btn('dataLab','chart-spline','Data & graphs','Analyze data, edit worksheets and create graphs','primary wide labPanelButton')+
+    btn('exploreData','panels-top-left','Compare graphs','Preview a worksheet and arrange linked graphs on one page','border wide')+
     (doc.things.filter(PlotGroups.eligible).length>1 ? btn('matchGraphs','align-end-horizontal','Match graphs','Align plot areas and share axis ranges','border wide') : '')+
     btn('seriesGraph','chart-no-axes-combined','Combine series','Draw one graph from columns in one or more worksheets','border wide')+
     btn('sheetLab','table-2','Worksheets'+(doc.sheets?.length?' · '+doc.sheets.length:''),'Open saved data and results','border wide')+
