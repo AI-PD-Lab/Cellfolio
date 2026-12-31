@@ -486,6 +486,7 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1 && LabUI.selectedImage() ? [['editImageLab','scan-line','Edit in Image Lab…']] : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ['animateSelection','clapperboard','Animate selection…'],
+        ...(sel.length>1&&current().some(Storyboard.path.candidate)?[['followPath','route','Follow path…']]:[]),
         ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…']]:[]),
         ...(current().some(PathStudio.shape)?[['typePath','baseline','Place text on curve…']]:[]),
         ...(current().some(o=>o.kind==='text')?[['textStyles','book-type','Project text styles…']]:[]),

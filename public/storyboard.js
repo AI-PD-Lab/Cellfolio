@@ -6,7 +6,7 @@ const Storyboard = (() => {
     maxLayers = 1500
   const transitions = ['cut', 'fade', 'rise', 'slide', 'zoom', 'draw']
   const orders = ['smart', 'reading', 'horizontal', 'vertical', 'stack', 'selection', 'first', 'layers']
-  const modes = ['reveal', 'isolate', 'focus', 'draw', 'enter', 'exit']
+  const modes = ['reveal', 'isolate', 'focus', 'draw', 'enter', 'exit', 'path']
   const poseFields = ['dx', 'dy', 'scale', 'angle', 'opacity', 'drawTo']
   const fields = ['name', 'holdMs', 'transition', 'transitionMs', 'ease', 'direction', 'travel']
   const valid = (ok, why) => {
@@ -61,9 +61,64 @@ const Storyboard = (() => {
     }
   }
   const neutral = { dx: 0, dy: 0, scale: 1, angle: 0, opacity: 1, drawTo: 1 }
+  const trackFields = ['guide', 'start', 'end', 'facing', 'showGuide']
+  const facingOptions = ['fixed', 'forward', 'reverse']
+  function track(v, layer) {
+    object(v, ['guide', 'at', 'facing', 'offsetX', 'offsetY'])
+    valid(v.guide !== layer, 'Choose a different layer as the motion path.')
+    return {
+      guide: key(v.guide),
+      at: num(v.at, 0, 1, 'Position along the path'),
+      facing: choice(v.facing ?? 'fixed', facingOptions),
+      offsetX: num(v.offsetX ?? 0, -150000, 150000, 'Horizontal spacing'),
+      offsetY: num(v.offsetY ?? 0, -150000, 150000, 'Vertical spacing'),
+    }
+  }
+  function checkPath(o) {
+    valid(
+      MotionPath.usable(o),
+      'Choose one continuous, unlinked curve, line, shape or brush stroke as the motion path.',
+    )
+  }
+  function follow(all, chosen, a) {
+    valid(a.count == null || a.count === 2, 'Use two steps for motion along a path.')
+    valid(a.showGuide == null || typeof a.showGuide === 'boolean', 'Choose whether to display the path.')
+    const guide = key(a.guide)
+    checkPath(all.find((o) => o.id === guide))
+    const group = chosen.filter((o) => o.id !== guide)
+    valid(
+      group.length && !group.some(connected),
+      'Select the objects that should move. Leave linked connectors unselected.',
+    )
+    const box = createGeometry().box(group)
+    const clock = timing({ transition: 'fade', transitionMs: 2000, ease: 'linear', holdMs: 500, ...a })
+    const start = a.start ?? 0,
+      end = a.end ?? 1
+    valid(start !== end, 'Choose different start and end positions on the path.')
+    const step = (name, at) => ({
+      id: crypto.randomUUID(),
+      name,
+      ...clock,
+      layers: all.filter((o) => a.showGuide !== false || o.id !== guide).map((o) => o.id),
+      poses: group.map((o) =>
+        pose({
+          layer: o.id,
+          track: {
+            guide,
+            at,
+            facing: a.facing,
+            offsetX: midX(o) - midX(box),
+            offsetY: midY(o) - midY(box),
+          },
+        }),
+      ),
+    })
+    return [step('Start of motion', start), step('End of motion', end)]
+  }
   function pose(a) {
-    object(a, ['layer', ...poseFields])
+    object(a, ['layer', ...poseFields, 'track'])
     const out = { layer: key(a.layer) }
+    if (a.track != null) out.track = track(a.track, out.layer)
     for (const [k, start, end] of [
       ['dx', -50000, 50000],
       ['dy', -50000, 50000],
@@ -103,6 +158,7 @@ const Storyboard = (() => {
           poses.every((p) => layerIds.has(p.layer)),
         'Choose one position per included layer.',
       )
+      for (const p of poses) if (p.track && !ids.has(p.track.guide)) delete p.track
       const kept = poses.filter((p) => ids.has(p.layer) && changed(p))
       return { id, name: name(s.name), ...timing(s), layers, ...(kept.length ? { poses: kept } : {}) }
     })
@@ -114,7 +170,15 @@ const Storyboard = (() => {
       ...s,
       id: crypto.randomUUID(),
       layers: s.layers.map((id) => map.get(id)),
-      ...(s.poses ? { poses: s.poses.map((p) => ({ ...p, layer: map.get(p.layer) })) } : {}),
+      ...(s.poses
+        ? {
+            poses: s.poses.map((p) => ({
+              ...p,
+              layer: map.get(p.layer),
+              ...(p.track ? { track: { ...p.track, guide: map.get(p.track.guide) } } : {}),
+            })),
+          }
+        : {}),
     }))
   }
   const describe = (items, index = 0) => {
@@ -353,12 +417,17 @@ const Storyboard = (() => {
         'Select the objects to show first.',
       )
     const chosen =
-      items.length && (order !== 'first' || ['draw', 'enter', 'exit'].includes(mode))
+      items.length && (order !== 'first' || ['draw', 'enter', 'exit', 'path'].includes(mode))
         ? order === 'selection'
           ? items.filter((o) => eligible.has(o.id))
           : all.filter((o) => selected.has(o.id))
         : all
     valid(chosen.length, 'Choose visible layers on this page first.')
+    if (mode === 'path') {
+      valid(items.length, 'Select one or more objects to move along a path.')
+      return follow(all, chosen, a)
+    }
+    valid(!trackFields.some((k) => a[k] !== undefined), 'Use motion path settings with mode path.')
     if (mode === 'draw') return drawPair(all, chosen, a)
     if (mode === 'enter' || mode === 'exit') return pair(all, chosen, a)
     const { units, fixed } = unitsFor(chosen, order === 'first' ? 'reading' : order)
@@ -424,12 +493,12 @@ const Storyboard = (() => {
   function edit(d, items, a) {
     const action = choice(a.action ?? 'build', actions)
     const options = {
-      build: ['mode', 'order', 'count', 'dim', 'append', ...fields.slice(1)],
+      build: ['mode', 'order', 'count', 'dim', 'append', ...trackFields, ...fields.slice(1)],
       add: ['id', 'at', ...fields],
       duplicate: ['id', 'step', 'at', ...fields],
       update: ['step', ...fields, 'all'],
       reorder: ['step', 'at'],
-      pose: ['step', 'all', ...poseFields],
+      pose: ['step', 'all', ...poseFields, 'track'],
       clear: [],
       remove: ['step'],
       select: ['step'],
@@ -445,6 +514,7 @@ const Storyboard = (() => {
     const eligible = new Set(available.map((o) => o.id))
     const shown = items.filter((o) => eligible.has(o.id)).map((o) => o.id)
     const insert = (v, at) => steps.splice(num(at, 0, steps.length, 'Insertion index', true), 0, v)
+    if (action === 'pose' && a.track != null) checkPath(available.find((o) => o.id === a.track.guide))
     if (action === 'clear') steps.length = 0
     else if (action === 'build') steps.splice(0, steps.length, ...auto(d, items, a))
     else if (action === 'add') {
@@ -510,9 +580,11 @@ const Storyboard = (() => {
                 valid(drawable(o), 'Use drawn length on a line, brush or chart with X and Y axes.')
               const p = { ...keep.get(o.id), layer: o.id }
               for (const k of poseFields) if (a[k] !== undefined) p[k] = a[k]
+              if (a.track !== undefined) p.track = a.track
               valid(
                 !connected(o) ||
-                  !['dx', 'dy', 'angle', 'scale'].some((k) => p[k] != null && p[k] !== neutral[k]),
+                  (!p.track &&
+                    !['dx', 'dy', 'angle', 'scale'].some((k) => p[k] != null && p[k] !== neutral[k])),
                 'Move the linked objects to position their connector.',
               )
               keep.set(o.id, pose(p))
@@ -622,6 +694,7 @@ const Storyboard = (() => {
         ? motion(steps[index - 1])
         : null
     const t = easing(s.ease, progress)
+    let source
     const seen = new Set()
     let moved = false
     const layers = d.things.map((o) => {
@@ -630,7 +703,10 @@ const Storyboard = (() => {
       const z = { ...o }
       if (o.route) z.route = structuredClone(o.route)
       if (!visible(o) || (!a && !b)) return z
-      const p = from ? interpolate(a || entry(b, s, o, false), b || entry(a, s, o, true), t) : b
+      const start = from && (a || entry(b, s, o, false)),
+        end = b || entry(a, s, o, true)
+      if (!source && (start?.track || end.track)) source = new Map(d.things.map((item) => [item.id, item]))
+      const p = MotionPath.solve(o, start, end, t, source, interpolate)
       if (!p || p.opacity <= 0) return z
       if (p.drawTo < 1 && drawable(o)) {
         if (!p.drawTo && !o.chart) return z
@@ -761,12 +837,15 @@ const Storyboard = (() => {
       modes,
       transitions,
       fields,
-      poseFields,
+      poseFields: [...poseFields, 'track'],
+      facingOptions,
       maxSteps,
       instructions: [
         'Use build to replace the storyboard on the active page or set append to true to add steps after the last one. The new sequence starts with a cut. With a selection, other visible layers form a common background. The default smart order keeps workflow icons with their labels.',
         'Choose reveal, isolate or focus. Optionally request a smaller count. To specify an exact layer order, pass order selection with IDs or aliases in that order. Use first to introduce the selected groups before the rest of the page, or layers for each layer separately.',
         'Choose enter or exit to bring all selected layers in or out together. These two-step sequences use the draw transition if any selected layer supports it. Set transition to fade, rise, zoom or slide to use that movement on every selected layer.',
+        'Choose mode path with the IDs of one or more moving layers and guide set to a visible unlinked line, shape, single curve or brush stroke. Use start and end between 0 and 1, facing fixed, forward or reverse relative to the original path and showGuide false to hide the path in playback. Set end lower than start to travel backwards. Set transitionMs for duration.',
+        'For a waypoint, duplicate a step then pose a layer with track {guide, at, facing, offsetX, offsetY}. At is the fraction of total path length. Offsets preserve spacing between grouped objects. Use track null to leave the path. Changing the original path updates playback.',
         'Choose mode draw for two steps that trace selected lines, unfilled outlines, ink and pattern brushes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
         'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',
@@ -792,6 +871,7 @@ const Storyboard = (() => {
     validate,
     remap,
     connected,
+    path: MotionPath,
     drawable,
     auto,
     edit,

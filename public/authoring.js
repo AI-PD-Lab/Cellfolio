@@ -144,7 +144,7 @@ function createAuthoring(engine, library) {
       'Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard.',
     ],
     storyboard: [
-      'action id step at all name holdMs transition transitionMs ease direction travel mode order count dim append dx dy scale angle opacity drawTo',
+      'action id step at all name holdMs transition transitionMs ease direction travel mode order count dim append dx dy scale angle opacity drawTo guide start end facing showGuide track',
       'Make a sequence of steps from page layers, adjust timing, visibility and movement or select the included layers. Use the storyboard guide for actions. The original drawing stays editable.',
     ],
     artboard: [
@@ -1619,7 +1619,10 @@ function createAuthoring(engine, library) {
         const layers = a.order === 'selection'
           ? Array.from(new Set(refs.flatMap((id)=>resolve([id]))))
           : resolve(refs)
-        return Storyboard.edit(d,layers,a)
+        const options = { ...a }
+        if (a.guide != null) options.guide = key(a.guide).id
+        if (a.track?.guide != null) options.track = { ...a.track, guide: key(a.track.guide).id }
+        return Storyboard.edit(d,layers,options)
       }
       if (op === 'plane') return PlaneStudio.edit(d, resolve(ids ?? selected), a)
       if (op === 'ink') {

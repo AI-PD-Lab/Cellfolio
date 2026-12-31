@@ -37,6 +37,7 @@ export const extensions = [
   'public/science-data.js',
   'public/plot.js',
   'public/plot-groups.js',
+  'public/motion-path.js',
   'public/storyboard.js',
   'public/artboards.js',
   'public/links.js',

@@ -562,3 +562,15 @@
   text-align: center;
   font-size: 11px;
 }
+#storyEditor .stPaper > .stMotion {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+#storyEditor .stMotion [data-marker] {
+  pointer-events: all;
+  cursor: grab;
+}
+#storyEditor .stMotion [data-marker]:active {
+  cursor: grabbing;
+}

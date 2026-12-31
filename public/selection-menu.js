@@ -61,6 +61,7 @@ const SelectionMenu = (() => {
     duplicate: 'clone copy',
     parts: 'colors layers palette recolor recolour shade',
     appearance: 'color colour shadows effects strokes transparency opacity',
+    followPath: 'motion path move along curve track travel animate',
     animateSelection: 'steps move motion presentation reveal animation slides',
     crop: 'trim clipping clip',
     inkWidth: 'edit brush stroke pressure',
@@ -100,7 +101,7 @@ const SelectionMenu = (() => {
         })
     const clip = take(['copy', 'cut', 'paste', 'duplicate', 'delete'])
     const main = take(primary.filter((k) => unique.has(k)).slice(0, 2))
-    main.push(...take(['align', 'animateSelection']))
+    main.push(...take(['align', 'animateSelection', 'followPath']))
     const panels = groups
       .map(([icon, name, keys]) => ({ icon, name, rows: take(keys.split(' ')) }))
       .filter((p) => p.rows.length)

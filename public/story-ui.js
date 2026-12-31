@@ -48,7 +48,14 @@ const StoryUI = (() => {
     if (!objects.length) return toast('Add some visible artwork to this page first.')
     const byId = new Map(objects.map((o) => [o.id, o]))
     const selected = (options.ids ?? sel).map((id) => byId.get(id)).filter(Boolean)
+    const guides = S.path.choices(objects, selected)
     let auto = {
+      guideKey: 'g0',
+      start: 0,
+      end: 100,
+      facing: 'fixed',
+      showGuide: true,
+      motionTime: 2,
       mode: 'reveal',
       order: 'smart',
       scope: selected.length >= 2 ? 'selection' : 'page',
@@ -56,6 +63,7 @@ const StoryUI = (() => {
       append: false,
       ...options.auto,
     }
+    const guideLayer = () => guides[Number(auto.guideKey.slice(1))]
     const chosen = () => (auto.scope === 'selection' ? selected : [])
     let steps = d.storyboard,
       plan,
@@ -81,11 +89,29 @@ const StoryUI = (() => {
     const page = () => ({ ...d, storyboard: steps })
     const getAuto = () => {
       const { mode, order, count } = auto
+      if (mode === 'path')
+        return S.auto(page(), selected, {
+          mode,
+          append: auto.append,
+          guide: guideLayer()?.id,
+          start: auto.start / 100,
+          end: auto.end / 100,
+          showGuide: auto.showGuide,
+          facing: auto.facing,
+          transitionMs: Math.round(auto.motionTime * 1000),
+        })
       return S.auto(page(), chosen(), { mode, order, append: auto.append, ...(count ? { count } : {}) })
     }
     try {
       if (options.steps) steps = S.validate(options.steps, d.things)
-      else if (options.fromSelection) {
+      else if (options.motion) {
+        if (!selected.length || !guides.length)
+          return toast('Select the artwork to move and an unlinked curve, line or brush stroke.')
+        auto.mode = 'path'
+        auto.scope = 'selection'
+        auto.append = Boolean(initial)
+        tab = 'auto'
+      } else if (options.fromSelection) {
         if (!selected.length) return toast('Select visible artwork to animate first.')
         if (initial) back.push(state())
         auto.scope = 'selection'
@@ -207,7 +233,10 @@ const StoryUI = (() => {
       paper.style.width = d.w * scale + 'px'
       paper.style.height = d.h * scale + 'px'
     }
-    const resize = new ResizeObserver(fit)
+    const resize = new ResizeObserver(() => {
+      fit()
+      if (onPath()) selection()
+    })
     resize.observe(paper.parentElement)
     const draws = new Map()
     const release = (node) => {
@@ -290,8 +319,42 @@ const StoryUI = (() => {
         btn.remove()
       }
     }
+    const onPath = () => tab === 'auto' && auto.mode === 'path' && !player && !playing
+    function showPath() {
+      const o = guideLayer()
+      if (!S.path.usable(o)) return
+      const trace = S.path.segment(o, auto.start / 100, auto.end / 100)
+      if (!trace?.length) return
+      const coord = (pt) => pt.x + ',' + pt.y
+      const size = d.w / Math.max(1, paper.clientWidth)
+      const marker = (
+        which,
+        pt,
+        color,
+        text,
+        offset,
+      ) => `<g data-marker="${which}" transform="translate(${pt.x},${pt.y}) scale(${size})">
+        <circle r="6.5" fill="${color}" stroke="#fff" stroke-width="2"/>
+        <rect x="-20" y="${offset - 10}" width="40" height="20" rx="6" fill="${color}"/>
+        <text x="0" y="${offset + 4}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="650">${text}</text>
+        </g>`
+      const a = trace[0],
+        b = trace.at(-1),
+        near = Math.hypot(a.x - b.x, a.y - b.y) < 48 * size
+      const dir = a.y < 34 * size ? 21 : -21
+      paper.insertAdjacentHTML(
+        'beforeend',
+        `<svg class="stMotion" aria-hidden="true" viewBox="0 0 ${d.w} ${d.h}">
+        <polyline points="${trace.map(coord).join(' ')}" fill="none" stroke="white" stroke-width="4" vector-effect="non-scaling-stroke" />
+        <polyline points="${trace.map(coord).join(' ')}" fill="none" stroke="#6747d7" stroke-width="2.5" stroke-dasharray="6 3" vector-effect="non-scaling-stroke" />
+        ${marker('start', a, '#126c6a', 'Start', dir)}
+        ${marker('end', b, '#5d3ec8', 'End', near ? -dir : b.y < 34 * size ? 21 : -21)}
+      </svg>`,
+      )
+    }
     function selection() {
-      paper.querySelectorAll('.stOutline').forEach((n) => n.remove())
+      paper.querySelectorAll('.stOutline,.stMotion').forEach((n) => n.remove())
+      if (onPath()) return showPath()
       if (!lastFrame || playing || player || tab !== 'layers') return
       for (const o of lastFrame.things) {
         if (!picks.has(o.id) || !S.visible(o)) continue
@@ -469,20 +532,75 @@ const StoryUI = (() => {
         ${selected.length ? button('addSelection', 'plus', 'Include selection', 'border wide') : ''}
        `
     }
+    const facings = { fixed: 'Keep upright', forward: 'Follow path', reverse: 'Face backwards' }
+    function motionForm() {
+      const guide = guideLayer()
+      const followers = selected.filter((o) => o !== guide)
+      const options = Object.fromEntries(
+        guides.map((o, i) => [
+          'g' + i,
+          i + 1 + ' · ' + name(o) + (selected.includes(o) ? ' (selected)' : ''),
+        ]),
+      )
+      const err = !S.path.usable(guide)
+        ? 'Choose one continuous line, shape or brush stroke.'
+        : auto.start === auto.end
+          ? 'Move one marker so Start and End differ.'
+          : followers.some(S.connected)
+            ? 'Deselect linked connectors. These follow the moving objects automatically.'
+            : ''
+      return `${select('guideKey', 'Motion path', options, auto.guideKey)}
+        ${line(number('start', 'Start (%)', auto.start, 0, 100, 0.1), number('end', 'End (%)', auto.end, 0, 100, 0.1))}
+        ${line(number('motionTime', 'Duration (s)', auto.motionTime, 0.05, 5, 0.05), select('facing', 'Orientation', facings, auto.facing))}
+        ${check('showGuide', 'Show path in playback', auto.showGuide)}
+        ${err ? '<p class="stError">' + esc(err) + '</p>' : tip((followers.length === 1 ? name(followers[0]) : followers.length + ' selected layers') + ' will move. Drag the Start or End handle along the curve to change the distance.')}`
+    }
+    function waypoint(s, ids) {
+      if (!ids.length) return ''
+      const tracked = ids.map((id) => s.poses?.find((p) => p.layer === id)?.track)
+      const t = tracked[0]
+      if (!t || tracked.some((p) => p?.guide !== t.guide)) return ''
+      const guide = byId.get(t.guide)
+      if (!S.path.usable(guide))
+        return tip('The original path is unavailable. Edit or unhide it on the page to resume motion.')
+      return `<h3 class="clip">${esc(name(guide))}</h3>
+        ${line(number('pathAt', 'On path (%)', 100 * t.at, 0, 100, 0.1), select('pathFace', 'Orientation', facings, t.facing))}
+        ${button('unfollow', 'unlink', 'Detach in this step', 'border wide')}`
+    }
+    function adjustPath(k, v) {
+      const ids = new Set(poseIds(true))
+      const next = list().map((s) =>
+        s !== step()
+          ? s
+          : {
+              ...s,
+              poses: (s.poses || []).map((p) => {
+                if (!ids.has(p.layer) || !p.track) return p
+                const delta = k === 'pathAt' ? { at: v / 100 } : { facing: v }
+                return { ...p, track: { ...p.track, ...delta } }
+              }),
+            },
+      )
+      set(S.validate(next, d.things), at, state(), '', true)
+    }
     function autoForm() {
+      const canMove = chosen().length && guides.length
+      if (!canMove && auto.mode === 'path') auto.mode = 'reveal'
+      const following = auto.mode === 'path'
       const traceable = (chosen().length ? chosen() : objects).filter(S.drawable)
       if (!traceable.length && auto.mode === 'draw') auto.mode = 'reveal'
       const tracing = auto.mode === 'draw'
       const together = auto.mode === 'enter' || auto.mode === 'exit'
       if (!steps) auto.append = false
-      const maximum = tracing || together ? 2 : S.auto(d, chosen(), { order: auto.order }).length
+      const maximum =
+        following || tracing || together ? 2 : S.auto(d, chosen(), { order: auto.order }).length
       const total = auto.count || maximum
       const overflow = auto.append && list().length + total > S.maxSteps
       return `<div class="stSub">Auto steps</div>
        ${select('scope', 'Start with', { page: 'Entire artboard', ...(selected.length ? { selection: 'Selected layers · ' + selected.length } : {}) }, auto.scope)}
-       ${select('mode', 'Display', { reveal: 'Reveal in sequence', isolate: 'One group at a time', focus: 'Highlight each group', enter: 'Appear together', exit: 'Disappear together', ...(traceable.length ? { draw: 'Draw strokes and graphs' } : {}) }, auto.mode)}
-       ${together ? tip('Selected layers move together. Other artwork stays in place. Choose the transition on the second step.') : tracing ? tip('Two steps draw ' + traceable.length + ' ' + (traceable.length === 1 ? 'layer' : 'layers') + '. Paths keep their shape. Graph axes stay in place.') : select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', layers: 'Every layer', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order', first: 'Selection first, then page' } : {}) }, auto.order)}
-       ${tracing || together ? '' : select('count', 'Number of steps', Object.fromEntries([['auto', 'Automatic · ' + maximum], ...Array.from({ length: Math.max(0, maximum - 1) }, (_, i) => ['n' + (i + 1), String(i + 1)])]), auto.count && auto.count < maximum ? 'n' + auto.count : 'auto')}
+       ${select('mode', 'Display', { reveal: 'Reveal in sequence', isolate: 'One group at a time', focus: 'Highlight each group', ...(canMove ? { path: 'Move along path' } : {}), enter: 'Appear together', exit: 'Disappear together', ...(traceable.length ? { draw: 'Draw strokes and graphs' } : {}) }, auto.mode)}
+       ${following ? motionForm() : together ? tip('Selected layers move together. Other artwork stays in place. Choose the transition on the second step.') : tracing ? tip('Two steps draw ' + traceable.length + ' ' + (traceable.length === 1 ? 'layer' : 'layers') + '. Paths keep their shape. Graph axes stay in place.') : select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', layers: 'Every layer', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order', first: 'Selection first, then page' } : {}) }, auto.order)}
+       ${tracing || together || following ? '' : select('count', 'Number of steps', Object.fromEntries([['auto', 'Automatic · ' + maximum], ...Array.from({ length: Math.max(0, maximum - 1) }, (_, i) => ['n' + (i + 1), String(i + 1)])]), auto.count && auto.count < maximum ? 'n' + auto.count : 'auto')}
        ${steps ? check('append', 'Keep current steps', auto.append) : ''}
        ${overflow ? '<p class="stError">Keep up to 60 steps. Choose fewer steps to add.</p>' : tip(steps ? (auto.append ? 'Starts a new sequence after step ' + list().length + '.' : 'Replaces the current steps in the preview. Undo any time before applying.') : 'Review and adjust each step before you apply.')}
        ${button('build', 'wand-sparkles', (auto.append ? 'Append ' : 'Build ') + total + ' ' + (total === 1 ? 'step' : 'steps'), 'primary wide')}
@@ -531,6 +649,7 @@ const StoryUI = (() => {
                 )
               : tip('Move the linked objects to position this connector.')
           }
+          ${waypoint(s, movable)}
           ${number('opacity', 'Opacity (%)', 100 * p.opacity, 0, 100)}
           ${active.every((k) => S.drawable(byId.get(k))) ? number('drawTo', 'Drawn length (%)', p.drawTo * 100, 0, 100, 1) + tip(o.chart ? 'Reveal marks along the X axis. This crops the drawing, leaving the full dataset in the project.' : 'Reveal the path from the start without trimming the original.') : ''}
           ${button('reset', 'rotate-ccw', 'Reset for this step', 'border wide')}
@@ -588,6 +707,7 @@ const StoryUI = (() => {
       else side.scrollTop = 0
       activeTab = tab
       if (q('#stLayers')) q('#stLayers').scrollTop = top
+      btn('apply').disabled = onPath() || (!steps && !initial)
       if (btn('build')) btn('build').disabled = !!side.querySelector('.stError')
       if (btn('only')) btn('only').disabled = !picks.size
       if (btn('download')) btn('download').disabled = !!side.querySelector('.stError')
@@ -631,7 +751,16 @@ const StoryUI = (() => {
       return [((e.clientX - box.x) * d.w) / box.width, ((e.clientY - box.y) * d.h) / box.height]
     }
     paper.onpointerdown = (e) => {
-      if (e.button !== 0 || work || !step()) return
+      if (e.button !== 0 || work) return
+      if (onPath()) {
+        const marker = e.target.closest('[data-marker]')?.dataset.marker
+        if (!marker) return
+        e.preventDefault()
+        drag = { marker, id: e.pointerId, initial: auto[marker] }
+        paper.setPointerCapture(e.pointerId)
+        return
+      }
+      if (!step()) return
       if (player) {
         go(Math.min(at + 1, list().length - 1))
         return
@@ -664,6 +793,15 @@ const StoryUI = (() => {
     paper.onpointermove = (e) => {
       if (!drag || drag.id !== e.pointerId) return
       const [x, y] = point(e)
+      if (drag.marker) {
+        const at = S.path.project(guideLayer(), x, y)
+        if (at != null) {
+          auto[drag.marker] = Math.round(at * 1000) / 10
+          fieldNode(drag.marker).value = auto[drag.marker]
+          selection()
+        }
+        return
+      }
       let dx = Math.round(x - drag.x),
         dy = Math.round(y - drag.y)
       if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0)
@@ -678,12 +816,21 @@ const StoryUI = (() => {
     }
     paper.onpointerup = (e) => {
       if (!drag || drag.id !== e.pointerId) return
+      if (drag.marker) {
+        drag = null
+        form()
+        return
+      }
       const { next } = drag
       drag = null
       if (next) set(next)
     }
     paper.onlostpointercapture = paper.onpointercancel = () => {
       if (drag) {
+        if (drag.marker) {
+          auto[drag.marker] = drag.initial
+          form()
+        }
         drag = null
         renderStep()
       }
@@ -753,6 +900,7 @@ const StoryUI = (() => {
           form()
           return
         }
+        if (k === 'pathAt' || k === 'pathFace') return adjustPath(k, v)
         if (S.poseFields.includes(k)) {
           edit(
             'pose',
@@ -879,8 +1027,8 @@ const StoryUI = (() => {
           play(Math.min(plan.durationMs, s.atMs + 700))
         }
         if (['auto', 'step', 'layers', 'export', 'layersOpen', 'stepBack'].includes(k)) {
+          if (!step() && k !== 'auto') return
           tab = k === 'layersOpen' ? 'layers' : k === 'stepBack' ? 'step' : k
-          if (!step() && tab !== 'auto') return
           if (tab === 'export' && list().length < 2) out.format = 'pdf'
           form()
           status(tab === 'export' ? 'Export uses your current preview.' : undefined)
@@ -888,8 +1036,18 @@ const StoryUI = (() => {
         if (k === 'build') {
           const next = getAuto()
           tab = 'step'
-          set(next, auto.append ? list().length : 0)
+          if (auto.mode === 'path') {
+            const previous = state()
+            picks = new Set(selected.filter((o) => o !== guideLayer()).map((o) => o.id))
+            set(
+              next,
+              next.length - 1,
+              previous,
+              'Choose Preview to watch the movement. Edit the position along the path under Layers.',
+            )
+          } else set(next, auto.append ? list().length : 0)
         }
+        if (k === 'unfollow') edit('pose', { track: null }, poseIds(true))
         if (k === 'add') edit('add', { at: steps ? at + 1 : 0 }, [], steps ? at + 1 : 0)
         if (k === 'remove') edit('remove')
         if (k === 'duplicate') edit('duplicate', {}, [], at + 1)
@@ -1006,13 +1164,15 @@ const StoryUI = (() => {
     iconify(root)
     fit()
     refresh(
-      options.fromSelection
-        ? initial
-          ? 'Two proposed steps follow your existing sequence. Undo or Cancel keeps the original steps.'
-          : 'Two proposed steps. Choose a transition or use Preview to try it.'
-        : initial && !options.steps
-          ? ''
-          : list().length + ' proposed steps. Review the sequence, then apply to keep it.',
+      options.motion
+        ? 'Choose a path and drag the handles. Build the steps to preview your motion.'
+        : options.fromSelection
+          ? initial
+            ? 'Two proposed steps follow your existing sequence. Undo or Cancel keeps the original steps.'
+            : 'Two proposed steps. Choose a transition or use Preview to try it.'
+          : initial && !options.steps
+            ? ''
+            : list().length + ' proposed steps. Review the sequence, then apply to keep it.',
     )
     if (options.present) {
       setPlayer(true)
@@ -1023,3 +1183,4 @@ const StoryUI = (() => {
 })()
 acts.figureSteps = () => StoryUI.open()
 acts.animateSelection = () => StoryUI.open({ fromSelection: true })
+acts.followPath = () => StoryUI.open({ motion: true })

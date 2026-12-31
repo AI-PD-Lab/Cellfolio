@@ -45,6 +45,75 @@ const AssistantStory = (() => {
   const present = /^(?:present|play|run|start (?:the )?slide ?show)\b/
   const command =
     /^(?:i want|i need|make|convert|turn|reveal|present|play|preview|start|show|animate|use|give|set|put|hold|change|switch|duplicate|rename|name|call|label|add|move|remove|delete|include|exclude|hide|draw|scale|resize|rotate|reset|restore|build|create|generate|fade|slide|arrange|split|highlight|isolate|increase|reduce|slow|speed|shorten|lengthen|extend|cut|pause|zoom|bring|reorder|swap|repeat|replace|restart|rebuild|separate)\b/
+  const following = (s) =>
+    /^(?:move|animate|send|slide|guide|take|bring|carry|make|follow)\b/.test(s) &&
+    /\b(?:along|around|follow(?:s)?|down|on|across)\b.{0,50}\b(?:path|curve|circle|ellipse|line|arrow|stroke|track|loop|guide|rectangle|strand|membrane|dna|route|outline|brush)\b/.test(
+      s,
+    )
+  const pathRevision = (s) =>
+    /^(?:(?:reverse|invert)(?: it| (?:the )?(?:path|motion|direction|travel|animation))?|(?:hide|show|remove) (?:the )?(?:motion )?(?:path|guide)|(?:keep|make) (?:it|them|labels|the labels) upright|(?:turn|rotate) (?:with|along) (?:the )?(?:motion )?(?:guide|path|curve)|(?:go|play|run|move)(?: it)? (?:backwards?|forwards?)|(?:start|end|stop|finish|go|move) (?:at |from |to )?\d+\.?\d*\s*%.*)[.!?]?$/.test(
+      s,
+    )
+  function trackOptions(s, current = {}) {
+    const next = { ...current }
+    if (/\b(?:backwards?|reverse|invert)\b/.test(s)) {
+      next.start = current.end ?? 1
+      next.end = current.start ?? 0
+      if (current.facing && current.facing !== 'fixed')
+        next.facing = current.facing === 'forward' ? 'reverse' : 'forward'
+    } else if (/\bforwards?\b/.test(s) && (current.start ?? 0) > (current.end ?? 1)) {
+      next.start = current.end ?? 1
+      next.end = current.start ?? 0
+      if (current.facing && current.facing !== 'fixed')
+        next.facing = current.facing === 'forward' ? 'reverse' : 'forward'
+    }
+    const start = /\b(?:from|start(?:ing)?(?: at)?)\s+(-?\d+\.?\d*)\s*%/.exec(s)
+    const end =
+      /\b(?:to|until|stop(?:ping)?(?: at)?|end(?:ing)?(?: at)?|finish(?:ing)?(?: at)?)\s+(-?\d+\.?\d*)\s*%/.exec(
+        s,
+      )
+    if (start) next.start = +start[1] / 100
+    if (end) next.end = +end[1] / 100
+    if (/\b(?:rotate|turn|orient|point|tangent|face|facing)\b/.test(s))
+      next.facing = (next.start ?? 0) > (next.end ?? 1) ? 'reverse' : 'forward'
+    if (/\b(?:upright|fixed|no rotation|without rotating)\b/.test(s)) next.facing = 'fixed'
+    if (
+      /\b(?:hide|remove|hidden|without showing|invisible|without) (?:the )?(?:motion )?(?:path|guide|curve|line|arrow|stroke)\b/.test(
+        s,
+      )
+    )
+      next.showGuide = false
+    else if (/\b(?:show|keep) (?:the )?(?:motion )?(?:path|guide|curve|line|arrow|stroke)\b/.test(s))
+      next.showGuide = true
+    return next
+  }
+  function choosePath(s, source, ids) {
+    const all = S.content(source)
+    const picked = all.filter((o) => ids.includes(o.id))
+    const tail = s.slice(s.search(/\b(?:along|follow(?:s)?|around|on|across|down)\b/))
+    const choices = S.path.choices(all, picked).filter((o) => {
+      if (/\b(?:dna|membrane|strand)\b/.test(tail)) return o.kind === 'strand'
+      if (/\b(?:ellipse|circle)\b/.test(tail)) return o.kind === 'ellipse'
+      if (/\b(?:line|arrow)\b/.test(tail)) return Routes.line(o)
+      if (/\brectangle\b/.test(tail)) return o.kind === 'rect'
+      return true
+    })
+    let top = Infinity,
+      guide
+    for (const o of choices) {
+      const rank = S.path.score(o) + (ids.includes(o.id) ? 0 : 4)
+      if (rank > top) break
+      if (!S.path.usable(o)) continue
+      check(
+        !guide,
+        'Select one motion path together with the objects to move, or choose a guide under Auto steps.',
+      )
+      top = rank
+      guide = o
+    }
+    check(guide, 'Select one unlinked line, continuous path or brush stroke and the artwork to move.')
+    return guide.id
+  }
   function selectionEffect(s) {
     s = s.replace(/\bease[- ](?:in(?: and out)?|out)\b/g, '')
     if (
@@ -62,7 +131,7 @@ const AssistantStory = (() => {
   function intent(value, context = false) {
     const s = plain(value)
     if (!s || protect.test(s) || inquiry.test(s) || s.length > 1600 || /→|⇒|⟶|--?>|=>/.test(s)) return false
-    if (selectionEffect(s)) return true
+    if (selectionEffect(s) || following(s) || (context && pathRevision(s))) return true
     if (
       /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
         s,
@@ -180,6 +249,7 @@ const AssistantStory = (() => {
       const l = s.slice(0, m.index),
         r = s.slice(m.index + m[0].length)
       const fx =
+        (following(s) && !/\bhold\b/.test(l)) ||
         ((/^animate\b/.test(s) || selectionEffect(s)) && /\b(?:over|in)\s*$/.test(l)) ||
         /\b(?:transitions?|cross[- ]?fade|fade|dissolve|rise|slide in|zoom|fading)(?:\s+(?:in|over|last|for|to|at|time|of|duration|take|be|times|set|should|takes|is)){0,4}\s*$/.test(
           l,
@@ -194,6 +264,7 @@ const AssistantStory = (() => {
     return timing
   }
   function frameMode(s) {
+    if (following(s)) return 'path'
     if (
       /^(?:animate|trace|reveal)\b.*\b(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices)\b/.test(
         s,
@@ -349,8 +420,8 @@ const AssistantStory = (() => {
     const timing = clock(s),
       sort = order(s)
     let mode = frameMode(s)
-    const selection = selected.test(s) || ['first', 'selection'].includes(sort)
-    const moving = timing.transition === 'slide' && selectionEffect(s) ? {} : motion(s)
+    const selection = mode === 'path' || selected.test(s) || ['first', 'selection'].includes(sort)
+    const moving = mode === 'path' || (timing.transition === 'slide' && selectionEffect(s)) ? {} : motion(s)
     const pose = Object.keys(moving).length > 0
     const swap =
       /\bswap (?:steps?|slides?|frames?) (\d+) (?:and|with) (?:step |slide |frame )?(\d+)\b/.exec(s)
@@ -383,7 +454,13 @@ const AssistantStory = (() => {
       opening.test(s) ||
       /^(?:show|preview|review)\b.*\b(?:step|frame|slide) \d+/.test(s)
     let change = ''
-    if (creating) {
+    if (pathRevision(s) && previous?.commands?.some((c) => c.options?.mode === 'path')) {
+      const i = commands.findLastIndex((c) => c.options?.mode === 'path')
+      const options = trackOptions(s, commands[i].options)
+      commands = commands.map((c, k) => (k === i ? { ...c, options } : c))
+      page = replay(source, commands)
+      change = 'Updated the motion path'
+    } else if (creating) {
       if (mode === 'reveal' && desired === 2 && sort === 'smart' && selection && ids?.length === 1)
         mode = 'enter'
       const amount = desired ?? (/^\d+$/.test(s) ? Number(s) : undefined)
@@ -397,6 +474,12 @@ const AssistantStory = (() => {
       )
         opts.append = true
       let chosen = selection ? selectedIds() : []
+      if (mode === 'path') {
+        const guide = choosePath(s, source, chosen)
+        Object.assign(opts, trackOptions(s), { guide })
+        chosen = chosen.filter((k) => k !== guide)
+        check(chosen.length, 'Select the objects to move as well as a motion path.')
+      }
       if (mode === 'draw') {
         const targets = S.content(source).filter(S.drawable)
         const requested = chosen.length ? new Set(chosen) : null
@@ -453,24 +536,27 @@ const AssistantStory = (() => {
         )
       }
       apply(opts, chosen)
-      index = (opts.append ? n : 0) + (['enter', 'exit'].includes(mode) ? 2 : 1)
+      index = (opts.append ? n : 0) + (['enter', 'exit', 'path'].includes(mode) ? 2 : 1)
       change =
-        mode === 'enter'
-          ? 'Bring in the selection together'
-          : mode === 'exit'
-            ? 'Take out the selection together'
-            : mode === 'draw'
-              ? 'Draw ' +
-                chosen.length +
-                (chosen.length === 1 ? ' layer' : ' layers') +
-                ' from start to finish'
-              : mode === 'focus'
-                ? 'Highlight one group at a time'
-                : mode === 'isolate'
-                  ? 'Separate groups'
-                  : 'Reveal in sequence'
+        mode === 'path'
+          ? 'Move along a path'
+          : mode === 'enter'
+            ? 'Bring in the selection together'
+            : mode === 'exit'
+              ? 'Take out the selection together'
+              : mode === 'draw'
+                ? 'Draw ' +
+                  chosen.length +
+                  (chosen.length === 1 ? ' layer' : ' layers') +
+                  ' from start to finish'
+                : mode === 'focus'
+                  ? 'Highlight one group at a time'
+                  : mode === 'isolate'
+                    ? 'Separate groups'
+                    : 'Reveal in sequence'
       if (opts.append) change += ' · added after step ' + n
-      if (selection) change += sort === 'first' ? ' · selection first' : ' · other layers stay visible'
+      if (selection && mode !== 'path')
+        change += sort === 'first' ? ' · selection first' : ' · other layers stay visible'
     } else {
       check(n, 'Start with “Reveal this figure in steps”, then change an individual step.')
       const step = number(s, n, index)
