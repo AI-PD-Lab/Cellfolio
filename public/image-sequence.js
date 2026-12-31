@@ -168,5 +168,26 @@ const ImageSequence = (() => {
       display: layers.filter((s) => s.visible !== false).map((s) => s.effect || s.kind),
     }
   }
-  return Object.freeze({ limit, clean, step, assemble, follow, label, sequence, parameters })
+  // Match a request only to a unique result. Shared headings such as Mean
+  // can describe individual objects and a summary of the entire image.
+  function tableIndex(tables, assignment = {}, index, columns) {
+    if (index != null) {
+      check(Number.isInteger(index) && tables[index], 'Choose an available image measurement table.')
+      return index
+    }
+    if (tables.length === 1) return 0
+    const hits = []
+    tables.forEach((entry, k) => {
+      if (!entry) return
+      const t = { headers: Worksheets.unique(entry.headers) }
+      if (
+        columns?.length
+          ? columns.every((c) => t.headers.includes(c))
+          : AssistantData.requested(t, assignment)?.length
+      )
+        hits.push(k)
+    })
+    return hits.length === 1 ? hits[0] : -1
+  }
+  return Object.freeze({ limit, clean, step, assemble, follow, label, sequence, parameters, tableIndex })
 })()

@@ -41,6 +41,7 @@ const ChatPlot = (() => {
   function ready(d, full = false) {
     if (d.board !== Artboards.active(doc) || d.draft !== activeDraft) return false
     const t = sheetFor(d.sheet) || d.sample
+    if (ChatMeasurements.fresh(d.measurements, t) && !ChatMeasurements.ready(d.measurements)) return false
     if (d.sheet && (!t || stamp(t) !== d.stamp || (full && input(t) !== d.input))) return false
     if (d.target) {
       const layer = targetFor(d)
@@ -84,6 +85,7 @@ const ChatPlot = (() => {
       stamp: stamp(t),
       input: input(t),
       sample: source?.sample,
+      measurements: source?.measurements,
       original: layer && JSON.stringify(chart),
       board: Artboards.active(doc),
       draft: activeDraft,
@@ -128,23 +130,21 @@ const ChatPlot = (() => {
       if (!ready(d, true))
         throw Error('The selection, graph or worksheet changed. Request a fresh preview.')
       const t = sheetFor(d.sheet) || d.sample
-      let page = { ...doc }
-      if (d.sample && !sheetFor(d.sheet)) page.sheets = [...(doc.sheets || []), d.sample]
-      let obj
+      let obj, next, ids, attached
       if (copy || !d.target) {
-        obj = engine.author.insertChart(page, d.chart)
-        page.things = [...page.things, obj]
+        ;({ obj, next, ids, attached } = ChatMeasurements.place(d.measurements, t, d.chart))
       } else {
         obj = P.replace(targetFor(d), d.chart)
-        page.things = page.things.map((o) => (o.id === d.target ? obj : o))
+        next = engine.validate({ ...doc, things: doc.things.map((o) => (o.id === d.target ? obj : o)) })
+        ids = [obj.id]
       }
-      const next = engine.validate(page)
       d.placed = obj.id
       d.receipt =
-        (d.target && !copy ? 'Graph updated' : 'Graph added') + (t ? ' · Linked to ' + t.name : '')
+        (attached ? 'Image and graph added' : d.target && !copy ? 'Graph updated' : 'Graph added') +
+        (t ? ' · Linked to ' + t.name : '')
       d.error = null
       try {
-        LabUI.accept(next, [obj.id])
+        LabUI.accept(next, ids)
       } catch (error) {
         d.receipt = null
         throw error
@@ -216,6 +216,8 @@ const ChatPlot = (() => {
     const title = el('span', 'cp-target', d.target ? 'Editing · ' + d.name : 'New graph')
     title.title = title.textContent
     box.append(title)
+    const t = sheetFor(d.sheet) || d.sample
+    ChatMeasurements.note(d.measurements, t, box)
     if (d.sheet) box.append(el('div', 'cp-summary', summary(d)))
     box.append(picture(d.chart))
     const history = el('details', 'cd-notes')
@@ -238,7 +240,15 @@ const ChatPlot = (() => {
     if (d.error) box.append(el('small', 'cd-warn', d.error))
     const row = el('div', 'cd-buttons')
     row.append(
-      button('primary cp-apply', d.target ? 'Update graph' : 'Insert graph', () => accept(m, false)),
+      button(
+        'primary cp-apply',
+        d.target
+          ? 'Update graph'
+          : ChatMeasurements.fresh(d.measurements, t)
+            ? 'Insert image + graph'
+            : 'Insert graph',
+        () => accept(m, false),
+      ),
     )
     if (d.target) row.append(button('border cp-copy', 'Insert copy', () => accept(m, true)))
     box.append(row, tip(m, d.chart))

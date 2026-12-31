@@ -243,3 +243,11 @@
 #chatPane .ci-body .ci-origin {
   grid-template-columns: 80px minmax(0, 1fr);
 }
+.ci-measure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.cm-origin {
+  overflow-wrap: anywhere;
+}

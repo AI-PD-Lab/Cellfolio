@@ -1579,8 +1579,25 @@ const ScienceData = (() => {
     return result
   }
   function linked(source, result, index = 0, kind = 'plot', options = {}, s = {}) {
-    const value = (kind === 'table' ? result.tables : result.plots)[index]
+    let value = (kind === 'table' ? result.tables : result.plots)[index]
     valid(value, 'This analysis did not produce the selected ' + kind + '.')
+    // Keep an author's axis override in style. Rebuild the default label from
+    // the linked measurement and its calibration on every recalculation.
+    if (
+      kind === 'plot' &&
+      result.method === 'hist' &&
+      value.x === 'Value' &&
+      options.columns?.length === 1 &&
+      source.imageResult
+    ) {
+      const field = source.headers[options.columns[0]]
+      const { name, unit } = source.imageResult
+      const area =
+        (name === 'Measurements' && field === 'Area') ||
+        (name === 'Particle Summary' && ['Total Area', 'Average Size'].includes(field))
+      const length = unit && /^(?:pixels?|px)$/i.test(unit) ? 'px' : unit
+      if (field) value = { ...value, x: field + (area && length ? ' (' + length + '²)' : '') }
+    }
     if (kind === 'plot' && ['threshold', 'confusion'].includes(result.method))
       s = { heat: 'sequential', heatValues: true, ratio: 'square', colorKey: false, ...s }
     return chart({

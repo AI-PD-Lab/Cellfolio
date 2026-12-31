@@ -223,7 +223,7 @@ File formats preserve different information. Keep the original projects and revi
 
 [Paste cells or attach a worksheet](docs/mcp.md#paste-cells-or-attach-a-worksheet), [revise a plotted series](docs/mcp.md#revise-a-graph-in-chat), [compare filtered pixels](docs/mcp.md#compare-an-image-in-chat), [trace an editable icon](docs/mcp.md#turn-an-image-into-an-icon) or [place a draft beside an existing graph](docs/mcp.md#place-a-draft-on-the-current-page). Review the inputs and preview the page before inserting a result.
 
-[Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, plot the area of each object and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
+[Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, [plot the area of each object](docs/mcp.md#plot-measurements-from-a-preview) and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
 
 **The project MCP server** works with saved copies. The full desktop science build exposes 101 tools. One of them, `edit_figure`, supports 94 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 

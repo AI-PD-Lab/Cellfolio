@@ -60,7 +60,12 @@ const ChatData = (() => {
   function changeSheet(m, key) {
     clear(m)
     m.sheetId = key
-    m.data.sample = m.data.attachment?.id === key ? m.data.attachment : null
+    m.data.sample =
+      m.data.attachment?.id === key
+        ? m.data.attachment
+        : (!doc.sheets?.some((s) => s.id === key) &&
+            m.data.measurements?.sheets.find((t) => t.id === key)) ||
+          null
     m.data.manual = undefined
     m.data.missing = false
     m.data.multiple = false
@@ -90,24 +95,27 @@ const ChatData = (() => {
     }
     return ToolFinder.launch(id, { sheetId: m.sheetId, options: initialOptions })
   }
-  async function prepare(m, assignment, attachment) {
+  async function prepare(m, assignment, attachment, measurement) {
     const catalog = await LabUI.catalog('catalog')
     const choices = m.actions
       .map((k) => catalog.methods.find((method) => k === 'data:' + method.id))
       .filter(Boolean)
     if (!choices.length) return
     const attached = attachment?.sheet
-    if (attached && choices.every((o) => o.settingsOnly)) return
-    const sheets = attached ? [attached] : doc.sheets || []
+    if ((attached || measurement) && choices.every((o) => o.settingsOnly)) return
+    const measurements = measurement?.measurements
+    const sheets = measurements?.sheets || (attached ? [attached] : doc.sheets || [])
     const requested = B.lookup(sheets, assignment)
     const selected = sheets.find((t) => t.id === m.sheetId)
     const matching =
       assignment.fields && !selected && !assignment.sheetName && sheets.length > 1
         ? sheets.filter((t) => B.requested(t, assignment)?.length)
         : []
-    const multiple = matching.length > 1
-    const active =
-      requested || (!assignment.sheetName && !multiple && (selected || matching[0] || sheets[0]))
+    const index = measurements ? ImageSequence.tableIndex(sheets, assignment, measurement.index) : null
+    const multiple = measurements ? index < 0 : matching.length > 1
+    const active = measurements
+      ? sheets[index]
+      : requested || (!assignment.sheetName && !multiple && (selected || matching[0] || sheets[0]))
     m.sheetId = active?.id
     const suggested =
       attachment?.choice?.method === choices[0].id && !assignment.fields && attachment.choice.options
@@ -118,7 +126,8 @@ const ChatData = (() => {
     }
     m.data = {
       attachment: attached,
-      sample: attached && active,
+      sample: (attached || measurements) && active,
+      measurements,
       manual: suggested?.columns,
       id: choices[0].id,
       choices,
@@ -425,9 +434,11 @@ const ChatData = (() => {
       box.append(notes)
     }
     const row = node('div', 'cd-buttons')
-    const insert = button('primary cd-insert', chart.plot ? 'Insert graph' : 'Insert table', () =>
-      accept(m),
-    )
+    const label =
+      'Insert ' +
+      (ChatMeasurements.fresh(d.measurements, t) ? 'image + ' : '') +
+      (chart.plot ? 'graph' : 'table')
+    const insert = button('primary cd-insert', label, () => accept(m))
     const repeat = button('border cd-refresh', '', () => preview(m))
     repeat.innerHTML = ico('refresh-cw')
     repeat.title = 'Recalculate'
@@ -454,7 +465,7 @@ const ChatData = (() => {
             clear(m)
             d.id = id
             d.manual = undefined
-            if (!d.attachment) d.sample = null
+            if (!d.attachment && !d.measurements) d.sample = null
             paint(m)
           },
         ),
@@ -465,7 +476,7 @@ const ChatData = (() => {
     if (d.sample && sheets.some((s) => s.id === d.sample.id)) d.origin = d.sample
     if (d.origin && d.origin.id === m.sheetId) {
       d.sample = sheets.some((s) => s.id === d.origin.id) ? null : d.origin
-      if (!d.origin.example) d.attachment = d.sample
+      if (!d.origin.example && !d.measurements) d.attachment = d.sample
     }
     const t = sheetFor(m)
     d.sheets = doc.sheets && new WeakRef(doc.sheets)
@@ -486,9 +497,18 @@ const ChatData = (() => {
       return
     }
     d.receipt = null
-    if ((sheets.length || d.attachment) && !method.settingsOnly) {
+    if ((sheets.length || d.attachment || d.measurements) && !method.settingsOnly) {
       const entries = sheets.map((s) => [s.id, s.name])
-      if (d.attachment) entries.unshift([d.attachment.id, 'Attached · ' + d.attachment.name])
+      if (d.measurements) {
+        entries.unshift(
+          ...d.measurements.sheets
+            .filter((x) => !sheets.some((s) => s.id === x.id))
+            .map((x) => [
+              x.id,
+              'Image · ' + x.name + ' · ' + x.rows.length + (x.rows.length === 1 ? ' row' : ' rows'),
+            ]),
+        )
+      } else if (d.attachment) entries.unshift([d.attachment.id, 'Attached · ' + d.attachment.name])
       else if (d.sample) entries.unshift([d.sample.id, 'Example · ' + method.title])
       if (!t) entries.unshift(['', 'Choose a worksheet', true])
       const field = pick('chatWorksheet', 'Worksheet', entries, t?.id, (v) => changeSheet(m, v))
@@ -506,8 +526,24 @@ const ChatData = (() => {
       return
     }
     box.removeAttribute('aria-busy')
+    d.sourceReady = !ChatMeasurements.fresh(d.measurements, t) || ChatMeasurements.ready(d.measurements)
+    if (!d.sourceReady) {
+      box.append(
+        node('small', 'cd-warn', 'The source image or selection changed. Reselect it or measure again.'),
+      )
+      return
+    }
+    ChatMeasurements.note(d.measurements, t, box)
     if (d.multiple) {
-      box.append(node('small', 'cd-warn', 'Several worksheets have these headings. Choose the source.'))
+      box.append(
+        node(
+          'small',
+          'cd-warn',
+          d.measurements
+            ? 'Choose which image measurement table to use.'
+            : 'Several worksheets have these headings. Choose the source.',
+        ),
+      )
     } else if (d.missing) {
       box.append(
         node(
@@ -623,16 +659,13 @@ const ChatData = (() => {
       if (params.issue) throw Error(params.issue)
       const chart = makeChart(m, t, params)
       ScientificDrawing.render(chart)
-      const copy = { ...doc }
-      if (d.sample && !doc.sheets?.some((s) => s.id === t.id)) copy.sheets = [...(doc.sheets || []), t]
-      const obj = engine.author.insertChart(copy, chart)
-      copy.things = [...doc.things, obj]
-      const next = engine.validate(copy)
-      const name = (chart.plot ? 'Graph' : 'Table') + ' added · Linked to ' + t.name
+      const { next, obj, ids, attached } = ChatMeasurements.place(d.measurements, t, chart)
+      const name =
+        (attached ? 'Image + ' : '') + (chart.plot ? 'Graph' : 'Table') + ' added · Linked to ' + t.name
       d.receipt = name
       d.placed = obj.id
       try {
-        LabUI.accept(next, [obj.id])
+        LabUI.accept(next, ids)
       } catch (e) {
         d.receipt = null
         throw e
@@ -664,6 +697,8 @@ const ChatData = (() => {
       const t = sheetFor(m)
       if (
         d.sheets?.deref() !== doc.sheets ||
+        (ChatMeasurements.fresh(d.measurements, t) &&
+          d.sourceReady !== ChatMeasurements.ready(d.measurements)) ||
         (d.receipt
           ? !doc.things.some((o) => o.id === d.placed)
           : d.result && (!t || d.stamp !== descriptor(m, t)))
@@ -686,7 +721,12 @@ const ChatData = (() => {
       throw Error('The worksheet or page changed. Preview the graph again.')
     const params = plan(m, t)
     if (params.issue) throw Error(params.issue)
-    return { chart: makeChart(m, t, params), sheet: t, sample: d.sample }
+    return {
+      chart: makeChart(m, t, params),
+      sheet: t,
+      sample: d.sample,
+      measurements: ChatMeasurements.tracks(d.measurements, d.sample) ? d.measurements : null,
+    }
   }
   return { prepare, show, preview, options, cancel, sync, launch, table, draft }
 })()

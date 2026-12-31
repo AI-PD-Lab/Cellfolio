@@ -236,6 +236,25 @@ const ChatImage = (() => {
       (o.imageLab?.sources || []).every((s, i) => s.bytes === r.bytes?.[i])
     )
   }
+  function measured(d) {
+    if (
+      !d?.input ||
+      !d.outcome?.tables?.length ||
+      d.pending ||
+      d.receipt ||
+      !matches(d, target(d)) ||
+      !stable(d)
+    )
+      throw Error('Preview the measurement again with the original image.')
+    return {
+      input: d.input,
+      ref: anchor(d),
+      name: d.attachment?.name || target(d)?.iconName || d.outcome.name,
+    }
+  }
+  function same(ref) {
+    return stable({ prior: { ref } })
+  }
   async function continuePreview({ d, action }, signal) {
     const library = await LabUI.catalog('image_catalog')
     if (signal.aborted) return
@@ -753,6 +772,17 @@ const ChatImage = (() => {
       if (t.rows > t.values.length || t.columns > t.headers.length)
         view.append(el('small', 'cd-order', 'Excerpt only. All values are linked.'))
       details.append(view)
+      if (messages.at(-1) === m && t.rows) {
+        const i = Number(d.resultIndex.slice(1))
+        const action = (name, skill, prompt) =>
+          button('cd-link ci-analyze', name, () => sendChat(prompt, skill, null, { m, index: i }))
+        const row = el('div', 'ci-measure')
+        row.append(
+          action('Plot values', 'plot', 'Histogram'),
+          action('Summarize', 'stats', 'Descriptive statistics'),
+        )
+        details.append(row)
+      }
     }
     holder.append(
       select(
@@ -1104,5 +1134,7 @@ const ChatImage = (() => {
     sync,
     follow,
     continuePreview,
+    measured,
+    same,
   }
 })()

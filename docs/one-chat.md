@@ -12,6 +12,10 @@ Double-click the black and white image. Under **Steps**, edit **Make Binary**. C
 
 Each version uses eight equal-width bins between its own smallest and largest observations. To compare the histograms on a fixed scale, enter the same first and last bin edges in both and check that all the areas fall inside that interval.
 
+## Try a shorter version in chat
+
+On a blank page, ask **“Analyze particles”** and choose **Preview sample here**. Ask **“Plot a histogram of Area with 8 bins”** and then **“Make the bars teal and title the graph ‘Area of simulated particles’”**. Review the 30 rows, then choose **Insert image + graph**. You can [try another bin count or summarize the measurements](mcp.md#plot-measurements-from-a-preview) before placing anything. **Undo** removes the image, its worksheet and the graph together.
+
 ## Make it yourself
 
 Create a blank 1200 × 790 px figure. In **Artboards**, set **Print · mm** to 124. Open **Assistant** and leave Cellfolio selected. Send the quoted requests one at a time. For a proposed layer edit, compare both previews and choose **Apply edits**. A skill applies to a single message.

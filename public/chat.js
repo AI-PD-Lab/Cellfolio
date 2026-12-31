@@ -174,7 +174,7 @@ function selectChatSkill(id = '', preset, message) {
   else refreshChat()
   $('#prompt')?.focus()
 }
-async function sendChat(prompt, skill = '', continueFrom = null) {
+async function sendChat(prompt, skill = '', continueFrom = null, measured = null) {
   const provider = providers?.find((p) => p.id === modelId)
   if (chatBusy || !provider) return
   const shortcut = AssistantSkills.split(prompt)
@@ -208,13 +208,18 @@ async function sendChat(prompt, skill = '', continueFrom = null) {
     !chosen &&
     (!requested || ['image', 'edit'].includes(requested)) &&
     ChatIcon.request(prompt, attachment, last, origin)
+  if (measured && (measured.m !== last || attachment || chosen))
+    return toast('Use the latest image preview without an attachment or draft.')
+  const reading = !chosen && !attachment && !iconRequest && ChatMeasurements.request(last, intent, measured)
   const continuing =
+    !measured &&
     !chosen &&
     !attachment &&
     !iconRequest &&
     (!requested || requested === 'image') &&
     ChatImage.follow(continueFrom || last, prompt)
   const graph =
+    !reading &&
     !continuing &&
     !iconRequest &&
     !attachment &&
@@ -243,7 +248,13 @@ async function sendChat(prompt, skill = '', continueFrom = null) {
           : prompt,
     shortcut: requested,
     localOnly:
-      !!attachment || !!continuing || !!iconRequest || !!graph || !!chosen?.plotEdit || !!chosen?.data,
+      !!attachment ||
+      !!reading ||
+      !!continuing ||
+      !!iconRequest ||
+      !!graph ||
+      !!chosen?.plotEdit ||
+      !!chosen?.data,
     attachmentName: attachment?.sheet?.name || attachment?.name,
   })
   refreshChat()
@@ -322,7 +333,7 @@ async function sendChat(prompt, skill = '', continueFrom = null) {
     else if (typeof r.text === 'string') {
       const message = {
         text: r.text,
-        localOnly: !!attachment,
+        localOnly: !!attachment || !!reading,
         skill: intent.skill,
         source,
         actions: r.actions,
@@ -334,8 +345,15 @@ async function sendChat(prompt, skill = '', continueFrom = null) {
         ...(r.lab === 'data' ? { sheetId } : {}),
       }
       const imageAuto = r.lab === 'image' && (await ChatImage.prepare(message, attachment))
+      const measurement =
+        reading && r.lab === 'data' && r.assignment
+          ? await ChatMeasurements.read(reading, task.signal)
+          : null
+      if (key !== chatKey || task.signal.aborted) return
       const auto =
-        r.lab === 'data' && r.assignment && (await ChatData.prepare(message, r.assignment, attachment))
+        r.lab === 'data' &&
+        r.assignment &&
+        (await ChatData.prepare(message, r.assignment, attachment, measurement))
       if (key !== chatKey || task.signal.aborted) return
       if (
         attachment &&
@@ -351,7 +369,7 @@ async function sendChat(prompt, skill = '', continueFrom = null) {
     if (key === chatKey && !task.signal.aborted)
       messages.push({
         text: err.message,
-        localOnly: !!attachment || !!continuing || !!iconRequest || !!graph,
+        localOnly: !!attachment || !!reading || !!continuing || !!iconRequest || !!graph,
       })
   } finally {
     if (chatTask === task) {

@@ -190,6 +190,9 @@ const AssistantSkills = (() => {
       })),
     }
   }
+  const graphIds = new Set(
+    ExampleIndex.find((item) => item.id === 'workbooks/choosing-a-graph')?.rows.map((row) => row[0]),
+  )
   function labIntent(q) {
     const s = plain(q)
       .toLowerCase()
@@ -208,6 +211,8 @@ const AssistantSkills = (() => {
       )
     )
       return ''
+    const method = s.match(/^data:[a-z0-9_]+(?=\s|$)/)?.[0]
+    if (method) return graphIds.has(method) ? 'plot' : 'stats'
     if (
       /^(?:(?:image|effect):[\w.]+(?:\s|$)|(?:(?:3d )?gaussian blur(?: 3d)?|median filter|image histogram|analy[sz]e particles|subtract background|otsu threshold|rolling ball|brightness (?:and|&) contrast)\s+(?:by|of|to|with|at|using|sigma|radius|\d))/i.test(
         s,
