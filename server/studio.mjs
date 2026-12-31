@@ -150,7 +150,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         ...base,
         ids: array(layerId, 80),
         sheet: text('Worksheet ID in this saved project for a graph or statistical request. Omit to use a named sheet, the selected chart or the single worksheet.'),
-        inputColumns: array(text('Exact column heading in its intended method order.'),256),
+        inputColumns: array(text('Exact column heading in its intended method order.'), 256),
+        imageSample: simple('boolean','Request the worked example for an image tool. Omit to use one image from ids.'),
+        imageOptions: simple('object','Explicit scalar parameters for a single image operation or adjustment. Use the exact parameter names in science_catalog.'),
+        imageScope: oneOf('stack','channel','slice','plane'),
         question: text('A short task or question, for example “Align and space the selected layers”.'),
         skill: {
           ...oneOf(...editor.StudioAssistant.skills.map((s) => s.id)),
@@ -179,7 +182,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             'Revise the figure object from an earlier assist_figure response. Example request “Swap steps 1 and 2”. The original figure and project remain unchanged.',
         },
         mode: oneOf('chat', 'edit', 'draft'),
-        preview: simple('boolean', 'Include the example or proposed page as a PNG. For graph or statistical requests with an unambiguous worksheet and method, compute a local preview and a bounded result excerpt.'),
+        preview: simple('boolean', 'Include the example or proposed page as a PNG. For graph or statistical requests with an unambiguous worksheet and method, compute a local preview and a bounded result excerpt. For one image tool with a selected layer or imageSample true, include the processed image.'),
         useModel: simple(
           'boolean',
           'Allow the built-in language model for writing and drafts. Set false for deterministic tools only.',
@@ -2716,12 +2719,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       )
     for (const row of candidates) {
       const plan = binding.plan(catalog, row.id.slice(5), sheet, r.assignment, row.options, manual)
-      if(!plan.issue && !plan.explicit && sheet.headers.length>1)
-        plan.issue='Confirm the input order by passing inputColumns with the exact headings. The columns below are suggestions only.'
-      if(manual && r.assignment.fields) {
-        const requested=binding.requested(sheet,r.assignment)
-        if(requested?.length && (requested.length!==manual.length || requested.some((i,k)=>i!==manual[k])))
-          plan.issue='The column headings or their order differ between the question and inputColumns. Check both.'
+      if (!plan.issue && !plan.explicit && sheet.headers.length > 1)
+        plan.issue =
+          'Confirm the input order by passing inputColumns with the exact headings. The columns below are suggestions only.'
+      if (manual && r.assignment.fields) {
+        const requested = binding.requested(sheet, r.assignment)
+        if (
+          requested?.length &&
+          (requested.length !== manual.length || requested.some((i, k) => i !== manual[k]))
+        )
+          plan.issue =
+            'The column headings or their order differ between the question and inputColumns. Check both.'
       }
       row.inputs = {
         sheet: sheet.id,
@@ -2780,6 +2788,93 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     result.preview = (await finish(doc, { preview: true, dryRun: true })).preview
   }
+  async function suggestImage(a, doc, result) {
+    const binding = editor.AssistantImage
+    const candidates = result.tools.filter((row) => /^(?:image|effect):/.test(row.id))
+    const sample = a.imageSample === true
+    const target = a.ids?.length === 1 && doc.things.find((o) => o.id === a.ids[0])
+    if (sample) check(!a.ids?.length, 'Choose either a simulated example or a selected image.')
+    if (!sample && !a.ids?.length) {
+      result.next =
+        'Select one image in ids with a saved figure, or request imageSample true for a separate simulated example. Preview with dryRun true before saving.'
+      return
+    }
+    const label = sample ? 'Simulated image' : target?.layerName || target?.iconName || 'Selected image'
+    if (
+      !sample &&
+      (!target || target.kind !== 'image' || target.chemical || !(target.imageLab || target.src))
+    ) {
+      result.next = 'Select one image layer with a pixel source in ids. Use dryRun true before saving.'
+      return
+    }
+    if (candidates.length !== 1) {
+      result.next =
+        'Ask again with the exact image: or effect: ID and one source. Use dryRun true before saving.'
+      return
+    }
+    const row = candidates[0]
+    const tool = binding.info(await science.run('image_catalog'), row.id)
+    const base = sample ? await science.run('image_example', { id: row.id }) : binding.source(target)
+    const values = { ...row.options, ...a.imageOptions }
+    if (a.imageOptions)
+      for (const [k, v] of Object.entries(a.imageOptions))
+        check(
+          !Object.hasOwn(row.options || {}, k) || v === row.options[k],
+          'The image options disagree with the request. Check ' + k.slice(0, 40) + '.',
+        )
+    const { input, patch } = binding.assemble(tool, base, { worked: sample, values, scope: a.imageScope })
+    const step = binding.last(tool, input.recipe)
+    row.inputs = {
+      ...(sample ? { sample: true } : { object: target.id, locked: !!target.locked }),
+      name: label,
+      ...(tool.roi ? { region: tool.roi } : {}),
+      ...(tool.scope ? { scope: step.scope || 'stack' } : {}),
+      options: values,
+      ...(step.params && sample
+        ? {
+            exampleSettings: tool.fields
+              .map((f) => f.key)
+              .filter((k) => Object.hasOwn(step.params, k))
+              .slice(0, 30)
+              .reduce((a, k) => ({ ...a, [k]: step.params[k] }), {}),
+          }
+        : {}),
+      ...(sample && input.recipe.steps.length > 1
+        ? { preparation: input.recipe.steps.slice(0, -1).map((s) => s.op) }
+        : {}),
+    }
+    const args = {
+      ...(a.id ? { id: a.id, board: B.active(doc) } : {}),
+      ...(sample ? {} : { object: target.id, copy: true }),
+      ...patch,
+      dryRun: true,
+    }
+    // Returning only a delta for a placed image keeps source pixels and
+    // unrelated settings out of conversation history. Very large combined
+    // adjustment layers are available through the normal editor APIs.
+    if (!sample && (patch.recipe || patch.layers?.length > 1) && JSON.stringify(patch).length > 100000) {
+      result.next =
+        'This layer stack is too large to include in a suggestion. Inspect the recipe and use edit_image with dryRun true.'
+    } else {
+      row.edit = { name: 'edit_image', arguments: args }
+      result.next =
+        'Review the processed image, settings and measurement summaries. Use the edit_image arguments with dryRun true for a page preview. Set measurements or profiles to desired output indices. Save a copy only after review.'
+    }
+    if (!a.preview) return
+    const outcome = await science.run('image', {
+      ...input,
+      maxSide: 960,
+      includeRegions: false,
+      thresholdPreview: false,
+    })
+    result.image = {
+      ...binding.summary(outcome),
+      tool: row.id,
+      simulated: input.sources.some((o) => o.sample),
+    }
+    result.preview = outcome.preview
+    if (outcome.tables.length) result.image.table = editor.AssistantData.excerpt(outcome.tables[0])
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
     check(!a.board || a.id, 'Provide a saved project for a specific board.')
@@ -2814,6 +2909,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       request.previousFigure = f
     }
     const task = editor.StudioAssistant.route(request)
+    if(a.imageSample!=null||a.imageOptions!=null||a.imageScope!=null)
+      check(science&&task.skill==='image','Use image options only with a local image request.')
     if(a.sheet!=null||a.inputColumns!=null){
       check(science&&a.id&&['plot','stats'].includes(task.skill),'Use sheet or inputColumns for graph and analysis requests with a saved figure.')
       if (a.sheet!=null) lookup(doc,a.sheet)
@@ -2901,6 +2998,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     if (science && a.id && r.lab==='data' && r.assignment && result.tools?.length)
       await suggestAnalysis(a,doc,task,r,result)
+    if(science && r.lab==='image' && result.tools?.length)
+      await suggestImage(a,doc,result)
     let commands = r.commands
     if (r.stages) {
       check(

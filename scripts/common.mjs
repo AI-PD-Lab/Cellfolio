@@ -106,6 +106,7 @@ export const extensions = [
   'public/example-shelf.js',
   'public/variables.js',
   'public/assistant-data.js',
+  'public/assistant-image.js',
   'public/assistant-skills.js',
   'public/studio-assistant.js',
   'public/paste-data.js',

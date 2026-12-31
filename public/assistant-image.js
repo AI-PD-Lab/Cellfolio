@@ -1,0 +1,207 @@
+// Shared by the editor and project server. An example already has a complete
+// recipe. A real source only gets the requested operation, never example steps.
+const AssistantImage = (() => {
+  function info(catalog, id) {
+    const [kind, code] = id.split(':')
+    const effect = kind === 'effect'
+    const tool = (effect ? catalog.layers.effects : catalog.commands).find((t) => t.id === code)
+    if (!tool || !['image', 'effect'].includes(kind) || tool.unavailable)
+      throw Error('Choose an installed image tool.')
+    const preferred =
+      {
+        'analyze.particles': [
+          'auto_threshold',
+          'min_size',
+          'max_size',
+          'exclude_on_edges',
+          'all_planes',
+          'show',
+        ],
+        'analyze.histogram': ['bins', 'all_planes'],
+        'analyze.measure': ['channel'],
+        'threshold.compute': ['method', 'dark_background'],
+      }[code] || []
+    const fields = []
+    for (const p of effect ? tool.controls : tool.params) {
+      const key = effect ? p.key : p.name
+      const type = p.type
+      const field = {
+        key,
+        type,
+        label: effect ? p.title : p.label || key,
+        default: p.default,
+        advanced: !!p.advanced && !preferred.includes(key),
+      }
+      if (['float', 'int', 'number'].includes(type)) {
+        field.min = p.min ?? p.lo
+        field.max = p.max ?? p.hi
+        field.step = p.step ?? (type === 'int' ? 1 : 'any')
+      } else if (type === 'choice' && p.choices?.every((c) => typeof c === 'string'))
+        field.choices = p.choices
+      else if (!['bool', 'color'].includes(type)) continue
+      fields.push(field)
+    }
+    const rank = (v) => (preferred.includes(v.key) ? preferred.indexOf(v.key) : v.advanced ? 1000 : 100)
+    fields.sort((a, b) => rank(a) - rank(b))
+    return {
+      id,
+      effect,
+      code,
+      title: tool.name,
+      fields,
+      scope: !!tool.scope_param,
+      roi: tool.requires_roi,
+      more: fields.length !== (effect ? tool.controls : tool.params).length,
+    }
+  }
+  function infer(id, text) {
+    const q = String(text || '')
+      .slice(0, 1600)
+      .toLowerCase()
+      .replace(/−/g, '-')
+    const values = {}
+    const number = (field, word, suffix = '') => {
+      const hit = new RegExp(
+        '(?:^|\\b)(?:' +
+          word +
+          ')\\s*(?:(?:of|to|is|=|:|by|at)\\s*)?([+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+))' +
+          suffix +
+          '(?![\\d.\\w])',
+        'i',
+      ).exec(q)
+      if (hit && Number.isFinite(Number(hit[1]))) values[field] = Number(hit[1])
+    }
+    if (id === 'image:filters.gaussian') {
+      number('sigma', 'sigma|σ|gaussian blur(?: (?:with|of))?', '(?:\\s*(?:px|pixels?))?')
+      if ('sigma' in values && /\b(?:micrometers?|microns?|μm|µm|millimeters?|mm|nm)\b/.test(q))
+        values.scaled_units = true
+    }
+    if (id === 'image:filters.gaussian3d') {
+      number('sigma_xy', 'sigma[ _-]?xy|xy sigma')
+      number('sigma_z', 'sigma[ _-]?z|z sigma')
+    }
+    if (id === 'image:filters.median' || id === 'image:process.subtract_background')
+      number('radius', 'radius', '(?:\\s*(?:px|pixels?))?')
+    if (id === 'image:analyze.histogram') {
+      number('bins', 'bins?')
+      if (/\b\d+ bins?\b/.test(q)) values.bins = Number(q.match(/\b(\d+) bins?\b/)[1])
+    }
+    if (id === 'image:analyze.particles') {
+      number('min_size', 'min(?:imum)? (?:size|area)')
+      number('max_size', 'max(?:imum)? (?:size|area)')
+      if (/\b(?:using|with|enable|apply) auto[ -]?threshold(?:ing)?\b/.test(q)) values.auto_threshold = true
+    }
+    if (id === 'effect:light') {
+      number('brightness', 'brightness')
+      number('contrast', 'contrast')
+      if (
+        'brightness' in values &&
+        /\b(?:decrease|lower|reduce|turn down) (?:the )?brightness by\b/.test(q)
+      )
+        values.brightness = -Math.abs(values.brightness)
+      if ('contrast' in values && /\b(?:decrease|lower|reduce|turn down) (?:the )?contrast by\b/.test(q))
+        values.contrast = -Math.abs(values.contrast)
+      if ('contrast' in values && !('brightness' in values)) values.brightness = 0
+    }
+    if (['image:threshold.compute', 'image:threshold.apply', 'image:binary.make'].includes(id)) {
+      if (/\botsu\b/.test(q)) values.method = 'Otsu'
+      if (/\b(?:on|for|with) (?:a )?(?:white|light|bright) background\b/.test(q))
+        values.dark_background = false
+    }
+    return values
+  }
+  function validate(tool, values) {
+    const clean = {}
+    for (const [key, value] of Object.entries(values || {})) {
+      const f = tool.fields.find((x) => x.key === key)
+      if (!f) throw Error('Set “' + key.slice(0, 50) + '” in Image Lab or use the full image recipe.')
+      let issue = ''
+      if (f.type === 'choice') {
+        if (!f.choices.includes(value)) issue = 'Choose an available option.'
+      } else if (f.type === 'bool') {
+        if (typeof value !== 'boolean') issue = 'Use true or false.'
+      } else if (f.type === 'color') {
+        if (typeof value !== 'string' || !/^#[a-f0-9]{6}$/i.test(value))
+          issue = 'Use a six-digit hex color.'
+      } else if (!Number.isFinite(value) || (f.type === 'int' && !Number.isSafeInteger(value)))
+        issue = f.type === 'int' ? 'Use a whole number.' : 'Use a number.'
+      else if (value < f.min) issue = 'Use at least ' + f.min + '.'
+      else if (value > f.max) issue = 'Use at most ' + f.max + '.'
+      if (issue) throw Error(f.label + ' · ' + issue)
+      clean[key] = value
+    }
+    return clean
+  }
+  function source(target) {
+    if (!target || target.kind !== 'image' || target.chemical || !(target.imageLab || target.src))
+      throw Error('Choose a layer with image pixels.')
+    if (target.imageLab) return target.imageLab
+    const type = target.src.match(/^data:image\/(jpeg|png|webp);/i)?.[1] || 'png'
+    return {
+      sources: [
+        { name: (target.iconName || 'Placed image').slice(0, 140) + '.' + type, bytes: target.src },
+      ],
+      recipe: { steps: [] },
+    }
+  }
+  function last(tool, recipe) {
+    return tool.effect ? recipe.layers?.at(-1) : recipe.steps?.at(-1)
+  }
+  function assemble(tool, base, { worked = false, values = {}, scope } = {}) {
+    const parameters = validate(tool, values)
+    if (scope != null && (!tool.scope || !['stack', 'channel', 'slice', 'plane'].includes(scope)))
+      throw Error('Check the processing scope for this operation.')
+    const recipe = structuredClone(base.recipe || { steps: [] })
+    recipe.steps ||= []
+    let patch
+    if (worked) {
+      if (!base.sources?.length || base.sources.some((s) => !s.sample || s.bytes))
+        throw Error('Use a simulated source for an example.')
+      const step = last(tool, recipe)
+      if (tool.code !== (tool.effect ? step?.effect : step?.op))
+        throw Error('This sample belongs to another operation.')
+      if (Object.keys(parameters).length) step.params = { ...step.params, ...parameters }
+      if (scope != null) step.scope = scope
+      patch = { sources: base.sources, recipe }
+    } else if (tool.effect) {
+      const layer = { kind: 'adjust', effect: tool.code, params: parameters }
+      recipe.layers = [...(recipe.layers || []), layer]
+      patch = { layers: recipe.layers }
+    } else {
+      const op = { op: tool.code, params: parameters, ...(scope ? { scope } : {}) }
+      // A step inherits the current selection, plane, display and calibration.
+      // Keep overlays, masks, display layers and presentation on the recipe.
+      const { steps, overlays, cutout, presentation, layers, hideBase, tone, ...before } = recipe
+      for (const k of Object.keys(before)) delete recipe[k]
+      recipe.steps.push({ ...before, ...op })
+      if (tool.code === 'light.tonemap') delete recipe.tone
+      if (tool.code === 'image.crop') delete recipe.cutout
+      patch = { append: [op] }
+      if (tool.code === 'image.crop' && cutout) patch = { recipe }
+    }
+    const input = ScienceData.imageLab({ sources: base.sources, recipe })
+    return { input, patch }
+  }
+  function summary(result) {
+    const active = result.images[result.image]
+    const tables = result.tables.map((t, index) => ({
+      index,
+      name: t.name,
+      rows: t.rows.length,
+      headers: t.headers.slice(0, 24),
+    }))
+    const plots = result.plots.map((p, index) => ({ index, title: p.title }))
+    return {
+      name: active.name,
+      shape: active.shape,
+      dtype: active.dtype,
+      unit: active.calibration?.unit,
+      step: result.history?.at(-1)?.message?.slice(0, 180),
+      threshold: result.threshold,
+      tables,
+      plots,
+      notes: result.notes?.slice(0, 10).map((note) => String(note).slice(0, 250)),
+    }
+  }
+  return { info, infer, validate, source, assemble, last, summary }
+})()

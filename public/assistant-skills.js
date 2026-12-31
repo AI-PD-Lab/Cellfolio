@@ -207,6 +207,9 @@ const AssistantSkills = (() => {
     )
       return ''
     if (
+      /^(?:(?:image|effect):[\w.]+(?:\s|$)|(?:(?:3d )?gaussian blur(?: 3d)?|median filter|image histogram|analy[sz]e particles|subtract background|otsu threshold|rolling ball|brightness (?:and|&) contrast)\s+(?:by|of|to|with|at|using|sigma|radius|\d))/i.test(
+        s,
+      ) ||
       /^(?:kymograph|line (?:scan|profile)|intensity profile|analy[sz]e particles|subtract background|gaussian blur(?: 3d)?|z (?:stack )?projection|image histogram|median filter|local contrast|otsu threshold|brightness (?:and|&) contrast)[.!?]?$/.test(
         s,
       )
@@ -219,10 +222,10 @@ const AssistantSkills = (() => {
     )
       return 'stats'
     if (
-      /^(?:add|build|make|apply|use|plot|draw|create|run|change|set|enhance|measure|extract|show|generate|calculate|get|process|adjust|edit|analy[sz]e|filter|crop|sharpen|blur|denoise|threshold|subtract|count|detect|segment|align)\b/.test(
+      /^(?:add|build|make|apply|use|plot|draw|create|run|change|set|enhance|measure|extract|show|generate|calculate|get|process|adjust|edit|analy[sz]e|filter|crop|sharpen|blur|denoise|threshold|subtract|count|detect|segment|align|invert|increase|reduce|decrease)\b/.test(
         s,
       ) &&
-      /\b(?:kymograph|line (?:scan|profile)|particles?|z (?:stack )?projection|histogram of (?:(?:this|the|my|a|an|selected|current) )*(?:image|photo|stack)|image histogram|intensity profile|selected (?:image|micrograph|stack)|(?:blur|denoise|sharpen) (?:my |the |this |an )?(?:photo|image)|brightness (?:and|&) contrast|gaussian blur|local contrast|median filter|subtract background|rolling ball|otsu threshold|detection mask)\b/.test(
+      /\b(?:kymograph|line (?:scan|profile)|particles?|z (?:stack )?projection|histogram of (?:(?:this|the|my|a|an|selected|current) )*(?:image|photo|stack)|image histogram|intensity profile|selected (?:image|micrograph|stack)|(?:blur|denoise|sharpen) (?:my |the |this |an )?(?:photo|image)|brightness (?:and|&) contrast|gaussian blur|local contrast|median filter|subtract background|rolling ball|otsu threshold|detection mask|(?:bright|fluorescent) spots|(?:invert|threshold) (?:my |the |this |an )?(?:photo|image)|(?:brightness|contrast) (?:of (?:the )?image|(?:by|to) [ +]*\d+))\b/.test(
         s,
       ) &&
       !/\b(?:border|frame|position|place|left|right|center|centre|top|bottom|align selected|group|ungroup|layer name|label|opacity|width|height|rotate|flip|resize)\b/.test(
