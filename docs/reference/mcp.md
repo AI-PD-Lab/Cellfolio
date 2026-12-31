@@ -2,9 +2,9 @@
 
 # Connected tools
 
-The full desktop server lists 101 tools and 94 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 101 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
-Generated from the Cellfolio 3.7.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.8.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
@@ -210,6 +210,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `slice` | Save a named export rectangle on this artboard. Use add, set, delete or clear. For selection bounds, pass selection=true and optionally padding. For manual bounds supply x y w h in pixels. |
 | `snap` | Move a selection or each layer individually by optional dx,dy then snap to grid (default), pixels, smart guides or auto. Uses the artboard drawing settings, with smart tolerance in page pixels at 100%. |
 | `story` | Link independent text frames in the supplied frames order, including across artboards by ID. With no frames use the selection in stacking order. Actions link, add, order, unlink. Text is merged by default with a newline separator. Pass text to replace the story or merge false to retain only the first frame text. Unlink splits at frame boundaries, hides empty copies and keeps overflow in the last frame. Pass full true for full copies. |
+| `storyboard` | Make a sequence of steps from page layers, adjust timing, visibility and movement or select the included layers. Use the storyboard guide for actions. The original drawing stays editable. |
 | `style` | Set fill color, gradient, outline, typography, blur, shadow, opacity or blend. |
 | `swatch` | Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard. |
 | `symbol` | Create linked artwork with create. Reuse it with place, select, rename, pause, resume, push, pull, options, detach, or remove (keeps the artwork). Use id for the symbol ID and optional instance to choose a copy. Place uses top-left x,y and scale. local is the array of independent channels. Channels are paint, stroke, wording, type, geometry, effects, crop, size. Only size defaults to local. Position is always independent. |

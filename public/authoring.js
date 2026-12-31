@@ -143,6 +143,10 @@ function createAuthoring(engine, library) {
       'action id name color target from apply all',
       'Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard.',
     ],
+    storyboard: [
+      'action id step at all name holdMs transition transitionMs ease mode order count dim dx dy scale angle opacity',
+      'Make a sequence of steps from page layers, adjust timing, visibility and movement or select the included layers. Use the storyboard guide for actions. The original drawing stays editable.',
+    ],
     artboard: [
       'action board id name width height paper bleed printWidth keepGuides scale center index constraints',
       'Actions: new, duplicate, switch, delete, rename, setup, reorder, copySelection or moveSelection. board is an existing board ID, id assigns a new ID. width, height and bleed in px, printWidth in mm, paper in #rrggbb. index starts at zero. scale fits the artwork, center preserves size. New and copied boards become active.',
@@ -489,6 +493,7 @@ function createAuthoring(engine, library) {
     align: { edge: 'left', relative: 'page' },
     distribute: { axis: 'x', gap: 24 },
     panels: { rows: 2, cols: 2, labels: 'lower', margin: 32, gap: 18, fit: true },
+    storyboard: { action:'build', mode:'reveal', order:'smart', transition:'fade', holdMs:1200 },
     artboard: {
       action: 'new',
       name: 'Extended data',
@@ -540,6 +545,7 @@ function createAuthoring(engine, library) {
         command,
         description,
         options: names.split(' ').filter(Boolean),
+        ...(command === 'storyboard' ? { storyboard: Storyboard.guide() } : {}),
         ...(command === 'appearance' ? Appearance.guide() : {}),
         ...(command === 'partSet' ? PartSets.guide() : {}),
         ...(command === 'iconColors' ? IconTones.guide() : {}),
@@ -1608,6 +1614,13 @@ function createAuthoring(engine, library) {
         const items = insert ? (ids ?? selected).flatMap((ref) => resolve([ref])) : resolve(ids ?? selected)
         return changeBranch(d, items, a, key, add)
       }
+      if (op === 'storyboard') {
+        const refs = ids ?? selected
+        const layers = a.order === 'selection'
+          ? Array.from(new Set(refs.flatMap((id)=>resolve([id]))))
+          : resolve(refs)
+        return Storyboard.edit(d,layers,a)
+      }
       if (op === 'plane') return PlaneStudio.edit(d, resolve(ids ?? selected), a)
       if (op === 'ink') {
         if (a.action === 'draw' || (!a.action && a.points)) {
@@ -2302,6 +2315,7 @@ function createAuthoring(engine, library) {
     AssistantData,
     AssistantImage,
     ImageSequence,
+    Storyboard,
     DraftPlacement,
     PlotRevision,
     IconTrace,

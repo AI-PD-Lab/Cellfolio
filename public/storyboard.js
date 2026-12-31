@@ -1,0 +1,578 @@
+// Named steps reference the original layers on one artboard. Neither playback
+// nor export changes the source artwork. New and hidden layers stay out until
+// the author explicitly includes them and makes them visible on the page.
+const Storyboard = (() => {
+  const maxSteps = 60,
+    maxLayers = 1500
+  const transitions = ['cut', 'fade', 'rise', 'slide', 'zoom']
+  const orders = ['smart', 'reading', 'horizontal', 'vertical', 'stack', 'selection']
+  const modes = ['reveal', 'isolate', 'focus']
+  const poseFields = ['dx', 'dy', 'scale', 'angle', 'opacity']
+  const fields = ['name', 'holdMs', 'transition', 'transitionMs', 'ease']
+  const valid = (ok, why) => {
+    if (!ok) throw Error(why)
+  }
+  const object = (v, keys) =>
+    valid(
+      v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).every((k) => keys.includes(k)),
+      'Check the options for this step.',
+    )
+  const key = (v) => {
+    valid(
+      typeof v === 'string' &&
+        /^[\w-]{1,80}$/.test(v) &&
+        !['__proto__', 'prototype', 'constructor'].includes(v),
+      'Use a short step or layer ID.',
+    )
+    return v
+  }
+  const visible = (o) => !o.hidden && !o.maskLayer && !o.folioHidden && o.opacity !== 0
+  function content(d) {
+    if (!d.things.some((o) => o.clips)) return d.things.filter(visible)
+    const bound = LayerClips.bind(d.things)
+    return d.things.filter((_, i) => visible(bound[i]))
+  }
+  const num = (v, min, max, field, integer = false) => {
+    valid(
+      Number.isFinite(v) && (!integer || Number.isInteger(v)) && v >= min && v <= max,
+      field + ' must be ' + (integer ? 'a whole number ' : '') + 'between ' + min + ' and ' + max + '.',
+    )
+    return v
+  }
+  const choice = (v, options) => {
+    valid(options.includes(v), 'Choose ' + options.join(', ') + '.')
+    return v
+  }
+  const name = (v) => {
+    valid(
+      typeof v === 'string' && v.trim().length && v.length <= 100 && !/[\u0000-\u001f]/.test(v),
+      'Name the step using 1–100 characters.',
+    )
+    return v.trim()
+  }
+  function timing(v) {
+    return {
+      holdMs: num(v.holdMs ?? 1200, 50, 60000, 'Hold time (ms)', true),
+      transition: choice(v.transition ?? 'fade', transitions),
+      transitionMs: num(v.transitionMs ?? 400, 0, 5000, 'Transition time (ms)', true),
+      ease: choice(v.ease ?? 'smooth', ['smooth', 'linear']),
+    }
+  }
+  const neutral = { dx: 0, dy: 0, scale: 1, angle: 0, opacity: 1 }
+  function pose(a) {
+    object(a, ['layer', ...poseFields])
+    const out = { layer: key(a.layer) }
+    for (const [k, start, end] of [
+      ['dx', -50000, 50000],
+      ['dy', -50000, 50000],
+      ['scale', 0.05, 10],
+      ['angle', -1080, 1080],
+      ['opacity', 0, 1],
+    ])
+      if (a[k] !== undefined && a[k] !== neutral[k]) out[k] = num(a[k], start, end, k)
+    return out
+  }
+  const changed = (p) => Object.keys(p).length > 1
+  function validate(steps, things) {
+    valid(
+      Array.isArray(steps) && steps.length > 0 && steps.length <= maxSteps,
+      'Keep 1–60 steps on one artboard.',
+    )
+    const keys = new Set(),
+      ids = new Set(things.map((o) => o.id))
+    return steps.map((s) => {
+      object(s, ['id', 'layers', 'poses', ...fields])
+      const id = key(s.id)
+      valid(!keys.has(id), 'Each step needs a different ID.')
+      keys.add(id)
+      valid(
+        Array.isArray(s.layers) && s.layers.length <= maxLayers,
+        'Check the list of layers in this step.',
+      )
+      const layerIds = new Set(s.layers.map(key))
+      valid(layerIds.size === s.layers.length, 'Use each layer only once in a step.')
+      const layers = [...layerIds].filter((k) => ids.has(k))
+      const list = s.poses ?? []
+      valid(Array.isArray(list) && list.length <= maxLayers, 'Check the positions in this step.')
+      const poses = list.map(pose)
+      valid(
+        new Set(poses.map((p) => p.layer)).size === poses.length &&
+          poses.every((p) => layerIds.has(p.layer)),
+        'Choose one position per included layer.',
+      )
+      const kept = poses.filter((p) => ids.has(p.layer) && changed(p))
+      return { id, name: name(s.name), ...timing(s), layers, ...(kept.length ? { poses: kept } : {}) }
+    })
+  }
+  // An artboard clone has exactly the original stacking order but fresh layer IDs.
+  function remap(source, dest) {
+    const map = new Map(source.things.map((o, i) => [o.id, dest.things[i].id]))
+    return validate(source.storyboard, source.things).map((s) => ({
+      ...s,
+      id: crypto.randomUUID(),
+      layers: s.layers.map((id) => map.get(id)),
+      ...(s.poses ? { poses: s.poses.map((p) => ({ ...p, layer: map.get(p.layer) })) } : {}),
+    }))
+  }
+  const describe = (items, index = 0) => {
+    const label =
+      items.find((o) => o.kind === 'text')?.text ||
+      items.find((o) => o.layerName)?.layerName ||
+      items.find((o) => o.chart)?.chart.style?.title ||
+      items.find((o) => o.folders?.[0]?.name)?.folders[0].name
+    return (
+      String(label || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 98) || 'Step ' + (index + 1)
+    )
+  }
+
+  const midX = (b) => b.x + b.w / 2,
+    midY = (b) => b.y + b.h / 2
+  // Use the nearest row first, then read across that row. Avoid pairwise
+  // comparators with a tolerance because overlapping rows are not transitive.
+  function reading(units) {
+    const rows = []
+    for (const unit of units.slice().sort((a, b) => a.y - b.y || a.x - b.x)) {
+      let row = rows.at(-1)
+      if (!row || unit.y >= row.base) {
+        row = { base: unit.y + Math.max(3, unit.h * 0.6), blocks: [] }
+        rows.push(row)
+      }
+      row.blocks.push(unit)
+    }
+    return rows.flatMap((r) => r.blocks.sort((a, b) => a.x - b.x))
+  }
+  const link = (o) => ['arrow', 'line', 'leader'].includes(o.kind)
+  const artwork = (o) =>
+    ['icon', 'image', 'chart', 'table', 'diagram', 'inset', 'equation'].includes(o.kind)
+  function smart(items, g) {
+    const fixed = [],
+      blocks = [],
+      connectors = []
+    const make = (items) => ({ ...g.box(items), items })
+    function breakDown(group) {
+      const drawings = group.items.filter(artwork)
+      if (drawings.length < 2 || drawings.length > 80 || !group.items.some(link)) return [group]
+      // Split a grouped workflow into its individual stations. Only use
+      // well-separated symbols as anchors. Keep dense illustrations together.
+      const bins = drawings.map((o) => make([o]))
+      if (
+        bins.some((a, i) =>
+          bins
+            .slice(i + 1)
+            .some(
+              (b) =>
+                Math.abs(midX(a) - midX(b)) < 0.55 * (a.w + b.w) &&
+                Math.abs(midY(a) - midY(b)) < 0.55 * (a.h + b.h),
+            ),
+        )
+      )
+        return [group]
+      const rest = []
+      for (const o of group.items) {
+        if (artwork(o)) continue
+        if (link(o)) {
+          rest.push(make([o]))
+          continue
+        }
+        const b = g.bounds(o)
+        const scores = bins.map((a) =>
+          Math.hypot((midX(a) - midX(b)) / Math.max(a.w, 1), (midY(a) - midY(b)) / Math.max(a.h, 1)),
+        )
+        const i = scores.indexOf(Math.min(...scores))
+        const near = bins[i]
+        if (scores[i] <= 1.2 && b.w <= 2 * near.w && b.h <= 2.25 * near.h) near.items.push(o)
+        else fixed.push(o)
+      }
+      return [...bins.map((a) => make(a.items)), ...rest]
+    }
+    const units = g.units(items).flatMap(breakDown)
+    const hasArt = units.some((u) => u.items.some(artwork))
+    for (const u of units) {
+      if (u.items.every(link)) connectors.push(...u.items)
+      else if (hasArt && u.items.every((o) => o.kind === 'text')) fixed.push(...u.items)
+      else blocks.push(u)
+    }
+    if (!blocks.length) return { units: reading(g.units(items)), fixed: [] }
+    const result = reading(blocks)
+    const perId = new Map()
+    for (const [i, b] of result.entries()) for (const o of b.items) perId.set(o.id, i)
+    for (const o of connectors) {
+      let last = Math.max(
+        ...[o.from, o.to, ...(o.route?.branch?.arms || []).map((t) => t.target)].map(
+          (k) => perId.get(k) ?? -1,
+        ),
+      )
+      if (last === -1) {
+        const edge = (x, y) => {
+          const dist = result.map((r) =>
+            Math.hypot(Math.max(0, r.x - x, x - r.x - r.w), Math.max(0, r.y - y, y - r.y - r.h)),
+          )
+          return dist.indexOf(Math.min(...dist))
+        }
+        last = Math.max(
+          edge(o.x + (o.rx ? o.w : 0), o.y + (o.ry ? o.h : 0)),
+          edge(o.x + (o.rx ? 0 : o.w), o.y + (o.ry ? 0 : o.h)),
+        )
+      }
+      result[last].items.push(o)
+    }
+    return { units: result, fixed }
+  }
+  function unitsFor(items, order) {
+    const g = createGeometry()
+    if (order === 'smart') return smart(items, g)
+    let units = g.units(items)
+    if (order === 'selection') {
+      const index = new Map(items.map((o, i) => [o.id, i]))
+      units.sort((a, b) => index.get(a.items[0].id) - index.get(b.items[0].id))
+    } else if (order === 'reading') units = reading(units)
+    else if (order === 'horizontal') units.sort((a, b) => midX(a) - midX(b) || midY(a) - midY(b))
+    else if (order === 'vertical') units.sort((a, b) => midY(a) - midY(b) || midX(a) - midX(b))
+    return { units, fixed: [] }
+  }
+  function auto(d, items = [], a = {}) {
+    const mode = choice(a.mode ?? 'reveal', modes),
+      order = choice(a.order ?? 'smart', orders)
+    const selected = new Set(items.map((o) => o.id))
+    const all = content(d)
+    const eligible = new Set(all.map((o) => o.id))
+    const chosen = items.length
+      ? order === 'selection'
+        ? items.filter((o) => eligible.has(o.id))
+        : all.filter((o) => selected.has(o.id))
+      : all
+    valid(chosen.length, 'Choose visible layers on this page first.')
+    const { units, fixed } = unitsFor(chosen, order)
+    const backdrop = items.length ? all.filter((o) => !selected.has(o.id)) : []
+    backdrop.push(...fixed)
+    valid(units.length, 'Choose some artwork to reveal.')
+    const count =
+      a.count == null
+        ? Math.min(units.length, maxSteps)
+        : num(a.count, 1, Math.min(units.length, maxSteps), 'Step count', true)
+    const dim = num(a.dim ?? 0.2, 0, 1, 'Background opacity')
+    const clock = timing(a)
+    return Array.from({ length: count }, (_, i) => {
+      const start = Math.floor((i * units.length) / count),
+        end = Math.floor(((i + 1) * units.length) / count)
+      const block = units.slice(start, end).flatMap((b) => b.items)
+      const present =
+        mode === 'focus' ? chosen : mode === 'isolate' ? block : units.slice(0, end).flatMap((b) => b.items)
+      const layers = [...new Set([...backdrop, ...present].map((o) => o.id))]
+      const lit = new Set([...backdrop, ...block].map((o) => o.id))
+      const poses =
+        mode === 'focus' && dim !== 1
+          ? layers.filter((k) => !lit.has(k)).map((layer) => ({ layer, opacity: dim }))
+          : []
+      return {
+        id: crypto.randomUUID(),
+        name: describe(block, i),
+        ...clock,
+        layers,
+        ...(poses.length ? { poses } : {}),
+      }
+    })
+  }
+
+  const actions = [
+    'build',
+    'add',
+    'duplicate',
+    'update',
+    'include',
+    'exclude',
+    'only',
+    'capture',
+    'pose',
+    'reset',
+    'reorder',
+    'remove',
+    'clear',
+    'select',
+  ]
+  const stepIndex = (steps, ref) => {
+    if (ref == null && steps.length) return steps.length - 1
+    const n = Number.isInteger(ref) ? ref - 1 : steps.findIndex((s) => s.id === ref)
+    valid(n >= 0 && n < steps.length, 'Choose an existing step by ID or number, starting at 1.')
+    return n
+  }
+  function edit(d, items, a) {
+    const action = choice(a.action ?? 'build', actions)
+    const options = {
+      build: ['mode', 'order', 'count', 'dim', ...fields.slice(1)],
+      add: ['id', 'at', ...fields],
+      duplicate: ['id', 'step', 'at', ...fields],
+      update: ['step', ...fields, 'all'],
+      reorder: ['step', 'at'],
+      pose: ['step', 'all', ...poseFields],
+      clear: [],
+      remove: ['step'],
+      select: ['step'],
+      reset: ['step', 'all'],
+      include: ['step', 'all'],
+      exclude: ['step', 'all'],
+      only: ['step'],
+      capture: ['step'],
+    }
+    object(a, ['action', ...options[action]])
+    const steps = d.storyboard ? validate(d.storyboard, d.things) : []
+    const available = content(d)
+    const eligible = new Set(available.map((o) => o.id))
+    const shown = items.filter((o) => eligible.has(o.id)).map((o) => o.id)
+    const insert = (v, at) => steps.splice(num(at, 0, steps.length, 'Insertion index', true), 0, v)
+    if (action === 'clear') steps.length = 0
+    else if (action === 'build') steps.splice(0, steps.length, ...auto(d, items, a))
+    else if (action === 'add') {
+      valid(!items.length || shown.length, 'Choose visible layers on this page.')
+      insert(
+        {
+          id: a.id ?? crypto.randomUUID(),
+          name: a.name ?? 'Step ' + (steps.length + 1),
+          ...timing(a),
+          layers: items.length ? shown : available.map((o) => o.id),
+        },
+        a.at ?? steps.length,
+      )
+    } else {
+      valid(a.all === undefined || typeof a.all === 'boolean', 'Choose whether to change all steps.')
+      valid(!(a.all && a.step != null), 'Choose one step or all steps.')
+      const index = stepIndex(steps, a.step)
+      const current = steps[index]
+      const replace = (s) => {
+        for (const k of fields) if (a[k] !== undefined) s[k] = a[k]
+      }
+      if (action === 'select') return available.filter((o) => current.layers.includes(o.id))
+      if (action === 'duplicate') {
+        const s = {
+          ...structuredClone(current),
+          id: a.id ?? crypto.randomUUID(),
+          name: current.name.slice(0, 95) + ' copy',
+        }
+        replace(s)
+        insert(s, a.at ?? index + 1)
+      } else if (action === 'remove') steps.splice(index, 1)
+      else if (action === 'reorder') {
+        const target = num(a.at, 0, steps.length - 1, 'New step index', true)
+        steps.splice(index, 1)
+        steps.splice(target, 0, current)
+      } else {
+        let hits = 0
+        if (!['update', 'capture'].includes(action))
+          valid(items.length, 'Select layers to change this step.')
+        if (['include', 'only'].includes(action))
+          valid(shown.length === items.length, 'Unhide these layers on the page first.')
+        for (const s of a.all ? steps : [current]) {
+          const included = new Set(s.layers)
+          if (action === 'update') replace(s)
+          if (action === 'include') s.layers = [...new Set([...s.layers, ...shown])]
+          if (action === 'exclude') {
+            const omit = new Set(items.map((o) => o.id))
+            s.layers = s.layers.filter((k) => !omit.has(k))
+          }
+          if (action === 'only') s.layers = shown
+          if (action === 'capture') s.layers = available.map((o) => o.id)
+          if (action === 'reset' || action === 'pose') {
+            const keep = new Map((s.poses || []).map((p) => [p.layer, p]))
+            const picked = items.filter((o) => included.has(o.id))
+            if (!a.all) valid(picked.length === items.length, 'Include these layers in this step first.')
+            hits += picked.length
+            for (const o of picked) {
+              if (action === 'reset') {
+                keep.delete(o.id)
+                continue
+              }
+              const p = { ...keep.get(o.id), layer: o.id }
+              for (const k of poseFields) if (a[k] !== undefined) p[k] = a[k]
+              valid(
+                !connected(o) ||
+                  !['dx', 'dy', 'angle', 'scale'].some((k) => p[k] != null && p[k] !== neutral[k]),
+                'Move the linked objects to position their connector.',
+              )
+              keep.set(o.id, pose(p))
+            }
+            s.poses = [...keep.values()]
+          }
+          if (s.poses) {
+            const after = new Set(s.layers)
+            s.poses = s.poses.filter((p) => after.has(p.layer))
+          }
+        }
+        if (['pose', 'reset'].includes(action))
+          valid(hits, 'Choose layers that are included in these steps.')
+      }
+    }
+    if (steps.length) d.storyboard = validate(steps, d.things)
+    else delete d.storyboard
+    return null
+  }
+  function connected(o) {
+    return link(o) && !!(o.from || o.to || o.route?.branch?.arms?.some((t) => t.target))
+  }
+  function info(d) {
+    const shown = new Set(content(d).map((o) => o.id)),
+      used = new Set()
+    let time = 0
+    const steps = (d.storyboard || []).map((s, i) => {
+      const start = time
+      time += i === 0 || s.transition === 'cut' ? 0 : s.transitionMs
+      const at = time,
+        active = s.layers.filter((id) => shown.has(id))
+      for (const id of active) used.add(id)
+      time += s.holdMs
+      return {
+        id: s.id,
+        name: s.name,
+        number: i + 1,
+        startMs: start,
+        atMs: at,
+        endMs: time,
+        shown: active.length,
+        omitted: s.layers.length - active.length,
+        transition: s.transition,
+        ease: s.ease,
+      }
+    })
+    return { durationMs: time, steps, unused: [...shown].filter((id) => !used.has(id)) }
+  }
+
+  function motion(s) {
+    const map = new Map((s.poses || []).map((p) => [p.layer, p]))
+    const layers = new Set(s.layers)
+    return (id) => (layers.has(id) ? { ...neutral, ...map.get(id) } : null)
+  }
+  function entry(a, kind, o, reverse) {
+    const v = { ...a, opacity: 0 }
+    if (kind === 'slide') v.dx += (reverse ? -1 : 1) * Math.min(96, Math.max(14, 0.56 * o.w))
+    if (kind === 'rise') v.dy += (reverse ? -1 : 1) * Math.min(72, Math.max(12, 0.4 * o.h))
+    if (kind === 'zoom') v.scale *= 0.7
+    return v
+  }
+  function interpolate(a, b, t) {
+    const p = {}
+    for (const k of poseFields) p[k] = a[k] + (b[k] - a[k]) * t
+    return p
+  }
+  // Compute every frame from the intact board. Use the same geometry transforms
+  // as the editor so strokes, labels, picture frames and linked connectors agree.
+  function frame(d, index, progress = 1) {
+    const steps = d.storyboard || []
+    num(index, 0, steps.length - 1, 'Step index', true)
+    num(progress, 0, 1, 'Transition progress')
+    const s = steps[index],
+      g = createGeometry()
+    const to = motion(s)
+    const from =
+      index > 0 && s.transition !== 'cut' && s.transitionMs > 0 && progress < 1
+        ? motion(steps[index - 1])
+        : null
+    const t = s.ease === 'smooth' ? progress * progress * (3 - 2 * progress) : progress
+    const seen = new Set()
+    let moved = false
+    const layers = d.things.map((o) => {
+      const a = from?.(o.id),
+        b = to(o.id)
+      const z = { ...o }
+      if (o.route) z.route = structuredClone(o.route)
+      if (!visible(o) || (!a && !b)) return z
+      const p = from
+        ? interpolate(a || entry(b, s.transition, o, false), b || entry(a, s.transition, o, true), t)
+        : b
+      if (!p || p.opacity <= 0) return z
+      seen.add(o.id)
+      z.opacity = (o.opacity ?? 1) * p.opacity
+      if (!connected(o) && (p.scale !== 1 || p.angle || p.dx || p.dy)) {
+        moved = true
+        if (p.scale === 1 && !p.angle) {
+          z.x += p.dx
+          z.y += p.dy
+        } else g.transform([z], [o], o, p.scale, p.angle, [midX(o) + p.dx, midY(o) + p.dy])
+      }
+      return z
+    })
+    if (moved) g.connect(layers)
+    // Resolve live masks and inset sources before suppressing the ordinary
+    // drawing of excluded layers. Mask-only shapes must never appear on screen.
+    const things = Insets.bind(layers).map((o) => (seen.has(o.id) ? o : { ...o, hidden: true }))
+    const page = { ...d, things, name: s.name }
+    for (const k of ['storyboard', 'artboards', 'board', 'slices']) delete page[k]
+    return page
+  }
+  function seek(d, ms) {
+    const plan = info(d)
+    valid(plan.steps.length, 'Add a step to this page first.')
+    num(ms, 0, plan.durationMs, 'Time in milliseconds')
+    let index = plan.steps.findIndex((s) => ms < s.endMs)
+    if (index < 0) index = plan.steps.length - 1
+    const s = plan.steps[index]
+    const t = ms < s.atMs ? (ms - s.startMs) / (s.atMs - s.startMs) : 1
+    return { index, progress: t, page: frame(d, index, t) }
+  }
+  // Holds only need one frame. Exact millisecond holds are preserved even at
+  // low preview frame rates. Each transition interval belongs to its source.
+  function samples(d, fps = 12) {
+    num(fps, 1, 30, 'Frames per second', true)
+    const plan = info(d)
+    valid(plan.steps.length, 'Add steps before exporting.')
+    const list = []
+    for (const [index, s] of plan.steps.entries()) {
+      const span = s.atMs - s.startMs
+      if (span) {
+        const n = Math.max(1, Math.min(Math.floor(span / 10) || 1, Math.round((span * fps) / 1000)))
+        for (let j = 0; j < n; j++) {
+          const duration = Math.round(((j + 1) * span) / n) - Math.round((j * span) / n)
+          if (!j) list.at(-1).ms += duration
+          else list.push({ index, progress: j / n, ms: duration })
+        }
+      }
+      list.push({ index, progress: 1, ms: s.endMs - s.atMs })
+    }
+    return list
+  }
+  function guide() {
+    return {
+      actions,
+      orders,
+      modes,
+      transitions,
+      fields,
+      poseFields,
+      maxSteps,
+      instructions: [
+        'Use build to replace the storyboard on the active page. With a selection, other visible layers form a common background. The default smart order keeps workflow icons with their labels.',
+        'Choose reveal, isolate or focus. Optionally request a smaller count. To specify an exact layer order, pass order selection with IDs or aliases in that order.',
+        'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
+        'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',
+        'Set name, holdMs (50–60000), transition, transitionMs (0–5000) and ease (smooth or linear). Transition into the first step is skipped.',
+        'Pose changes layer offsets dx and dy in page units, rotation angle in degrees around each center, scale (0.05–10) and opacity (0–1) relative to the original. Reset removes poses. Moving linked objects moves their connectors.',
+        'Select returns step layers, remove deletes one step, clear deletes all steps. The source drawing is unchanged.',
+      ],
+    }
+  }
+  return {
+    actions,
+    orders,
+    modes,
+    transitions,
+    poseFields,
+    neutral,
+    fields,
+    describe,
+    maxSteps,
+    visible,
+    content,
+    validate,
+    remap,
+    connected,
+    auto,
+    edit,
+    stepIndex,
+    frame,
+    seek,
+    info,
+    samples,
+    guide,
+  }
+})()

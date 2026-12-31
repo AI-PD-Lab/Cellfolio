@@ -13,6 +13,7 @@ const Artboards = (() => {
     'slices',
     'printWidth',
     'panelLayout',
+    'storyboard',
     'section',
   ]
   const pageKeys = ['id', 'name', ...fields]
@@ -83,6 +84,7 @@ const Artboards = (() => {
     if (source.drafting != null) styles.drafting = Drafting.settings(source.drafting)
     if (source.printWidth != null) styles.printWidth = number(source.printWidth, 1, 2500)
     if (source.section != null) styles.section = Publication.section(source.section)
+    if (source.storyboard != null) styles.storyboard = Storyboard.validate(source.storyboard,source.things)
     if (source.panelLayout != null) styles.panelLayout = FigurePanels.validate(source.panelLayout)
     if (source.slices != null) {
       ok(
@@ -265,9 +267,11 @@ const Artboards = (() => {
       delete target.section
       if (duplicate) Publication.remap(target.things, new Map(), new Map([[original.id, uid]]))
       if (duplicate && target.slices) target.slices = target.slices.map((s) => ({ ...s, id: id() }))
+      if (duplicate && target.storyboard) target.storyboard=Storyboard.remap(original, target)
       if (duplicate && target.panelLayout) target.panelLayout = FigurePanels.duplicate(original, target)
       if (!duplicate) {
         delete target.panelLayout
+        delete target.storyboard
         delete target.slices
         if (!settings.keepGuides) delete target.guides
       }
@@ -293,6 +297,7 @@ const Artboards = (() => {
       if (move) {
         ok(!objects.some((o) => o.locked), 'Unlock the selected layers first.')
         first.things = first.things.filter((o) => !chosen.has(o.id))
+        if(first.storyboard) first.storyboard=Storyboard.validate(first.storyboard,first.things)
         Insets.preserve(first.things, previousLayers)
         LayerClips.releaseMissing(first.things)
         Constraints.sync(beforeFirst, first)
