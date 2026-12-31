@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import vm from 'node:vm'
+import { createRequire } from 'node:module'
+import { fileURLToPath } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { pyFixture } from './session-fixtures.mjs'
@@ -160,5 +162,66 @@ test(
     assert.match(item.options.values.text, /19%.*baseline/i)
     assert.ok(item.options.values.text.split(/\s+/).length <= 6)
     assert.equal(net.mock.callCount() + connection.mock.callCount(), 0)
+  },
+)
+test(
+  'the offline worker stops a generation, releases the model and honors an explicit stage count',
+  { skip: !local.available(), timeout: 180000 },
+  async () => {
+    const stop = new AbortController()
+    const pending = local.respond(
+      {
+        question: 'Describe how to organize the labels across the panels in a figure.',
+        context: 'Subfigure A, experimental condition with multiple values. '.repeat(34),
+      },
+      stop.signal,
+    )
+    const timer = setTimeout(() => stop.abort(), 120)
+    try {
+      await assert.rejects(pending, /stopped/)
+    } finally {
+      clearTimeout(timer)
+    }
+    const result = await local.respond({
+      question: 'Design a three-stage diagram of image classification.',
+      draft: true,
+    })
+    assert.equal(result.stages.length, 3)
+    for (const text of [result.title, ...result.stages.map((s) => s.label)]) {
+      assert.match(text, /[\p{L}\p{N}]/u)
+      assert.doesNotMatch(text, /^[.,;:/\s]/u)
+    }
+  },
+)
+test(
+  'native completion preserves rare required symbols, checks controls and can stop before loading',
+  { skip: !local.available(), timeout: 180000 },
+  async () => {
+    const folder = new URL(
+      '../.assistant-build/dist/' + process.platform + '-' + process.arch + '/',
+      import.meta.url,
+    )
+    const model = fileURLToPath(new URL('model.gguf', folder))
+    const require = createRequire(import.meta.url)
+    const base = require(fileURLToPath(new URL('cellfolio_language.node', folder)))
+    const engines = [base]
+    if (base.avx2) engines.push(require(fileURLToPath(new URL('cellfolio_language_avx2.node', folder))))
+    for (const engine of engines) {
+      const done = new Int32Array(new SharedArrayBuffer(4))
+      Atomics.store(done, 0, 1)
+      assert.throws(() => engine.complete(model, 'Prompt', 12, '', false, done), /stopped/)
+      assert.throws(() => engine.complete(model, 'Prompt', 12, '', false, new Int32Array(2)), /controls/)
+      assert.throws(() => engine.complete(model, 'Prompt', 12, '', false, new Uint8Array(4)), /controls/)
+      Atomics.store(done, 0, 0)
+      const answer = engine.complete(
+        model,
+        local.message('Give a brief answer.', 'What color is the sky?'),
+        28,
+        'root ::= "µm→Ω!47"',
+        false,
+        done,
+      )
+      assert.equal(answer, 'µm→Ω!47')
+    }
   },
 )

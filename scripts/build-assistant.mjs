@@ -110,23 +110,35 @@ if (process.platform === 'win32') {
   if (!(await exists(importLibrary))) throw Error('Missing the GUI runtime import library.')
   options.push('-DNODE_LIBRARY=' + importLibrary, '-A', 'x64')
 }
-run('cmake', ['-S', path.join(root, 'desktop', 'assistant'), '-B', build, ...options])
-run('cmake', [
-  '--build',
-  build,
-  '--config',
-  'Release',
-  '--target',
-  'cellfolio_language',
-  '-j' + Math.min(4, availableParallelism()),
-])
-if (windows)
-  await fs.copyFile(path.join(build, 'Release', 'CellfolioMCP.exe'), path.join(out, 'CellfolioMCP.exe'))
-const binding = 'cellfolio_language.node'
-await fs.copyFile(
-  path.join(build, (await exists(path.join(build, binding))) ? '' : 'Release', binding),
-  path.join(out, binding),
-)
+// The baseline library selects the accelerated copy only after checking CPU
+// features and OS register support. Both are self-contained native modules.
+for (const fast of process.arch === 'x64' ? [false, true] : [false]) {
+  const dir = fast ? build + '-avx2' : build
+  run('cmake', [
+    '-S',
+    path.join(root, 'desktop', 'assistant'),
+    '-B',
+    dir,
+    ...options,
+    '-DCELLFOLIO_AVX2=' + (fast ? 'ON' : 'OFF'),
+  ])
+  run('cmake', [
+    '--build',
+    dir,
+    '--config',
+    'Release',
+    '--target',
+    'cellfolio_language',
+    '-j' + Math.min(4, availableParallelism()),
+  ])
+  if (windows && !fast)
+    await fs.copyFile(path.join(dir, 'Release', 'CellfolioMCP.exe'), path.join(out, 'CellfolioMCP.exe'))
+  const binding = 'cellfolio_language.node'
+  await fs.copyFile(
+    path.join(dir, (await exists(path.join(dir, binding))) ? '' : 'Release', binding),
+    path.join(out, fast ? 'cellfolio_language_avx2.node' : binding),
+  )
+}
 await fs.copyFile(path.join(cache, 'model.gguf'), path.join(out, 'model.gguf'))
 await fs.copyFile(path.join(cache, 'LICENSE-Qwen'), path.join(out, 'LICENSE-Qwen.txt'))
 await fs.copyFile(path.join(source, 'LICENSE'), path.join(out, 'LICENSE-llama.cpp.txt'))

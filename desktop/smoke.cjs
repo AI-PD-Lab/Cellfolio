@@ -80,7 +80,7 @@ module.exports = async function audit(win) {
     if(offline.length!==1||offline[0].id!=='built-in')throw Error('Missing built-in Cellfolio assistant')
     const available=${process.env.CELLFOLIO_CONNECTED_TEST === '1' || process.env.CELLFOLIO_LOCAL_MODEL_TEST === '1'}?(await (await fetch('/api/assistant?connections=1')).json()).providers:offline
     if(${process.env.CELLFOLIO_WITH_ASSISTANT === '1'}&&!offline[0].model)throw Error('Missing local model')
-    let ai='Built-in tools'
+    let ai='Built-in tools',modelMs=0
     providers=offline;modelId='built-in';panel='assistant';panelUI()
     await sendChat('Add a 24 base pair DNA brush')
     if(!messages.at(-1)?.proposal?.count||!document.querySelector('.ar-review'))throw Error('Missing built-in editing proposal '+messages.at(-1)?.text)
@@ -91,9 +91,11 @@ module.exports = async function audit(win) {
     if(messages.at(-1)?.plan?.layout!=='cycle'||!document.querySelector('.reviewDraft'))throw Error('Follow-up failed')
     resetChat()
     if(offline[0].model){
+      const start=Date.now()
       await sendChat('Design a three-stage diagram of image classification.')
+      modelMs=Date.now()-start
       const reply=messages.at(-1)
-      if(!reply?.plan||reply.plan.steps.length<2||!reply.source?.includes('model'))throw Error('Built-in model failed '+(reply?.text||''))
+      if(!reply?.plan||reply.plan.steps.length!==3||!reply.source?.includes('model'))throw Error('Built-in model failed '+(reply?.text||''))
       resetChat()
       ai='Built-in model'
     }
@@ -280,7 +282,7 @@ module.exports = async function audit(win) {
     change(()=>doc.name='Draft only')
     if(!await NativeFiles.open()||doc.name!=='Saved directly'||NativeFiles.link()?.dirty)throw Error('Independent file and draft failed '+$('#toast')?.textContent)
     counts.projectFile=NativeFiles.link()?.name
-    return {counts,layers:project.things.length,ai,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
+    return {counts,layers:project.things.length,ai,modelMs,icons:assets.length,saved:read.doc.name,objects:read.doc.things.length,decoded:samples,origin:location.href}
   })().catch(error=>({error:String(error?.message||error),location:String(error?.stack||'').slice(0,600)}))`)
   if(summary?.error)throw Error(summary.error+' '+summary.location)
   console.log('Cellfolio desktop test', JSON.stringify(summary))

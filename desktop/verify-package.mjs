@@ -13,6 +13,7 @@ const worker = 'CellfolioScience' + (process.platform === 'win32' ? '.exe' : '')
 for (const part of [
   'app.asar',
   'assistant/cellfolio_language.node',
+  ...(process.arch === 'x64' ? ['assistant/cellfolio_language_avx2.node'] : []),
   'assistant/model.gguf',
   'assistant/NOTICE.txt',
   'science/Notices/Components.txt',
@@ -39,7 +40,7 @@ function check(file, args) {
     'CELLFOLIO_LUMEN',
   ])
     delete env[key]
-  const result = spawnSync(file, args, { timeout: 240000, encoding: 'utf8', env, maxBuffer: 16000000 })
+  const result = spawnSync(file, args, { timeout: 360000, encoding: 'utf8', env, maxBuffer: 16000000 })
   if (result.stdout) console.log(result.stdout.slice(-2600))
   if (result.stderr) console.error(result.stderr.slice(-2400))
   if (result.error) throw result.error

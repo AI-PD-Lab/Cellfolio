@@ -42,7 +42,7 @@ def make(bundle, build):
         raise RuntimeError("PNG renderer missing")
     # Distribution without a developer identity. No credentials are needed or read.
     sign = ["codesign", "--force", "--sign", "-", "--timestamp=none"]
-    for file in [resources / "assistant/cellfolio_language.node", resources / "CellfolioAssistant"]:
+    for file in [*sorted((resources / "assistant").glob("cellfolio_language*.node")), resources / "CellfolioAssistant"]:
         if file.is_file():
             run(*sign, file)
     run(*sign, "--deep", app)

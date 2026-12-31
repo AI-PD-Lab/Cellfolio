@@ -153,6 +153,7 @@ try {
         for (const entry of [
           'model.gguf',
           'cellfolio_language.node',
+          ...(arch === 'x64' ? ['cellfolio_language_avx2.node'] : []),
           'NOTICE.txt',
           'LICENSE-llama.cpp.txt',
           'LICENSE-Qwen.txt',
