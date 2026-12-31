@@ -23,6 +23,7 @@ const ExampleShelf = (() => {
     'ml/learning-curves': 'animated animation presentation six steps machine learning model training validation epochs accuracy loss curves graphs classifier',
     'cell-pair': 'microscopy cells fluorescence traces regions time series timelapse roi',
     'measuring-simulated-spots': 'chat histogram thresholding particles particle count mask regions',
+    'rebuilt-signals': 'import workbook project recover compare saved curve results data series linked worksheet graphs',
     'fit-results': 'compare candidate curves regression models selection AICc diagnostics prediction fits plots arrange results tables',
     'follow-motion': 'play movie image stack playback animated video time lapse timelapse calibration graph synchronization timestamp caption position cursor microscopy',
     'motion-along-a-path':

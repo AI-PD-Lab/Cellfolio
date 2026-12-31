@@ -10,9 +10,9 @@ const open = (params) => shelf.open(E, params, E.readExample)
 
 test('Gallery coverage includes each project and template exactly once, with a working method index', async () => {
   const results = all()
-  assert.equal(results.total, 55)
-  assert.equal(new Set(results.items.map((i) => i.id)).size, 55)
-  assert.equal(shelf.files().length, 92)
+  assert.equal(results.total, 56)
+  assert.equal(new Set(results.items.map((i) => i.id)).size, 56)
+  assert.equal(shelf.files().length, 94)
   const ids = new Set(results.items.map((i) => i.id.replace(/^ml\//, '')))
   for (const t of E.templates) assert.ok(ids.has(t.id), t.id)
   const seen = new Set()
