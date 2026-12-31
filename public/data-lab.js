@@ -490,7 +490,7 @@ function plotAppearance(c) {
   const labels =
     check('showTitle', 'Show title', true) +
     txt('title', 'Title', c.title) +
-    txt('subtitle', 'Subtitle', '') +
+    txt('subtitle', 'Subtitle', p?.subtitle || '') +
     (!t &&
     (!special || ['orthographic', 'field'].includes(special) || p.series[0].shape === 'dotGrid') &&
     !['pie', 'donut'].includes(p.series[0].shape)
@@ -1507,6 +1507,7 @@ async function openDataLab({
   origin = '',
   sheetId = null,
   pairImage = null,
+  arrange = null,
 } = {}) {
   if (target?.locked) return toast('Unlock this graph before editing.')
   const {
@@ -1744,6 +1745,7 @@ async function openDataLab({
     if (!lookup()) return
     const linked = !add && t.id === link?.sheet && !workflow ? Worksheets.linkedOptions(t, link) : null
     if (linked) settings.facet = FacetUI.normalize(t, linked.facet)
+    else if (arrange && initialOptions.facet) settings.facet = FacetUI.normalize(t, initialOptions.facet)
     else if (!workflow) delete settings.facet
     const preferred = linked?.columns ?? columns
     colIndices =
@@ -1755,7 +1757,7 @@ async function openDataLab({
       colIndices = VariableUI.fit(lookup(), settings, colIndices)
       singleColumnDefaults()
     }
-    if (key === 'multi_t') settings.split = Math.max(2, Math.floor(colIndices.length / 2))
+    if (key === 'multi_t' && !(arrange && initialOptions.split)) settings.split = Math.max(2, Math.floor(colIndices.length / 2))
     drawSheetBar()
     grid.show(true)
     drawInspector()
@@ -3146,6 +3148,17 @@ async function openDataLab({
         ),
       )
       if (warning && value) ui.message(warning)
+      if (arrange && value && !workflow && !frozen) {
+        const plan = arrange
+        arrange = null
+        if (plan.current) {
+          kind = plan.current.kind
+          ordinal = plan.current.index
+          preview()
+          drawOutputBar()
+        }
+        openResults(plan)
+      }
     } catch (error) {
       if (!ui.alive() || stamp !== runNumber) return
       value = null
@@ -3266,6 +3279,13 @@ async function openDataLab({
     }
     if (view === 'results') view = 'split'
     drawViews()
+  }
+  function openResults(plan) {
+    if (!value || !result || publishing) throw Error('Wait for a valid result before arranging panels.')
+    const shown = result, revision = source().revision
+    return ResultPageUI.open(ui, {
+      original: workspace(), sheet: source(), result, settings: inputOptions(), kind, index: ordinal, style, plan,
+    }, (outputs, layout) => commit(false, { result: shown, revision, outputs, layout }))
   }
   async function commit(only = false, page = null) {
     if (publishing) return
@@ -3743,13 +3763,7 @@ async function openDataLab({
       preview(true)
       return
     }
-    if (action === 'resultPage' && !workflow && !frozen) {
-      if (!value || !result || publishing) throw Error('Wait for a valid result before arranging panels.')
-      const shown = result, revision = source().revision
-      return ResultPageUI.open(ui, {
-        original: workspace(), sheet: source(), result, settings: inputOptions(), kind, index: ordinal, style,
-      }, (outputs, layout) => commit(false, { result: shown, revision, outputs, layout }))
-    }
+    if (action === 'resultPage' && !workflow && !frozen) return openResults()
     if (action === 'svg')
       return download(ScientificDrawing.svg(value), 'image/svg+xml', 'svg', value.title || doc.name)
     if (action === 'style' || action === 'side') {

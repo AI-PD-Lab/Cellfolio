@@ -133,6 +133,7 @@ export const extensions = [
   'public/plot-revision.js',
   'public/icon-trace.js',
   'public/assistant-movie.js',
+  'public/assistant-results.js',
   'public/assistant-story.js',
   'public/draft-story.js',
   'public/assistant-skills.js',

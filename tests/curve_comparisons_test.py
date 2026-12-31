@@ -120,6 +120,8 @@ class CandidateTests(unittest.TestCase):
         ]:
             close(checks[name], fn(ref.resid), atol=1e-6)
         titles = {p["title"] for p in out["plots"]}
+        self.assertEqual(next(p for p in out["plots"] if p["title"] == "Normal Q–Q")["subtitle"], "Linear")
+        self.assertNotIn("subtitle", out["plots"][0])
         self.assertTrue(
             {
                 "Scale–location",

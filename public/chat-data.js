@@ -444,6 +444,31 @@ const ChatData = (() => {
     repeat.title = 'Recalculate'
     repeat.setAttribute('aria-label', repeat.title)
     row.append(insert, repeat)
+    if (list.length > 1 && !ChatMeasurements.fresh(d.measurements, t))
+      row.append(
+        button('border cd-page', 'Arrange results', () => {
+          const current = sheetFor(m)
+          if (
+            !current ||
+            d.stamp !== descriptor(m, current) ||
+            d.input !== JSON.stringify(Worksheets.contents(current))
+          )
+            return toast('Check the worksheet and preview the results again.')
+          openDataLab({
+            method: d.id,
+            initialOptions: params.options,
+            view: 'graph',
+            arrange: { current: d.output },
+            ...(d.sample
+              ? {
+                  table: { ...Worksheets.contents(t), name: t.name },
+                  origin: t.origin || '',
+                  initialExample: !!t.example,
+                }
+              : { sheetId: t.id }),
+          })
+        }),
+      )
     box.append(row)
     if (chart.plot) box.append(ChatPlot.tip(m, chart))
     if (box.isConnected) icons()

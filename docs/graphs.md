@@ -110,7 +110,7 @@ Open [Compare fitted curves](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/hea
 
 <p align="center"><img src="images/result-focus.png" width="1000" alt="A fitted-versus-observed plot alongside three smaller residual panels with separate frames and controls"></p>
 
-Changing the worksheet updates linked panels across artboards. Each graph keeps its own analysis settings, so changing one graph's equation leaves the others as they were. A uniquely named result follows changes in output order. If it disappears or becomes ambiguous, Cellfolio stops the update so you can review that panel. [Arrange results through MCP](mcp.md#arrange-results).
+Changing the worksheet updates linked panels across artboards. Each graph keeps its own analysis settings, so changing one graph's equation leaves the others as they were. A uniquely named result follows changes in output order. If it disappears or becomes ambiguous, Cellfolio stops the update so you can review that panel. [Arrange results through MCP](mcp.md#arrange-results) or [review a layout in chat](mcp.md#review-a-result-page-in-chat).
 
 ## Study time to an event
 

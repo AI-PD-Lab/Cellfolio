@@ -2327,6 +2327,7 @@ function createAuthoring(engine, library) {
     AssistantImage,
     AssistantStory,
     AssistantMovie,
+    AssistantResults,
     ImageSequence,
     Storyboard,
     FigureMovie,

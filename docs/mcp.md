@@ -566,6 +566,12 @@ For a custom page, omit `collection` and supply one to twelve `outputs` in displ
 
 The preview returns the panel bounds, layer IDs, sheet, destination, and warnings for partial tables. Set `dryRun` to false after review. Use the saved IDs for later edits. Omit `layout` for direct placement, separate worksheets or updates to an existing layer.
 
+### Review a result page in chat
+
+Select a linked graph or result table. Ask “Arrange these results on one page” or “Create a residual diagnostics page”. To revise the preview, try “Check model 2”, “Keep panels 1 and 3”, “Move panel 2 first”, “Use one column”, “Set gap to 40” or “Animate these panels”. Review the changes in **Review layout** before placement. A candidate number refers to the order in **Choose models**. The model name appears under the diagnostic plot title and can be overridden with **Style → Subtitle**.
+
+With `assist_figure`, supply the project ID, one layer in `ids` and the question. Use `preview: true` for the picture. Pass the returned `resultPlan` as `previousResults` with the next question. The proposal keeps the original worksheet revision and source layer. Use the returned `analyze_figure` arguments with `dryRun: false` to save a new linked page.
+
 ## Match graphs and check their data
 
 Import the [paired task project](../examples/paired-tasks.cellfolio) with `import_figure`. Use the returned project ID with `inspect_chart` and set `object` to `graph0`. The `style` property holds the individual graph settings. The `axes` property describes the rendered axes. The optional `plotGroup` holds the reference, members, shared limits, frame and any warning.

@@ -368,6 +368,7 @@ const ScienceData = (() => {
       return out
     })
     const out = { title: text(value.title), x: text(value.x), y: text(value.y), series }
+    if (typeof value.subtitle === 'string' && value.subtitle) out.subtitle = text(value.subtitle)
     for (const k of ['categories', 'rowLabels']) if (value[k]?.length) out[k] = strings(value[k], 2000)
     if (value.slotWidth != null) {
       valid(out.categories && numeric(value.slotWidth, 0.01, 1), 'Use a width within the category.')

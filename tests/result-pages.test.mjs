@@ -272,3 +272,107 @@ test('Desktop MCP can preview, assemble, revise and export a page from a single 
   assert.equal(pdf.pages, 3)
   assert.equal(pdf.rasterLayers, 0)
 })
+
+test('Result page requests are separate from graphical edits and keep the original linked model', async (t) => {
+  const R = E.author.AssistantResults
+  assert.equal(R.intent('Create a residual diagnostics page').collection, 'diagnostics')
+  assert.equal(R.intent('Show influence plots for the selected fit').collection, 'influence')
+  assert.equal(R.intent('Arrange these results on one page').new, true)
+  for (const name of [
+    'make a figure',
+    'what are residuals?',
+    'please do not arrange results',
+    'show a histogram',
+    'check my model',
+  ])
+    assert.equal(R.intent(name), null)
+  for (const [text, change] of [
+    ['Set the labels to letters', { labels: 'lower' }],
+    ['Use uppercase letters', { labels: 'upper' }],
+    ['Use one column', { columns: 1 }],
+    ['Set gap to 40', { gap: 40 }],
+    ['Use a wide top layout', { arrangement: 'banner' }],
+    ['Add export areas', { slices: true }],
+    ['Use focus layout', { arrangement: 'feature' }],
+  ]) {
+    assert.deepEqual(R.revision(text).layout, change, text)
+  }
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the desktop science worker')
+  t.after(() => sc.close())
+  const records = new Map()
+  const run = service(
+    E,
+    {
+      write(r) {
+        records.set(r.id, structuredClone(r))
+      },
+      read(k) {
+        return structuredClone(records.get(k))
+      },
+    },
+    'cellfolio://studio',
+    sc,
+  ).execute
+  const { id, outputs } = await run('analyze_figure', { method: 'curve_set', example: true })
+  const original = structuredClone(records.get(id))
+  const ids = [outputs[0].object]
+  const first = await run('assist_figure', {
+    id,
+    ids,
+    question: 'Create a residual diagnostics page',
+    preview: true,
+  })
+  assert.equal(first.saved, false)
+  assert.match(first.preview, /^data:image\/png/)
+  assert.equal(first.resultPlan.items.length, 4)
+  assert.equal(first.edit.arguments.options.fitChecks, 'all')
+  const ask = (prior, question) => run('assist_figure', { previousResults: prior.resultPlan, question })
+  const narrow = await ask(first, 'Keep panels 1 and 3')
+  const moved = await ask(narrow, 'Move panel 2 first')
+  const review = await ask(moved, 'Check model 2')
+  const animate = await ask(review, 'Animate these panels')
+  const replay = await ask(animate, 'Use one column')
+  assert.equal(replay.resultPlan.reviewCurve, 2)
+  assert.equal(replay.edit.arguments.dryRun, true)
+  assert.deepEqual(
+    replay.resultPlan.items.map((v) => v.name),
+    ['Normal Q–Q', 'Observed and fitted'],
+  )
+  assert.match(replay.text, /Quadratic/)
+  assert.equal(records.size, 1)
+  for (const q of [
+    'Keep panels 2 and 3',
+    'Remove panels 1 and 2',
+    'Change the linked values',
+    'Review model 5',
+    'Use four columns',
+  ])
+    await assert.rejects(ask(replay, q))
+  await assert.rejects(
+    ask({ resultPlan: { ...replay.resultPlan, revision: 0 } }, 'Animate these panels'),
+    /changed/,
+  )
+  await assert.rejects(
+    ask(
+      { resultPlan: { ...replay.resultPlan, items: [{ id: 'plot:1', name: 'invalid' }] } },
+      'Animate these panels',
+    ),
+    /changed/,
+  )
+  const added = await run(replay.edit.name, { ...replay.edit.arguments, dryRun: false })
+  const doc = records.get(added.id).doc
+  assert.equal(doc.storyboard.length, 2)
+  assert.equal(doc.panelLayout.settings.columns, 1)
+  assert.deepEqual(
+    graphs(doc).map((o) => o.chart.plot.subtitle),
+    ['Quadratic', 'Quadratic'],
+  )
+  assert.equal(B.records(doc).length, 2)
+  const chart = graphs(doc)[0].chart
+  assert.match(E.author.ScientificDrawing.svg(chart), /Quadratic/)
+  const custom = { ...chart, style: { ...chart.style, subtitle: 'Customization' } }
+  assert.match(E.author.ScientificDrawing.svg(custom), /Customization/)
+  assert.doesNotMatch(E.author.ScientificDrawing.svg(custom), /Quadratic/)
+  assert.deepEqual(records.get(id), original)
+})

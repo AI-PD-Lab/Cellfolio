@@ -404,8 +404,9 @@ const ScientificDrawing = (() => {
       label(W / 2, top + titleSize * 0.85, c.title, titleSize, 'middle', ink, true, W - 22)
       top += titleSize + 9
     }
-    if (s.subtitle) {
-      label(W / 2, top + fs * 0.75, s.subtitle, fs, 'middle', mute, false, W - 22)
+    const subtitle = s.subtitle ?? (s.showTitle !== false ? c.plot?.subtitle : '')
+    if (subtitle) {
+      label(W / 2, top + fs * 0.75, subtitle, fs, 'middle', mute, false, W - 22)
       top += fs + 8
     }
     let bottom = H - 12

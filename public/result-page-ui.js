@@ -15,7 +15,7 @@ const ResultPageUI = (() => {
     ['row', 'Row', 'columns-3'],
     ['stack', 'Stack', 'rows-3'],
   ]
-  function open(ui, { original, sheet, result, settings, kind, index, style }, place) {
+  function open(ui, { original, sheet, result, settings, kind, index, style, plan }, place) {
     const choices = P.list(result)
     const groups = P.collections(result)
     const current = kind + ':' + index
@@ -39,6 +39,13 @@ const ResultPageUI = (() => {
       frames: false,
       slices: false,
       animate: false,
+      ...plan?.layout,
+    }
+    if (plan?.items) {
+      if (plan.items.some((v) => byId.get(v.id)?.name !== v.name))
+        throw Error('The saved outputs changed. Reopen this analysis and choose the panels again.')
+      selected = plan.items.map((v) => v.id)
+      collection = groups.find((g) => g.ids.join() === selected.join())?.id || ''
     }
     const edits = new Map()
     let keep = !!Object.keys(style).length,
@@ -87,11 +94,11 @@ const ResultPageUI = (() => {
             ],
             layout.labels,
           )}
-          ${num('size', 'Size', 30, 5, 320)}
-          ${num('gap', 'Gap', 24, 0, 1200)}
-          ${num('margin', 'Margin', 34, 0, 1800)}
+          ${num('size', 'Size', layout.size, 5, 320)}
+          ${num('gap', 'Gap', layout.gap, 0, 1200)}
+          ${num('margin', 'Margin', layout.margin, 0, 1800)}
         </div>
-        <div class="rp-toggles">${toggle('frames', 'Panel frames')}${toggle('slices', 'Export areas')}${toggle('animate', 'Reveal in order')}${keep ? toggle('keep', 'Keep preview style', true) : ''}</div>
+        <div class="rp-toggles">${toggle('frames', 'Panel frames', layout.frames)}${toggle('slices', 'Export areas', layout.slices)}${toggle('animate', 'Reveal in order', layout.animate)}${keep ? toggle('keep', 'Keep preview style', true) : ''}</div>
         <div id="rpPanel"></div>
       </section>
     </div>`,

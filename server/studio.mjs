@@ -163,6 +163,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     destination: oneOf('page', 'board'),
     animate: simple('boolean', 'Reveal the panels in order with one step per panel.'),
   })
+  const resultLayout = record({
+    ...explorerLayout.properties,
+    arrangement: oneOf('grid', 'feature', 'banner', 'row', 'stack'),
+    columns: { type: 'integer', minimum: 1, maximum: 8 },
+    start: { type: 'integer', minimum: 1, maximum: 999 },
+    color: text('Panel letter color in #RRGGBB.'),
+    size: number,
+  })
   const playback = {
     images: array(layerId, 8),
     graphs: array(layerId, 16),
@@ -246,6 +254,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         previousMovie: {
           ...record({ project: id, board, options: record(playback, ['images']) }, ['project', 'board', 'options']),
           description: 'Pass moviePlan from an image playback proposal to revise the frame range, rate, direction, graph markers or captions. No images or frames are needed.'
+        },
+        previousResults: {
+          ...record({
+            project: id, board, object: layerId, sheet, revision: index, method:text('Method of the selected result.'),
+            reviewCurve: {type:'integer', minimum:1, maximum:10}, diagnostics:bool, layout: resultLayout,
+            items: array(record({id:text('Result reference.'),name:text('Result name.')},['id','name']),12),
+          },['project','board','object','sheet','revision','method','diagnostics','layout','items']),
+          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, or candidate being checked.',
         },
         previousExploration: {
           ...record(
@@ -1224,12 +1240,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           },
           title: text('Name for a new input sheet'),
           layout: record({
-            ...explorerLayout.properties,
-            arrangement: oneOf('grid', 'feature', 'banner', 'row', 'stack'),
-            columns: { type: 'integer', minimum: 1, maximum: 8 },
-            start: { type: 'integer', minimum: 1, maximum: 999 },
-            color: text('Panel letter color in #RRGGBB.'),
-            size: number,
+            ...resultLayout.properties,
             collection: text('An ID from analysis.collections. Omit outputs when choosing a collection.'),
           }),
           outputs: array(
@@ -3962,8 +3973,84 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       next: 'Review the play_image preview, or send moviePlan back as previousMovie. Use dryRun false with play_image to save a revision.',
     }
   }
+  async function proposeResults(a) {
+    const allowed = [
+      'id',
+      'ids',
+      'board',
+      'question',
+      'skill',
+      'mode',
+      'previousResults',
+      'preview',
+      'useModel',
+    ]
+    check(
+      Object.keys(a).every((k) => allowed.includes(k)) &&
+        (!a.skill || ['plot', 'stats'].includes(a.skill)) &&
+        (!a.mode || a.mode === 'chat'),
+      'Use the selected result or a resultPlan with a graph request.',
+    )
+    const old = a.previousResults
+    const project = old?.project || a.id
+    const board = old?.board || a.board
+    check(
+      science &&
+        project &&
+        (!a.id || a.id === project) &&
+        (!a.board || a.board === board) &&
+        (old ? !a.ids?.length : a.ids?.length === 1),
+      'Use the original saved result or select one linked graph or result table.',
+    )
+    const source = await root({ id: project, board })
+    const object = old?.object || a.ids[0]
+    const method = source.things.find((o) => o.id === object && !o.hidden)?.chart?.link?.method
+    const catalog = await science.run('catalog')
+    const controls = catalog.methods.find((row) => row.id === method)?.controls || []
+    const d = await editor.AssistantResults.draft(source, object, a.question, old, controls, analyze)
+    const page = editor.ResultPages.build(
+      engine,
+      source,
+      d.sheet,
+      d.result,
+      d.options,
+      d.outputs,
+      d.state.layout,
+    )
+    const edit = {
+      name: 'analyze_figure',
+      arguments: {
+        id: project,
+        board: d.state.board,
+        sheet: d.sheet.id,
+        method: d.state.method,
+        options: d.options,
+        outputs: d.outputs,
+        layout: d.state.layout,
+        dryRun: true,
+      },
+    }
+    const result = {
+      saved: false,
+      source: 'tools',
+      skill: 'plot',
+      text: d.text,
+      resultPlan: { project, ...d.state },
+      edit,
+      warnings: page.warnings,
+      next: 'Review the page. Return resultPlan as previousResults to revise. Use analyze_figure with dryRun false only to save the reviewed panels.',
+    }
+    if (a.preview) result.preview = (await finish(page.doc, { preview: true, dryRun: true })).preview
+    return result
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    if (
+      a.previousResults != null ||
+      (a.ids?.length === 1 && (!a.mode || a.mode === 'chat') && (!a.skill || ['stats','plot'].includes(a.skill)) &&
+        !a.previousExploration && !a.previousMovie && !a.previousSteps && !a.previousImage && !a.previousFigure &&
+        editor.AssistantResults.intent(a.question))
+    ) return proposeResults(a)
     if (
       a.previousMovie != null ||
       ((!a.skill || a.skill === 'present') &&

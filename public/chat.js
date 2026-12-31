@@ -190,19 +190,22 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   const attachment = chatAttachment
   const movie =
     !attachment && !continueFrom && !measured && !chosen && ChatMovie.request(prompt, last, requested)
+  const results =
+    !attachment && !continueFrom && !measured && !chosen && !movie && ChatResults.request(prompt, last, requested)
   const exploration =
-    !movie &&
+    !movie && !results &&
     !continueFrom &&
     !measured &&
     !chosen &&
     ChatExplore.request(prompt, last, requested, attachment)
   const intent = StudioAssistant.route({
     question: prompt,
-    skill: movie ? 'present' : exploration ? 'plot' : requested,
+    skill: movie ? 'present' : exploration || results ? 'plot' : requested,
     previous: last?.skill,
   })
   const story =
     !movie &&
+    !results &&
     !exploration &&
     !attachment &&
     !continueFrom &&
@@ -274,6 +277,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     shortcut: requested,
     localOnly:
       !!movie ||
+      !!results ||
       !!exploration ||
       !!attachment ||
       !!story ||
@@ -291,6 +295,14 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
       const answer = await ChatMovie.answer(movie, task.signal)
       if (answer && key === chatKey && !task.signal.aborted) {
         for (const m of messages.filter((m) => m.movie)) ChatMovie.forget(m)
+        messages.push(answer)
+      }
+      return
+    }
+    if (results) {
+      const answer = await ChatResults.answer(results, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.resultPlan).slice(0, -2)) delete m.resultPlan
         messages.push(answer)
       }
       return
@@ -430,6 +442,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
         text: err.message,
         localOnly:
           !!movie ||
+          !!results ||
           !!exploration ||
           !!attachment ||
           !!reading ||
@@ -673,6 +686,7 @@ function chatPanel(p) {
     if (m.story) ChatStory.draw(bubble, m)
     if (m.movie) ChatMovie.draw(bubble, m)
     if (m.exploration) ChatExplore.show(bubble, m)
+    if (m.resultPlan) ChatResults.show(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length
       if (ready) {

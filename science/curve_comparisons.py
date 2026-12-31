@@ -194,4 +194,7 @@ def diagnostics(a, rows, ordered):
         + r.name
         + ". Residuals and leverage use the full-sample fit. Any checks after model selection are exploratory."
     )
+    first_plot = len(a.out["plots"])
     curve_checks(a, f)
+    for plot in a.out["plots"][first_plot:]:
+        plot["subtitle"] = r.name
