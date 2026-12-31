@@ -4,6 +4,8 @@
 
 These nine figures cover every data method, image operation and layer effect in Cellfolio 3.6. Each uses simulated data. Download one workbook and choose **Home → Open file**. Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
 
+For a short example that combines both collections, [measure simulated spots and plot their areas in one conversation](one-chat.md).
+
 ## Data and graphs
 
 <p align="center"><img src="images/graph-examples.png" width="930" alt="The Choosing a graph workbook opens with a linked raincloud plot and a list of nine graph families."></p>

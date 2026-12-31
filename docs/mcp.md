@@ -15,6 +15,8 @@ Use the in-app conversation for questions, draft figures and reviewed edits. For
 
 Open **Assistant** and leave **Cellfolio** selected. The full desktop app runs the language model and the figure tools on your device. You can work without a network connection, account, model download or separate application.
 
+[Follow one conversation from an image to a finished figure](one-chat.md). Try it on simulated spots, then change the threshold to update the mask, measurements and histogram together.
+
 | Try this | What you can review |
 | --- | --- |
 | “What am I editing?” | The current selection, labels and sizes |
