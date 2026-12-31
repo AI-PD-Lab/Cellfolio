@@ -984,7 +984,7 @@ function partialLine(l, curve, progress) {
   const angle = (Math.atan2(2 * curve * (1 - 2 * t), l) * 180) / Math.PI
   return { x, y, angle, d: 'M0 0Q' + [(t * l) / 2, t * curve, x, y].join(' ') }
 }
-function svgThing(o, edit) {
+function svgThing(o, edit, view) {
   if (o.hidden || o.maskLayer || o.folioHidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   let b = ''
@@ -1116,6 +1116,7 @@ function svgThing(o, edit) {
   if (o.dashed && !o.route) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
   if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
   if(o.appearance) b=Appearance.draw(o,b,'cf-fx-'+ ++shapeSerial,{
+    rangePreview:view?.rangePreview,
     uri:partURI,
     size:key=>[byId[key]?.w||1,byId[key]?.h||1],
   })

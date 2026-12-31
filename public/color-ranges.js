@@ -100,6 +100,17 @@ const ColorRanges = (() => {
       if (v.lightness) out = gain(out, 1 - Math.abs(v.lightness), Math.max(v.lightness, 0))
       return out
     }
+    if (v.kind === 'hueDistance') {
+      // After rotating the target hue to red, the distance around the HSV
+      // hexagon is (g + b - 2*lo + hi - r) / (3*chroma). Keep the numerator
+      // nonnegative even where red is the high component. Color dodge divides
+      // by the chroma in opaque sRGB. Neutral pixels are handled separately.
+      const shifted = hue()
+      const a = mat(positive(shifted, lo), Array(3).fill([0, 1 / 3, 1 / 3]))
+      const b = mat(positive(hi, shifted), Array(3).fill([1 / 3, 0, 0]))
+      return { distance: blend(gain(chroma, -1, 1), add(a, b), 'color-dodge'), chroma }
+    }
+    if (v.kind === 'chroma') return chroma
     function weight(i) {
       if (i === 6) return gain(lo, 2, -1)
       if (i === 8) return gain(hi, -2, 1)

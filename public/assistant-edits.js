@@ -133,7 +133,9 @@ const AssistantEdits = (() => {
       }
       if (o.appearance?.effects?.length)
         layer.effects = o.appearance.effects.flatMap((e, index) =>
-          e.hidden ? [] : [{ index, kind: e.kind, opacity: e.opacity }],
+          e.hidden
+            ? []
+            : [{ index, kind: e.kind, opacity: e.opacity, ...(e.range ? { range: e.range } : {}) }],
         )
       if (o.kind === 'icon') layer.key = take(o.key, 100)
       if (o.kind === 'chart' && o.chart?.method) layer.method = take(o.chart.method, 90)
@@ -210,7 +212,8 @@ const AssistantEdits = (() => {
       }
       if (op === 'appearance') {
         item.details =
-          'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display.'
+          'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display. Set values.range to limit this effect to one range or null to remove the restriction.'
+        item.range = EffectRange.guide
         item.kinds = Object.keys(Appearance.effects)
         item.example = {
           action: 'add',

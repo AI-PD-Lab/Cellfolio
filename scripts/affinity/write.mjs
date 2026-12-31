@@ -191,6 +191,7 @@ function extractEffects(copy, layer, ctx) {
   const split = firstFx === -1 ? active.length : firstFx
   const effects = active.slice(split)
   if (
+    active.some((v) => v.range) ||
     active.length + Number(!!layer.shadow) + Number(!!layer.blur) > 16 ||
     effects.some(
       (v) => !supportedEffects.has(v.kind) || v.spread || (['bevel', 'emboss'].includes(v.kind) && !v.blur),

@@ -171,6 +171,13 @@ const Appearance = (() => {
     return result
   }
   function effect(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.hasOwn(v, 'range')) return rawEffect(v)
+    const { range, ...props } = v
+    const result = rawEffect(props)
+    if (range != null) result.range = EffectRange.read(range, { pick, obj, check, n, bool })
+    return result
+  }
+  function rawEffect(v) {
     if (v && TonalAdjustments.is(v.kind))
       return {
         kind: v.kind,
@@ -712,8 +719,11 @@ const Appearance = (() => {
       }
     return Math.ceil(v)
   }
-  function filterStack(o, effects, id, body, pad) {
-    const chain = effects.filter((v) => !v.hidden && (v.opacity > 0 || v.lightOpacity > 0))
+  function filterStack(o, effects, id, body, pad, preview) {
+    const target = Number.isInteger(preview) && effects[preview]?.range ? effects[preview] : null
+    const chain = effects.filter(
+      (v) => v === target || (!v.hidden && (v.opacity > 0 || v.lightOpacity > 0)),
+    )
     if (!chain.length) return body
     const code = []
     let input = 'SourceGraphic',
@@ -767,6 +777,14 @@ const Appearance = (() => {
     const inner = (a, x, y, r, width = 0) => comp(a, offset(smooth(morph(a, -width), r), x, y), 'out')
     for (const e of chain) {
       const k = e.kind
+      const previous = input
+      if (target === e) {
+        const mask = EffectRange.coverage(e.range, previous, emit)
+        const white = tint(mask, 'white', 1)
+        const ink = comp(white, emit('feFlood', 'flood-color="black"'))
+        comp(ink, previous, 'in')
+        break
+      }
       if (TonalAdjustments.is(k)) input = mix(TonalAdjustments.render(e, input, emit), e.opacity)
       else if (k === 'blur') input = mix(smooth(input, e.blur), e.opacity)
       else if (k === 'hue' || k === 'saturation')
@@ -845,6 +863,17 @@ const Appearance = (() => {
           input = comp(input, tint(v, e.color, e.opacity))
         }
       }
+      if (e.range) {
+        const mask = EffectRange.coverage(e.range, previous, emit)
+        input = emit(
+          'feComposite',
+          'in="' +
+            comp(input, mask, 'in') +
+            '" in2="' +
+            comp(previous, mask, 'out') +
+            '" operator="arithmetic" k2="1" k3="1"',
+        )
+      }
     }
     return (
       '<defs><filter id="' +
@@ -872,7 +901,7 @@ const Appearance = (() => {
       ['strand', 'line', 'leader', 'arrow'].includes(o.kind) ? Math.max(o.h, o.w) : 0,
     )
     if (a.masks) target = masked(o, a.masks, id, target, pad)
-    if (a.effects) target = filterStack(o, a.effects, id + '-fx', target, pad)
+    if (a.effects) target = filterStack(o, a.effects, id + '-fx', target, pad, artwork?.rangePreview)
     return target
   }
   function pathMask(source, dest) {
@@ -1057,6 +1086,7 @@ const Appearance = (() => {
         'Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. A color overlay accepts blend from blendModes.',
       masks: starter.masks(),
       combinations,
+      effectRange: EffectRange.guide,
       combineMasks:
         'The first visible mask establishes coverage. Later masks use combine: intersect (default), add, subtract, xor to exclude overlap, or replace. Each strength mixes the result with the previous coverage. For example, a rectangle and an ellipse with combine subtract on the ellipse cut a round hole. Hidden masks are skipped.',
       paints: starter.paints(),
@@ -1102,6 +1132,7 @@ const Appearance = (() => {
     modes,
     effects,
     adjustments: TonalAdjustments,
+    range: EffectRange,
     masks,
     combinations,
     maskView,

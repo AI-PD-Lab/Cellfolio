@@ -95,14 +95,14 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
       '<output id="toneReading" aria-live="polite"></output></div>'
     )
   }
-  async function load(v, slot, frame, valid) {
-    if (!sampling(v)) {
+  async function load(v, slot, frame, valid, ready) {
+    if (!sampling(v) && !ready) {
       source = null
       cursor = null
       stamp++
       return
     }
-    if (source?.owner === v && source.before === slot) return
+    if (source?.owner === v && source.before === slot) return ready?.()
     const token = ++stamp
     source = null
     let url
@@ -127,6 +127,7 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
       const pixels = ctx.getImageData(0, 0, width, height).data
       source = { ...data, owner: v, pixels, counts: T.distribution(pixels) }
       refresh(v)
+      ready?.()
       const tools = q('.tone-sampling')
       if (tools) tools.outerHTML = samplePanel(v)
       icons()
@@ -649,6 +650,7 @@ function createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round
     restore,
     invalidate,
     load,
+    data: (v) => (source?.owner === v ? source : null),
     control,
     helpText,
     hover,

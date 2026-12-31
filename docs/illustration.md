@@ -153,6 +153,19 @@ Right-click an unlocked layer and choose **Color & appearance → Color adjustme
 
 The histogram is a downsampled display preview of the first layer before the selected adjustment. It weights partially transparent pixels by coverage and uses a logarithmic vertical scale. Original image values and analysis results stay unchanged. For quantitative comparisons, use the same display settings on every comparable image and report any nonlinear adjustments.
 
+### Limit an effect to part of the color range
+
+1. Open **Appearance** and choose an effect. Under **Apply to**, choose **Shadows**, **Midtones**, **Highlights** or a custom range. You can apply separate restrictions to different effects on the same layer.
+2. Select **Edit range → Show range**. White receives the full effect, black stays unchanged and gray receives part of it. **Sample** takes a color from the first selected layer. For **Hue range**, click a colored area, then adjust the width in degrees. Increase minimum chroma to protect near-neutral colors.
+3. For a channel or brightness range, set limits from 0 to 255. **Falloff** softens each boundary. **Local detail** uses the difference from a blurred copy at the chosen radius. Set the lower limit above zero to target edges or fine features.
+4. **Before this effect** follows adjustments lower down in the stack. **Before all effects** keeps the selection tied to the unadjusted artwork. Switch back to **Effect** to change the correction or choose **Whole layer** to clear its range.
+
+![Selecting a blue hue with a live range and falloff controls](images/effect-range.png)
+
+In chat, try “Raise exposure by 0.5 in the shadows”, “Limit adjustment 1 to blue hues” or “Apply effect 1 to the whole layer”. Count effects from the bottom. Review the change before applying it.
+
+These are display settings. Keep the original data and describe any adjustments to scientific images. Save a Cellfolio project to retain the controls. A native drawing export keeps a range-limited effect together with the affected layer as pixels.
+
 ### Shape individual corners
 
 Select a rectangle or a path and choose **Edit corners** from the right-click menu. Drag a dot or enter a size. Try a rounded top corner, a notch for a tab and a straight chamfer on the same shape. An open path can have corners where two segments meet.

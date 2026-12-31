@@ -3,7 +3,7 @@
 const AssistantTones = (() => {
   const intro = /^(?:(?:please|(?:could|can|would) you(?: please)?|now|then|and)\s+)+/
   const start =
-    /^(?:add|give|set|change|update|adjust|turn|apply|use|make|shift|rotate|convert|posterize|invert|recolor|recolour|raise|increase|reduce|lower)\b/
+    /^(?:limit|add|give|set|change|update|adjust|turn|apply|use|make|shift|rotate|convert|posterize|invert|recolor|recolour|raise|increase|reduce|lower)\b/
   const stop =
     /\b(?:how|where|why|which|what|when|help|find|except|unless|never|avoid|don['’]t|not|instead|without|erase|delete|remove|discard|hide|script|unlock|run|save|export|import|download|overwrite|ignore|diagram|flowchart|example|template|chart|axis|worksheet|calculate|measure|crop|cut|resize|raw pixels|source data)\b|["“”\u2192?]|->|=>/
   const marker =
@@ -48,6 +48,72 @@ const AssistantTones = (() => {
     return n / max
   }
   const colors = (s) => s.match(/#[a-f0-9]{6}\b/g)
+  function targeted(s, ink) {
+    // Remove range values before parsing numeric effect settings. Unknown
+    // targeting terms must not turn a local request into a global correction.
+    const restriction = s.match(
+      /\b(?:only )?(?:in|on|to|for) (?:only )?(?:the )?(shadows|mid[- ]?tones|highlights|whole layer|entire layer|(?:(?:red|green|blue|brightness|chroma|alpha)(?: channel)? (?:from|between) \d+ (?:to|and) \d+)|(?:red|orange|yellow|green|cyan|teal|blue|purple|violet|magenta|pink) (?:tones?|hues?|areas)|hues? (?:at )?\d+(?:°| degrees?)?(?: (?:±|within|plus or minus) *\d+(?:°| degrees?)?)?)(?: only)?(?= |$)/,
+    )
+    let target,
+      description = ''
+    if (restriction) {
+      const phrase = restriction[1],
+        k = phrase.replace(/[- ]/g, '')
+      const [a, b] = phrase.match(/\d+/g)?.map(Number) || []
+      if (Object.hasOwn(EffectRange.presets, k)) target = EffectRange.presets[k]
+      else if (k.endsWith('layer')) target = null
+      else if (/ (?:between|from) /.test(phrase)) {
+        const key = phrase.split(' ')[0]
+        target = {
+          channel: key === 'brightness' ? 'luminance' : key,
+          low: fraction(a, 255),
+          high: fraction(b, 255),
+          soft: 0,
+        }
+      } else {
+        const centers = {
+          red: 0,
+          orange: 30,
+          yellow: 60,
+          green: 120,
+          teal: 165,
+          cyan: 180,
+          blue: 230,
+          violet: 265,
+          purple: 280,
+          magenta: 300,
+          pink: 330,
+        }
+        target = {
+          channel: 'hue',
+          center: a ?? centers[phrase.split(' ')[0]],
+          radius: b ?? 25,
+          soft: 12,
+          minimum: 0.05,
+        }
+      }
+      description = phrase
+      s = s.replace(restriction[0], ' ').trim().replace(/\s+/g, ' ')
+    }
+    if (
+      /\b(?:only|limit(?:ed)? to|shadows|highlights|mid[- ]?tones|hues|selected (?:color|region|area))\b/.test(
+        s,
+      ) ||
+      (!restriction && /^limit\b/.test(s))
+    )
+      throw Error(
+        'Name one range. Try “Raise exposure by 0.5 in the shadows” or “Limit effect 1 to blue hues”.',
+      )
+    const numbered = s.match(
+      /^(?:limit|apply|set|change) (?:the )?(?:adjustment|effect) (?:#|number )?(\d+)$/,
+    )
+    const result = numbered && restriction ? { index: +numbered[1] - 1, values: {} } : recipe(s, ink)
+    if (result && restriction) {
+      result.values.range = target
+      result.description = description
+    }
+    return result
+  }
   function recipe(s, ink) {
     let kind,
       values = {}
@@ -196,7 +262,7 @@ const AssistantTones = (() => {
       return help('Select up to 48 unlocked layers to preview this correction.')
     const s = clean(q)
     try {
-      const spec = recipe(s, ink)
+      const spec = targeted(s, ink)
       if (!spec)
         return help(
           'Choose a specific adjustment or set its opacity. Try “Set adjustment 1 opacity to 45%”.',
@@ -218,7 +284,8 @@ const AssistantTones = (() => {
         delete v.hidden
         const values = Appearance.effect({ ...v, ...spec.values })
         if (i >= 0 && JSON.stringify(current) === JSON.stringify(values)) continue
-        labels.add(Appearance.effects[values.kind])
+        labels.add(Appearance.effects[values.kind] + (spec.description ? ' · ' + spec.description : ''))
+        if (spec.values.range === null) values.range = null
         const options = {
           action: i < 0 ? 'add' : 'update',
           section: 'effects',

@@ -59,6 +59,7 @@ export const extensions = [
   'public/tile-paint.js',
   'public/color-ranges.js',
   'public/adjustments.js',
+  'public/effect-range.js',
   'public/appearance.js',
   'public/routes.js',
   'public/branches.js',

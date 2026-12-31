@@ -314,3 +314,124 @@ test('Six hue ranges preserve neutrals and isolate changes to a chosen color', a
   assert.throws(() => A.effect({ kind: 'selective', ranges: [[0, 1, 1, 0]] }))
   assert.throws(() => A.effect({ kind: 'grayMix', grays: [1, 2, 1, -1, 1, 12] }))
 })
+
+test('An effect can target a color, tonal band, alpha or fine edges and keep unselected pixels unchanged', async () => {
+  const gate = (range, extra = {}, opacity = 1) => render({ kind: 'invert', range, opacity }, extra)
+  const normal = [64, 128, 192, 255],
+    reversed = [191, 127, 63, 255]
+  for (const channel of ['luminance', 'green', 'chroma'])
+    close(await gate({ channel, low: 0.44, high: 0.56 }), reversed)
+  for (const channel of ['blue', 'red', 'alpha'])
+    close(await gate({ channel, low: 0.44, high: 0.56 }), normal)
+  close(await gate({ channel: 'luminance', low: 0.7, invert: true }), reversed)
+  close(await gate({ channel: 'red', low: 0.5, soft: 0.5 }), [128, 128, 128, 255], 3)
+  close(await gate({ channel: 'red', low: 0.5, soft: 0.5 }, {}, 0.5), [96, 128, 160, 255], 3)
+  const half = {
+    appearance: {
+      paints: [{ kind: 'fill', opacity: 0.5, color: '#4080c0' }],
+      effects: [{ kind: 'invert', range: { channel: 'alpha', low: 0.4, high: 0.6 } }],
+    },
+  }
+  close(await render([], half), [96, 64, 32, 128], 3)
+  const earlier = { kind: 'invert' }
+  const filter = { kind: 'invert', range: { channel: 'red', low: 0.6 } }
+  close(await render([earlier, filter]), normal)
+  close(await render([earlier, { ...filter, range: { ...filter.range, source: 'original' } }]), reversed)
+  close(await gate({ channel: 'detail', low: 0.1, blur: 6 }), normal)
+  const bar = {
+    kind: 'fill',
+    type: 'linear',
+    end: [1, 0.5],
+    stops: [
+      [0, '#000000'],
+      [0.46, '#000000'],
+      [0.461, '#ffffff'],
+      [1, '#ffffff'],
+    ],
+  }
+  const area = await render([], {
+    appearance: {
+      paints: [bar],
+      effects: [{ kind: 'invert', range: { channel: 'detail', blur: 10, low: 0.12 } }],
+    },
+  })
+  assert.ok(area[0] < 10, area.join())
+  for (const range of [
+    { low: 0.8, high: 0.3 },
+    { channel: 'hue', center: 370 },
+    { source: 'page' },
+    { channel: 'detail', blur: 500 },
+    { channel: 'red', soft: -1 },
+    { channel: 'hue', radius: 181 },
+    { channel: 'hue', minimum: 2 },
+    { channel: 'blue', center: 5 },
+    'all',
+    [],
+  ])
+    assert.throws(() => A.effect({ kind: 'invert', range }))
+  const first = subject([{ kind: 'curves', range: A.range.presets.shadows }])
+  const next = E.author.edit(first, [
+    {
+      op: 'appearance',
+      ids: ['a'],
+      options: { action: 'update', section: 'effects', index: 0, values: { range: null } },
+    },
+  ]).doc
+  assert.deepEqual(next, subject([{ kind: 'curves' }]))
+  assert.deepEqual(first, E.validate(first))
+})
+test('Hue selection follows both directions around red, ignores neutral colors and supports inversion', async () => {
+  const colors = [
+    '#ff0000',
+    '#ff8800',
+    '#ffff00',
+    '#88ff00',
+    '#00ff00',
+    '#00ff88',
+    '#00ffff',
+    '#0088ff',
+    '#0000ff',
+    '#8800ff',
+    '#ff00ff',
+    '#ff0088',
+    '#efefef',
+    '#808080',
+    '#000000',
+    '#4080c0',
+    '#ca86ae',
+  ]
+  const layer = subject().things[0]
+  for (const center of [0, 74, 150, 210, 302, 355]) {
+    const range = { channel: 'hue', center, radius: 36, soft: 14, minimum: 0.05, invert: center === 150 }
+    const doc = E.validate({
+      ...subject(),
+      w: 400,
+      things: colors.map((color, i) => ({
+        ...layer,
+        id: 's' + i,
+        x: 10 + i * 20,
+        w: 20,
+        color,
+        weight: 0,
+        appearance: { effects: [{ kind: 'invert', range }] },
+      })),
+    })
+    const p = new Resvg(await E.graphics().svg(doc, true)).render()
+    const pixels = p.pixels
+    for (const [i, c] of colors.entries()) {
+      const src = c
+        .slice(1)
+        .match(/../g)
+        .map((x) => parseInt(x, 16))
+      const { hue, chroma } = A.range.fromRGB(...src.map((x) => x / 255), 1)
+      const delta = Math.abs(center - hue)
+      const a = A.range.value(range, Math.min(delta, 360 - delta) / 180, chroma)
+      const offset = (p.width * 100 + i * 20 + 20) * 4
+      close(
+        [...pixels.slice(offset, offset + 3)],
+        src.map((x) => x + (255 - 2 * x) * a),
+        12,
+      )
+    }
+  }
+})

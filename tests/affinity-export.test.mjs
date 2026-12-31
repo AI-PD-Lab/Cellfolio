@@ -317,3 +317,21 @@ test('Keep a mixed stack together, count toolbar effects only on exported layers
   assert.ok(next.things.some((o) => o.kind === 'image' && !o.appearance?.effects?.length))
   assert.equal((await E.writeAffinity(doc, { flatten: true })).report.liveEffects, 0)
 })
+
+test('Export keeps the full rendered result of a range-limited adjustment', async () => {
+  const doc = E.validate({
+    ...simple,
+    things: [
+      {
+        ...simple.things[0],
+        appearance: { effects: [{ kind: 'curves', range: { channel: 'red', low: 0.4 } }] },
+      },
+    ],
+  })
+  const { report, data } = await E.writeAffinity(doc)
+  assert.equal(report.totals.rendered, 1)
+  assert.ok(report.notes.some((t) => t.includes('effect stack')))
+  const next = E.validate(A.convert(await read(data), 'back.af').project)
+  assert.equal(next.things[0].kind, 'image')
+  assert.ok(!next.things[0].appearance?.effects)
+})

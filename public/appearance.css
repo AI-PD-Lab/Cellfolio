@@ -380,3 +380,52 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+#lab.ap .range-tabs,
+#lab.ap .range-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+#lab.ap .range-tabs {
+  background: #f0f2f8;
+  border-radius: 9px;
+  padding: 3px;
+}
+#lab.ap .range-tabs button,
+#lab.ap .range-actions button {
+  flex: 1 1 0;
+  white-space: nowrap;
+  padding: 4px;
+  gap: 5px;
+  font-size: 12px;
+  justify-content: center;
+}
+#lab.ap .range-tabs button[aria-pressed='true'] {
+  background: white;
+  color: #5436be;
+  box-shadow: 0 1px 3px #241f490f;
+}
+#lab.ap .range-actions button {
+  border: 1px solid var(--rule);
+}
+#lab.ap .range-actions button[aria-pressed='true'] {
+  background: #eeebff;
+  color: #5337ba;
+  border-color: #baa9ed;
+}
+#lab.ap #reachPlot {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 8px 0 12px;
+}
+#lab.ap #reachPlot svg {
+  width: 100%;
+  height: 33px;
+  display: block;
+}
+#lab.ap #reachPlot div {
+  height: 8px;
+}

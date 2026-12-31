@@ -149,6 +149,7 @@ function appearanceDialog(initial = '', adjust = false) {
   })
   ui.files = (files) => tileEditor.file(entry(), files[0])
   const tones = createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round })
+  const reach = createEffectRangeEditor({ q, b, pick, both, help, range, check, round, tones })
   const fieldEditor = createPaintEditor({ q, b, btn, row, pick, both, hex, num, range, help, base })
   const selected = items.map((o) => o.id)
   const label = items.length > 1 ? items.length + ' layers' : layerCaption(base)
@@ -296,6 +297,7 @@ function appearanceDialog(initial = '', adjust = false) {
         ? esc(A.combinations[v.combine || 'intersect']) + ' · '
         : '') +
       esc(heading(v)) +
+      (v.range ? ' · ' + esc(EffectRange.names[v.range.channel]) : '') +
       (v.kind === 'stroke' ? ' · ' + round(v.width) + ' px' : '') +
       '</span><small>' +
       Math.round(v.opacity * 100) +
@@ -638,16 +640,19 @@ function appearanceDialog(initial = '', adjust = false) {
           mode === 'masks' ? 'Mask strength (%)' : v.lightOpacity != null ? 'Shade (%)' : 'Opacity (%)',
           round(v.opacity * 100),
         ) +
-        (mode === 'paints' ? paintPanel(v) : mode === 'masks' ? maskPanel(v) : effectPanel(v))
+        (mode === 'paints' ? paintPanel(v) : mode === 'masks' ? maskPanel(v) : reach.panel(v, effectPanel))
       go('raise').disabled = at === list().length - 1
       go('lower').disabled = at === 0
       go('duplicate').disabled = list().length >= limit(mode)
-      if (mode === 'effects' && (v.channels || v.kind === 'gradientMap')) {
+      if (mode === 'effects' && (v.channels || v.kind === 'gradientMap' || reach.active(v))) {
+        const slot = reach.active(v) && v.range.source === 'original' ? 0 : at
+        if (reach.active(v)) reach.update(v)
         tones.load(
           v,
-          at,
-          () => TonalAdjustments.sampleFrame(update(base), geo.box([base]), at),
+          slot,
+          () => TonalAdjustments.sampleFrame(update(base), geo.box([base]), slot),
           () => ui.alive() && entry() === v,
+          reach.active(v) ? () => reach.update(v) : undefined,
         )
       } else tones.invalidate()
       if (go('minusStop')) go('minusStop').disabled = v.stops.length <= 2
@@ -659,6 +664,7 @@ function appearanceDialog(initial = '', adjust = false) {
 
   const initialData = toData()
   function pickEntry(k, i) {
+    reach.leave()
     fieldEditor.reset()
     tones.invalidate()
     mode = k
@@ -790,15 +796,21 @@ function appearanceDialog(initial = '', adjust = false) {
         handles += '</g>'
       }
       if (items.length > 1 && handles) message += ' Handles are shown on the first layer.'
-      q('#apHelp').textContent = compared ? message : tones.helpText(v) || message
+      q('#apHelp').textContent = compared ? message : reach.message(v) || tones.helpText(v) || message
       const coverage = !compared && maskPreview && mode === 'masks' && v
       if (coverage)
         q('#apHelp').textContent = 'White reveals the layer. Black hides it. Gray keeps partial coverage.'
+      const showRange = !compared && reach.showing(v)
       const render = () =>
         coverage
           ? `<g id="apCoverage" transform="translate(${base.x} ${base.y}) rotate(${base.rot} ${base.w / 2} ${base.h / 2})">${A.maskView(base, stacks.masks, 'ap-coverage')}</g>`
-          : shown.map((o) => svgThing(o, false)).join('')
-      svg.style.cursor = (v?.sources && fieldEditor.drawing()) || tones.control(v) ? 'crosshair' : ''
+          : showRange
+            ? svgThing({ ...changed.get(base), blend: undefined, opacity: 1, hidden: false }, false, {
+                rangePreview: at,
+              })
+            : shown.map((o) => svgThing(o, false)).join('')
+      svg.style.cursor =
+        (v?.sources && fieldEditor.drawing()) || reach.picking(v) || tones.control(v) ? 'crosshair' : ''
       svg.innerHTML = bg + (drag || activeField ? FieldPaint.draft(render) : render()) + handles
       ui.message(msg())
       valid = true
@@ -911,7 +923,8 @@ function appearanceDialog(initial = '', adjust = false) {
     if (!v) return
     const [scope, name, axis] = key.split('.')
     let rebuild = false
-    if (scope === 'tone') {
+    if (scope === 'reach') rebuild = reach.edit(v, name, val)
+    else if (scope === 'tone') {
       rebuild = tones.edit(v, name, axis, val, eventName === 'change')
       if (rebuild === 'panel') return panelUI()
     } else if (scope === 'level') {
@@ -1095,6 +1108,11 @@ function appearanceDialog(initial = '', adjust = false) {
     const [key, k, i] = cmd.split(':')
     const v = entry()
     activeField = ''
+    if (key === 'range' && v?.range) {
+      reach.action(k)
+      compared = false
+      return redraw()
+    }
     if (key === 'maskPreview') {
       maskPreview = !maskPreview
       compared = false
@@ -1391,6 +1409,13 @@ function appearanceDialog(initial = '', adjust = false) {
   svg.onpointerleave = () => tones.hover(entry(), null)
   svg.onpointerdown = (e) => {
     const v = entry()
+    if (!drag && e.button === 0 && !compared && reach.picking(v)) {
+      e.preventDefault()
+      const result = reach.sample(v, samplePosition(e))
+      if (result === true) edited(mode, 'reach.pick', 'change', true)
+      else q('#apHelp').textContent = result || 'Click a visible part of the first layer.'
+      return
+    }
     if (!drag && e.button === 0 && !compared && tones.control(v)) {
       const state = toData()
       if (!tones.startSample(v, samplePosition(e))) return

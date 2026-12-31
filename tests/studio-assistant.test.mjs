@@ -677,6 +677,21 @@ test('Display edits keep distinct per-layer channels and preserve earlier appear
   assert.equal(applied('Add a teal color overlay with 20% opacity').blend, undefined)
   assert.equal(applied('Set exposure to −0.5 EV').stopsEV, -0.5)
   assert.equal(applied('Add an S-curve').channels.rgb.length, 4)
+  assert.equal(applied('Raise exposure by 0.5 in the shadows').range.high, 0.25)
+  assert.equal(applied('Add an S-curve to the highlights').range.low, 0.75)
+  assert.equal(applied('Increase contrast by 10% only in the blue hues').range.center, 230)
+  assert.equal(applied('Set exposure to 0.6 EV for hue 210 ±20').range.radius, 20)
+  assert.equal(applied('Apply a blue color overlay in brightness from 10 to 95').range.high, 95 / 255)
+  const limited = ask('Limit adjustment 1 to midtones', 'chat', ['second'], revised.review.doc)
+  assert.equal(limited.after[1].appearance.effects[0].range.low, 0.35)
+  const all = ask('Apply effect 1 to the whole layer', 'chat', ['second'], limited.review.doc)
+  assert.ok(!all.after[1].appearance.effects[0].range)
+  for (const s of [
+    'Set exposure to 1 only in the dots',
+    'Limit effect 1 to hue 498',
+    'Apply gamma 1.4 only to shadows and highlights',
+  ])
+    assert.ok(!ask(s, 'chat', ['second'], limited.review.doc).commands?.length, s)
   assert.equal(applied('Posterize with 6 levels').steps, 6)
   assert.equal(applied('Add a gradient map from #16163b to #ffd95c').map[1][1], '#ffd95c')
   for (const s of [
