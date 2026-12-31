@@ -2,9 +2,9 @@
 
 # Connected tools
 
-The full desktop server lists 97 tools and 90 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 97 tools and 93 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
-Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
@@ -41,7 +41,7 @@ Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/ref
 | `inspect_artwork` | List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes. |
 | `inspect_asset` | Inspect reusable layers. Set includeProject only to retrieve the full artwork including saved data. |
 | `inspect_branches` | Read branching arrows with resolved junctions, endpoint coordinates, individual arrowheads and target IDs. Use editor_guide with command branch for settings and examples. |
-| `inspect_brush` | Read a biological brush composition, layer counts, marker positions in local pixels and centerline length. |
+| `inspect_brush` | Read any brush stroke, anchor and handle coordinates, centerline length, biological layers, DNA or repeated motif positions in local pixels. |
 | `inspect_chart` | Inspect a scientific chart, data source, result notes, styles and series. Page its values with a series index, or read rows of a result table. |
 | `inspect_chemical` | Inspect a local structure or a placed chemical layer without saving. Return its graph, formula, mass, charge, SMILES and drawing notes. Choose action clean for a new layout, expand for explicit hydrogens or condense to hide simple hydrogen atoms. |
 | `inspect_colors` | Read source paints from a project or a library icon. Return optional ready-to-use remapping commands for this page of results. On desktop sample takes 1–64 colors from a rendered artboard. No edits are applied. |
@@ -136,6 +136,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `blockStyle` | Change ML module appearance and adapt label contrast. |
 | `branch` | Make a branching arrow with any combination of free and linked ends. Insert, convert an ordinary connector, update, reverse, edit one arm, distribute, detach or release. Use inspect_branches to get endpoints in page coordinates. |
 | `brush` | Repeat a motif along 2–64 normalized points. Default brush uses a bilayer. |
+| `brushEdit` | Cut, open or trim a brush at a distance fraction. Add and remove anchors or edit cubic control handles. Use inspect_brush for the current curve. |
 | `brushPath` | Reshape selected repeating brushes or change their spacing and motif. |
 | `canvas` | Name or resize the page, optionally scaling the artwork. Use 200–5000 px per dimension. |
 | `chartStyle` | Use chart_guide for the style options and inspect_chart for current values. Editing styles preserves data. Set keepBox to true to preserve the original layer size when changing aspect ratio. For tests use testMode all, significant, control, chosen or off, testPairs like ["0-1"], testFormat p, stars or both, testAlpha and testLimit 1–10. |
@@ -152,8 +153,8 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `diagram` | Insert a responsive diagram from a preset, outline or values. Use update for settings, replace for a new design, step with step ID and values, add with values, remove or move with step ID. at is a zero-based position. Use link with from, to and values, unlink or automatic. Release replaces the diagram with editable, grouped layers. Use diagram_guide for examples and inspect_diagram to read back the steps. |
 | `dimension` | Add editable, grouped measurement labels and tick marks on a polyline or polygon. Use page points as in inspect_figure.measure. Positive offset (page px) moves marks up on a horizontal run. The label is a snapshot. For a single dimension, override label or use an empty label for ticks only. |
 | `distribute` | Even spacing in x or y. Give a fixed gap or choose equal centers. |
-| `dna` | Editable paired strands. duplex.look may be letters, twist, rungs, tiles or beads. ends are the four independent trim counts. |
-| `dnaStyle` | Adjust the duplex settings on selected DNA brushes. |
+| `dna` | Editable paired strands. duplex.look may be letters, twist, rungs, tiles or beads. ends are the four independent trim counts. Optional sequence gives the displayed ATCG letters on strand A, one per site. The opposite letters are drawn automatically. |
+| `dnaStyle` | Adjust the duplex settings on selected DNA brushes. For custom letters set sequence and sites together. Set sequence to null to use a schematic. Twist supports turns and phase in turns. |
 | `drafting` | Set artboard rulers, grids, snapping and baselines. See defaults and ranges for accepted options. |
 | `duplicate` | Duplicate in a series. Internal groups and connector targets are remapped per copy. |
 | `equation` | Typeset a new mathematical or chemical equation with editable TeX, replace its expression, or convert the drawing to vector curves. New expressions need the local MCP server. |
@@ -183,6 +184,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `parts` | Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices. |
 | `paste` | Import delimited text as a new worksheet. Pass mode table for a linked editable table or worksheet for data only. Name the new sheet with name and an unused sheet ID. Use inspect_paste to check parsing, column types and suggested graphs. delimiter is auto, tab, comma, semicolon, pipe or column. decimal is auto, point or comma. header is true, false or auto. |
 | `path` | Draw an SVG path in local pixels. For other coordinate systems pass a six-term matrix mapping to a unit square. |
+| `patternBrush` | Repeat selected artwork or library icons along a curve. Edit the placement, variation, scale or angle of each repeat, then extract the motif or release individual layers. |
 | `pictureFrame` | Create an empty picture frame or crop, fit, rotate or replace the picture within a frame. Use editor_guide for the anchor, border and size options. |
 | `plane` | Project artwork onto a drawing plane, create a spaced stack, move along the three axes or return to a flat view. See editor_guide with command plane for available systems, faces and depth controls. |
 | `protein` | Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Update an editable drawing or keep only its current fixed projection. The original source file is discarded. |
@@ -206,6 +208,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `style` | Set fill color, gradient, outline, typography, blur, shadow, opacity or blend. |
 | `swatch` | Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard. |
 | `symbol` | Create linked artwork with create. Reuse it with place, select, rename, pause, resume, push, pull, options, detach, or remove (keeps the artwork). Use id for the symbol ID and optional instance to choose a copy. Place uses top-left x,y and scale. local is the array of independent channels. Channels are paint, stroke, wording, type, geometry, effects, crop, size. Only size defaults to local. Position is always independent. |
+| `symmetry` | Make linked mirror or radial copies of selected layers around a page point. The original stays selected. Use sequence edit or expand to revise or release the copies. Drawing with ink supports the same symmetry options. |
 | `table` | Create and edit a publication table with merged cells, per-cell typography, illustration icons, conditional formatting and optional live links to worksheet ranges. Use table_guide or inspect_table for ranges and presets. |
 | `template` | Place a complete named template in a box on this page. |
 | `text` | Add a label or multiline frame, using the top left corner. |

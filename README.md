@@ -8,7 +8,7 @@
 
 Cellfolio is a local scientific illustration and analysis workspace. Draw biological mechanisms and model architectures, work with microscopy stacks, fit curves and lay out a paper or a slide deck. Keep the source, measurements and figure together so you can revise a panel without rebuilding it.
 
-![Version](https://img.shields.io/badge/version-3.3.0-6947dc)
+![Version](https://img.shields.io/badge/version-3.4.0-6947dc)
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-292-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-426-b24a79)](docs/reference/images.md)
@@ -70,7 +70,11 @@ Choose **Bio icons** for 6,204 illustrations. Start with one of 114 adjustable d
 
 <p align="center"><img src="docs/images/illustration-studio.png" width="930" alt="Illustration studio controls for cell shape, surface projections, the nucleus and granules"></p>
 
-Follow a path with a membrane or a row of icons. Draw double-stranded DNA with visible base pairs and trim either end of either strand. Use a vector brush for pressure-sensitive ink and edit its width after drawing.
+Draw a membrane or a DNA strand, then bend or cut it anywhere along its path. Enter the letters on one strand and adjust the four ends independently. Select artwork to [make a pattern brush](docs/illustration.md#make-a-pattern-brush), then edit individual repeats. [Symmetry](docs/illustration.md#draw-in-symmetry) keeps reflected strokes linked to the original.
+
+<p align="center"><img src="docs/images/pattern-studio.png" width="930" alt="Pattern Studio showing fourteen individual blood cells and a second editable brush for the vessel wall"></p>
+
+<p align="center"><a href="examples/circulating-cells.cellfolio">Open the editable vessel example</a></p>
 
 <p align="center"><img src="docs/images/dna-styles.png" width="860" alt="Six editable DNA drawings with paired and unpaired strands"></p>
 
@@ -150,6 +154,7 @@ Use **Open file** on Home. All measurements in these examples are simulated.
 | [Linked report](examples/linked-report.cellfolio) | Follow the contents to an editable drawing. Move a page and watch the references update. |
 | [Editable panel grid](examples/paired-panels.cellfolio) | Reflow three panels or export each panel separately while keeping the measurements linked. |
 | [Multi-panel figure](examples/figure-assembly.cellfolio) | Change a panel, label and chart without flattening the figure. |
+| [Circulating cells](examples/circulating-cells.cellfolio) | Double-click a blood cell to edit its position, size or angle. Cut the vessel wall to expose a section. |
 | [DNA brushes](examples/dna-brushes.cellfolio) | Shorten one strand and move the path handles. |
 | [T cell and IgG](examples/icon-parts.cellfolio) · [Eight antibody formats](examples/antibody-parts.cellfolio) | Recolor a group or change a single domain. |
 | [Vesicle](examples/vesicle.cellfolio) | Edit the membrane shape. |
@@ -175,7 +180,7 @@ File formats preserve different information. Keep the original projects and revi
 
 **In-app chat** starts on your device. Ask for a layout check, shorten selected captions or turn a sequence of labels into a diagram. Inspect the original and proposed layers side by side. One undo restores the previous figure. The full desktop build includes its own language model. Connections to Codex or Claude Code are optional. [Try these examples](docs/mcp.md#in-app-assistant).
 
-**The project MCP server** works with saved copies. The full desktop science build exposes 97 tools. One of them, `edit_figure`, supports 90 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The full desktop science build exposes 97 tools. One of them, `edit_figure`, supports 93 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

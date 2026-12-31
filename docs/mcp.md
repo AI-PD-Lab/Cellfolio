@@ -139,6 +139,13 @@ Ask the client to list the available tools. Use `editor_guide` to check the avai
 | Process images | `science_catalog`, `read_image`, `image_macro` | `process_image`, `edit_image`, `batch_images` or `batch_figure` |
 | Finish a figure | `preflight_figure` | `export_figure`, `print_figure` |
 
+## Work with editable brushes
+
+- Call `inspect_brush` on a stroke to read anchor positions and handles. The result also includes the biological tracks, displayed DNA letters or individual repeat placements for that kind of stroke.
+- In `edit_figure`, use `brushEdit` with `action: "cut"` and `at: 0.4` to split at 40% of the path. Use `gap` or `trim` with `at` and `to` for two boundaries. The first fragment keeps the source ID. To edit an individual cubic handle, set `action: "control"`, the anchor `index`, `side` (0 incoming or 1 outgoing), and `delta` in fractions of the layer width and height.
+- Use `patternBrush` with `sources` set to the selected layer IDs. Choose a `form` or pass a curve ID as `from`. A `values` object accepts `order` (together, cycle or random), count, phase, size, scatter and rotation settings. Use `action: "adjust"` with a zero-based `index` and `mark` to change one placement. The `extract` and `release` actions return editable layers.
+- To mirror a selection, use `symmetry`. To mirror as you draw, include `symmetry: {"spokes":6,"mirror":true,"angle":30}` in the `ink` options. Use `inspect_sequences` and `sequence` to revise or expand the copies. A subsequent edit reads the newest returned figure ID.
+
 ## Preview an edit
 
 Pass these arguments to `edit_figure`. The preview uses a new canvas and the server leaves the project collection untouched. Change `dryRun` to `false` to save the resulting figure. When editing an existing project, include its exact `id`.

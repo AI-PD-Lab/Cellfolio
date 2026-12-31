@@ -44,7 +44,7 @@ Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and d
 
 <p align="center"><img src="images/dna-styles.png" width="960" alt="Six DNA brush styles on an editable page"></p>
 
-Double-click a drawing to edit it. Drag a colored square to shorten one strand, or enter the number of bases to trim from its start or end. The other strand stays in place. Blue points reshape the path. **Blunt ends** resets all four ends. Closed rings have no exposed ends, so open the ring to adjust them. Set backbone and base colors independently or switch off base coloring. Letters show a repeating illustrative pattern.
+Double-click a drawing to edit it. Drag a colored square to shorten one strand, or enter the number of bases to trim from its start or end. The other strand stays in place. Blue points reshape the path. **Blunt ends** resets all four ends. Closed rings have no exposed ends, so open the ring to adjust them. Set backbone and base colors independently or switch off base coloring. Enter 3–180 A, T, C or G letters under **Strand A** to set the positions. Cellfolio draws the complementary letters. Clearing the field restores the repeating schematic.
 
 <details>
 <summary>Preview independent strand trimming</summary>
@@ -211,6 +211,34 @@ Press **B** or open **Brushes**. Choose a line, arc, ring or freehand path and d
 <p align="center"><img src="images/brush.png" width="960" alt="Vesicle with a lipid bilayer ring, draggable anchors and controls for pattern, size, spacing and angle"></p>
 
 Drag a blue point to reshape the path. Click a white dot to add a point or Option-click a blue point to remove it. Switch the pattern, change size, spacing and angle, or flip the repeats to the other side. **Separate into icons** makes each copy independently editable. Older two-handle membrane and helix drawings remain editable under **Shapes**.
+
+### Cut and reshape a brush
+
+Select the brush and choose **Edit brush**. Click **Bézier** to show the violet handles. Drag a handle to adjust the curve through an anchor. Hold Option while dragging to turn one side independently. **Auto bends** returns to automatic smoothing.
+
+Open **Cut & trim** and drag the markers on the canvas. Click the centerline to position the nearest marker. A single cut separates an open stroke or opens a ring. **Keep range** discards everything outside the markers. **Remove** cuts out the red section. Press Escape to cancel or undo the entire change after applying it.
+
+<p align="center"><img src="images/cut-brush.png" width="930" alt="A red dashed range between two draggable cut markers on a curved vessel wall"></p>
+
+DNA cuts snap between bases. Leave at least three positions and one base on each visible strand per piece. A cut retains the letters and independent end trims. On a biological brush, individual markers follow their piece of the path. Repeating tracks fit their new lengths. A pattern brush retains the positions of individual repeats until you ask it to redistribute them.
+
+### Make a pattern brush
+
+1. Select one or more icons, shapes, images, independent text frames or equations. Choose **Brush** in the selection bar. The pattern embeds a copy of the selection. You can move or delete the original artwork later.
+2. Use the layers as one motif, cycle through them in order or mix them. Choose a standard shape, fit the pattern to a curve on the page or choose **Draw with brush**. A guide curve supplies the initial shape. Editing that curve later leaves your new brush unchanged.
+3. In **Repeat**, fit the spacing to the length or set an exact count. Open **Variation** to taper the ends, introduce scatter or add variation in angle and size. The seed reproduces the same variation after reopening.
+4. Click a single repeat in the preview. Drag it along the path or hold Shift to move it away from the centerline. You can also replace, flip, duplicate or remove it. Direct adjustments fix the repeat positions. **Redistribute** restores automatic placement.
+5. Apply the brush. Double-click it to return to Pattern Studio. **Place source layers** puts a fresh editable copy on the page. **Separate** converts all repeats to independent layers. **Save artwork** adds the stroke to the figure and opens the artwork library for reuse.
+
+Try [Circulating cells](../examples/circulating-cells.cellfolio). The wall and cell brush follow the same initial path and remain independently editable. A pattern accepts 1–40 layers, up to 8 MB of source artwork, and a fixed count of up to 240 repeats. Separating a pattern must fit the page limit of 1,500 layers.
+
+### Draw in symmetry
+
+Open **Brushes → Ink** or choose a pattern brush. Select **Mirror** for one reflection, **Radial** for rotations or **Both** for reflected pairs. Drag the center and the violet axis handle. Hold Shift to snap to 15° increments. **Center** returns the origin to the middle of the page. **Lock** protects the axis while drawing. Guides are only shown in the editor.
+
+<p align="center"><img src="images/symmetry.png" width="930" alt="A single pressure-sensitive ink stroke repeated at six angles with a reflected partner at each angle"></p>
+
+With **Keep copies linked** enabled, changes to the original stroke propagate to the copies. Double-click a generated step to change the center, angle or number of rotations in **Blend & repeat**. Uncheck **Keep linked** to separate the copies. You can also apply the Symmetry layout there to a shape already on the page.
 
 ### Draw a chemical structure
 

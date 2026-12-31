@@ -4,7 +4,7 @@
 
 Use the preset IDs with the relevant editor commands. For the broader catalog, search Bio icons and ML icons in the editor or use `browse_icons`. Each icon carries its own source information.
 
-Generated from the Cellfolio 3.3.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
+Generated from the Cellfolio 3.4.0 catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 

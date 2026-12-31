@@ -56,6 +56,9 @@ try {
     'asset_guide',
     'copy_layers',
     'assemble_panels',
+    'inspect_resources',
+    'inspect_brush',
+    'inspect_sequences',
     'import_slides',
     'process_image',
     'image_macro',
@@ -118,6 +121,41 @@ try {
   const checkFigure = await call('inspect_figure', { id: equation.id })
   assert.equal(checkFigure.objects[0].equation.tex, '\\sum_{k=1}^{n} x_k')
   assert.equal(checkFigure.objects[1].pictureFrame.shape, 'round')
+  const cells = await call('import_figure', {
+    project: JSON.parse(readFileSync(new URL('../examples/circulating-cells.cellfolio', import.meta.url))),
+  })
+  const pattern = await call('inspect_brush', { id: cells.id, object: 'cells' })
+  assert.equal(pattern.total, 14)
+  const resources = await call('inspect_resources', { id: cells.id })
+  assert.equal(resources.placements.filter((r) => r.type === 'brush').length, 2)
+  const collection = await invoke('export_figure', {
+    id: cells.id,
+    format: 'package',
+    includeSources: true,
+  })
+  const reopened = await call('import_figure', {
+    package: collection.find((x) => x.type === 'resource').resource.blob,
+  })
+  const strokes = await call('edit_figure', {
+    id: reopened.id,
+    commands: [
+      { op: 'brushEdit', ids: ['wall'], options: { action: 'gap', at: 0.4, to: 0.6 } },
+      {
+        op: 'ink',
+        options: {
+          id: 'pen',
+          points: [
+            [140, 140],
+            [190, 127],
+            [265, 140],
+          ],
+          symmetry: { spokes: 4, mirror: true },
+        },
+      },
+    ],
+  })
+  const copies = await call('inspect_sequences', { id: strokes.id, object: 'pen' })
+  assert.equal(copies.sequences[0].steps.length, 7)
   const source = await call('create_figure', { name: 'App test', template: 'car-t' })
   const { created } = await call('manage_project_folder', { action: 'create', name: 'Tests' })
   await call('organize_figures', {
@@ -160,6 +198,8 @@ try {
     JSON.stringify({
       version: init.serverInfo.version,
       tools: tools.length,
+      repeats: pattern.total,
+      reflected: copies.sequences[0].steps.length,
       methods: plots.total,
       imageTools: images.total,
       placed: placed.selection.length,

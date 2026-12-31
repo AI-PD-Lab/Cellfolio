@@ -12,7 +12,7 @@ module.exports = async function audit(win) {
     const groups=await requestProject('?library=1')
     if(!Array.isArray(groups.folders))throw Error('Missing project organizer')
     const info=await GuideUI.inventory()
-    if(!info.tools.includes('learn_cellfolio')||info.commands.length<88)throw Error('Missing tool guide')
+    if(!info.tools.includes('learn_cellfolio')||info.commands.length<93)throw Error('Missing tool guide')
     if(!info.tools.includes('inspect_affinity')||!info.tools.includes('import_affinity')||typeof affinityDialog!=='function')throw Error('Missing built-in Affinity reader')
     if(!['chemical_guide','inspect_chemical','draw_chemical','export_chemical'].every(key=>info.tools.includes(key)))throw Error('Missing local chemistry tools')
     const counts={tools:info.tools.length}
@@ -155,6 +155,19 @@ module.exports = async function audit(win) {
     const brush=makeStrand([[50,50],[150,125],[250,50]],brushDefaults)
     const drawing=engine.validate({...doc,things:[brush]})
     if(!exportSvg(drawing).includes('<use href="#stamp'))throw Error('Brush export failed')
+    const tools34=engine.author
+    const drawing34=tools34.edit({name:'Patterns',w:900,h:600,things:[]},[
+      {op:'icon',options:{key:'flat_t',id:'cell'}},
+      {op:'patternBrush',options:{id:'row',sources:['cell'],form:'bend',values:{count:11,jitter:.1}}},
+      {op:'brushEdit',ids:['row'],options:{action:'cut',at:.5}},
+      {op:'ink',options:{points:[[321,222],[390,273],[311,212]],symmetry:{spokes:4,mirror:true}}}
+    ]).doc
+    if(!info.tools.includes('inspect_resources')||typeof Publication!=='object'||!PatternUI.open)throw Error('Missing layout features')
+    const package34=await ProjectPackage.collect(drawing34,tools34,{credits,svg:exportSvg},{includeSources:true,previews:false})
+    const restored34=engine.validate(ProjectPackage.read(package34.data))
+    const marks34=restored34.things.filter(x=>x.motif).map(o=>tools34.inspectBrush(o,{}).total)
+    if(marks34.length!==2||marks34[0]+marks34[1]!==11||restored34.things.filter(x=>x.sequence).length!==7)throw Error('Incomplete pattern or symmetry after reopening a package')
+    counts.patterns=marks34
     if(patterns.some(([key])=>!byId[key])||assets.filter(o=>o.simple).length<44)throw Error('Missing artwork')
     openPanel('icons')
     if(document.querySelector('#nav [data-a="panel-templates"],#nav [data-a="panel-personal"]'))throw Error('Sidebar still has nested pages')
