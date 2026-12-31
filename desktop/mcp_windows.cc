@@ -52,7 +52,8 @@ static DWORD WINAPI relay(void* raw) {
         }
     }
     if (link.request) FlushFileBuffers(link.pipe);
-    DisconnectNamedPipe(link.pipe);
+    // There is no next client. Closing the only server handle signals EOF
+    // without forcing a disconnection of the peer's still-open read handle.
     CloseHandle(link.pipe);
     return 0;
 }

@@ -1,7 +1,7 @@
 // Run only with --smoke-test. The caller creates a fresh, isolated data directory.
 module.exports = async function audit(win) {
-  const { app, Menu } = require('electron')
-  if (app.isPackaged) {
+  if (process.versions.electron && require('electron').app.isPackaged) {
+    const { Menu } = require('electron')
     if (!Menu.getApplicationMenu()?.getMenuItemById('mcp-settings'))
       throw Error('Missing project connection menu')
     const cfg = require('./mcp-settings.cjs').settings(process.execPath)

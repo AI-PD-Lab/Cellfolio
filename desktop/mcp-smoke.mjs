@@ -1,7 +1,7 @@
 // Usage: node desktop/mcp-smoke.mjs "/path/to/Cellfolio.app/Contents/MacOS/Cellfolio"
 // The packaged process uses a disposable, isolated application-data folder.
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { once } from 'node:events'
 import path from 'node:path'
@@ -13,6 +13,40 @@ const server =
   process.platform === 'win32'
     ? path.resolve(path.dirname(executable), 'CellfolioMCP.exe')
     : path.resolve(executable)
+// A piped client can write all of its requests before the desktop runtime
+// has loaded, then immediately close its input and wait for the responses.
+const burst = [
+  {
+    jsonrpc: '2.0',
+    id: '起動',
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'packaged-end', version: '1' },
+    },
+  },
+  { jsonrpc: '2.0', method: 'notifications/initialized' },
+  { jsonrpc: '2.0', id: 'δ', method: 'ping', params: { _meta: { label: 'δοκιμή'.repeat(6500) } } },
+  { jsonrpc: '2.0', id: 3, method: 'ping' },
+]
+const initBatch = spawnSync(server, ['--smoke-test', '--mcp'], {
+  encoding: 'utf8',
+  timeout: 60000,
+  windowsHide: true,
+  input: burst.map((o) => JSON.stringify(o) + '\n').join(''),
+})
+if (initBatch.error) throw initBatch.error
+assert.equal(initBatch.status, 0, initBatch.stderr)
+const lines = initBatch.stdout
+  .replace(/\r?\n$/, '')
+  .split(/\r?\n/)
+  .map((s) => JSON.parse(s))
+assert.deepEqual(
+  lines.map((o) => o.id),
+  ['起動', 'δ', 3],
+)
+assert.ok(lines.every((o) => o.result && !o.error))
 const proc = spawn(server, ['--smoke-test', '--mcp'], {
   stdio: ['pipe', 'pipe', 'inherit'],
 })

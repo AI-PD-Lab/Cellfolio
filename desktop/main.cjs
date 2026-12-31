@@ -82,7 +82,17 @@ async function mcpStreams() {
   const input = createConnection(base + '-in'),
     output = createConnection(base + '-out')
   await Promise.all([once(input, 'connect'), once(output, 'connect')])
-  return { input, output, local: true }
+  // A Windows read can report EPIPE when the caller closes its request
+  // channel. Preserve buffered lines so the final replies still reach it.
+  // Never suppress a failed write or a connection error.
+  const { PassThrough } = require('node:stream')
+  const requests = new PassThrough()
+  input.on('error', (e) => {
+    if (e.syscall === 'read' && e.code === 'EPIPE') requests.end()
+    else requests.destroy(e)
+  })
+  input.pipe(requests)
+  return { input: requests, output, local: true }
 }
 async function rpc() {
   const { input, output, local: channel } = await mcpStreams()
