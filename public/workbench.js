@@ -487,7 +487,7 @@ stage.oncontextmenu = (e) => {
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ['animateSelection','clapperboard','Animate selection…'],
         ...(sel.length>1&&current().some(Storyboard.path.candidate)?[['followPath','route','Follow path…']]:[]),
-        ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…']]:[]),
+        ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…'],['typeWarp','grid-3x3','Warp letters…']]:[]),
         ...(current().some(PathStudio.shape)?[['typePath','baseline','Place text on curve…']]:[]),
         ...(current().some(o=>o.kind==='text')?[['textStyles','book-type','Project text styles…']]:[]),
         ...(current().some(o=>o.kind==='text')?[['typeFlow','link','Link text frames…']]:[]),

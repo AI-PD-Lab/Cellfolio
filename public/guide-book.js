@@ -472,6 +472,11 @@ const GuideBook = (() => {
         'typeStudio',
       ],
       [
+        'Bend the letters',
+        'Select a label and open Warp letters. Try Wave, then Refine as a smooth mesh and drag a point in the preview. Change the wording in the same window. Remove warp restores the straight letters and keeps your edits.',
+        'typeWarp',
+      ],
+      [
         'Typeset a formula',
         'Use Equation to typeset mathematical TeX, aligned equations, matrices and chemical notation. Pick an example or select part of the expression and apply a symbol or style. Use Pin to attach the result to a text frame.',
         'addEquation',

@@ -52,5 +52,64 @@ await inStudio(async ({ page: p, run, click, wait, temp }) => {
   await go('unlink')
   await click('#labOverlay [type=submit]')
   assert.ok(await run('doc.things.every(o=>!o.flow) && doc.things[1].text.endsWith("paragraph.")'))
-  console.log('PASS · frame linking, range scripts, text path handles, editable curves, story and revision')
+  {
+    await run(
+      'replaceDoc(engine.validate({name:"Editable lettering",w:840,h:500,things:[{id:"sample",kind:"text",x:60,y:120,w:720,h:250,fs:78,text:"Calcium influx",color:"#125c68",align:"middle",bold:true,typeset:{font:"inter",marks:[{start:8,end:14,style:{color:"#5b47aa"}}]}}]}))',
+    )
+    await run('setSelection(["sample"])')
+    const go = (k) => click('#lab [data-cmd="' + k + '"]'),
+      field = (k) => p.locator('#tySettings [data-bind="warp.' + k + '"]')
+    const open = async () => {
+      await run('acts.typeWarp()')
+      await wait('!!$("#tySettings [data-bind=\\\"warp.type\\\"]")')
+    }
+    const pick = (k, s) => field(k).selectOption(String(s))
+    const drag = async (selector, x, y) => {
+      const dot = p.locator('#tyCanvas ' + selector).first()
+      await dot.hover()
+      const rect = await dot.boundingBox()
+      const a = rect.x + rect.width / 2,
+        b = rect.y + rect.height / 2
+      await p.mouse.move(a, b)
+      await p.mouse.down()
+      await p.mouse.move(a + x, b + y, { steps: 10 })
+      await p.mouse.up()
+    }
+    await open()
+    await pick('type', 'wave')
+    await field('amount').evaluate((e) => {
+      e.value = '-0.31'
+      e.dispatchEvent(new Event('input', { bubbles: true }))
+      e.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await go('warpFit')
+    assert.equal(await field('type').inputValue(), 'smoothMesh')
+    assert.equal(await p.locator('#tyCanvas [data-knob^=grid]').count(), 25)
+    await pick('rows', 3)
+    await pick('cols', 7)
+    await drag('[data-knob="grid-2-3"]', 12, 33)
+    await p.locator('#tyText').fill('Calcium signal')
+    assert.equal(await p.locator('#tyCanvas [data-knob^=grid]').count(), 21)
+    await go('accept')
+    await wait('!$("#lab").open')
+    assert.equal(await run('one().typeset.warp.mesh[0].length'), 7)
+    assert.equal(await run('one().text'), 'Calcium signal')
+    await open()
+    assert.equal(await field('type').inputValue(), 'smoothMesh')
+    await pick('type', 'envelope')
+    await drag('[data-knob="grid-0-1"]', -23, -45)
+    await drag('[data-knob="grid-3-1"]', 17, 39)
+    await go('warpClear')
+    assert.equal(await field('type').inputValue(), 'none')
+    await go('undo')
+    assert.equal(await field('type').inputValue(), 'envelope')
+    await go('accept')
+    await wait('!$("#lab").open')
+
+    assert.equal(await run('one().typeset.warp.type'), 'envelope')
+    assert.equal(await run('one().kind'), 'text')
+  }
+  console.log(
+    'PASS · editable warp, frame linking, range scripts, text path handles, editable curves, story and revision',
+  )
 })

@@ -325,6 +325,20 @@ Press **T**, then click or drag to draw a text box. Double-click an existing lab
 
 Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Enter** to finish. **Escape** cancels the edit. Drag a side handle to wrap text at a different width without changing the font size. An edit counts as one undo step.
 
+### Bend letters while keeping the text editable
+
+Right-click a label and choose **Text & references → Warp letters**, or open **Text studio → Warp**. This changes the shapes of the letters. To keep their shapes and rotate them along a line, choose a path in **Layout**.
+
+<p align="center"><img src="images/letter-warp.png" width="960" alt="Calcium influx in two colors, with the letters following a wave"></p>
+
+1. Choose a preset such as **Wave** and adjust **Amount**. **Transpose axes** changes the direction of the bend.
+2. Choose **Refine as a smooth mesh** to adjust one part of the word. Drag a point or enter its position as a percentage. Use **Curved envelope** to shape the four edges with Bézier handles.
+3. Edit the wording, marks or colors and check the preview. **Remove warp** restores the original letter shapes and keeps those edits.
+
+<p align="center"><img src="images/letter-envelope.png" width="960" alt="The edited label reads Calcium signal. The envelope handles adjust its upper and lower edges."></p>
+
+Keep a `.cellfolio` project to revise the text. Converting to outlines or exporting the warped lettering to a layered `.af` document produces curves.
+
 ### Find an illustration
 
 Open **Icons** and switch between **Bio icons** (6,204 illustrations) and **ML icons** (342 illustrations). Each collection keeps its search, filters and scroll position while you switch. Pin categories or topics and mark favorites with the heart. Cellfolio remembers the last library you used on this device.

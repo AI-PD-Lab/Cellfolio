@@ -620,6 +620,7 @@ export function frameText(o, TypeLayout) {
     o.skew ||
     t.background ||
     t.border ||
+    t.warp ||
     t.outline ||
     t.highlight
   )

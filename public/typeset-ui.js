@@ -1,6 +1,6 @@
 // Advanced lettering. The working text stays separate until the user applies
 // it. Every glyph in the preview goes through the normal SVG renderer.
-function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
+function openTypeStudio(target = null, initial = 'frame', initialGuide = null, firstTab = 'layout') {
   if (target && (target.kind !== 'text' || target.locked)) return toast('Select an unlocked text frame.')
   const T = TypeLayout,
     L = LabUI
@@ -119,7 +119,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
     marks = true,
     changed = false,
     drawing = null,
-    tab = 'layout'
+    tab = firstTab
   const material = () => guides.find((o) => o.id === state.guide)
   if (initialGuide && !start.flow) T.apply(doc, [start], { action: 'attach' }, initialGuide)
   const history = [],
@@ -338,6 +338,124 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
     )
     icons()
   }
+  const warpTools = PathStudio.warpTools
+  let warpPoint = [0, 0]
+  function warpPanel(v) {
+    const types = [['none', 'None'], ...Object.entries(warpTools.names)]
+    let out = select('warp.type', 'Warp letters', v?.type || 'none', types)
+    if (!v)
+      return (
+        out +
+        help(
+          'Choose a shape for the letter outlines. Keep editing the words and character styles in this window.',
+        )
+      )
+    if (v.mesh) {
+      const m = v.mesh
+      const grid = warpTools.handles(v.type, m)
+      if (!grid.some(([r, c]) => r === warpPoint[0] && c === warpPoint[1])) warpPoint = [0, 0]
+      const [r, c] = warpPoint
+      const sizes = Array.from({ length: 8 }, (_, i) => '' + (i + 2))
+      if (warpTools.canResize(v.type))
+        out += both(
+          select('warp.rows', 'Rows', m.length, sizes),
+          select('warp.cols', 'Columns', m[0].length, sizes),
+        )
+      out +=
+        select(
+          'warp.point',
+          'Control',
+          r + '-' + c,
+          grid.map(([i, j]) => [i + '-' + j, 'Row ' + (i + 1) + ', column ' + (j + 1)]),
+        ) +
+        both(
+          number('warp.x', 'X (%)', 100 * m[r][c][0], -1000, 1000),
+          number('warp.y', 'Y (%)', 100 * m[r][c][1], -1000, 1000),
+        ) +
+        both(b('warpPoint', 'undo-2', 'Reset point'), b('warpGrid', 'grid-3x3', 'Reset grid'))
+      out += help(
+        'Drag a control in the preview. Switch on Guides to see the grid. The same warp applies when the text changes.',
+      )
+    } else {
+      out += f('warp.amount', 'Amount', v.amount, 'range', { min: -1.5, max: 1.5, step: 0.01 })
+    }
+    out += check('warp.flip', 'Transpose axes', v.flip)
+    if (!warpTools.canResize(v.type))
+      out += b('warpFit', 'grid-3x3', 'Refine as a smooth mesh', '', 'ty-wide')
+    return out + b('warpClear', 'rotate-ccw', 'Remove warp', '', 'ty-wide')
+  }
+  function changeWarp(k, v, key, refresh = true) {
+    if (k === 'point') {
+      warpPoint = v.split('-').map(Number)
+      inspect()
+      return preview()
+    }
+    edit(
+      (o) => {
+        const w = o.typeset.warp
+        if (k === 'type' && v === 'none') {
+          delete o.typeset.warp
+          return
+        }
+        let change = { [k]: v }
+        if (k === 'rows' || k === 'cols') {
+          change = {
+            gridSize: [
+              k === 'rows' ? Number(v) : w.mesh.length,
+              k === 'cols' ? Number(v) : w.mesh[0].length,
+            ],
+          }
+          warpPoint = [0, 0]
+        }
+        if (k === 'x' || k === 'y' || k === 'reset')
+          change = {
+            handles: [{ row: warpPoint[0], column: warpPoint[1], [k]: k === 'reset' ? true : v / 100 }],
+          }
+        if (k === 'type') warpPoint = [0, 0]
+        o.typeset.warp = LetterWarp.edit(w, change)
+      },
+      key,
+      refresh,
+    )
+  }
+  function warpControls(o, warp, z) {
+    const w = o.typeset.warp,
+      m = w.mesh
+    if (!m) return ''
+    const world = warp.world
+    const lines = warpTools.lines(w.type, m, warp.map)
+    if (w.type === 'envelope') {
+      for (const row of [m[0], m[3], m.map((r) => r[0]), m.map((r) => r[3])])
+        lines.push(row.slice(0, 2), row.slice(-2))
+    }
+    const dots = warpTools.handles(w.type, m).map(([i, j]) => {
+      const [x, y] = world(m[i][j])
+      const hot = warpPoint[0] === i && warpPoint[1] === j
+      return (
+        '<circle class="ty-handle ty-warp' +
+        (hot ? ' active' : '') +
+        '" data-knob="grid-' +
+        i +
+        '-' +
+        j +
+        '" r="' +
+        z * (hot ? 6.5 : 5.5) +
+        '" cx="' +
+        x +
+        '" cy="' +
+        y +
+        '"/>'
+      )
+    })
+    return (
+      '<g class="ty-guides">' +
+      lines
+        .map((line) => '<polyline points="' + line.map((p) => world(p).join(',')).join(' ') + '"/>')
+        .join('') +
+      '</g>' +
+      dots.join('')
+    )
+  }
   function inspect() {
     const o = state.o,
       t = o.typeset,
@@ -351,6 +469,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
         ['layout', 'Layout'],
         ['type', 'Type'],
         ['paint', 'Style'],
+        ['warp', 'Warp'],
       ],
       tab,
     )
@@ -444,7 +563,10 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
         both(number('f.x', 'X', o.x, -50000, 50000), number('f.y', 'Y', o.y, -50000, 50000)) +
           number('f.rot', 'Rotation (°)', o.rot || 0, -36000, 36000),
       )
-    unfold(q('#tySettings'), tab === 'layout' ? layout : tab === 'type' ? type : style)
+    unfold(
+      q('#tySettings'),
+      tab === 'layout' ? layout : tab === 'type' ? type : tab === 'warp' ? warpPanel(t.warp) : style,
+    )
     q('#tyHead').innerHTML =
       '<select data-bind="t.font" aria-label="Font">' +
       list(faces, t.font) +
@@ -472,7 +594,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
 
   function draft() {
     const o = state.o
-    const wrapping = Artboards.items(doc).some(v => v.wrapRule || v.textPin)
+    const wrapping = Artboards.items(doc).some((v) => v.wrapRule || v.textPin)
     const edit = Artboards.items(doc).map((v) =>
       v === target
         ? clone(o)
@@ -480,7 +602,9 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
           ? clone(v)
           : state.hide && v === material()
             ? { ...v, hidden: true }
-            : wrapping ? clone(v) : v,
+            : wrapping
+              ? clone(v)
+              : v,
     )
     const temp = Artboards.replaceItems(doc, edit)
     if (!target) temp.things.push(clone(o))
@@ -489,7 +613,8 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
   }
   let stage
   function preview() {
-    const full = state.o.flow || page || Artboards.items(doc).some(v => v.wrapRule || v.textPin) ? draft() : null
+    const full =
+      state.o.flow || page || Artboards.items(doc).some((v) => v.wrapRule || v.textPin) ? draft() : null
     const o = full?.things.find((v) => v.id === state.o.id) || state.o
     const t = o.typeset,
       view = T.layout(o)
@@ -509,12 +634,17 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
         v = Math.max(w, h) / Math.max(260, canvas.clientWidth),
         pad = Math.max(22 * v, 2)
       let glyphs = T.draw(o, 'ty-live')
-      if (full?.things.some(v=>TextPins.location(v)?.frame===o.id)) {
-        const [x,y]=TextWrap.fromWorld(o,[0,0])
-        const [a,b]=PlaneStudio.centerOffset(o,[1,0],true)
-        const [c,d]=PlaneStudio.centerOffset(o,[0,1],true)
-        const artwork=Insets.bind(full.things).filter(v=>TextPins.location(v)?.frame===o.id)
-        glyphs+='<g transform="matrix('+[a,b,c,d,x,y].join(' ')+')">'+artwork.map(v=>svgThing(v,false)).join('')+'</g>'
+      if (full?.things.some((v) => TextPins.location(v)?.frame === o.id)) {
+        const [x, y] = TextWrap.fromWorld(o, [0, 0])
+        const [a, b] = PlaneStudio.centerOffset(o, [1, 0], true)
+        const [c, d] = PlaneStudio.centerOffset(o, [0, 1], true)
+        const artwork = Insets.bind(full.things).filter((v) => TextPins.location(v)?.frame === o.id)
+        glyphs +=
+          '<g transform="matrix(' +
+          [a, b, c, d, x, y].join(' ') +
+          ')">' +
+          artwork.map((v) => svgThing(v, false)).join('') +
+          '</g>'
       }
       const grip = (x, y, k) =>
         '<circle class="ty-handle" data-knob="' + k + '" cx="' + x + '" cy="' + y + '" r="' + v * 7 + '"/>'
@@ -542,7 +672,9 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
             })
             .join('')
         : ''
-      const box = drawing?.box || [-pad, -pad, w + 2 * pad, h + 2 * pad].join(' ')
+      const warp = LetterWarp.prepare(o, view.glyphs)
+      const [left, top, width, height] = warp ? warp.bounds() : [0, 0, w, h]
+      const box = drawing?.box || [left - pad, top - pad, width + 2 * pad, height + 2 * pad].join(' ')
       canvas.innerHTML =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' +
         box +
@@ -555,9 +687,13 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
         '"/>' +
         (marks ? '<g class="ty-guides">' + guide + '</g>' : '') +
         glyphs +
-        (marks ? handles + grip(w, h, 'corner') : '') +
+        (marks
+          ? tab === 'warp' && warp
+            ? warpControls(o, warp, Math.max(v, width / Math.max(260, canvas.clientWidth)))
+            : handles + grip(w, h, 'corner')
+          : '') +
         '</svg>'
-      stage = { box, view }
+      stage = { box, view, warp }
     }
     const n = input.value.length
     const line = view.path
@@ -582,7 +718,10 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
           ? t.clip || o.flow
             ? 'Text hidden. Increase the frame or fit the type.'
             : 'Text exceeds the frame. Fit the type or resize.'
-          : n + ' characters' + range + (!page && marks ? ' · Drag the corner to resize' : '')
+          : n +
+            ' characters' +
+            range +
+            (!page && marks && tab !== 'warp' ? ' · Drag the corner to resize' : '')
     ui.message(msg, !!(empty || view.missing.length || view.overflow))
   }
   function render() {
@@ -641,9 +780,20 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
       }
       return preview()
     }
+    if (key === 'warpPoint') return changeWarp('reset', true)
+    if (key === 'warpGrid') {
+      const m = state.o.typeset.warp.mesh
+      return changeWarp('mesh', PathStudio.defaultMesh(m.length, m[0].length))
+    }
+    if (key === 'warpClear') return changeWarp('type', 'none')
+    if (key === 'warpFit') {
+      warpPoint = [2, 2]
+      return changeWarp('gridSize', [5, 5])
+    }
     if (key === 'tab') {
       tab = v
-      return inspect()
+      inspect()
+      return preview()
     }
     if (key === 'all') {
       input.focus()
@@ -770,7 +920,13 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
     if (el.closest('#labOverlay')) return
     const [prefix, k] = key.split('.')
     const value = fieldVals(el)
+    if (prefix === 'warp' && k === 'amount' && event === 'input') return changeWarp(k, value, key, false)
     if (event === 'input') return
+    if (prefix === 'warp') {
+      if (k === 'amount' && state.o.typeset.warp?.amount === value) return
+      if (el.type === 'number' && !Number.isFinite(el.valueAsNumber)) return inspect()
+      return changeWarp(k, value, key)
+    }
     if (prefix === 'guide') {
       state.guide = value
       state.hide = false
@@ -863,6 +1019,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
     e.preventDefault()
     const inv = canvas.querySelector('svg').getScreenCTM().inverse()
     drawing = { ...stage, inv, key: e.target.dataset.knob, start: point(e, inv), old: snap() }
+    if (drawing.key.startsWith('grid-')) warpPoint = drawing.key.split('-').slice(1).map(Number)
     canvas.setPointerCapture(e.pointerId)
   })
   canvas.addEventListener('pointermove', (e) => {
@@ -871,7 +1028,22 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null) {
     const o = state.o,
       t = o.typeset
     const [x, y] = point(e, inv)
-    if (key === 'corner') {
+    if (key.startsWith('grid-')) {
+      const original = old.o.typeset.warp
+      const [i, j] = warpPoint
+      const [u, v] = drawing.warp.world(original.mesh[i][j])
+      let dx = x - start[0],
+        dy = y - start[1]
+      if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0)
+      const xy = drawing.warp.frame.unit([u + dx, v + dy]).map((k) => Math.min(10, Math.max(-10, k)))
+      try {
+        t.warp = LetterWarp.edit(original, {
+          mesh: warpTools.setPoint(original.type, original.mesh, i, j, original.flip ? xy.reverse() : xy),
+        })
+      } catch (e) {
+        return ui.message(e.message, true)
+      }
+    } else if (key === 'corner') {
       o.w = Math.min(50000, Math.max(10, old.o.w + x - start[0]))
       o.h = Math.min(50000, Math.max(10, old.o.h + y - start[1]))
     } else {
@@ -1119,6 +1291,13 @@ function openStoryStudio() {
   draw()
 }
 
+acts.typeWarp = () =>
+  openTypeStudio(
+    current().find((o) => o.kind === 'text'),
+    'frame',
+    null,
+    'warp',
+  )
 acts.typeStudio = () => openTypeStudio(current().find((o) => o.kind === 'text'))
 acts.typeArc = () => openTypeStudio(null, 'arc')
 acts.typePath = () => {

@@ -69,7 +69,15 @@ const TypeLayout = (() => {
     reverse: false,
     upright: false,
   }
-  const keys = [...Object.keys(choices), ...Object.keys(sizes), ...colors, ...toggles, 'points', 'marks']
+  const keys = [
+    ...Object.keys(choices),
+    ...Object.keys(sizes),
+    ...colors,
+    ...toggles,
+    'points',
+    'marks',
+    'warp',
+  ]
   const baseKeys = 'text fs color leading tracking glyphWidth slant w h rot align bold italic underline x y'
   const check = (v, m = 'Check the text settings.') => {
     if (!v) throw Error(m)
@@ -133,6 +141,7 @@ const TypeLayout = (() => {
         t[k] = (['columns', 'drop', 'first'].includes(k) ? int : num)(x, ...sizes[k])
       else if (toggles.includes(k)) t[k] = flag(x)
       else if (colors.includes(k)) t[k] = ink(x)
+      else if (k === 'warp') t.warp = LetterWarp.validate(x)
       else if (k === 'points') {
         check(Array.isArray(x) && x.length >= 2 && x.length <= 2048, 'Supply two to 2,048 path positions.')
         t.points = x.map(coord)
@@ -808,6 +817,7 @@ const TypeLayout = (() => {
   function draw(o, id) {
     const t = validate(o.typeset || {}, o.text.length),
       result = layout(o)
+    const distortion = LetterWarp.prepare(o, result.glyphs, t.warp)
     const stretch = (o.glyphWidth || 100) / 100
     const dimension =
       (o.slant ? ' skewX(' + -o.slant + ')' : '') + (stretch !== 1 ? ' scale(' + stretch + ' 1)' : '')
@@ -833,25 +843,32 @@ const TypeLayout = (() => {
           '"/>',
       )
     for (const g of result.glyphs) {
+      const origin = distortion?.point(g)
       const transform =
         'translate(' +
-        f(g.x) +
+        f(origin?.[0] ?? g.x) +
         ' ' +
-        f(g.y) +
+        f(origin?.[1] ?? g.y) +
         ')' +
         (g.angle ? ' rotate(' + f((g.angle * 180) / Math.PI) + ')' : '')
       const stripe = (a, b, color) =>
-        '<rect transform="' +
-        transform +
-        '" y="' +
-        f(a * g.fs) +
-        '" width="' +
-        f(Math.max(g.width + g.extra, 0.01)) +
-        '" height="' +
-        f(b * g.fs) +
-        '" fill="' +
-        color +
-        '"/>'
+        distortion
+          ? '<path d="' +
+            distortion.decorate(g, 0, a * g.fs, Math.max(g.width + g.extra, 0.01), b * g.fs) +
+            '" fill="' +
+            color +
+            '"/>'
+          : '<rect transform="' +
+            transform +
+            '" y="' +
+            f(a * g.fs) +
+            '" width="' +
+            f(Math.max(g.width + g.extra, 0.01)) +
+            '" height="' +
+            f(b * g.fs) +
+            '" fill="' +
+            color +
+            '"/>'
       if (g.leader && g.width > g.fs * 0.4) {
         const dotted = g.leader === 'dots'
         const dash =
@@ -861,14 +878,17 @@ const TypeLayout = (() => {
               (dotted ? f(0.04 * g.fs) + ' ' + f(0.22 * g.fs) : f(0.32 * g.fs) + ' ' + f(0.17 * g.fs)) +
               '"'
         front.push(
-          '<path transform="' +
-            transform +
-            '" d="M' +
-            f(0.16 * g.fs) +
-            ' -' +
-            f(0.06 * g.fs) +
-            'H' +
-            f(g.width - 0.16 * g.fs) +
+          (distortion
+            ? '<path fill="none" d="' +
+              distortion.decorate(g, 0.16 * g.fs, -0.06 * g.fs, g.width - 0.32 * g.fs, 0)
+            : '<path transform="' +
+              transform +
+              '" d="M' +
+              f(0.16 * g.fs) +
+              ' -' +
+              f(0.06 * g.fs) +
+              'H' +
+              f(g.width - 0.16 * g.fs)) +
             '" stroke="' +
             g.color +
             '" stroke-width="' +
@@ -897,6 +917,18 @@ const TypeLayout = (() => {
         continue
       }
       if (!g.d) continue
+      if (distortion) {
+        const outline =
+          t.outline && t.outlineWidth
+            ? ' stroke="' +
+              t.outline +
+              '" stroke-width="' +
+              f(t.outlineWidth) +
+              '" stroke-linejoin="round" paint-order="stroke fill"'
+            : ''
+        body.push('<path d="' + distortion.ink(g) + '" fill="' + g.color + '"' + outline + '/>')
+        continue
+      }
       const k = g.font + g.bold + g.c
       if (!known.has(k)) {
         const key = id + '-g' + known.size
@@ -978,6 +1010,7 @@ const TypeLayout = (() => {
     )
     check(result.glyphs.length <= 1200, 'Convert at most 1,200 characters into curves at once.')
     const chunks = []
+    const distortion = LetterWarp.prepare(o, result.glyphs, t.warp)
     for (const g of result.glyphs) {
       if (!g.d) continue
       const radians = g.angle || 0,
@@ -985,11 +1018,13 @@ const TypeLayout = (() => {
         c = Math.cos(radians)
       const stretch = (o.glyphWidth || 100) / 100
       const shear = (g.italic ? stretch * Math.tan(toRad(11)) : 0) + Math.tan(toRad(o.slant || 0))
-      const d = g.d.replace(/(-?\d+)(?:\s+|(?=-))(-?\d+)/g, (_, x, y) => {
-        const u = (Number(x) * stretch + Number(y) * shear) * g.scale,
-          v = -Number(y) * g.scale
-        return ' ' + f(g.x + c * u - s * v) + ' ' + f(g.y + s * u + c * v) + ' '
-      })
+      const d = distortion
+        ? distortion.ink(g)
+        : g.d.replace(/(-?\d+)(?:\s+|(?=-))(-?\d+)/g, (_, x, y) => {
+            const u = (Number(x) * stretch + Number(y) * shear) * g.scale,
+              v = -Number(y) * g.scale
+            return ' ' + f(g.x + c * u - s * v) + ' ' + f(g.y + s * u + c * v) + ' '
+          })
       const last = chunks.at(-1)
       if (!a.separate && last && last.color === g.color && last.d.length + d.length < 90000) last.d += d
       else chunks.push({ d, color: g.color })
@@ -1062,7 +1097,11 @@ const TypeLayout = (() => {
     if (h != null) o.h = num(h, 1, 50000)
     if (rot != null) o.rot = num(rot, -50000, 50000)
     if (['bold', 'italic', 'underline'].some((k) => k in main)) range(o, main)
-    o.typeset = validate({ ...o.typeset, ...a.values }, o.text.length)
+    const values =
+      a.values?.warp != null
+        ? { ...a.values, warp: LetterWarp.edit(o.typeset?.warp, a.values.warp) }
+        : a.values
+    o.typeset = validate({ ...o.typeset, ...values }, o.text.length)
     if (o.flow)
       check(o.typeset.mode === 'frame', 'Unlink this text frame before placing its words along a path.')
     delete o.wraps
@@ -1302,6 +1341,8 @@ const TypeLayout = (() => {
     const limit = int(a.limit ?? 100, 1, 4000)
     const styles = (o.typeset?.marks || []).filter((v) => v.start < offset + limit && v.end > offset)
     const { marks, points, ...settings } = o.typeset || {}
+    const letters = a.glyphs ? layout(o).glyphs : []
+    const warp = a.glyphs ? LetterWarp.prepare(o, letters) : null
     return {
       ...summary,
       advanced: !!o.typeset,
@@ -1317,16 +1358,17 @@ const TypeLayout = (() => {
       story: l.map((k) => ({ ...measure(k), board: boards.get(k.id) })),
       ...(a.glyphs
         ? {
-            glyphs: layout(o)
-              .glyphs.filter((v) => v.position >= offset && v.position < offset + limit)
-              .map(({ c, position, x, y, fs, angle, color }) => ({
-                c,
-                position,
-                x: f(x),
-                y: f(y),
-                fs: f(fs),
-                rotation: f(((angle || 0) * 180) / Math.PI),
-                color,
+            glyphs: letters
+              .filter((v) => v.position >= offset && v.position < offset + limit)
+              .map((g) => ({
+                c: g.c,
+                position: g.position,
+                x: f(g.x),
+                y: f(g.y),
+                ...(warp ? { warpedOrigin: warp.point(g).map(f) } : {}),
+                fs: f(g.fs),
+                rotation: f(((g.angle || 0) * 180) / Math.PI),
+                color: g.color,
               })),
           }
         : {}),
@@ -1335,6 +1377,9 @@ const TypeLayout = (() => {
   function guide() {
     return {
       actions: ['set', 'range', 'fit', 'attach', 'outlines', 'plain'],
+      lettering:
+        'Set values.warp to an object with type, amount, flip or mesh to warp the actual letters without losing editable text. Use null to clear it. Types and control grids follow the curve warp guide. Glyph x/y refer to layout before warping. warpedOrigin is the transformed local baseline point.',
+      warps: PathStudio.modes,
       choices,
       defaults,
       limits: sizes,
@@ -1366,6 +1411,7 @@ const TypeLayout = (() => {
           style: { font: 'serif', color: '#006951', scale: 1.4 },
         },
         { action: 'attach', from: 'edge', values: { offset: -8, fit: 'spread' }, hideSource: true },
+        { action: 'set', values: { warp: { type: 'rise', amount: 0.3 } } },
         { action: 'set', values: { mode: 'arc', sweep: 215 }, format: { align: 'middle' } },
       ],
     }

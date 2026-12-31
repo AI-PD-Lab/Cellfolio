@@ -185,6 +185,7 @@ test('guide answers and draft labels are local, exact and suitable for review', 
   for (const [question, part, action] of [
     ['How do I animate a graph?', 'step', 'figureSteps'],
     ['How do I move an icon along a path?', 'step', 'figureSteps'],
+    ['How do I warp text?', 'warp letters', 'typeWarp'],
     ['How do I draw DNA?', 'strand', 'panel:brushes'],
     ['Where are protein structures?', 'PDB', 'proteinIcon'],
     ['How can I select multiple objects?', 'Drag right', 'panel:arrange'],

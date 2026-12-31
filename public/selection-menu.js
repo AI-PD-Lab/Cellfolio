@@ -25,7 +25,7 @@ const SelectionMenu = (() => {
     [
       'type',
       'Text & references',
-      'typeStudio typePath textStyles typeFlow textWrap textPin headings hyperlink runningText pageContents dataField',
+      'typeStudio typeWarp typePath textStyles typeFlow textWrap textPin headings hyperlink runningText pageContents dataField',
     ],
     [
       'scan',
@@ -71,6 +71,7 @@ const SelectionMenu = (() => {
     selectionExport: 'svg image png pdf',
     repeatIcon: 'stamp brushes',
     typeStudio: 'font lettering typography',
+    typeWarp: 'text distortion bend lettering mesh curve arch',
     cutBrush: 'trim split',
     vectorWarp: 'bend arch pinch fish eye perspective distort grid mesh envelope',
     pathStudio: 'outline edit nodes points',

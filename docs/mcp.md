@@ -291,6 +291,8 @@ Choose `editor_guide` with `command: "curve"` for the available distortions. In 
 
 To add a smooth mesh and raise one of its columns, send `{"action":"revise","gridSize":[5,7],"handles":[{"row":2,"column":3,"dy":-0.08,"move":"column"}]}` on the same IDs. Grid positions start at zero. The displacement is a proportion of the frame height. `reset: true` restores a control to its regular position. [Try the editable membrane](illustration.md#warp-several-layers-together).
 
+For [editable lettering](illustration.md#bend-letters-while-keeping-the-text-editable), use `typeset` on a text layer. Try `{"action":"set","values":{"warp":{"type":"wave","amount":-0.31}}}`, then `{"action":"set","values":{"warp":{"gridSize":[3,7],"handles":[{"row":2,"column":3,"dy":0.1}]}}}` to refine the wave. Use `inspect_text` with `glyphs: true` to read each letter's original baseline and its transformed `warpedOrigin`. Setting `values.warp` to `null` clears the distortion and retains the text and formatting.
+
 ## Work with editable brushes
 
 - Call `inspect_brush` on a stroke to read anchor positions and handles. The result also includes the biological tracks, displayed DNA letters or individual repeat placements for that kind of stroke.

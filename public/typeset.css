@@ -232,3 +232,15 @@
     font-size: 11px;
   }
 }
+#tyTabs .lab-switch button {
+  min-width: 0;
+  padding-inline: 4px;
+}
+#tyCanvas .ty-warp {
+  fill: white;
+  stroke: #6344cd;
+}
+#tyCanvas .ty-warp.active {
+  fill: #6344cd;
+  stroke: white;
+}
