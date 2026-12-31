@@ -1,53 +1,60 @@
-// Console entry point for Cellfolio's Windows desktop MCP server.
-// A GUI process can put a blank line on its inherited stdout before JS starts.
-// Keep JSON-RPC on its own pipe. Forward UTF-8 bytes directly (including lines
-// larger than the pipe buffer) and keep diagnostics on the caller's stderr.
+// Console entry point for the Windows desktop MCP server. The GUI subsystem
+// does not reliably inherit stdin. Relay the caller's UTF-8 bytes over two
+// private, single-client, local pipes. Only the exact child can attach.
+// Separate directions allow the caller to close stdin and drain responses.
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <bcrypt.h>
 #include <cstdio>
 #include <string>
+#pragma comment(lib, "bcrypt.lib")
 
-static bool send(HANDLE dest, const char* data, DWORD size) {
-    while (size) {
-        DWORD n = 0;
-        if (!WriteFile(dest, data, size, &n, nullptr) || !n) return false;
-        size -= n;
-        data += n;
-    }
-    return true;
+static HANDLE channel(const std::wstring& name) {
+    return CreateNamedPipeW(name.c_str(),
+        PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+        PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS,
+        1, 65536, 65536, 0, nullptr);
 }
 
-static bool forward(HANDLE source, HANDLE dest) {
-    char buffer[32768];
-    bool start = true;
+struct Link {
+    HANDLE pipe;
+    DWORD pid;
+    bool request;
+};
+
+static DWORD WINAPI relay(void* raw) {
+    const Link link = *static_cast<Link*>(raw);
+    if (!ConnectNamedPipe(link.pipe, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED)
+        return 10;
+    ULONG client = 0;
+    if (!GetNamedPipeClientProcessId(link.pipe, &client) || client != link.pid)
+        return 11;
+    HANDLE from = link.request ? GetStdHandle(STD_INPUT_HANDLE) : link.pipe;
+    HANDLE to = link.request ? link.pipe : GetStdHandle(STD_OUTPUT_HANDLE);
+    char data[32768];
     for (;;) {
         DWORD n = 0;
-        if (!ReadFile(source, buffer, sizeof(buffer), &n, nullptr))
-            return GetLastError() == ERROR_BROKEN_PIPE && start;
-        if (!n) return start;
-        DWORD begin = 0;
-        for (DWORD i = 0; i < n; ++i) {
-            if (buffer[i] == '\r' || (start && buffer[i] == '\n')) {
-                if (i > begin && !send(dest, buffer + begin, i - begin)) return false;
-                begin = i + 1;
-                continue;
-            }
-            if (start && buffer[i] != '{') {
-                std::fputs("Unexpected desktop output before a JSON message.\n", stderr);
-                return false;
-            }
-            start = buffer[i] == '\n';
+        if (!ReadFile(from, data, sizeof(data), &n, nullptr)) {
+            const DWORD err = GetLastError();
+            if (err != ERROR_BROKEN_PIPE && err != ERROR_PIPE_NOT_CONNECTED && err != ERROR_HANDLE_EOF)
+                return 12;
+            break;
         }
-        if (n > begin && !send(dest, buffer + begin, n - begin)) return false;
+        if (!n) break;
+        for (DWORD i = 0; i < n; ) {
+            DWORD sent = 0;
+            if (!WriteFile(to, data + i, n - i, &sent, nullptr) || !sent) return 13;
+            i += sent;
+        }
     }
-}
-
-static HANDLE inherited(DWORD id) {
-    HANDLE child = nullptr;
-    DuplicateHandle(GetCurrentProcess(), GetStdHandle(id), GetCurrentProcess(),
-                    &child, 0, TRUE, DUPLICATE_SAME_ACCESS);
-    return child;
+    if (link.request) FlushFileBuffers(link.pipe);
+    DisconnectNamedPipe(link.pipe);
+    CloseHandle(link.pipe);
+    return 0;
 }
 
 int wmain(int argc, wchar_t** argv) {
@@ -66,34 +73,72 @@ int wmain(int argc, wchar_t** argv) {
     std::wstring command = L"\"" + exe + L"\" --mcp";
     if (smoke) command += L" --smoke-test";
 
-    HANDLE read = nullptr;
-    STARTUPINFOW input{};
-    input.cb = sizeof(input);
-    input.dwFlags = STARTF_USESTDHANDLES;
-    input.hStdInput = inherited(STD_INPUT_HANDLE);
-    input.hStdError = inherited(STD_ERROR_HANDLE);
-    SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};
-    if (!input.hStdInput || !input.hStdError ||
-        !CreatePipe(&read, &input.hStdOutput, &sa, 0) ||
-        !SetHandleInformation(read, HANDLE_FLAG_INHERIT, 0)) return 4;
+    UCHAR random[16];
+    if (BCryptGenRandom(nullptr, random, sizeof(random), BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0)
+        return 4;
+    std::wstring token;
+    for (const auto b : random) {
+        token += L"0123456789abcdef"[b >> 4];
+        token += L"0123456789abcdef"[b & 15];
+    }
+    const std::wstring base = L"\\\\.\\pipe\\Cellfolio-MCP-" + token;
+    const HANDLE input = channel(base + L"-in"), output = channel(base + L"-out");
+    if (input == INVALID_HANDLE_VALUE || output == INVALID_HANDLE_VALUE ||
+        !SetEnvironmentVariableW(L"CELLFOLIO_MCP_CHANNEL", token.c_str())) return 5;
     SetEnvironmentVariableW(L"ELECTRON_RUN_AS_NODE", nullptr);
     SetEnvironmentVariableW(L"ELECTRON_NO_ATTACH_CONSOLE", L"1");
+
+    // The child has no access to the caller's stdin or stdout. Keep diagnostic
+    // messages on stderr, including startup errors before the pipes connect.
+    SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdInput = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
+    startup.hStdOutput = CreateFileW(L"NUL", GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
+    if (!DuplicateHandle(GetCurrentProcess(), GetStdHandle(STD_ERROR_HANDLE), GetCurrentProcess(),
+                         &startup.hStdError, 0, TRUE, DUPLICATE_SAME_ACCESS))
+        startup.hStdError = startup.hStdOutput;
+    SetHandleInformation(GetStdHandle(STD_INPUT_HANDLE), HANDLE_FLAG_INHERIT, 0);
+    SetHandleInformation(GetStdHandle(STD_OUTPUT_HANDLE), HANDLE_FLAG_INHERIT, 0);
     PROCESS_INFORMATION process{};
     if (!CreateProcessW(exe.c_str(), command.data(), nullptr, nullptr, TRUE,
-                        CREATE_NO_WINDOW, nullptr, nullptr, &input, &process)) {
+                        CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
         std::fprintf(stderr, "Cellfolio could not start (%lu).\n", GetLastError());
-        return 5;
+        return 6;
     }
-    CloseHandle(input.hStdInput);
-    CloseHandle(input.hStdOutput);
-    CloseHandle(input.hStdError);
     CloseHandle(process.hThread);
-    const bool ok = forward(read, GetStdHandle(STD_OUTPUT_HANDLE));
-    CloseHandle(read);
-    if (!ok) TerminateProcess(process.hProcess, 6);
-    WaitForSingleObject(process.hProcess, INFINITE);
-    DWORD code = 1;
-    GetExitCodeProcess(process.hProcess, &code);
-    CloseHandle(process.hProcess);
-    return ok ? static_cast<int>(code) : 6;
+    Link incoming{input, process.dwProcessId, true};
+    Link outgoing{output, process.dwProcessId, false};
+    HANDLE tasks[] = {
+        process.hProcess,
+        CreateThread(nullptr, 0, relay, &outgoing, 0, nullptr),
+        CreateThread(nullptr, 0, relay, &incoming, 0, nullptr),
+    };
+    DWORD count = 3;
+    for (;;) {
+        DWORD event = WaitForMultipleObjects(count, tasks, FALSE, INFINITE);
+        if (event == WAIT_OBJECT_0) {
+            DWORD code = 1, forwarded = 0;
+            GetExitCodeProcess(process.hProcess, &code);
+            if (WaitForSingleObject(tasks[1], 5000) != WAIT_OBJECT_0 ||
+                !GetExitCodeThread(tasks[1], &forwarded)) forwarded = 7;
+            if (code || forwarded)
+                std::fprintf(stderr, "Cellfolio MCP stopped (editor %lu, response %lu).\n", code, forwarded);
+            // Returning from main also releases a reader waiting for caller input.
+            return static_cast<int>(code ? code : forwarded);
+        }
+        DWORD reason = 8;
+        if (event == WAIT_OBJECT_0 + 1 || event == WAIT_OBJECT_0 + 2)
+            GetExitCodeThread(tasks[event - WAIT_OBJECT_0], &reason);
+        if (!reason) {
+            // At EOF the app finishes the last request and flushes its replies.
+            if (event == WAIT_OBJECT_0 + 2) count = 2;
+            else count = 1;
+            continue;
+        }
+        std::fprintf(stderr, "Cellfolio MCP channel stopped (%lu).\n", reason);
+        TerminateProcess(process.hProcess, reason);
+        return static_cast<int>(reason);
+    }
 }

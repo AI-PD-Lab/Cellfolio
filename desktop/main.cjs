@@ -69,7 +69,23 @@ const desktopTools = () =>
     ...(smoke ? { lumenHome: app.getPath('userData') } : {}),
     reveal: (folder) => shell.openPath(folder),
   })
+// A Windows GUI process can start with closed standard handles. The installed
+// console entry point supplies a fresh local channel pair for this invocation.
+async function mcpStreams() {
+  const name = process.env.CELLFOLIO_MCP_CHANNEL
+  if (process.platform !== 'win32' || !name) return { input: process.stdin, output: process.stdout }
+  delete process.env.CELLFOLIO_MCP_CHANNEL
+  if (!/^[0-9a-f]{32}$/.test(name)) throw Error('Invalid local MCP channel.')
+  const { createConnection } = require('node:net')
+  const { once } = require('node:events')
+  const base = '\\\\.\\pipe\\Cellfolio-MCP-' + name
+  const input = createConnection(base + '-in'),
+    output = createConnection(base + '-out')
+  await Promise.all([once(input, 'connect'), once(output, 'connect')])
+  return { input, output, local: true }
+}
 async function rpc() {
+  const { input, output, local: channel } = await mcpStreams()
   const { createInterface } = require('node:readline')
   const { engine } = await import('../scripts/common.mjs')
   const { diskStore } = await import('../scripts/store.mjs')
@@ -94,15 +110,19 @@ async function rpc() {
       },
     )
   const api = service(engine, diskStore(data), base, local)
-  for await (const line of createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+  for await (const line of createInterface({ input, crlfDelay: Infinity })) {
     let response
     try {
       response = await api.rpc(JSON.parse(line))
     } catch {
       response = { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Malformed request' } }
     }
-    if (response) process.stdout.write(JSON.stringify(response) + '\n')
+    if (response)
+      await new Promise((resolve, reject) =>
+        output.write(JSON.stringify(response) + '\n', (e) => (e ? reject(e) : resolve())),
+      )
   }
+  if (channel) await new Promise((resolve) => output.end(resolve))
   app.quit()
 }
 const cssPolicy =
