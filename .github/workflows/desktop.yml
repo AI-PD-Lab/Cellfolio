@@ -16,7 +16,7 @@ on:
           - linux-x64
           - linux-arm64
       stage:
-        description: Attach verified installers to the matching draft release
+        description: Attach all seven verified installers to the matching draft release
         type: boolean
         default: false
 
@@ -100,6 +100,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python desktop/installers.py --rpm
+          bash desktop/verify-rpm.sh release/downloads/*.rpm
           sudo apt-get install -y ./release/downloads/*.deb
           desktop-file-validate /usr/share/applications/cellfolio.desktop
           test "$(stat -c '%u:%g:%a' /opt/cellfolio/chrome-sandbox)" = 0:0:4755
@@ -118,7 +119,7 @@ jobs:
           python -c "import hashlib, pathlib; files=sorted(pathlib.Path.cwd().glob('Cellfolio-*')); assert files; [print(hashlib.file_digest(p.open('rb'),'sha256').hexdigest()+'  '+p.name) for p in files]" > "$TARGET.sha256"
           cat "$TARGET.sha256"
       - name: Keep the verified packages until staging
-        if: inputs.stage && github.ref == 'refs/heads/main'
+        if: inputs.stage && inputs.target == 'all' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/build/desktop-'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installers-${{ matrix.pair }}
@@ -129,7 +130,7 @@ jobs:
 
   stage:
     needs: package
-    if: inputs.stage && github.ref == 'refs/heads/main'
+    if: inputs.stage && inputs.target == 'all' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/build/desktop-'))
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -147,8 +148,27 @@ jobs:
         run: |
           set -euo pipefail
           version=$(gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" | jq -er .version)
+          test "$GITHUB_REF" = refs/heads/main || test "$GITHUB_REF" = "refs/heads/build/desktop-$version"
           test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
           test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)" = "$GITHUB_SHA"
-          cat *.sha256 | LC_ALL=C sort -k2 > SHA256SUMS.txt
+          test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" = 0
+          # The Windows host writes CRLF lines. Keep one portable checksum file.
+          cat *.sha256 | tr -d '\r' | LC_ALL=C sort -k2 > SHA256SUMS.txt
           sha256sum --strict -c SHA256SUMS.txt
-          gh release upload "v$version" --repo "$GITHUB_REPOSITORY" Cellfolio-* SHA256SUMS.txt
+          expected=(
+            Cellfolio-Linux-aarch64.rpm
+            Cellfolio-Linux-amd64.deb
+            Cellfolio-Linux-arm64.deb
+            Cellfolio-Linux-x86_64.rpm
+            Cellfolio-Windows-x64.exe
+            Cellfolio-macOS-Apple-silicon.dmg
+            Cellfolio-macOS-Intel.dmg
+          )
+          diff -u <(printf '%s\n' "${expected[@]}") <(cut -c 67- SHA256SUMS.txt)
+          for file in "${expected[@]}"; do
+            test -f "$file" && test -s "$file" && test ! -L "$file" || exit 1
+            test "$(stat -c %s "$file")" -lt 2147483648
+          done
+          gh release upload "v$version" --repo "$GITHUB_REPOSITORY" "${expected[@]}" SHA256SUMS.txt
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name, .size] | @tsv'
+          test "$(gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length')" = 8

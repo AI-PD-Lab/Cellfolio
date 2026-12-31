@@ -120,11 +120,11 @@ The [desktop workflow](../.github/workflows/desktop.yml) is started by hand. A n
 | --- | --- | --- |
 | macOS | [Disk image](disk_image.py) with a drag-to-Applications window | Validate the signature and compressed image, mount it read-only, copy to a fresh directory, eject and start the copy. |
 | Windows | [Per-user setup](setup.iss) with the native [MCP launcher](mcp_windows.cc) | On a disposable hosted account, install in a path containing spaces and Unicode, check the Start shortcut and file handlers, run the app and MCP, uninstall and verify removal. |
-| Linux | [Debian and RPM packages](installers.py) with a desktop entry, file types and application icon | Install the Debian package, check the desktop entry and helper permissions, start the app under a virtual display and compare the extracted RPM payload. |
+| Linux | [Debian and RPM packages](installers.py) with a desktop entry, file types and application icon | Install and remove the RPM on Fedora, load both science catalogs, install the Debian package, check the desktop entry and helper permissions, start the app under a virtual display and compare the extracted RPM payload. |
 
 All five targets run [the installed application check](verify-package.mjs) with an isolated profile. It verifies the model digest, matching engine version, offline editor startup and the project MCP server. The output files appear under `release/downloads`. Mac builds use ad hoc signing. These checks do not confer publisher certificates or notarization.
 
-For release staging, create a draft for the package version with the complete commit ID as its target. Run **Desktop packages** from the same commit on `main` with all targets and the draft option selected. Staging checks the hashes and uploads to that draft only. Review all seven installers and `SHA256SUMS.txt` before publishing. See [installation and first launch](../docs/install.md).
+For release staging, create a draft for the package version with the complete commit ID as its target. Run **Desktop packages** from the same commit on `main` or `build/desktop-VERSION` with all targets and the draft option selected. Staging checks the hashes and uploads to that draft only. Review all seven installers and `SHA256SUMS.txt` before publishing. See [installation and first launch](../docs/install.md).
 
 ## Hosted editor
 
