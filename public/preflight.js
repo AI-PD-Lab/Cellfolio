@@ -374,7 +374,7 @@ const Preflight = (() => {
       ppi: round(Math.min(x, y)),
     }
     const m = ScaleMarks.visible(frame ? {...layer, picture: undefined} : layer),
-      aspect = m ? m.width / m.height : w / h
+      aspect = m && !m.unitY ? m.width / m.height : w / h
     const factor = dx / dy / aspect
     return { row, factor, m, ppi: Math.min(x,y) }
   }
@@ -450,7 +450,7 @@ const Preflight = (() => {
           'Displayed width to height differs by ' +
             round(Math.abs(1 - factor) * 100) +
             '% from the ' +
-            (m ? 'calibrated field.' : 'source pixels.'),
+            (m && !m.unitY ? 'calibrated field.' : 'source pixels.'),
           'review',
         )
     }

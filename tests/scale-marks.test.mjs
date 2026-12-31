@@ -128,3 +128,71 @@ test(
     assert.equal((await read(newUnits.id)).doc.things[0].scaleBar, undefined)
   },
 )
+
+test('Keep distinct map units through resizing, cropping, frames, validation and vector output', () => {
+  const field = { width: 64, height: 24, unit: 'µm', unitY: 's' }
+  const horizontal = edit(mark({ field, values: { length: 8 } }))
+  assert.equal(M.plan(horizontal).text, '8 µm')
+  const vertical = edit(mark({ field, values: { axis: 'y', length: 6 } }))
+  assert.equal(M.plan(vertical).text, '6 s')
+  assert.equal(M.plan(vertical).span, 30)
+  assert.match(M.draw(vertical), /data-scale-unit="s"/)
+  const clipped = edit(mark({ field, values: { axis: 'y', length: 6 } }), cmd('crop', { w: 1, h: 0.5 }))
+  assert.equal(M.plan(clipped).span, 60)
+  assert.equal(E.validate({ ...image, things: [clipped] }).things[0].metric.unitY, 's')
+  assert.equal(M.plan({ ...vertical, picture: { fit: 'cover', angle: 90 } }).unit, 'µm')
+  const angled = { ...vertical, picture: { fit: 'cover', angle: 35 } }
+  assert.ok(M.plan(angled).warning)
+  assert.equal(M.draw(angled), '')
+  assert.equal(
+    M.plan(edit(mark({ field: { ...field, unitY: '°' }, values: { axis: 'y', length: 6 } }))).text,
+    '6°',
+  )
+  assert.throws(() => edit(mark({ field: { ...field, unitY: '<script>' } })), /short measurement/)
+  assert.throws(() => edit(mark({ field: { ...field, height: undefined } })), /height/)
+  assert.equal(edit(mark({ field: { ...field, unitY: 'µm' } })).metric.unitY, undefined)
+})
+test(
+  'Image Lab exports time, distance and angle bars in their own units',
+  { skip: !enabled },
+  async (t) => {
+    const science = scienceService()
+    t.after(() => science.close())
+    const { execute, read } = service(E, memory(), 'http://127.0.0.1:4173', science)
+    const path = { type: 'line', x1: 20, y1: 30, x2: 110, y2: 30 }
+    const steps = [{ op: 'tracking.kymograph', roi: path, params: { axis: 'T' } }]
+    const placed = await execute('edit_image', { sources: [{ sample: 'timelapse' }], recipe: { steps } })
+    const o = (await read(placed.id)).doc.things[0]
+    assert.equal(o.metric.unit, 'µm')
+    assert.equal(o.metric.unitY, 'sec')
+    assert.equal(o.metric.height, 32)
+    const bar = await execute('edit_figure', { id: placed.id, commands: [markFor(o.id, 4)] })
+    function markFor(id, length) {
+      return cmd('scaleBar', { values: { axis: 'y', length } }, id)
+    }
+    const v = (await read(bar.id)).doc.things[0]
+    assert.equal(M.plan(v).text, '4 sec')
+    assert.equal(M.plan(v).span / v.h, 1 / 8)
+    const svg = await E.graphics().svg((await read(bar.id)).doc)
+    assert.match(svg, /data-scale-unit="sec"/)
+    const rotated = await execute('edit_image', {
+      id: bar.id,
+      object: o.id,
+      recipe: { steps: [...steps, { op: 'image.rotate90' }] },
+    })
+    const after = (await read(rotated.id)).doc.things[0]
+    assert.equal(after.metric.unitY, 'µm')
+    assert.equal(after.metric.unit, 'sec')
+    assert.equal(after.scaleBar, undefined)
+    const polar = await execute('edit_image', {
+      sources: [{ sample: 'spots' }],
+      recipe: { steps: [{ op: 'image.warp_polar' }] },
+    })
+    const pol = (await read(polar.id)).doc.things[0]
+    assert.equal(pol.metric.unitY, '°')
+    assert.equal(pol.metric.height, 360)
+    const fixed = await execute('edit_figure', { id: polar.id, commands: [markFor(pol.id, 90)] })
+    assert.equal(M.plan((await read(fixed.id)).doc.things[0]).text, '90°')
+    assert.equal(M.plan((await read(fixed.id)).doc.things[0]).span / pol.h, 1 / 4)
+  },
+)

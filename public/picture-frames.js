@@ -144,10 +144,12 @@ const PictureFrames = (() => {
     const rad = ((t.angle + extraAngle) * Math.PI) / 180
     const c = Math.cos(rad),
       s = Math.sin(rad)
+    const units = ScaleMarks.orientedUnits(m, c, s)
+    if (!units) return null
     const edge = (x, y) => [o.w * Math.hypot(x * c, y * s), o.h * Math.hypot(x * s, y * c)]
     const [width, height] = edge(widthPerUnit, heightPerUnit)
     const [columns, rows] = m.columns ? edge(m.columns / t.width, m.rows / t.height) : []
-    return { ...m, width, height, ...(columns ? { columns, rows } : {}) }
+    return { ...m, ...units, width, height, ...(columns ? { columns, rows } : {}) }
   }
   function initial(o) {
     const rect = empty(o)

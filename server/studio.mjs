@@ -2202,7 +2202,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (update) {
       check(!a.box?.id || a.box.id === target.id, 'Keep the current ID or create a copy.')
       const { trace, vector, pdbCode, imageLab, metric, ...base } = target
-      if (!attrs.metric || attrs.metric.unit !== metric?.unit) delete base.scaleBar
+      if (!attrs.metric || editor.ScaleMarks.axisUnit(attrs.metric, base.scaleBar?.axis) !== editor.ScaleMarks.axisUnit(metric, base.scaleBar?.axis)) delete base.scaleBar
       const source = result.sources[0].shape
       if (source.x / source.y !== w / h || target.imageLab?.recipe?.presentation) {
         if (!target.picture) {

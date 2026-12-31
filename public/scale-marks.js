@@ -27,12 +27,22 @@ const ScaleMarks = (() => {
       unit: unit(v.unit),
       source: v.source === 'lab' ? 'lab' : 'manual',
     }
+    if (v.unitY != null && unit(v.unitY) !== m.unit) m.unitY = unit(v.unitY)
     if (v.columns != null || v.rows != null) {
       m.columns = n(v.columns, 1, 1e8, 'source columns')
       m.rows = n(v.rows, 1, 1e8, 'source rows')
       ok(Number.isInteger(m.columns) && Number.isInteger(m.rows), 'Use whole numbers for source pixels.')
     }
     return m
+  }
+  const axisUnit = (m, axis = 'x') => (axis === 'y' && m?.unitY) || m?.unit
+  // A tilted line cannot combine distance with duration or angle. At a
+  // quarter turn each edge lies on the other axis, so swap the units.
+  function orientedUnits(m, c, s) {
+    if (!m?.unitY) return { unit: m?.unit }
+    if (Math.abs(s) < 1e-8) return { unit: m.unit, unitY: m.unitY }
+    if (Math.abs(c) < 1e-8) return { unit: m.unitY, unitY: m.unit }
+    return null
   }
   function fromLab(answer, recipe = {}) {
     const im = answer.images?.[answer.image],
@@ -49,14 +59,17 @@ const ScaleMarks = (() => {
     )
       return {}
     const { x: columns, y: rows } = im.shape
+    const a = im.scanAxes
+    if (a && (a.x?.count !== columns || a.y?.count !== rows)) return {}
     try {
       return {
         metric: metric({
           columns,
           rows,
-          width: columns * c.pixel_width,
-          height: rows * c.pixel_height,
-          unit: c.unit,
+          width: columns * (a ? Math.abs(a.x.step) : c.pixel_width),
+          height: rows * (a ? Math.abs(a.y.step) : c.pixel_height),
+          unit: a?.x.unit ?? c.unit,
+          unitY: a?.y.unit,
           source: 'lab',
         }),
       }
@@ -122,8 +135,9 @@ const ScaleMarks = (() => {
     const m = visible(o)
     if (!m && o.metric && o.picture)
       return {
-        warning:
-          'Fill the picture frame with the calibrated image and remove any inner shape mask to show a scale bar.',
+        warning: o.metric.unitY
+          ? 'Align the map with the frame axes and fill the frame to show a scale bar.'
+          : 'Fill the picture frame with the calibrated image and remove any inner shape mask to show a scale bar.',
       }
     if (!m) return { warning: 'Calibrate the image before showing its scale.' }
     if (o.plane) return { warning: 'Return the image to a flat view to use a calibrated scale.' }
@@ -144,7 +158,8 @@ const ScaleMarks = (() => {
               : 1
     const length = v.length || choose(total * usable)
     const span = (length / total) * w,
-      text = human(length) + ' ' + m.unit
+      labelUnit = axisUnit(m, v.axis),
+      text = human(length) + (labelUnit === '°' ? '' : ' ') + labelUnit
     if (!o.w || !o.h || span > usable * w * 0.97)
       return { warning: 'The bar exceeds the visible field. Use a shorter length or Auto.' }
     const pad = Math.min(v.margin, Math.max(0, (usable * w - span) / 2), h * 0.06)
@@ -165,7 +180,7 @@ const ScaleMarks = (() => {
     return {
       text,
       length,
-      unit: m.unit,
+      unit: labelUnit,
       span,
       field: total,
       x,
@@ -252,15 +267,19 @@ const ScaleMarks = (() => {
       ok(f && typeof f === 'object', 'Choose the physical dimensions of the complete image.')
       const width = f.width,
         unit = f.unit
-      const ratio = o.metric
-        ? o.metric.height / o.metric.width
-        : o.picture
-          ? 1 / PictureFrames.aspect({ ...o, crop: undefined })
-          : (o.h * (o.crop?.w || 1)) / (o.w * (o.crop?.h || 1))
+      if (f.unitY != null && f.unitY !== unit)
+        ok(f.height != null, 'Enter the height for independently calibrated axes.')
+      const ratio =
+        o.metric && !o.metric.unitY
+          ? o.metric.height / o.metric.width
+          : o.picture
+            ? 1 / PictureFrames.aspect({ ...o, crop: undefined })
+            : (o.h * (o.crop?.w || 1)) / (o.w * (o.crop?.h || 1))
       o.metric = metric({
         width,
         height: f.height ?? width * ratio,
         unit,
+        unitY: f.unitY,
         columns: f.columns,
         rows: f.rows,
         source: 'manual',
@@ -278,7 +297,7 @@ const ScaleMarks = (() => {
   const guide = () => ({
     defaults,
     instructions:
-      'Set field:{width,height,unit} for the complete uncropped image. Height defaults to the current field aspect. Placing an Image Lab plane supplies the processed image calibration automatically. Use values for display. length:0 selects a 1, 2 or 5 × power of ten length. The mark follows the scale of the cropped view. No implicit unit conversions. display:false keeps calibration only. clear:true hides the mark. Add forget:true to remove calibration.',
+      'Set field:{width,height,unit} for the complete uncropped image. For axes with different units, also supply unitY and height. Otherwise height defaults to the current field aspect. Placing an Image Lab plane supplies the processed image calibration automatically. Use values for display. length:0 selects a 1, 2 or 5 × power of ten length. The mark follows the scale of the cropped view. No implicit unit conversions. display:false keeps calibration only. clear:true hides the mark. Add forget:true to remove calibration.',
     positions:
       'axis x is horizontal with side start (top) or end (bottom). For axis y, start is the right side and end is the left. align start, center or end positions the mark along the edge. weight, fs and margin are in page px. Use #rrggbb for color and back, or back none.',
     example: {
@@ -290,5 +309,5 @@ const ScaleMarks = (() => {
       },
     },
   })
-  return { defaults, settings, fromLab, metric, plan, draw, visible, apply, guide }
+  return { defaults, settings, fromLab, metric, axisUnit, orientedUnits, plan, draw, visible, apply, guide }
 })()

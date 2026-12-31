@@ -204,11 +204,17 @@ const InsetUI = (() => {
         m = p.scale.metric
       q('marks').hidden = !m
       q('calibration').textContent = m
-        ? 'Field ' + pair(short(m.width), short(m.height)) + ' ' + m.unit
+        ? 'Field ' + ScaleUI.dimensions(m)
         : 'Use one visible, calibrated image as a source to add a scale bar.'
       if (m) {
         const bar = ScaleUI.read()
-        if (bar && bar.length && v.barUnit && m.unit !== v.barUnit && bar.length === v.bar?.length)
+        if (
+          bar &&
+          bar.length &&
+          v.barUnit &&
+          ScaleMarks.axisUnit(m, bar.axis) !== v.barUnit &&
+          bar.length === v.bar?.length
+        )
           throw Error('Image units changed. Choose a new scale bar length or Auto.')
         if (bar) I.update(a, doc.things, { bar })
       }

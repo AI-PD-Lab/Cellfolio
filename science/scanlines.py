@@ -913,9 +913,11 @@ def make_map(ctx, channels, axis, first, last, every, transpose, **options):
         )
     for ch, c in zip(out.display.channels, chan):
         ch.lut = img.display.channels[c].lut
-    out.metadata["scan_axes"] = dict(
-        zip(("x", "y"), [dict(label=v[0], start=v[1], step=v[2], count=v[3]) for v in meta])
-    )
+    units = (unit, grid.unit) if transpose else (grid.unit, unit)
+    out.metadata["scan_axes"] = {
+        axis_name: dict(label=v[0], start=v[1], step=v[2], count=v[3], unit=axis_unit)
+        for axis_name, v, axis_unit in zip(("x", "y"), meta, units)
+    }
     out.display.mode = img.display.mode
     out.display.c = chan.index(img.display.c) if img.display.c in chan else 0
     return OpResult(

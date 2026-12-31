@@ -742,7 +742,7 @@ const GuideBook = (() => {
       ],
       [
         'Add a scale bar',
-        'Select the calibrated image on the figure. Confirm units, bar length, placement and contrast.',
+        'Select the calibrated image on the figure. Confirm units, bar length, placement and contrast. Maps can use a separate vertical unit for time or angle. Changing the bar direction picks the corresponding unit.',
         'scaleBar',
       ],
     ],

@@ -200,3 +200,25 @@ test('MCP returns view geometry, filters raw snapshot data and preserves artwork
   assert.equal(status.insets[0].linked, false)
   assert.doesNotMatch(JSON.stringify(status), /"frozen":|insetDrawing/)
 })
+
+test('Inset measurements follow the corresponding time axis and withhold oblique units', () => {
+  const map = edit(
+    im,
+    cmd('scaleBar', { field: { width: 200, height: 45, unit: 'µm', unitY: 's' }, display: false }, 'a'),
+  )
+  const a = edit(map, build({ bar: { axis: 'y', length: 5 } }))
+  assert.equal(one(a).inset.barUnit, 's')
+  const y = I.plan(one(a), a.things)
+  assert.equal(y.bar.text, '5 s')
+  near(y.bar.span, (5 * 300) / 22.5)
+  const b = edit(a, cmd('set', { values: { rot: 90 } }, 'a'))
+  const after = I.plan(one(b), b.things)
+  assert.equal(after.scale.metric.unit, 's')
+  assert.equal(after.scale.metric.unitY, 'µm')
+  assert.match(after.bar.warning, /units changed/)
+  const x = edit(b, revise('update', { values: { bar: { axis: 'x', length: 4 } } }))
+  assert.equal(I.plan(one(x), x.things).bar.text, '4 s')
+  const oblique = edit(a, cmd('set', { values: { rot: 30 } }, 'a'))
+  assert.equal(I.plan(one(oblique), oblique.things).scale.metric, undefined)
+  assert.ok(I.plan(one(oblique), oblique.things).bar.warning)
+})

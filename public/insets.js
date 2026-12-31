@@ -245,10 +245,12 @@ const Insets = (() => {
     const x = m.width / o.w,
       y = m.height / o.h
     const [c, s] = G.rotate(1, 0, o.picture ? 0 : o.rot || 0)
+    const units = ScaleMarks.orientedUnits(m, c, s)
+    if (!units) return
     return {
       width: f.w * Math.hypot(x * c, y * s),
       height: f.h * Math.hypot(y * c, x * s),
-      unit: m.unit,
+      ...units,
       source: 'inset',
     }
   }
@@ -265,7 +267,7 @@ const Insets = (() => {
     const m = calibration(items, f)
     const scale = { w: o.w, h: o.h, metric: m, scaleBar: v.bar }
     const bar =
-      v.barUnit && m && m.unit !== v.barUnit
+      v.barUnit && m && ScaleMarks.axisUnit(m, v.bar?.axis) !== v.barUnit
         ? { warning: 'Image units changed. Check the inset bar length.' }
         : ScaleMarks.plan(scale, v.bar, v.shape)
     const warning = !items.length ? 'All inset sources are hidden or missing.' : bar?.warning
@@ -326,7 +328,7 @@ const Insets = (() => {
       layerName: a.layerName || 'Magnified detail',
       inset: v,
     }
-    if (v.bar && !v.barUnit) v.barUnit = plan(o, d.things).scale.metric?.unit
+    if (v.bar && !v.barUnit) v.barUnit = ScaleMarks.axisUnit(plan(o, d.things).scale.metric, v.bar.axis)
     return o
   }
   function update(o, things, values = {}, ids) {
@@ -343,7 +345,8 @@ const Insets = (() => {
       ...(values.bar ? { bar: { ...prior.bar, ...values.bar } } : {}),
     })
     o.inset = { ...v, ...source }
-    if (values.bar && values.barUnit == null) o.inset.barUnit = plan(o, things).scale.metric?.unit
+    if (values.bar && values.barUnit == null)
+      o.inset.barUnit = ScaleMarks.axisUnit(plan(o, things).scale.metric, o.inset.bar.axis)
     delete o.insetDrawing
     return o
   }

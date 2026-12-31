@@ -21,6 +21,7 @@ from PIL import Image
 from core import clean, finite, integer, require, series
 import sequence
 import display_luts
+import map_axes
 from regions import attributes, mask_data, export_regions, record, tiff_annotations
 from image_files import (
     decode,
@@ -294,6 +295,8 @@ def configure(session, settings, roi=None):
     fields(
         cal, {"pixel_width", "pixel_height", "pixel_depth", "unit", "frame_interval", "time_unit", "value_unit"}
     )
+    if set(cal).intersection({'unit', 'pixel_width', 'pixel_height'}):
+        img.metadata.pop('scan_axes', None)
     for k, v in cal.items():
         if k.endswith("unit"):
             require(isinstance(v, str) and len(v) <= 20, "Provide a short unit name.")
@@ -875,6 +878,7 @@ def run_step(session, step, index, ops, output, active_roi, *, scan_number=0):
         item["created"] = [
             list(session.images).index(id_) for id_ in response["new_images"] if id_ in session.images
         ]
+    map_axes.update(key, img, session.active, params, roi, output["notes"])
     if response.get("message"):
         item["message"] = str(response["message"])[:400]
     output["history"].append(item)

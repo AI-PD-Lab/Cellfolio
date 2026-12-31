@@ -79,6 +79,16 @@ const ScaleUI = (() => {
     })
   }
   const short = (x) => String(+x.toPrecision(6))
+  function dimensions(m) {
+    return (
+      short(m.width) +
+      (m.unitY ? ' ' + m.unit : '') +
+      ' × ' +
+      short(m.height) +
+      ' ' +
+      ScaleMarks.axisUnit(m, 'y')
+    )
+  }
   function describe(o) {
     const p = ScaleMarks.plan(o),
       m = ScaleMarks.visible(o)
@@ -86,15 +96,7 @@ const ScaleUI = (() => {
       return p?.warning || 'Calibration saved. Fill the frame to measure the visible field.'
     if (!m) return 'Enter the physical size of the full image.'
     if (p?.warning) throw Error(p.warning)
-    return (
-      'Visible field ' +
-      short(m.width) +
-      ' × ' +
-      short(m.height) +
-      ' ' +
-      m.unit +
-      (p ? ' · ' + p.text + ' = ' + round(p.span) + ' page px' : '')
-    )
+    return 'Visible field ' + dimensions(m) + (p ? ' · ' + p.text + ' = ' + round(p.span) + ' page px' : '')
   }
   function dialogUI(source) {
     const m = source.metric
@@ -105,22 +107,28 @@ const ScaleUI = (() => {
         '<button type="button" class="border" id="smSeparate">Place a separate editable bar…</button></div>' +
         '<div class="smInput"><b>Full field before cropping</b>' +
         '<p class="sub">' +
-        (m?.source === 'lab'
-          ? m.unit === 'px'
-            ? 'Image Lab supplied pixel dimensions. Enter physical dimensions to change units.'
-            : 'Using the processed Image Lab calibration.'
-          : 'Use the known full field width. If height is blank it follows the source aspect ratio.') +
+        (m?.unitY
+          ? 'This map has different units on each axis. Direction determines the unit of the bar.'
+          : m?.source === 'lab'
+            ? m.unit === 'px'
+              ? 'Image Lab supplied pixel dimensions. Enter physical dimensions to change units.'
+              : 'Using the processed Image Lab calibration.'
+            : 'Use the known full field width. If height is blank it follows the source aspect ratio.') +
         '</p>' +
         '<div class="plotRow">' +
         numericField('smWidth', 'Width', m?.width ?? '', 1e-15, 1e21, 'any') +
         '<label>Height<input id="smHeight" type="number" step="any" min="1e-15" max="1e21" value="' +
         (m?.height ?? '') +
         '" placeholder="Auto"></label>' +
-        '<label>Unit<input id="smUnit" list="smUnits" maxlength="24" value="' +
+        '</div><div class="plotRow"><label>Horizontal unit<input id="smUnit" list="smUnits" maxlength="24" value="' +
         esc(m?.unit || 'µm') +
         '"><datalist id="smUnits">' +
-        ['nm', 'µm', 'mm', 'cm', 'Å', 'pm', 'px'].map((v) => '<option value="' + v + '">').join('') +
-        '</datalist></label></div>' +
+        ['nm', 'µm', 'mm', 'cm', 'Å', 'pm', 'px', 'ms', 's', 'min', 'h', 'frame', '°']
+          .map((v) => '<option value="' + v + '">')
+          .join('') +
+        '</datalist></label><label>Vertical unit<input id="smUnitY" list="smUnits" maxlength="24" placeholder="Same as horizontal" value="' +
+        esc(m?.unitY || '') +
+        '"></label></div>' +
         html(source.scaleBar) +
         '<p class="iconError" role="status"></p></div></div>',
       'Apply scale',
@@ -131,11 +139,19 @@ const ScaleUI = (() => {
       const args = values ? { values } : { display: false }
       const width = $('#smWidth').valueAsNumber,
         height = $('#smHeight').valueAsNumber,
-        unit = $('#smUnit').value.trim()
-      if (!m || width !== m.width || height !== m.height || unit !== m.unit) {
+        unit = $('#smUnit').value.trim(),
+        unitY = $('#smUnitY').value.trim() || unit
+      if (
+        !m ||
+        width !== m.width ||
+        height !== m.height ||
+        unit !== m.unit ||
+        unitY !== ScaleMarks.axisUnit(m, 'y')
+      ) {
         args.field = {
           width: fieldNumber('smWidth'),
           unit,
+          ...(unitY === unit ? {} : { unitY }),
           ...($('#smHeight').value ? { height: fieldNumber('smHeight') } : {}),
         }
       }
@@ -159,7 +175,7 @@ const ScaleUI = (() => {
     }
     if (!m) $('#smWidth').focus()
   }
-  return { html, read, describe, dialogUI }
+  return { html, read, dimensions, describe, dialogUI }
 })()
 acts.scaleBar = () => {
   const source = one()

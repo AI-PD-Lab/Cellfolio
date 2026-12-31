@@ -256,10 +256,24 @@ async function openImageLab({
     bounds()
   }
   const compact = (s) => String(+Number(s).toPrecision(6))
+  const axisLabel = (axis) => (axis.unit === 'pixel' ? 'px' : axis.unit)
   function describeRoi(r) {
     if (!r) return ''
     if (r.type === 'line') {
       const c = stored().calibration
+      const axes = stored().scanAxes
+      if (axes && axes.x.unit !== axes.y.unit) {
+        return (
+          'Δx ' +
+          compact((r.x2 - r.x1) * axes.x.step) +
+          ' ' +
+          axisLabel(axes.x) +
+          ' · Δy ' +
+          compact((r.y2 - r.y1) * axes.y.step) +
+          ' ' +
+          axisLabel(axes.y)
+        )
+      }
       const length = Math.hypot((r.x2 - r.x1) * c.pixel_width, (r.y2 - r.y1) * c.pixel_height)
       return compact(length) + ' ' + unitTitle(stored())
     }
@@ -1270,21 +1284,29 @@ async function openImageLab({
             ],
           })
         : '')
-    const calibration =
-      both(
-        f('cal.pixel_width', 'Pixel width', cal.pixel_width, 'number', { min: 1e-15 }),
-        f('cal.pixel_height', 'Pixel height', cal.pixel_height, 'number', { min: 1e-15 }),
-      ) +
-      both(
-        f('cal.pixel_depth', 'Slice spacing', cal.pixel_depth, 'number', { min: 1e-15 }),
-        f('cal.unit', 'Unit', cal.unit, 'text', { maxlength: 20 }),
-      ) +
-      both(
-        f('cal.frame_interval', 'Frame interval', cal.frame_interval, 'number', { min: 0 }),
-        f('cal.time_unit', 'Time unit', cal.time_unit, 'text', { maxlength: 20 }),
-      ) +
-      b('op:image.set_scale_from_line', 'ruler', 'Set scale from line', '', 'lab-link') +
-      b('op:overlay.scale_bar', 'scaling', 'Add scale bar', '', 'lab-link')
+    const axisInfo = im.scanAxes
+    const independent = axisInfo && axisInfo.x.unit !== axisInfo.y.unit
+    const axisNote = (a) => compact(Math.abs(a.step)) + ' ' + axisLabel(a) + '/px'
+    const calibration = independent
+      ? help('Horizontal · ' + axisInfo.x.label + ' · ' + axisNote(axisInfo.x)) +
+        help('Vertical · ' + axisInfo.y.label + ' · ' + axisNote(axisInfo.y)) +
+        help(
+          'Area and diagonal length use pixels. Place the map on your figure and choose Image scale to add a horizontal or vertical bar.',
+        )
+      : both(
+          f('cal.pixel_width', 'Pixel width', cal.pixel_width, 'number', { min: 1e-15 }),
+          f('cal.pixel_height', 'Pixel height', cal.pixel_height, 'number', { min: 1e-15 }),
+        ) +
+        both(
+          f('cal.pixel_depth', 'Slice spacing', cal.pixel_depth, 'number', { min: 1e-15 }),
+          f('cal.unit', 'Unit', cal.unit, 'text', { maxlength: 20 }),
+        ) +
+        both(
+          f('cal.frame_interval', 'Frame interval', cal.frame_interval, 'number', { min: 0 }),
+          f('cal.time_unit', 'Time unit', cal.time_unit, 'text', { maxlength: 20 }),
+        ) +
+        b('op:image.set_scale_from_line', 'ruler', 'Set scale from line', '', 'lab-link') +
+        b('op:overlay.scale_bar', 'scaling', 'Add scale bar', '', 'lab-link')
     return (
       '<div class="lab-calculation"><h3>Display</h3>' +
       help('Adjust how values look. Raw pixels stay unchanged.') +
@@ -1323,7 +1345,9 @@ async function openImageLab({
         : (channels ? section('Channels', channels, true, 'channels') : '') +
           section('Levels and color', report, true, 'levels')) +
       section(
-        'Calibration · ' + compact(cal.pixel_width) + ' ' + unitTitle(im) + '/px',
+        independent
+          ? 'Map axes · ' + axisLabel(axisInfo.x) + ' × ' + axisLabel(axisInfo.y)
+          : 'Calibration · ' + compact(cal.pixel_width) + ' ' + unitTitle(im) + '/px',
         calibration,
         false,
         'cal',
@@ -2736,7 +2760,11 @@ async function openImageLab({
         if (!attrs.metric) {
           delete object.metric
           delete object.scaleBar
-        } else if (attrs.metric.unit !== object.metric?.unit) delete object.scaleBar
+        } else if (
+          ScaleMarks.axisUnit(attrs.metric, object.scaleBar?.axis) !==
+          ScaleMarks.axisUnit(object.metric, object.scaleBar?.axis)
+        )
+          delete object.scaleBar
         for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
         const shape = (result.sources[0] || active(result)).shape
         if (w / h !== shape.x / shape.y || target?.imageLab?.recipe?.presentation) {
