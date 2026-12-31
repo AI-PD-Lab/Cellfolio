@@ -92,6 +92,7 @@ export const extensions = [
   'public/tool-index.js',
   'public/workspace.js',
   'public/color-book.js',
+  'public/symmetry.js',
   'public/sequences.js',
   'public/flood.js',
   'public/color-style.js',

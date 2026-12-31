@@ -10,6 +10,7 @@ const Sequences = (() => {
     grid: 'Grid',
     ring: 'Ring',
     spiral: 'Spiral',
+    symmetry: 'Symmetry',
     field: 'Scatter',
   }
   const easing = {
@@ -38,6 +39,9 @@ const Sequences = (() => {
     end: 100,
   }
   const limits = {
+    centerX: [-50000, 50000],
+    centerY: [-50000, 50000],
+    spokes: [1, 32, true],
     steps: [1, 360, true],
     spacing: [0, 10000],
     bend: [-3000, 3000],
@@ -92,7 +96,16 @@ const Sequences = (() => {
     reverseOrder: false,
     cycle: true,
   }
-  const options = Object.keys(initial).concat(['guide', 'stops', 'stages', 'endColor'])
+  const options = Object.keys(initial).concat([
+    'guide',
+    'stops',
+    'stages',
+    'endColor',
+    'centerX',
+    'centerY',
+    'spokes',
+    'mirror',
+  ])
   const validId = (k) => typeof k === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(k)
   const check = (v, m = 'Check the arrangement settings.') => {
     if (!v) throw Error(m)
@@ -120,7 +133,7 @@ const Sequences = (() => {
     } else if (k === 'guide') check(validId(v), 'Choose a valid guide layer.')
     else if (k === 'endColor')
       check(/^#[a-fA-F0-9]{6}$/.test(v) && typeof v === 'string', 'Use a six-digit end color.')
-    else if (typeof initial[k] === 'boolean')
+    else if (k === 'mirror' || typeof initial[k] === 'boolean')
       check(typeof v === 'boolean', 'Choose true or false for ' + k + '.')
     else
       check(
@@ -147,6 +160,10 @@ const Sequences = (() => {
       p.mode === 'blend' ? 'Choose 2–12 vector shapes to blend.' : 'Select one object to repeat.',
     )
     p.stops = [...ids]
+    if (p.mode === 'symmetry') {
+      check(p.centerX != null && p.centerY != null, 'Choose a center point.')
+      Object.assign(p, Symmetry.plan(p))
+    }
     if (raw.stages != null) {
       check(
         Array.isArray(raw.stages) && raw.stages.length <= ids.length - 1,
@@ -470,6 +487,7 @@ const Sequences = (() => {
     return sample(path, (p.reverse ? p.end : p.start) / 100)
   }
   function repeat(o, s, guide) {
+    if (s.mode === 'symmetry') return Symmetry.repeat(o, s)
     check(repeatable(o), 'Choose an independent shape, icon, line, brush, text frame or ordinary image.')
     const a = mid(o),
       G = createGeometry()
@@ -853,6 +871,11 @@ const Sequences = (() => {
       check(Array.isArray(patch.stages), 'Choose one set of overrides per transition.')
       patch.stages = patch.stages.map((q) => (q?.guide ? { ...q, guide: key(q.guide) } : q))
     }
+    if (patch.mode === 'symmetry' && (action === 'replace' || previous?.mode !== 'symmetry')) {
+      patch.centerX ??= doc.w / 2
+      patch.centerY ??= doc.h / 2
+      patch.angle ??= 90
+    }
     const settings = normal({
       mode: items.length > 1 ? 'blend' : 'line',
       stops: items.map((o) => o.id),
@@ -868,6 +891,7 @@ const Sequences = (() => {
       spaces,
       limits,
       defaults: initial,
+      symmetry: Symmetry.examples(),
       overrides: Object.keys(defaults).concat('guide'),
       use: 'Use edit_figure op sequence. Select originals in order, or specify stops. Blend 2–12 simple open or closed shapes, or repeat one layer. Each output is a native editable layer. Move or style an original to refresh. Direct edits to a generated step make it independent. The command selects generated steps.',
       actions:

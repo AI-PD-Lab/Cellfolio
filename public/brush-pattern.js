@@ -200,7 +200,7 @@ const BrushPattern = (() => {
       return {
         at,
         scale: Math.max(0.01, taper * (1 + jitter() * r.jitter)),
-        turn: jitter() * r.turn,
+        turn: jitter() * r.turn * (o.reflectedAngles ? -1 : 1),
         side: r.shift + jitter() * r.scatter,
         flip: !!(r.alternate && i % 2),
         variant,
@@ -329,7 +329,7 @@ const BrushPattern = (() => {
     return o
   }
   function reset(v) {
-    for (const key of ['motif', 'repeats', 'placements']) delete v[key]
+    for (const key of ['motif', 'repeats', 'placements', 'reflectedAngles']) delete v[key]
   }
   function mark(o, a, index) {
     const p = plan(o, index.get(o.key)),

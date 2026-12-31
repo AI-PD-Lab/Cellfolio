@@ -90,7 +90,7 @@ function setScaleMode(keep) {
 function handles() {
   return (
     DrawingAids.guideOverlay(doc, 1 / scale, true) +
-    selectionHandles() + DrawingAids.showMeasure() +
+    selectionHandles() + DrawingAids.showMeasure() + SymmetryUI.overlay() +
     (typeof routeFocus === 'function' ? routeFocus() : '')
   )
 }

@@ -1137,7 +1137,7 @@ function svgDoc(d, edit = false, transparent = false) {
     d.things
       .map((o) => svgThing(gesture?.target === o && gesture.preview ? gesture.preview : o, edit))
       .join('') +
-    (gesture?.preview && !gesture.target ? svgThing(gesture.preview, true) : '') +
+    (gesture?.preview && !gesture.target ? SymmetryUI.preview(svgThing(gesture.preview, false)) : '') +
     (edit ? handles() : '') +
     '</svg>'
   )

@@ -61,6 +61,13 @@ const SequenceUI = (() => {
         dot([11, 20, 32, 49, 60][i], [28, 6, 23, 9, 30][i], 2.5, i)
       }
     }
+    if (k === 'symmetry') {
+      for (let j = 0; j < 6; j++) {
+        const a = (j * Math.PI) / 3
+        dot(38 + Math.cos(a) * 14, 19 + Math.sin(a) * 14, 3.8, j % 5)
+        dot(38 + Math.cos(a) * 7, 19 + Math.sin(a) * 7, 2, j % 5)
+      }
+    }
     if (k === 'ring' || k === 'spiral')
       for (let i = 0; i < (k === 'ring' ? 10 : 15); i++) {
         const a = (i * Math.PI) / 5,
@@ -95,6 +102,8 @@ const SequenceUI = (() => {
     const list = all.filter(M.repeatable)
     const others = all.filter((o) => !old.includes(o))
     const hints = {
+      symmetry:
+        'Drag the center or the violet dot in the preview. Hold Shift to snap the mirror axis to 15°.',
       line: 'Set the distance between neighbors. Drag the original on the preview to move the row.',
       grid: 'Count includes the first object. A stagger offsets alternate rows by a percentage of the column spacing.',
       ring: 'The original sits at the start angle. A full ring skips the duplicate endpoint.',
@@ -130,6 +139,9 @@ const SequenceUI = (() => {
         angle: mode === 'ring' ? -90 : 0,
         count: mode === 'grid' ? 12 : mode === 'ring' ? 10 : mode === 'spiral' ? 18 : 6,
         cycle: mode !== 'spiral',
+        ...(mode === 'symmetry'
+          ? { spokes: 1, mirror: true, centerX: doc.w / 2, centerY: doc.h / 2, angle: 90 }
+          : {}),
         ...(mode === 'path' ? { guide: guideOf(x.id) } : {}),
         ...(mode === 'spiral' ? { sweep: 720 } : {}),
         ...(mode === 'field'
@@ -288,6 +300,22 @@ const SequenceUI = (() => {
         color = '',
         effects = ''
       const choices = curves.filter((o) => !p.stops.includes(o.id)).map((o) => [o.id, caption(o)])
+      if (k === 'symmetry') {
+        body = section(
+          'Symmetry',
+          both(control('centerX', 'Center X'), control('centerY', 'Center Y')) +
+            both(control('spokes', 'Rotations'), control('angle', 'Axis (°)')) +
+            check('mirror', 'Mirror each copy') +
+            b('center', 'locate', 'Center on page') +
+            help(
+              'Use one rotation with Mirror for a single reflection. Turn Mirror off for radial copies.',
+            ),
+          true,
+        )
+        if (reset) q('#sqSettings').innerHTML = body
+        else unfold(q('#sqSettings'), body)
+        return
+      }
       if (blend && p.stops.length > 2) {
         const stages = [
           ['-1', 'Entire blend'],
@@ -454,7 +482,8 @@ const SequenceUI = (() => {
       const z = showAll ? indexAt : 1
       visible.splice(z, 0, ...result)
       if (!drag || !frame) {
-        const bounds = geo.box([...originals, ...result, ...(boundary ? [boundary] : [])])
+        const pivot = p.mode === 'symmetry' ? [{ x: p.centerX, y: p.centerY, w: 0, h: 0, rot: 0 }] : []
+        const bounds = geo.box([...originals, ...result, ...pivot, ...(boundary ? [boundary] : [])])
         const pad = Math.max(18, Math.max(bounds.w, bounds.h) * 0.09)
         const area = showAll
           ? { x: -doc.w * 0.035, y: -doc.h * 0.035, w: doc.w * 1.07, h: doc.h * 1.07 }
@@ -516,6 +545,8 @@ const SequenceUI = (() => {
             )
           })
           .join('')
+      if (boxes && p.mode === 'symmetry' && !error)
+        body += SymmetryUI.axis(p, scale, Math.hypot(frame[2], frame[3]))
       svg.innerHTML = body
     }
     function queue() {
@@ -596,6 +627,12 @@ const SequenceUI = (() => {
         zoom = action === 'fit' ? 1 : Math.max(0.25, Math.min(5, zoom * (action === 'in' ? 1.25 : 0.8)))
         return paint()
       }
+      if (action === 'center') {
+        p.centerX = doc.w / 2
+        p.centerY = doc.h / 2
+        save()
+        return render()
+      }
       if (action === 'reset') {
         ;[p, moves, live] = JSON.parse(initial)
         which = -1
@@ -669,6 +706,13 @@ const SequenceUI = (() => {
       return pt.matrixTransform(svg.getScreenCTM().inverse())
     }
     svg.onpointerdown = (e) => {
+      const marker = e.target.closest('[data-axis]')
+      if (marker && e.button === 0 && !drag) {
+        e.preventDefault()
+        drag = { axis: marker.dataset.axis }
+        svg.setPointerCapture(e.pointerId)
+        return
+      }
       const id = e.target.closest('[data-seq-source]')?.dataset.seqSource
       if (!id || drag || index.get(id)?.locked || e.button !== 0) return
       e.preventDefault()
@@ -677,10 +721,17 @@ const SequenceUI = (() => {
     }
     svg.onpointermove = (e) => {
       if (!drag) return
+      if (drag.axis) {
+        const { x, y } = pos(e)
+        SymmetryUI.move(p, drag.axis, x, y, e.shiftKey)
+        right()
+        queue()
+        return
+      }
       const t = pos(e),
-        { id, start, p } = drag
-      const dx = t.x - p.x,
-        dy = t.y - p.y
+        { id, start, p: origin } = drag
+      const dx = t.x - origin.x,
+        dy = t.y - origin.y
       moves[id] = [
         start[0] + (e.shiftKey && Math.abs(dy) > Math.abs(dx) ? 0 : dx),
         start[1] + (e.shiftKey && Math.abs(dx) >= Math.abs(dy) ? 0 : dy),

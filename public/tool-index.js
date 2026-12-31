@@ -186,6 +186,7 @@ const ToolIndex = (() => {
       ['branches', 'Branching arrow', 'fork link arrows converge diverge tree outlets fan', 'branch'],
       ['mode:arrow', 'Draw arrow', 'connector flow', 'add'],
       ['ink', 'Pencil and ink', 'draw vector brush pressure pen calligraphy sketch freehand', 'ink'],
+      ['symmetryInk','Symmetry drawing','mirror radial reflection axis drawing kaleidoscope ink brush','symmetry'],
       ['inkWidth', 'Stroke width tool', 'pressure profile handles vector brush', 'ink'],
       ['inkErase', 'Vector eraser', 'cut split rub out brush ink', 'ink'],
       ['pen', 'Pen tool', 'draw Bézier vector path curve freehand', 'path'],

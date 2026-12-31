@@ -47,7 +47,7 @@ const InkStudio = (() => {
     draft: ['Sketch', 8, 'sketch', 'ends', { count: 3, aspect: 0.53, jitter: 0.72 }],
   }
   const options =
-    'action id layerName preset points width color opacity profile nib closed smooth reverse start end stabilizer radius simplify controller minimum speed tolerance index at value samples keep'
+    'action id layerName preset points width color opacity profile nib closed smooth reverse start end stabilizer radius simplify controller minimum speed tolerance index at value samples keep symmetry linked'
   const check = (v, m = 'Check the vector brush settings.') => {
     if (!v) throw Error(m)
   }
@@ -559,25 +559,39 @@ const InkStudio = (() => {
   }
   // Cut sections from a live centerline. A stroke remains editable on either
   // side of the eraser. Overlapping branches are treated independently.
-  function erase(o, points, radius) {
+  function erase(o, points, radius, tracks) {
     check(shape(o) && !o.locked, 'Choose an unlocked vector brush stroke.')
     const p = spine(o)
     check(PathStudio.paths(p).length === 1, 'Separate compound brush strokes before erasing.')
     const line = PathStudio.paths(p)[0]
     const b = line.bounds
-    const box = [
-      Math.min(...points.map((v) => v[0])) - radius,
-      Math.min(...points.map((v) => v[1])) - radius,
-      Math.max(...points.map((v) => v[0])) + radius,
-      Math.max(...points.map((v) => v[1])) + radius,
-    ]
-    if (b.right < box[0] || b.left > box[2] || b.bottom < box[1] || b.top > box[3]) return [o]
-    const segments = points.map(([x, y], j) => {
-      const [u, v] = points[j + 1] || points[j],
-        dx = u - x,
-        dy = v - y
-      return { x, y, dx, dy, m: dx * dx + dy * dy || 1 }
-    })
+    const segments = []
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity
+    // Each reflected sweep is independent. Do not join the end of one sweep
+    // to the start of the next or the eraser would cut across the center.
+    for (const track of tracks || [points]) {
+      for (let j = 0; j < track.length; j++) {
+        const [x, y] = track[j],
+          [u, v] = track[j + 1] || track[j]
+        const x1 = Math.min(x, u) - radius,
+          x2 = Math.max(x, u) + radius,
+          y1 = Math.min(y, v) - radius,
+          y2 = Math.max(y, v) + radius
+        if (b.right < x1 || b.left > x2 || b.bottom < y1 || b.top > y2) continue
+        left = Math.min(left, x1)
+        top = Math.min(top, y1)
+        right = Math.max(right, x2)
+        bottom = Math.max(bottom, y2)
+        const dx = u - x,
+          dy = v - y
+        segments.push({ x, y, dx, dy, m: dx * dx + dy * dy || 1 })
+      }
+    }
+    if (!segments.length) return [o]
+    const box = [left, top, right, bottom]
     const hit = (t) => {
       const { x, y } = line.getPointAt(t * line.length)
       if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) return false
@@ -590,7 +604,7 @@ const InkStudio = (() => {
       return false
     }
     const n = limit(Math.ceil(line.length / Math.min(3, radius * 0.25)), 24, 8000)
-    check(n * points.length < 16000000, 'Use a shorter eraser movement or larger radius.')
+    check(n * segments.length < 16000000, 'Use a shorter eraser movement or larger radius.')
     const kept = []
     let inside = hit(0),
       start = 0,
@@ -658,12 +672,49 @@ const InkStudio = (() => {
     check(items.length > 0 && items.length <= 256, 'Select up to 256 ink strokes.')
     const set = new Set(items)
     const result = []
+    const config = a.symmetry == null ? null : Symmetry.settings(a.symmetry, doc)
+    const tracks = config
+      ? Symmetry.guide(config).map((t) => points.map(([x, y]) => t.point(x, y)))
+      : [points]
+    const linked = new Map(),
+      ignored = new Set(),
+      removed = new Set(),
+      extra = []
+    for (const o of doc.things) {
+      const p = o.sequence?.plan
+      if (p?.mode !== 'symmetry') continue
+      const id = p.stops[0]
+      if (!linked.has(id)) linked.set(id, [])
+      linked.get(id).push(o)
+    }
+    const match = new Set()
+    for (const o of items) {
+      const group = linked.get(o.id)
+      if (!config || !group || group.length !== Symmetry.total(config) - 1) continue
+      if (
+        group.every(
+          (v) => !v.hidden && !v.locked && Symmetry.keys.every((k) => v.sequence.plan[k] === config[k]),
+        )
+      ) {
+        match.add(o.id)
+        group.forEach((v) => ignored.add(v))
+      }
+    }
     doc.things = doc.things.flatMap((o) => {
-      if (!set.has(o)) return [o]
-      const cuts = erase(o, points, radius)
+      if (!set.has(o) || ignored.has(o)) return [o]
+      const cuts = erase(o, points, radius, tracks)
+      if (cuts[0] !== o) {
+        for (const v of cuts) delete v.sequence
+        if (match.has(o.id)) {
+          if (!cuts.length) linked.get(o.id).forEach((v) => removed.add(v))
+          else extra.push(...cuts.slice(1))
+        } else for (const v of linked.get(o.id) || []) delete v.sequence
+      }
       result.push(...cuts)
       return cuts
     })
+    if (removed.size) doc.things = doc.things.filter((v) => !removed.has(v))
+    if (extra.length) Symmetry.create(doc, extra, config)
     return result
   }
   function edit(doc, items, a) {
@@ -702,6 +753,7 @@ const InkStudio = (() => {
     return {
       presets: Object.fromEntries(Object.keys(presets).map((k) => [k, preset(k)])),
       tips,
+      symmetry: Symmetry.examples(),
       inputNames,
       stabilizers,
       actions: {

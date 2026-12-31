@@ -261,6 +261,16 @@ const GuideBook = (() => {
         'panel:brushes',
       ],
       [
+        'Use your own brush',
+        'Select artwork and choose Brush. Repeat all layers together or cycle among them. Drag one repeat to set its position, then save the brush as artwork.',
+        'patternStudio',
+      ],
+      [
+        'Draw in symmetry',
+        'Choose Mirror, Radial or Both. Move the center and the axis, then draw. To edit the arrangement later, double-click a generated layer.',
+        'symmetryInk',
+      ],
+      [
         'Make a freehand mark',
         'Choose a preset and draw with a mouse or pen. Use width controls to taper or thicken the stroke.',
         'ink',

@@ -278,6 +278,7 @@ const InkUI = (() => {
       tabs(true) +
       tools +
       target +
+      (active === 'width' ? '' : SymmetryUI.controls()) +
       (active === 'erase'
         ? range('erase', 'Radius px', eraserRadius, 1, 160)
         : '<div class="ik-sample"><input type="color" aria-label="Ink color" data-ik-prop="color" value="' +
@@ -550,7 +551,7 @@ const InkUI = (() => {
     }
     $('#paper>svg')?.insertAdjacentHTML(
       'beforeend',
-      '<g id="ikLive" pointer-events="none">' + html + '</g>',
+      '<g id="ikLive" pointer-events="none">' + (o ? html : SymmetryUI.preview(html)) + '</g>',
     )
   }
   function previewStyle(o, v) {
@@ -666,6 +667,7 @@ const InkUI = (() => {
       ...prefs,
       ...controls,
       action: 'draw',
+      ...SymmetryUI.parameters(),
       points,
       color,
       opacity,
@@ -736,7 +738,12 @@ const InkUI = (() => {
       })
   }
   function erase(g) {
-    const a = { action: 'erase', points: g.points.map((p) => p.slice(0, 2)), radius: eraserRadius }
+    const a = {
+      action: 'erase',
+      ...SymmetryUI.parameters(),
+      points: g.points.map((p) => p.slice(0, 2)),
+      radius: eraserRadius,
+    }
     const strokes = LayerPanel.contents(doc.things).filter((o) => I.shape(o) && !o.hidden && !o.locked)
     if (!strokes.length) return canvas()
     try {
@@ -786,7 +793,7 @@ const InkUI = (() => {
     },
     true,
   )
-  return { visible, open, tabs, panelBody, overlay }
+  return { visible, open, tabs, panelBody, overlay, drawing: () => active !== 'width' }
 })()
 acts.ink = () => InkUI.open()
 acts.inkWidth = () => InkUI.open('width')

@@ -487,6 +487,7 @@ function createEngine(library) {
         if(o.repeats!=null){
           requireValue(!o.duplex&&!o.ribbon,'Use repeat settings with pattern brushes.')
           a.repeats=BrushPattern.settings(o.repeats)
+          if(o.reflectedAngles===true)a.reflectedAngles=true
         }
         if(o.placements!=null){
           requireValue(!o.duplex&&!o.ribbon,'Use fixed repeats only with a pattern brush.')

@@ -104,6 +104,7 @@ function brushPanel() {
       : '') +
     PatternUI.panelBlock(prefs, button) +
     BrushPathUI.prefix(target, button) +
+    (target ? '' : SymmetryUI.controls()) +
     '<div class="brushModes">' +
     [
       ['line', 'Line', 'minus'],
@@ -482,7 +483,7 @@ function finishStroke(e) {
       canvas()
       toast(error.message)
     }
-  } else inserted(makeStrand(s.points, s.style))
+  } else SymmetryUI.place(makeStrand(s.points, s.style))
 }
 stage.addEventListener('pointerdown', beginStroke, true)
 stage.addEventListener('pointermove', updateStroke, true)
