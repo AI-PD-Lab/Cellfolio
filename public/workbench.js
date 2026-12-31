@@ -483,6 +483,7 @@ stage.oncontextmenu = (e) => {
           ? one().route?.branch ? [['route','git-fork','Edit branching arrow…'],['releaseBranches','ungroup','Separate branches']] : [['route', 'route', 'Line & connector…'],['branches','git-fork','Add branches…']]
           : []),
         ['align', 'sliders-horizontal', 'More arrange options…'],
+        ['animateSelection','clapperboard','Animate selection…'],
         ...(sel.length===1&&one().kind==='text'?[['typeStudio','type','Text studio…']]:[]),
         ...(current().some(PathStudio.shape)?[['typePath','baseline','Place text on curve…']]:[]),
         ...(current().some(o=>o.kind==='text')?[['textStyles','book-type','Project text styles…']]:[]),

@@ -53,6 +53,7 @@ const StoryUI = (() => {
       order: 'smart',
       scope: selected.length >= 2 ? 'selection' : 'page',
       count: 0,
+      append: false,
       ...options.auto,
     }
     const chosen = () => (auto.scope === 'selection' ? selected : [])
@@ -80,11 +81,19 @@ const StoryUI = (() => {
     const page = () => ({ ...d, storyboard: steps })
     const getAuto = () => {
       const { mode, order, count } = auto
-      return S.auto(d, chosen(), { mode, order, ...(count ? { count } : {}) })
+      return S.auto(page(), chosen(), { mode, order, append: auto.append, ...(count ? { count } : {}) })
     }
     try {
       if (options.steps) steps = S.validate(options.steps, d.things)
-      else if (!steps) steps = getAuto()
+      else if (options.fromSelection) {
+        if (!selected.length) return toast('Select visible artwork to animate first.')
+        if (initial) back.push(state())
+        auto.scope = 'selection'
+        auto.mode = selected.every((o) => o.chart && S.drawable(o)) ? 'draw' : 'enter'
+        auto.append = Boolean(initial)
+        steps = getAuto()
+        at = steps.length - 1
+      } else if (!steps) steps = getAuto()
       if (options.step) at = S.stepIndex(steps, options.step)
     } catch (e) {
       return toast(e.message)
@@ -463,14 +472,19 @@ const StoryUI = (() => {
       const traceable = (chosen().length ? chosen() : objects).filter(S.drawable)
       if (!traceable.length && auto.mode === 'draw') auto.mode = 'reveal'
       const tracing = auto.mode === 'draw'
-      const maximum = tracing ? 2 : S.auto(d, chosen(), { order: auto.order }).length
+      const together = auto.mode === 'enter' || auto.mode === 'exit'
+      if (!steps) auto.append = false
+      const maximum = tracing || together ? 2 : S.auto(d, chosen(), { order: auto.order }).length
+      const total = auto.count || maximum
+      const overflow = auto.append && list().length + total > S.maxSteps
       return `<div class="stSub">Auto steps</div>
        ${select('scope', 'Start with', { page: 'Entire artboard', ...(selected.length ? { selection: 'Selected layers · ' + selected.length } : {}) }, auto.scope)}
-       ${select('mode', 'Display', { reveal: 'Reveal in sequence', isolate: 'One group at a time', focus: 'Highlight each group', ...(traceable.length ? { draw: 'Draw strokes and graphs' } : {}) }, auto.mode)}
-       ${tracing ? tip('Two steps draw ' + traceable.length + ' ' + (traceable.length === 1 ? 'layer' : 'layers') + '. Paths keep their shape. Graph axes stay in place.') : select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', layers: 'Every layer', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order', first: 'Selection first, then page' } : {}) }, auto.order)}
-       ${tracing ? '' : select('count', 'Number of steps', Object.fromEntries([['auto', 'Automatic · ' + maximum], ...Array.from({ length: Math.max(0, maximum - 1) }, (_, i) => ['n' + (i + 1), String(i + 1)])]), auto.count && auto.count < maximum ? 'n' + auto.count : 'auto')}
-       ${tip('This replaces the current steps in the preview. Undo any time before applying.')}
-       ${button('build', 'wand-sparkles', 'Build ' + (auto.count || maximum) + ' ' + ((auto.count || maximum) === 1 ? 'step' : 'steps'), 'primary wide')}
+       ${select('mode', 'Display', { reveal: 'Reveal in sequence', isolate: 'One group at a time', focus: 'Highlight each group', enter: 'Appear together', exit: 'Disappear together', ...(traceable.length ? { draw: 'Draw strokes and graphs' } : {}) }, auto.mode)}
+       ${together ? tip('Selected layers move together. Other artwork stays in place. Choose the transition on the second step.') : tracing ? tip('Two steps draw ' + traceable.length + ' ' + (traceable.length === 1 ? 'layer' : 'layers') + '. Paths keep their shape. Graph axes stay in place.') : select('order', 'Order', { smart: 'Smart · captions together', reading: 'Rows, then columns', horizontal: 'Left to right', vertical: 'Top to bottom', stack: 'Bottom layer first', layers: 'Every layer', ...(selected.length && auto.scope === 'selection' ? { selection: 'Selection order', first: 'Selection first, then page' } : {}) }, auto.order)}
+       ${tracing || together ? '' : select('count', 'Number of steps', Object.fromEntries([['auto', 'Automatic · ' + maximum], ...Array.from({ length: Math.max(0, maximum - 1) }, (_, i) => ['n' + (i + 1), String(i + 1)])]), auto.count && auto.count < maximum ? 'n' + auto.count : 'auto')}
+       ${steps ? check('append', 'Keep current steps', auto.append) : ''}
+       ${overflow ? '<p class="stError">Keep up to 60 steps. Choose fewer steps to add.</p>' : tip(steps ? (auto.append ? 'Starts a new sequence after step ' + list().length + '.' : 'Replaces the current steps in the preview. Undo any time before applying.') : 'Review and adjust each step before you apply.')}
+       ${button('build', 'wand-sparkles', (auto.append ? 'Append ' : 'Build ') + total + ' ' + (total === 1 ? 'step' : 'steps'), 'primary wide')}
        ${steps ? button('stepBack', 'arrow-left', 'Back to step', 'wide') : ''}`
     }
     function layerForm(s) {
@@ -573,6 +587,7 @@ const StoryUI = (() => {
       else side.scrollTop = 0
       activeTab = tab
       if (q('#stLayers')) q('#stLayers').scrollTop = top
+      if (btn('build')) btn('build').disabled = !!side.querySelector('.stError')
       if (btn('only')) btn('only').disabled = !picks.size
       if (btn('download')) btn('download').disabled = !!side.querySelector('.stError')
       if (btn('timing')) btn('timing').disabled = list().length < 2
@@ -872,7 +887,7 @@ const StoryUI = (() => {
         if (k === 'build') {
           const next = getAuto()
           tab = 'step'
-          set(next, 0)
+          set(next, auto.append ? list().length : 0)
         }
         if (k === 'add') edit('add', { at: steps ? at + 1 : 0 }, [], steps ? at + 1 : 0)
         if (k === 'remove') edit('remove')
@@ -982,9 +997,13 @@ const StoryUI = (() => {
     iconify(root)
     fit()
     refresh(
-      initial && !options.steps
-        ? ''
-        : list().length + ' proposed steps. Review the sequence, then apply to keep it.',
+      options.fromSelection
+        ? initial
+          ? 'Two proposed steps follow your existing sequence. Undo or Cancel keeps the original steps.'
+          : 'Two proposed steps. Choose a transition or use Preview to try it.'
+        : initial && !options.steps
+          ? ''
+          : list().length + ' proposed steps. Review the sequence, then apply to keep it.',
     )
     if (options.present) {
       setPlayer(true)
@@ -994,3 +1013,4 @@ const StoryUI = (() => {
   return { open }
 })()
 acts.figureSteps = () => StoryUI.open()
+acts.animateSelection = () => StoryUI.open({ fromSelection: true })

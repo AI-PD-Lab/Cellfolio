@@ -82,6 +82,7 @@ const ToolIndex = (() => {
       ['hyperlink','Links & cross-references','link web address email DOI layer figure number reference','publication'],
       ['pageContents','Table of contents','headings lists figures tables equations index terms notes','publication'],
       ['figureSteps','Figure steps','storyboard animation slides play reveal present timing GIF APNG WebP','storyboard'],
+      ['animateSelection','Animate selection','reveal draw strokes graphs ink slide fade entrance exit preview','storyboard','any'],
       ['presentFigure','Present figure','presentation full screen reader slides','inspect_figure'],
       ['artboards', 'Artboards and export slices', 'pages boards resize bleeds print layout', 'artboard'],
       ['addBoard', 'New artboard', 'add page', 'artboard'],

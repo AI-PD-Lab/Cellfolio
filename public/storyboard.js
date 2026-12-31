@@ -6,7 +6,7 @@ const Storyboard = (() => {
     maxLayers = 1500
   const transitions = ['cut', 'fade', 'rise', 'slide', 'zoom', 'draw']
   const orders = ['smart', 'reading', 'horizontal', 'vertical', 'stack', 'selection', 'first', 'layers']
-  const modes = ['reveal', 'isolate', 'focus', 'draw']
+  const modes = ['reveal', 'isolate', 'focus', 'draw', 'enter', 'exit']
   const poseFields = ['dx', 'dy', 'scale', 'angle', 'opacity', 'drawTo']
   const fields = ['name', 'holdMs', 'transition', 'transitionMs', 'ease']
   const valid = (ok, why) => {
@@ -311,7 +311,35 @@ const Storyboard = (() => {
     else if (order === 'vertical') units.sort((a, b) => midY(a) - midY(b) || midX(a) - midX(b))
     return { units, fixed: [] }
   }
+  function pair(all, chosen, a) {
+    valid(a.count == null || a.count === 2, 'Use two steps for a single entrance or exit.')
+    const selected = new Set(chosen.map((o) => o.id))
+    const defaults = chosen.some(drawable)
+      ? { transition: 'draw', transitionMs: 1350, ease: 'linear' }
+      : { transition: 'fade', transitionMs: 650 }
+    const clock = timing({ ...defaults, ...a })
+    const make = (name, keep) => ({
+      id: crypto.randomUUID(),
+      name,
+      ...clock,
+      layers: all.filter((o) => keep || !selected.has(o.id)).map((o) => o.id),
+    })
+    return [make('Start', a.mode === 'exit'), make('Complete', a.mode !== 'exit')]
+  }
   function auto(d, items = [], a = {}) {
+    valid(a.append == null || typeof a.append === 'boolean', 'Choose whether to append steps.')
+    const built = sequence(d, items, a)
+    if (!a.append || !d.storyboard?.length) return built
+    valid(
+      d.storyboard.length + built.length <= maxSteps,
+      'Keep at most 60 steps. Choose fewer steps to append.',
+    )
+    // Jump to the new starting state between sequences. Entering it with
+    // motion would run a two-step exit backwards before the intended reveal.
+    built[0].transition = 'cut'
+    return [...d.storyboard, ...built]
+  }
+  function sequence(d, items = [], a = {}) {
     const mode = choice(a.mode ?? 'reveal', modes),
       order = choice(a.order ?? 'smart', orders)
     const selected = new Set(items.map((o) => o.id))
@@ -323,13 +351,14 @@ const Storyboard = (() => {
         'Select the objects to show first.',
       )
     const chosen =
-      items.length && (order !== 'first' || mode === 'draw')
+      items.length && (order !== 'first' || ['draw', 'enter', 'exit'].includes(mode))
         ? order === 'selection'
           ? items.filter((o) => eligible.has(o.id))
           : all.filter((o) => selected.has(o.id))
         : all
     valid(chosen.length, 'Choose visible layers on this page first.')
     if (mode === 'draw') return drawPair(all, chosen, a)
+    if (mode === 'enter' || mode === 'exit') return pair(all, chosen, a)
     const { units, fixed } = unitsFor(chosen, order === 'first' ? 'reading' : order)
     if (order === 'first') {
       const starts = (u) => u.items.some((o) => selected.has(o.id))
@@ -337,8 +366,7 @@ const Storyboard = (() => {
         others = units.filter((u) => !starts(u))
       units.splice(0, units.length, { items: first.flatMap((u) => u.items) }, ...others)
     }
-    const backdrop =
-      items.length && (order !== 'first' || mode === 'draw') ? all.filter((o) => !selected.has(o.id)) : []
+    const backdrop = items.length && order !== 'first' ? all.filter((o) => !selected.has(o.id)) : []
     backdrop.push(...fixed)
     valid(units.length, 'Choose some artwork to reveal.')
     const count =
@@ -394,7 +422,7 @@ const Storyboard = (() => {
   function edit(d, items, a) {
     const action = choice(a.action ?? 'build', actions)
     const options = {
-      build: ['mode', 'order', 'count', 'dim', ...fields.slice(1)],
+      build: ['mode', 'order', 'count', 'dim', 'append', ...fields.slice(1)],
       add: ['id', 'at', ...fields],
       duplicate: ['id', 'step', 'at', ...fields],
       update: ['step', ...fields, 'all'],
@@ -717,8 +745,9 @@ const Storyboard = (() => {
       poseFields,
       maxSteps,
       instructions: [
-        'Use build to replace the storyboard on the active page. With a selection, other visible layers form a common background. The default smart order keeps workflow icons with their labels.',
+        'Use build to replace the storyboard on the active page or set append to true to add steps after the last one. The new sequence starts with a cut. With a selection, other visible layers form a common background. The default smart order keeps workflow icons with their labels.',
         'Choose reveal, isolate or focus. Optionally request a smaller count. To specify an exact layer order, pass order selection with IDs or aliases in that order. Use first to introduce the selected groups before the rest of the page, or layers for each layer separately.',
+        'Choose enter or exit to bring all selected layers in or out together. These two-step sequences use the draw transition if any selected layer supports it. Set transition to fade, rise, zoom or slide to use that movement on every selected layer.',
         'Choose mode draw for two steps that trace selected lines, unfilled outlines, ink and pattern brushes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
         'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',

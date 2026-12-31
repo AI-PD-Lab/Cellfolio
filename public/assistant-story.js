@@ -45,9 +45,23 @@ const AssistantStory = (() => {
   const present = /^(?:present|play|run|start (?:the )?slide ?show)\b/
   const command =
     /^(?:i want|i need|make|convert|turn|reveal|present|play|preview|start|show|animate|use|give|set|put|hold|change|switch|duplicate|rename|name|call|label|add|move|remove|delete|include|exclude|hide|draw|scale|resize|rotate|reset|restore|build|create|generate|fade|slide|arrange|split|highlight|isolate|increase|reduce|slow|speed|shorten|lengthen|extend|cut|pause|zoom|bring|reorder|swap|repeat|replace|restart|rebuild|separate)\b/
+  function selectionEffect(s) {
+    if (
+      !selected.test(s) ||
+      numbered.test(s) ||
+      /\b(?:steps|slides|each|first|one at a time|one by one|in sequence|in order|layer by layer)\b/.test(s)
+    )
+      return null
+    if (/^(?:fade|slide|zoom|animate|bring|reveal)\b/.test(s)) {
+      if (/\b(?:out|disappear|leave)\b/.test(s)) return 'exit'
+      if (/^(?:animate|reveal)\b/.test(s) || /\b(?:in|appear|together)\b/.test(s)) return 'enter'
+    }
+    return null
+  }
   function intent(value, context = false) {
     const s = plain(value)
     if (!s || protect.test(s) || inquiry.test(s) || s.length > 1600 || /→|⇒|⟶|--?>|=>/.test(s)) return false
+    if (selectionEffect(s)) return true
     if (
       /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
         s,
@@ -142,6 +156,7 @@ const AssistantStory = (() => {
     if (/\b(?:draw[- ](?:in|on)(?: transition)?|draw transition|transition to draw)\b/.test(s))
       timing.transition = 'draw'
     else if (transition) timing.transition = transition
+    else if (/^slide\b/.test(s) && selectionEffect(s)) timing.transition = 'slide'
     if (/\blinear(?:ly)?\b/.test(s)) timing.ease = 'linear'
     else if (/\b(?:smooth(?:ly)?|ease in)\b/.test(s)) timing.ease = 'smooth'
     for (const m of s.matchAll(timePattern)) {
@@ -150,7 +165,7 @@ const AssistantStory = (() => {
       const l = s.slice(0, m.index),
         r = s.slice(m.index + m[0].length)
       const fx =
-        (/^animate\b/.test(s) && /\b(?:over|in)\s*$/.test(l)) ||
+        ((/^animate\b/.test(s) || selectionEffect(s)) && /\b(?:over|in)\s*$/.test(l)) ||
         /\b(?:transitions?|cross[- ]?fade|fade|dissolve|rise|slide in|zoom|fading)(?:\s+(?:in|over|last|for|to|at|time|of|duration|take|be|times|set|should|takes|is)){0,4}\s*$/.test(
           l,
         ) ||
@@ -172,6 +187,8 @@ const AssistantStory = (() => {
       !/\b(?:one at a time|in order|steps|slides)\b/.test(s)
     )
       return 'draw'
+    const effect = selectionEffect(s)
+    if (effect) return effect
     if (/\b(?:highlight|emphasize|emphasise|dim the rest|focus|spotlight)\b/.test(s)) return 'focus'
     if (
       /\b(?:one (?:group|layer|object) at a time|in isolation|only (?:the )?(?:new|current)|isolate(?:d)?|separate (?:groups?|objects?)|(?:one |a )?(?:slide|frame) (?:per|for (?:each|every)))\b/.test(
@@ -289,7 +306,7 @@ const AssistantStory = (() => {
     let page = replay(source, commands)
     const apply = (options, ids = []) => {
       const op = { op: 'storyboard', ids: [...ids], options }
-      if (options.action === 'build') commands = []
+      if (options.action === 'build' && !options.append) commands = []
       check(commands.length < limit, 'Apply this preview before making more changes.')
       commands = [...commands, op]
       page = replay(page, [op])
@@ -315,8 +332,8 @@ const AssistantStory = (() => {
         ? numberOf(match[1])
         : undefined
     const timing = clock(s),
-      mode = frameMode(s),
       sort = order(s)
+    let mode = frameMode(s)
     const selection = selected.test(s) || ['first', 'selection'].includes(sort)
     const moving = motion(s)
     const pose = Object.keys(moving).length > 0
@@ -352,9 +369,18 @@ const AssistantStory = (() => {
       /^(?:show|preview|review)\b.*\b(?:step|frame|slide) \d+/.test(s)
     let change = ''
     if (creating) {
+      if (mode === 'reveal' && desired === 2 && sort === 'smart' && selection && ids?.length === 1)
+        mode = 'enter'
       const amount = desired ?? (/^\d+$/.test(s) ? Number(s) : undefined)
       const opts = { action: 'build', order: sort, mode, ...timing }
       if (amount != null) opts.count = amount
+      if (
+        n &&
+        /\b(?:at the end|append|after these|keep (?:my |the )?(?:earlier|current|existing) (?:steps|slides))\b/.test(
+          s,
+        )
+      )
+        opts.append = true
       let chosen = selection ? selectedIds() : []
       if (mode === 'draw') {
         const targets = S.content(source).filter(S.drawable)
@@ -412,15 +438,23 @@ const AssistantStory = (() => {
         )
       }
       apply(opts, chosen)
-      index = 1
+      index = (opts.append ? n : 0) + (['enter', 'exit'].includes(mode) ? 2 : 1)
       change =
-        mode === 'draw'
-          ? 'Draw ' + chosen.length + (chosen.length === 1 ? ' layer' : ' layers') + ' from start to finish'
-          : mode === 'focus'
-            ? 'Highlight one group at a time'
-            : mode === 'isolate'
-              ? 'Separate groups'
-              : 'Reveal in sequence'
+        mode === 'enter'
+          ? 'Bring in the selection together'
+          : mode === 'exit'
+            ? 'Take out the selection together'
+            : mode === 'draw'
+              ? 'Draw ' +
+                chosen.length +
+                (chosen.length === 1 ? ' layer' : ' layers') +
+                ' from start to finish'
+              : mode === 'focus'
+                ? 'Highlight one group at a time'
+                : mode === 'isolate'
+                  ? 'Separate groups'
+                  : 'Reveal in sequence'
+      if (opts.append) change += ' · added after step ' + n
       if (selection) change += sort === 'first' ? ' · selection first' : ' · other layers stay visible'
     } else {
       check(n, 'Start with “Reveal this figure in steps”, then change an individual step.')

@@ -203,3 +203,49 @@ test('MCP returns a read-only replayable step plan, a single preview and a dry r
   )
   assert.equal(records.size, 2)
 })
+
+test('Selections enter or exit as a unit and a new pair can follow the existing sequence', () => {
+  const ids = demo.things
+    .filter((o) => o.kind === 'icon')
+    .slice(0, 2)
+    .map((o) => o.id)
+  const q = 'Slide in the selection over 1.5 seconds'
+  assert.equal(route(q), 'present')
+  const incoming = proposal(q, null, ids)
+  assert.equal(incoming.info.steps.length, 2)
+  assert.equal(incoming.page.storyboard[1].transition, 'slide')
+  assert.equal(incoming.page.storyboard[1].transitionMs, 1500)
+  assert.equal(incoming.page.storyboard[0].layers.filter((k) => ids.includes(k)).length, 0)
+  const snap = (p, index, t) => S.frame(p.page, index, t).things.find((o) => o.id === ids[0])
+  assert.ok(snap(incoming, 1, 0.5).x > snap(incoming, 1, 1).x)
+  assert.equal(snap(incoming, 1, 1).opacity, 1)
+  const next = 'Fade out the selected layers over 2 seconds at the end'
+  assert.equal(route(next, 'present'), 'present')
+  const outgoing = proposal(next, incoming, ids)
+  assert.equal(outgoing.commands.length, 2)
+  assert.deepEqual(recipe(outgoing.page).slice(0, 2), recipe(incoming.page))
+  assert.equal(outgoing.page.storyboard[2].transition, 'cut')
+  assert.equal(outgoing.page.storyboard[3].transitionMs, 2000)
+  assert.equal(outgoing.step, 4)
+  assert.equal(snap(outgoing, 3, 0.5).opacity, 0.5)
+  assert.equal(snap(outgoing, 3, 1).hidden, true)
+  assert.deepEqual(recipe(A.edit(demo, outgoing.commands).doc), recipe(outgoing.page))
+  assert.equal(proposal('Reveal the selection in 2 steps', null, [ids[0]]).page.storyboard.length, 2)
+  assert.equal(
+    proposal('Reveal the selected layers one by one', null, ids).commands[0].options.mode,
+    'reveal',
+  )
+  assert.throws(() => proposal(q), /Select/)
+  assert.throws(
+    () => A.edit(demo, [{ op: 'storyboard', options: { action: 'build', append: 1 } }]),
+    /append/,
+  )
+  const d = {
+    ...demo,
+    storyboard: Array.from({ length: 59 }, (_, i) => ({ ...incoming.page.storyboard[0], id: 'step' + i })),
+  }
+  assert.throws(
+    () => A.edit(d, [{ op: 'storyboard', ids, options: { action: 'build', mode: 'exit', append: true } }]),
+    /60 steps/,
+  )
+})
