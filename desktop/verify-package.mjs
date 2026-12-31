@@ -12,6 +12,8 @@ const version = JSON.parse(readFileSync('package.json', 'utf8')).version
 const worker = 'CellfolioScience' + (process.platform === 'win32' ? '.exe' : '')
 for (const part of [
   'app.asar',
+  'graphics/DejaVuSans.ttf',
+  'graphics/DejaVuSans-Bold.ttf',
   'assistant/cellfolio_language.node',
   ...(process.arch === 'x64' ? ['assistant/cellfolio_language_avx2.node'] : []),
   'assistant/model.gguf',

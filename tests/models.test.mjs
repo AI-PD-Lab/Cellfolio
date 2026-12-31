@@ -137,3 +137,37 @@ test('restyling can restore a frameless stack and survives project validation', 
   assert.equal(old.noFill, true)
   assert.equal(engine.styleOptions({ mode: 'other', radius: 1e6, weight: -2 }).mode, 'paper')
 })
+test('raster previews preserve embedded operator symbols and recolor individual lettering', async () => {
+  const d = engine.validate({
+    name: 'Symbols',
+    w: 480,
+    h: 400,
+    things: ['ml_softmax', 'ml_tokens', 'ml_tokenizer'].map((key, i) => ({
+      id: 'symbol' + i,
+      kind: 'icon',
+      key,
+      x: i * 112,
+      y: 20,
+      w: 112,
+      h: 100,
+      opacity: 1,
+      rot: 0,
+      ...(i === 0 ? { inkMap: { '#538BDD': '#CE1932' } } : {}),
+    })),
+  })
+  const before = JSON.stringify(d)
+  const { pixels, width } = await engine.graphics().pixels(d, 480, true)
+  const count = (l, t, r, b, check) => {
+    let n = 0
+    for (let y = t; y < b; y++)
+      for (let x = l; x < r; x++) {
+        const i = 4 * (width * y + x)
+        if (pixels[i + 3] && check(pixels[i], pixels[i + 1], pixels[i + 2])) n++
+      }
+    return n
+  }
+  assert.ok(count(28, 56, 84, 82, (r, g, b) => r > 150 && g < 94 && b < 124) > 55, 'operator text')
+  assert.ok(count(124, 64, 211, 77, (r, g, b) => r < 110 && g < 130 && b < 175) > 12, 'token numbers')
+  assert.ok(count(246, 39, 314, 57, (r, g, b) => r < 110 && g < 130 && b < 175) > 23, 'sequence label')
+  assert.equal(JSON.stringify(d), before)
+})

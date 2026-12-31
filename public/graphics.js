@@ -1,6 +1,10 @@
 // Shared by the headless renderer and MCP. Artwork is loaded only from trusted
 // local packs supplied by Cellfolio. User data is never evaluated as markup.
 function createGraphics(loadPack, rasterize = null) {
+  if (rasterize) {
+    const native = rasterize
+    rasterize = (source, ...args) => native(expandIllustrations(source, true), ...args)
+  }
   const pending = new Map(),
     index = new Map([...own, ...bio].map((entry) => [entry.id, entry]))
   async function ensureArtwork(things) {

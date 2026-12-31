@@ -201,10 +201,19 @@ const rendererRequire = createRequire(
 let png = null,
   graphics = null
 try {
-  const path = rendererRequire.resolve('@resvg/resvg-js')
+  const rendererPath = rendererRequire.resolve('@resvg/resvg-js')
+  const bundled =
+    process.resourcesPath && root.includes('app.asar')
+      ? path.join(process.resourcesPath, 'graphics')
+      : path.join(root, 'public')
+  const font = {
+    fontFiles: ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'].map((name) => path.join(bundled, name)),
+    defaultFontFamily: 'DejaVu Sans',
+    sansSerifFamily: 'DejaVu Sans',
+  }
   png = (svg, width, sample) => {
-    const { Resvg } = rendererRequire(path)
-    const result = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render()
+    const { Resvg } = rendererRequire(rendererPath)
+    const result = new Resvg(svg, { font, fitTo: { mode: 'width', value: width } }).render()
     const extra = sample ? sample(result.pixels, result.width, result.height) : {}
     return { width: result.width, height: result.height, bytes: result.asPng().toString('base64'), ...extra }
   }

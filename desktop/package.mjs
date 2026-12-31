@@ -174,6 +174,8 @@ try {
       await fs.cp(path.join(root, 'node_modules/@xmldom/xmldom'), path.join(res, 'graphics/node_modules/@xmldom/xmldom'), {
         recursive:true,
       })
+      for (const font of ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf'])
+        await fs.copyFile(path.join(root, 'public', font), path.join(res, 'graphics', font))
       const base = path.join(root, 'node_modules', '@resvg')
       const extensions = await fs.readdir(base).catch(() => [])
       const packages = extensions.filter(

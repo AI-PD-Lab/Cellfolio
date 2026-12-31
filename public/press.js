@@ -1,3 +1,94 @@
+function expandIllustrations(source, textOnly = false) {
+  function attributes(s) {
+    const attrs = Object.create(null)
+    for (const match of s.matchAll(/\s([\w:.-]+)\s*=\s*(["'])(.*?)\2/gs)) attrs[match[1]] = match[3]
+    return attrs
+  }
+  let count = 0
+  // Nested SVGs are created by partURI from trusted geometry. Never parse an
+  // uploaded SVG or follow a reference to a file, browser URL or document.
+  return source.replace(/<image\b([^>]*?)\/>/g, (raw, tag) => {
+    if (!tag.includes('data:image/svg+xml')) return raw
+    if (textOnly && !/%3ctext(?:%20|%0a|%09|%3e)/i.test(tag)) return raw
+    const attrs = attributes(tag),
+      uri = attrs.href || ''
+    if (!uri.startsWith('data:image/svg+xml')) return raw
+    const i = uri.indexOf(','),
+      data = uri.slice(i + 1)
+    const inner = uri.slice(0, i).includes('base64')
+      ? new TextDecoder().decode(Uint8Array.from(atob(data), (c) => c.charCodeAt(0)))
+      : decodeURIComponent(data)
+    const parts = inner.match(/<svg\b([^>]*)>([\s\S]*)<\/svg\s*>/i)
+    if (!parts) throw Error('An icon could not be expanded for vector export.')
+    const outer = attributes(parts[1])
+    const [x, y, w, h] = (outer.viewBox || '')
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number)
+    const width = parseFloat(attrs.width),
+      height = parseFloat(attrs.height)
+    const sx = width / (w || parseFloat(outer.width) || width),
+      sy = height / (h || parseFloat(outer.height) || height)
+    const transform =
+      'translate(' +
+      (parseFloat(attrs.x) || 0) +
+      ' ' +
+      (parseFloat(attrs.y) || 0) +
+      ') scale(' +
+      sx +
+      ' ' +
+      sy +
+      ') translate(' +
+      -(x || 0) +
+      ' ' +
+      -(y || 0) +
+      ')'
+    const id = 'cf-pub-' + ++count + '-'
+    const body = parts[2].replace(
+      /(\sid=["']|(?:xlink:)?href=["']#|url\(\s*["']?#)([\w:.-]+)/g,
+      (_, p, k) => p + id + k,
+    )
+    // A nested viewport preserves an icon's clipping and local coordinates.
+    // Keep plain SVG text visible in raster previews, even when the renderer
+    // does not resolve fonts in standalone data-URI subdocuments.
+    if (textOnly) {
+      const keep = (fields) =>
+        fields
+          .filter((k) => attrs[k])
+          .map((k) => ' ' + k + '="' + attrs[k].replaceAll('"', '&quot;') + '"')
+          .join('')
+      const pos = keep(['x', 'y', 'width', 'height'])
+      const applied = keep(['id', 'style', 'opacity', 'transform'])
+      const root = parts[1].replace(/\s(?:x|y|width|height|preserveAspectRatio)\s*=\s*(["']).*?\1/gs, '')
+      return '<g' + applied + '><svg' + root + pos + ' preserveAspectRatio="none">' + body + '</svg></g>'
+    }
+    const styles = [
+      'fill',
+      'stroke',
+      'stroke-width',
+      'fill-rule',
+      'stroke-linejoin',
+      'stroke-linecap',
+      'style',
+      'opacity',
+    ]
+      .filter((k) => outer[k])
+      .map((k) => ' ' + k + '="' + outer[k].replaceAll('"', '&quot;') + '"')
+      .join('')
+    return (
+      '<g' +
+      (attrs.id ? ' id="' + attrs.id + '"' : '') +
+      ' transform="' +
+      transform +
+      '"' +
+      styles +
+      '>' +
+      body +
+      '</g>'
+    )
+  })
+}
+
 // Press uses the very same, validated drawing as the editor. Only locally packed
 // icon SVGs can be expanded. Uploaded bitmaps remain images at every stage.
 function createPress(lib, renderer, readFont) {
@@ -91,81 +182,8 @@ function createPress(lib, renderer, readFont) {
   function visible(p) {
     return Insets.bind(p.things).filter(Publication.visible)
   }
-  function attributes(s) {
-    const attrs = Object.create(null)
-    for (const match of s.matchAll(/\s([\w:.-]+)\s*=\s*(["'])(.*?)\2/gs)) attrs[match[1]] = match[3]
-    return attrs
-  }
   function vectors(source) {
-    let count = 0
-    // Nested SVGs are created by partURI from trusted geometry. Never parse an
-    // uploaded SVG or follow a reference to a file, browser URL or document.
-    const expanded = source.replace(/<image\b([^>]*?)\/>/g, (raw, tag) => {
-      if (!tag.includes('data:image/svg+xml')) return raw
-      const attrs = attributes(tag),
-        uri = attrs.href || ''
-      if (!uri.startsWith('data:image/svg+xml')) return raw
-      const i = uri.indexOf(','),
-        data = uri.slice(i + 1)
-      const inner = uri.slice(0, i).includes('base64')
-        ? new TextDecoder().decode(bytes(data))
-        : decodeURIComponent(data)
-      const parts = inner.match(/<svg\b([^>]*)>([\s\S]*)<\/svg\s*>/i)
-      check(parts, 'An icon could not be expanded for vector export.')
-      const outer = attributes(parts[1])
-      const [x, y, w, h] = (outer.viewBox || '')
-        .trim()
-        .split(/[\s,]+/)
-        .map(Number)
-      const width = parseFloat(attrs.width),
-        height = parseFloat(attrs.height)
-      const sx = width / (w || parseFloat(outer.width) || width),
-        sy = height / (h || parseFloat(outer.height) || height)
-      const transform =
-        'translate(' +
-        (parseFloat(attrs.x) || 0) +
-        ' ' +
-        (parseFloat(attrs.y) || 0) +
-        ') scale(' +
-        sx +
-        ' ' +
-        sy +
-        ') translate(' +
-        -(x || 0) +
-        ' ' +
-        -(y || 0) +
-        ')'
-      const id = 'cf-pub-' + ++count + '-'
-      const body = parts[2].replace(
-        /(\sid=["']|(?:xlink:)?href=["']#|url\(\s*["']?#)([\w:.-]+)/g,
-        (_, p, k) => p + id + k,
-      )
-      const styles = [
-        'fill',
-        'stroke',
-        'stroke-width',
-        'fill-rule',
-        'stroke-linejoin',
-        'stroke-linecap',
-        'style',
-        'opacity',
-      ]
-        .filter((k) => outer[k])
-        .map((k) => ' ' + k + '="' + outer[k].replaceAll('"', '&quot;') + '"')
-        .join('')
-      return (
-        '<g' +
-        (attrs.id ? ' id="' + attrs.id + '"' : '') +
-        ' transform="' +
-        transform +
-        '"' +
-        styles +
-        '>' +
-        body +
-        '</g>'
-      )
-    })
-    return expanded
+    return expandIllustrations(source)
       .replace(
         /(fill|stroke|stop-color)(=["']|:\s*)#([A-Fa-f0-9]{8}|[A-Fa-f0-9]{4})(?![A-Fa-f0-9])/g,
         (_, key, sep, hex) => {
