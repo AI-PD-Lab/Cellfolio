@@ -1,4 +1,5 @@
 // Usage: node desktop/mcp-smoke.mjs "/path/to/Cellfolio.app/Contents/MacOS/Cellfolio"
+// Append --all to exercise every installed MCP tool and every editor command.
 // The packaged process uses a disposable, isolated application-data folder.
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
@@ -66,7 +67,14 @@ async function ask(method, params = {}) {
   assert.ok(!v.result.isError, v.result.content?.[0]?.text.slice(0, 200))
   return v.result
 }
-const invoke = async (name, args = {}) => (await ask('tools/call', { name, arguments: args })).content
+const used = new Set()
+const invoke = async (name, args = {}) => {
+  const result = await ask('tools/call', { name, arguments: args }).catch((error) => {
+    throw new Error(name + ' failed: ' + error.message, { cause: error })
+  })
+  used.add(name)
+  return result.content
+}
 const call = async (name, args) => JSON.parse((await invoke(name, args))[0].text)
 try {
   const init = await ask('initialize', {
@@ -269,9 +277,15 @@ try {
   })
   assert.ok(image.tables[0].rows.length)
   assert.equal(image.history[1].engine, 'Cellfolio ImageJ')
+  const coverage = process.argv.includes('--all')
+    ? await (
+        await import('./mcp-exercises.mjs')
+      ).fullCoverage({ invoke, ids, used, task, revised, source, copy, strokes })
+    : {}
   console.log(
     JSON.stringify({
       version: init.serverInfo.version,
+      ...coverage,
       tools: tools.length,
       repeats: pattern.total,
       reflected: copies.sequences[0].steps.length,

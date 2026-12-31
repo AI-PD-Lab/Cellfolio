@@ -1,16 +1,19 @@
 # Run on a clean Windows build machine. Exercise the full installation in a
 # disposable per-user account, including paths with spaces and non-ASCII text.
+param([switch]$VerifyOnly)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'The installation test requires a disposable hosted runner.'
 }
-$installer = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
-if (!(Test-Path -LiteralPath $installer)) {
-    $installer = (Get-Command ISCC.exe -ErrorAction Stop).Source
-}
 $version = (Get-Content -Raw -LiteralPath package.json | ConvertFrom-Json).version
-& $installer "/DReleaseVersion=$version" '/Qp' 'desktop\setup.iss'
-if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed.' }
+if (!$VerifyOnly) {
+    $installer = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+    if (!(Test-Path -LiteralPath $installer)) {
+        $installer = (Get-Command ISCC.exe -ErrorAction Stop).Source
+    }
+    & $installer "/DReleaseVersion=$version" '/Qp' 'desktop\setup.iss'
+    if ($LASTEXITCODE -ne 0) { throw 'Windows installer compilation failed.' }
+}
 $setup = (Resolve-Path 'release\downloads\Cellfolio-Windows-x64.exe').Path
 $folder = Join-Path $env:RUNNER_TEMP 'Sample δ project\Cellfolio'
 $application = Join-Path $folder 'Cellfolio.exe'

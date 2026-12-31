@@ -112,6 +112,8 @@ node desktop/mcp-smoke.mjs "$APP/Contents/MacOS/Cellfolio"
 
 The two smoke tests use disposable profiles. By default the desktop check blocks optional connection requests and verifies the local editors. Add `CELLFOLIO_WITH_ASSISTANT=1` to require the embedded language model during this check. For the illustration edition, omit the science flag and skip the full science MCP smoke test. Use `--mcp` alone for the ordinary desktop collection. A distributable Mac build needs appropriate signing, entitlements and notarization. Preserve symbolic links when creating ZIPs.
 
+For a complete check of an installed desktop build, append `--all` to the `node desktop/mcp-smoke.mjs` command. This exercises each advertised tool in a disposable project collection, replays the [editing examples](../tests/fixtures/mcp-edit-cases.json) and checks each result against the expected object count. It queries optional transfer availability without starting another application. The last line reports `toolsChecked` and `operationsChecked`.
+
 ### Desktop installers
 
 The [desktop workflow](../.github/workflows/desktop.yml) is started by hand. A normal run builds the selected target on its native CPU and checks installation without changing a release. The release build uses `CELLFOLIO_WITH_ASSISTANT=1` and `CELLFOLIO_WITH_SCIENCE=1` so a missing component stops the build.
@@ -123,6 +125,8 @@ The [desktop workflow](../.github/workflows/desktop.yml) is started by hand. A n
 | Linux | [Debian and RPM packages](installers.py) with a desktop entry, file types and application icon | Install and remove the RPM on Fedora, load both science catalogs, install the Debian package, check the desktop entry and helper permissions, start the app under a virtual display and compare the extracted RPM payload. |
 
 All five targets run [the installed application check](verify-package.mjs) with an isolated profile. It verifies the model digest, matching engine version, offline editor startup and the project MCP server. The output files appear under `release/downloads`. Mac builds use ad hoc signing. These checks do not confer publisher certificates or notarization.
+
+After publication, choose **Test public downloads** in the same manual workflow. Keep staging off. Each host follows the latest download links, verifies the version, file sizes and SHA-256 digests, then tests the downloaded installers. The [download check](check-downloads.mjs) compares the public checksum list against release metadata. This run neither rebuilds the app nor uploads any files.
 
 For release staging, create a draft for the package version with the complete commit ID as its target. Run **Desktop packages** from the same commit on `main` or `build/desktop-VERSION` with all targets and the draft option selected. Staging checks the hashes and uploads to that draft only. Review all seven installers and `SHA256SUMS.txt` before publishing. See [installation and first launch](../docs/install.md).
 

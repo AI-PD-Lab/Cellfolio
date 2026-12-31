@@ -51,8 +51,10 @@ assert.ok(
   studio.includes('Cellfolio desktop test') &&
     studio.includes('Offline check passed without external requests.'),
 )
-const report = check(process.execPath, ['desktop/mcp-smoke.mjs', root])
+const report = check(process.execPath, ['desktop/mcp-smoke.mjs', root, '--all'])
 const summary = JSON.parse(report.trim().split('\n').at(-1))
 assert.equal(summary.version, version)
+assert.equal(summary.toolsChecked, summary.tools)
+assert.ok(summary.operationsChecked >= 94)
 assert.ok(summary.tools >= 97 && summary.imageTools >= 431 && summary.methods >= 297)
 console.log('Verified Cellfolio ' + version + ' for ' + process.platform + ' ' + process.arch)

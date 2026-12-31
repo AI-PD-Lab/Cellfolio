@@ -48,6 +48,8 @@ Use **Revise in chat** under any preview to make another version from that point
 
 <p align="center"><img src="images/assistant-data.png" width="1040" alt="A graph of paired changes in a simulated worksheet. The next chat message offers to open a paired t test with that worksheet selected."></p>
 
+To distinguish tools with the same name, specify a full ID. For example, `/image effect:invert` opens a layer adjustment and `/image image:edit.invert` opens an image operation. In MCP, pass the same ID as `question` with `skill` set to `image`. A worksheet or graph uses the `data:` prefix, for example `/plot data:xy`.
+
 The built-in model can make mistakes. Check generated text, stage names, comparisons and figures before using them. Layout checks use bounded layer metadata. The model cannot see the contents of an image. The browser and lighter builds keep layout, editing, exact drafts and guide lookup without generative writing.
 
 ### Optional connections

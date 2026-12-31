@@ -72,6 +72,19 @@ test('README, artwork sources and documented tool lists describe the checked-in 
     toolsDoc.includes(tools.length + ' tools and ' + E.author.commands().length + ' editor operations'),
   )
   assert.ok(main.includes('exposes ' + tools.length + ' tools'))
+  assert.ok(main.includes('supports ' + E.author.commands().length + ' editing operations'))
+  assert.ok(main.includes('opens ' + E.author.GuideBook.topics.length + ' task walkthroughs'))
+  assert.ok(main.includes('one of ' + E.author.EquationArt.examples.length + ' examples'))
+  for (const [library, kind] of [
+    ['bio', 'illustrations'],
+    ['ml', 'components'],
+  ]) {
+    const total = E.author.browse({ library, limit: 1 }).total
+    assert.ok(main.includes('for ' + total.toLocaleString('en-US') + ' ' + kind))
+  }
+  const cases = JSON.parse(read('tests/fixtures/mcp-edit-cases.json'))
+  const exercised = new Set(cases.flatMap(({ commands }) => commands.map(({ op }) => op)))
+  assert.deepEqual(exercised, new Set(E.author.commands()))
   const basic = service(E, diskStore(path.join(root, '.science-build', 'docs-test')), 'cellfolio://studio')
   const core = (await basic.rpc({ id: 2, method: 'tools/list' })).result.tools.length
   assert.ok(
@@ -93,6 +106,22 @@ test('README, artwork sources and documented tool lists describe the checked-in 
   )
   for (const g of Object.values(groups))
     assert.ok(main.includes(' | ' + g.length.toLocaleString('en-US') + ' |'))
+})
+
+test('Desktop method counts agree with the installed command catalog', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the science worker')
+  t.after(() => sc.close())
+  const data = await sc.run('catalog')
+  const images = await sc.run('image_catalog')
+  const rows = E.author.ToolIndex.science(data, images)
+  const count = (section) => rows.filter((item) => item.section === section).length
+  assert.ok(main.includes('methods-' + data.methods.length + '-'))
+  assert.ok(main.includes(count('graph') + ' graph methods'))
+  assert.ok(main.includes(count('analysis') + ' analysis methods'))
+  assert.ok(main.includes(count('prepare') + ' transformation, simulation and planning tools'))
+  assert.ok(main.includes('All ' + count('image') + ' operations'))
+  assert.ok(main.includes(count('effect') + ' adjustments and filters'))
 })
 
 test('Published guides describe workflows and file types without unrelated product references', () => {

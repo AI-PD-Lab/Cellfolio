@@ -84,3 +84,25 @@ test('Questions, quoted labels and commands about layer positions are not scienc
   ])
     assert.equal(parse(q).catalog, false, q)
 })
+
+test('The assistant can find each installed method by full ID, including effects sharing a name', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the science worker')
+  t.after(() => sc.close())
+  const svc = service(E, {}, 'http://127.0.0.1:4173', sc)
+  const data = await sc.run('catalog')
+  const images = await sc.run('image_catalog')
+  const rows = E.author.ToolIndex.science(data, images).filter((r) => !r.unavailable)
+  assert.ok(rows.length >= 832)
+  for (const row of rows) {
+    const skill = row.id.startsWith('data:') ? (row.section === 'graph' ? 'plot' : 'stats') : 'image'
+    const result = await svc.execute('assist_figure', {
+      question: '/' + skill + ' ' + row.id,
+      useModel: false,
+    })
+    const offered = result.tools?.find((s) => s.id === row.id)
+    assert.deepEqual(offered?.mcp, row.mcp, row.id)
+    assert.equal(result.saved, false)
+    assert.equal(result.commands, undefined)
+  }
+})
