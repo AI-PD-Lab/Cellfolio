@@ -57,6 +57,7 @@ export const extensions = [
   'public/zip-core.js',
   'public/field-paint.js',
   'public/tile-paint.js',
+  'public/adjustments.js',
   'public/appearance.js',
   'public/routes.js',
   'public/branches.js',

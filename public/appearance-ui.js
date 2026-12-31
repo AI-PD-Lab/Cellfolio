@@ -1,6 +1,6 @@
 // Appearance is edited on a private copy. Apply makes a single undo entry.
 // A section that wasn't touched retains the individual values on each object.
-function appearanceDialog(initial = '') {
+function appearanceDialog(initial = '', adjust = false) {
   const A = Appearance
   const items = current().filter((o) => !o.locked && !o.hidden),
     base = items[0]
@@ -43,7 +43,7 @@ function appearanceDialog(initial = '') {
   }
   let stacks = first(base),
     mode = initial || (shapes ? 'paints' : 'effects'),
-    at = stacks[mode].length - 1
+    at = adjust ? stacks.effects.findLastIndex((v) => TonalAdjustments.is(v.kind)) : stacks[mode].length - 1
   let dirty = new Set(),
     opacity = base.opacity ?? 1,
     blend = base.blend || 'normal',
@@ -147,6 +147,7 @@ function appearanceDialog(initial = '') {
     help,
   })
   ui.files = (files) => tileEditor.file(entry(), files[0])
+  const tones = createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round })
   const fieldEditor = createPaintEditor({ q, b, btn, row, pick, both, hex, num, range, help, base })
   const selected = items.map((o) => o.id)
   const label = items.length > 1 ? items.length + ' layers' : layerCaption(base)
@@ -182,6 +183,7 @@ function appearanceDialog(initial = '') {
     stopIndex = 0
     activeField = ''
     last = value
+    tones.restore(entry())
     redraw(true)
   }
   function history(forward) {
@@ -243,6 +245,10 @@ function appearanceDialog(initial = '') {
     })
   }
   const stateColor = (v) => {
+    if (v.map)
+      return (
+        'linear-gradient(90deg,' + v.map.map(([x, c]) => c + ' ' + round(100 * x) + '%').join(',') + ')'
+      )
     if (v.nodes) return 'linear-gradient(90deg,' + v.nodes.map((n) => n.color).join(',') + ')'
     if (v.sources)
       return 'linear-gradient(90deg,' + [v.color, ...v.sources.map((n) => n.color)].join(',') + ')'
@@ -315,8 +321,15 @@ function appearanceDialog(initial = '') {
                 (k === 'masks' ? 'mask' : 'effect') +
                 '…</option>' +
                 options(
-                  Object.entries(k === 'masks' ? A.masks : A.effects).filter(([kind]) => kind !== 'path'),
+                  Object.entries(k === 'masks' ? A.masks : A.effects).filter(
+                    ([kind]) => kind !== 'path' && !TonalAdjustments.is(kind),
+                  ),
                 ) +
+                (k === 'effects'
+                  ? '<optgroup label="Color adjustments">' +
+                    options(Object.entries(TonalAdjustments.names)) +
+                    '</optgroup>'
+                  : '') +
                 '</select>') +
             stacks[k]
               .map((v, i) => row(v, i, k))
@@ -453,6 +466,7 @@ function appearanceDialog(initial = '') {
     )
   }
   function effectPanel(v) {
+    if (TonalAdjustments.is(v.kind)) return tones.panel(v)
     let html = ''
     if (v.color) html += hex('v.color', v.light ? 'Shade' : 'Color', v.color)
     if (v.light)
@@ -565,11 +579,23 @@ function appearanceDialog(initial = '') {
     const old = panel.scrollTop
     q('#apTitle').textContent = v ? heading(v) : titles[mode]
     if (!v) {
+      const corrections = adjust && mode === 'effects'
+      if (corrections) q('#apTitle').textContent = 'Color adjustments'
       const add =
-        mode === 'paints' ? { fill: 'Fill', stroke: 'Stroke' } : mode === 'masks' ? A.masks : A.effects
+        mode === 'paints'
+          ? { fill: 'Fill', stroke: 'Stroke' }
+          : mode === 'masks'
+            ? A.masks
+            : corrections
+              ? TonalAdjustments.names
+              : A.effects
       panel.innerHTML =
         '<div class="ap-empty">' +
-        help('Choose an item to add it to the selected artwork.') +
+        help(
+          corrections
+            ? 'Adjust the displayed colors without changing source data.'
+            : 'Choose an item to add it to the selected artwork.',
+        ) +
         Object.entries(add)
           .filter(([k]) => k !== 'path')
           .map(([k, t]) => b('add:' + mode + ':' + k, icons2[k] || 'sliders-horizontal', t))
@@ -595,6 +621,14 @@ function appearanceDialog(initial = '') {
       go('raise').disabled = at === list().length - 1
       go('lower').disabled = at === 0
       go('duplicate').disabled = list().length >= limit(mode)
+      if (mode === 'effects' && (v.channels || v.kind === 'gradientMap')) {
+        tones.load(
+          v,
+          at,
+          () => TonalAdjustments.sampleFrame(update(base), geo.box([base]), at),
+          () => ui.alive() && entry() === v,
+        )
+      } else tones.invalidate()
       if (go('minusStop')) go('minusStop').disabled = v.stops.length <= 2
       if (go('plusStop')) go('plusStop').disabled = v.stops.length >= 20
     }
@@ -605,6 +639,7 @@ function appearanceDialog(initial = '') {
   const initialData = toData()
   function pickEntry(k, i) {
     fieldEditor.reset()
+    tones.invalidate()
     mode = k
     at = i
     stopIndex = 0
@@ -734,9 +769,9 @@ function appearanceDialog(initial = '') {
         handles += '</g>'
       }
       if (items.length > 1 && handles) message += ' Handles are shown on the first layer.'
-      q('#apHelp').textContent = message
+      q('#apHelp').textContent = compared ? message : tones.helpText(v) || message
       const render = () => shown.map((o) => svgThing(o, false)).join('')
-      svg.style.cursor = v?.sources && fieldEditor.drawing() ? 'crosshair' : ''
+      svg.style.cursor = (v?.sources && fieldEditor.drawing()) || tones.control(v) ? 'crosshair' : ''
       svg.innerHTML = bg + (drag || activeField ? FieldPaint.draft(render) : render()) + handles
       ui.message(msg())
       valid = true
@@ -849,7 +884,10 @@ function appearanceDialog(initial = '') {
     if (!v) return
     const [scope, name, axis] = key.split('.')
     let rebuild = false
-    if (scope === 'level') {
+    if (scope === 'tone') {
+      rebuild = tones.edit(v, name, axis, val, eventName === 'change')
+      if (rebuild === 'panel') return panelUI()
+    } else if (scope === 'level') {
       const l = (v.levels = levels(v))
       const i = +name,
         j = +axis
@@ -1031,6 +1069,14 @@ function appearanceDialog(initial = '') {
     const v = entry()
     activeField = ''
     if (key === 'accept') return apply()
+    if (key === 'tone' && v) {
+      if (!tones.action(v, k, i)) {
+        panelUI()
+        preview()
+        return
+      }
+      return edited(mode, cmd, 'change', true)
+    }
     if (key === 'tile' && v) return tileEditor.action(v, k)
     if (key === 'field' && v) {
       fieldEditor.action(v, k, i)
@@ -1244,6 +1290,21 @@ function appearanceDialog(initial = '') {
     const v = entry(),
       track = q('.ap-track'),
       target = e.target.closest('[data-stop]')
+    const chart = e.target.closest('#toneChart')
+    if (v && chart && !drag && e.button === 0) {
+      const state = toData(),
+        box = chart.getBoundingClientRect()
+      const op = tones.begin(v, e, box)
+      if (!op) return
+      e.preventDefault()
+      compared = false
+      drag = { key: 'tone', box, state, id: e.pointerId }
+      panel.setPointerCapture(e.pointerId)
+      panelUI()
+      if (op !== 'pick') dirty.add(mode)
+      preview()
+      return
+    }
     if (!track || !v?.stops || e.button !== 0 || drag || (!target && e.target !== track)) return
     const box = track.getBoundingClientRect()
     if (!target && v.stops.length >= 20) return
@@ -1265,6 +1326,12 @@ function appearanceDialog(initial = '') {
     panel.setPointerCapture(e.pointerId)
   }
   panel.onpointermove = (e) => {
+    if (drag?.key === 'tone' && drag.id === e.pointerId) {
+      tones.move(entry(), e, drag.box)
+      dirty.add(mode)
+      preview()
+      return
+    }
     if (drag?.key !== 'strip' || drag.id !== e.pointerId) return
     const v = entry(),
       l = v.stops
@@ -1275,20 +1342,34 @@ function appearanceDialog(initial = '') {
     preview()
   }
   panel.onpointerup = (e) => {
-    if (drag?.key !== 'strip' || drag.id !== e.pointerId) return
+    if (!['tone', 'strip'].includes(drag?.key) || drag.id !== e.pointerId) return
     const moved = drag.state !== toData()
     drag = null
     if (moved) record(mode)
     redraw()
   }
   panel.onpointercancel = () => {
-    if (drag?.key !== 'strip') return
+    if (!['tone', 'strip'].includes(drag?.key)) return
     const { state } = drag
     drag = null
     restore(state)
   }
+  const samplePosition = (e) =>
+    new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+  svg.onpointerleave = () => tones.hover(entry(), null)
   svg.onpointerdown = (e) => {
     const v = entry()
+    if (!drag && e.button === 0 && !compared && tones.control(v)) {
+      const state = toData()
+      if (!tones.startSample(v, samplePosition(e))) return
+      e.preventDefault()
+      drag = { key: 'toneSample', state, id: e.pointerId, y: e.clientY, old: clone(tones.list(v)) }
+      svg.setPointerCapture(e.pointerId)
+      if (state !== toData()) dirty.add(mode)
+      panelUI()
+      preview()
+      return
+    }
     const key = v?.sources && fieldEditor.drawing() ? 'mark' : e.target.dataset.handle
     if (!key || e.button !== 0 || !v || !q('#apHandleSpace')) return
     e.preventDefault()
@@ -1305,7 +1386,14 @@ function appearanceDialog(initial = '') {
     }
   }
   svg.onpointermove = (e) => {
+    if (!drag && !compared && tones.control(entry())) return tones.hover(entry(), samplePosition(e))
     if (!drag || drag.id !== e.pointerId) return
+    if (drag.key === 'toneSample') {
+      tones.slide(entry(), drag.old, e.clientY - drag.y)
+      if (drag.state !== toData()) dirty.add(mode)
+      preview()
+      return
+    }
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(drag.inv)
     displace(drag.key, entry(), drag.old, p.x - drag.p.x, p.y - drag.p.y)
     dirty.add(mode)
@@ -1376,6 +1464,7 @@ function appearanceDialog(initial = '') {
   redraw(true)
 }
 acts.appearance = () => appearanceDialog()
+acts.colorAdjustments = () => appearanceDialog('effects', true)
 acts.effects = () => appearanceDialog('effects')
 acts.shapeMask = () => {
   const selected = doc.things.filter((o) => sel.includes(o.id) && !o.hidden)

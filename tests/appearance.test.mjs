@@ -131,7 +131,7 @@ test('MCP appearance guide covers every effect and paint. Rendered SVG has disti
     .filter((e) => e.hasAttribute('id'))
     .map((e) => e.getAttribute('id'))
   assert.equal(names.length, new Set(names).size)
-  assert.equal(xml.getElementsByTagName('filter').length, 13)
+  assert.equal(xml.getElementsByTagName('filter').length, guide.effects.length)
   assert.ok(names.length > 24)
   assert.ok((await E.graphics().png(doc, { width: 480 })).bytes.length > 100)
   assert.deepEqual(E.validate(JSON.parse(JSON.stringify(doc))), doc)

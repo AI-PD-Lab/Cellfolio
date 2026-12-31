@@ -2353,6 +2353,7 @@ function createAuthoring(engine, library) {
     insertChart,
     browse,
     layerInfo,
+    TonalAdjustments,
     check,
     validId,
     safeOptions,

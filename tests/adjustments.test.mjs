@@ -1,0 +1,285 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { Resvg } from '@resvg/resvg-js'
+import { engine as E, Appearance as A } from '../scripts/common.mjs'
+import { service } from '../server/api.mjs'
+
+const T = A.adjustments
+const subject = (effects = [], extra = {}) =>
+  E.validate({
+    name: 'Tone',
+    w: 320,
+    h: 300,
+    things: [
+      {
+        id: 'a',
+        kind: 'rect',
+        x: 10,
+        y: 15,
+        w: 260,
+        h: 234,
+        color: '#4080c0',
+        ...(effects.length ? { appearance: { effects } } : {}),
+        ...extra,
+      },
+    ],
+  })
+const render = async (e, extra = {}) => {
+  const svg = await E.graphics().svg(subject(Array.isArray(e) ? e : [e], extra), true)
+  const { pixels, width } = new Resvg(svg).render()
+  const at = (x, y) => Array.from(pixels.slice((y * width + x) * 4, (y * width + x) * 4 + 4))
+  assert.deepEqual(at(1, 1), [0, 0, 0, 0])
+  return at(130, 100)
+}
+const close = (v, target, tol = 2) => {
+  assert.equal(v.length, target.length)
+  v.forEach((n, i) => assert.ok(Math.abs(n - target[i]) <= tol, String(v) + ' vs ' + target))
+}
+test('Curves interpolate irregular knots without ringing, including flats, turns and endpoints', () => {
+  const data = [
+    [0.02, 0.08],
+    [0.077, 0.4],
+    [0.078, 0.4],
+    [0.28, 0.8],
+    [0.8, 0.6],
+    [0.98, 0.93],
+  ]
+  for (const mode of ['smooth', 'linear']) {
+    const f = T.curve(data, mode)
+    for (const [x, y] of data) assert.ok(Math.abs(f(x) - y) < 1e-10)
+    assert.equal(f(0), 0.08)
+    assert.equal(f(1), 0.93)
+    for (let i = 1; i < data.length; i++) {
+      const [x0, y0] = data[i - 1],
+        [x1, y1] = data[i]
+      for (let j = 0; j <= 100; j++) {
+        const value = f(x0 + ((x1 - x0) * j) / 100)
+        assert.ok(value >= Math.min(y0, y1) - 1e-9 && value <= Math.max(y0, y1) + 1e-9)
+      }
+    }
+  }
+  assert.equal(
+    T.curve(
+      [
+        [0, 1],
+        [1, 0],
+      ],
+      'linear',
+    )(0.75),
+    0.25,
+  )
+  assert.equal(T.levels([0.1, 0.9, 2, 1, 0])(0.3), 0.5)
+})
+test('Display corrections transform native SVG color channels in order without changing coverage', async () => {
+  for (const kind of ['brightnessContrast', 'curves', 'levels', 'exposure', 'balance', 'mixer']) {
+    close(await render({ kind }), [64, 128, 192, 255])
+  }
+  close(await render({ kind: 'exposure', gamma: 2 }), [128, 181, 221, 255])
+  close(await render({ kind: 'brightnessContrast', contrast: 0, brightness: 0.25 }), [191, 191, 191, 255])
+  close(
+    await render({
+      kind: 'mixer',
+      matrix: [
+        [0, 0, 1, 0],
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+      ],
+    }),
+    [192, 64, 128, 255],
+  )
+  close(await render({ kind: 'monochrome', weights: [1, 0, 0] }), [64, 64, 64, 255])
+  close(await render({ kind: 'invert', opacity: 0.5 }), [128, 128, 128, 255])
+  close(await render({ kind: 'posterize', steps: 2 }), [0, 255, 255, 255])
+  close(await render({ kind: 'threshold', cutoff: 0.42 }), [255, 255, 255, 255])
+  close(await render({ kind: 'threshold', cutoff: 0.5 }), [0, 0, 0, 255])
+  close(await render({ kind: 'recolor', saturation: 0 }), [119, 119, 119, 255])
+  close(
+    await render({
+      kind: 'gradientMap',
+      map: [
+        [0, '#000000'],
+        [1, '#ff0000'],
+      ],
+    }),
+    [119, 0, 0, 255],
+  )
+  close(
+    await render({
+      kind: 'balance',
+      tones: [
+        [0, 0, 0],
+        [0, 0.1, 0],
+        [0, 0, 0],
+      ],
+    }),
+    [64, 153, 192, 255],
+  )
+  close(
+    await render({ kind: 'levels', channels: { rgb: [0, 1, 1, 1, 0], red: [0, 1, 1, 0, 0.5] } }),
+    [96, 127, 63, 255],
+  )
+  close(
+    await render({
+      kind: 'curves',
+      channels: {
+        rgb: [
+          [0, 1],
+          [1, 0],
+        ],
+        red: [
+          [0, 0],
+          [1, 0.5],
+        ],
+      },
+    }),
+    [96, 127, 63, 255],
+  )
+  close(await render([{ kind: 'invert' }, { kind: 'exposure', stopsEV: -1 }]), [95, 63, 31, 255])
+  close(await render({ kind: 'invert' }, { opacity: 0.4 }), [76, 51, 25, 102])
+})
+test('Allow only finite correction values and strictly ordered curve inputs', () => {
+  const invalid = [
+    { kind: 'levels', channels: { alpha: [0, 1, 1, 0, 1] } },
+    { kind: 'levels', channels: { rgb: [0.7, 0.1, 2, 0, 1] } },
+    { kind: 'levels', channels: { rgb: [0, 1, 0, 0, 1] } },
+    {
+      kind: 'curves',
+      channels: {
+        green: [
+          [0, 0],
+          [0, 0.5],
+        ],
+      },
+    },
+    {
+      kind: 'curves',
+      channels: {
+        red: [
+          [0, 0],
+          [1, 1.1],
+        ],
+      },
+    },
+    { kind: 'curves', channels: { blue: Array(34).fill([0, 1]) } },
+    { kind: 'posterize', steps: 2.1 },
+    { kind: 'threshold', cutoff: NaN },
+    { kind: 'exposure', offset: -3 },
+    { kind: 'recolor', hue: Infinity },
+    { kind: 'mixer', matrix: [[1, 0, 0]] },
+    {
+      kind: 'balance',
+      tones: [
+        [0, 0, 0],
+        [1, 1, 2],
+        [0, 0, 0],
+      ],
+    },
+    { kind: 'monochrome', weights: [0, 0, '1'] },
+    { kind: 'invert', href: 'x' },
+    {
+      kind: 'gradientMap',
+      map: [
+        [0.9, '#001122'],
+        [0.2, '#113355'],
+      ],
+    },
+    { kind: 'gradientMap', space: 'oops' },
+    {
+      kind: 'gradientMap',
+      map: [
+        [0, '#112233'],
+        [1, 'url(x)'],
+      ],
+    },
+  ]
+  for (const e of invalid) assert.throws(() => A.effect(e), e.kind)
+})
+test('Alpha-weighted histograms unpremultiply values and handle empty, constant and clipped channels', () => {
+  const pixels = Uint8Array.of(0, 0, 0, 0, 32, 64, 96, 128, 255, 255, 255, 255)
+  const c = T.distribution(pixels, true)
+  assert.ok(c.red[64] > 0.5 && c.blue[191] > 0.5)
+  assert.equal(c.green[0], 0)
+  assert.equal(T.extent(c.red).white, 255)
+  assert.equal(T.extent(new Uint32Array(256)), null)
+  const a = new Uint32Array(256)
+  a[72] = 2000
+  assert.equal(T.extent(a).levels, null)
+  a[1] = 1
+  a[220] = 2000
+  a[255] = 1
+  assert.deepEqual(T.extent(a, 0.005).levels, [72 / 255, 220 / 255, 1, 0, 1])
+  assert.throws(() => T.extent(a, 0.9))
+  const f = T.sampleFrame(subject().things[0], { x: 0, y: 0, w: 1, h: 600000 })
+  assert.equal(f.height, 480)
+  assert.ok(f.h / f.w <= 480)
+})
+test('MCP can inspect intermediate colors, use a levels suggestion and leave embedded masks private', async () => {
+  const store = new Map()
+  const run = service(
+    E,
+    {
+      write(r) {
+        store.set(r.id, structuredClone(r))
+      },
+      read(k) {
+        return structuredClone(store.get(k))
+      },
+    },
+    'cellfolio://studio',
+  ).execute
+  const src =
+    'data:image/png;base64,' +
+    new Resvg(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><rect width="180" height="180" fill="white"/></svg>',
+    )
+      .render()
+      .asPng()
+      .toString('base64')
+  const project = subject([], {
+    appearance: {
+      effects: [{ kind: 'invert' }],
+      masks: [{ kind: 'image', src }],
+      paints: [
+        {
+          kind: 'fill',
+          type: 'linear',
+          stops: [
+            [0, '#402040'],
+            [1, '#4090f0'],
+          ],
+        },
+      ],
+    },
+  })
+  const { id } = await run('import_figure', { project })
+  const inspect = (extra = {}) =>
+    run('inspect_figure', { id, detail: 'objects', histogram: { layer: 'a', trim: 0.01, ...extra } })
+  const input = await inspect({ before: 0, bins: true })
+  const after = await inspect()
+  assert.ok(!JSON.stringify(input).includes('base64'))
+  assert.deepEqual(input.objects[0].appearance.masks[0].pixels, [180, 180])
+  assert.equal(input.histogram.channels.rgb.bins.length, 256)
+  assert.equal(input.histogram.channels.red.median, 64)
+  assert.ok(Math.abs(after.histogram.channels.red.median - 191) <= 2)
+  assert.equal(after.histogram.channels.rgb.bins, undefined)
+  const levels = after.histogram.channels.green.levels
+  assert.ok(levels[0] > 0.3 && levels[1] < 0.95)
+  const revised = await run('edit_figure', {
+    id,
+    commands: [
+      {
+        op: 'appearance',
+        ids: ['a'],
+        options: {
+          action: 'add',
+          section: 'effects',
+          values: { kind: 'levels', channels: { green: levels } },
+        },
+      },
+    ],
+  })
+  assert.deepEqual(store.get(revised.id).doc.things[0].appearance.effects[1].channels.green, levels)
+  assert.equal(store.get(id).doc.things[0].appearance.masks[0].src, src)
+  await assert.rejects(inspect({ before: 2 }))
+  await assert.rejects(inspect({ trim: 0.25 }))
+})

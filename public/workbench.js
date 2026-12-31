@@ -494,6 +494,7 @@ stage.oncontextmenu = (e) => {
         ...(current().some(o=>o.kind==='text')?[['typeFlow','link','Link text frames…']]:[]),
         ...(sel.length===1&&one().parametric ? [['editShape','shapes','Edit shape…']] : []),
         ['appearance', 'blend', 'Appearance…'],
+        ['colorAdjustments','sliders-horizontal','Color adjustments…'],
         ['liveMask', 'scan', 'Live masks…'],
         ['textWrap','wrap-text','Text wrap…'],
         ...(doc.things.some(PinUI.frames)&&doc.things.some(PinUI.art)?[['textPin','pin','Pin artwork to text…']]:[]),

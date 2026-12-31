@@ -34,6 +34,7 @@ const Appearance = (() => {
     brightness: 'Brightness',
     contrast: 'Contrast',
     hue: 'Hue shift',
+    ...TonalAdjustments.names,
   }
   const masks = {
     linear: 'Linear fade',
@@ -163,6 +164,12 @@ const Appearance = (() => {
     return result
   }
   function effect(v) {
+    if (v && TonalAdjustments.is(v.kind))
+      return {
+        kind: v.kind,
+        ...shared(v),
+        ...TonalAdjustments.read(v, { check, obj, n, pick, arr, color }),
+      }
     obj(
       v,
       'kind name hidden color light opacity blur spread x y width side angle depth amount lightOpacity blend',
@@ -705,7 +712,8 @@ const Appearance = (() => {
     const inner = (a, x, y, r, width = 0) => comp(a, offset(smooth(morph(a, -width), r), x, y), 'out')
     for (const e of chain) {
       const k = e.kind
-      if (k === 'blur') input = mix(smooth(input, e.blur), e.opacity)
+      if (TonalAdjustments.is(k)) input = mix(TonalAdjustments.render(e, input, emit), e.opacity)
+      else if (k === 'blur') input = mix(smooth(input, e.blur), e.opacity)
       else if (k === 'hue' || k === 'saturation')
         input = mix(
           emit(
@@ -990,6 +998,7 @@ const Appearance = (() => {
       usage:
         'An object can have up to 16 paints on vector shapes, 8 masks on any layer, then 16 effects. Stacks are back to front. Individual entries may have name, hidden and opacity 0–1. Use action set with values {paints, masks, effects} for a full replacement, or add/update/duplicate/move/remove/clear on a section. Indices start at 0. A primary paint tracks the toolbar color and stroke weight. Removing all paints makes the shape invisible. Clearing the paints section restores native formatting. For a fitted path snapshot, use shapeMask with from and optional hideSource.',
       effects: starter.effects(),
+      adjustments: TonalAdjustments.guide,
       lighting:
         'Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. A color overlay accepts blend from blendModes.',
       masks: starter.masks(),
@@ -1035,6 +1044,7 @@ const Appearance = (() => {
     paints,
     modes,
     effects,
+    adjustments: TonalAdjustments,
     masks,
     pathMask,
     draw,

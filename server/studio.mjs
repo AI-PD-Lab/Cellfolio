@@ -873,6 +873,15 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         board,
         ids: array(layerId, 1500),
         drafting: bool,
+        histogram: {
+          ...record({
+            layer: layerId,
+            before: index,
+            trim: { type:'number', minimum:0, maximum:0.1 },
+            bins: bool
+          },['layer']),
+          description: 'Isolated layer display histogram. Omit before for the final artwork. Use before:0 for original, or the zero-based index of an effect for its input. trim is a fraction at each end. bins:true returns all 256 weights.'
+        },
         publication: simple('boolean','Show sections, page numbers, headings, contents frames and link destinations.'),
         storyboard: simple('boolean','List presentation steps and timing. Pass step to inspect its layers and transforms.'),
         step: { type:'integer', minimum:1, maximum:60 },
@@ -1843,6 +1852,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   }
   function safeLayer(o, recipes) {
     const { src, trace, vector, imageLab, inset, ...rest } = o
+    if(rest.appearance?.masks?.some(m=>m.src)){
+      rest.appearance={
+        ...rest.appearance,
+        masks:rest.appearance.masks.map(({src,...m})=>src?{...m,pixels:editor.Preflight.header(src)}:m),
+      }
+    }
     if (rest.appearance?.paints?.some((p) => p.source?.src)) {
       rest.appearance = {
         ...rest.appearance,
@@ -1931,10 +1946,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     return result
   }
-  function inspect(r, a) {
+  async function inspect(r, a) {
     const doc = B.choose(r.doc, a.board),
       offset = a.offset ?? 0
     const info = { ...summary(r), ...view(doc) }
+    if(a.histogram){
+      const o=resolve(doc,a.histogram.layer)
+      info.histogram=await editor.TonalAdjustments.inspect(o,geometry.box([o]),a.histogram,engine.graphics())
+    }
     if (a.publication) info.publication=editor.Publication.inspect(doc)
     if(a.storyboard || a.step!=null) {
       info.storyboard = editor.Storyboard.info(doc)

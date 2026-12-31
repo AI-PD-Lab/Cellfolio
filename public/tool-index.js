@@ -252,6 +252,7 @@ const ToolIndex = (() => {
         'clip',
         'any',
       ],
+      ['colorAdjustments','Color adjustments','live curves brightness levels histogram exposure gamma color balance mixer monochrome invert threshold posterize gradient map recolor','appearance','any'],
       ['effects', 'Layer effects', 'shadow blur glow inner lighting', 'appearance', 'any'],
       ['parts', 'Edit icon parts', 'layer colors shade path size individual', 'parts', 'parts'],
       ['links', 'Symbols and global colors', 'instances linked artwork swatches', 'symbol'],

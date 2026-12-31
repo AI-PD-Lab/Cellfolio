@@ -344,7 +344,7 @@ const GuideBook = (() => {
       ],
       [
         'Style the result',
-        'Add and reorder fills and strokes in Appearance. Try a gradient, a tile or a live mask.',
+        'Add and reorder fills and strokes in Appearance. Try a gradient, a tile or a live mask. For display corrections use Color adjustments. Drag points on a curve or use Pick on image to change a specific tone.',
         'appearance',
       ],
     ],

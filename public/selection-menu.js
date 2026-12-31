@@ -15,7 +15,7 @@ const SelectionMenu = (() => {
     [
       'palette',
       'Color & appearance',
-      'appearance colorStudio blockStyle links copyStyle pasteStyle parts liveMask shapeMask',
+      'appearance colorAdjustments colorStudio blockStyle links copyStyle pasteStyle parts liveMask shapeMask',
     ],
     [
       'spline',
@@ -60,6 +60,7 @@ const SelectionMenu = (() => {
     align: 'arrange position size alignment distribute space',
     duplicate: 'clone copy',
     parts: 'colors layers palette recolor recolour shade',
+    colorAdjustments:'curves levels gamma contrast channel mixer histogram exposure color corrections invert gradient map',
     appearance: 'color colour shadows effects strokes transparency opacity',
     followPath: 'motion path move along curve track travel animate',
     animateSelection: 'steps move motion presentation reveal animation slides',

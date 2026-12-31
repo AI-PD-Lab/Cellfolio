@@ -308,3 +308,75 @@
   font-size: 11px;
   padding: 4px 6px;
 }
+
+#lab.ap .tone-tabs,
+#lab.ap .tone-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0;
+  font-size: 12px;
+}
+#lab.ap .tone-tabs button {
+  flex: 1;
+  font-weight: 600;
+  color: var(--tone);
+  background: #f7f8fc;
+  padding: 4px;
+  border: 1px solid #e6e9f2;
+}
+#lab.ap .tone-tabs button[aria-pressed='true'] {
+  border-color: var(--tone);
+  box-shadow: inset 0 -2px 0 var(--tone);
+  background: white;
+}
+#lab.ap .tone-actions button {
+  padding: 4px;
+  min-height: 27px;
+  border: 1px solid var(--rule);
+}
+#lab.ap .tone-actions span {
+  flex: 1;
+  text-align: center;
+}
+#lab.ap #toneChart {
+  margin: 0;
+  width: 100%;
+  display: block;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+#lab.ap [data-tone-point] {
+  cursor: grab;
+}
+#lab.ap [data-tone-point]:active {
+  cursor: grabbing;
+}
+
+#lab.ap .tone-sampling {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 6px 0;
+}
+#lab.ap .tone-sampling button {
+  font-size: 11px;
+  gap: 4px;
+  padding: 4px 6px;
+  min-height: 28px;
+  flex: auto;
+  border: 1px solid var(--rule);
+}
+#lab.ap .tone-sampling button[aria-pressed='true'] {
+  background: #ece8ff;
+  color: #5837bf;
+  border-color: #ad9be8;
+}
+#lab.ap .tone-sampling output {
+  font-size: 11px;
+  color: var(--subtle);
+  min-width: 76px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

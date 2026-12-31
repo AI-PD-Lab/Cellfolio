@@ -602,6 +602,32 @@ Ask `editor_guide` for `command: "publication"` to see the fields, list types an
 
 Use `inspect_figure` with `publication: true` to check the section numbers, visible headings, targets, lists and warnings. Review the [editable example](../examples/linked-report.cellfolio) with `preflight_figure` and `allBoards: true`. For whole PDF pages or PPTX slides, `export_figure` accepts `interactive: true`. It includes external addresses. Check `links` and `skippedLinks` in the response. Leave this option off for static exports.
 
+## Adjust colors on a figure layer
+
+Use `editor_guide` with `command: "appearance"` to see display adjustments, sample curves and ranges. Call `inspect_figure` with `histogram: {"layer":"signal","before":0,"trim":0.005,"bins":true}` for the layer before its first effect. Omit `before` to see final colors. The result contains approximate isolated display statistics and suggested levels on RGB luminance and each color channel. A uniform channel has no suggested range. Trimming applies to each tail separately.
+
+In `edit_figure`, add a master curve followed by an individual channel correction in one effect.
+
+```json
+{
+  "op": "appearance",
+  "ids": ["signal"],
+  "options": {
+    "action": "add",
+    "section": "effects",
+    "values": {
+      "kind": "curves",
+      "channels": {
+        "rgb": [[0, 0], [0.35, 0.42], [1, 1]],
+        "red": [[0, 0], [0.5, 0.46], [1, 1]]
+      }
+    }
+  }
+}
+```
+
+The correction affects the displayed layer. To measure the original image, use the worksheet or image tools. For a revision, pass `action: "update"`, the zero-based effect `index`, and the complete revised `channels` within `values`.
+
 ## Open a drawing without another editor
 
 The local project server and desktop app can read `.af`, `.afdesign`, `.afphoto` and `.afpub` files. Supply `file` as a name and base64-encoded bytes. The file stays local to the server.

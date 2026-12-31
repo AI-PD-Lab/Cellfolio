@@ -131,6 +131,19 @@ Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. E
 
 Keep a `.cellfolio` project to preserve part edits, geometry and effects. SVG viewers and other editors vary in how they handle filters and blends.
 
+### Adjust displayed colors
+
+Right-click an unlocked layer and choose **Color & appearance → Color adjustments**. Click **Curves**, **Levels** or another adjustment. Changes appear in the Effects list. Use **Original** to compare, drag rows to change the order, then choose **Apply appearance**. Reopen a layer to revise the settings. **Save style** keeps a reusable copy.
+
+![An editable red channel curve with a histogram and an image of simulated spots](images/adjustable-curves.png)
+
+- **Curves** uses the RGB curve first, followed by separate red, green and blue curves. Click to add points or enter input and output values from 0 to 255. Switch between smooth and straight segments. Use **Pick on image** and drag up or down over a tone to lighten or darken it.
+- **Levels** sets black, white, gamma and the output range. Pick a black or white point on the preview. **Auto** trims 0.5% at each end of the displayed channel. Check the extremes before using it.
+- **Gradient map** assigns colors by brightness. Pick a brightness in the image, change the color and drag it along the ramp. Choose stepped interpolation for discrete ranges.
+- **Channel mixer** combines color channels into each output. **Color balance** adjusts shadows, midtones and highlights separately. Use the layer eye buttons to compare corrections one at a time.
+
+The histogram is a downsampled display preview of the first layer before the selected adjustment. It weights partially transparent pixels by coverage and uses a logarithmic vertical scale. Original image values and analysis results stay unchanged. For quantitative comparisons, use the same display settings on every comparable image and report any nonlinear adjustments.
+
 ### Shape individual corners
 
 Select a rectangle or a path and choose **Edit corners** from the right-click menu. Drag a dot or enter a size. Try a rounded top corner, a notch for a tab and a straight chamfer on the same shape. An open path can have corners where two segments meet.
