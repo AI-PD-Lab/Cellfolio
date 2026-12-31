@@ -608,6 +608,234 @@ const DataExplorer = (() => {
       )
     )
   }
+  // A graph draft contains column and view IDs, never the cell values. Replay
+  // only on the same worksheet revision, and calculate again before placing.
+  const normalize = (s) =>
+    String(s ?? '')
+      .normalize('NFKC')
+      .trim()
+      .replace(/^["“‘](.+)["”’]$/, '$1')
+      .replace(/\s+/g, ' ')
+      .toLowerCase()
+  function alteration(question) {
+    const q = normalize(question)
+      .replace(/^(?:\/plot |\/stats )/, '')
+      .replace(/^(?:please |could you |can you )/, '')
+      .replace(/[?!\.]+$/, '')
+    const preset = Object.entries(ScienceData.looks).find(([id, p]) =>
+      [id, normalize(p.name)].some((k) =>
+        ['use ' + k, 'use the ' + k + ' style', 'use ' + k + ' style', 'switch to ' + k].includes(q),
+      ),
+    )
+    if (preset) return { layout: { preset: preset[0] } }
+    if (
+      /^(?:animate|reveal|present)(?: the| these| my| this)? (?:panels|graphs|charts|plots|page|layout|them|it)(?: (?:in order|one (?:at a time|by one)))?$/.test(
+        q,
+      )
+    )
+      return { layout: { animate: true } }
+    if (/^(?:(?:remove|disable) (?:the )?(?:animation|steps)|no animation|make it static)$/.test(q))
+      return { layout: { animate: false } }
+    const columns = q.match(
+      /^(?:(?:use|make it|arrange (?:them|it) in|put them in|switch to) )?(?:(?:a|the) )?([1-6]|one|two|three|four|five|six)[ -]columns?(?: layout)?$/,
+    )
+    if (columns)
+      return {
+        layout: {
+          columns:
+            Number(columns[1]) || ['', 'one', 'two', 'three', 'four', 'five', 'six'].indexOf(columns[1]),
+        },
+      }
+    if (
+      /^(?:match (?:the )?(?:measurements|values|observations|responses) by row|(?:the )?(?:rows|responses|values) are (?:matched|paired)|use (?:matched|paired) rows)$/.test(
+        q,
+      )
+    )
+      return { role: 'paired', value: true }
+    if (/^(?:(?:the )?(?:rows|responses|values) are (?:independent|unpaired)|unpair rows)$/.test(q))
+      return { role: 'paired', value: false }
+    const role = q.match(
+      /^(?:use|set) (.+?) (?:as|for) (?:the )?(x|x[ -]?axis|horizontal axis|group|grouping column|second category|series|responses?|y|y[ -]?axis)$/,
+    )
+    if (role)
+      return {
+        role: /^(?:x|horizontal)/.test(role[2])
+          ? 'x'
+          : role[2].startsWith('group')
+            ? 'group'
+            : /^(?:second|series)/.test(role[2])
+              ? 'series'
+              : 'values',
+        value: role[1],
+      }
+    const group = q.match(/^(?:group by|split by|break down by) (.+)$/)
+    if (group) return { role: 'group', value: group[1] }
+    const clear = q.match(
+      /^(?:remove|clear|no) (?:the )?(x[ -]?axis|horizontal axis|grouping|second category)$/,
+    )
+    if (clear)
+      return {
+        role: clear[1] === 'grouping' ? 'group' : clear[1] === 'second category' ? 'series' : 'x',
+        value: null,
+      }
+    if (
+      /^(?:reset (?:the )?(?:graphs|views|columns|panels)|use (?:the )?(?:suggested|recommended) (?:graphs|views|panels))$/.test(
+        q,
+      )
+    )
+      return { reset: true }
+    const items = q.match(
+      /^(show (?:me )?(?:only|just)|keep only|only|use only|just|add|include|remove|drop|hide|keep) (.+)$/,
+    )
+    if (
+      items &&
+      /\b(?:panels?|options?|histograms?|raincloud|boxes|box (?:and points|plot)|boxplot|scatter(?: plot)?|points|dot plot|individual values|connected observations|line graph|cumulative(?: distribution)?|summary|descriptive statistics|statistics table|plate map|matched (?:plot|observations)|paired (?:plot|observations)|labeled bars|hexagons?)\b/.test(
+        items[2],
+      )
+    ) {
+      return {
+        op: ['add', 'include'].includes(items[1])
+          ? 'add'
+          : ['remove', 'drop', 'hide'].includes(items[1])
+            ? 'remove'
+            : 'choose',
+        value: items[2],
+      }
+    }
+    const move = q.match(/^move (?:the )?panel (\d+) (?:to (?:position )?(\d+)|(first|last))$/)
+    if (move) return { move: [Number(move[1]), move[3] || Number(move[2])] }
+    return null
+  }
+  function draft(sheet, choice, previous, question = '') {
+    const action = previous && alteration(question)
+    let roles = choice,
+      views,
+      layout = {}
+    if (previous) {
+      check(action, 'Ask for a column assignment, panel change, page layout or graph style.')
+      check(
+        previous.sheet === sheet.id && previous.revision === sheet.revision,
+        'The worksheet changed. Ask for graph options again.',
+      )
+      check(!choice, 'Request new columns or revise an earlier set of graphs.')
+      roles = previous.roles
+      const prior = suggest(sheet, roles)
+      views = prior.options.length ? choose(prior, previous.views).map((v) => v.id) : []
+      layout = { ...previous.layout }
+      if (action.role) {
+        const { role, value } = action
+        const columns = prior.data.columns
+        const find = (key) => {
+          const hits = columns.filter((c) => normalize(c.heading) === normalize(key))
+          check(hits.length === 1, 'Choose a single matching heading for “' + key + '”.')
+          return hits[0].index
+        }
+        const col = (key) =>
+          columns.some((c) => normalize(c.heading) === normalize(key))
+            ? [find(key)]
+            : key.split(/\s*(?:,|\band\b)\s*/).map(find)
+        roles = { ...prior.roles }
+        if (role === 'paired') {
+          if (
+            value &&
+            roles.x != null &&
+            !columns[roles.x].axis &&
+            !columns[roles.x].identifier &&
+            roles.values.length === 1
+          ) {
+            roles.values = [roles.x, ...roles.values]
+            roles.x = null
+          }
+          roles.paired = value
+        } else if (role === 'values') {
+          roles.values = col(value)
+          for (const k of ['x', 'group', 'series']) if (roles.values.includes(roles[k])) roles[k] = null
+        } else {
+          const n = value == null ? null : find(value)
+          for (const k of ['x', 'group', 'series']) if (roles[k] === n) roles[k] = null
+          roles[role] = n
+          roles.values = roles.values.filter((v) => v !== n)
+          if (!roles.values.length) delete roles.values
+        }
+        if (roles.group == null) roles.series = null
+        if (role !== 'paired' && (roles.values?.length || 0) < 2) roles.paired = false
+        views = null
+      }
+      if (action.reset) {
+        roles = undefined
+        views = null
+        layout = {}
+      }
+      if (action.layout) Object.assign(layout, action.layout)
+      if (action.move) {
+        const [from, end] = action.move
+        const target = end === 'last' ? views.length : end === 'first' ? 1 : end
+        check(
+          from > 0 && from <= views.length && target > 0 && target <= views.length,
+          'Choose panel numbers on this page.',
+        )
+        views.splice(target - 1, 0, views.splice(from - 1, 1)[0])
+      }
+      if (action.op) {
+        const aliases = {
+          raincloud: 'density',
+          'box plot': 'boxes',
+          boxplot: 'boxes',
+          'scatter plot': 'scatter',
+          'dot plot': 'points',
+          'line graph': 'line',
+          'summary table': 'summary',
+          'statistics table': 'summary',
+          histograms: 'histogram',
+          'matched plot': 'paired',
+          'paired plot': 'paired',
+          'paired observations': 'paired',
+        }
+        const terms = action.value
+          .replace(/box and points/g, 'boxes')
+          .replace(/^(?:panels?|options?) /, '')
+          .split(/\s*(?:,|&|\band\b)\s*/)
+          .filter(Boolean)
+        const ids = terms.map((s) => {
+          s = s.replace(/^(?:an? |the )/, '')
+          const num = s.match(/^(?:(?:panel|option) )?(\d+)$/)
+          const item = num
+            ? viewAt(num[1])
+            : prior.options.find(
+                (v) => v.id === (own(aliases, s) ? aliases[s] : s) || normalize(v.title) === s,
+              )
+          function viewAt(i) {
+            const option = /\boptions?\b/.test(action.value)
+            return option ? prior.options[+i - 1] : prior.options.find((v) => v.id === views[+i - 1])
+          }
+          check(item, 'Choose a view that fits the current columns. Review the graph options.')
+          return item.id
+        })
+        if (action.op === 'choose') views = ids
+        if (action.op === 'add') views = [...new Set([...views, ...ids])]
+        if (action.op === 'remove') {
+          check(
+            ids.every((k) => views.includes(k)),
+            'This graph is not on the page.',
+          )
+          views = views.filter((k) => !ids.includes(k))
+        }
+      }
+    }
+    const plan = suggest(sheet, roles)
+    if (views == null) views = recommended(plan)
+    else choose(plan, views)
+    if (!action?.layout?.columns && layout.columns > views.length) delete layout.columns
+    if (!action?.layout?.animate && views.length < 2) delete layout.animate
+    check(
+      !layout.columns ||
+        (Number.isInteger(layout.columns) && layout.columns >= 1 && layout.columns <= views.length),
+      'Use no more columns than panels.',
+    )
+    check(!layout.animate || views.length >= 2, 'Choose at least two panels to build a presentation.')
+    check(!layout.preset || Object.hasOwn(ScienceData.looks, layout.preset), 'Choose a graph style.')
+    return { plan, state: { sheet: sheet.id, revision: sheet.revision, roles: plan.roles, views, layout } }
+  }
   function explain(plan) {
     const { rows, columns, missing } = plan.data
     const { x, values, group } = plan.roles
@@ -644,6 +872,8 @@ const DataExplorer = (() => {
     assemble,
     canUsePage,
     intent,
+    alteration,
+    draft,
     explain,
   })
 })()

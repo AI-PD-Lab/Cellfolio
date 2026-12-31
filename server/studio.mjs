@@ -152,6 +152,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     values: array(explorerField, 6),
     paired: simple('boolean', 'True only if measurements in the same row are matched.'),
   })
+  const explorerLayout = record({
+    columns: { type: 'integer', minimum: 1, maximum: 6 },
+    gap: number,
+    margin: number,
+    labels: oneOf('lower', 'upper', 'none', 'numbers'),
+    preset: oneOf(...Object.keys(S.looks)),
+    frames: bool,
+    slices: bool,
+    destination: oneOf('page', 'board'),
+    animate: simple('boolean', 'Reveal the panels in order with one step per panel.'),
+  })
   const tools = [
     make(
       'learn_cellfolio',
@@ -198,6 +209,22 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         sheet: text('Worksheet ID in this saved project for a graph or statistical request. Omit to use a named sheet, the selected chart or the single worksheet.'),
         inputColumns: array(text('Exact column heading in its intended method order.'), 256),
         imageTable:{...index,description:'With previousImage and a plot or statistics request, use this zero-based measurement table index. Omit only when the headings match one table.'},
+        previousExploration: {
+          ...record(
+            {
+              project: id,
+              board,
+              sheet,
+              revision: index,
+              roles: explorerRoles,
+              views: array(text('View ID from the previous proposal.'), 6),
+              layout: explorerLayout,
+            },
+            ['project', 'board', 'sheet', 'revision', 'roles', 'views', 'layout'],
+          ),
+          description:
+            'Pass graphPlan from the most recent graph comparison. Try “Use two columns”, “Only histogram and summary”, “Group by Condition” or “Animate the panels”.',
+        },
         previousSteps:{
           ...record({project:id,board,
             draft:record({figure:draftFigure,placement:draftPlacement},['figure','placement']),
@@ -1134,17 +1161,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           title: text('Name for a new worksheet.'),
           roles: explorerRoles,
           views: array(text('ID from the options of this worksheet and role assignment.'), 6),
-          layout: record({
-            columns: { type: 'integer', minimum: 1, maximum: 6 },
-            gap: number,
-            margin: number,
-            labels: oneOf('lower', 'upper', 'none', 'numbers'),
-            preset: oneOf(...Object.keys(S.looks)),
-            frames: bool,
-            slices: bool,
-            destination: oneOf('page', 'board'),
-            animate: simple('boolean', 'Reveal the panels in order with one step per panel.'),
-          }),
+          layout: explorerLayout,
           preview: bool,
           dryRun: bool,
         },
@@ -2225,35 +2242,40 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         next: 'Choose a single worksheet with sheet or pass a table to explore_worksheet.',
       }
     }
-    const roles = a.inputColumns ? { values: a.inputColumns } : undefined
+    const choice = a.inputColumns ? { values: a.inputColumns } : undefined
+    const helper = editor.DataExplorer
+    const { plan, state } = helper.draft(sheet, choice, a.previousExploration, a.question)
+    const { views, roles, layout } = state
     const args = {
       id: a.id,
       board: B.active(doc),
       sheet: sheet.id,
-      ...(roles ? { roles } : {}),
+      roles,
+      layout,
+      views,
       dryRun: true,
     }
-    const result = await exploreWorksheet({ ...args, preview: a.preview }, doc)
-    const { profile, options, recommended, notes } = result
-    const edit = recommended.length
+    const result = a.preview && views.length ? await exploreWorksheet({ ...args, preview: true }, doc) : {}
+    const { data: profile, options, notes } = plan
+    const edit = views.length
       ? {
           name: 'explore_worksheet',
-          arguments: { ...args, roles: result.roles, views: recommended, preview: true },
+          arguments: { ...args, preview: true },
         }
       : undefined
     return {
       ...reply,
-      text: result.description,
+      text: helper.explain(plan),
       sheet: sheet.id,
       profile,
       options,
-      recommended,
-      roles: result.roles,
+      recommended: helper.recommended(plan),
+      roles,
       notes,
-      ...(edit ? { edit } : {}),
+      ...(edit ? { edit, graphPlan: { project: a.id, board: B.active(doc), ...state } } : {}),
       ...(result.preview ? { preview: result.preview } : {}),
       next: edit
-        ? 'Review column roles and graph choices. Preview with dryRun true. To save, pass explicit views with dryRun false.'
+        ? 'Review with dryRun true or send graphPlan as previousExploration to adjust the panels. To save, pass explicit views with dryRun false.'
         : 'Choose numeric columns or review mixed values before creating graphs.',
     }
   }
@@ -3612,6 +3634,31 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    if (a.previousExploration != null) {
+      const { project, sheet, board } = a.previousExploration
+      check(science && project && sheet && board, 'Use a graph proposal from the desktop science edition.')
+      check(
+        (!a.id || a.id === project) &&
+          (!a.board || a.board === board) &&
+          (!a.sheet || a.sheet === sheet) &&
+          !a.ids?.length &&
+          !a.inputColumns &&
+          !a.previousSteps &&
+          !a.previousImage &&
+          !a.previousFigure &&
+          !a.fromMeasurements &&
+          !a.imageOptions &&
+          a.imageSample == null &&
+          !a.imageScope &&
+          a.imageBeforeMeasurements == null &&
+          !a.placement &&
+          !a.compare &&
+          (!a.mode || a.mode === 'chat') &&
+          (!a.skill || ['plot', 'stats'].includes(a.skill)),
+        'Revise the original worksheet and page with previousExploration alone.',
+      )
+      a = { ...a, id: project, sheet, board }
+    }
     if (a.previousSteps != null) a = continueSteps(a)
     if (a.previousImage) a = await continueImage(a)
     else check(a.imageTable == null, 'Pass previousImage to choose a measurement table.')
@@ -3661,7 +3708,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       a.imageBeforeMeasurements == null &&
       (!a.skill || ['plot', 'stats'].includes(a.skill)) &&
       (!a.mode || a.mode === 'chat') &&
-      editor.DataExplorer.intent(a.question)
+      (a.previousExploration || editor.DataExplorer.intent(a.question))
     ) {
       check(a.id || (!a.sheet && !a.inputColumns), 'Use a saved worksheet with graph suggestions.')
       return proposeExploration(a, doc, ids)

@@ -292,3 +292,88 @@ test('A workflow can place a worksheet and its linked views in a single save', a
   )
   assert.equal(records.size, 1)
 })
+
+test('Graph conversations choose matched or unpaired views only on request and preserve column order', () => {
+  const t = list[6],
+    prev = D.draft(t).state
+  assert.equal(prev.roles.paired, false)
+  const paired = D.draft(t, null, prev, 'The rows are matched')
+  assert.deepEqual(paired.state.roles.values, [0, 1])
+  assert.equal(paired.state.roles.x, null)
+  assert.equal(paired.state.views[0], 'paired')
+  const reverse = D.draft(t, null, paired.state, 'Use After and Before as responses')
+  assert.deepEqual(reverse.state.roles.values, [1, 0])
+  assert.deepEqual(D.draft(t, null, reverse.state, 'Only paired plot and summary').state.views, [
+    'paired',
+    'summary',
+  ])
+  assert.throws(() => D.draft(t, null, prev, 'Use Missing as X axis'), /heading/)
+  assert.throws(() => D.draft({ ...t, revision: 2 }, null, prev, 'Keep only panel 1'), /changed/)
+  assert.throws(() => D.draft(t, null, prev, 'Use six columns'), /more columns/)
+  assert.throws(() => D.draft(t, null, prev, 'Drop panel 9'), /Choose a view/)
+  assert.equal(D.alteration('Show me a cell'), null)
+  assert.equal(D.alteration('Draw a histogram'), null)
+  const long = list[3],
+    first = D.draft(long).state
+  const next = D.draft(long, null, first, 'Use Reading as response').state
+  assert.deepEqual(next.roles.values, [3])
+  assert.equal(next.roles.group, 1)
+  assert.equal(D.draft(long, null, next, 'Remove grouping').state.roles.group, null)
+  assert.deepEqual(
+    D.draft(long, null, next, 'Keep panels 2 and 1').state.views,
+    next.views.slice(0, 2).reverse(),
+  )
+})
+test('assist_figure compares a saved worksheet, revises the proposal, then places only an accepted layout', async (t) => {
+  const ctx = api(t)
+  if (!ctx) return
+  const { run, records } = ctx
+  const doc = E.validate({ name: 'Trial', w: 1500, h: 1000, things: [], sheets: [list[0]] })
+  const { id } = await run('import_figure', { project: doc })
+  const initial = await run('assist_figure', { id, question: 'Suggest graphs from my worksheet' })
+  assert.equal(initial.graphPlan.sheet, list[0].id)
+  assert.equal(initial.graphPlan.project, id)
+  assert.ok(!JSON.stringify(initial.graphPlan).includes('Velocity'))
+  let proposal = initial
+  for (const question of [
+    'Use Velocity as response',
+    'Only histogram and summary',
+    'Move panel 2 first',
+    'Use two columns',
+    'Use the journal style',
+    'Animate the panels',
+  ]) {
+    proposal = await run('assist_figure', {
+      question,
+      previousExploration: proposal.graphPlan,
+      preview: true,
+    })
+    assert.ok(proposal.preview.startsWith('data:image/png;base64,'))
+    assert.equal(proposal.saved, false)
+    assert.equal(proposal.edit.arguments.dryRun, true)
+    assert.equal(records.size, 1)
+  }
+  assert.deepEqual(proposal.graphPlan.roles.values, [3])
+  assert.deepEqual(proposal.graphPlan.views, ['summary', 'histogram'])
+  assert.deepEqual(proposal.graphPlan.layout, { columns: 2, preset: 'journal', animate: true })
+  const again = { question: 'Add scatter', previousExploration: proposal.graphPlan }
+  for (const other of [
+    { id: 'wrong' },
+    { sheet: 'changed' },
+    { inputColumns: ['Time (h)'] },
+    { skill: 'present' },
+    { previousExploration: { ...proposal.graphPlan, revision: 9 } },
+    { question: 'Delete everything' },
+  ]) {
+    await assert.rejects(run('assist_figure', { ...again, ...other }))
+    assert.equal(records.size, 1)
+  }
+  const created = await run(proposal.edit.name, { ...proposal.edit.arguments, dryRun: false })
+  const copy = records.get(created.id)
+  assert.equal(copy.doc.storyboard.length, 2)
+  assert.deepEqual(
+    copy.doc.things.filter((v) => v.chart).map((v) => v.chart.link.options.columns),
+    [[3], [3]],
+  )
+  assert.equal(records.get(id).doc.things.length, 0)
+})

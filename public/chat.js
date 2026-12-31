@@ -187,9 +187,20 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   const last = messages.at(-1)
   const chosen = messages[chatRevision]
   const recent = chosen || AssistantSkills.latest(messages)
-  const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
   const attachment = chatAttachment
-  const story = !attachment && !continueFrom && !measured && ChatStory.request(intent, last, chosen, recent)
+  const exploration =
+    !continueFrom && !measured && !chosen && ChatExplore.request(prompt, last, requested, attachment)
+  const intent = StudioAssistant.route({
+    question: prompt,
+    skill: exploration ? 'plot' : requested,
+    previous: last?.skill,
+  })
+  const story =
+    !exploration &&
+    !attachment &&
+    !continueFrom &&
+    !measured &&
+    ChatStory.request(intent, last, chosen, recent)
   if (
     attachment &&
     !(attachment.type === 'image' ? intent.skill === 'image' : ['plot', 'stats'].includes(intent.skill))
@@ -211,7 +222,12 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     ChatIcon.request(prompt, attachment, last, origin)
   if (measured && (measured.m !== last || attachment || chosen))
     return toast('Use the latest image preview without an attachment or draft.')
-  const reading = !chosen && !attachment && !iconRequest && ChatMeasurements.request(last, intent, measured)
+  const reading =
+    !exploration &&
+    !chosen &&
+    !attachment &&
+    !iconRequest &&
+    ChatMeasurements.request(last, intent, measured)
   const continuing =
     !measured &&
     !chosen &&
@@ -220,6 +236,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     (!requested || requested === 'image') &&
     ChatImage.follow(continueFrom || last, prompt)
   const graph =
+    !exploration &&
     !reading &&
     !continuing &&
     !iconRequest &&
@@ -249,6 +266,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
           : prompt,
     shortcut: requested,
     localOnly:
+      !!exploration ||
       !!attachment ||
       !!story ||
       !!reading ||
@@ -261,6 +279,16 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   })
   refreshChat()
   try {
+    if (exploration) {
+      const answer = await ChatExplore.answer(exploration, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.exploration).slice(0, -3)) delete m.exploration
+        if (attachment && attachment === chatAttachment && answer.exploration.attachment)
+          chatAttachment = null
+        messages.push(answer)
+      }
+      return
+    }
     if (story) {
       const proposed = ChatStory.answer(story)
       for (const m of messages.filter((m) => m.story).slice(0, -3)) delete m.story
@@ -384,7 +412,8 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     if (key === chatKey && !task.signal.aborted)
       messages.push({
         text: err.message,
-        localOnly: !!attachment || !!reading || !!continuing || !!iconRequest || !!graph || !!story,
+        localOnly:
+          !!exploration || !!attachment || !!reading || !!continuing || !!iconRequest || !!graph || !!story,
       })
   } finally {
     if (chatTask === task) {
@@ -618,6 +647,7 @@ function chatPanel(p) {
     if (m.plotEdit) ChatPlot.show(bubble, m)
     if (m.iconDraft) ChatIcon.show(bubble, m)
     if (m.story) ChatStory.draw(bubble, m)
+    if (m.exploration) ChatExplore.show(bubble, m)
     if (m.plan) {
       const ready = !m.plan.unmatched?.length
       if (ready) {

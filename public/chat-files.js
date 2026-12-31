@@ -166,6 +166,14 @@ const ChatFiles = (() => {
       '<div class="chatStart">' +
       ico('sheet') +
       '<h2>Work with this worksheet</h2><p>Choose an example request or use the column headings in your own question.</p></div>'
+    const compare = document.createElement('button')
+    compare.className = 'border suggestion cg-starter'
+    compare.type = 'button'
+    compare.innerHTML =
+      ico('panels-top-left') +
+      '<span><b>Compare graphs</b><small>Explore columns and arrange a page</small></span>'
+    compare.onclick = () => sendChat('What could I plot from this worksheet?', 'plot')
+    log.append(compare)
     for (const choice of chatAttachment.suggestions.slice(0, 4)) {
       const b = document.createElement('button')
       b.className = 'border suggestion cf-suggest'
