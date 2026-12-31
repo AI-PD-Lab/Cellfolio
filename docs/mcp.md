@@ -52,6 +52,14 @@ Use **Revise in chat** under any preview to make another version from that point
 
 <p align="center"><img src="images/assistant-data.png" width="1040" alt="A graph of paired changes in a simulated worksheet. The next chat message offers to open a paired t test with that worksheet selected."></p>
 
+### Paste cells or attach a worksheet
+
+Paste a rectangle of cells in the message field. You can also drop a file on the message or click the paperclip. For CSV, TSV or delimited text, check the headings, separator and decimal mark. For a workbook or analysis project, choose one worksheet. Click **Attach to chat** and ask “Plot a line graph of Signal vs Time”.
+
+<p align="center"><img src="images/chat-paste.png" width="1040" alt="Eleven rows of simulated observations in the data review window. Time, Signal and Reference are numeric columns."></p>
+
+The paperclip adds a local input to one request in the current tab. Click its name to review it or the × to remove it. Only insertion adds the worksheet to the project. The worksheet, message and response for that attachment stay out of connected chat history. Once you add the chart, visible labels can appear in the figure summary. For the project server, use `inspect_paste` with supplied text to preview cells and column suggestions. The server cannot read your clipboard.
+
 ### Preview a result in chat
 
 Use worksheet headings in the question. “Plot a histogram of Area” selects one measurement. “Plot Signal vs Time on sheet Trial” uses the **Trial** worksheet. Put a heading such as “Dose and time” in quotation marks so Cellfolio can distinguish one heading from a list. You can also use positions, as in “Run a paired t test on columns B and C”.

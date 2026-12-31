@@ -116,6 +116,8 @@ The project stores both the source text and numerical outlines. Opening or expor
 
 ## Graphs and analysis
 
+For a quick graph, open **Assistant** and paste cells into the message. Check the headings, choose **Attach to chat** and ask for a plot by column name. Try “Plot a line graph of Signal vs Time”. **Insert graph** adds a linked graph and the worksheet. You can also use the paperclip to [choose a worksheet from a file](mcp.md#paste-cells-or-attach-a-worksheet).
+
 **Quick charts** use the compact table formats in the [illustration guide](illustration.md#scientific-graphs). **Combine series** draws multiple series from one or more worksheets. Choose the source, X and Y fields, series style and missing-value handling for each. Filter by group or split into separate series. The read-only indicator means the table has a source such as a measurement or formula.
 
 Open **Data & graphs** in the desktop app. The [graph walkthrough](graphs.md) shows how to arrange paired panels, plan comparisons and display conditional event curves. To try the linked example, open [Paired tasks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack).

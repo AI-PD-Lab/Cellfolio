@@ -274,5 +274,5 @@ const PasteData = (() => {
       next: 'Use edit_figure with op paste, the same text and options, mode worksheet or table, and a fresh sheet ID. Use analyze_figure with that sheet and a suggested method and options. Check column roles and missing values before placing a graph.',
     }
   }
-  return { read, preview, likely, sniff }
+  return { read, preview, likely, sniff, suggestions }
 })()

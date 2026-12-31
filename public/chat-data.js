@@ -1,5 +1,5 @@
 // Results stay in the local message state. The history passed to an optional
-// conversation provider uses only the question and tool description.
+// conversation provider never includes messages composed with local attachments.
 const ChatData = (() => {
   const B = AssistantData
   const localTasks = new Set()
@@ -60,7 +60,7 @@ const ChatData = (() => {
   function changeSheet(m, key) {
     clear(m)
     m.sheetId = key
-    m.data.sample = null
+    m.data.sample = m.data.attachment?.id === key ? m.data.attachment : null
     m.data.manual = undefined
     m.data.missing = false
     m.data.multiple = false
@@ -74,13 +74,31 @@ const ChatData = (() => {
     }
     return m.labOptions?.[id]
   }
-  async function prepare(m, assignment) {
+  function launch(m, id) {
+    const d = m.data
+    if (d?.missing || d?.multiple) return toast('Choose a worksheet before opening this result.')
+    const initialOptions = options(m, id)
+    if (d?.sample && id.startsWith('data:')) {
+      const t = d.sample
+      return openDataLab({
+        method: id.slice(5),
+        initialOptions,
+        table: { ...Worksheets.contents(t), name: t.name },
+        origin: t.origin || '',
+        initialExample: !!t.example,
+      })
+    }
+    return ToolFinder.launch(id, { sheetId: m.sheetId, options: initialOptions })
+  }
+  async function prepare(m, assignment, attachment) {
     const catalog = await LabUI.catalog('catalog')
     const choices = m.actions
       .map((k) => catalog.methods.find((method) => k === 'data:' + method.id))
       .filter(Boolean)
     if (!choices.length) return
-    const sheets = doc.sheets || []
+    const attached = attachment?.sheet
+    if (attached && choices.every((o) => o.settingsOnly)) return
+    const sheets = attached ? [attached] : doc.sheets || []
     const requested = B.lookup(sheets, assignment)
     const selected = sheets.find((t) => t.id === m.sheetId)
     const matching =
@@ -91,7 +109,17 @@ const ChatData = (() => {
     const active =
       requested || (!assignment.sheetName && !multiple && (selected || matching[0] || sheets[0]))
     m.sheetId = active?.id
+    const suggested =
+      attachment?.choice?.method === choices[0].id && !assignment.fields && attachment.choice.options
+    if (suggested) {
+      const { columns, ...style } = suggested
+      const key = 'data:' + choices[0].id
+      m.labOptions = { ...m.labOptions, [key]: { ...style, ...m.labOptions?.[key] } }
+    }
     m.data = {
+      attachment: attached,
+      sample: attached && active,
+      manual: suggested?.columns,
       id: choices[0].id,
       choices,
       catalog,
@@ -99,7 +127,7 @@ const ChatData = (() => {
       missing: !!(assignment.sheetName && !requested),
       multiple,
     }
-    if (active && choices.length === 1 && assignment.fields) {
+    if (active && choices.length === 1 && (assignment.fields || suggested?.columns)) {
       const params = plan(m, active)
       // Only run a compact named request automatically. Larger analyses
       // and questions without named variables start with input review.
@@ -345,12 +373,18 @@ const ChatData = (() => {
             clear(m)
             d.id = id
             d.manual = undefined
-            d.sample = null
+            if (!d.attachment) d.sample = null
             paint(m)
           },
         ),
       )
     const sheets = doc.sheets || []
+    // Undo of an insertion also removes its new worksheet. The local input
+    // is still available in this message. Redo must reuse the restored sheet.
+    if (d.origin && d.origin.id === m.sheetId) {
+      d.sample = sheets.some((s) => s.id === d.origin.id) ? null : d.origin
+      if (!d.origin.example) d.attachment = d.sample
+    }
     const t = sheetFor(m)
     d.sheets = doc.sheets && new WeakRef(doc.sheets)
     if (d.receipt && doc.things.some((o) => o.id === d.placed)) {
@@ -370,9 +404,10 @@ const ChatData = (() => {
       return
     }
     d.receipt = null
-    if (sheets.length && !method.settingsOnly) {
+    if ((sheets.length || d.attachment) && !method.settingsOnly) {
       const entries = sheets.map((s) => [s.id, s.name])
-      if (d.sample) entries.unshift([d.sample.id, 'Example · ' + method.title])
+      if (d.attachment) entries.unshift([d.attachment.id, 'Attached · ' + d.attachment.name])
+      else if (d.sample) entries.unshift([d.sample.id, 'Example · ' + method.title])
       if (!t) entries.unshift(['', 'Choose a worksheet', true])
       const field = pick('chatWorksheet', 'Worksheet', entries, t?.id, (v) => changeSheet(m, v))
       field.querySelector('select').setAttribute('aria-label', 'Worksheet for this request')
@@ -507,7 +542,7 @@ const ChatData = (() => {
       const chart = makeChart(m, t, params)
       ScientificDrawing.render(chart)
       const copy = { ...doc }
-      if (d.sample) copy.sheets = [...(doc.sheets || []), t]
+      if (d.sample && !doc.sheets?.some((s) => s.id === t.id)) copy.sheets = [...(doc.sheets || []), t]
       const obj = engine.author.insertChart(copy, chart)
       copy.things = [...doc.things, obj]
       const next = engine.validate(copy)
@@ -521,6 +556,8 @@ const ChatData = (() => {
         throw e
       }
       if (d.sample) {
+        d.origin = d.sample
+        if (d.attachment === d.sample) d.attachment = null
         d.sample = null
         m.sheetId = t.id
       }
@@ -552,5 +589,5 @@ const ChatData = (() => {
         paint(m)
     }
   }
-  return { prepare, show, preview, options, cancel, sync }
+  return { prepare, show, preview, options, cancel, sync, launch }
 })()

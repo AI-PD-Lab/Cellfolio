@@ -187,10 +187,17 @@ async function sendChat(prompt, skill = '') {
   const chosen = messages[chatRevision]
   const recent = chosen || AssistantSkills.latest(messages)
   const intent = StudioAssistant.route({ question: prompt, skill: requested, previous: last?.skill })
+  const attachment = chatAttachment
+  if (attachment && !['plot', 'stats'].includes(intent.skill)) {
+    toast('Use Plot data or Analyze data with this worksheet. Remove it for another question.')
+    $('#prompt')?.focus()
+    return
+  }
   const state = AssistantReview.capture()
   const origin = sel.length === 1 ? one() : null
   const sheetId = origin?.chart?.link?.sheet || origin?.table?.link?.sheet || origin?.field?.sheet
   const previous = messages
+    .filter((m) => !m.localOnly)
     .slice(-6)
     .map((m) => (m.me ? 'You' : 'Assistant') + ': ' + m.text)
     .join('\n')
@@ -201,7 +208,16 @@ async function sendChat(prompt, skill = '') {
   chatSkill = ''
   chatRevision = -1
   chatBusy = true
-  messages.push({ me: true, text: prompt, shortcut: requested })
+  messages.push({
+    me: true,
+    text:
+      attachment?.choice && prompt === 'data:' + attachment.choice.method
+        ? attachment.choice.title
+        : prompt,
+    shortcut: requested,
+    localOnly: !!attachment,
+    attachmentName: attachment?.sheet?.name,
+  })
   refreshChat()
   try {
     // A guide answer can sit between a draft and a follow-up. A placed draft
@@ -209,6 +225,8 @@ async function sendChat(prompt, skill = '') {
     // new previews, even when the source version has already been inserted.
     if (
       !requested &&
+      !attachment &&
+      !intent.catalog &&
       recent?.plan &&
       (chosen || recent.revision === saveIteration || /\bdraft\b/i.test(prompt))
     ) {
@@ -236,6 +254,7 @@ async function sendChat(prompt, skill = '') {
     else if (typeof r.text === 'string') {
       const message = {
         text: r.text,
+        localOnly: !!attachment,
         skill: intent.skill,
         source,
         actions: r.actions,
@@ -246,13 +265,16 @@ async function sendChat(prompt, skill = '') {
         labOptions: r.settings,
         ...(r.lab === 'data' ? { sheetId } : {}),
       }
-      const auto = r.lab === 'data' && r.assignment && (await ChatData.prepare(message, r.assignment))
+      const auto =
+        r.lab === 'data' && r.assignment && (await ChatData.prepare(message, r.assignment, attachment))
       if (key !== chatKey || task.signal.aborted) return
+      if (attachment && message.data?.attachment && attachment === chatAttachment) chatAttachment = null
       messages.push(message)
       if (auto) ChatData.preview(message)
     } else throw Error('Try rephrasing your request.')
   } catch (err) {
-    if (key === chatKey && !task.signal.aborted) messages.push({ text: err.message })
+    if (key === chatKey && !task.signal.aborted)
+      messages.push({ text: err.message, localOnly: !!attachment })
   } finally {
     if (chatTask === task) {
       chatBusy = false
@@ -283,6 +305,7 @@ function resetChat(state) {
   chatBusy = false
   const keep = state && state.modelId === modelId
   messages = keep ? state.messages : []
+  chatAttachment = keep ? state.chatAttachment || null : null
   chatInput = keep ? state.chatInput : ''
   chatSkill = keep ? state.chatSkill || '' : ''
   chatRevision = keep ? (state.chatRevision ?? -1) : -1
@@ -373,9 +396,12 @@ function chatPanel(p) {
     <div id="messages" class="scroll" aria-live="polite"></div>
     <form id="composer" autocomplete="off">
     <div id="chatChoices" role="group" aria-label="Assistant skills" hidden></div>
+    <div id="chatAttached" hidden></div>
     <div id="chatTag" hidden></div>
+    <input type="file" id="chatFile" accept=".xlsx,.xls,.pzfx,.prism,.prismt,.csv,.tsv,.txt" hidden>
     <textarea placeholder="Ask a question or describe a change…" aria-label="Message" maxlength="1600" id="prompt"></textarea>
     <div class="row"><button id="chatSkills" aria-expanded="false" aria-controls="chatChoices" type="button" title="Choose a skill or type /">${ico('plus')}Skills</button>
+    <button id="chatAttach" aria-label="Attach a worksheet" title="Attach a worksheet or paste cells into the message" type="button">${ico('paperclip')}</button>
     <span id="chatScope"></span>
     <button class="primary" type="submit" title="${chatBusy ? 'Stop' : 'Send'}" aria-label="${chatBusy ? 'Stop' : 'Send'}">${ico(chatBusy ? 'square' : 'arrow-up')}</button></div></form>
     <small id="dataNotice"></small></div>`,
@@ -409,7 +435,8 @@ function chatPanel(p) {
           : 'Built-in tools use the current figure. No connection needed.'
         : 'Uses an optional local connection. Check scientific details before use.'
   }
-  if (!messages.length) {
+  if (!messages.length && chatAttachment) ChatFiles.starter(log)
+  else if (!messages.length) {
     log.innerHTML =
       '<div class="chatStart">' +
       ico('sparkles') +
@@ -454,6 +481,7 @@ function chatPanel(p) {
       const key = AssistantSkills.skills.find((k) => k.id === m.shortcut)
       if (key) line(key.name)
     }
+    if (m.attachmentName) line('Attached · ' + m.attachmentName)
     if (m.source) line(m.source)
     if (m.proposal)
       button(
@@ -507,10 +535,7 @@ function chatPanel(p) {
         const tool = ToolFinder.inspect(id)
         if (tool && !tool.blocked) {
           const open = button('Open ' + tool.title, () =>
-            ToolFinder.launch(
-              id,
-              m.lab === 'data' ? { sheetId: m.sheetId, options: ChatData.options(m, id) } : undefined,
-            ),
+            m.lab === 'data' ? ChatData.launch(m, id) : ToolFinder.launch(id),
           )
           if (m.lab === 'image' && /^(?:image|effect):/.test(id)) {
             const group = document.createElement('div')
@@ -579,6 +604,10 @@ function chatPanel(p) {
     }
     input.placeholder = skill.example
   }
+  ChatFiles.bind(input)
+  if (chatAttachment)
+    $('#dataNotice').textContent =
+      'The attached worksheet stays on this device. A graph or analysis can use it in this message.'
   updateChatScope()
   toggle.disabled = chatBusy
   let selected = 0
