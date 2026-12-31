@@ -6,6 +6,8 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 <p align="center"><img src="images/quick-guide.png" width="900" alt="The guide on Home with a searchable topic list and controls for making a first figure"></p>
 
+[Browse nine editable workbooks](workbooks.md) to compare plots, inspect statistical results or try an image effect. Each example includes simulated data or a saved image recipe.
+
 ## Try a complete figure
 
 Open the [paired cells project](../examples/cell-pair.cellfolio). This example contains generated images and illustrative numbers. It has no experimental observations. Move the panels, restyle the graph and export the result. The desktop app can also rerun the measurements.

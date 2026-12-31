@@ -182,6 +182,8 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 Use **Open file** on Home. All measurements in these examples are simulated.
 
+**[Browse nine editable workbooks](docs/workbooks.md)** to try all 297 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/examples/workbooks/choosing-a-graph.cellfolio). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
+
 | Example | What to try |
 | --- | --- |
 | [Paired cells](examples/cell-pair.cellfolio) | Follow an image measurement through the worksheet to a line graph. |
