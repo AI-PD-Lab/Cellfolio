@@ -112,7 +112,7 @@ const InkStudio = (() => {
     check(a && n, 'Replace overlapping anchors on this stroke.')
     return [a.x, a.y, n.x, n.y]
   }
-  function nibOutline(path, p) {
+  function nibOutline(path, p, recording = null) {
     const v = p.nib,
       k = v.kind,
       r = p.width / 2
@@ -124,7 +124,9 @@ const InkStudio = (() => {
     }
     const polygons = []
     let total = 0
+    let mark = 0
     const add = (pts) => {
+      if (recording) recording.push({ points: pts, begin: mark })
       total += pts.length
       check(total <= 18000, 'Shorten the stroke or reduce brush detail.')
       // Keep all solid marks in one winding direction so intersecting marks
@@ -160,8 +162,13 @@ const InkStudio = (() => {
       k === 'liner' || k === 'ribbon' ? 2 : ['rake', 'dry', 'sketch'].includes(k) ? v.count : 1
     const repeat = ['dots', 'beads', 'hatch', 'teeth', 'thread', 'broken'].includes(k)
     const waving = ['wave', 'ribbon', 'zigzag'].includes(k)
+    const distance = recording ? paths.reduce((sum, curve) => sum + curve.length, 0) : 1
+    let completed = 0
     for (const curve of paths) {
       const length = curve.length
+      const start = completed
+      completed += length
+      const along = (t) => (start + t * length) / distance
       if (length < 0.01) continue
       const count = Math.max(1, Math.round(length / (p.width * v.spacing)))
       if (repeat) check(count <= 850, 'Increase the spacing or brush width for this path.')
@@ -219,10 +226,16 @@ const InkStudio = (() => {
             !curve.closed &&
             ['round', 'liner', 'rake', 'wave', 'sketch'].includes(k) &&
             (t === 0 || t === 1)
-          )
+          ) {
+            if (recording) mark = along(t)
             disk(c, thick, 22)
+          }
         }
-        add(left.concat(right.reverse()))
+        if (recording) {
+          total += left.length * 2
+          check(total <= 18000, 'Shorten the stroke or reduce brush detail.')
+          recording.push({ begin: along(list[0].t), end: along(list.at(-1).t), left, right })
+        } else add(left.concat(right.reverse()))
       }
       if (!repeat) {
         for (let i = 0; i < strands; i++) strip(samples, i)
@@ -231,6 +244,7 @@ const InkStudio = (() => {
       if (k === 'beads' || k === 'thread' || k === 'teeth') strip(samples, 0, v.aspect)
       for (let i = 0; i <= count; i++) {
         if (i === count && (curve.closed || k === 'broken')) break
+        if (recording) mark = along(i / count)
         const { center, nx, ny, radius } = field(i / count)
         if (k === 'dots' || k === 'beads') disk(center, radius)
         else if (k === 'broken') {
@@ -248,11 +262,62 @@ const InkStudio = (() => {
         }
       }
     }
+    if (recording) return
     check(
       polygons.length && polygons.some((v) => v.points.length >= 3),
       'Draw a longer stroke with a visible width.',
     )
     return PathStudio.polygons(polygons, p.tolerance ?? 0.08)
+  }
+
+  // Keep the pressure, spacing and jitter samples of the complete brush.
+  // Cutting and restroking the spine at every frame would shift earlier marks.
+  const recordings = new WeakMap()
+  function reveal(o, fraction) {
+    const c = o.construction,
+      source = c.parts[0].d,
+      spec = JSON.stringify(c.settings)
+    let cached = recordings.get(c)
+    if (!cached || cached.source !== source || cached.spec !== spec) {
+      const recorded = []
+      nibOutline(PathStudio.parse(source), c.settings, recorded)
+      cached = { recorded, source, spec }
+      recordings.set(c, cached)
+    }
+    const parts = []
+    const xy = (p) => Math.round(p[0] * 1000) / 1000 + ' ' + Math.round(p[1] * 1000) / 1000
+    const emit = (pts) => {
+      if (pts.length < 3) return
+      let area = 0
+      for (let j = pts.length - 1, i = 0; i < pts.length; j = i++)
+        area += pts[i][0] * pts[j][1] - pts[i][1] * pts[j][0]
+      if (area === 0) return
+      const ring = area < 0 ? pts.slice().reverse() : pts
+      parts.push('M' + ring.map(xy).join('L') + 'Z')
+    }
+    for (const segment of cached.recorded) {
+      if (fraction < segment.begin) continue
+      if (segment.points) {
+        emit(segment.points)
+        continue
+      }
+      const { begin, end, left, right } = segment
+      if (fraction <= begin || end <= begin) continue
+      const at = Math.min(1, (fraction - begin) / (end - begin)) * (left.length - 1)
+      const n = Math.floor(at),
+        mix = at - n
+      const cut = (side) => {
+        const pts = side.slice(0, n + 1)
+        if (mix && n < side.length - 1) {
+          const a = side[n],
+            b = side[n + 1]
+          pts.push([a[0] + (b[0] - a[0]) * mix, a[1] + (b[1] - a[1]) * mix])
+        }
+        return pts
+      }
+      emit(cut(left).concat(cut(right).reverse()))
+    }
+    return parts.join('')
   }
 
   function samples(points) {
@@ -796,6 +861,7 @@ const InkStudio = (() => {
     preset,
     spec,
     nibOutline,
+    reveal,
     draw,
     edit,
     inspect,

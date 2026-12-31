@@ -49,7 +49,7 @@ const AssistantStory = (() => {
     const s = plain(value)
     if (!s || protect.test(s) || inquiry.test(s) || s.length > 1600 || /→|⇒|⟶|--?>|=>/.test(s)) return false
     if (
-      /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
+      /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
         s,
       )
     )
@@ -165,7 +165,7 @@ const AssistantStory = (() => {
   }
   function frameMode(s) {
     if (
-      /^(?:animate|trace|reveal)\b.*\b(?:charts?|graphs?|plots?|curves?|data|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices)\b/.test(
+      /^(?:animate|trace|reveal)\b.*\b(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices)\b/.test(
         s,
       ) &&
       !numbered.test(s) &&
@@ -365,7 +365,9 @@ const AssistantStory = (() => {
         const membrane = /\bmembranes?\b/.test(s)
         const strands = !dna && !membrane && /\bstrands?\b/.test(s)
         const brushes = /\bbrush(?:es)?\b/.test(s)
-        const strokes = /\bstrokes?\b/.test(s)
+        const ink = /\b(?:ink|pen)\b/.test(s)
+        const paths = /\b(?:paths?|outlines?)\b/.test(s)
+        const strokes = !ink && /\bstrokes?\b/.test(s)
         const lines = /\blines?\b/.test(s)
         chosen = targets
           .filter((o) => {
@@ -373,6 +375,8 @@ const AssistantStory = (() => {
             if (o.chart) return graphs
             return (
               strokes ||
+              (ink && InkStudio.shape(o)) ||
+              (paths && ['ellipse', 'rect', 'path'].includes(o.kind)) ||
               (arrows && (o.kind === 'arrow' || o.kind === 'leader' || o.route)) ||
               (lines && (o.kind === 'line' || o.kind === 'leader')) ||
               (dna && (o.duplex || o.brush === 'helix')) ||
@@ -398,7 +402,7 @@ const AssistantStory = (() => {
                   ].includes(o.ribbon?.preset) ||
                   o.ribbon?.tracks?.some((t) => t.kind === 'lipid'))) ||
               (strands && o.kind === 'strand') ||
-              (brushes && (o.brush || o.kind === 'strand'))
+              (brushes && (o.brush || o.kind === 'strand' || InkStudio.shape(o)))
             )
           })
           .map((o) => o.id)

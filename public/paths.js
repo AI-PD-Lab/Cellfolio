@@ -1238,6 +1238,7 @@ const PathStudio = (() => {
   }
   return {
     scope,
+    parse,
     asLines,
     adjust,
     settings,

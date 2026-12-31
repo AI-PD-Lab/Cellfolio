@@ -148,11 +148,72 @@ const Storyboard = (() => {
   const link = (o) => ['arrow', 'line', 'leader'].includes(o.kind)
   const artwork = (o) =>
     ['icon', 'image', 'chart', 'table', 'diagram', 'inset', 'equation'].includes(o.kind)
+  function outline(o) {
+    return (
+      ['path', 'ellipse', 'rect'].includes(o.kind) &&
+      o.noFill &&
+      o.stroke &&
+      !o.appearance?.paints?.length &&
+      (o.kind !== 'path' || o.d.length <= 420000)
+    )
+  }
+  // Slice the original curves, keeping the stroke width, cap, dash pattern
+  // and transform. Allocate time by displayed length across subpaths.
+  function traceOutline(o, fraction) {
+    const s = PathStudio.scope()
+    const source = o.kind === 'path'
+    const shape = source
+      ? PathStudio.parse(o.d)
+      : PathStudio.from({ ...o, x: 0, y: 0, rot: 0, plane: undefined })
+    let inverse
+    if (source) {
+      const [a, b, c, d] = o.matrix
+      const matrix = new s.Matrix(a * o.w, b * o.h, c * o.w, d * o.h, 0, 0)
+      inverse = matrix.inverted()
+      if (inverse) shape.transform(matrix)
+    }
+    const parts = PathStudio.paths(shape),
+      segments = []
+    let remaining = fraction * parts.reduce((sum, path) => sum + path.length, 0)
+    for (const path of parts) {
+      if (remaining < 1e-7) break
+      const size = path.length
+      if (size < 1e-7) continue
+      if (remaining < size - 1e-7) {
+        if (path.closed) path.splitAt(0)
+        path.splitAt(remaining)
+      }
+      segments.push(path.getPathData(inverse, 7))
+      remaining -= size
+    }
+    return {
+      ...o,
+      kind: 'path',
+      d: segments.join(''),
+      matrix: source ? o.matrix : [1 / o.w, 0, 0, 1 / o.h, 0, 0],
+    }
+  }
+  function traceStroke(o) {
+    if (o.drawProgress == null) return o
+    if (InkStudio.shape(o)) {
+      const d = InkStudio.reveal(o, o.drawProgress)
+      return d ? { ...o, d, evenOdd: false } : { ...o, hidden: true }
+    }
+    if (!outline(o)) return o
+    const part = traceOutline(o, o.drawProgress)
+    if (!part.d) part.hidden = true
+    return part
+  }
   // A draw position belongs to the source geometry. Chart axes and the
   // sampling of repeated artwork stay fixed for the duration of a reveal.
   function drawable(o) {
     return (
-      !!o && (link(o) || o.kind === 'strand' || (o.kind === 'chart' && ScientificDrawing.canDraw(o.chart)))
+      !!o &&
+      (link(o) ||
+        o.kind === 'strand' ||
+        InkStudio.shape(o) ||
+        outline(o) ||
+        (o.kind === 'chart' && ScientificDrawing.canDraw(o.chart)))
     )
   }
   function drawPair(all, chosen, a) {
@@ -542,7 +603,9 @@ const Storyboard = (() => {
     if (moved) g.connect(layers)
     // Resolve live masks and inset sources before suppressing the ordinary
     // drawing of excluded layers. Mask-only shapes must never appear on screen.
-    const things = Insets.bind(layers).map((o) => (seen.has(o.id) ? o : { ...o, hidden: true }))
+    const things = Insets.bind(layers).map((o) =>
+      seen.has(o.id) ? traceStroke(o) : { ...o, hidden: true },
+    )
     const page = { ...d, things, name: s.name }
     for (const k of ['storyboard', 'artboards', 'board', 'slices']) delete page[k]
     return page
@@ -656,7 +719,7 @@ const Storyboard = (() => {
       instructions: [
         'Use build to replace the storyboard on the active page. With a selection, other visible layers form a common background. The default smart order keeps workflow icons with their labels.',
         'Choose reveal, isolate or focus. Optionally request a smaller count. To specify an exact layer order, pass order selection with IDs or aliases in that order. Use first to introduce the selected groups before the rest of the page, or layers for each layer separately.',
-        'Choose mode draw for two steps that trace the selected lines, brush strokes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
+        'Choose mode draw for two steps that trace selected lines, unfilled outlines, ink and pattern brushes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
         'Use step with an ID or a one-based step number. Omit it for the last step. Positions for insertion and reorder use a zero-based at. Set all to true on update, include, exclude, pose or reset to address every step.',
         'Set name, holdMs (50–60000), transition, transitionMs (0–5000) and ease (smooth or linear). Transition into the first step is skipped.',
