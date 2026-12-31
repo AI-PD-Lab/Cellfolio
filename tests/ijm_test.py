@@ -101,6 +101,142 @@ class Exchange(unittest.TestCase):
         with self.assertRaises(ValueError):
             ijm.read('run("Median 3D...", "x=1 y=2 z=3");')
 
+    def test_select_context_and_bound_state(self):
+        image = {
+            "shape": {"x": 401, "y": 306, "c": 2, "t": 3, "z": 5},
+            "display": {
+                "t": 1,
+                "c": 1,
+                "z": 2,
+                "mode": "composite",
+                "channels": [{"visible": True}, {"visible": False, "min": 10, "max": 1000}],
+            },
+            "calibration": {
+                "pixel_width": 0.5,
+                "pixel_height": 0.4,
+                "pixel_depth": 3,
+                "unit": "µm",
+                "time_unit": "sec",
+                "frame_interval": 0.25,
+            },
+        }
+        code = """
+        getDimensions(w,h,channels,slices,frames);
+        Stack.getPosition(channel,z,t);
+        getVoxelSize(sx,sy,sz,unit);
+        Stack.getDisplayMode(m);
+        Stack.getActiveChannels(flags);
+        getMinAndMax(low,high);
+        Stack.setDisplayMode(m); Stack.setActiveChannels(flags);
+        setMinAndMax(low, high/2);
+        start=getSliceNumber();
+        setSlice(start+1);
+        setVoxelSize(sx,sy,sz,unit); Stack.setFrameInterval(Stack.getFrameInterval()*2); Stack.setTUnit("min");
+        makeRectangle(floor(w/2),maxOf(0,h-50),25/sx,12/sy);
+        run("Measure");
+        setSlice(nSlices);
+        run("Measure");
+        """
+        r = ijm.job({"source": code, "image": image})
+        self.assertEqual(r["bindings"], ["calibration", "dimensions", "display", "position"])
+        a, b = r["recipe"]["steps"]
+        self.assertEqual(a["position"], dict(c=0, z=3, t=1))
+        self.assertEqual(b["position"], dict(c=1, z=4, t=2))
+        self.assertEqual(a["roi"], dict(x=200, y=256, type="rect", w=50, h=30))
+        self.assertEqual(a["calibration"]["frame_interval"], 0.5)
+        self.assertEqual(
+            a["display"],
+            dict(mode="composite", channels=[dict(visible=True), dict(visible=False, min=10, max=500)]),
+        )
+        saved = ijm.record(r["recipe"])
+        self.assertTrue(saved["complete"], saved)
+        self.assertEqual(ijm.read(saved["text"])["recipe"], r["recipe"])
+
+    def test_arrays_arithmetic_and_strides(self):
+        code = """
+        xs = Array.getSequence(6);
+        ys = newArray(6);
+        for (i=0;i<xs.length;i++) {
+          xs[i] = 15 + xs[i]*20;
+          ys[i] = round(100+15*sin(i*PI/6));
+        }
+        total=0;
+        for (i=5;i>=0;i-=2) {
+          total+=1;
+          makePoint(xs[i],ys[i]);
+          run("Measure");
+        }
+        makeSelection("polyline",xs,ys);
+        run("Measure");
+        xs[0]=100;
+        run("Add...", "value=" + d2s(total/2,1) + " stack");
+        """
+        plan = ijm.read(code)["recipe"]
+        self.assertEqual(len(plan["steps"]), 5)
+        self.assertEqual([s["roi"]["points"][0][0] for s in plan["steps"][:4]], [115, 75, 35, 15])
+        self.assertEqual(plan["steps"][4]["params"]["value"], 1.5)
+        self.assertEqual(
+            ijm.read(
+                'r=newArray(1,2.5,4);for(i=0;i<=lengthOf(r)-1;i+=2){v=r[i]; run("Median...", "radius=&v");}'
+            )["recipe"]["steps"][-1]["params"]["radius"],
+            4,
+        )
+
+    def test_recorded_examples_use_real_image_and_read_back(self):
+        for sample in ["spots", "stack"]:
+            result = lab(src=sample, settings={"steps": []}, returnPreview=False)
+            image = result["images"][result["image"]]
+            for ex in ijm.BOUND_EXAMPLES:
+                with self.subTest(sample=sample, example=ex["name"]):
+                    r = ijm.job({"source": ex["text"], "image": image})
+                    plan = r["recipe"]
+                    self.assertTrue(r["bindings"])
+                    after = lab(src=sample, settings=plan, returnPreview=False)
+                    self.assertEqual(len(after["history"]), len(plan["steps"]))
+                    recorded = ijm.record(plan)
+                    self.assertTrue(recorded["complete"], recorded)
+                    self.assertEqual(ijm.read(recorded["text"])["recipe"], plan)
+            if sample == "stack":
+                p = ijm.read(
+                    'Stack.setChannel(2); Stack.setActiveChannels("01"); setMinAndMax(50,20000); Stack.setFrameInterval(3); run("Measure");',
+                    image=image,
+                )["recipe"]
+                after = lab(src=sample, settings=p, returnPreview=False)
+                final = after["images"][after["image"]]
+                self.assertEqual(final["calibration"]["frame_interval"], 3)
+                self.assertEqual(final["display"]["channels"][1]["max"], 20000)
+                self.assertFalse(final["display"]["channels"][0]["visible"])
+
+    def test_incomplete_or_stale_metadata_and_bounds(self):
+        image = {"shape": {"x": 200, "y": 120, "c": 2}}
+        for text in (
+            'makeRectangle(0,0,getWidth(),getHeight());run("Crop");w=getWidth();run("Measure");',
+            'setSlice(3);run("Measure");',
+            'getMinAndMax(x,y); run("Measure");',
+            'getDimensions(w,h,w,z,t);run("Measure");',
+            'Stack.setActiveChannels("01x");',
+            "Stack.setChannel(0);",
+            'getPixelSize(unit,sx,sy);run("Measure");',
+            'a=Array.getSequence(5001);run("Measure");',
+            'a=newArray(10);x=a[10];run("Measure");',
+            'a=newArray(1,2);a[1]=a;run("Measure");',
+            'for(i=0;i<7;i+=0){run("Measure");}',
+            'for(i=1;i<=200;i+=2){run("Measure");}',
+            'for(i=0;i<5;i++){i++;run("Measure");}',
+            'x=round(exp(100000));run("Measure");',
+            'x=File.open("image");run("Measure");',
+            "setMinAndMax(25,10);",
+            "setMinAndMax(10,20,1);",
+            "Stack.setFrameRate(-1);",
+        ):
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "Line"):
+                ijm.job({"source": text, "image": image})
+        with self.assertRaises(ValueError):
+            ijm.read("w=getWidth();run('Measure');")
+        with self.assertRaises(ValueError):
+            ijm.job({"source": "setMinAndMax(1,10);", "image": {"rgb": True}})
+        self.assertFalse(ijm.record({"display": {"channels": [{"lut": "Red"}]}})["complete"])
+
     def test_blocked(self):
         for bad in (
             'open("test.tif");',

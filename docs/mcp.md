@@ -623,6 +623,19 @@ Ask `editor_guide` for `command: "publication"` to see the fields, list types an
 
 Use `inspect_figure` with `publication: true` to check the section numbers, visible headings, targets, lists and warnings. Review the [editable example](../examples/linked-report.cellfolio) with `preflight_figure` and `allBoards: true`. For whole PDF pages or PPTX slides, `export_figure` accepts `interactive: true`. It includes external addresses. Check `links` and `skippedLinks` in the response. Leave this option off for static exports.
 
+## Translate an image recording
+
+Use `image_macro` with `source` to translate recorded commands into a recipe. For image-dependent commands, pass the active description from `process_image` as `image`. You can provide only the relevant metadata. No pixels are needed for translation.
+
+```json
+{
+  "image": {"shape": {"x": 400, "y": 300, "z": 9, "c": 2, "t": 1}},
+  "source": "getDimensions(w,h,c,z,t); makeRectangle(w/4,h/4,w/2,h/2); run(\"Measure\");"
+}
+```
+
+Check `bindings`, `notes` and `recipe.steps` before passing the recipe to `process_image` or `edit_image`. The example measures a 200 × 150 rectangle centered on the current plane. Stack positions in the recording start at 1. In the recipe they start at 0. Arrays start at 0 in both. The translator supports explicit arrays, simple arithmetic and bounded loops with integer strides. Each translated recipe can contain up to 80 steps. Translate again when dimensions, channel positions, display settings or calibration change.
+
 ## Adjust colors on a figure layer
 
 Use `editor_guide` with `command: "appearance"` to see display adjustments, sample curves and ranges. Call `inspect_figure` with `histogram: {"layer":"signal","before":0,"trim":0.005,"bins":true}` for the layer before its first effect. Omit `before` to see final colors. The result contains approximate isolated display statistics and suggested levels on RGB luminance and each color channel. A uniform channel has no suggested range. Trimming applies to each tail separately.
@@ -648,6 +661,8 @@ In `edit_figure`, add a master curve followed by an individual channel correctio
 ```
 
 The correction affects the displayed layer. To measure the original image, use the worksheet or image tools. For a revision, pass `action: "update"`, the zero-based effect `index`, and the complete revised `channels` within `values`.
+
+Add `"range": {"channel":"luminance","low":0,"high":0.25,"soft":0.25}` inside an effect’s `values` to limit it to shadows. Use `range: null` in an update to clear the limit. The appearance guide also lists hue, chroma, alpha, local detail and RGB channel controls. A separate layer mask can use `combine` with `intersect`, `add`, `subtract`, `xor` or `replace`. Mask index 0 is the bottom of the stack.
 
 ## Open a drawing without another editor
 

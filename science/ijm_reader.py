@@ -1,8 +1,8 @@
 """Read the declarative subset of the ImageJ recorder format.
 
 The output of this reader is a bounded list of (line, name, literal arguments)
-records. Files, functions, plugin dispatch, code evaluation and application state
-are outside this grammar. Even a for block must have literal integer bounds.
+records. Numeric expressions and image metadata are resolved at translation time.
+There is no file access, code evaluation or dispatch to third-party plugins.
 """
 
 from __future__ import annotations
@@ -11,12 +11,13 @@ import json
 import math
 import re
 from core import require, integer
+from ijm_frame import QUERIES, SCALARS
 
 MAX_TEXT = 65536
 TOKEN = re.compile(
     r"""(?P<space>\s+|//[^\n]*|/\*[\s\S]*?\*/)|(?P<num>(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)|"""
     r"""(?P<string>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(?P<name>[A-Za-z_][A-Za-z0-9_]*)|"""
-    r"""(?P<op><=|>=|\+\+|--|[-+*/%<>=(),;{}.])"""
+    r"""(?P<op><=|>=|\+\+|--|\+=|-=|[-+*/%<>=(),;{}.\[\]])"""
 )
 
 
@@ -66,8 +67,50 @@ def stringify(value):
     return str(int(value) if int(value) == value else value)
 
 
+MATH = {
+    "abs": abs,
+    "floor": math.floor,
+    "Math.ceil": math.ceil,
+    "sqrt": math.sqrt,
+    "sin": math.sin,
+    "cos": math.cos,
+    "tan": math.tan,
+    "asin": math.asin,
+    "acos": math.acos,
+    "atan": math.atan,
+    "atan2": math.atan2,
+    "maxOf": max,
+    "Math.max": max,
+    "Math.min": min,
+    "minOf": min,
+    "pow": math.pow,
+    "exp": math.exp,
+    "log": math.log,
+    "round": lambda n: math.floor(n + 0.5),
+}
+
+
+def constant(key, args):
+    if key == "lengthOf":
+        require(len(args) == 1 and isinstance(args[0], (list, str)), "Supply an array or string.")
+        return len(args[0])
+    if key == "d2s":
+        require(len(args) == 2, "Supply a number and decimal places.")
+        places = integer(args[1], "digits", -9, 9)
+        return format(number(args[0]), f".{abs(places)}" + ("E" if places < 0 else "f"))
+    require(
+        len(args) == (2 if key in ("minOf", "maxOf", "Math.min", "Math.max", "atan2", "pow") else 1),
+        f"Check the number of inputs for {key}.",
+    )
+    try:
+        return number(MATH[key](*(number(v) for v in args)))
+    except (ValueError, OverflowError, TypeError):
+        raise ValueError(f"Check the numeric inputs for {key}.") from None
+
+
 class Reader:
-    def __init__(self, source):
+    def __init__(self, source, frame=None):
+        self.frame = frame
         self.items = tokens(source)
         self.at = 0
         self.vars = {}
@@ -94,13 +137,61 @@ class Reader:
         self.at += 1
         return text
 
-    def args(self, depth=0):
+    def output(self, name):
+        require(self.frame is not None, "Provide image metadata.")
+        values = self.frame.query(name)
+        self.take("(")
+        outputs = []
+        for i, v in enumerate(values):
+            if i:
+                self.take(",")
+            key = self.take(kind="name")
+            self.variable(key)
+            require(key not in outputs, "Supply distinct output variable names.")
+            outputs.append(key)
+            self.vars[key] = v
+        self.take(")")
+
+    def variable(self, name):
+        require(
+            name not in self.names and name not in ("true", "false", "newArray", "PI") and name not in SCALARS,
+            "Choose another variable.",
+        )
+        require(
+            len(name) <= 80 and (len(self.vars) < 128 or name in self.vars),
+            "Use up to 128 short variable names.",
+        )
+
+    def array(self, key, depth):
+        args = self.args(depth + 1, array=True)
+        if key == "Array.getSequence" or len(args) == 1 and not isinstance(args[0], str):
+            require(len(args) == 1, "Give a fixed array length.")
+            count = integer(args[0], "length", 0, 5000)
+            a = list(range(count)) if key == "Array.getSequence" else [0] * count
+        else:
+            require(
+                len(args) <= 5000 and all(isinstance(x, (str, float, int)) for x in args),
+                "Use up to 5,000 simple array entries.",
+            )
+            a = args
+        self.cost += len(a)
+        require(self.cost <= 75000, "Reduce the size of the arrays.")
+        return a
+
+    def subscript(self, arr, depth=0):
+        self.take("[")
+        require(isinstance(arr, list) and arr, "Choose an existing entry in a non-empty array.")
+        i = integer(self.value(depth + 1), "array index", 0, len(arr) - 1)
+        self.take("]")
+        return i
+
+    def args(self, depth=0, array=False):
         self.take("(")
         values = []
         if self.next != ")":
             while True:
                 values.append(self.value(depth + 1))
-                if len(values) > 4:
+                if len(values) > 4 and not array:
                     require(isinstance(values[-1], (int, float)), "Use numbers for polygon coordinates.")
                 if self.next != ",":
                     break
@@ -120,24 +211,40 @@ class Reader:
         else:
             token = self.items[self.at][0]
             key = self.take()
+            if key in ("Math", "Stack", "Array") and self.next == ".":
+                self.take(".")
+                key += "." + self.take(kind="name")
             if token == "string":
                 v = literal(key)
             elif token == "num":
                 v = number(float(key))
             elif key in ("true", "false"):
                 v = key == "true"
-            elif key == "newArray":
-                v = self.args(depth + 1)
-                require(
-                    2 <= len(v) <= 5000 and all(isinstance(number(x), (int, float)) for x in v),
-                    "Supply explicit numeric point coordinates.",
-                )
+            elif key in ("newArray", "Array.getSequence"):
+                v = self.array(key, depth)
+            elif key == "PI":
+                v = math.pi
+            elif key in MATH or key in ("d2s", "lengthOf"):
+                v = constant(key, self.args(depth + 1))
+            elif key in SCALARS:
+                if key != "nSlices" or self.next == "(":
+                    self.take("(")
+                    self.take(")")
+                require(self.frame is not None, "Provide image metadata.")
+                v = number(self.frame.scalar(key))
             else:
                 require(
                     key in self.vars,
                     f"Define “{key[:50]}” as a constant first. Runtime values and function calls are unavailable.",
                 )
                 v = self.vars[key]
+        if self.next == "[":
+            v = v[self.subscript(v, depth)]
+        elif self.next == ".":
+            self.take(".")
+            self.take("length")
+            require(isinstance(v, list), "Use .length on an array.")
+            v = len(v)
         levels = {"+": 1, "-": 1, "*": 2, "/": 2, "%": 2}
         while levels.get(self.next, 0) > level:
             op = self.take()
@@ -162,7 +269,7 @@ class Reader:
     def repeat(self, depth):
         self.take("(")
         index = self.take(kind="name")
-        require(index not in self.names, "Use another counter for a nested loop.")
+        self.variable(index)
         self.take("=")
         start = integer(self.value(), "start", -100000, 100000)
         self.take(";")
@@ -173,11 +280,15 @@ class Reader:
         self.take(";")
         self.take(index)
         by = 1 if op.startswith("<") else -1
-        self.take("++" if by > 0 else "--")
+        if self.next in ("+=", "-="):
+            self.take("+=" if by > 0 else "-=")
+            by *= integer(self.value(), "loop step", 1, 100000)
+        else:
+            self.take("++" if by > 0 else "--")
         self.take(")")
         self.take("{")
         position = self.at
-        it = range(start, end + (by if "=" in op else 0), by)
+        it = range(start, end + ((1 if by > 0 else -1) if "=" in op else 0), by)
         require(1 <= len(it) <= 80, "Use a fixed block repeated 1 to 80 times.")
         self.names.add(index)
         for i in it:
@@ -207,27 +318,52 @@ class Reader:
             if name == "var":
                 name = self.take(kind="name")
                 require(self.next == "=", "Initialize each macro variable.")
-            if self.next == "=":
-                require(
-                    name not in self.names and name not in ("true", "false", "newArray"),
-                    "Choose another variable.",
-                )
-                self.take("=")
-                self.vars[name] = self.value()
-                require(len(self.vars) <= 128, "Use fewer than 128 variables.")
+            if self.next in ("=", "[", "+=", "-=", "++", "--"):
+                self.variable(name)
+                arr = self.vars.get(name)
+                index = self.subscript(arr) if self.next == "[" else None
+                op = self.take()
+                require(op in ("=", "+=", "-=", "++", "--"), "Assign an array entry or variable.")
+                v = 1 if op in ("++", "--") else self.value()
+                if op != "=":
+                    previous = arr if index is None else arr[index]
+                    v = number(number(previous) + (1 if op.startswith("+") else -1) * number(v))
+                if index is None:
+                    self.vars[name] = v
+                else:
+                    require(isinstance(v, (float, int, str)), "Use a number or string for an array entry.")
+                    arr[index] = v
+            elif name in QUERIES:
+                self.output(name)
             else:
                 if self.next == ".":
                     self.take(".")
                     name += "." + self.take(kind="name")
-                args = self.args()
+                if name in QUERIES:
+                    self.output(name)
+                    if self.next and self.next != "}":
+                        self.take(";")
+                    continue
+                args = [] if name == "resetMinAndMax" and self.next != "(" else self.args()
                 if name == "run" and len(args) == 2 and isinstance(args[1], str):
                     # Only substitute scalar values in option-value positions.
                     sub = re.compile(r"(?<==)&([A-Za-z_][A-Za-z0-9_]*)\b")
                     require(len(sub.findall(args[1])) <= 32, "Use fewer option references.")
                     args[1] = sub.sub(self.replace_var, args[1])
+                if self.frame is not None:
+                    name, args = self.frame.observe(name, args)
+                require(
+                    sum(len(x) if isinstance(x, list) else 1 for x in args) <= 12000, "Use fewer arguments."
+                )
+                for arg in args:
+                    if isinstance(arg, list):
+                        require(
+                            sum(len(x) if isinstance(x, str) else 1 for x in arg) < 500000,
+                            "Shorten the array text.",
+                        )
                 self.length += len(json.dumps(args, ensure_ascii=False))
                 require(len(self.calls) < 240 and self.length < 500000, "Reduce the expanded recording.")
-                self.calls.append((line, name, args))
+                self.calls.append((line, name, [x[:] if isinstance(x, list) else x for x in args]))
             if self.next and self.next != "}":
                 self.take(";")
 

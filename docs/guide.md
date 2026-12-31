@@ -163,6 +163,8 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 | Make a presentation copy | Use reversible layers and masks. Keep raw images and the processing record separately. Clearly distinguish illustrative editing from quantitative results. |
 | Replay a workflow | Review the steps, regions and scale. Batch processing applies a common recipe to compatible sources. Inspect individual failures and results. |
 
+**Fit a recording to an image.** In Image Lab open the history, choose **ImageJ recordings → Examples → Fit regions to the image** and review the four measurement windows. **After my steps** reads the current result. **Replace my steps** reads the first input. The preview identifies the dimensions it used. Applying a recording creates editable steps with fixed coordinates. Translate again for another size or calibration. If you crop or change the axes in the recording, read dimensions before the change or start a new recording on the result.
+
 The `.ijm` macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.

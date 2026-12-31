@@ -524,6 +524,12 @@ test('The same private worker handles editor requests and local MCP', enabled, a
     returnPreview: false,
   })
   assert.equal(counts.tables[0].rows.length, 3)
+  const adaptive = await api.execute('image_macro', {
+    source: 'getDimensions(w,h,c,z,t); makeRectangle(w/4,h/4,w/2,h/2);run("Measure");',
+    image: counts.images[counts.image],
+  })
+  assert.deepEqual(adaptive.bindings, ['dimensions'])
+  assert.deepEqual(adaptive.recipe.steps[0].roi, { type: 'rect', x: 100, y: 75, w: 200, h: 150 })
   assert.equal(
     (await api.execute('image_macro', { recipe: JSON.parse(recording.content[0].text).recipe })).complete,
     true,

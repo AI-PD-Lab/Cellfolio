@@ -1,6 +1,6 @@
 // ImageJ recordings are translated to the same reviewed steps as the tool list.
 // Code typed here is never forwarded to an interpreter or to Fiji.
-function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
+function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt }) {
   const send = (input) => LabUI.request('image_macro', input, ui.events.signal)
   const current = recipe.steps.length > 0
   const btn = (id, icon, label, cls = '') =>
@@ -106,7 +106,21 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
       return
     }
     try {
-      const value = await send({ source: area.value, preferFiji: field('native').checked })
+      const append = current && field('mode').value === 'append'
+      const { shape, calibration, display, rgb } = imageAt(append)
+      const image = {
+        shape,
+        calibration,
+        rgb,
+        display: {
+          c: display.c,
+          t: display.t,
+          z: display.z,
+          mode: display.mode,
+          channels: display.channels.slice(0, 96).map(({ min, max, visible }) => ({ min, max, visible })),
+        },
+      }
+      const value = await send({ source: area.value, preferFiji: field('native').checked, image })
       if (!alive() || ticket !== serial) return
       if (value.steps.length + (current && field('mode').value === 'append' ? recipe.steps.length : 0) > 80)
         throw Error('Use up to 80 steps. Replace the current steps or shorten this recording.')
@@ -139,8 +153,24 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
           .join('') +
         notes([
           ...warnings,
+          ...(value.bindings?.length
+            ? [
+                (append ? 'Current image' : 'First source') +
+                  ' · ' +
+                  shape.x +
+                  ' × ' +
+                  shape.y +
+                  ' px · ' +
+                  shape.c +
+                  ' C × ' +
+                  shape.z +
+                  ' Z × ' +
+                  shape.t +
+                  ' T',
+              ]
+            : []),
           ...value.notes,
-          ...(n ? [] : ['The recording changes the region, stack position or calibration.']),
+          ...(n ? [] : ['The recording changes the region, display, stack position or calibration.']),
         ])
     } catch (e) {
       if (alive() && ticket === serial) failure(e.message)
@@ -199,7 +229,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply }) {
     const items = guide.commands.filter((v) =>
       [v.command, v.op, v.category, ...Object.keys(v.options)].join(' ').toLowerCase().includes(needle),
     )
-    const snips = guide.snippets.filter((s) => s.toLowerCase().includes(needle))
+    const snips = [...guide.snippets, ...guide.metadata].filter((s) => s.toLowerCase().includes(needle))
     field('list').innerHTML =
       (snips.length ? '<div class="lab-group">Selections & settings</div>' : '') +
       snips

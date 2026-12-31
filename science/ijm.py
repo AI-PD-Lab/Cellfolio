@@ -8,6 +8,7 @@ from functools import lru_cache
 from core import clean, finite, integer, require
 import images
 from ijm_reader import Reader, stringify
+from ijm_frame import Frame, apply_setting
 from ijm_map import entries, checks, quoted, native_record, translate, format_run, NOISE, native
 
 EXAMPLES = [
@@ -50,7 +51,42 @@ run("Fire");
 run("Measure");""",
     ),
 ]
+BOUND_EXAMPLES = [
+    dict(
+        name="Fit regions to the image",
+        text="""// Fit four equal windows to the open image
+getDimensions(w, h, channels, slices, frames);
+side = maxOf(1, floor(minOf(w/5, h/3)));
+for (i=0; i<4; i++) {
+    x = floor((i+0.5)*w/4 - side/2);
+    makeRectangle(x, floor((h-side)/2), side, side);
+    run("Measure");
+}
+run("Select None");""",
+    ),
+    dict(
+        name="Calibrated center",
+        text="""// Center a 12-unit region on the source
+getPixelSize(unit, pw, ph);
+w = minOf(getWidth(), 12/pw);
+h = minOf(getHeight(), 12/ph);
+makeOval((getWidth()-w)/2, (getHeight()-h)/2, w, h);
+run("Measure");""",
+    ),
+    dict(
+        name="Every other plane",
+        text="""// Up to 16 planes in C, Z, T order
+for (i=1; i<=minOf(nSlices, 32); i+=2) {
+  setSlice(i);
+  run("Measure");
+}""",
+    ),
+]
 SNIPPETS = [
+    'Stack.setDisplayMode("grayscale");',
+    "Stack.setChannel(1); setMinAndMax(0, 250);",
+    'Stack.setActiveChannels("11");',
+    'Stack.setFrameInterval(0.5); Stack.setTUnit("sec");',
     'setAutoThreshold("Otsu dark");',
     "setThreshold(75, 255);",
     "makeRectangle(10, 12, 45, 50);",
@@ -130,9 +166,20 @@ def describe(q):
         commands=sorted(commands, key=lambda v: v["command"].strip().rstrip(".").lower()),
         count=len(commands),
         operations=len({v["op"] for v in commands}),
-        examples=EXAMPLES,
+        examples=EXAMPLES + BOUND_EXAMPLES,
+        metadata=[
+            "getDimensions(w, h, c, z, t);",
+            "getVoxelSize(sx, sy, sz, unit);",
+            "Stack.getPosition(c, z, t);",
+            "getMinAndMax(low, high);",
+            "getPixelSize(unit, pw, ph);",
+            "Stack.getActiveChannels(flags);",
+            "Stack.getDisplayMode(mode);",
+            "count = nSlices;",
+            "center = getWidth() / 2;",
+        ],
         snippets=SNIPPETS,
-        syntax="Recorder run statements, numeric and string variables, arithmetic, comments, one named macro, and fixed integer for loops with ++ or -- and braces. Up to 80 steps. No scripts, files, plugin loading or code execution.",
+        syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one named macro, and fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. Up to 80 steps. No scripts, files, plugin loading or code execution.",
         limits="Commands translate to Cellfolio settings. Compare the results before reusing a recording on research data. Scope, display defaults and plugin versions can affect output.",
     )
 
@@ -181,7 +228,9 @@ def convert(name, args, ops, records, pending, notes, prefer):
         step, warnings = translate(records, ops, args[0], args[1] if len(args) == 2 else "", prefer)
         notes.extend(warnings)
         return step
-    if name in SHAPES:
+    if name.startswith("@"):
+        apply_setting(pending, name, args)
+    elif name in SHAPES:
         pending.pop("regionIndex", None)
         pending["roi"] = roi_for(name, args)
     elif name in POSITION:
@@ -195,7 +244,9 @@ def convert(name, args, ops, records, pending, notes, prefer):
             len(args) == 4 and isinstance(args[3], str) and 0 < len(args[3]) <= 20,
             "Supply width, height, depth and a short unit name.",
         )
-        pending["calibration"] = {k: finite(v, k, 1e-15, 1e12) if k != "unit" else v for k, v in zip(CAL, args)}
+        pending.setdefault("calibration", {}).update(
+            {k: finite(v, k, 1e-15, 1e12) if k != "unit" else v for k, v in zip(CAL, args)}
+        )
     elif name == "setThreshold":
         require(
             len(args) in (2, 3) and (len(args) == 2 or args[-1] in ("raw", "red", "no color")),
@@ -232,10 +283,11 @@ def convert(name, args, ops, records, pending, notes, prefer):
         raise ValueError(f"“{name[:60]}” is outside the supported recorder format.")
 
 
-def read(source, prefer=False):
+def read(source, prefer=False, image=None):
     ops, records = tables()
-    reader = Reader(source)
-    notes = []
+    frame = Frame(image, records)
+    reader = Reader(source, frame)
+    notes = frame.notes
     pending = {}
     steps = []
     calls = []
@@ -259,9 +311,19 @@ def read(source, prefer=False):
                 )
         except (ValueError, TypeError, KeyError, OverflowError, IndexError) as e:
             raise ValueError(f"Line {line}. {str(e)[:280]}") from None
+    if frame.bound:
+        notes.append(
+            "Fixed at translation from the selected image or earlier settings: "
+            + ", ".join(sorted(frame.bound))
+            + ". Translate again for different inputs."
+        )
     require(steps or pending, "Include a supported command, region, calibration or stack position.")
     return dict(
-        recipe=dict(steps=steps, **pending), name=reader.title, steps=calls, notes=list(dict.fromkeys(notes))
+        recipe=dict(steps=steps, **pending),
+        bindings=sorted(frame.bound),
+        name=reader.title,
+        steps=calls,
+        notes=list(dict.fromkeys(notes)),
     )
 
 
@@ -308,24 +370,69 @@ def write_roi(r):
     )
 
 
-def state_lines(step):
+def write_display(d, position, prior):
+    images.fields(d, {"channels", "mode"})
+    out = []
+    if "mode" in d:
+        modes = {"single": "color", "grayscale": "grayscale", "composite": "composite"}
+        require(d["mode"] in modes, "Choose composite, color or grayscale display.")
+        out.append("Stack.setDisplayMode(" + quoted(modes[d["mode"]]) + ");")
+    channels = d.get("channels", [])
+    require(isinstance(channels, list) and len(channels) <= 96, "Use up to 96 channels.")
+    if any("visible" in c for c in channels):
+        require(all(isinstance(c.get("visible"), bool) for c in channels), "Set visibility on every channel.")
+        flags = "".join("1" if c["visible"] else "0" for c in channels)
+        out.append("Stack.setActiveChannels(" + quoted(flags) + ");")
+    current = target = position.get("c", prior)
+    for i, c in enumerate(channels):
+        images.fields(c, {"min", "max", "auto", "visible"})
+        if not any(k in c for k in ("min", "max", "auto")):
+            continue
+        if current != i:
+            require("c" in position, "Set a channel position to record multiple display ranges.")
+            out.append(f"Stack.setChannel({i + 1});")
+            current = i
+        if c.get("auto") is True and "min" not in c and "max" not in c:
+            out.append("resetMinAndMax();")
+        else:
+            require(
+                "min" in c and "max" in c and not c.get("auto"),
+                "Give both display limits or choose automatic limits.",
+            )
+            out.append("setMinAndMax(" + stringify(c["min"]) + ", " + stringify(c["max"]) + ");")
+    if target != current:
+        out.append(f"Stack.setChannel({target + 1});")
+    return out
+
+
+def state_lines(step, prior=0):
     out = []
     require(step.get("image") is None, "A named source switch needs a Cellfolio recipe.")
-    require(not step.get("display"), "Explicit display settings need a Cellfolio recipe.")
     require("rois" not in step, "A saved collection of regions needs a Cellfolio recipe.")
     if "calibration" in step:
         v = step["calibration"]
-        require(
-            isinstance(v, dict) and set(v) == set(CAL) and isinstance(v["unit"], str),
-            "Set all three pixel dimensions and a unit, without time or value overrides.",
-        )
-        out.append("setVoxelSize(" + argument_list(v[k] for k in CAL[:-1]) + ", " + quoted(v["unit"]) + ");")
+        images.fields(v, set(CAL) | {"frame_interval", "time_unit"})
+        if set(v).intersection(CAL):
+            require(
+                set(CAL).issubset(v) and isinstance(v["unit"], str),
+                "Set all three pixel dimensions and a unit.",
+            )
+            out.append(
+                "setVoxelSize(" + argument_list(v[k] for k in CAL[:-1]) + ", " + quoted(v["unit"]) + ");"
+            )
+        if "frame_interval" in v:
+            out.append("Stack.setFrameInterval(" + stringify(v["frame_interval"]) + ");")
+        if "time_unit" in v:
+            require(isinstance(v["time_unit"], str), "Use a time unit.")
+            out.append("Stack.setTUnit(" + quoted(v["time_unit"]) + ");")
     if "position" in step:
         pos = step["position"]
         images.fields(pos, set("czt"))
         for func, axis in list(POSITION.items())[:3]:
             if axis in pos:
                 out.append(f"{func}({integer(pos[axis], axis, 0, 99999) + 1});")
+    if step.get("display"):
+        out.extend(write_display(step["display"], step.get("position", {}), prior))
     if "regionIndex" in step:
         require("roi" not in step, "Choose one selection.")
         out.append('roiManager("Select", ' + str(integer(step["regionIndex"], "index", 0, 4999)) + ");")
@@ -401,6 +508,7 @@ def record(recipe):
         notes.append(
             "The recording covers processing steps. Save a Cellfolio recipe to keep display layers, cutouts and presentation."
         )
+    active_channel = 0
     for i, step in enumerate(steps, 1):
         try:
             images.fields(step, images.SAFE_FIELDS)
@@ -408,7 +516,8 @@ def record(recipe):
                 notes.append(f"Disabled step {i} is omitted.")
                 continue
             command = write_step(step, ops, records)
-            state = state_lines(step)
+            state = state_lines(step, active_channel)
+            active_channel = step.get("position", {}).get("c", active_channel)
             lines.extend(state)
             if step["op"] == "threshold.apply":
                 lines.append('setOption("BlackBackground", true);')
@@ -418,7 +527,7 @@ def record(recipe):
         except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
             issues.append(dict(step=i, message=str(e)[:280]))
     try:
-        lines.extend(state_lines(recipe))
+        lines.extend(state_lines(recipe, active_channel))
     except (ValueError, TypeError, KeyError, IndexError, OverflowError) as e:
         issues.append(dict(message=str(e)[:280]))
     if not issues:
@@ -437,13 +546,14 @@ def record(recipe):
 
 
 def job(body):
-    images.fields(body, {"source", "recipe", "preferFiji", "query"})
+    images.fields(body, {"source", "recipe", "preferFiji", "query", "image"})
+    require("image" not in body or "source" in body, "Read metadata with a recording.")
     q = body.get("query", "")
     require(isinstance(q, str) and len(q) <= 120, "Provide a short search term.")
     prefer = images.bool_value(body.get("preferFiji", False), "Prefer ImageJ tools")
     if "source" in body:
         require("recipe" not in body and not q, "Choose a recording or a recipe.")
-        return clean(read(body["source"], prefer))
+        return clean(read(body["source"], prefer, body.get("image")))
     if "recipe" in body:
         require(not q, "Use query only to browse recorder commands.")
         return clean(record(body["recipe"]))

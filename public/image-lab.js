@@ -2838,6 +2838,7 @@ async function openImageLab({
     imageRecorder(ui, {
       meta,
       recipe,
+      imageAt: (append) => (append ? stored() : baseResult.sources[0]),
       name: name(),
       initial,
       apply: async (plan, append) => {
@@ -2850,6 +2851,21 @@ async function openImageLab({
           if ('regionIndex' in first) delete inherited.roi
           for (const k of ['calibration', 'position'])
             if (inherited[k] && first[k]) first[k] = { ...inherited[k], ...first[k] }
+          if (inherited.display && first.display) {
+            const before = inherited.display.channels || []
+            const edits = first.display.channels || []
+            const display = { ...inherited.display, ...first.display }
+            if (before.length || edits.length)
+              display.channels = Array.from({ length: Math.max(before.length, edits.length) }, (_, i) => {
+                const c = { ...before[i], ...edits[i] }
+                if (edits[i]?.auto) {
+                  delete c.min
+                  delete c.max
+                } else if (edits[i]?.min != null || edits[i]?.max != null) delete c.auto
+                return c
+              })
+            first.display = display
+          }
           const target = { ...inherited, ...first }
           if (first === next) Object.assign(next, target)
           else next.steps[0] = target

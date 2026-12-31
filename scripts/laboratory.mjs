@@ -652,6 +652,17 @@ export const laboratoryTools = [
         description:
           'Recorded .ijm commands with optional numeric and text constants or bounded integer for loops.',
       },
+      image: {
+        type: 'object',
+        description:
+          'For metadata reads use the active process_image images[image] description. The translator reads numeric metadata from shape {x,y,c,z,t}, display (zero-based c,z,t,mode and channels), calibration and rgb. No image bytes are needed. Re-translate if input dimensions change.',
+        properties: {
+          shape: obj({ x: index, y: index, c: index, z: index, t: index }),
+          display: { type: 'object' },
+          calibration: state.calibration,
+          rgb: { type: 'boolean' },
+        },
+      },
       preferFiji: {
         type: 'boolean',
         description:
