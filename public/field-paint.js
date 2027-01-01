@@ -21,7 +21,7 @@ const FieldPaint = (() => {
     polyline: 'Freehand',
     loop: 'Closed line',
   }
-  const names = 'interpolation resolution sources grid nodes softness turns falloff'
+  const names = 'interpolation resolution sources grid nodes softness turns falloff aspect shear reverse'
   const check = (v, m = 'Check the color field settings.') => {
     if (!v) throw Error(m)
   }
@@ -236,6 +236,15 @@ const FieldPaint = (() => {
     p.interpolation = pick(v.interpolation ?? (field ? 'oklab' : 'srgb'), spaces)
     if (t === 'linear' || t === 'radial') return p
     p.resolution = int(v.resolution ?? (field ? 384 : 512), 64, 1536)
+    if (t === 'conical') {
+      p.aspect = num(v.aspect ?? 1, 0.01, 100)
+      p.shear = num(v.shear ?? 0, -89.9, 89.9)
+      check(
+        v.reverse == null || typeof v.reverse === 'boolean',
+        'Choose whether to reverse the conical gradient.',
+      )
+      p.reverse = !!v.reverse
+    }
     if (t === 'spiral') p.turns = num(v.turns ?? 1.5, -20, 20)
     if (t === 'diffusion') {
       p.resolution = Math.min(p.resolution, 768)
@@ -512,7 +521,41 @@ const FieldPaint = (() => {
         }
     }
   }
+  // Paint coordinates are fractions of the untransformed shape. A conical
+  // gradient needs both basis vectors when the shape is stretched or mirrored.
+  function crossAxis(p) {
+    const [x, y] = p.start,
+      dx = p.end[0] - x,
+      dy = p.end[1] - y
+    const cone = p.type === 'conical'
+    const ratio = cone ? (p.aspect ?? 1) * (p.reverse ? -1 : 1) : (p.radius ?? 1)
+    const shear = cone ? Math.tan(((p.shear || 0) * Math.PI) / 180) : 0
+    return [x + ratio * (shear * dx - dy), y + ratio * (shear * dy + dx)]
+  }
+  function axisValues(dx, dy, ux, uy) {
+    const norm = dx * dx + dy * dy,
+      cross = dx * uy - dy * ux
+    if (norm < 1e-14 || Math.abs(cross) < 1e-14) return
+    const dot = dx * ux + dy * uy
+    const aspect = Math.abs(cross) / norm,
+      shear = (Math.atan(dot / cross) * 180) / Math.PI
+    return { aspect, shear, reverse: cross < 0 }
+  }
+  function updateAxis(p, point, perpendicular = false) {
+    const [x, y] = p.start
+    const spec = axisValues(p.end[0] - x, p.end[1] - y, point[0] - x, point[1] - y)
+    if (!spec) return
+    if (p.type === 'radial') p.radius = Math.max(0.01, Math.min(10, spec.aspect))
+    if (p.type === 'conical') {
+      p.aspect = Math.max(0.01, Math.min(100, spec.aspect))
+      p.reverse = spec.reverse
+      p.shear = perpendicular ? 0 : Math.min(89.9, Math.max(-89.9, spec.shear))
+    }
+  }
   function radial(p, n, out) {
+    const cone = p.type === 'conical'
+    const shear = cone ? Math.tan(((p.shear || 0) * Math.PI) / 180) : 0
+    const aspect = cone ? (p.aspect ?? 1) * (p.reverse ? -1 : 1) : 1
     const [u, v] = p.start,
       dx = p.end[0] - u,
       dy = p.end[1] - v
@@ -538,7 +581,7 @@ const FieldPaint = (() => {
         else if (p.type === 'square') t = Math.max(Math.abs(x), Math.abs(y))
         else if (p.type === 'mirror') t = Math.abs(x)
         else {
-          t = Math.atan2(y, x) / (2 * Math.PI)
+          t = Math.atan2(y / aspect, x - y * shear) / (2 * Math.PI)
           if (p.type === 'spiral') t += Math.hypot(x, y) * p.turns
           t -= Math.floor(t)
         }
@@ -667,6 +710,7 @@ const FieldPaint = (() => {
     return {
       types: titles,
       interpolation: spaces,
+      axes: 'Radial gradients use radius for the perpendicular axis ratio (0.01–10). Conical fills, strokes and gradientOverlay effects use aspect (0.01–100), shear in degrees (−89.9 to 89.9) and reverse to sweep counterclockwise. The first axis runs from start to end.',
       ramp: 'Use stops [offset, color, opacity, midpoint] in order from 0 to 1. Opacity and midpoint are optional. The midpoint fraction (0.01–0.99) sets the 50% blend position before the next stop.',
       curves:
         'Each diffusion source uses normalized points, a color, opacity and reach. For a curve use start, control and end. For an ellipse or arc use opposite box corners and optional from / to angles in degrees. The paint color supplies the background.',
@@ -706,6 +750,9 @@ const FieldPaint = (() => {
     validMesh,
     read,
     rampAt,
+    crossAxis,
+    axisValues,
+    updateAxis,
     gradientStops,
     pattern,
     png,

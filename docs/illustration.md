@@ -200,6 +200,17 @@ Select a cell, label, curve or picture. In **Appearance → Effects**, add **Gra
 
 A **Gradient map** assigns colors by brightness. An **Overlay** positions colors on the layer. Both support masks and can be revised later.
 
+### Set the direction and shape of a gradient
+
+Select a shape and choose **Appearance → Fills & strokes**. Choose a fill or a stroke, then set **Paint** to **Radial** or **Conical**. The same controls work on a gradient overlay.
+
+<p align="center"><img src="images/gradient-axes.png" width="960" alt="The gold handle stretches the conical gradient independently of the row of color stops"></p>
+
+- Drag the start and end handles to place the main axis. Enter **Axis angle** and **Length** for an exact direction and distance. These values refer to the unrotated shape. A length of 100% along the horizontal covers the full width.
+- On a **Radial** gradient, drag the gold handle to change the height of the ellipse. On a **Conical** gradient, drag it sideways to shear the sweep or hold **Shift** to keep a right angle. Focus a handle and press the arrow keys to nudge it.
+- **Reverse sweep** changes the direction around the center. **Reverse colors** swaps the color order as well as the positions and midpoints. **Reset axes** restores a circular sweep in the shape’s own coordinates and keeps the stops.
+- In chat, try “Rotate the radial fill by 20 degrees”, “Set the conical gradient shear to 12°” or “Move stop 2 on the gradient overlay to 40%”. When several gradients match, specify a paint number, counting from 1 at the bottom of the stack.
+
 ### Limit an effect to a shape or fade
 
 Select a layer and choose **Appearance → Effects**. Select an effect such as **Hue shift** and choose **Shape, fade or live**. Start with an ellipse, rectangle, linear fade or radial fade. You can also use an existing mask or the outline of a separate shape. Cellfolio copies the outline into the selected layer’s coordinates, so moving the source later leaves this mask in place.
@@ -414,12 +425,13 @@ Choose **Export** and select the `.af` format. Select the artboards you want to 
 - **Separate lines** keeps each line editable at its current position. This also happens automatically for some lists, linked frames and special spacing. **Outlines** turns advanced text into curves to preserve glyph shapes. Tilted or upright letters, offsets from the path, overflow, dense sampled curves, warps and special decorations can also become outlines. Simple labels stay editable.
 ![The layered drawing export with a two-column legend and its frame count](images/advanced-text-export.png)
 
+- **Fills and strokes** on a single curve can share one editable outline. Supported paints retain their order, line widths, dash spacing, individual colors and opacity. Linear, radial and conical gradients retain their stops with sRGB blending and extended edges. Check the midpoints and which paint follows the toolbar. Some combinations of masks, patterns or blend modes require separate objects or rendered pixels.
 - **Editable adjustments** retain supported color corrections at the start of the effect stack. Keep corrections below shadows and outlines in the list. Smooth curves become natural cubic splines through the same points. Check the report for any rendered layers.
 - **Live filters** include Gaussian blur before or between color adjustments and blur with **Preserve transparency**. The report lists them separately from layer effects. Exposure stays editable with an offset of 0 and output gamma of 1. Check soft edges and tonal values against the saved preview.
 - **Live effects** keep shadows, glows, outlines, color and gradient overlays, blur, bevels and embossing editable. Linear, radial and conical overlays can stay live with sRGB blending between stops and no repeat. Masks on individual effects, other interpolation settings and more complex gradients use pixels on the affected layer. Select the layer and open **Appearance** to change their order and strength. Give highlights their own strength or blend a colored overlay with the drawing. The export report counts live effects. When a shadow or glow uses spread or a stack includes unsupported settings, Cellfolio renders the stack together on its own layer. Check lighting, blur edges and stacking after reopening.
 - **Embed full pictures** is off by default. Turn it on to retain supported PNG and JPEG files at their original resolution with editable crop masks. These files include pixels outside the crop, source filenames and file metadata. Check the original picture count in the report. Unsupported edits and images processed in Image Lab use rendered pixels. For sensitive pictures, keep this option off and choose **One image per page**.
 - **Image scale** controls the resolution of images and effects that need rendering. The report lists any extra pixel layers. **One image per page** flattens everything to preserve the rendered layout.
-- **Include hidden layers** is off by default. Keep it off when sharing a figure. Clipping masks can be removed in another editor, revealing the artwork outside the mask. Choose flattened pages for a view-only rendering. Use **Credits** to save an attribution file. The document also includes artwork credits in its description.
+- **Include hidden layers and paints** is off by default. Enabling it includes hidden fills and strokes in supported paint stacks. Keep it off when sharing a figure. Clipping masks can be removed in another editor, revealing the artwork outside the mask. Choose flattened pages for a view-only rendering. Use **Credits** to save an attribution file. The document also includes artwork credits in its description.
 
 The writer creates version 3 `.af` drawings. It exports plots, icons and brushes as artwork. Keep your Cellfolio project for the underlying data, image history, brush parameters, links and reusable components. For older editors, choose layered SVG, PSD or OpenRaster. Verify fonts, clipping and effects before publishing. The paired-cell example retained its drawing elements after a title edit and a second import. Results can vary with the file version and layer effects.
 

@@ -1,11 +1,16 @@
 --- a/crates/affinity/src/paint.rs
 +++ b/crates/affinity/src/paint.rs
-@@ -262,3 +262,3 @@
+@@ -112,2 +112,4 @@
+ pub struct Stroke {
++    /// Index in the stored list, before skipping unpainted pens.
++    pub slot: usize,
+     pub paint: Paint,
+@@ -262,3 +264,3 @@
          b"FilB" => {
 -            r.warn("bitmap and pattern fills (left empty)");
 +            // Bitmap paint is carried separately from color ramps.
              Some(Paint::None)
-@@ -295,25 +295,30 @@
+@@ -295,25 +297,37 @@
      let s = r.s;
 -    let (fills, fill_count) = fills_counted(r, id, local, b"BFFl");
 -    // The lists are scanned once each: a shared layer's are read again for every visit.
@@ -45,21 +50,28 @@
 +    let fills = ff.into_iter().take(32).map(|p| descriptor(r, p, local).unwrap_or_default()).collect();
 +    let mut lines = Vec::new();
 +    let mut above = false;
-+    let mut pens = pp.into_iter().zip(ll).take(32);
++    let mut pens = pp.into_iter().zip(ll).take(32).enumerate();
 +    if let Some(Value::Array(order)) = s.field(id, b"DrwO") {
 +        for entry in order.iter().take(64) {
 +            if let Value::Enum { id: k, .. } = entry {
 +                if k & 1 == 0 { above = true; continue; }
-+                if let Some((pen, style)) = pens.next() {
-+                    if let Some(line) = stroke(r, pen, style, local, !above) { lines.push(line); }
++                if let Some((slot, (pen, style))) = pens.next() {
++                    if let Some(mut line) = stroke(r, pen, style, local, !above) {
++                        line.slot = slot;
++                        lines.push(line);
++                    }
 +                }
 +            }
 +        }
 +    }
-+    lines.extend(pens.filter_map(|(pen, style)| stroke(r, pen, style, local, false)));
++    lines.extend(pens.filter_map(|(slot, (pen, style))| {
++        let mut line = stroke(r, pen, style, local, false)?;
++        line.slot = slot;
++        Some(line)
++    }));
 +    (fills, lines)
  }
-@@ -340,11 +345,13 @@
+@@ -340,11 +354,13 @@
      let miter_limit = data.get(0..8).and_then(|b| b.try_into().ok()).map(f64::from_le_bytes).filter(|m| m.is_finite() && *m >= 1.0).unwrap_or(4.0);
 -    // Cap and join bytes are only partly understood: (0, 0) is butt/miter in every clean sample;
 -    // (2, 2) ends plain lines square and brush lines round; joins import round, which never
@@ -82,6 +94,11 @@
 +        Some(1) => Join::Bevel,
 +        _ => Join::Round,
      };
+@@ -404,3 +420,3 @@
+     };
+-    Some(Stroke { paint, width, cap, join, miter_limit, align, dash, behind, profile })
++    Some(Stroke { slot: 0, paint, width, cap, join, miter_limit, align, dash, behind, profile })
+ }
 --- a/crates/affinity/src/model.rs
 +++ b/crates/affinity/src/model.rs
 @@ -382,2 +382,4 @@
@@ -89,7 +106,7 @@
 +    Blur { radius: f64, opacity: f64 },
 +    InnerGlow { radius: f64, opacity: f64, color: crate::paint::Color },
      DropShadow {
-@@ -437,3 +439,24 @@
+@@ -437,3 +439,26 @@
  #[derive(Debug, Clone, PartialEq)]
 +pub struct Adjustment {
 +    pub tag:Tag,
@@ -105,6 +122,8 @@
  pub struct Node {
 +    pub adjustments:Vec<Adjustment>,
 +    pub paint_order: Vec<u16>,
++    pub current_fill: Option<usize>,
++    pub current_stroke: Option<usize>,
 +    pub pattern_fills: Vec<(usize, Image, Affine, u16)>,
 +    pub drawing: Option<(Tag, [f64;4], Affine, Vec<(Tag,f64)>)>,
 +    pub placement: Option<(String,Option<[f64;2]>,Affine,bool)>,
@@ -114,11 +133,11 @@
 +    pub fill_opacity: f64,
 +    pub transparency: Option<Paint>,
      pub class: Tag,
-@@ -457,2 +480,3 @@
+@@ -457,2 +482,3 @@
  pub struct Spread {
 +    pub name: String,
      /// Spread bounds in document pixels (the canvas, or the union of the artboards).
-@@ -469,2 +493,3 @@
+@@ -469,2 +495,3 @@
  pub struct Document {
 +    pub cellfolio_credits: Option<String>,
      /// Pixels per inch: all geometry is in document pixels at this resolution.
@@ -161,7 +180,7 @@
          let embedded = self.pending.take();
 +        let source_label = self.source_label.take();
          // A compound's children are its operands, already merged into its outline.
-@@ -338,5 +350,109 @@
+@@ -338,5 +350,110 @@
          self.active.remove(&id);
 -        let mut node = Node { class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
 +        let fill_opacity = s.f64(id, b"FOpc").unwrap_or(1.0).clamp(0.0, 1.0);
@@ -253,7 +272,8 @@
 +                placement=Some((filename.to_owned(),dimensions,transform,linked));
 +            }
 +        }
-+        let mut node = Node { placement,adjustments,drawing,pattern_fills,columns,gutter,first_path,paint_order, fill_opacity, transparency, class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
++        let active = |tag| s.int(id, tag).and_then(|i| usize::try_from(i).ok()).filter(|&i| i < 32);
++        let mut node = Node { current_fill: active(b"BFCr"), current_stroke: active(b"LICr"), placement,adjustments,drawing,pattern_fills,columns,gutter,first_path,paint_order, fill_opacity, transparency, class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
          // Gradient overlays are laid out over the node's bounds, also while it is hidden.
 -        let bounds = tree_bounds(&node);
 +        // An artistic text anchor alone gives an empty effect space. Use
@@ -273,31 +293,31 @@
 +            }).or_else(|| tree_bounds(&node))
 +        } else { tree_bounds(&node) };
          node.effects = self.effects(id, world, bounds);
-@@ -348,2 +464,3 @@
+@@ -348,2 +465,3 @@
          Ok(match &class.0.to_be_bytes() {
 +            _ if Self::adjustment_tag(class) => Kind::Unsupported,
              b"Scop" => Kind::Layer,
-@@ -372,3 +489,3 @@
+@@ -372,3 +490,3 @@
              },
 -            b"TxtA" | b"TxtF" | b"TxtC" => match crate::text::read(self, id, world) {
 +            b"TxtA" | b"TxtF" | b"TxtC" | b"CPTx" | b"TxtS" => match crate::text::read(self, id, world) {
                  Some(t) => Kind::Text(t),
-@@ -455,2 +572,3 @@
+@@ -455,2 +573,3 @@
                  (Some(b"InnS"), Some(color)) => out.push(Effect::InnerShadow { color, opacity, radius: len(b"Radi"), distance: len(b"Offs"), angle }),
 +                (Some(b"InnG"), Some(color)) => out.push(Effect::InnerGlow { color, opacity, radius: len(b"Radi") }),
                  (Some(b"OutG"), Some(color)) => out.push(Effect::OuterGlow { color, opacity, radius: len(b"Radi") }),
-@@ -461,3 +579,4 @@
+@@ -461,3 +580,4 @@
                  (Some(b"Strk"), _) => self.warn("gradient outline effects (left out)"),
 -                (Some(b"BevE" | b"EmbE"), _) => {
 +                (Some(b"BevE" | b"EmbE" | b"PhgB"), _) => {
 +                    if s.is(e,b"PhgB") { self.warn("3D lighting (approximated by bevel)"); }
                      // No radius, no bevel (as Affinity draws it).
-@@ -498,3 +617,3 @@
+@@ -498,3 +618,3 @@
                  (Some(b"ColO"), None) => self.warn("colour overlay effects that could not be read (left out)"),
 -                (Some(b"Gaus"), _) => self.warn("blur effects (left out)"),
 +                (Some(b"Gaus"), _) => out.push(Effect::Blur { opacity, radius: len(b"Radi") }),
                  _ => self.warn("layer effects of other kinds (left out)"),
-@@ -502,32 +621,95 @@
+@@ -502,32 +622,95 @@
          }
 -        for a in self.objs(id, b"AdCh") {
 -            if let Some(effect) = self.attached_recolor(a) {
@@ -420,7 +440,7 @@
 +        Ok(out)
 +    }
      fn effect_blend(&mut self, e: ObjId) -> Blend {
-@@ -567,4 +749,4 @@
+@@ -567,4 +750,4 @@
                  }
 -            } else if class == Tag::of(b"RcRA") {
 -                // Handled in `effects` as a colour overlay.

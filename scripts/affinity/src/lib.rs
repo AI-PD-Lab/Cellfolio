@@ -77,7 +77,7 @@ fn paint(v: &style::Paint) -> V {
 }
 fn stroke(v: &style::Stroke) -> V {
     json!({
-        "width":v.width,"paint":paint(&v.paint),"cap":format!("{:?}",v.cap),
+        "slot":v.slot,"width":v.width,"paint":paint(&v.paint),"cap":format!("{:?}",v.cap),
         "join":format!("{:?}",v.join),"align":format!("{:?}",v.align),
         "limit":v.miter_limit,"dash":v.dash,"behind":v.behind,"profile":v.profile
     })
@@ -332,6 +332,12 @@ impl Convert {
                         json!({"type":"Bitmap","image":image,"matrix":m.0,"extend":extend});
                 }
             }
+        }
+        if let Some(i) = n.current_fill {
+            result["currentFill"] = json!(i);
+        }
+        if let Some(i) = n.current_stroke {
+            result["currentStroke"] = json!(i);
         }
         if !n.paint_order.is_empty() {
             result["paintOrder"] = json!(n.paint_order);

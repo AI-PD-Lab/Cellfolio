@@ -133,7 +133,7 @@ function createAuthoring(engine, library) {
     ],
     appearance: [
       'action section index stroke to from values hideSource toSection replace',
-      'Edit, reorder or remove vector paints, non-destructive effects or masks. Use shapeMask with from to clip to a separate outline. Use updateMask, copyMask or moveMask for layer and effect masks.',
+      'Edit, reorder or remove vector paints, non-destructive effects or masks. Use action gradient to revise one gradient or stop. Use shapeMask with from to clip to a separate outline. Use updateMask, copyMask or moveMask for layer and effect masks.',
     ],
     symbol: [
       'action id name instance x y scale group local channels',
@@ -2366,6 +2366,7 @@ function createAuthoring(engine, library) {
     AssistantImage,
     OverlayTools,
     AnnotationLayers,
+    Appearance,
     ImageTables,
     AssistantStory,
     AssistantMovie,

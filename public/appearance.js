@@ -197,7 +197,7 @@ const Appearance = (() => {
     if (v?.kind === 'gradientOverlay') {
       obj(
         v,
-        'kind type name hidden opacity blend color start end stops radius spread interpolation resolution turns',
+        'kind type name hidden opacity blend color start end stops radius spread interpolation resolution turns aspect shear reverse',
       )
       const type = pick(v.type ?? 'linear', FieldPaint.ramps)
       const gradient = paint({ ...v, kind: 'fill', type })
@@ -1272,6 +1272,7 @@ const Appearance = (() => {
   }
   function edit(o, a, source) {
     const { action, section, values, index: i, to } = a
+    if (action === 'gradient') return edit(o, GradientEdit.patch(o, a))
     const stack = structuredClone(o.appearance || {})
     if (action === 'set') {
       const checked = values && validate(values, o)
@@ -1382,6 +1383,7 @@ const Appearance = (() => {
       paints: starter.paints(),
       paintTypes: paints,
       colorFields: FieldPaint.guide(),
+      gradientEdit: GradientEdit.guide,
       tiles: TilePaint.guide(),
       blendModes: modes,
       coordinates:

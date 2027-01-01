@@ -537,6 +537,46 @@ export function vectorMask(o, m, scope) {
   if (!nonSingular(matrix)) return
   return { ...mask, matrix, evenOdd: !!m.evenOdd, fill: [1, 1, 1, 1], name: m.name || 'Clip' }
 }
+// An Appearance paint stack draws one local outline many times. Encode the
+// outline once, in exactly the coordinate space where SVG applies its paint.
+// Using transformed page bounds here would rotate gradients twice.
+export function paintGeometry(o, scope) {
+  if (
+    !['rect', 'ellipse', 'path'].includes(o.kind) ||
+    o.clipDrawing ||
+    o.clips?.length ||
+    o.contents ||
+    o.picture ||
+    o.plane ||
+    o.skew ||
+    o.scaleBar ||
+    o.inset ||
+    o.equation
+  )
+    return
+  const w = o.w,
+    h = o.h
+  const attrs =
+    o.kind === 'path'
+      ? { d: o.d }
+      : o.kind === 'rect'
+        ? { width: w, height: h, rx: o.radius ?? 6 }
+        : { cx: w / 2, cy: h / 2, rx: w / 2, ry: h / 2 }
+  const geometry = shape(o.kind, attrs, { scope, segments: 170000 })
+  if (!geometry) return
+  const move =
+    'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ' ' + w / 2 + ' ' + h / 2 + ') '
+  const local =
+    o.kind === 'path'
+      ? 'scale(' + w + ' ' + h + ') matrix(' + o.matrix.join(' ') + ')'
+      : o.flipY
+        ? 'translate(0 ' + h + ') scale(1 -1)'
+        : ''
+  const matrix = transform(move + local)
+  if (!nonSingular(matrix)) return
+  return { ...geometry, matrix, evenOdd: !!o.evenOdd }
+}
+
 function group(layers) {
   return !layers.length ? null : layers.length === 1 ? layers[0] : { type: 'group', children: layers }
 }

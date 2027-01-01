@@ -171,6 +171,8 @@ const AssistantEdits = (() => {
           steps: d.steps.slice(0, 20).map((u) => ({ step: u.id, title: take(u.title, 80) })),
         }
       }
+      const gradients = AssistantGradients.summary(o)
+      if (gradients.length) layer.gradients = gradients
       if (o.appearance?.masks?.some((m) => !m.hidden))
         layer.masks = o.appearance.masks.flatMap((m, index) =>
           m.hidden ? [] : [{ index, ...AssistantMasks.summary(m) }],
@@ -291,6 +293,7 @@ const AssistantEdits = (() => {
           'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display. Set values.range to limit this effect to one range or null to remove the restriction.'
         item.overlay =
           'Use kind gradientOverlay with type linear, radial, conical, diamond, square, mirror or spiral. Use start and end as [x,y] fractions. Stops are ordered [position, hex, opacity, optional midpoint] from 0 to 1. Omit stops for revisions that should keep the existing colors.'
+        item.gradient = GradientEdit.guide
         item.range = EffectRange.guide
         item.masks = AssistantMasks.guide
         item.kinds = Object.keys(Appearance.effects)
@@ -426,7 +429,8 @@ const AssistantEdits = (() => {
           )
         }
       }
-      if (op === 'appearance' && AssistantMasks.accepts(options)) AssistantMasks.validate(options)
+      if (op === 'appearance' && options.action === 'gradient') GradientEdit.validate(options)
+      else if (op === 'appearance' && AssistantMasks.accepts(options)) AssistantMasks.validate(options)
       else if (op === 'appearance') {
         only(options, 'action section index values')
         check(
@@ -588,10 +592,13 @@ const AssistantEdits = (() => {
           source.things.find((o) => o.id === step.ids[0]),
           step.options,
         )
-      } else if (step.op === 'appearance' && AssistantMasks.accepts(step.options)) {
+      } else if (
+        step.op === 'appearance' &&
+        (step.options.action === 'gradient' || AssistantMasks.accepts(step.options))
+      ) {
         for (const id of step.ids) {
           const o = preview.get(id) || source.things.find((o) => o.id === id)
-          AssistantMasks.onLayer(o, step.options)
+          if (step.options.action !== 'gradient') AssistantMasks.onLayer(o, step.options)
           const next = { ...o }
           Appearance.edit(next, step.options)
           preview.set(id, next)

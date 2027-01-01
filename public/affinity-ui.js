@@ -641,7 +641,7 @@ function affinitySaveDialog(figure, initial = {}) {
       '</div>' +
       '<label class="aw-res">Image scale<select id="aw-ratio"><option value=".5">0.5×</option><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label>' +
       tick('transparent', 'Transparent paper') +
-      tick('hidden', 'Include hidden layers') +
+      tick('hidden', 'Include hidden layers and paints') +
       (B.items(figure).some((o) => o.kind === 'image' && o.src && !o.imageLab && !o.vector && !o.trace)
         ? tick('embed', 'Embed full pictures') +
           '<small id="aw-source-note" hidden>Includes cropped areas, source filenames and file metadata for supported PNG and JPEG pictures.</small>'
@@ -767,6 +767,8 @@ function affinitySaveDialog(figure, initial = {}) {
           ' · ' +
           count(t.images, 'image') +
           (data.report.embeddedImages ? ' (' + count(data.report.embeddedImages, 'original') + ')' : '') +
+          (data.report.paintStacks ? ' · ' + count(data.report.paintStacks, 'layered shape') : '') +
+          (data.report.gradientPaints ? ' · ' + count(data.report.gradientPaints, 'gradient') : '') +
           (data.report.liveEffects ? ' · ' + count(data.report.liveEffects, 'live effect') : '') +
           (data.report.liveAdjustments ? ' · ' + count(data.report.liveAdjustments, 'adjustment') : '') +
           (data.report.liveFilters ? ' · ' + count(data.report.liveFilters, 'live filter') : '')

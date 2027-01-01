@@ -419,10 +419,17 @@ function appearanceDialog(initial = '', adjust = false) {
         ),
       ),
     )
+    const axes = p.stops ? GradientEdit.axes(p) : null
     return (
+      (axes
+        ? both(
+            num('ramp.angle', 'Axis angle (°)', round(axes.angle), -360, 360),
+            num('ramp.length', 'Length (%)', round(axes.length * 100), 0.01, 3000),
+          )
+        : '') +
       fields.join('') +
       row(
-        b('reverse', 'arrow-right-left', 'Reverse') +
+        b('reverse', 'arrow-right-left', p.stops ? 'Reverse colors' : 'Reverse') +
           b('horizontal', 'move-horizontal', 'Horizontal') +
           b('vertical', 'move-vertical', 'Vertical'),
       )
@@ -495,7 +502,14 @@ function appearanceDialog(initial = '', adjust = false) {
             v.spread,
             ['pad', 'repeat', 'reflect'].map((k) => [k, k === 'pad' ? 'Extend' : cap(k)]),
           )) +
-      (v.type === 'radial' ? range('v.radius', 'Aspect ratio', v.radius, 0.05, 5, 0.05) : '') +
+      (v.type === 'radial' ? range('v.radius', 'Aspect ratio', v.radius, 0.01, 10, 0.01) : '') +
+      (v.type === 'conical'
+        ? both(
+            num('v.aspect', 'Axis ratio', +(v.aspect ?? 1).toFixed(4), 0.01, 100),
+            num('v.shear', 'Shear (°)', round(v.shear || 0), -89.9, 89.9),
+          ) +
+          row(check('v.reverse', 'Reverse sweep', v.reverse) + b('resetAxis', 'rotate-ccw', 'Reset axes'))
+        : '') +
       coords(v)
     )
   }
@@ -887,6 +901,14 @@ function appearanceDialog(initial = '', adjust = false) {
                 handles += handle([a[0] + x * (b[0] - a[0]), a[1] + x * (b[1] - a[1])], 'ramp-' + index, c)
             })
           message = 'Drag the two handles to position the ' + (v.stops ? 'gradient.' : 'fade.')
+          if (v.stops && ['radial', 'conical'].includes(v.type)) {
+            const end = point(FieldPaint.crossAxis(v))
+            handles += guide('M' + a.join(' ') + 'L' + end.join(' ')) + handle(end, 'axis', '#efac37')
+            message =
+              v.type === 'conical'
+                ? 'Drag gold to stretch, shear or reverse the sweep. Hold Shift to keep a right angle.'
+                : 'Drag gold to change the height of the ellipse.'
+          }
         }
         handles += '</g>'
       }
@@ -1082,7 +1104,18 @@ function appearanceDialog(initial = '', adjust = false) {
       if (change === 'view') return panelUI()
       return edited(mode, key, eventName, eventName === 'change')
     }
-    if (scope === 'reach') rebuild = reach.edit(v, name, val)
+    if (scope === 'ramp') {
+      try {
+        v.end = GradientEdit.direction(v, { [name]: name === 'length' ? val / 100 : val })
+        for (const [i, t] of v.end.entries()) q('[data-bind="v.end.' + i + '"]').value = round(t * 100)
+      } catch (error) {
+        if (eventName === 'change') {
+          panelUI()
+          throw error
+        }
+        return
+      }
+    } else if (scope === 'reach') rebuild = reach.edit(v, name, val)
     else if (scope === 'tone') {
       rebuild = tones.edit(v, name, axis, val, eventName === 'change')
       if (rebuild === 'panel') return panelUI()
@@ -1135,8 +1168,14 @@ function appearanceDialog(initial = '', adjust = false) {
       }
       syncStops(v)
     } else if (scope === 'v') {
-      if (axis != null) v[name][Number(axis)] = val / 100
-      else if (name === 'separateLight') {
+      if (axis != null) {
+        v[name][Number(axis)] = val / 100
+        if (v.stops && (name === 'start' || name === 'end')) {
+          const spec = GradientEdit.axes(v)
+          q('[data-bind="ramp.angle"]').value = round(spec.angle)
+          q('[data-bind="ramp.length"]').value = round(spec.length * 100)
+        }
+      } else if (name === 'separateLight') {
         if (val) v.lightOpacity = v.opacity
         else delete v.lightOpacity
         rebuild = true
@@ -1450,6 +1489,8 @@ function appearanceDialog(initial = '', adjust = false) {
       v.stops.splice(stopIndex, 1)
       stopIndex = Math.min(stopIndex, v.stops.length - 1)
       syncStops(v)
+    } else if (key === 'resetAxis' && v?.type === 'conical') {
+      Object.assign(v, { aspect: 1, shear: 0, reverse: false })
     } else if (key === 'closeRamp') {
       const l = v.stops
       l[l.length - 1] = [1, l[0][1], l[0][2]]
@@ -1457,16 +1498,7 @@ function appearanceDialog(initial = '', adjust = false) {
     } else if (key === 'reverse') {
       if (v.stops) {
         const l = v.stops
-        v.stops = l.map((_, i) => {
-          const j = l.length - i - 1,
-            [t, c, a] = l[j]
-          return [
-            1 - t,
-            c,
-            a,
-            ...(j && l[j - 1].length === 4 ? [Math.max(0.01, Math.min(0.99, 1 - l[j - 1][3]))] : []),
-          ]
-        })
+        v.stops = GradientEdit.reverse(l)
         stopIndex = l.length - stopIndex - 1
         syncStops(v)
       } else if (editingMask()) {
@@ -1514,6 +1546,10 @@ function appearanceDialog(initial = '', adjust = false) {
     }
     if (v.type === 'tile') return tileEditor.move(v, key, old, dx, dy)
     if (v.sources || v.nodes) return fieldEditor.move(v, key, old, dx, dy)
+    if (key === 'axis') {
+      const initial = FieldPaint.crossAxis(old)
+      return FieldPaint.updateAxis(v, [initial[0] + dx / base.w, initial[1] + dy / base.h], e.shiftKey)
+    }
     if (key.startsWith('ramp-')) {
       const [x, y] = old.start,
         ax = (old.end[0] - x) * base.w,

@@ -1,6 +1,6 @@
 // Convert validated project content into editable Affinity layers. Objects
 // requiring unsupported effects are rendered one at a time by Cellfolio.
-import { canOverlay, placeOverlays } from './overlays.mjs'
+import { canOverlay, placeOverlays, paintStack } from './overlays.mjs'
 import { partFolders } from './part-sets.mjs'
 import { encodeDocument } from './drawing.mjs'
 import { blend, PixelLayer, readVector, rgba, frameText, vectorMask } from './vector.mjs'
@@ -329,6 +329,9 @@ async function object(page, o, ctx) {
   try {
     const picture = sourceImage(copy, ctx)
     if (o.src && !o.vector && !o.trace && !picture) throw new PixelLayer('image')
+    if (copy.appearance?.paints) {
+      data = paintStack(copy, ctx, (message) => note(ctx, message))
+    }
     if (o.typeset && options.textMode !== 'outlines')
       data = frameText(copy, editor.TypeLayout, options.textMode)
     if (data?.frame) {
@@ -359,8 +362,13 @@ async function object(page, o, ctx) {
       if (data.frame.inset)
         note(ctx, 'Inset and vertically aligned text uses the inner writing area as the frame.')
     } else if (data) {
-      ctx.lineFrames++
-      note(ctx, 'Some frames use individual editable lines to preserve positioning. Check the text widths.')
+      if (!data.paintStack) {
+        ctx.lineFrames++
+        note(
+          ctx,
+          'Some frames use individual editable lines to preserve positioning. Check the text widths.',
+        )
+      }
     } else {
       if (o.typeset)
         note(
@@ -529,6 +537,10 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       liveEffects: 0,
       liveAdjustments: 0,
       liveFilters: 0,
+      paintStacks: 0,
+      paintEntries: 0,
+      gradientPaints: 0,
+      hiddenPaints: 0,
       textFrames: 0,
       pathText: 0,
       ellipseText: 0,
@@ -555,6 +567,15 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       transparent: !!options.transparent,
     })
     tick(ctx)
+    if (ctx.paintStacks)
+      note(
+        ctx,
+        'Multiple fills and strokes share editable outlines. Check stroke alignment and the selected paint after opening.',
+      )
+    if (ctx.gradientPaints)
+      note(ctx, 'Gradient paints keep their editable stops. Colors and midpoint interpolation can vary.')
+    if (ctx.hiddenPaints)
+      note(ctx, 'Includes hidden fills and strokes. These paints can be made visible again.')
     const credits = safe([...ctx.credits].join('\n\n'), 1e6)
     check(credits.length < 1e6, 'Choose fewer pages to include all artwork credits.')
     const data = encodeDocument({
@@ -580,6 +601,10 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         liveEffects: ctx.liveEffects,
         liveAdjustments: ctx.liveAdjustments,
         liveFilters: ctx.liveFilters,
+        paintStacks: ctx.paintStacks,
+        paintEntries: ctx.paintEntries,
+        gradientPaints: ctx.gradientPaints,
+        hiddenPaints: ctx.hiddenPaints,
         textFrames: ctx.textFrames,
         pathText: ctx.pathText,
         ellipseText: ctx.ellipseText,

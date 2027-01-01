@@ -99,6 +99,24 @@ function line({
   )
 }
 function paint(layer = {}) {
+  const stack = layer.paintStack
+  if (stack)
+    return [
+      uint('BFCr', stack.fill),
+      refs(
+        'BFFl',
+        stack.fills.map((p) => fill(p)),
+      ),
+      uint('LICr', stack.line),
+      refs(
+        'LILn',
+        stack.lines.map((p) => line(p)),
+      ),
+      refs(
+        'LIFl',
+        stack.lines.map((p) => fill(p.stroke || black)),
+      ),
+    ]
   return [
     uint('BFCr'),
     refs('BFFl', [fill(layer.fill)]),
@@ -409,7 +427,7 @@ function appearance(layer, curves) {
     bool('ClrF', true),
     ['OCRc', 0x26, zero],
     str('DfId'),
-    ['DrwO', 0xaa, layer.behind ? [1, 0] : [0, 1]],
+    ['DrwO', 0xaa, layer.paintStack?.order || (layer.behind ? [1, 0] : [0, 1])],
     num('CnOf'),
     num('CnML', 4),
     int('CnJn', 2),

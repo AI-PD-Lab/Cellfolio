@@ -101,6 +101,16 @@ const AffinityDocuments = (() => {
       const k = (a * d - b * c) / (c * c + d * d)
       a = k * d
       b = -k * c
+    } else if (p.type === 'conical') {
+      const axes = FieldPaint.axisValues(a, b, c, d)
+      if (!axes) notes.add('A collapsed conical axis uses the standard sweep.')
+      else {
+        p.aspect = clamp(axes.aspect, 0.01, 100)
+        p.shear = clamp(axes.shear, -89.9, 89.9)
+        p.reverse = axes.reverse
+        if (axes.aspect !== p.aspect || axes.shear !== p.shear)
+          notes.add('Very narrow conical gradients use the nearest editable aspect and shear.')
+      }
     } else if (p.type === 'radial') {
       // An ellipse only needs the singular radii and orientation of the map.
       const u = a * a + c * c,
@@ -138,7 +148,7 @@ const AffinityDocuments = (() => {
     const stack = [],
       strokes = [],
       fills = []
-    for (const entry of n.strokes || []) {
+    for (const [i, entry] of (n.strokes || []).entries()) {
       const p = paint(entry.paint, 'stroke', o, view, notes)
       if (!p || entry.width <= 0) continue
       const pick = (v, allowed, defaultValue = 'round') =>
@@ -154,7 +164,10 @@ const AffinityDocuments = (() => {
           p.phase = clamp(entry.dash[1] * view.s, -5000, 5000)
         }
       }
-      strokes.push(p)
+      // Disabled pens still have draw-order slots. Preserve gaps so their
+      // visibility and position cannot migrate to the next visible stroke.
+      const slot = Number.isInteger(entry.slot) && entry.slot >= 0 && entry.slot < 32 ? entry.slot : i
+      strokes[slot] = p
     }
     for (const fill of n.fills || []) {
       const p = paint(fill, 'fill', o, view, notes)
@@ -171,11 +184,13 @@ const AffinityDocuments = (() => {
       if (code & 2) p.hidden = true
       stack.push(p)
     }
-    stack.push(...fills.slice(fi).filter(Boolean), ...strokes.slice(si))
+    stack.push(...fills.slice(fi).filter(Boolean), ...strokes.slice(si).filter(Boolean))
     if (stack.length > 16) notes.add('Only the top 16 fills and strokes on each curve are included.')
     const paints = stack.slice(-16)
-    const fill = paints.findLast((t) => t.kind === 'fill' && !t.hidden)
-    const line = paints.findLast((t) => t.kind === 'stroke' && !t.hidden)
+    const primary = (p, kind) =>
+      p && !p.hidden && paints.includes(p) ? p : paints.findLast((t) => t.kind === kind && !t.hidden)
+    const fill = primary(fills[n.currentFill], 'fill')
+    const line = primary(strokes[n.currentStroke], 'stroke')
     if (fill) {
       o.color = fill.color
       fill.primary = true
@@ -1515,8 +1530,8 @@ const AffinityDocuments = (() => {
       if (n.kind === 'path' || n.kind === 'artboard') {
         const strokes = n.strokes || []
         if (hasChildren && strokes.some((s) => !s.behind))
-          top = { ...n, strokes: strokes.filter((s) => !s.behind), fills: [], paintOrder: [] }
-        const base = top ? { ...n, strokes: strokes.filter((s) => s.behind), paintOrder: [] } : n
+          top = { ...n, strokes: strokes.filter((s) => !s.behind), fills: [] }
+        const base = top ? { ...n, strokes: strokes.filter((s) => s.behind) } : n
         if (!hasChildren || base.strokes?.length || base.fills?.some(Boolean))
           insert(shape(base, view, notes), n, state)
       } else if (n.kind === 'text') insert(textLayer(n, view, notes), n, state)

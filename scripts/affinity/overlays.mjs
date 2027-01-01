@@ -1,7 +1,7 @@
 // Layer overlays are in the centred [-1,1] bounds of the written node.
 // Work in document space so the painted area can differ from the original
 // editing box (a rotated shape, a cropped bitmap or a group of curves).
-import { compose, rgba } from './vector.mjs'
+import { compose, rgba, paintGeometry } from './vector.mjs'
 const identity = [1, 0, 0, 0, 1, 0]
 const arcHandle = (4 * (Math.SQRT2 - 1)) / 3
 
@@ -105,17 +105,96 @@ export function placeOverlays(list, item, o, note) {
   ]
   const to = space ? compose(space, from) : [2, 0, -1, 0, 2, -1]
   if (!space) note('A gradient uses the artwork bounds. Check placement on very thin layers.')
-  for (const e of effects) {
-    const [x, y] = e.start,
-      dx = e.end[0] - x,
-      dy = e.end[1] - y
-    const aspect = e.type === 'radial' ? e.radius : 1
-    e.paint = {
-      kind: { linear: 0, radial: 1, conical: 3 }[e.type],
-      matrix: compose(to, [dx, -dy * aspect, x, dy, dx * aspect, y]),
-      stops: e.stops.map(([at, c, alpha, mid]) => ({ at, color: rgba(c, alpha), bias: bias(mid) })),
-    }
-    if (e.stops.some((s) => s[3] != null && Math.abs(s[3] - 0.5) > 0.5 ** 0.2 - 0.5))
-      note('Extreme gradient midpoints use the nearest available bias. Check the transition colors.')
+  for (const e of effects) e.paint = nativeRamp(e, to, note)
+}
+// Each gradient carries positions in its own object space. Its solid and
+// gradient alpha values absorb the individual paint opacity. Keep stroke
+// width and dash distances in the source coordinate system.
+function nativeRamp(p, to, note, alpha = 1) {
+  const [x, y] = p.start,
+    dx = p.end[0] - x,
+    dy = p.end[1] - y
+  const aspect =
+    p.type === 'radial' ? p.radius : p.type === 'conical' ? (p.aspect ?? 1) * (p.reverse ? -1 : 1) : 1
+  const shear = p.type === 'conical' ? Math.tan(((p.shear || 0) * Math.PI) / 180) : 0
+  const paint = {
+    kind: { linear: 0, radial: 1, conical: 3 }[p.type],
+    matrix: compose(to, [dx, (shear * dx - dy) * aspect, x, dy, (shear * dy + dx) * aspect, y]),
+    stops: p.stops.map(([at, c, a, mid]) => ({ at, color: rgba(c, alpha * (a ?? 1)), bias: bias(mid) })),
   }
+  if (p.stops.some((s) => s[3] != null && Math.abs(s[3] - 0.5) > 0.5 ** 0.2 - 0.5))
+    note('Extreme gradient midpoints use the nearest available bias. Check the transition colors.')
+  return paint
+}
+
+export function paintStack(o, ctx, note) {
+  if (
+    !o.appearance?.paints?.length ||
+    o.appearance.effects?.length ||
+    o.appearance.masks?.some((v) => !v.hidden)
+  )
+    return
+  const stack = o.appearance.paints.filter((p) => ctx.options.includeHidden || !p.hidden)
+  if (!stack.length || stack.some((p) => p.blend !== 'normal' || (p.type !== 'solid' && !canOverlay(p))))
+    return
+  const geometry = paintGeometry(o, ctx.editor.PathStudio.scope())
+  if (!geometry) return
+  const [l, t, r, b] = geometry.bounds
+  const to = [r - l, 0, l, 0, b - t, t]
+  if (stack.some((p) => p.type !== 'solid') && (!(r > l) || !(b > t))) return
+  const factor = ctx.editor.Appearance.strokeFactor(o)
+  const fills = [],
+    lines = [],
+    order = []
+  let gradients = 0,
+    hidden = 0
+  for (const p of stack) {
+    const stroke = p.kind === 'stroke'
+    const ink = p.type === 'solid' ? rgba(p.color, p.opacity) : nativeRamp(p, to, note, p.opacity)
+    if (p.type !== 'solid') gradients++
+    if (p.hidden) hidden++
+    order.push(Number(stroke) + (p.hidden ? 2 : 0))
+    if (!stroke) fills.push(ink)
+    else {
+      const weight = p.primary && o.weight ? o.weight : p.width / factor
+      if (!(weight > 0 && weight < 1e7)) return
+      lines.push({
+        stroke: ink,
+        weight,
+        behind: !fills.length,
+        align: { inside: 1, outside: 2, center: 0 }[p.side],
+        cap: { round: 2, square: 1, butt: 0 }[p.cap],
+        join: { round: 2, bevel: 1, miter: 0 }[p.join],
+        dash: p.dashes?.map((v) => v / factor),
+        offset: (p.phase || 0) / factor,
+      })
+    }
+  }
+  // An unpainted component still has its own empty descriptor. No absent
+  // stroke should consume a later stroke's slot when the drawing is read.
+  const active = (k) => {
+    let i = 0,
+      chosen = -1,
+      visible = 0
+    for (const p of stack)
+      if (p.kind === k) {
+        if (p.primary && !p.hidden) chosen = i
+        if (!p.hidden) visible = i
+        i++
+      }
+    return chosen >= 0 ? chosen : visible
+  }
+  if (!fills.length) {
+    fills.push(null)
+    order.push(0)
+  }
+  if (!lines.length) {
+    lines.push({})
+    order.push(1)
+  }
+  if (stack.length > 1) ctx.paintStacks++
+  ctx.paintEntries += stack.length
+  ctx.gradientPaints += gradients
+  ctx.hiddenPaints += hidden
+  return { ...geometry, paintStack: { fills, lines, order, fill: active('fill'), line: active('stroke') } }
 }
