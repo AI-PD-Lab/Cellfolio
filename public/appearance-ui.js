@@ -503,13 +503,7 @@ function appearanceDialog(initial = '', adjust = false) {
             ['pad', 'repeat', 'reflect'].map((k) => [k, k === 'pad' ? 'Extend' : cap(k)]),
           )) +
       (v.type === 'radial' ? range('v.radius', 'Aspect ratio', v.radius, 0.01, 10, 0.01) : '') +
-      (v.type === 'conical'
-        ? both(
-            num('v.aspect', 'Axis ratio', +(v.aspect ?? 1).toFixed(4), 0.01, 100),
-            num('v.shear', 'Shear (°)', round(v.shear || 0), -89.9, 89.9),
-          ) +
-          row(check('v.reverse', 'Reverse sweep', v.reverse) + b('resetAxis', 'rotate-ccw', 'Reset axes'))
-        : '') +
+      (v.type === 'conical' ? sweep(v) : '') +
       coords(v)
     )
   }
@@ -611,14 +605,39 @@ function appearanceDialog(initial = '', adjust = false) {
       [0, 1, 0.5],
       [1, 0, 0.5],
     ]
+  function sweep(v) {
+    return (
+      both(
+        num('v.aspect', 'Axis ratio', +(v.aspect ?? 1).toFixed(4), 0.01, 100),
+        num('v.shear', 'Shear (°)', round(v.shear || 0), -89.9, 89.9),
+      ) + row(check('v.reverse', 'Reverse sweep', v.reverse) + b('resetAxis', 'rotate-ccw', 'Reset axes'))
+    )
+  }
   function fadePanel(v) {
     const l = levels(v)
     return (
       (v.kind === 'radial'
         ? num('v.radius', 'Height to width (%)', round((v.radius ?? 1) * 100), 1, 1000)
         : '') +
+      (v.kind === 'conical' ? sweep(v) : '') +
+      (v.kind === 'spiral' ? range('v.turns', 'Turns', v.turns, -20, 20, 0.05) : '') +
+      (v.resolution ? num('v.resolution', 'Shading resolution (px)', v.resolution, 64, 1536, 1) : '') +
+      pick('v.interpolation', 'Transition', v.interpolation || 'srgb', [
+        ['srgb', 'Smooth'],
+        ['step', 'Hard steps'],
+      ]) +
+      (['conical', 'spiral'].includes(v.kind)
+        ? ''
+        : pick('v.spread', 'Outside stops', v.spread || 'pad', [
+            ['pad', 'Extend'],
+            ['repeat', 'Repeat'],
+            ['reflect', 'Reflect'],
+          ])) +
       check('v.extend', 'Extend beyond frame', !!v.extend) +
       '<h4>Visibility along fade</h4>' +
+      (v.interpolation === 'step' && l.length === 2
+        ? help('Add an intermediate stop for a second visibility band inside the fade.')
+        : '') +
       l
         .map(
           ([x, y, mid], i) =>
@@ -626,7 +645,7 @@ function appearanceDialog(initial = '', adjust = false) {
               num('level.' + i + '.0', 'Position (%)', round(x * 100), 0, 100),
               num('level.' + i + '.1', 'Visible (%)', round(y * 100), 0, 100),
             ) +
-            (i + 1 < l.length
+            (i + 1 < l.length && v.interpolation !== 'step'
               ? range('level.' + i + '.2', 'Midpoint (%)', round(mid * 100), 1, 99, 1)
               : '') +
             (l.length > 2 ? b('removeLevel:' + i, 'minus', 'Remove stop ' + (i + 1)) : ''),
@@ -896,10 +915,16 @@ function appearanceDialog(initial = '', adjust = false) {
             guide('M' + a.join(' ') + 'L' + b.join(' ')) +
             handle(a, 'start', v.stops?.[0][1] || '#5534bf') +
             handle(b, 'end', v.stops?.at(-1)[1] || '#ffffff')
+          const circle = FieldPaint.sweepRing(v)
+          if (circle) handles += guide(circle.path(point))
           if (v.stops)
             v.stops.forEach(([x, c], index) => {
               if (x > 0.001 && x < 0.999)
-                handles += handle([a[0] + x * (b[0] - a[0]), a[1] + x * (b[1] - a[1])], 'ramp-' + index, c)
+                handles += handle(
+                  circle ? point(circle.point(x)) : [a[0] + x * (b[0] - a[0]), a[1] + x * (b[1] - a[1])],
+                  'ramp-' + index,
+                  c,
+                )
             })
           message = 'Drag the two handles to position the ' + (v.stops ? 'gradient.' : 'fade.')
           if (v.stops && ['radial', 'conical'].includes(v.type)) {
@@ -1490,7 +1515,7 @@ function appearanceDialog(initial = '', adjust = false) {
       v.stops.splice(stopIndex, 1)
       stopIndex = Math.min(stopIndex, v.stops.length - 1)
       syncStops(v)
-    } else if (key === 'resetAxis' && v?.type === 'conical') {
+    } else if (key === 'resetAxis' && (v?.type === 'conical' || v?.kind === 'conical')) {
       Object.assign(v, { aspect: 1, shear: 0, reverse: false })
     } else if (key === 'closeRamp') {
       const l = v.stops
@@ -1510,7 +1535,7 @@ function appearanceDialog(initial = '', adjust = false) {
       } else [v.start, v.end] = [v.end, v.start]
     } else if (key === 'horizontal' || key === 'vertical') {
       v.start =
-        v.kind === 'radial' || (v.stops && v.type !== 'linear')
+        (v.start && v.kind !== 'linear' && !v.stops) || (v.stops && v.type !== 'linear')
           ? [0.5, 0.5]
           : key === 'horizontal'
             ? [0, 0.5]
@@ -1555,7 +1580,10 @@ function appearanceDialog(initial = '', adjust = false) {
       const [x, y] = old.start,
         ax = (old.end[0] - x) * base.w,
         ay = (old.end[1] - y) * base.h
-      const t = old.stops[stopIndex][0] + (ax * dx + ay * dy) / Math.max(0.000001, ax * ax + ay * ay)
+      const circle = FieldPaint.sweepRing(old)
+      const t = circle
+        ? circle.drag(old.stops[stopIndex][0], dx / base.w, dy / base.h)
+        : old.stops[stopIndex][0] + (ax * dx + ay * dy) / Math.max(0.000001, ax * ax + ay * ay)
       v.stops[stopIndex][0] = Math.max(
         v.stops[stopIndex - 1]?.[0] ?? 0,
         Math.min(v.stops[stopIndex + 1]?.[0] ?? 1, t),

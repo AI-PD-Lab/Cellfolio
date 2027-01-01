@@ -327,7 +327,7 @@ async function object(page, o, ctx) {
     !copy.appearance.effects?.length &&
     (!copy.src || (sourceImage({ ...copy, appearance: undefined }, ctx) && !copy.appearance.paints?.length))
   ) {
-    const ramp = masks.find((m) => ['linear', 'radial'].includes(m.kind))
+    const ramp = masks.find((m) => !!m.start)
     const path = masks.find((m) => m !== ramp)
     const outline = copy.appearance.paints
       ? copy.appearance.paints.some((p) => !p.hidden && p.kind === 'stroke' && p.side !== 'inside')
@@ -359,6 +359,13 @@ async function object(page, o, ctx) {
     }
   }
   try {
+    if (!fade && masks?.some((m) => m.start)) {
+      note(
+        ctx,
+        'A fade uses rendered pixels. To keep transparency editable, try a single smooth linear, radial or conical fade without repeat or feather.',
+      )
+      throw new PixelLayer('fade mask')
+    }
     const picture = sourceImage(copy, ctx)
     if (o.src && !o.vector && !o.trace && !picture) throw new PixelLayer('image')
     if (copy.construction?.settings?.action === 'profile') {
@@ -632,7 +639,7 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
     if (ctx.transparencies)
       note(
         ctx,
-        'Linear and radial transparencies remain editable. Removing a fade can reveal artwork underneath.',
+        'Linear, radial and conical transparencies remain editable. Removing a fade can reveal artwork underneath.',
       )
     if (ctx.paintStacks)
       note(

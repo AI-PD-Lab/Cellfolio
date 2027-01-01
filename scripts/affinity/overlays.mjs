@@ -135,7 +135,9 @@ function nativeRamp(p, to, note, alpha = 1) {
 // the stops preserves the gradient without a second masking layer.
 export function fadePaint(o, m, note) {
   if (
-    !['linear', 'radial'].includes(m.kind) ||
+    !['linear', 'radial', 'conical'].includes(m.kind) ||
+    m.interpolation === 'step' ||
+    (m.spread && m.spread !== 'pad') ||
     m.feather ||
     o.skew ||
     o.plane ||
@@ -146,6 +148,9 @@ export function fadePaint(o, m, note) {
     return
   const p = {
     type: m.kind,
+    aspect: m.aspect,
+    shear: m.shear,
+    reverse: m.reverse,
     start: m.start,
     end: m.end,
     radius: m.radius ?? 1,

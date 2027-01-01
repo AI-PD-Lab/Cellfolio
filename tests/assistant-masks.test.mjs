@@ -317,3 +317,25 @@ test('A request to extend a fade updates only its frame boundary', () => {
   assert.deepEqual(limited.effects[0].mask.start, fade.things[0].appearance.effects[0].mask.start)
   assert.equal(ask('Extend mask 1 over the stroke').review, null)
 })
+test('Chat edits the selected fade in place and leaves other masks alone', () => {
+  const req = ask('Add a spiral fade to effect 1')
+  assert.equal(req.after?.effects[0].mask.kind, 'spiral')
+  const doc = req.review.doc
+  const newMask = execute('Set the mask on effect 1 to -3.25 turns', doc).effects[0].mask
+  assert.equal(newMask.turns, -3.25)
+  assert.equal(execute('Make effect 1 mask hard steps', doc).effects[0].mask.interpolation, 'step')
+  for (const s of [
+    'Set effect 1 mask to repeat',
+    'Set effect 1 mask to 21 turns',
+    'Reverse effect 1 mask sweep',
+    'Do not change effect 1 mask to 4 turns',
+  ])
+    assert.equal(ask(s, doc).review, null, s)
+  const layer = ask('Add a mirrored fade').review.doc
+  assert.equal(execute('Set mask 3 to repeat', layer).masks[2].spread, 'repeat')
+  const next = ask('Make mask 3 a conical fade', layer)
+  assert.equal(next.after?.masks[2].kind, 'conical')
+  const rotated = execute('Reverse mask 3 sweep', next.review.doc)
+  assert.equal(rotated.masks[2].reverse, true)
+  assert.deepEqual(rotated.masks.slice(0, 2), original().masks)
+})

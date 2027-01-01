@@ -17,7 +17,7 @@ function createAreaMaskEditor({
 }) {
   const A = Appearance
   const tab = (key, title, on) => b('area:' + key, '', title, '', '', 'aria-pressed="' + on + '"')
-  const fade = ['linear', 'radial'],
+  const fade = FieldPaint.ramps,
     shape = ['ellipse', 'rect']
   const choice = (k) => [k, A.masks[k]]
   let view = 'result',
@@ -233,6 +233,8 @@ function createAreaMaskEditor({
         n = unit(cross(v))
       const add = (p, k = 1) => [a[0] + p[0] * k, a[1] + p[1] * k]
       let html = guide('M' + a.join(' ') + 'L' + end.join(' '))
+      const circle = FieldPaint.sweepRing(v)
+      if (circle) html += guide(circle.path(unit))
       const radius = v.radius ?? 1
       if (v.kind === 'radial') {
         const points = Array.from({ length: 80 }, (_, i) => {
@@ -245,6 +247,28 @@ function createAreaMaskEditor({
           guide('M' + a.join(' ') + 'L' + height.join(' ')) +
           handle(height, 'height', gold)
       }
+      if (v.kind === 'conical') {
+        const height = unit(FieldPaint.crossAxis({ ...v, type: 'conical' }))
+        html += guide('M' + a.join(' ') + 'L' + height.join(' ')) + handle(height, 'sweep-axis', gold)
+      }
+      if (v.kind === 'diamond' || v.kind === 'square') {
+        const corner = (x, y) => [0, 1].map((j) => a[j] + x * u[j] + y * n[j]).join(' ')
+        const points =
+          v.kind === 'diamond'
+            ? [
+                [1, 0],
+                [0, 1],
+                [-1, 0],
+                [0, -1],
+              ]
+            : [
+                [1, 1],
+                [-1, 1],
+                [-1, -1],
+                [1, -1],
+              ]
+        html += guide('M' + points.map((pair) => corner(...pair)).join('L') + 'Z')
+      }
       const mid = add(u, 0.5)
       const length = Math.hypot(...u) || 1
       const grip = [mid[0] + (18 * z * u[1]) / length, mid[1] - (18 * z * u[0]) / length]
@@ -252,7 +276,11 @@ function createAreaMaskEditor({
       v.levels?.forEach(([t, value], i) => {
         if (t > 0.001 && t < 0.999) {
           const g = Math.round((v.invert ? 1 - value : value) * 255)
-          html += handle(add(u, t), 'level-' + i, 'rgb(' + [g, g, g].join(',') + ')')
+          html += handle(
+            circle ? unit(circle.point(t)) : add(u, t),
+            'level-' + i,
+            'rgb(' + [g, g, g].join(',') + ')',
+          )
         }
       })
       html += handle(a, 'start', tint) + handle(end, 'end', white)
@@ -260,7 +288,11 @@ function createAreaMaskEditor({
         html,
         message:
           'Drag the endpoints to set the fade. Teal moves it as a whole.' +
-          (v.kind === 'radial' ? ' Gold changes the height.' : '') +
+          (v.kind === 'radial'
+            ? ' Gold changes the height.'
+            : v.kind === 'conical'
+              ? ' Drag gold to shear, stretch or reverse the sweep. Shift keeps a right angle.'
+              : '') +
           (v.levels?.length > 2 ? ' Drag a stop to reposition it.' : ''),
       }
     }
@@ -321,6 +353,13 @@ function createAreaMaskEditor({
       }
       return
     }
+    if (key === 'sweep-axis') {
+      const point = FieldPaint.crossAxis({ ...old, type: 'conical' })
+      const next = { ...old, type: 'conical' }
+      FieldPaint.updateAxis(next, [point[0] + x, point[1] + y], e.shiftKey)
+      for (const k of ['aspect', 'shear', 'reverse']) v[k] = next[k]
+      return
+    }
     if (key === 'height') {
       const n = unit(cross(old))
       v.radius = clamp((old.radius ?? 1) + dot(n, [dx, dy]) / Math.max(1e-8, dot(n, n)), 0.01, 10)
@@ -330,7 +369,10 @@ function createAreaMaskEditor({
       const i = +key.slice(6),
         u = unit(arm(old)),
         l = v.levels
-      const t = old.levels[i][0] + dot(u, [dx, dy]) / Math.max(1e-8, dot(u, u))
+      const circle = FieldPaint.sweepRing(old)
+      const t = circle
+        ? circle.drag(old.levels[i][0], x, y)
+        : old.levels[i][0] + dot(u, [dx, dy]) / Math.max(1e-8, dot(u, u))
       l[i][0] = clamp(t, l[i - 1]?.[0] ?? 0, l[i + 1]?.[0] ?? 1)
       return
     }

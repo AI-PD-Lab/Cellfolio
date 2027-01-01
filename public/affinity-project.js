@@ -1100,7 +1100,7 @@ const AffinityDocuments = (() => {
     const local = localSpace(o, view)
     if (entry.fade) {
       const v = localGradient(entry.fade, o, local, notes)
-      if (!v.stops || !['linear', 'radial'].includes(v.type)) {
+      if (!v.stops || !['linear', 'radial', 'conical'].includes(v.type)) {
         notes.add('An unsupported transparency field was omitted.')
         return
       }
@@ -1109,6 +1109,7 @@ const AffinityDocuments = (() => {
         start: v.start,
         end: v.end,
         radius: v.radius,
+        ...(v.type === 'conical' ? { aspect: v.aspect, shear: v.shear, reverse: v.reverse } : {}),
         levels: v.stops.map(([x, , a, m]) => [x, a, m]),
         extend: true,
         name: 'Transparency',

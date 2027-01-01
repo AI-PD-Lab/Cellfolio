@@ -13,8 +13,9 @@ const AssistantMasks = (() => {
     'moveStroke',
   ]
   const accepts = (o) => keys.includes(o.action)
-  const shapes = ['rect', 'ellipse', 'linear', 'radial', 'live']
-  const properties = 'kind opacity invert feather x y w h radius start end angle levels extend range'
+  const shapes = ['rect', 'ellipse', ...FieldPaint.ramps, 'live']
+  const properties =
+    'kind opacity invert feather x y w h radius start end angle levels extend range resolution aspect shear reverse turns spread interpolation'
   const pen = 'size hardness flow opacity aspect angle spacing pressure mode'
   const strokeActions = ['shiftStroke', 'updateStroke', 'duplicateStroke', 'moveStroke']
   const fields = {
@@ -32,7 +33,7 @@ const AssistantMasks = (() => {
     usage:
       'Use section masks for a layer mask or effects for the mask on an effect. Use zero-based index and stroke. Number from one in replies. Do not send stroke paths, image bytes, hidden settings or mask replacements.',
     addMask:
-      'Use values.kind rect, ellipse, linear, radial or live. A live mask uses range with channel luminance, hue, red, green, blue, alpha, chroma or detail. Use low and high 0–1 with soft falloff. Detail may have innerBlur 0 to below blur in px. Hue uses center, radius and soft in degrees. Use curve of [input,coverage] 0–1 pairs and interpolation smooth or linear. Append a layer mask without an index or choose one unmasked effect by index.',
+      'Use values.kind rect, ellipse, live, or a fade such as linear, radial, mirror, diamond, square, spiral or conical. A live mask uses range with channel luminance, hue, red, green, blue, alpha, chroma or detail. Use low and high 0–1 with soft falloff. Detail may have innerBlur 0 to below blur in px. Hue uses center, radius and soft in degrees. Use curve of [input,coverage] 0–1 pairs and interpolation smooth or linear. Append a layer mask without an index or choose one unmasked effect by index.',
     updateMask: properties,
     updateStroke: pen,
     movement:
@@ -168,7 +169,7 @@ const AssistantMasks = (() => {
       )
     )
       return false
-    return /\bmask\b|\b(?:linear|radial) fade\b|\bstroke \d+\b(?!\s*(?:px|pt|mm|%))|\beffect \d+ to (?:left|right|upper|lower|top|bottom) half\b/.test(
+    return /\bmask\b|\b(?:linear|radial|conical|spiral|mirror|mirrored|diamond|square) fade\b|\bstroke \d+\b(?!\s*(?:px|pt|mm|%))|\beffect \d+ to (?:left|right|upper|lower|top|bottom) half\b/.test(
       s,
     )
   }
@@ -204,12 +205,12 @@ const AssistantMasks = (() => {
     circular: 'ellipse',
     rectangle: 'rect',
     rectangular: 'rect',
-    linear: 'linear',
-    radial: 'radial',
+    ...Object.fromEntries(FieldPaint.ramps.map((k) => [k, k])),
+    mirrored: 'mirror',
   }
   function region(name, o) {
     const kind = kinds[name]
-    if (kind === 'linear' || kind === 'radial') return { kind }
+    if (FieldPaint.ramps.includes(kind)) return { kind }
     check(kind)
     const circle = /^circ/.test(name)
     const size = 0.68 * Math.min(o.w, o.h)
@@ -345,7 +346,7 @@ const AssistantMasks = (() => {
     const live = liveProposal(s)
     if (live) return live
     const add = s.match(
-      /^(?:add|use|apply) (rectangular|rectangle|ellipse|elliptical|circle|circular|linear|radial) (?:fade(?: mask)?|mask)(?: (?:to|on|for) (layer|selection|effect \d+))?$/,
+      /^(?:add|use|apply) (rectangular|rectangle|ellipse|elliptical|circle|circular|linear|radial|conical|spiral|mirror|mirrored|diamond|square) (?:fade(?: mask)?|mask)(?: (?:to|on|for) (layer|selection|effect \d+))?$/,
     )
     if (add) {
       const local = add[2]?.startsWith('effect ')
@@ -382,6 +383,18 @@ const AssistantMasks = (() => {
       values,
     })
     if (m.start && stroke === null) {
+      if ((text === 'reverse target sweep' || text === 'reverse sweep of target') && m.kind === 'conical')
+        return update({ reverse: !m.reverse })
+      if (m.kind === 'spiral') {
+        const spin = text.match(/^(?:set|change|make) target(?: turns)?(?: to)? (-?\d+(?:\.\d+)?) turns?$/)
+        if (spin) return update({ turns: +spin[1] })
+      }
+      const style = text.match(/^(?:set|change|make) target(?: transition)?(?: to)? (hard steps|smooth)$/)
+      if (style) return update({ interpolation: style[1] === 'smooth' ? 'srgb' : 'step' })
+      const outside = text.match(
+        /^(?:set|change|make) target(?: outside stops)?(?: to)? (repeat|reflect|extend)$/,
+      )
+      if (outside) return update({ spread: outside[1] === 'extend' ? 'pad' : outside[1] })
       if (
         /^(?:extend target (?:beyond|outside|past) (?:frame|shape|bounds|edge)|extend target (?:over|across) (?:stroke|outline))$/.test(
           text,
@@ -459,7 +472,7 @@ const AssistantMasks = (() => {
       )
       if (feather && /feather|soften/.test(main)) return update({ feather: +feather[1] })
       const shape = text.match(
-        /^(?:set|make|change|turn) target(?: to| into)? (rectangle|rectangular|ellipse|elliptical|linear|radial)(?: fade| mask)?$/,
+        /^(?:set|make|change|turn) target(?: to| into)? (rectangle|rectangular|ellipse|elliptical|linear|radial|conical|spiral|mirror|mirrored|diamond|square)(?: fade| mask)?$/,
       )
       if (shape) return update({ kind: kinds[shape[1]] })
       if (
@@ -527,6 +540,10 @@ const AssistantMasks = (() => {
               if (k === 'range') return [describeRange(n)]
               if (k === 'angle') return [n + '°']
               if (k === 'size') return [Math.round(n * BrushMask.short(o) * 100) / 100 + ' px diameter']
+              if (k === 'interpolation') return [n === 'step' ? 'hard steps' : 'smooth transition']
+              if (k === 'reverse') return [n ? 'reversed sweep' : 'forward sweep']
+              if (k === 'turns') return [n + ' turns']
+              if (k === 'spread') return [n === 'pad' ? 'extended stops' : n + ' stops']
               if (k === 'extend') return [n ? 'extended beyond frame' : 'limited to frame']
               if (k === 'invert') return [n ? 'inverted' : 'normal']
               if (k === 'feather') return [n + ' px feather']

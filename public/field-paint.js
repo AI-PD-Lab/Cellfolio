@@ -552,6 +552,38 @@ const FieldPaint = (() => {
       p.shear = perpendicular ? 0 : Math.min(89.9, Math.max(-89.9, spec.shear))
     }
   }
+  // Conical stops run around the two editable axes. On a spiral the
+  // guide uses a fixed radius so position includes the turn offset there.
+  function sweepRing(p) {
+    const type = p.type || p.kind
+    if (!['spiral', 'conical'].includes(type)) return
+    const a = p.start,
+      u = [p.end[0] - a[0], p.end[1] - a[1]]
+    const other = crossAxis({ ...p, type })
+    const v = [other[0] - a[0], other[1] - a[1]]
+    const det = u[0] * v[1] - u[1] * v[0]
+    if (Math.abs(det) < 1e-10) return
+    const r = 0.78,
+      shift = type === 'spiral' ? r * (p.turns ?? 1.5) : 0
+    const point = (t) => {
+      const phase = (t - shift) * 2 * Math.PI
+      return [0, 1].map((i) => a[i] + r * (u[i] * Math.cos(phase) + v[i] * Math.sin(phase)))
+    }
+    function drag(t, dx, dy) {
+      const current = point(t)
+      const x = current[0] + dx - a[0],
+        y = current[1] + dy - a[1]
+      const b = (x * v[1] - y * v[0]) / det,
+        c = (y * u[0] - x * u[1]) / det
+      if (Math.hypot(b, c) < 1e-6) return t
+      const next = Math.atan2(c, b) / (2 * Math.PI) + shift
+      return clip(next + Math.round(t - next))
+    }
+    function path(map) {
+      return 'M' + Array.from({ length: 96 }, (_, i) => map(point(i / 96)).join(' ')).join('L') + 'Z'
+    }
+    return { point, drag, path }
+  }
   function radial(p, n, out) {
     const cone = p.type === 'conical'
     const shear = cone ? Math.tan(((p.shear || 0) * Math.PI) / 180) : 0
@@ -559,6 +591,7 @@ const FieldPaint = (() => {
     const [u, v] = p.start,
       dx = p.end[0] - u,
       dy = p.end[1] - v
+    const [left, top, width, height] = p.region || [0, 0, 1, 1]
     const norm = Math.max(1e-10, dx * dx + dy * dy),
       size = 2048
     const ramp = new Uint8ClampedArray((size + 1) * 4)
@@ -572,8 +605,8 @@ const FieldPaint = (() => {
     }
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
-        const a = (i + 0.5) / n - u,
-          b = (j + 0.5) / n - v
+        const a = left + (width * (i + 0.5)) / n - u,
+          b = top + (height * (j + 0.5)) / n - v
         const x = (a * dx + b * dy) / norm,
           y = (b * dx - a * dy) / norm
         let t
@@ -688,6 +721,48 @@ const FieldPaint = (() => {
     }
     return result
   }
+  // Field geometry stays in object coordinates. The padded image includes
+  // outside strokes without stretching a sweep or shifting its center.
+  function fadeImage(m, o, pad) {
+    const inset = m.extend ? pad : 0
+    const width = o.w + 2 * inset,
+      height = o.h + 2 * inset
+    const color = m.invert ? '#000000' : '#ffffff'
+    const levels = m.levels || [
+      [0, 1],
+      [1, 0],
+    ]
+    const src = tile(
+      {
+        type: m.kind,
+        start: m.start,
+        end: m.end,
+        aspect: m.aspect,
+        shear: m.shear,
+        reverse: m.reverse,
+        turns: m.turns,
+        resolution: m.resolution,
+        interpolation: m.interpolation,
+        spread: m.spread || 'pad',
+        stops: levels.map(([at, opacity, mid]) => [at, color, opacity, mid ?? 0.5]),
+        region: [-inset / o.w, -inset / o.h, width / o.w, height / o.h],
+      },
+      quick,
+    )
+    return (
+      '<image x="' +
+      -inset +
+      '" y="' +
+      -inset +
+      '" width="' +
+      width +
+      '" height="' +
+      height +
+      '" preserveAspectRatio="none" href="' +
+      src +
+      '"/>'
+    )
+  }
   function pattern(p, id) {
     const src = tile(p, quick)
     return (
@@ -751,10 +826,12 @@ const FieldPaint = (() => {
     read,
     rampAt,
     crossAxis,
+    sweepRing,
     axisValues,
     updateAxis,
     gradientStops,
     pattern,
+    fadeImage,
     png,
     pixels,
     draft,

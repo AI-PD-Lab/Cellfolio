@@ -480,6 +480,41 @@ const Preflight = (() => {
         )
       const line = ['arrow', 'leader', 'line'].includes(o.kind)
       for (const c of [o.color, o.stroke, o.gradient?.fill, o.gradient?.end, o.inset?.stroke]) ink(c)
+      const reviewShading = (field, key, label, extension = 0) => {
+        if (!field?.resolution || field.hidden || field.opacity === 0) return
+        const n = field.resolution,
+          w = o.w + extension * 2,
+          h = o.h + extension * 2,
+          ppi = round((n * pxPerInch) / Math.max(w, h))
+        images.push({
+          id: o.id,
+          source: o.id,
+          ...key,
+          pixels: [n, n],
+          horizontal: round((n * pxPerInch) / w),
+          vertical: round((n * pxPerInch) / h),
+          ppi,
+        })
+        if (ppi < s.minPpi)
+          raise(
+            o,
+            'image',
+            'shadingResolution',
+            label + ' at ' + ppi + ' ppi',
+            'Increase the shading resolution in Appearance, or reduce the print size. The shape outline stays vector in SVG.',
+            'review',
+            { ...key, ppi },
+          )
+      }
+      const reviewFade = (m, key) => {
+        if (m?.resolution) reviewShading(m, key, 'Fade', m.extend ? Appearance.maskPadding(o) : 0)
+      }
+      for (const [i, m] of (o.appearance?.masks || []).entries()) reviewFade(m, { mask: i })
+      for (const [i, effect] of (o.appearance?.effects || []).entries()) {
+        if (effect.hidden || (effect.opacity === 0 && !effect.lightOpacity)) continue
+        reviewShading(effect, { effect: i }, 'Overlay')
+        reviewFade(effect.mask, { effect: i, mask: 0 })
+      }
       for (const [i, paint] of (o.appearance?.paints || []).entries()) {
         if (paint.hidden || !paint.opacity) continue
         for (const c of [paint.color, paint.background, paint.light]) ink(c)
@@ -510,28 +545,7 @@ const Preflight = (() => {
               { paint: i, ppi },
             )
         }
-        if (!paint.resolution) continue
-        const n = paint.resolution,
-          ppi = round((n * pxPerInch) / Math.max(o.w, o.h))
-        images.push({
-          id: o.id,
-          source: o.id,
-          paint: i,
-          pixels: [n, n],
-          horizontal: round((n * pxPerInch) / o.w),
-          vertical: round((n * pxPerInch) / o.h),
-          ppi,
-        })
-        if (ppi < s.minPpi)
-          raise(
-            o,
-            'image',
-            'shadingResolution',
-            'Shading at ' + ppi + ' ppi',
-            'Increase the shading resolution in Appearance, or reduce the print size. The shape outline stays vector in SVG.',
-            'review',
-            { paint: i, ppi },
-          )
+        reviewShading(paint, { paint: i }, 'Shading')
       }
       if (!contains(page, b, -0.1)) {
         if (b.x > d.w || b.y > d.h || b.x + b.w < 0 || b.y + b.h < 0)

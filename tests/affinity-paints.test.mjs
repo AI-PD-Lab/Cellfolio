@@ -304,11 +304,15 @@ test('MCP distinguishes bounded fades and layered contours from compositing fall
   for (const masks of [
     [{ ...fade, opacity: 0.8 }],
     [{ ...fade, feather: 4 }],
+    [{ ...fade, interpolation: 'step' }],
+    [{ kind: 'radial', spread: 'reflect' }],
+    ...['diamond', 'square', 'mirror', 'spiral'].map((kind) => [{ kind, resolution: 86 }]),
     [fade, fade],
     [fade, { kind: 'ellipse', combine: 'subtract' }],
   ]) {
     const c = await write(masks)
     assert.equal(c.transparencies, 0)
+    assert.match(c.notes.join(' '), /fade uses rendered pixels/)
     assert.equal(c.totals.rendered, 1)
   }
 })
@@ -340,5 +344,63 @@ test('Straight alpha in rendered tiles prevents darkening when a layered file is
     const { data } = await E.writeAffinity(current, { flatten: true, transparent: true, ratio: 1 })
     current = await open(data)
     assert.deepEqual(await sample(current), original)
+  }
+})
+test('Conical transparency keeps its slanted second axis and opacity through two layered saves', async () => {
+  const things = Array.from({ length: 4 }, (_, j) => {
+    const o = shape('rect', 0, j, 'linear')
+    o.appearance.masks = [
+      {
+        kind: 'conical',
+        start: [0.44, 0.36],
+        end: [0.69, 0.75],
+        aspect: 0.93 + j * 0.13,
+        shear: j * 14 - 17,
+        reverse: !!(j % 2),
+        extend: true,
+        invert: j >= 2,
+        opacity: 0.8,
+        levels: [
+          [0, 0.96, 0.29],
+          [0.3, 0.52, 0.62],
+          [1, 0],
+        ],
+      },
+    ]
+    return o
+  })
+  const d = E.validate({ name: 'Fan', w: 900, h: 290, things })
+  let copy = d
+  for (let step = 0; step < 2; step++) {
+    const { data, report } = await E.writeAffinity(copy)
+    assert.equal(report.totals.rendered, 0)
+    assert.equal(report.transparencies, 4)
+    assert.equal(report.transparencyStops, 12)
+    copy = await open(data)
+    for (const [i, o] of copy.things.entries()) {
+      const m = o.appearance.masks[0],
+        src = things[i].appearance.masks[0]
+      assert.equal(m.kind, 'conical')
+      // A transformed shape can reopen as a curve with new bounds. Compare
+      // all three handles on the page rather than in the old local box.
+      const handles = (item, field) => {
+        const a = (item.rot * Math.PI) / 180
+        return [
+          field.start,
+          field.end,
+          E.author.Appearance.FieldPaint.crossAxis({ ...field, type: field.kind }),
+        ].flatMap(([s, t]) => {
+          const x = (s - 0.5) * item.w,
+            y = (t - 0.5) * item.h * (item.flipY ? -1 : 1)
+          return [
+            item.x + item.w / 2 + x * Math.cos(a) - y * Math.sin(a),
+            item.y + item.h / 2 + x * Math.sin(a) + y * Math.cos(a),
+          ]
+        })
+      }
+      const expected = handles(things[i], src)
+      for (const [j, coord] of handles(o, m).entries()) assert.ok(Math.abs(coord - expected[j]) < 0.0001)
+    }
+    assert.ok((await error(d, copy, 900)) < 0.7)
   }
 })

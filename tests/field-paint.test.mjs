@@ -161,3 +161,110 @@ test('The appearance guide and MCP can author and inspect diffusion and color me
     assert.ok(JSON.stringify(info).includes('"type":"' + values.type + '"'))
   }
 })
+test('Sweep guides invert handle movement through the seam, reflected axes and a spiral phase', () => {
+  for (const field of [
+    { kind: 'conical', aspect: 0.52, shear: -39, reverse: true },
+    { kind: 'conical', aspect: 1.55, shear: 22 },
+    { kind: 'spiral', turns: -8.5 },
+    { kind: 'spiral', turns: 5.25 },
+  ]) {
+    const m = A.mask({ ...field, start: [0.25, 0.4], end: [0.7, 0.74] })
+    const guide = F.sweepRing(m)
+    for (const t of [0.06, 0.21, 0.51, 0.86]) {
+      const [x, y] = guide.point(t),
+        [u, v] = guide.point(t + 0.1)
+      near(guide.drag(t, u - x, v - y), t + 0.1, 1e-8)
+      near(guide.drag(t, m.start[0] - x, m.start[1] - y), t, 1e-8)
+    }
+    const [x, y] = guide.point(0.98),
+      [u, v] = guide.point(0.03)
+    near(guide.drag(0.98, u - x, v - y), 1)
+  }
+})
+test('Fade type changes retain stops, remove irrelevant settings and reject invalid options', () => {
+  const m = A.mask({
+    kind: 'mirror',
+    spread: 'repeat',
+    levels: [
+      [0, 1],
+      [0.3, 0.24, 0.21],
+      [1, 0],
+    ],
+    resolution: 128,
+    extend: true,
+  })
+  const a = A.changeMask(m, { kind: 'conical', reverse: true, shear: -37 })
+  const b = A.changeMask(a, { kind: 'spiral', turns: -2.3 })
+  const c = A.changeMask(b, { kind: 'radial', radius: 0.81 })
+  for (const v of [a, b, c]) {
+    assert.deepEqual(v.levels, m.levels)
+    assert.equal(v.extend, true)
+    assert.equal(v.spread, undefined)
+  }
+  assert.equal(b.shear, undefined)
+  assert.equal(c.resolution, undefined)
+  assert.equal(c.turns, undefined)
+  for (const input of [
+    { kind: 'spiral', spread: 'reflect' },
+    { kind: 'linear', resolution: 200 },
+    { kind: 'conical', shear: 95 },
+    { kind: 'spiral', turns: 21 },
+    { kind: 'diamond', reverse: true },
+    { kind: 'square', interpolation: 'spline' },
+  ])
+    assert.throws(() => A.mask(input))
+})
+test('Layer and effect fades stay independent through MCP and print checks account for sampled overlays', async () => {
+  const api = service(E, memory(), 'http://127.0.0.1:4173')
+  const { id } = await api.execute('import_figure', { project: blank })
+  for (const kind of ['linear', 'radial', 'conical', 'square', 'diamond', 'mirror', 'spiral']) {
+    const sampled = !['linear', 'radial'].includes(kind)
+    const mask = {
+      kind,
+      levels: [
+        [0, 1],
+        [0.4, 0.51, 0.28],
+        [1, 0],
+      ],
+      ...(sampled ? { resolution: 130 } : {}),
+    }
+    const values = {
+      masks: [
+        { ...mask, extend: true },
+        { ...mask, hidden: true },
+      ],
+      effects: [
+        {
+          kind: 'gradientOverlay',
+          type: 'diamond',
+          resolution: 168,
+          stops: [
+            [0, '#ff4400'],
+            [1, '#119933'],
+          ],
+          mask,
+        },
+      ],
+    }
+    const d = E.validate({ ...blank, things: [{ ...blank.things[0], appearance: values }] })
+    const proof = E.author.Preflight.analyze(d)
+    assert.equal(proof.images.length, sampled ? 3 : 1)
+    assert.ok(proof.images.some((i) => i.effect === 0 && i.mask === undefined))
+    if (sampled) {
+      const outside = proof.images.find((i) => i.mask === 0 && i.effect === undefined)
+      const inside = proof.images.find((i) => i.effect === 0 && i.mask === 0)
+      assert.ok(outside.ppi < inside.ppi)
+    }
+    const response = await api.execute('edit_figure', {
+      id,
+      commands: [{ op: 'appearance', ids: ['p'], options: { action: 'set', values } }],
+    })
+    const details = await api.execute('inspect_figure', { id: response.id, ids: ['p'], detail: 'objects' })
+    assert.ok(JSON.stringify(details).includes('"kind":"' + kind + '"'))
+    const { pixels } = await E.graphics().pixels(d, 460, true)
+    const alpha = new Set()
+    for (let y = 106; y < 285; y += 4)
+      for (let x = 112; x < 326; x += 3) alpha.add(pixels[(y * 460 + x) * 4 + 3])
+    assert.ok(alpha.size > 35, kind + ' mask should have smooth falloff')
+  }
+})

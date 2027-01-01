@@ -40,6 +40,11 @@ const Appearance = (() => {
   const masks = {
     linear: 'Linear fade',
     radial: 'Radial fade',
+    conical: 'Conical fade',
+    mirror: 'Mirrored fade',
+    diamond: 'Diamond fade',
+    square: 'Square fade',
+    spiral: 'Spiral fade',
     rect: 'Rectangle',
     ellipse: 'Ellipse',
     path: 'Curve',
@@ -253,11 +258,11 @@ const Appearance = (() => {
         ? 'kind name hidden opacity invert feather range combine'
         : v?.kind === 'brush'
           ? 'kind name hidden opacity invert feather base strokes combine'
-          : 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine extend',
+          : 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine extend interpolation resolution aspect shear reverse turns spread',
     )
     const kind = pick(v.kind, Object.keys(masks))
     check(
-      v.extend == null || ['linear', 'radial'].includes(kind),
+      v.extend == null || FieldPaint.ramps.includes(kind),
       'Only fades can extend beyond the object frame.',
     )
     const result = {
@@ -282,10 +287,29 @@ const Appearance = (() => {
       return result
     }
     if (kind === 'brush') return Object.assign(result, BrushMask.read(v, { check, n, pick, obj, bool }))
-    if (['linear', 'radial'].includes(kind)) {
+    const isFade = FieldPaint.ramps.includes(kind)
+    const sampled = isFade && !['linear', 'radial'].includes(kind)
+    check(v.resolution == null || sampled, 'Resolution is available on sampled fades.')
+    check(v.turns == null || kind === 'spiral', 'Turns require a spiral fade.')
+    check(
+      kind === 'conical' || [v.aspect, v.shear, v.reverse].every((n) => n == null),
+      'Choose conical to edit the second axis.',
+    )
+    check(
+      v.spread == null || (isFade && !['conical', 'spiral'].includes(kind)),
+      'Choose a linear, radial, square, diamond or mirrored fade to repeat stops.',
+    )
+    check(v.interpolation == null || isFade, 'Choose a fade to set interpolation.')
+    if (isFade) {
+      if (v.interpolation != null) result.interpolation = pick(v.interpolation, ['srgb', 'step'])
+      if (v.spread != null) result.spread = pick(v.spread, ['pad', 'repeat', 'reflect'])
+      if (sampled) {
+        const { type, ...field } = FieldPaint.read(v, { type: kind })
+        Object.assign(result, field)
+      }
       if (v.extend != null) result.extend = bool(v.extend)
       Object.assign(result, coords(v))
-      if (kind === 'radial' && !v.start) result.start = [0.5, 0.5]
+      if (kind !== 'linear' && !v.start) result.start = [0.5, 0.5]
       if (kind === 'radial' && v.radius != null) result.radius = n(v.radius, 0.01, 10)
       if (v.levels != null) {
         check(
@@ -632,12 +656,23 @@ const Appearance = (() => {
       const brush = BrushMask.draw(o, m, id)
       def = brush.defs
       inner = brush.body
+    } else if (m.start && m.resolution) {
+      inner = FieldPaint.fadeImage(m, o, pad)
     } else if (['linear', 'radial'].includes(m.kind)) {
-      const ramp = m.levels
-        ? FieldPaint.gradientStops({ stops: m.levels.map(([x, alpha, mid]) => [x, '#FFFFFF', alpha, mid]) })
-            .map(([x, , alpha]) => stop(x, b, alpha))
-            .join('')
-        : stop(0, b, 1) + stop(1, a, 1)
+      const ramp =
+        m.levels || m.interpolation === 'step'
+          ? FieldPaint.gradientStops({
+              interpolation: m.interpolation,
+              stops: (
+                m.levels || [
+                  [0, 1],
+                  [1, 0],
+                ]
+              ).map(([x, alpha, mid]) => [x, '#FFFFFF', alpha, mid]),
+            })
+              .map(([x, , alpha]) => stop(x, b, alpha))
+              .join('')
+          : stop(0, b, 1) + stop(1, a, 1)
       def = grad(m.kind, id + '-gradient', m, ramp, m.extend ? o : null)
       const rectangle = m.extend ? bounds : 'width="' + o.w + '" height="' + o.h + '"'
       inner = '<rect ' + rectangle + ' fill="url(#' + id + '-gradient)"/>'
@@ -1027,10 +1062,8 @@ const Appearance = (() => {
       '</g>'
     )
   }
-  function draw(o, body, id, artwork) {
-    const a = validate(o.appearance, o)
-    let target = a.paints ? drawPaints(o, a.paints, id, artwork) : body
-    const pad = Math.max(
+  function maskPadding(o, a = o.appearance) {
+    return Math.max(
       12,
       padding(a) + 6,
       (o.unit || 0) * 2,
@@ -1038,6 +1071,11 @@ const Appearance = (() => {
       (o.fs || 0) * 0.6,
       ['strand', 'line', 'leader', 'arrow'].includes(o.kind) ? Math.max(o.h, o.w) : 0,
     )
+  }
+  function draw(o, body, id, artwork) {
+    const a = validate(o.appearance, o)
+    let target = a.paints ? drawPaints(o, a.paints, id, artwork) : body
+    const pad = maskPadding(o, a)
     const live = LiveMasks.active(a.masks)
     const preview = !!artwork?.livePreview
     if (a.masks) target = masked(o, a.masks, id, target, pad, preview)
@@ -1171,7 +1209,7 @@ const Appearance = (() => {
             : 1,
         }),
       ),
-    masks: () => ['linear', 'radial', 'ellipse', 'rect', 'brush', 'live'].map((kind) => mask({ kind })),
+    masks: () => [...FieldPaint.ramps, 'ellipse', 'rect', 'brush', 'live'].map((kind) => mask({ kind })),
   }
   function defaults(section, kind) {
     const entry = starter[section]().find((v) => v.kind === kind)
@@ -1190,18 +1228,37 @@ const Appearance = (() => {
     if (kind !== current.kind) {
       const pair = (a, b) => [a, b].includes(current.kind) && [a, b].includes(kind)
       check(
-        pair('linear', 'radial') || pair('rect', 'ellipse'),
+        (FieldPaint.ramps.includes(kind) && FieldPaint.ramps.includes(current.kind)) ||
+          pair('rect', 'ellipse'),
         'Switch between two fades or between rectangle and ellipse. For a different mask, set the full replacement.',
       )
       delete base.radius
-      if (kind === 'radial') base.start = base.start.map((v, i) => (v + base.end[i]) / 2)
+      if (kind !== 'conical') for (const k of ['aspect', 'shear', 'reverse']) delete base[k]
+      if (kind !== 'spiral') delete base.turns
+      if (['linear', 'radial'].includes(kind)) delete base.resolution
+      if (['conical', 'spiral'].includes(kind)) delete base.spread
+      if (current.kind === 'linear' && kind !== 'linear')
+        base.start = base.start.map((v, i) => (v + base.end[i]) / 2)
       if (kind === 'linear')
         base.start = base.start.map((v, i) => Math.min(10, Math.max(-10, 2 * v - base.end[i])))
     }
     const names = ['name', 'hidden', 'kind', 'opacity', 'invert', 'feather', 'combine']
     if (kind === 'live') names.push('range')
     else if (kind === 'brush') names.push('base', 'strokes')
-    else if (['linear', 'radial'].includes(kind)) names.push('start', 'end', 'levels', 'extend')
+    else if (FieldPaint.ramps.includes(kind))
+      names.push(
+        'start',
+        'end',
+        'levels',
+        'extend',
+        'resolution',
+        'interpolation',
+        'aspect',
+        'shear',
+        'reverse',
+        'turns',
+        'spread',
+      )
     else {
       names.push('x', 'y', 'w', 'h', 'angle')
       if (kind === 'image') names.push('src', 'matrix', 'alpha')
@@ -1391,7 +1448,7 @@ const Appearance = (() => {
         shift:
           'Use shiftMask or shiftStroke with values {dx,dy} in page pixels. Choose section masks or effects, index, and a zero-based stroke number for shiftStroke. The layer itself stays in place. Positive y moves down.',
         updateMask:
-          'On section masks or effects, choose index and provide values for only the mask properties to change. You can switch kind between ellipse and rect or between linear and radial. Fade values use start and end pairs in fractions of the object. Set extend true to continue a fade across strokes beyond the frame. Levels hold [position,visibility,midpoint] from 0 to 1. Strength is opacity. Feather is in document pixels.',
+          'On section masks or effects, choose index and provide values for only the mask properties to change. You can switch kind between ellipse and rect or between any two fades. Fade values use start and end pairs in fractions of the object. Set extend true to continue a fade across strokes beyond the frame. Levels hold [position,visibility,midpoint] from 0 to 1. Strength is opacity. Feather is in document pixels.',
         transfer:
           'copyMask and moveMask take a source section and index, a toSection (masks or effects) and a zero-based to index. Omit to to append a new layer mask. Use replace true to replace an occupied effect mask. Image masks cannot transfer. Layer combination is removed when transferring to an effect. Add values for optional changes to the copy.',
         shapeMask:
@@ -1406,7 +1463,7 @@ const Appearance = (() => {
       tiles: TilePaint.guide(),
       blendModes: modes,
       coordinates:
-        'For linear and radial fades use levels with 2–20 [position, opacity, optional midpoint] triples on a 0–1 scale. Use kind image with src (embedded data URI for PNG, JPEG or WebP) for luminance masks, alpha true for the transparency channel. Its optional matrix maps the unit image to the mask. Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
+        'For linear, radial, conical, diamond, square, mirror and spiral fades use levels with 2–20 [position, opacity, optional midpoint] triples on a 0–1 scale. Choose interpolation srgb or step. Use spread pad, reflect or repeat except on spiral and conical fades. For conical fades set aspect, shear in degrees and reverse. Spiral takes turns from -20 to 20. Shading resolution is 64–1536 for fades except linear and radial. Use kind image with src (embedded data URI for PNG, JPEG or WebP) for luminance masks, alpha true for the transparency channel. Its optional matrix maps the unit image to the mask. Mask x, y, w, h, start and end are fractions of the object size. Path masks take a d string and a six-element affine matrix to the unit square. Rotation is in degrees. Stroke widths, mask feather and radius of effects are in pixels.',
       gradient: {
         kind: 'fill',
         type: 'linear',
@@ -1454,6 +1511,7 @@ const Appearance = (() => {
     changeMask,
     draw,
     padding,
+    maskPadding,
     legacy,
     defaults,
     strokeFactor,
