@@ -2,13 +2,13 @@
 
 # Graphs, statistics and worksheets
 
-Browse 298 data methods. Each row gives the ID used by `analysis_example` and `analyze_data`. Use `analysis_guide` when choosing a method. The input notes describe example layouts. Check the assumptions for your design before interpreting a result.
+Browse 299 data methods. Each row gives the ID used by `analysis_example` and `analyze_data`. Use `analysis_guide` when choosing a method. The input notes describe example layouts. Check the assumptions for your design before interpreting a result.
 
 Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Explore &amp; summarize (14)
+## Explore &amp; summarize (15)
 
 | Method | ID | Input or scope |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Principal component analysis | `pca` | Use one variable per column and one observation per row. |
 | Adjust multiple p values | `adjust` | One column of probabilities. Correction is across the selected values. |
 | Area under the curve | `auc` | X first, then one or more response columns. X must be strictly increasing. |
+| Circular statistics | `direction_stats` | One column of angles per group. Also accepts dX and dY, start and end coordinates, or two paired headings. Use axes for measurements where opposite directions are equivalent. |
 | Generalized ESD outlier test | `esd` | One numeric column per group. Leave missing observations blank. The worksheet stays unchanged. Check each highlighted observation against the original data. |
 | Robust outlier review · ROUT | `rout` | One numeric column per group. Leave missing observations blank. The worksheet stays unchanged. Check each highlighted observation against the original data. |
 | Area with replicate uncertainty | `auc_replicates` | Increasing X, then one or more signals. For a changing baseline, place it immediately after X. Use raw X units for widths. Enter one replicate per column, with at least two replicates. Choose whether rows are independent. |

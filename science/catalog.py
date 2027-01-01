@@ -15,6 +15,7 @@ import counts
 import extended_tests
 import planning
 import simulation
+import directions
 import clustering
 import components
 import prediction
@@ -414,6 +415,7 @@ curve_readings.register(CONTROLS, ALIASES, METHODS)
 curve_bootstrap.register(CONTROLS, ALIASES, METHODS, select, number, check)
 curve_omission.register(CONTROLS, ALIASES, METHODS, select, number)
 event_profiles.register(CONTROLS, METHODS, ALIASES, select, check, vector)
+directions.register(CONTROLS, ALIASES, select, number)
 roles.register(METHODS)
 category_order.register(CONTROLS, METHODS)
 contrast_plans.register(CONTROLS, METHODS, select, number)
@@ -499,6 +501,7 @@ def sample(name):
         category_plots.sample(name, rng)
         or charts.sample(name, rng)
         or displays.sample(name, rng)
+        or directions.sample(name, rng)
         or multiview.sample(name, rng)
         or flows.sample(name, rng)
         or spatial_views.sample(name, rng)

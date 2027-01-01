@@ -24,7 +24,7 @@ test('Data identifiers select the correct skill even without slash shortcuts', a
   if (!sc) return t.skip()
   t.after(() => sc.close())
   const catalog = await sc.run('catalog')
-  assert.equal(catalog.methods.length, 298)
+  assert.equal(catalog.methods.length, 299)
   for (const m of catalog.methods) {
     const question = 'data:' + m.id
     assert.equal(

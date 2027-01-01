@@ -95,7 +95,7 @@ test('The assistant can find each installed method by full ID, including effects
   const data = await sc.run('catalog')
   const images = await sc.run('image_catalog')
   const rows = E.author.ToolIndex.science(data, images).filter((r) => !r.unavailable)
-  assert.ok(rows.length >= 839)
+  assert.ok(rows.length >= 840)
   for (const row of rows) {
     const skill = row.id.startsWith('data:') ? (row.section === 'graph' ? 'plot' : 'stats') : 'image'
     const result = await svc.execute('assist_figure', {

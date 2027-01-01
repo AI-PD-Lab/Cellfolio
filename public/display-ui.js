@@ -678,6 +678,7 @@ const DisplayUI = (() => {
     )
   }
   function controls(c, tools) {
+    if (c.plot.direction) return DirectionPlots.controls(c, tools)
     if (c.plot.series[0].shape === 'forestRows') return forest(c, tools)
     if (['orthographic', 'field'].includes(SpecialPlots.kind(c.plot.series[0].shape)))
       return spatial(c, tools)
@@ -1020,7 +1021,7 @@ const DisplayUI = (() => {
           .join('')
       )
 
-    if (id === 'polar' || id === 'radar' || id === 'rose' || id === 'polar_area') {
+    if (['polar', 'radar', 'rose', 'polar_area', 'direction_stats'].includes(id)) {
       const grid =
         id === 'radar'
           ? path('M20 2L32 10L27 23H13L8 10ZM20 7L27 12L24 19H16L13 12Z', '#bbc4db', 'none', 1)

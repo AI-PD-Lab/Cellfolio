@@ -120,6 +120,14 @@ def register(methods):
     assign("scatter3d", "X|Y|Z|Group?|Label?")
     assign("vectors3d", "X|Y|Z|dX|dY|dZ")
     assign("vector_field", "X|Y|dX|dY")
+    assign(
+        "direction_stats",
+        "Angle+",
+        "angleInput",
+        components="dX|dY",
+        positions="Start X|Start Y|End X|End Y",
+        turns="Start angle|End angle",
+    )
     assign("gantt", "Label|Start|End")
     assign("nested nested_scatter", "Group|Unit ID|Value")
     assign("factorial", "Factor+|Outcome")

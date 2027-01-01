@@ -230,6 +230,18 @@ const AssistantSkills = (() => {
       )
     )
       return ''
+    if (
+      /^(?:(?:show|calculate|run|compute|perform|give me|use|plot|draw|make|analy[sz]e) )?(?:(?:an?|the) )?circular histogram\b/.test(
+        s,
+      )
+    )
+      return 'plot'
+    if (
+      /^(?:(?:show|calculate|run|compute|perform|give me|use|plot|draw|make|analy[sz]e) )?(?:(?:an?|the) )?(?:(?:circular|directional|axial) (?:statistics|summary|mean|analysis)|(?:rayleigh|kuiper)(?:'s)? (?:uniformity )?test|mean direction|direction summary)\b/.test(
+        s,
+      )
+    )
+      return 'stats'
     if (OverlayTools.request(q) || ImageTables.request(q) || RegionSeries.request(q)) return 'image'
     const method = s.match(/^data:[a-z0-9_]+(?=\s|$)/)?.[0]
     if (method) return graphIds.has(method) ? 'plot' : 'stats'
@@ -298,8 +310,12 @@ const AssistantSkills = (() => {
     let key = forced
     if (!key && previous && repeat.test(q)) key = previous
     if (!key && ExampleShelf.request(q) != null) key = 'example'
-    if (!key && (AssistantGradients.intent(raw)||AssistantStrokes.intent(raw))) key = 'edit'
-    if (!key && (AssistantLettering.intent(raw) || AssistantMasks.intent(raw) || AssistantStrands.intent(raw))) key = 'edit'
+    if (!key && (AssistantGradients.intent(raw) || AssistantStrokes.intent(raw))) key = 'edit'
+    if (
+      !key &&
+      (AssistantLettering.intent(raw) || AssistantMasks.intent(raw) || AssistantStrands.intent(raw))
+    )
+      key = 'edit'
     if (!key && AssistantMovie.intent(q)) key = 'present'
     if (!key && AssistantStory.intent(q, previous === 'present')) key = 'present'
     if (

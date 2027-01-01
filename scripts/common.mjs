@@ -26,6 +26,7 @@ export const headlessPaths =
 export const extensions = [
   'public/figure-design.js',
   'public/special-plots.js',
+  'public/direction-plots.js',
   'public/matrix-plots.js',
   'public/position-maps.js',
   'public/flow-plots.js',

@@ -474,6 +474,8 @@ const ScienceData = (() => {
         return [r[0], r[1], text(r[2], 48)]
       })
     }
+    if (series[0].shape === 'directionSector')
+      out.direction = DirectionPlots.read(value.direction, valid, whole)
     if (typeof SpecialPlots !== 'undefined') SpecialPlots.check(out, valid, whole)
     if (series[0].shape === 'heat')
       valid(
@@ -536,6 +538,7 @@ const ScienceData = (() => {
   const mapFields = typeof PositionMaps === 'undefined' ? {colors:[], flags:[], visual:[]} : PositionMaps
   const styleChoices = {
     ...mapFields.choices,
+    ...DirectionPlots.choices,
     ...VectorField.choices,
     facetScales: ['fixed', 'freeX', 'freeY', 'free', 'grid'],
     facetLegend: ['shared', 'each'],
@@ -612,6 +615,7 @@ const ScienceData = (() => {
   ]
   const styleColors = [
     ...mapFields.colors,
+    ...DirectionPlots.colors,
     'facetFill',
     'facetInk',
     'testColor',
@@ -629,6 +633,7 @@ const ScienceData = (() => {
   ]
   const styleBools = [
     ...mapFields.flags,
+    ...DirectionPlots.flags,
     ...VectorField.flags,
     'facetCount',
     'facetTranspose',
@@ -904,6 +909,7 @@ const ScienceData = (() => {
   }
   const visualKeys = [
     ...mapFields.visual,
+    ...DirectionPlots.visual,
     ...VectorField.visual,
     'valueSize',
     'valuePlacement',

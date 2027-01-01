@@ -2,7 +2,7 @@
 
 # Editable workbooks
 
-These nine figures cover 298 data methods, 437 image operations and 104 layer effects. Each uses simulated data. Open **Home → Templates** and choose **Data & graphs** or **Image Lab**. Search by method, or choose **Browse methods** on a workbook. You can also download a `.cfpack` below and choose **Home → Open file**. Save a `.cellfolio` copy to keep changes. [See previews of all nine workbooks](gallery.md#data-and-graphs). Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
+These nine figures cover 299 data methods, 437 image operations and 104 layer effects. Each uses simulated data. Open **Home → Templates** and choose **Data & graphs** or **Image Lab**. Search by method, or choose **Browse methods** on a workbook. You can also download a `.cfpack` below and choose **Home → Open file**. Save a `.cellfolio` copy to keep changes. [See previews of all nine workbooks](gallery.md#data-and-graphs). Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
 
 For a short example that combines both collections, [measure simulated spots and plot their areas in one conversation](one-chat.md).
 
@@ -13,7 +13,7 @@ For a short example that combines both collections, [measure simulated spots and
 | Download | Examples | Pages | What to explore |
 | --- | ---: | ---: | --- |
 | [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack) | 89 | 49 | Paired values, distributions, maps, intervals, flows and 3D views |
-| [Planning and preparing data](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/planning-and-data.cfpack) | 57 | 30 | Study size, simulation, reshaping and summaries |
+| [Planning and preparing data](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/planning-and-data.cfpack) | 58 | 31 | Study size, simulation, reshaping and summaries |
 | [Comparing groups](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/group-comparisons.cfpack) | 55 | 30 | Differences, contrasts, counts and pooled estimates |
 | [Models and outcomes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/models-and-outcomes.cfpack) | 55 | 30 | Regression, survival, agreement and model performance |
 | [Patterns and time series](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/patterns-and-series.cfpack) | 42 | 24 | Signals, clusters, predictions and dimension reduction |

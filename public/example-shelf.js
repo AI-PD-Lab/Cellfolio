@@ -36,6 +36,7 @@ const ExampleShelf = (() => {
     'signal-panels': 'compare graphs linked worksheet panels animated series grouped XY distribution different views',
     'paired-tasks': 'mean paired differences comparison confidence intervals prediction model',
     'circulating-cells': 'red blood cells vessel pattern brush t cell erythrocytes',
+    'directions-and-axes': 'circular statistics mean direction resultant length axes orientation wrapped bootstrap angle Rayleigh Kuiper rose angular bearings interval',
     'motion-fields': 'vector arrows quiver displacement motion field direction rotation length velocity flow angle width profile stroke',
     'signal-retention': 'survival time event group kaplan meier censoring log rank nelson aalen risk curves step score buffer signal statistics weighted holm',
     'turntable': '3d turntable protein spin turn angle rotation model camera caption storyboard figure steps playback animation video movie',

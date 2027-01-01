@@ -387,6 +387,8 @@ const StudioAssistant = (() => {
           ],
           [/^confidence intervals?$/, 'describe proportions poisson_rates'],
           [/\bdescriptive statistics\b/, 'describe'],
+          [/^(?:(?:circular|directional|axial) (?:statistics|summary|mean|analysis)|(?:rayleigh|kuiper)(?: s)? (?:uniformity )?test|mean direction|direction summary)\b/,'direction_stats'],
+          [/^circular histogram\b/,'rose'],
           [/\b(?:pca|principal component|biplot)\b/, skill === 'plot' ? 'biplot' : 'pca'],
           [/\b(?:3d scatter|scatter 3d)\b/, 'scatter3d'],
           [/\b(?:scatterplot matrix|scatter plot matrix)\b/, 'scatter_matrix'],
@@ -470,6 +472,15 @@ const StudioAssistant = (() => {
     if (actions.includes('data:correlation')) {
       const match = /\b(pearson|spearman|kendall)\b/.exec(phrase)
       if (match) settings['data:correlation'] = { correlation: match[1] }
+    }
+    if (actions.includes('data:direction_stats')) {
+      const opts = {}
+      if (/\baxial\b/.test(phrase)) opts.angleKind = 'axis'
+      if (/\bkuiper\b/.test(phrase)) opts.angleTest = 'kuiper'
+      if (/\brayleigh\b/.test(phrase)) opts.angleTest = 'rayleigh'
+      if (/\bradians?\b/.test(phrase)) opts.angleUnit = 'rad'
+      if (/\bcompass\b/.test(phrase)) opts.angleFrame = 'compass'
+      if (Object.keys(opts).length) settings['data:direction_stats'] = opts
     }
     if (actions.includes('data:hist') && assignment?.bins != null)
       settings['data:hist'] = { bins: assignment.bins }

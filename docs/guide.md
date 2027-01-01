@@ -10,7 +10,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Find a worked example
 
-Open **Home → Templates**. Filter by subject or search across all 70 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+Open **Home → Templates**. Filter by subject or search across all 71 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
 
 <p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
 
@@ -19,6 +19,8 @@ You can do this in chat too. Ask “Show me an example of a paired t test” and
 <p align="center"><img src="images/gallery-chat.png" width="1040" alt="An editable raincloud plot with a matched paired test in the assistant"></p>
 
 ### More figures to try
+
+**Analyze angles.** Opposite headings can cancel in a direction plot and reinforce each other in an orientation plot. Open [Directions and axes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/directions-and-axes.cfpack) and [compare the two summaries](graphs.md#analyze-angles).
 
 **Plot a vector field.** In [Motion fields](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-fields.cfpack), the same worksheet drives two panels. Change the arrow shape or replace the displacement components. [Compare displacement vectors](graphs.md#compare-displacement-vectors).
 

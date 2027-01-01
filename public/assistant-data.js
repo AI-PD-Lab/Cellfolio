@@ -13,7 +13,7 @@ const AssistantData = (() => {
   const rel = /\s+(?:versus|vs\.?|against|on)\s+/i
   const unquote = (s) => s.replace(/"[^"]*"|“[^”]*”|‘[^’]*’/g, (match) => '_'.repeat(match.length))
   const methodWord =
-    /\b(?:data:[a-z_\d]+|histograms?|raincloud|boxplot|scatterplot|heat ?map|biplot|violin|barplot|plots?|chart|graph|dots?|curve|(?:t[- ]?)?tests?|anova|manova|ancova|regression|correlation|statistics|analysis|pca|roc|wilcoxon|mann[-– ]whitney|distribution|summary|confidence intervals?|model)\b/i
+    /\b(?:data:[a-z_\d]+|(?:circular|directional|axial) mean|mean direction|histograms?|raincloud|boxplot|scatterplot|heat ?map|biplot|violin|barplot|plots?|chart|graph|dots?|curve|(?:t[- ]?)?tests?|anova|manova|ancova|regression|correlation|statistics|analysis|pca|roc|wilcoxon|mann[-– ]whitney|distribution|summary|confidence intervals?|model)\b/i
   function parse(input) {
     const raw = String(input ?? '')
       .trim()
@@ -40,7 +40,13 @@ const AssistantData = (() => {
     const simple = subject.match(
       /^(?:please\s+)?(?:plot|graph|chart|draw)\s+(.+?)(?:\s+as\s+(?:an?\s+)?(.+))?$/i,
     )
-    if (compare && methodWord.test(compare[2])) {
+    const analysis = subject.match(
+      /^(?:please\s+)?analy[sz]e\s+(.+?)\s+(?:with|using|via)\s+((?:an? )?(?:(?:rayleigh|kuiper)(?:'s)? test|(?:circular|axial) statistics))$/i,
+    )
+    if (analysis) {
+      subject = 'Run ' + analysis[2]
+      fields = analysis[1]
+    } else if (compare && methodWord.test(compare[2])) {
       subject = 'Run ' + compare[2]
       fields = compare[1]
     } else if (

@@ -633,7 +633,7 @@ function plotAppearance(c) {
     const bandMode = t.bandMode || bandDefault
     const prop = (k, label, type, v, opt = {}) => field('tone.' + i + '.' + k, label, t[k] ?? v, type, opt)
     const detail =
-      pie || special === 'parts' || p.series[0].shape.startsWith('rose')
+      pie || special === 'parts' || special === 'directionStats' || p.series[0].shape.startsWith('rose')
         ? ''
         : both(
             prop('marker', 'Symbol', 'select', s.symbol || 'circle', { choices: ScienceData.markers }),
@@ -2512,14 +2512,20 @@ async function openDataLab({
       curveFolds: () => settings.curveSplit !== 'none',
       reviewCurve: () => (settings.curveOmit ?? 'none') !== 'none' || (settings.fitChecks ?? 'basic') !== 'basic' || ((settings.curveBootstrap ?? 'none') !== 'none' && (settings.curveRefitScope !== 'stability' || !['pairs', 'replicates'].includes(settings.curveBootstrap))),
       curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
+      angleUnit: () =>
+        !['components', 'positions'].includes(settings.angleInput) || settings.angleTest === 'v',
+      angleTarget: () => settings.angleTest === 'v',
+      angleDraws: () => settings.angleTest !== 'none',
       seed: () =>
-        joint ||
-        settings.posthoc === 'dunnett' ||
-        (!m.controls.includes('contrastPlan') &&
-          (key !== 'curve_set' || ['randomX', 'rows'].includes(settings.curveSplit)) &&
-          settings.rankPermute !== 0 &&
-          settings.agreementBoot !== 0 &&
-          (key === 'goodness' ? settings.gofSimulation : !m.controls.includes('posthoc'))),
+        key === 'direction_stats'
+          ? settings.angleBoot !== 0 || settings.angleTest !== 'none'
+          : joint ||
+            settings.posthoc === 'dunnett' ||
+            (!m.controls.includes('contrastPlan') &&
+              (key !== 'curve_set' || ['randomX', 'rows'].includes(settings.curveSplit)) &&
+              settings.rankPermute !== 0 &&
+              settings.agreementBoot !== 0 &&
+              (key === 'goodness' ? settings.gofSimulation : !m.controls.includes('posthoc'))),
       window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
       order: () => settings.operation === 'savgol',
       seriesReview: () => (settings.curveOmit ?? 'none') !== 'none' || (settings.fitChecks ?? 'basic') !== 'basic',
@@ -2527,7 +2533,11 @@ async function openDataLab({
       censorCode: () => settings.reshape === 'events',
       seriesWidth: () => key === 'reshape' ? settings.reshape === 'blocks' : (settings.seriesData ?? 'raw') === 'raw',
       seriesPoints: () => (settings.seriesData ?? 'raw') === 'raw',
-      confidence: () => key !== 'replicates' || ((settings.seriesData ?? 'raw') === 'raw' && (settings.error ?? 'ci') === 'ci'),
+      confidence: () =>
+        key === 'direction_stats'
+          ? settings.angleBoot !== 0
+          : key !== 'replicates' ||
+            ((settings.seriesData ?? 'raw') === 'raw' && (settings.error ?? 'ci') === 'ci'),
       start: () => settings.reshape === 'prune',
       stop: () => settings.reshape === 'prune',
       every: () => settings.reshape === 'prune',

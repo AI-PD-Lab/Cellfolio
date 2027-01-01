@@ -4,7 +4,7 @@
 
 Open **Home → Templates** in Cellfolio to browse these projects offline. Search by name or method, then click a preview to open a new copy. You can also choose any preview below to download a **.cfpack** and use **Home → Open file**. Save a **.cellfolio** copy to keep your changes.
 
-Each of these 61 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
+Each of these 62 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
 
 [Start with measurements](#start-with-measurements) · [Biological illustration](#biological-illustration) · [Pages and panels](#pages-and-panels) · [Model diagrams](#model-diagrams) · [Data and graphs](#data-and-graphs) · [Images and layers](#images-and-layers)
 
@@ -20,26 +20,27 @@ Each of these 61 projects includes the artwork and its source data. The measurem
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/recovered-panels.cfpack"><img width="430" src="images/gallery/recovered-panels.png" alt="Download Custom graph layout"><br><b>Custom graph layout</b></a> · 8 KB<br>Move the three panels, resize their frames and check the recovered axes on simulated data.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/directions-and-axes.cfpack"><img width="430" src="images/gallery/directions-and-axes.png" alt="Download Directions and axes"><br><b>Directions and axes</b></a> · 4 KB<br>Compare the direction of movement with the orientation of a line. Both panels use the same 48 simulated headings.</td>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-fields.cfpack"><img width="430" src="images/gallery/motion-fields.png" alt="Download Motion fields"><br><b>Motion fields</b></a> · 6 KB<br>Compare rotation with radial expansion on the same grid. Change the arrows or edit their displacements.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-retention.cfpack"><img width="430" src="images/gallery/signal-retention.png" alt="Download Signal retention"><br><b>Signal retention</b></a> · 6 KB<br>Compare two simulated time courses and inspect five weighted tests.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/leave-one-out.cfpack"><img width="430" src="images/gallery/leave-one-out.png" alt="Download Leave one out"><br><b>Leave one out</b></a> · 12 KB<br>Refit a simulated time course without each time point. Compare the curves, coefficient changes and prediction errors.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-stability.cfpack"><img width="430" src="images/gallery/model-stability.png" alt="Download Model stability"><br><b>Model stability</b></a> · 14 KB<br>Fit four equations to 1,000 shared samples. Compare their rankings, weighted curves and errors on omitted rows.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-refits.cfpack"><img width="430" src="images/gallery/paired-refits.png" alt="Download Paired curve refits"><br><b>Paired curve refits</b></a> · 40 KB<br>Compare two simulated signals, inspect their shared fit and repeat 800 paired refits.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/fit-results.cfpack"><img width="430" src="images/gallery/fit-results.png" alt="Download Compare fitted curves"><br><b>Compare fitted curves</b></a> · 3 pages · 24 KB<br>Inspect predictions, residuals and tests linked to one simulated time course.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/follow-motion.cfpack"><img width="430" src="images/gallery/follow-motion.png" alt="Download Follow moving signals"><br><b>Follow moving signals</b></a> · 3.6 MB<br>Play 45 time points alongside two position graphs with a shared marker.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/sampling-windows.cfpack"><img width="430" src="images/gallery/sampling-windows.png" alt="Download Three sampling windows"><br><b>Three sampling windows</b></a> · 1.7 MB<br>Move a region and follow its average intensity through 45 simulated frames. Play the figure to follow the graph.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack"><img width="430" src="images/gallery/motion-along-a-path.png" alt="Download Motion along a path"><br><b>Motion along a path</b></a> · 577 KB<br>Follow two signals moving in opposite directions.</td>
-    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack"><img width="430" src="images/gallery/cell-pair.png" alt="Download Fluorescence in paired cells"><br><b>Fluorescence in paired cells</b></a> · 1.8 MB<br>Move a measurement region to update its trace.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack"><img width="430" src="images/gallery/cell-pair.png" alt="Download Fluorescence in paired cells"><br><b>Fluorescence in paired cells</b></a> · 1.8 MB<br>Move a measurement region to update its trace.</td>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack"><img width="430" src="images/gallery/paired-tasks.png" alt="Download Paired scores"><br><b>Paired scores</b></a> · 9 KB<br>Change a score to update the paired differences and intervals.</td>
   </tr>
 </table>
@@ -139,7 +140,7 @@ Each of these 61 projects includes the artwork and its source data. The measurem
 <table>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack"><img width="430" src="images/gallery/workbooks/choosing-a-graph.png" alt="Download Choosing a graph"><br><b>Choosing a graph</b></a> · 49 pages · 692 KB<br>Compare 89 plots and edit their worksheets.</td>
-    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/planning-and-data.cfpack"><img width="430" src="images/gallery/workbooks/planning-and-data.png" alt="Download Planning and preparing data"><br><b>Planning and preparing data</b></a> · 30 pages · 153 KB<br>Explore study size, simulation and data preparation.</td>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/planning-and-data.cfpack"><img width="430" src="images/gallery/workbooks/planning-and-data.png" alt="Download Planning and preparing data"><br><b>Planning and preparing data</b></a> · 31 pages · 155 KB<br>Explore study size, simulation and data preparation.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/group-comparisons.cfpack"><img width="430" src="images/gallery/workbooks/group-comparisons.png" alt="Download Comparing groups"><br><b>Comparing groups</b></a> · 30 pages · 77 KB<br>Inspect the inputs behind estimates and contrasts.</td>

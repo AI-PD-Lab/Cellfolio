@@ -32,6 +32,8 @@ const PlotRevision = (() => {
     const q = raw
       .toLowerCase()
       .replace(/^(?:for|on|in) (?:the |this |that |my )?(?:selected )?(?:graph|chart|plot)[, ]+/, '')
+    const angular = DirectionPlots.revision(q)
+    if (angular) return angular
     const vector = VectorField.revision(q)
     if (vector) return vector
     let m
@@ -380,8 +382,19 @@ const PlotRevision = (() => {
     let s = { ...chart.style }
     const notes = []
     for (const a of steps) {
+      if (a.angular) {
+        const d = chart.plot.direction
+        check(d, 'Select a circular statistics graph.')
+        if (a.values.directionMean) check(d.mean != null, 'A zero resultant has no mean direction.')
+        if (a.values.directionArc)
+          check(d.offsets, 'Calculate a stable mean interval before displaying its arc.')
+        if (a.values.directionMarks) check(d.readings, 'Individual marks need up to 2,000 readings.')
+      }
       if (a.vector)
-        check(chart.plot.series.some((v) => v.shape === 'vectors'), 'Choose a vector field to edit the arrows.')
+        check(
+          chart.plot.series.some((v) => v.shape === 'vectors'),
+          'Choose a vector field to edit the arrows.',
+        )
       let note = a.note
       if (a.swap) {
         check(
@@ -394,11 +407,14 @@ const PlotRevision = (() => {
         s = swapLabels(s)
       } else if (a.settings) {
         const patch = { ...a.settings }
+        if (a.targetUnit && (options.angleUnit || 'deg') !== a.targetUnit)
+          patch.angleTarget *= a.targetUnit === 'rad' ? 180 / Math.PI : Math.PI / 180
         check(
           !a.method || a.method === method,
           'That setting belongs to ' +
             ({
               hist: 'a histogram',
+              direction_stats: 'a circular statistics graph',
               xy: 'an XY graph',
               pie: 'a pie or donut chart',
               bars: 'a grouped bar chart',

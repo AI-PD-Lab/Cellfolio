@@ -301,6 +301,33 @@ To reshape one arrow, choose a width profile such as **Arrow** or **Spindle**, a
 
 In chat, select the plot and try “Color the arrows by direction and normalize the arrows” or “Use a spindle for each vector”. For MCP, search for `vector` in `chart_guide`. Apply settings through `edit_figure` with `chartStyle`. To keep the graph and separate its marks, use `releaseChart` with `detail` set to `separate` and `keepSource` set to `true`.
 
+## Analyze angles
+
+A line at 179° and one at 1° can point along nearly the same axis. In [Directions and axes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/directions-and-axes.cfpack), opposite headings largely cancel in the left plot. The right plot treats them as equivalent. Both panels use the same 48 simulated readings and the same outer count.
+
+![Movement and orientation from the same simulated headings](images/directions-and-axes.png)
+
+Choose **Data & graphs → Analyze → Circular statistics**. Set **Measurements** before assigning columns.
+
+| Measurements | Columns | Observation |
+| --- | --- | --- |
+| Angles | One per group | Each nonblank angle in the column |
+| Displacement | dX, dY | Each nonzero vector, with equal weight regardless of length |
+| Start and end positions | Start X, start Y, end X, end Y | The displacement between each complete pair |
+| Paired angles | Start, end | The end angle minus the start, wrapped to one period |
+
+Choose **Directions** for headings or **Axes** for undirected orientations. For angle inputs, specify degrees or radians. **Positive angles** sets the frame for the display and for headings computed from coordinates. Use positive X toward positive Y, or north toward east with Y increasing northward. Results are in degrees. Rotation and clockwise order in **Style** change only the display.
+
+**Read the plot.** Sector area represents frequency by default. Choose radius or hide the sectors in **Style → Distribution**. Individual ticks appear for up to 2,000 readings. On an axial plot each observation appears at both ends of a diameter and counts once. The mean arrow has length R times the radius, where R is the length of the average unit vector. Choose **Full radius** if you only need its direction. With a zero resultant, the mean and circular standard deviation are undefined.
+
+**Read an interval through zero.** Follow the limits in order. The right panel goes from 173.3° through 180° and then to 1.4°. That arc spans 8.1°. The calculation resamples independent readings and takes the central percentiles of the signed deviations from the observed mean. Cellfolio omits the interval for fewer than five readings, a missing mean in a resample, or limits that reach a quarter turn from the mean. This last rule avoids displaying a misleadingly precise arc when the estimated direction is unstable. Set resamples to 0 to skip the interval.
+
+**Choose a test before inspecting the outcome.** Rayleigh tests for a preferred direction. Multiple peaks can cancel. Kuiper detects departures from a continuous uniform distribution, including several peaks. Rounding and binning can affect that comparison. For a prespecified direction, the V test uses the sum of projections toward the target. For axes, Cellfolio doubles the angles before calculating the mean and testing uniformity, then halves angular estimates and interval widths.
+
+The test compares the statistic with independent uniform angles. The reported P value is one plus the number of simulations with a statistic at least as large, divided by one plus the number of simulations. **Holm P** adjusts across tested columns. The random seed makes simulations and intervals repeatable. The combined budget is 50 million generated readings. A time series or a grid of neighboring vectors can contain dependent observations. Choose **No test** and set resamples to 0 for a purely descriptive display.
+
+Try “Calculate the circular mean of Heading” in chat. With a linked plot selected, try “Use axial data and set 24 sectors” or “Switch to a Kuiper test”. For MCP, use `analyze_figure` with `method` set to `direction_stats`. Set `angleInput` to `angles`, `components`, `positions` or `turns`. Select `axis` or `direction` with `angleKind`. Search `chart_guide` for `direction` to inspect the available styles.
+
 ## Align graphs
 
 Select 2–24 unlocked, individual graphs with X and Y axes on one artboard. Right-click and choose **Match graphs**. You can also find it in **Graphs**. Check the order in the live preview.

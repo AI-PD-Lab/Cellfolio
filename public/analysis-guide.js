@@ -388,6 +388,12 @@ const AnalysisGuide = (() => {
       'describe row_summary distribution hist cumulative',
     ],
     [
+      'directions',
+      'Summarize directions or axes',
+      'Use one independent angle per row. Choose axes when opposite headings mean the same thing. A zero displacement has no direction.',
+      'direction_stats rose polar',
+    ],
+    [
       'model',
       'Assess or compare distributions',
       'Inspect the distribution graphically. A normality test cannot choose a design or establish independence.',

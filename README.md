@@ -11,11 +11,11 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Desktop](https://img.shields.io/badge/desktop-3.8.0-6947dc)](#quick-start)
 ![Source version](https://img.shields.io/badge/source%20version-3.9.0--dev-536785)
 [![Artwork](https://img.shields.io/badge/icons-6%2C586-008784)](#artwork-and-credits)
-[![Data methods](https://img.shields.io/badge/data%20methods-298-286ab1)](docs/reference/data.md)
+[![Data methods](https://img.shields.io/badge/data%20methods-299-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-437-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [61 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [62 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -154,7 +154,7 @@ Use **Arrange results** to combine fitted curves, predictions and tables from on
 
 </details>
 
-[Refit two curves](docs/graphs.md#refit-curves-and-inspect-uncertainty) and see how their estimates vary together across simulated samples. The [data catalog](docs/reference/data.md) includes 89 graph methods, 172 analysis methods and 37 transformation, simulation and planning tools. Check the study design, exclusions, model assumptions and fit diagnostics before interpreting an output.
+[Refit two curves](docs/graphs.md#refit-curves-and-inspect-uncertainty) and see how their estimates vary together across simulated samples. The [data catalog](docs/reference/data.md) includes 89 graph methods, 173 analysis methods and 37 transformation, simulation and planning tools. Check the study design, exclusions, model assumptions and fit diagnostics before interpreting an output.
 
 ### Inspect stacks, volumes and trajectories
 
@@ -211,9 +211,9 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 61 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 62 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
-**[Browse nine editable workbooks](docs/workbooks.md)** to try all 298 data methods, 437 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
+**[Browse nine editable workbooks](docs/workbooks.md)** to try all 299 data methods, 437 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
 | Example | What to try |
 | --- | --- |
@@ -229,6 +229,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | [Editable panel grid](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) | Reflow three panels or export each panel separately while keeping the measurements linked. |
 | [Multi-panel figure](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack) | Change a panel, label and chart without flattening the figure. |
 | [Circulating cells](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack) | Double-click a blood cell to edit its position, size or angle. Cut the vessel wall to expose a section. |
+| [Directions and axes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/directions-and-axes.cfpack) | Choose a 180° or 360° period, follow an interval through zero and inspect the same 48 headings in both plots. [Analyze angles](docs/graphs.md#analyze-angles). |
 | [Motion fields](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-fields.cfpack) | Change the length, color and width profile of vectors linked to a simulated grid. [Edit these plots](docs/graphs.md#compare-displacement-vectors). |
 | [Signal retention](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-retention.cfpack) | Compare two simulated time courses. Trace the contribution of each event and [check five test weights](docs/graphs.md#compare-survival-test-weights). |
 | [3D turntable](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/turntable.cfpack) | [Rotate a 3D drawing](docs/illustration.md#rotate-a-drawing-in-figure-steps) and follow the current model and angle in a live caption. |
