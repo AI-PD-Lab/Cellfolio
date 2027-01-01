@@ -110,6 +110,8 @@ CONTROLS = {
         "Columns after X",
         "raw=Raw replicates|sd=Mean, SD|se=Mean, SEM|cv=Mean, CV (%)|sdn=Mean, SD, N|sen=Mean, SEM, N|cvn=Mean, CV (%), N|distances=Mean, plus, minus|bounds=Mean, low, high",
     ),
+    "eventCode": number("Original event code", 1, -1000000, 1000000, 1),
+    "censorCode": number("Original censoring code", 0, -1000000, 1000000, 1),
     "seriesWidth": number("Columns per group · 0 for all", 0, 0, 255, 1),
     "seriesPoints": check("Show individual observations"),
     "reshape": select(
@@ -220,6 +222,11 @@ CONTROLS = {
         "Compare groups",
         "logrank=Log-rank|gb=Gehan–Breslow|tw=Tarone–Ware|peto=Peto–Peto|fh=Fleming–Harrington",
     ),
+    "scoreWeights": select(
+        "Compare test weights",
+        "none=Primary only|standard=Add log-rank and Gehan–Breslow|all=All five tests",
+    ),
+    "scorePath": check("Show cumulative scores at event times"),
     "fhEarly": number("Early weight · ρ", 1, 0, 10),
     "fhLate": number("Late weight · γ", 0, 0, 10),
     "survivalTimes": vector("Read survival at times"),

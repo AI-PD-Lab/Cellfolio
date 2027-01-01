@@ -68,6 +68,16 @@ Open **Check values** and inspect the change for each parameter and fit statisti
 
 These comparisons cover individual estimates, residual sums of squares, residual degrees of freedom, residual scale and R² where available. Start values, convergence rules and confidence intervals can differ. The reader recognizes a limited set of built-in equations. Weighted fits, shared or fixed parameters, custom starts, active range restrictions and automated outlier handling require manual review.
 
+### Recalculate a saved survival curve
+
+Choose **Recalculate from events** to rebuild a survival plot from its original time and status columns. The option appears for complete, linked event tables with a saved survival step curve, identifiable status codes and no plotted error bars. Cellfolio retains the original event codes in the input sheet and creates a linked **Events** sheet with 1 for an event and 0 for censoring. It preserves the group order and displays recorded percentages on a probability axis.
+
+<p align="center"><img src="images/workbook-events.png" width="920" alt="A two-group workbook graph with censor marks and a risk table recalculated from the original observations"></p>
+
+Open **Check values** before placing the graph. Look for each group’s event count, censored count, reported median and saved survival values within follow-up. For up to 12 readings per group you see each comparison. Longer series show the largest relative change and how many values were checked. The log-rank and Gehan–Breslow comparisons use the unadjusted p values. Recheck the design if exclusions, group order, time units or censoring have changed.
+
+<p align="center"><img src="images/workbook-event-check.png" width="920" alt="Inspection of calculated and saved group tests, counts, medians and survival values"></p>
+
 ### Check the original drawing
 
 Where the workbook stores a recognized drawing, **Original graph** can recover graph and axis titles. You can also apply approximate label sizes and the closest plot proportions. **Legend names in order** assigns names by position only when the counts match. Check the names against the data, especially after reordering series.
@@ -254,6 +264,26 @@ Specify the time origin, units, censoring code, outcome and follow-up window. Us
 Enter named profiles with predictor values in their original units and exact category labels. The first profile serves as the reference. Choose times within the observed follow-up and inspect the estimates alongside their intervals. A fixed predictor profile represents those values through follow-up. Changing the profile creates a different conditional prediction. A cause-specific hazard ratio, a subdistribution hazard ratio and a cumulative probability require separate labels. See the [survival curve reference](https://stat.ethz.ch/R-manual/R-devel/library/survival/html/survfit.coxph.html), [proportional hazards diagnostics](https://stat.ethz.ch/R-manual/R-devel/library/survival/html/cox.zph.html) and [competing risks reference](https://cran.r-project.org/web/packages/cmprsk/cmprsk.pdf).
 
 The numerical tests use synthetic examples. Separate checks cover tied and stratified Gray statistics, Fine–Gray estimates and their standard errors. Inspect the diagnostics for each dataset.
+
+## Compare survival test weights
+
+Open [Signal retention](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-retention.cfpack). Forty simulated samples were monitored for up to 15 minutes. A step down marks a signal loss. A tick marks the end of observation for a sample that retained its signal. Change one entry in **Signal lost** from 1 to 0 to see how censoring affects all four panels.
+
+<p align="center"><img src="images/gallery/signal-retention.png" width="850" alt="Simulated time courses for two buffers, cumulative log-rank scores, follow-up counts and five weighted comparisons"></p>
+
+1. Choose a primary test under **Compare groups** before inspecting the curves. **Compare test weights** adds two standard choices or all five. **Weight sensitivity** lists the primary test first, with raw p values and Holm adjustments across the requested family. An unavailable test stays blank and counts conservatively in the adjustment.
+2. Select **Show cumulative scores at event times**. At a given event time the expected count for each group is the pooled event count times its share of the risk set. An observation censored at that time still contributes to the risk set. Each step adds the test weight times observed minus expected events. Open **Scores at event times** to inspect the counts, weight and running variance. Use the plot descriptively. It supplies no interim stopping rule.
+3. Choose **Survival comparisons** for a linked page. You can also select a linked survival graph and ask chat to “Compare survival test weights”, then “Use all five weights”, “Use Fleming–Harrington weights 0 and 1” and “Keep the curves and the score plot”. Review the page before placing it.
+
+| Test | Weight at a pooled event time with n at risk and d events |
+| --- | --- |
+| Log-rank | 1 |
+| Gehan–Breslow | n |
+| Tarone–Ware | √n |
+| Peto–Peto | Product of 1 − d / (n + 1) through this time |
+| Fleming–Harrington | S^ρ × (1 − S)^γ with pooled survival S just before this time |
+
+Larger ρ emphasizes earlier events and larger γ emphasizes later events. In the example the median signal retention times are 10 and 13 minutes. The primary log-rank test gives p = 0.259. Choosing the smallest p value after inspecting all five tests would change the interpretation.
 
 ## Align graphs
 

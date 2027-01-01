@@ -67,7 +67,12 @@ const WorkbookProjects = (() => {
     const ref = item?.refitAnalysis
     if (!Number.isInteger(ref) || available(report, item)) return
     const v = report.project.analyses[ref]
-    if (available(report, v, true) || v.proposal?.method !== 'fit_series') return
+    if (available(report, v, true)) return
+    if (
+      v.proposal?.method !== 'fit_series' &&
+      !(v.proposal?.method === 'survival' && [1, 100].includes(v.survivalScale))
+    )
+      return
     return ref
   }
   function plan(report, choice = {}) {
@@ -167,6 +172,15 @@ const WorkbookProjects = (() => {
         keep.push(...v.inputs.map((o) => o.sheet))
       }
     }
+    const replacements = refit.map((i) => {
+      const index = linkedFit(report, p.graphs[i])
+      check(
+        ids.includes(i) && index != null,
+        'Choose a selected graph with a compatible, fully linked calculation.',
+      )
+      for (const o of p.analyses[index].inputs) keep.push(o.sheet)
+      return index
+    })
     for (const i of records)
       check(p.analyses[i].records, 'No saved record for ' + p.analyses[i].title + '.')
     check(keep.length + records.length, 'Choose at least one graph, analysis, saved record or sheet.')
@@ -203,14 +217,6 @@ const WorkbookProjects = (() => {
       }
     }
     if (count) ResultPages.shape(arrange, count, placement)
-    const replacements = refit.map((i) => {
-      const index = linkedFit(report, p.graphs[i])
-      check(
-        ids.includes(i) && index != null,
-        'Choose a selected graph with a compatible, fully linked fit.',
-      )
-      return index
-    })
     const collect = unique([...records, ...analyses, ...replacements])
     check(collect.length <= 24, 'Choose up to 24 different records and analyses.')
     const request = {
@@ -244,7 +250,7 @@ const WorkbookProjects = (() => {
 
   // A match is local to the individual numeric field. Do not equate complete
   // analyses because a rounded p value, an F statistic or one curve agreed.
-  function compare(v, result) {
+  function compare(v, result, eventSource) {
     const pairs = v.record?.results ?? [],
       values = new Map()
     for (const [path, x] of pairs) values.set(path, values.has(path) ? null : x)
@@ -338,11 +344,134 @@ const WorkbookProjects = (() => {
         )
     }
     if (result.method === 'survival') {
-      const i = result.tables.findIndex((t) => t.name === 'Log-rank')
-      add('Log-rank χ²', 'curveComparison / logrankMantelCoxTest / chiSquared', i, 0, 'Chi-square')
-      add('Log-rank p', 'curveComparison / logrankMantelCoxTest / pValue / value', i, 0, 'p')
+      const weights = result.tables.find((t) => t.name === 'Weight sensitivity')
+      for (const [name, key] of [
+        ['Log-rank', 'logrankMantelCoxTest'],
+        ['Gehan–Breslow', 'gehanBreslowWilcoxonTest'],
+      ]) {
+        const table = result.tables.find((t) => t.name === name)
+        const row = weights?.rows.find((r) => r[0] === name)
+        if (!table && !row) continue
+        for (const [suffix, field, header] of [
+          ['χ²', 'chiSquared', 'Chi-square'],
+          ['df', 'df', 'df'],
+          ['p', 'pValue / value', 'p'],
+        ]) {
+          const path = 'curveComparison / ' + key + ' / ' + field
+          const calculated = table
+            ? table.rows[0][table.headers.indexOf(header)]
+            : row[weights.headers.indexOf(header)]
+          numeric(name + ' ' + suffix, values.get(path), calculated)
+        }
+      }
+      if (eventSource && v.record?.eventResults)
+        compareEvents(eventSource, v.record.eventResults, result, numeric)
     }
     return out
+  }
+  // Match groups to the original status columns. The event rows are sorted
+  // by first appearance when reshaped. This can differ from both column order
+  // and the order of the stored result objects.
+  function compareEvents({ source, saved, scale }, totals, result, numeric) {
+    const labels = source.ys.map((k) => source.sheet.headers[k])
+    const summary = result.tables.find((t) => t.name === 'Survival summary')
+    if (!summary || totals.length !== labels.length) return
+    const life = result.tables.find((t) => t.name === 'Life table')
+    const rowsByName = new Map()
+    for (const row of life?.rows || []) {
+      const group = row[0]
+      if (!rowsByName.has(group)) rowsByName.set(group, [])
+      rowsByName.get(group).push(row)
+    }
+    const names = new Map(
+      (result.tables.find((t) => t.name === 'Group definitions')?.rows || []).map((r) => [r[2], r[0]]),
+    )
+    for (const [index, label] of labels.entries()) {
+      const id = names.get(label) || label
+      const row = summary.rows.find((r) => r[0] === id)
+      check(row, 'Check the event records for “' + label + '”. Every linked group needs a time and status.')
+      const previous = totals[index]
+      const calculated = (key) => row[summary.headers.indexOf(key)]
+      numeric(label + ' · Events', previous.events, calculated('Events'))
+      numeric(label + ' · Censored', previous.censored, calculated('Censored'))
+      if (previous.median != null && calculated('Median time') === 'Not reached')
+        numeric(label + ' · Median reached', 1, 0)
+      else numeric(label + ' · Median', previous.median, calculated('Median time'))
+      if (!saved) continue
+      const points = rowsByName.get(id)
+      check(points?.length, 'Check the life table for “' + label + '”.')
+      const at = life.headers.indexOf('Time'),
+        y = life.headers.indexOf('Survival')
+      const last = points.at(-1)[at]
+      const readings = []
+      let count = 0,
+        prior = -1,
+        cursor = 0,
+        value = scale,
+        worst
+      for (const row of saved.sheet.rows) {
+        const measured = row[saved.ys[index]]
+        if (measured == null || measured === '') continue
+        const time = row[saved.x]
+        check(
+          Number.isFinite(measured) &&
+            measured >= 0 &&
+            measured <= scale + 1e-8 &&
+            Number.isFinite(time) &&
+            time >= 0 &&
+            time > prior,
+          'Check the saved time order and survival units for “' + label + '”.',
+        )
+        prior = time
+        if (time > last) continue
+        while (cursor < points.length && points[cursor][at] <= time) value = scale * points[cursor++][y]
+        count++
+        const delta =
+          Math.abs(value - measured) / Math.max(Math.abs(value), Math.abs(measured), Number.MIN_VALUE)
+        if (count <= 12) readings.push({ time, measured, value })
+        if (!worst || delta >= worst.delta) worst = { time, measured, value, delta }
+      }
+      check(worst, 'No saved step is within the follow-up for “' + label + '”.')
+      if (count === readings.length) {
+        for (const entry of readings)
+          numeric(
+            label + ' · Survival' + (scale === 100 ? ' (%)' : '') + ' at ' + entry.time,
+            entry.measured,
+            entry.value,
+          )
+        continue
+      }
+      numeric(
+        label +
+          ' · Survival' +
+          (scale === 100 ? ' (%)' : '') +
+          ' at ' +
+          worst.time +
+          ' · largest relative change of ' +
+          count +
+          ' checked',
+        worst.measured,
+        worst.value,
+      )
+    }
+  }
+  function eventSource(d, saved, scale) {
+    const same = (field, i) => field.name === d.fields[i].name
+    check(
+      d.x != null && d.meta.kind === 'survival' && d.width === 1 && raw.includes(d.format),
+      'Use one time column followed by individual event indicators.',
+    )
+    if (saved)
+      check(
+        saved.x != null &&
+          saved.width === 1 &&
+          raw.includes(saved.format) &&
+          d.fields.length === saved.fields.length &&
+          saved.fields.every(same) &&
+          [1, 100].includes(scale),
+        'Check the order, group names and scale of the saved survival curves before linking.',
+      )
+    return { source: d, saved, scale }
   }
   function dataMap(sheets, report, item) {
     return item.inputs.map(({ sheet: index, sets }) => {
@@ -418,15 +547,30 @@ const WorkbookProjects = (() => {
           ? new Map(p.series.filter((s) => !s.continueSeries).map((s) => [s.paint, s.name]))
           : null
       const names = p.series.map((s) => curveNames?.get(s.paint) || s.name || '')
-      const groups = unique(names)
+      // Color and legend slots follow paint, not the order of paths. Points,
+      // error bars, fit lines and censor marks can share a single paint slot.
+      const slots = new Map()
+      for (const [i, s] of p.series.entries()) {
+        const slot = s.paint ?? i
+        if (!slots.has(slot)) slots.set(slot, names[i])
+        else if (slots.get(slot) !== names[i]) slots.set(slot, null)
+      }
+      const groups = unique([...slots.values()])
+      const largest = Math.max(...slots.keys())
       if (
         groups.length === original.length &&
         groups.every(Boolean) &&
         unique(original).length === groups.length &&
-        names.length <= 64
+        largest < 64
       ) {
         const index = new Map(groups.map((s, i) => [s, original[i]]))
-        values.tones = names.map((s, i) => ({ ...chart.style?.tones?.[i], name: index.get(s) }))
+        values.tones = Array.from(
+          { length: Math.max(largest + 1, chart.style?.tones?.length || 0) },
+          (_, i) => ({
+            ...chart.style?.tones?.[i],
+            ...(slots.has(i) ? { name: index.get(slots.get(i)) } : {}),
+          }),
+        )
         changes.push('legend')
       } else if (!groups.every((name) => original.includes(name)))
         warnings.push(
@@ -437,7 +581,15 @@ const WorkbookProjects = (() => {
     const limited = []
     if (choice.sourceRanges !== 'auto')
       for (const axis of ['x', 'y']) {
-        const range = drawing.axes?.[axis]
+        const rawRange = drawing.axes?.[axis]
+        const converted = axis === 'y' && item.survivalScale === 100 && rawRange
+        const range = converted
+          ? {
+              min: rawRange.min / 100,
+              max: rawRange.max / 100,
+              step: rawRange.step == null ? null : rawRange.step / 100,
+            }
+          : rawRange
         if (!range || (p.categories && axis === 'x')) continue
         const { min, max, step } = range
         let lo = Infinity,
@@ -561,14 +713,19 @@ const WorkbookProjects = (() => {
         limited: record.limited,
       })
     }
-    async function long(d, role) {
+    async function long(d, role, codes) {
       const event = role === 'events',
         x = event || role === 'xy' ? d.x : d.row
       check(
         x != null && raw.includes(d.format) && (!event || d.width === 1),
         'Check the first column and observation groups in ' + d.sheet.name + '.',
       )
-      const options = { reshape: event ? 'events' : 'blocks', seriesWidth: d.width, columns: [x, ...d.ys] }
+      const options = {
+        reshape: event ? 'events' : 'blocks',
+        seriesWidth: d.width,
+        columns: [x, ...d.ys],
+        ...codes,
+      }
       const key = d.sheet.id + JSON.stringify(options)
       if (reshaped.has(key)) return reshaped.get(key)
       const result = await run(d.sheet, 'reshape', options)
@@ -580,7 +737,7 @@ const WorkbookProjects = (() => {
     async function nativeOutput(request, info, preference, analysis = null) {
       const { sheet, method, options } = request,
         r = await run(sheet, method, options)
-      const results = analysis ? compare(analysis, r) : []
+      const results = analysis ? compare(analysis, r, request.event) : []
       const index = preferred(r)
       const snapshot = info.snapshot
       const title = clean(info.title)
@@ -610,6 +767,10 @@ const WorkbookProjects = (() => {
             rowCount: Math.min(entry.rows.length, 12),
             colCount: Math.min(entry.headers.length, 10),
           })
+        if (kind === 'plot' && request.event?.scale === 100) {
+          values.yFormat = 'percent'
+          detail.survivalScale = 100
+        }
         if (snapshot) values.subtitle = 'Saved result · independent of the source observations'
         else if (analysis) values.subtitle = clean('Recalculated · ' + (kind === 'table' ? title : r.title))
         else if (method === 'replicates') values.subtitle = clean(entry.title)
@@ -619,6 +780,32 @@ const WorkbookProjects = (() => {
         detail.outputNames.push(entry.name || entry.title)
       }
       items.push(detail)
+    }
+    function eventOptions(d, settings) {
+      return { ...settings, columns: [0, 1, 2], levelOrder: { 2: d.ys.map((k) => d.sheet.headers[k]) } }
+    }
+    async function survivalRequest(v, saved) {
+      const d = dataMap(sheets, report, v)[0]
+      const event = eventSource(d, saved, v.survivalScale)
+      const sheet = await long(d, 'events', v.proposal.codes)
+      return { method: 'survival', sheet, event, options: eventOptions(d, v.proposal.options) }
+    }
+    // A graph bound directly to raw event records may have a nonstandard code.
+    // Never silently reinterpret a reversed signal as the default 1 = event.
+    function eventCodes(d) {
+      const matched = p.analyses.filter(
+        (a) =>
+          a.kind === 'SURVIVAL' &&
+          a.inputs.some(
+            (v) => v.sheet === d.index && v.sets.some((i) => d.fields.some((f) => f.index === i)),
+          ),
+      )
+      const codes = unique(matched.map((v) => v.proposal && JSON.stringify(v.proposal.codes || {})))
+      check(
+        codes.length <= 1 && (!codes.length || codes[0]),
+        'Check the event and censoring codes for this sheet. Select the corresponding recorded analysis or import the raw data separately.',
+      )
+      return matched[0]?.proposal?.codes
     }
     function curveRequest(v) {
       const d = dataMap(sheets, report, v)[0],
@@ -657,11 +844,13 @@ const WorkbookProjects = (() => {
         const index = linkedFit(report, item),
           analysis = p.analyses[index]
         check(
-          analysis?.proposal?.method === 'fit_series',
+          ['survival', 'fit_series'].includes(analysis?.proposal?.method),
           'The linked fit has changed. Check the original file.',
         )
         await nativeOutput(
-          curveRequest(analysis),
+          analysis.proposal.method === 'survival'
+            ? await survivalRequest(analysis, data[0])
+            : curveRequest(analysis),
           { ...info, snapshot: false, analysis: index, refit: true, scope: analysis.proposal.scope },
           'graph',
           analysis,
@@ -673,9 +862,17 @@ const WorkbookProjects = (() => {
           { sheet, ys, x, format, width, meta } = d
         let spec
         if (meta.kind === 'survival') {
-          const source = await long(d, 'events')
-          spec = { sheet: source, method: 'survival', options: { columns: [0, 1, 2], censorTicks: true } }
-          warnings.push(item.title + ' · Rebuilt using the event codes 1 = event and 0 = censored.')
+          const codes = eventCodes(d)
+          const source = await long(d, 'events', codes)
+          spec = { sheet: source, method: 'survival', options: eventOptions(d, { censorTicks: true }) }
+          warnings.push(
+            item.title +
+              ' · Rebuilt using the codes ' +
+              (codes?.eventCode ?? 1) +
+              ' = event and ' +
+              (codes?.censorCode ?? 0) +
+              ' = censored.',
+          )
         } else if (meta.kind === 'grouped') {
           const source = await long(d, 'categories')
           spec = {
@@ -835,14 +1032,18 @@ const WorkbookProjects = (() => {
         methods.includes(method) && raw.includes(d.format),
         'Select original observations for ' + v.title + '.',
       )
+      if (method === 'survival') {
+        await nativeOutput(await survivalRequest(v), { analysis: i, title: v.title, scope }, q.output, v)
+        continue
+      }
       if (method === 'fit_series') {
         await nativeOutput(curveRequest(v), { analysis: i, title: v.title, scope }, q.output, v)
         continue
       }
       let sheet = d.sheet,
         columns = [...d.ys]
-      if (method === 'factorial' || method === 'survival') {
-        sheet = await long(d, method === 'survival' ? 'events' : 'categories')
+      if (method === 'factorial') {
+        sheet = await long(d, 'categories')
         columns = [0, 1, 2]
       } else {
         check(d.width === 1, 'Select single columns of measurements for ' + v.title + '.')
@@ -883,7 +1084,11 @@ const WorkbookProjects = (() => {
       r.tables.length > 1
     )
       return 1
-    if (r.method === 'survival' && r.tables[1]?.name === 'Log-rank') return 1
+    if (r.method === 'survival') {
+      const comparison = r.tables.findIndex((t) => t.name === 'Weight sensitivity')
+      if (comparison >= 0) return comparison
+      if (['Log-rank', 'Gehan–Breslow'].includes(r.tables[1]?.name)) return 1
+    }
     return 0
   }
   function place(engine, original, view, preview = false) {

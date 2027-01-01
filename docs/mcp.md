@@ -657,6 +657,8 @@ Try `"project":{"layout":0,"sourceLayout":true,"sourceLabels":true,"sourceRanges
 
 When a graph has `refitAnalysis`, the value is its zero-based analysis index. To replace the trace on that graph, include the **graph** index in `project.refit`, for example `{"graphs":[0],"refit":[0]}`. The same option works for graphs selected by `layout`. To place a fresh graph and parameter table separately, use the **analysis** index in `project.analyses`. With `records` selected, `record.curveResults` contains stored point estimates and available fit statistics joined by original data set identity. A negative slope may have been converted to the native positive-slope convention by exchanging plateaus. The recorded values remain in the saved worksheets. Review `project[].checks` and the model assumptions before applying.
 
+For a supported survival graph the same `refit` choice rebuilds steps from the raw time and status columns. The analysis reports `survivalScale` as 1 or 100. Request the analysis with `records` to inspect `record.eventResults` by input group. The conversion retains original event codes on the input worksheet and creates a linked long sheet for calculation. In a separate `reshape` analysis with `reshape: "events"`, use the distinct integer options `eventCode` and `censorCode` for nonstandard codes. Inspect the [event and curve checks](graphs.md#recalculate-a-saved-survival-curve) before applying.
+
 Project recovery previews by default. Use `preview` for an image and inspect the returned `project` entries for the chosen options, output names and any numeric checks. Review warnings before setting `dryRun` to false. The saved project includes the source tables and any intermediate reshaping steps. Saved result worksheets keep their original values. The [graph guide](graphs.md#rebuild-a-figure-from-a-workbook) covers the review controls and limits.
 
 ## Assemble several graphs from one worksheet
@@ -679,6 +681,31 @@ To try the [signal example](../examples/signal-panels.cellfolio), import the pro
 Set `dryRun` to false with explicit view IDs to save a new revision. Previous artwork remains on its own artboard. Each graph links to the same worksheet. A later `edit_worksheet` recalculates the linked results.
 
 For a conversation use `assist_figure` with the project ID and `question` set to “What could I plot from this worksheet?”. Return its `graphPlan` as `previousExploration` with a follow-up such as “Keep panels 1 and 2”. Review the returned `edit` arguments before saving. The plan holds IDs, roles and layout settings. Ask for a new plan if the worksheet changes.
+
+## Compare survival curves
+
+Call `analyze_figure` with `method: "survival"` and time, status and group columns. Status is 1 for an event and 0 for censoring. The following preview uses built-in observations.
+
+```json
+{
+  "method": "survival",
+  "example": true,
+  "options": {
+    "weighting": "logrank",
+    "scoreWeights": "all",
+    "scorePath": true,
+    "fhEarly": 0,
+    "fhLate": 1
+  },
+  "layout": {"collection":"survival","frames":true,"slices":true},
+  "dryRun": true,
+  "preview": true
+}
+```
+
+The primary `weighting` accepts `logrank`, `gb`, `tw`, `peto` or `fh`. Set `scoreWeights` to `none` for the primary test alone, `standard` to include log-rank and Gehan–Breslow or `all` for the five tests. Duplicate test names count once. Use `scorePath` for descriptive increments, cumulative scores and variances. See [comparison weights and assumptions](graphs.md#compare-survival-test-weights).
+
+For a linked plot or table, pass its project `id`, a single layer ID in `ids` and “Compare survival test weights” as the `question` to `assist_figure`. Pass the returned `resultPlan` as `previousResults` with each new question. Try “Use all five weights”, “Use Tarone–Ware as primary”, “Show cumulative hazard” or “Add the risk table”. The proposal keeps the original worksheet, grouping and revision.
 
 ## Fit independent curves
 

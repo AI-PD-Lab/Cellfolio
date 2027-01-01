@@ -36,6 +36,7 @@ const ExampleShelf = (() => {
     'signal-panels': 'compare graphs linked worksheet panels animated series grouped XY distribution different views',
     'paired-tasks': 'mean paired differences comparison confidence intervals prediction model',
     'circulating-cells': 'red blood cells vessel pattern brush t cell erythrocytes',
+    'signal-retention': 'survival time event group kaplan meier censoring log rank nelson aalen risk curves step score buffer signal statistics weighted holm',
     'turntable': '3d turntable protein spin turn angle rotation model camera caption storyboard figure steps playback animation video movie',
     'model-comparison': '3D protein models comparison session states overlay path lines drawing ribbon foreground angle turn color',
     'volume-views': 'maps volume grid MRC CCP4 illustration contour density 3D surface mesh slice section protein',

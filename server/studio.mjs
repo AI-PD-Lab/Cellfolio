@@ -270,6 +270,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...record({
             project: id, board, object: layerId, sheet, revision: index, method:text('Method of the selected result.'),
             reviewCurve: {type:'integer', minimum:1, maximum:10}, diagnostics:bool, layout: resultLayout,
+            events: record({
+              weighting:oneOf('logrank','gb','tw','peto','fh'),
+              scoreWeights:oneOf('standard','all'), scorePath:bool,
+              eventView:oneOf('survival','event','nelson'), censorTicks:bool, curveCI:bool,
+              fhEarly:{type:'number',minimum:0,maximum:10}, fhLate:{type:'number',minimum:0,maximum:10}
+            },['weighting','scoreWeights','scorePath','eventView','censorTicks','curveCI','fhEarly','fhLate']),
             omissions: record({
               curveOmit: oneOf('reading','row','level'),
               omitCase: { type:'integer', minimum:0, maximum:600 },
@@ -290,7 +296,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             }, ['curveBootstrap','curveEnvelope','curveCoefficient','curveJoint','curveDraws','curveSamples','confidence','seed']),
             items: array(record({id:text('Result reference.'),name:text('Result name.')},['id','name']),12),
           },['project','board','object','sheet','revision','method','diagnostics','layout','items']),
-          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, candidate, omission or bootstrap sampling settings.',
+          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, candidate, survival, omission or bootstrap sampling settings.',
         },
         previousExploration: {
           ...record(
@@ -1253,7 +1259,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             refit: {
               ...array(index, 12),
               description:
-                'Graph indices to replace saved fit lines with editable native refits. Requires a recognized independent model matching every source series. Review the returned numerical checks.',
+                'Graph indices to recalculate curves from the source measurements or event records. Choose graphs with a refitAnalysis index. Review the returned numerical checks.',
             },
             sourceLayout: simple(
               'boolean',

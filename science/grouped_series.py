@@ -61,6 +61,10 @@ def calculate_table(a):
     """One row per observation, with the original row and replicate positions."""
     mode = a.opt("reshape", "blocks")
     event = mode == "events"
+    if event:
+        occurred = a.int("eventCode", 1, -1000000, 1000000)
+        censored = a.int("censorCode", 0, -1000000, 1000000)
+        require(occurred != censored, "Choose different event and censoring codes.")
     width = 1 if event else a.int("seriesWidth", 0, 0, 255) or (a.k - 1)
     groups = list(blocks(a, width))
     h = (
@@ -79,15 +83,19 @@ def calculate_table(a):
                 require(len(rows) < MAX_ROWS, "Use fewer than 100,001 non-empty measurements.")
                 if event:
                     t = finite(row[0], f"Time in row {i + 1}", 0)
-                    d = integer(value, f"Status in row {i + 1}", 0, 1)
-                    rows.append([t, d, name, i + 1])
+                    d = integer(value, f"Status in row {i + 1}", -1000000, 1000000)
+                    require(
+                        d in (occurred, censored),
+                        f"Status in row {i + 1} must be {occurred} for an event or {censored} for censoring.",
+                    )
+                    rows.append([t, int(d == occurred), name, i + 1])
                 else:
                     rows.append([row[0], name, value, j + 1, i + 1])
     require(rows, "Include non-empty measurements after the first column.")
     a.table("Events by group" if event else "Observations by group", h, rows)
     if event:
         a.note(
-            "Every nonblank status is a separate observation. Times use the original units. 0 indicates censoring and 1 indicates an event."
+            f"Every nonblank status is a separate observation. Times use the original units. Original code {occurred} becomes 1 for an event and {censored} becomes 0 for censoring."
         )
     else:
         a.note(

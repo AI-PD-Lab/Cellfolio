@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { workbookArtwork, workbookCurves } from './workbook-artwork.mjs'
+import { workbookArtwork, workbookCurves, workbookEvents } from './workbook-artwork.mjs'
 import assert from 'node:assert/strict'
 import { engine as E } from '../scripts/common.mjs'
 import { service } from '../server/api.mjs'
@@ -360,6 +360,10 @@ test('Refit in a saved layout uses linked individual observations and validates 
       .plot.series.filter((p) => p.shape === 'line')
       .map((p) => p.points)
   const chart = graphs(d)[0]
+  assert.deepEqual(
+    chart.style.tones.map((o) => o.name),
+    ['Reference', 'Sample'],
+  )
   assert.equal(chart.title, 'Relative signal')
   assert.equal(chart.link.method, 'fit_series')
   assert.equal(d.panelLayout.settings.manual, true)
@@ -425,4 +429,241 @@ test('Stored lines stay fixed by default, with no silent model guessing or parti
   assert.equal(flagged.length, 1)
   assert.equal(flagged[0].field, 'Reference · Bottom')
   assert.match(diff.notes.join(' '), /Check differences/)
+})
+const survivalFile = (change, opts) => ({
+  format: 'prism',
+  bytes: workbookEvents(change, opts).toString('base64'),
+})
+const survivalLayout = {
+  layout: 0,
+  refit: [0],
+  sourceRanges: 'safe',
+  sourceLegend: true,
+  arrange: { destination: 'fit', frames: true, slices: true },
+}
+test('Recalculate an archived survival graph with the original risk groups, censor marks, percentages and both tests', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, read, records } = env
+  const file = survivalFile()
+  const inv = await run('read_worksheet', { ...file, includeResults: true, listOnly: true })
+  const { graphs: links, analyses } = inv.project
+  assert.equal(links[0].refitAnalysis, 4)
+  assert.equal(analyses[4].survivalScale, 100)
+  assert.equal(analyses[4].proposal.options.scoreWeights, 'standard')
+  assert.equal(P.linkedFit(inv, links[0]), 4)
+  const trial = await importBook(survivalLayout, { file, preview: true })
+  assert.equal(records.size, 0)
+  const panel = trial.project[0]
+  assert.equal(panel.checks.length, 26)
+  assert.ok(panel.checks.every((v) => v.agrees))
+  assert.equal(panel.checks.find((v) => v.field === 'Group A · Median').saved, 5)
+  assert.equal(panel.checks.find((v) => v.field === 'Group B · Median').saved, 7)
+  assert.ok(panel.checks.some((v) => v.field === 'Gehan–Breslow χ²' && v.saved === 0.675))
+  const live = await importBook(survivalLayout, { file, dryRun: false })
+  const d = E.validate(JSON.parse(JSON.stringify(read(live.id)))),
+    c = graphs(d)[0]
+  assert.equal(c.link.method, 'survival')
+  assert.equal(c.style.yFormat, 'percent')
+  assert.deepEqual([c.style.yMax, c.style.yMin, c.style.yStep], [1, 0, 0.25])
+  assert.deepEqual(
+    c.plot.series.map((o) => o.shape),
+    ['step', 'censor', 'step', 'censor'],
+  )
+  assert.deepEqual(
+    c.style.tones.map((o) => o.name),
+    ['Arm I', 'Arm II'],
+  )
+  assert.deepEqual(
+    c.plot.risk.map((o) => o.name),
+    ['Group A', 'Group B'],
+  )
+  const svg = await run('export_figure', { id: live.id, format: 'svg' })
+  assert.equal((svg.resource.text.match(/>Arm I</g) || []).length, 2)
+  assert.equal((svg.resource.text.match(/>Arm II</g) || []).length, 2)
+  assert.match(svg.resource.text, />100%<\//)
+  const event = d.sheets.find((o) => o.id === c.link.sheet)
+  assert.equal(event.source.method, 'reshape')
+  assert.equal(event.rows.length, 12)
+  const edited = await run('edit_worksheet', {
+    id: live.id,
+    sheet: event.source.sheet,
+    action: 'paste',
+    at: { row: 0, column: 2 },
+    values: [[0]],
+  })
+  const next = read(edited.id),
+    after = graphs(next)[0]
+  assert.equal(after.style.yFormat, 'percent')
+  assert.deepEqual(after.plot.risk[0], c.plot.risk[0])
+  assert.notDeepEqual(after.plot.risk[1], c.plot.risk[1])
+  const saved = (d) => d.sheets.filter((s) => s.name.startsWith('Saved'))
+  assert.equal(saved(d).length, 1)
+  assert.deepEqual(saved(d), saved(next))
+  assert.deepEqual(read(live.id).things, d.things)
+  const plain = await importBook({ graphs: [0] }, { file, dryRun: false })
+  assert.ok(plain.project[0].snapshot)
+  assert.ok(!read(plain.id).sheets.some((s) => s.source))
+  const both = await importBook({ analyses: [4] }, { file, dryRun: false })
+  assert.deepEqual(both.project[0].outputNames.at(-1), 'Weight sensitivity')
+})
+test('Coded event sheets keep the original numbers through refresh and only accept declared values', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, read } = env
+  for (const [event, censor] of [
+    [0, 1],
+    [5, -2],
+  ]) {
+    const file = survivalFile(null, { event, censor, scale: 1 })
+    const rebuilt = await importBook(survivalLayout, { file, dryRun: false })
+    const d = read(rebuilt.id),
+      c = graphs(d)[0]
+    assert.equal(c.style.yFormat, undefined)
+    assert.equal(c.style.yMax, 1)
+    assert.ok(rebuilt.project[0].checks.every((o) => o.agrees))
+    const e = d.sheets.find((o) => o.source?.method === 'reshape')
+    const s = d.sheets.find((o) => o.id === e.source.sheet)
+    assert.equal(s.rows[0][2], event)
+    assert.equal(e.rows[0][1], 1)
+    assert.equal(e.rows.find((o) => o[3] === 4)[1], 0)
+    const revised = await run('edit_worksheet', {
+      id: rebuilt.id,
+      sheet: s.id,
+      action: 'paste',
+      at: { row: 0, column: 2 },
+      values: [[censor]],
+    })
+    assert.equal(read(revised.id).sheets.find((o) => o.id === e.id).rows[0][1], 0)
+    await assert.rejects(
+      run('edit_worksheet', {
+        id: rebuilt.id,
+        sheet: s.id,
+        action: 'paste',
+        at: { row: 0, column: 2 },
+        values: [[42]],
+      }),
+      /Status/,
+    )
+  }
+})
+test('Reject partial survival sources, duplicate links and ambiguous scales, and report differences at each time', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, records } = env
+  for (const change of [
+    (p) => (p['analyses/survive/sheet.json'].isAllDataAnalyzed = false),
+    (p) => (p['analyses/survive/parameters.json'].content.graph.errorBars = 'SD'),
+    (p) => (p['analyses/survive/parameters.json'].content.calc.probabilityAs = 'UNKNOWN'),
+    (p) => (p['analyses/survive/parameters.json'].content.data.eventCode = true),
+    (p) => (p['analyses/survive/parameters.json'].content.data.eventCode = 0),
+    (p) => (p['analyses/survive/parameters.json'].content.data.eventCode = null),
+    (p) => (p['analyses/survive/results.json'].content.status.error = 'ERROR'),
+    (p) => (p['analyses/survive/results.json'].content.dataSummary.first.id.col.uid = 'j'),
+    (p) => (p['analyses/survive/results.json'].content.dataSummary.second.value.impossibleDataRowCount = 2),
+    (p) =>
+      (p['analyses/survive/results.json'].content.dataSummary.second.value.impossibleDataRowCount = false),
+    (p) => (p['analyses/survive/result_sheets/surv.json'].isInternal = true),
+    (p) => (p['analyses/fit/result_sheets/v.json'].dataSheet = 'km'),
+    (p) => (p['graphs/survivors/sheet.json'].inputDataSets = ['kb', 'ka']),
+    (p) => (p['graphs/survivors/sheet.json'].inputDataSets = ['ka']),
+  ]) {
+    const file = survivalFile(change)
+    const inv = await run('read_worksheet', { ...file, includeResults: true, listOnly: true })
+    assert.equal(inv.project.graphs[0].refitAnalysis, undefined, String(change))
+    await assert.rejects(importBook(survivalLayout, { file }), /compatible/)
+  }
+  for (const change of [
+    (p) => (p['data/sets/ka.json'].title = 'Other'),
+    (p) => (p['data/tables/K/data.csv'] = '0,100,100\n1,120,85\n'),
+    (p) => (p['data/tables/K/data.csv'] = '0,100,100\n1,80,85\n1,78,79\n'),
+  ])
+    await assert.rejects(importBook(survivalLayout, { file: survivalFile(change) }), /Check the/)
+  const changed = survivalFile((p) => {
+    p['data/tables/K/data.csv'] = p['data/tables/K/data.csv'].replace('62.5', '65.5')
+  })
+  const v = await importBook(survivalLayout, { file: changed })
+  assert.deepEqual(
+    v.project[0].checks.filter((o) => !o.agrees).map((o) => o.field),
+    ['Group B · Survival (%) at 6'],
+  )
+  assert.ok(v.notes.some((s) => s.includes('differences')))
+  assert.equal(records.size, 0)
+})
+test('Review score weights for a recovered graph and change the visible panels before placement', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, read, records } = env
+  const { id } = await importBook(survivalLayout, { file: survivalFile(), dryRun: false })
+  const project = read(id)
+  const ids = [project.things.find((o) => o.chart).id]
+  const first = await run('assist_figure', {
+    id,
+    ids,
+    question: 'Compare survival test weights for this graph',
+    preview: true,
+  })
+  assert.ok(first.preview.startsWith('data:image/png;base64,'))
+  assert.deepEqual(
+    first.resultPlan.items.map((r) => r.name),
+    ['Kaplan–Meier', 'Cumulative score · Log-rank', 'Survival summary', 'Weight sensitivity'],
+  )
+  assert.ok(!JSON.stringify(first.resultPlan).includes('rows":['))
+  assert.equal(first.resultPlan.events.scoreWeights, 'standard')
+  const ask = (prior, question) => run('assist_figure', { question, previousResults: prior.resultPlan })
+  let revised = first
+  for (const q of [
+    'Use all five weights',
+    'Use Gehan–Breslow as primary',
+    'Use Fleming–Harrington weights 1 and 2',
+    'Show cumulative hazard',
+    'Show confidence bands',
+    'Hide censor marks',
+    'Keep the curves and the score plot',
+    'Add the risk table',
+    'Use two columns',
+  ])
+    revised = await ask(revised, q)
+  assert.deepEqual(
+    revised.resultPlan.items.map((r) => r.name),
+    ['Nelson–Aalen', 'Cumulative score · Fleming–Harrington', 'Number at risk'],
+  )
+  assert.deepEqual(revised.resultPlan.events, {
+    eventView: 'nelson',
+    weighting: 'fh',
+    fhEarly: 1,
+    fhLate: 2,
+    censorTicks: false,
+    curveCI: true,
+    scorePath: true,
+    scoreWeights: 'all',
+  })
+  for (const patch of [
+    { foo: 'invalid' },
+    { fhEarly: 11 },
+    { fhLate: null },
+    { curveCI: 0 },
+    { eventView: 'competing' },
+    { scorePath: false },
+    { scoreWeights: 'guess' },
+  ]) {
+    const previousResults = structuredClone(revised.resultPlan)
+    Object.assign(previousResults.events, patch)
+    await assert.rejects(
+      run('assist_figure', { question: 'Add the tests', previousResults }),
+      /previousResults\.events|reviewed survival|powers/i,
+    )
+  }
+  const graph = await run('analyze_figure', {
+    method: 'survival',
+    example: true,
+    options: { scorePath: true, scoreWeights: 'all' },
+    layout: { collection: 'survival', frames: true, slices: true },
+    dryRun: true,
+    preview: true,
+  })
+  assert.equal(graph.analysis.collections.find((c) => c.id === 'survival').name, 'Survival comparisons')
+  assert.ok(graph.preview)
+  assert.deepEqual(read(id), project)
+  assert.equal(records.size, 1)
 })

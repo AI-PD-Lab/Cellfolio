@@ -7,6 +7,7 @@ import re
 import zipfile
 
 import workbook_fits
+import workbook_survival
 from core import MAX_COLS, MAX_ROWS, integer, require
 
 # Disk subcolumn order. A displayed interval can have a different convention
@@ -289,14 +290,7 @@ def native(kind, p, r):
                 scope="Trapezoid areas with a fixed baseline. Peak filters stay in the saved results.",
             )
     if kind == "SURVIVAL":
-        data = obj(p.get("data"))
-        if data.get("eventCode") == 1 and data.get("censorCode") == 0:
-            return dict(
-                method="survival",
-                options=dict(censorTicks=obj(p.get("graph")).get("showCensoredSubjects") is not False),
-                shape="survival",
-                scope="Time and status by group. 1 = event, 0 = censored. Check group tests and interval settings.",
-            )
+        return workbook_survival.proposal(p, r)
 
 
 def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, drawings=None):
@@ -320,6 +314,7 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
     by_id = {u: i for i, u in enumerate(sheet_ids)}
     graph_index = {u: i for i, u in enumerate(graph_ids) if u}
     by_set = {}
+    result_owners = set()
     total = 0
     for i, (tb, _) in enumerate(tables):
         for j, u in enumerate(refs(tb.get("dataSets"), MAX_COLS)):
@@ -388,7 +383,12 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
             name = text(obj(v).get("title"), text(detail.get("name"), "Results " + str(j + 1)))
             entry["views"].append(dict(name=name, sheet=sheet, internal=detail.get("isInternal") is True))
             if sheet is not None and meta[sheet]["result"]:
-                meta[sheet].update(analysis=i, view=name)
+                if sheet in result_owners:
+                    meta[sheet].pop("analysis", None)
+                    meta[sheet].pop("view", None)
+                else:
+                    meta[sheet].update(analysis=i, view=name)
+                    result_owners.add(sheet)
         params = obj(load(prefix + "parameters.json").get("content")) if u else {}
         saved = obj(load(prefix + "results.json").get("content")) if u else {}
         entry["records"] = bool(params or saved)
@@ -397,19 +397,37 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
             entry["status"] = status
         equation = obj(obj(params.get("model")).get("equation"))
         entry["model"] = text(params.get("experimentalDesign"), text(equation.get("name")))
-        recipe = native(entry["kind"], params, saved)
+        totals = None
+        if entry["kind"] == "SURVIVAL":
+            linked = refs(s.get("inputDataSets"), 4096)
+            totals = workbook_survival.summary(saved, linked)
+            recipe = workbook_survival.proposal(params, saved, len(linked))
+            if (
+                recipe
+                and "codes" in recipe
+                and (not totals or not entry["calculated"] or s.get("isAllDataAnalyzed") is not True)
+            ):
+                recipe = None
+        else:
+            recipe = native(entry["kind"], params, saved)
         if (
             recipe
             and not entry["unresolved"]
             and (recipe["method"] != "fit_series" or workbook_fits.supported_input(entry, meta))
         ):
             entry["proposal"] = recipe
+            if totals:
+                scale = workbook_survival.display(s, params, entry, meta, totals)
+                if scale:
+                    entry["survivalScale"] = scale
         if i in collect:
             settings, trim1 = fields(params, 600, min(60000, remaining))
             remaining -= sum(len(row[0]) + len(str(row[1])) for row in settings)
             results, trim2 = fields(saved, 3600, min(280000, remaining))
             remaining -= sum(len(row[0]) + len(str(row[1])) for row in results)
             entry["record"] = dict(settings=settings, results=results, limited=trim1 or trim2)
+            if totals:
+                entry["record"]["eventResults"] = totals
             if trim1 or trim2:
                 reported += 1
             if entry.get("proposal", {}).get("method") == "fit_series":
@@ -421,6 +439,8 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
         s, entry = basic("graph", u, i)
         inputs(s, entry)
         fit = workbook_fits.linked_fit(entry, output["analyses"], meta)
+        if fit is None:
+            fit = workbook_survival.linked(entry, output["analyses"], meta)
         if fit is not None:
             entry["refitAnalysis"] = fit
         output["graphs"].append(entry)

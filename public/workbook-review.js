@@ -284,7 +284,8 @@ const WorkbookReview = (() => {
             const fit = active === 'graphs' ? P.linkedFit(initial, v) : null
             const row = `<label class="wp-item ${why ? 'wp-unlinked' : ''}"><input type="checkbox" data-wp-item="${i}" ${selected ? 'checked' : ''} ${why ? 'disabled' : ''}><span><b>${esc(title)}</b><small>${esc(why || detail)}</small></span></label>`
             if (fit == null) return row
-            return `<div class="wp-refit">${row}<label class="lab-check"><input type="checkbox" data-wp-refit="${i}" ${refits.has(i) ? 'checked' : ''} ${selected ? '' : 'disabled'}>Refit from measurements</label><small>${esc(p.analyses[fit].model || 'Separate curves')} · Check values before placing.</small></div>`
+            const events = p.analyses[fit].proposal?.method === 'survival'
+            return `<div class="wp-refit">${row}<label class="lab-check"><input type="checkbox" data-wp-refit="${i}" ${refits.has(i) ? 'checked' : ''} ${selected ? '' : 'disabled'}>${events ? 'Recalculate from events' : 'Refit from measurements'}</label><small>${esc(events ? 'Kaplan–Meier' : p.analyses[fit].model || 'Separate curves')} · Check values before placing.</small></div>`
           })
           .join('') +
         (source.length > limit
@@ -461,7 +462,7 @@ const WorkbookReview = (() => {
               ? num(checks.length, 'value') + ' checked against the saved results.'
               : ''
           const note = v.items.some((o) => o.refit)
-            ? 'Refitted curves follow their input values. Original results remain in separate sheets.'
+            ? 'Recalculated curves follow their input values. Original results remain in separate sheets.'
             : alert
               ? 'Saved curves and result sheets stay fixed when the input measurements change.'
               : v.outputs.length

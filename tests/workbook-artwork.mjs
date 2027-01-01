@@ -206,3 +206,103 @@ export function workbookCurves(change) {
     },
   })
 }
+
+// Two synthetic groups with the second group appearing first in the rows.
+// Reference statistics use exact tied risk-set counts. Reference survival
+// steps are products of the group-specific conditional proportions.
+export function workbookEvents(change, { event = 1, censor = 0, scale = 100 } = {}) {
+  return workbookArtwork({
+    change(binary) {
+      binary['graphs/survivors/data.bin'] = graph(
+        16,
+        ['Time to event', 'Days', 'Survival'],
+        ['Arm I', 'Arm II'],
+        scale,
+      )
+    },
+    content(parts) {
+      parts['document.json'].sheets.graphs.unshift('survivors')
+      parts['layouts/page/sheet.json'].linkedGraphSheets = ['survivors']
+      const key = 'analyses/survive/'
+      Object.assign(parts[key + 'sheet.json'], {
+        isCalculated: true,
+        isAllDataAnalyzed: true,
+        resultSheets: [{ uid: 'surv', title: 'Survival proportions' }],
+      })
+      parts[key + 'result_sheets/surv.json'] = {
+        name: 'Survival proportions',
+        dataSheet: 'km',
+        isInternal: false,
+      }
+      parts[key + 'parameters.json'] = {
+        content: {
+          data: { eventCode: event, censorCode: censor },
+          graph: { showCensoredSubjects: true, errorBars: 'NONE' },
+          calc: {
+            tabulate: 'EVENT',
+            probabilityAs: scale === 100 ? 'PERCENTAGE' : 'FRACTION',
+            twoGroupsLogrankTest: true,
+            twoGroupsGehanBreslowWilcoxonTest: true,
+          },
+        },
+      }
+      const group = (uid, medianSurvival) => ({
+        id: { col: { uid } },
+        value: { eventCount: 4, censoredCount: 2, impossibleDataRowCount: 0, medianSurvival },
+      })
+      const stat = (chiSquared, value) => ({ status: 'VALID', chiSquared, df: 1, pValue: { value } })
+      parts[key + 'results.json'] = {
+        content: {
+          status: { error: 'VALID' },
+          dataSummary: { second: group('j', 7), first: group('i', 5) },
+          curveComparison: {
+            logrankMantelCoxTest: stat(2302658 / 4411357, 0.46999656701633963),
+            gehanBreslowWilcoxonTest: stat(27 / 40, 0.4113137917762587),
+          },
+        },
+      }
+      parts['data/tables/E/data.csv'] =
+        [
+          [2, null, event],
+          [1, event, null],
+          [2, event, null],
+          [3, censor, censor],
+          [5, event, null],
+          [6, null, event],
+          [7, null, event],
+          [8, event, null],
+          [9, censor, censor],
+          [10, null, event],
+        ]
+          .map((r) => r.join(','))
+          .join('\n') + '\n'
+      parts['graphs/survivors/sheet.json'] = { title: 'Time to event', inputDataSets: ['ka', 'kb'] }
+      parts['data/sheets/km/sheet.json'] = {
+        title: 'Stored survival',
+        table: { uid: 'K', format: 'view', dataFormat: 'y_single', dataSets: ['ka', 'kb'], xDataSet: 'kx' },
+      }
+      for (const [k, title] of [
+        ['ka', 'Group A'],
+        ['kb', 'Group B'],
+        ['kx', 'Days'],
+      ])
+        parts['data/sets/' + k + '.json'] = { title }
+      const rows = [
+        [0, 1, 1],
+        [1, 5 / 6, null],
+        [2, 4 / 6, 5 / 6],
+        [3, 4 / 6, 5 / 6],
+        [5, 4 / 9, null],
+        [6, null, 5 / 8],
+        [7, null, 5 / 12],
+        [8, 2 / 9, null],
+        [9, 2 / 9, 5 / 12],
+        [10, null, 0],
+      ]
+      parts['data/tables/K/data.csv'] =
+        rows.map(([t, ...y]) => [t, ...y.map((v) => (v == null ? '' : v * scale))].join(',')).join('\n') +
+        '\n'
+      change?.(parts)
+    },
+  })
+}

@@ -47,6 +47,19 @@ const ResultPages = (() => {
       out.push({ id, name, ids: chosen.map((v) => v.id), arrangement })
     }
     const match = (choices, ...names) => names.map((pattern) => choices.find((v) => pattern.test(v.name)))
+    if (
+      result.method === 'survival' &&
+      (plots.some((v) => v.name.startsWith('Cumulative score · ')) ||
+        tables.some((v) => v.name === 'Weight sensitivity'))
+    ) {
+      add('survival', 'Survival comparisons', [
+        ...match(plots, /^(?:Kaplan–Meier|Cumulative events|Nelson–Aalen)$/, /^Cumulative score · /),
+        ...match(tables, /^Survival summary$/, /^Weight sensitivity$/),
+        ...(!tables.some((v) => v.name === 'Weight sensitivity')
+          ? match(tables, /^Group score contributions$/)
+          : []),
+      ])
+    }
     if (result.method === 'curve_set') {
       add('curves', 'Model comparison', [
         ...match(plots, /^Candidate curves$/, /^Comparison by /, /^Residuals$/),

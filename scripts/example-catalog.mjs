@@ -18,6 +18,7 @@ const sections = [
       ['signal-panels', 'Compare signal traces', 'Explore four linked views of the same simulated worksheet.'],
       ['rebuilt-signals', 'Rebuilt signals', 'Change the measurements and compare a live summary with a saved curve.'],
       ['recovered-panels', 'Custom graph layout', 'Move the three panels, resize their frames and check the recovered axes on simulated data.'],
+      ['signal-retention', 'Signal retention', 'Compare two simulated time courses and inspect five weighted tests.'],
       ['leave-one-out', 'Leave one out', 'Refit a simulated time course without each time point. Compare the curves, coefficient changes and prediction errors.'],
       ['model-stability', 'Model stability', 'Fit four equations to 1,000 shared samples. Compare their rankings, weighted curves and errors on omitted rows.'],
       ['paired-refits', 'Paired curve refits', 'Compare two simulated signals, inspect their shared fit and repeat 800 paired refits.'],

@@ -134,6 +134,91 @@ class Times(unittest.TestCase):
         self.assertNotIn("Log-rank", t)
         self.assertIsNone(t["Group hazard ratios"][0][-3])
 
+    def test_sensitivity_and_scores_at_each_event(self):
+        rows = [
+            [1, 1, "A"],
+            [2, 0, "A"],
+            [3, 1, "A"],
+            [7, 1, "A"],
+            [1, 0, "B"],
+            [3, 1, "B"],
+            [3, 0, "B"],
+            [5, 1, "B"],
+            [8, 0, "B"],
+        ]
+        titles = {
+            "logrank": "Log-rank",
+            "gb": "Gehan–Breslow",
+            "tw": "Tarone–Ware",
+            "peto": "Peto–Peto",
+            "fh": "Fleming–Harrington",
+        }
+        from statsmodels.stats.multitest import multipletests
+
+        for weight, label in titles.items():
+            tables, plots = run(
+                "survival", rows, weighting=weight, scoreWeights="all", scorePath=True, fhEarly=0, fhLate=1
+            )
+            summaries = tables["Weight sensitivity"]
+            self.assertEqual(len(summaries), 5)
+            self.assertEqual(summaries[0][0], label)
+            self.assertEqual({r[0] for r in summaries}, set(titles.values()))
+            close(summaries[0][1:4], tables[label][0])
+            close([r[4] for r in summaries], multipletests([r[3] for r in summaries], method="holm")[1])
+            path = tables["Scores at event times"]
+            self.assertEqual(len(path), 8)
+            self.assertEqual([r[0] for r in path[::2]], [1, 3, 5, 7])
+            self.assertEqual([r[2] for r in path], [4, 5, 2, 4, 1, 2, 1, 1])
+            close([r[4] for r in path[:4]], [4 / 9, 5 / 9, 2 * 2 / 6, 2 * 4 / 6])
+            close([r[6] for r in path], [(r[3] - r[4]) * r[5] for r in path])
+            for i in [0, 1]:
+                a = np.asarray([r[6] for r in path[i::2]])
+                close([r[7] for r in path[i::2]], np.cumsum(a))
+                close(path[-2 + i][-2:], tables["Group score contributions"][i][-2:])
+                close([y[1] for y in plots[-1]["series"][i]["points"]], np.r_[0, np.cumsum(a)])
+            self.assertEqual(plots[0]["title"], "Kaplan–Meier")
+            self.assertEqual(plots[-1]["title"], "Cumulative score · " + label)
+            if weight == "fh":
+                close([r[5] for r in path[::2]], [0, 1 / 9, 1 - 8 / 9 * 4 / 6, 1 - 8 / 9 * 4 / 6 * 2 / 3])
+            if weight == "gb":
+                close([r[5] for r in path[::2]], [9, 6, 3, 2])
+
+    def test_prespecified_family_and_degenerate_risk_sets(self):
+        rows = [[1, 1, "A"], [2, 0, "A"], [3, 0, "B"], [4, 0, "B"]]
+        t, plots = run(
+            "survival", rows, weighting="fh", fhEarly=0, fhLate=1, scoreWeights="standard", scorePath=True
+        )
+        self.assertEqual(
+            [r[0] for r in t["Weight sensitivity"]], ["Fleming–Harrington", "Log-rank", "Gehan–Breslow"]
+        )
+        self.assertEqual(t["Weight sensitivity"][0][1:], [None] * 4)
+        close(t["Weight sensitivity"][1][-1], min(1.0, 3 * stats.chi2.sf(1.0, 1)))
+        self.assertEqual(t["Scores at event times"][0][5], 0)
+        t, _ = run("survival", [[1, 1, "A"], [1, 1, "B"]], scoreWeights="standard")
+        self.assertEqual(len(t["Weight sensitivity"]), 2)
+        self.assertTrue(all(r[-1] is None for r in t["Weight sensitivity"]))
+        t, plots = run("survival", [[1, 0, "A"], [2, 0, "B"]], scoreWeights="all", scorePath=True)
+        self.assertNotIn("Weight sensitivity", t)
+        self.assertNotIn("Scores at event times", t)
+        self.assertEqual(len(plots), 1)
+        t, _ = run("survival", rows)
+        self.assertNotIn("Weight sensitivity", t)
+        self.assertNotIn("Scores at event times", t)
+        with self.assertRaises(ValueError):
+            run("survival", rows, scoreWeights="unknown")
+
+    def test_custom_source_event_codes(self):
+        rows = [[1, 0, None], [2, 1, 1], [3, None, 0]]
+        tables, _ = run("reshape", rows, reshape="events", eventCode=0, censorCode=1)
+        self.assertEqual(
+            tables["Events by group"], [[1, 1, "B", 1], [2, 0, "B", 2], [2, 0, "C", 2], [3, 1, "C", 3]]
+        )
+        tables, _ = run("reshape", [[0, 5, -2], [1, -2, 5]], reshape="events", eventCode=5, censorCode=-2)
+        self.assertEqual([r[1] for r in tables["Events by group"]], [1, 0, 0, 1])
+        for pair in [(1, 1), (1, 3), (0.25, 1), (1000001, 1)]:
+            with self.assertRaises(ValueError):
+                run("reshape", rows, reshape="events", eventCode=pair[0], censorCode=pair[1])
+
     def test_trend(self):
         rows = [
             [time + 2 * j, event, label]

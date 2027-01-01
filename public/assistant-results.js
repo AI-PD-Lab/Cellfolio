@@ -359,6 +359,8 @@ const AssistantResults = (() => {
   }
   function intent(value) {
     const q = clean(value)
+    const events = AssistantSurvival.intent(q)
+    if (events) return events
     const omit = omissionRequest(q)
     if (omit) return omit
     const refits = refitIntent(q)
@@ -454,6 +456,8 @@ const AssistantResults = (() => {
   }
   function revision(value, prior) {
     const q = clean(value)
+    const event = prior?.events && AssistantSurvival.revision(q, prior.events)
+    if (event) return event
     const omission = prior?.omissions && omissionRevision(q)
     if (omission) return omission
     const changes = prior?.refits && refitRevision(q)
@@ -535,7 +539,11 @@ const AssistantResults = (() => {
     check(update || request, 'Ask for a set of results, panel order or layout.')
     const sampling = update ? !!previous.refits : !!request.refits
     const omitted = update ? !!previous.omissions : !!request.omissions
-    check(!(sampling && omitted), 'Review sampling and omission settings separately.')
+    const survival = update ? !!previous.events : !!request.events
+    check(
+      [sampling, omitted, survival].filter(Boolean).length <= 1,
+      'Review sampling, omission and survival settings separately.',
+    )
     const diagnostics = update
       ? previous.diagnostics === true || (!sampling && !omitted && !!update.reviewCurve)
       : ['diagnostics', 'influence'].includes(request.collection)
@@ -572,7 +580,17 @@ const AssistantResults = (() => {
         )
       : null
     if (omissions) Object.assign(options, omissions)
+    const events = survival
+      ? AssistantSurvival.settings(
+          link.method,
+          options,
+          update ? previous.events : null,
+          update?.events || request?.events,
+        )
+      : null
+    if (events) Object.assign(options, events)
     const result = await calculate({ method: link.method, table: Worksheets.contents(sheet), options })
+    const eventNotes = events ? AssistantSurvival.describe(result) : []
     const stable = refits?.curveRefitScope === 'stability'
     const counts =
       refits &&
@@ -610,6 +628,7 @@ const AssistantResults = (() => {
       choices = keep.map((row) => {
         const item = match(row)
         if (item) return item
+        if (events && update.events) return AssistantSurvival.remap(row, list, events)
         if (omitted && (update.omissions || update.reviewCurve)) {
           const key = link.method === 'fit_series' ? row.name.split(' · ')[0] : row.name
           const named = list.filter(
@@ -636,13 +655,15 @@ const AssistantResults = (() => {
       if (update.named) {
         const { selected, action } = update.named
         const items = selected.map((name) =>
-          list.find((x) => x.name === name || (omitted && x.name.startsWith(name + ' · '))),
+          list.find((x) => x.name === name || ((omitted || events) && x.name.startsWith(name + ' · '))),
         )
         check(
           items.every(Boolean) && new Set(items).size === items.length,
-          omitted
-            ? 'Choose distinct available omission results. Check the refit table.'
-            : 'Choose distinct available bootstrap results. Check the fit and the derived readings.',
+          events
+            ? 'Choose different available survival panels. Set reading times before requesting the selected times table.'
+            : omitted
+              ? 'Choose distinct available omission results. Check the refit table.'
+              : 'Choose distinct available bootstrap results. Check the fit and the derived readings.',
         )
         if (action === 'add') choices = [...new Set([...choices, ...items])]
         else if (action === 'remove') {
@@ -708,10 +729,12 @@ const AssistantResults = (() => {
       ...(reviewCurve != null ? { reviewCurve } : {}),
       ...(refits ? { refits } : {}),
       ...(omissions ? { omissions } : {}),
+      ...(events ? { events } : {}),
       items: choices.map(({ id, name }) => ({ id, name })),
     }
     const outputs = choices.map(({ kind, index }) => ({ kind, index }))
     const text = [result.title + ' · ' + sheet.name, ...choices.map((v, i) => i + 1 + '. ' + v.name)]
+    text.push(...eventNotes)
     const reviewed = result.tables.find((t) => t.name === 'Diagnostic model')?.rows[0]
     if (reviewed) text.push('Checked model · ' + reviewed[0])
     if (omissions) {

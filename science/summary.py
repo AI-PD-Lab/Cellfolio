@@ -454,7 +454,7 @@ def transform(a):
     DATA,
     "groups",
     "Select columns in the required order. Arithmetic compares each column to the first.",
-    ["reshape", "seriesWidth", "start", "stop", "every"],
+    ["reshape", "seriesWidth", "eventCode", "censorCode", "start", "stop", "every"],
 )
 def reshape(a):
     mode = a.opt("reshape", "long")

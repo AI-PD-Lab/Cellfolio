@@ -63,6 +63,8 @@ def step_data(x, values, start):
         "timePercentiles",
         "reverseKM",
         "weighting",
+        "scoreWeights",
+        "scorePath",
         "fhEarly",
         "fhLate",
         "scoreTrend",
@@ -207,8 +209,9 @@ def survival(a):
     a.note(
         "Right-censored data. At-risk counts precede each time. Events precede censoring at ties. Pointwise survival limits use Greenwood variance on the log–log scale."
     )
-    if extra:
-        a.plot(**extra)
+    for plot in extra:
+        if plot:
+            a.plot(**plot)
     if reverse:
         a.plot(
             "Potential follow-up",

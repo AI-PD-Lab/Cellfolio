@@ -44,7 +44,7 @@ class RiskSets:
         return self.y[use][:, [i, j]], self.d[use][:, [i, j]]
 
 
-def scores(y, d, weight="logrank", powers=(0, 0)):
+def event_terms(y, d, weight, powers):
     """Under the null, tied event counts conditional on risk sets are multivariate hypergeometric."""
     n = y.sum(axis=1)
     events = d.sum(axis=1)
@@ -61,8 +61,13 @@ def scores(y, d, weight="logrank", powers=(0, 0)):
         w = n
     else:
         w = np.ones(len(n))
-    total = w @ (d - expected)
     v = events * (n - events) / np.maximum(1, n - 1) * w**2
+    return expected, p, w, v
+
+
+def scores(y, d, weight="logrank", powers=(0, 0)):
+    expected, p, w, v = event_terms(y, d, weight, powers)
+    total = w @ (d - expected)
     # Off-diagonal entries plus the row-sum constraint avoid cancellation
     # in the small diagonal variances of very unbalanced groups.
     cov = -p.T @ (v[:, None] * p)
@@ -176,11 +181,99 @@ def group_ratios(a, names, sets, pairs):
     )
 
 
+def weight_checks(a, sets, weight, powers, reference):
+    mode = a.opt("scoreWeights", "none")
+    if mode == "none":
+        return
+    compare = ["logrank", "gb"] if mode == "standard" else list(TEST_NAMES)
+    # Keep the requested family, even if an event pattern makes one set of
+    # weights unusable. Count it conservatively as p=1 only inside Holm.
+    keys = list(dict.fromkeys([weight, *compare]))
+    rows = []
+    for key in keys:
+        values = reference if key == weight else chisq(*scores(sets.y, sets.d, key, powers)[:2])
+        rows.append([TEST_NAMES[key], *values])
+    p = adjust([row[-1] if row[-1] is not None else 1.0 for row in rows], "holm")
+    a.table(
+        "Weight sensitivity",
+        ["Group test", "Chi-square", "df", "p", "Holm p"],
+        [[*row, adjusted if row[-1] is not None else None] for adjusted, row in zip(p, rows)],
+    )
+    a.note(
+        f"The first row uses the primary test ({TEST_NAMES[weight]}). Holm adjustment spans {len(rows)} prespecified global tests, counting unavailable rows conservatively. Blank rows are not estimable. Choose the primary weighting before inspecting the curves."
+    )
+    if "fh" in keys and weight != "fh":
+        a.note(
+            f"Fleming–Harrington sensitivity weights use pooled survival just before each event, S^{powers[0]:g} × (1 − S)^{powers[1]:g}."
+        )
+
+
+def score_path(a, sets, names, weight, powers):
+    """Expose the contributions to the selected score, without sequential tests."""
+    if not a.opt("scorePath", False):
+        return
+    size = sets.d.size
+    require(
+        size <= 99000, "Choose fewer groups or event times for the score table, or turn off the score path."
+    )
+    expected, p, w, v = event_terms(sets.y, sets.d, weight, powers)
+    steps = w[:, None] * (sets.d - expected)
+    total = np.cumsum(steps, axis=0)
+    variance = np.cumsum(v[:, None] * p * (1 - p), axis=0)
+    a.table(
+        "Scores at event times",
+        [
+            "Time",
+            "Group",
+            "At risk",
+            "Observed",
+            "Expected",
+            "Weight",
+            "Increment",
+            "Cumulative score",
+            "Cumulative variance",
+        ],
+        (
+            [
+                x,
+                name,
+                sets.y[i, j],
+                sets.d[i, j],
+                expected[i, j],
+                w[i],
+                steps[i, j],
+                total[i, j],
+                variance[i, j],
+            ]
+            for i, x in enumerate(sets.x)
+            for j, name in enumerate(names)
+        ),
+    )
+    a.note(
+        "Score increments are the primary weight times observed minus expected events for each group at each pooled event time. The cumulative path is descriptive. It does not supply sequential tests or stopping boundaries."
+    )
+    return dict(
+        title="Cumulative score · " + TEST_NAMES[weight],
+        x=a.names[0],
+        y="Weighted observed − expected",
+        series_list=[
+            series(name, "step", np.r_[0, sets.x], np.r_[0, total[:, j]], paint=j)
+            for j, name in enumerate(names)
+        ],
+        legend=len(names) <= 9,
+    )
+
+
 def compare(a, t, status, groups, names):
     if len(names) < 2 or not sum(status):
-        if a.opt("scoreTrend", False) or a.opt("hazardRatio", "none") != "none":
+        if (
+            a.opt("scoreTrend", False)
+            or a.opt("hazardRatio", "none") != "none"
+            or a.opt("scoreWeights", "none") != "none"
+            or a.opt("scorePath", False)
+        ):
             a.note("Group comparisons require events and at least two groups.")
-        return None
+        return []
     sets = RiskSets(t, status, groups, names)
     weight = a.opt("weighting", "logrank")
     title = TEST_NAMES[weight]
@@ -246,7 +339,9 @@ def compare(a, t, status, groups, names):
             )
     else:
         pairs = [(0, j) for j in range(1, len(names))]
-    return group_ratios(a, names, sets, pairs)
+    ratios = group_ratios(a, names, sets, pairs)
+    weight_checks(a, sets, weight, powers, test)
+    return [ratios, score_path(a, sets, names, weight, powers)]
 
 
 def first_crossing(x, curve, threshold):
