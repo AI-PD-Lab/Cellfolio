@@ -115,6 +115,7 @@ const ProteinUI = (() => {
     const load = (model) => session || (data == null ? P.bundled(pdbCode, model) : P.parse(data, model))
     let parsed = layer?.trace?.drawing ? null : load()
     const original = layer?.trace
+    let volume = null
     function starting() {
       if (original) return clone(original.drawing)
       const included = []
@@ -125,7 +126,7 @@ const ProteinUI = (() => {
         included.push(c.key)
       }
       if (!included.length) throw Error('Choose a smaller drawing from the source viewer.')
-      return P.sketch(parsed, included)
+      return P.sketch(parsed, included, [], volume)
     }
     let drawing = starting(),
       view = P.style(original?.view || {}, drawing)
@@ -170,6 +171,23 @@ const ProteinUI = (() => {
       frame = null,
       busy = false,
       gesture = null
+    const maps = ProteinMapsUI.create({
+      form,
+      q,
+      button,
+      range,
+      select,
+      color,
+      redraw,
+      schedule,
+      read: () => ({ drawing, view, volume, parsed }),
+      accept: (art, map, style) => {
+        drawing = art
+        volume = map
+        if (style) view.density = style
+        else delete view.density
+      },
+    })
     const setting = (k) => dialog.querySelector('[data-pr-field="' + k + '"]')
     const over = (k) => (view.chains || []).find((c) => c.key === k) || {}
     function changeOverride(key, values) {
@@ -276,6 +294,7 @@ const ProteinUI = (() => {
           parsed,
           drawing.chains.map((c) => c.key),
           Array.from(ids),
+          volume,
         )
         if (view.components) view.components = view.components.filter((c) => ids.has(c.id))
         if (!view.components?.length) delete view.components
@@ -572,13 +591,15 @@ const ProteinUI = (() => {
       q('note').textContent = q('retain').checked
         ? 'The editable icon keeps simplified shapes for included chains' +
           (drawing.components?.length ? ' and components' : '') +
+          (drawing.density ? ' and the sampled map' : '') +
           ', even if hidden. The source file is discarded.'
         : 'Only the current 2D projection will be saved. You can still recolor individual paths.'
       if (layer?.parts || layer?.partSets)
         q('note').textContent += ' Changing the view resets individual path edits.'
       if (previewing)
         q('note').textContent = 'The active range is included. Choose Clear selection to drop its preview.'
-      submit.disabled = busy || !current || (!layer && !q('save').checked && !q('insert').checked)
+      submit.disabled =
+        busy || maps.loading() || !current || (!layer && !q('save').checked && !q('insert').checked)
       if (!layer) submit.textContent = q('save').checked ? 'Save icon' : 'Add to figure'
     }
     function guide() {
@@ -689,13 +710,21 @@ const ProteinUI = (() => {
         )
         divider = draft.span
         current = t
-        if (gesture?.moved && t.segments.length > 400 && !t.illustration.marks && !t.illustration.skin)
+        if (
+          gesture?.moved &&
+          t.segments.length > 400 &&
+          !t.illustration.marks &&
+          !t.illustration.skin &&
+          !t.illustration.density
+        )
           fastProjection(scene, t)
         else scene.innerHTML = svg(t)
         q('point').textContent =
           tab === 'details'
             ? 'Click the start and end of a range · Drag to turn'
             : 'Drag to turn · Shift-drag to roll · Scroll to zoom'
+        if (tab === 'map' && t.illustration.density && !t.illustration.density.path && !draft.quick)
+          q('point').textContent = 'No visible contours here. Try a different level or section.'
         if (tab === 'components' && hits.length)
           q('point').textContent = 'Click a component to edit it · Drag to turn'
         if (divider && tab === 'look') {
@@ -717,6 +746,11 @@ const ProteinUI = (() => {
       if (!frame) frame = requestAnimationFrame(render)
     }
     function populate() {
+      const miniView = () => {
+        const v = { ...previewBand() }
+        if (v.density) v.density = { ...v.density, hidden: true }
+        return v
+      }
       q('looks').innerHTML = Object.entries(P.styles)
         .map(([k, label]) => {
           // Use the active drawing for small previews, sampling only visible
@@ -729,7 +763,7 @@ const ProteinUI = (() => {
                 ? trace
                 : P.project(
                     drawing,
-                    { ...previewBand(), style: k, core: 'trace', mode: 'one', cutaway: 0, light: 0.65 },
+                    { ...miniView(), style: k, core: 'trace', mode: 'one', cutaway: 0, light: 0.65 },
                     false,
                     undefined,
                     undefined,
@@ -746,7 +780,7 @@ const ProteinUI = (() => {
             trace.segments.length < 1100
           ) {
             try {
-              trace = P.project(drawing, { ...previewBand(), style: k }, false)
+              trace = P.project(drawing, { ...miniView(), style: k }, false)
             } catch {}
           }
           let mark = ''
@@ -767,6 +801,7 @@ const ProteinUI = (() => {
               segments,
               illustration: {
                 ...trace.illustration,
+                density: undefined,
                 style: k,
                 marks: stride === 1 ? trace.illustration?.marks : undefined,
                 widths: segments.map(() => w),
@@ -787,7 +822,8 @@ const ProteinUI = (() => {
         button('tab:turn', 'Camera', tab === 'turn') +
         button('tab:chains', 'Chains', tab === 'chains') +
         button('tab:details', 'Ranges', tab === 'details') +
-        (sourceGroups().length ? button('tab:components', 'Ligands', tab === 'components') : '')
+        (sourceGroups().length ? button('tab:components', 'Ligands', tab === 'components') : '') +
+        button('tab:map', 'Map', tab === 'map')
       let html = ''
       if (tab === 'look') {
         const swatches = Object.entries(P.palettes)
@@ -860,6 +896,8 @@ const ProteinUI = (() => {
           range('near', 'Front', view.near, 0.01, 1) +
           '</div>' +
           '<p>Illustration only. Width and shading describe the drawing. They do not measure molecular volume or surface area.</p>'
+      } else if (tab === 'map') {
+        html = maps.fields()
       } else if (tab === 'components') {
         html = components()
       } else if (tab === 'details') {
@@ -926,6 +964,10 @@ const ProteinUI = (() => {
       }
       const last = q('fields').scrollTop
       q('fields').innerHTML = html
+      if (tab === 'map') {
+        maps.update()
+        if (!drawing.density) icons()
+      }
       for (const [k, v] of [
         ['back', 'Previous component'],
         ['next', 'Next component'],
@@ -951,7 +993,7 @@ const ProteinUI = (() => {
     }
     const at = (i) => (parsed?.chains || drawing.chains)[i]
     function setIncluded(keys) {
-      drawing = P.sketch(parsed, keys, Array.from(chosenGroups()))
+      drawing = P.sketch(parsed, keys, Array.from(chosenGroups()), volume)
       view.chains = (view.chains || []).filter((t) => keys.includes(t.key))
       if (view.bands) view.bands = view.bands.filter((b) => keys.includes(b.key))
       previewing = false
@@ -978,12 +1020,14 @@ const ProteinUI = (() => {
       const el = e.target,
         k = el.dataset.prField
       if (!k) {
+        if (el.id === 'pr-mapFile') return maps.inputField('file', el)
         if (el.id === 'pr-hideBand') return bandInput('hidden', el)
         info()
         return
       }
       try {
         const [key, i] = k.split(':')
+        if (key === 'map') return i === 'frame' ? undefined : maps.inputField(i, el)
         if (groupInput(key, el)) return
         if (key === 'band') return bandInput(i, el)
         if (key === 'model') {
@@ -1016,6 +1060,7 @@ const ProteinUI = (() => {
       if (!v) return
       const [cmd, arg] = v.split(':')
       try {
+        if (cmd === 'map') return maps.action(arg)
         if (cmd === 'svg') {
           if (frame) render()
           if (!current) return
@@ -1038,6 +1083,8 @@ const ProteinUI = (() => {
           view.near = 1
         }
         if (cmd === 'reset') {
+          maps.reset()
+          volume = null
           previewing = false
           firstPoint = null
           draftBand = null

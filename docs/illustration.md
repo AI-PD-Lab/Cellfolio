@@ -434,6 +434,20 @@ Open **Home → Templates → Protein cutaways** or [download the two-page proje
 
 The envelope is an illustration of the backbone. Its contours show relative depth in the drawing. It has no physical scale and does not report molecular area or volume. For surfaces from calibrated image data, open **3D stack** in Image Lab.
 
+### Show a volume map
+
+Open **Home → Templates → Volume views** or [download the editable example](downloads/volume-views.cfpack). Each panel uses the same simulated grid and two illustrative paths. Double-click a panel and choose **Map** to compare the drawings at the same contour level.
+
+<p align="center"><img src="images/gallery/volume-views.png" width="900" alt="Three panels show a wire mesh, a single section and a shaded surface on the same pair of paths"></p>
+
+1. Open a coordinate file or a saved session, then choose **Map → Choose a map**. Drop an uncompressed real-valued MRC, MAP, MRCS, REC or CCP4 volume onto this panel. Choose **Source** to see its dimensions, check spacing, pick a volume from a series or change how finely Cellfolio samples it.
+2. Check **Position**. When the original structure and an orthogonal, calibrated map already share coordinates, Auto uses the XYZ origin. If that field is zero or absent and the grid starts are nonzero, it uses the starts and voxel spacing. When the two disagree, choose the intended field. Cellfolio applies the saved camera to both drawings for a session in the same scene coordinates.
+3. For an included icon, a reopened drawing or a grid without orthogonal calibration, use **Center by eye**. Move, turn, scale or mirror the map independently. The panel marks manual adjustments. Check the original files for orientation and handedness. Cellfolio does not fit structures to maps or expand crystallographic symmetry.
+4. In **View**, place the map in front of or behind the drawing. Try **Wire mesh**, **Contour stack**, **Single slice**, **Shaded surface**, **Solid surface** or **Silhouette edge**. The level is a percentage of the sampled intensity range. Move the section or change the start and end of the visible slab. Drag the preview to rotate both layers.
+5. Keep the 3D view to retain a normalized 8-bit display grid with at most 64 samples per side, even when hidden. Turn off **Keep editable 3D view** to save only the visible paths. The original map, file name, units, header and intensity scale are discarded. Keep your source files for measurements in [Image Lab](guide.md#open-a-range-from-a-large-stack).
+
+<p align="center"><img src="images/volume-map.png" width="960" alt="The Map tab shows a contour-level histogram, line color, opacity and plane controls"></p>
+
 ### Choose components in a structure
 
 Open a PDB, mmCIF or supported session file. **Ligands** appears when the chosen drawing contains extra groups. The bundled backbone drawings omit these records.

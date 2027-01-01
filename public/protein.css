@@ -959,3 +959,234 @@
 #dialog .prEnvelope input[type='range'] {
   width: 100%;
 }
+
+/* Volume maps */
+#dialog .pr #pr-tabs:has([data-pr='tab:map']) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#dialog .pr #pr-tabs:has([data-pr='tab:map']):has([data-pr='tab:components']) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#dialog .pr #pr-tabs:has([data-pr='tab:map']) button {
+  font-size: 12px;
+  padding: 4px 1px;
+}
+#dialog .pr #pr-mapFile {
+  display: none;
+}
+#pr-mapPanel,
+.prMapOpen,
+.prMapTypes,
+.prMapLevel {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+#pr-mapPanel {
+  grid-template-columns: minmax(0, 1fr);
+}
+#pr-mapPanel.prMapOver {
+  outline: 2px solid var(--purple);
+  outline-offset: -1px;
+  border-radius: 12px;
+}
+#pr-mapPanel :is(p, dl) {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+}
+#pr-mapPanel dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+#pr-mapPanel dt {
+  color: #696e86;
+}
+#pr-mapPanel dd {
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.prMapOpen {
+  justify-items: center;
+  align-content: center;
+  border: 1px dashed #b6aadf;
+  border-radius: 12px;
+  background: #f9f8ff;
+  padding: 20px;
+  text-align: center;
+  gap: 7px;
+  min-height: 158px;
+}
+.prMapOpen strong {
+  font-size: 14px;
+}
+.prMapOpen span,
+.prMapTypes span,
+#pr-mapValue {
+  color: #6a708a;
+  font-size: 12px;
+}
+.prMapOpen svg {
+  width: 26px;
+  height: 26px;
+  color: var(--purple);
+}
+#dialog .pr #pr-mapPanel button {
+  margin: 0;
+  min-height: 29px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #53409e;
+}
+#dialog .pr #pr-mapPanel button:hover {
+  border-color: var(--purple);
+  background: #f4f1ff;
+}
+#dialog .pr #pr-mapPanel .prMapOpen button {
+  color: white;
+  background: var(--purple);
+  padding: 8px 14px;
+  margin-top: 6px;
+}
+#dialog .pr #pr-mapPanel button[data-pr='map:remove'] {
+  color: #a63a51;
+}
+.prMapTypes {
+  border-top: 1px solid var(--line);
+  gap: 5px;
+}
+.prMapTypes b {
+  padding-top: 12px;
+}
+.prMapHeading,
+.prMapFoot,
+.prMapColor,
+.prMapColor > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.prMapHeading > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+.prMapHeading b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prMapHeading span {
+  color: #696f87;
+  font-size: 11.5px;
+}
+#pr-mapAnchor {
+  color: #33756b;
+  font-weight: 600;
+}
+#pr-mapAnchor.prMapManual,
+.prMapWarning {
+  color: #98631f;
+}
+.prMapWarning {
+  font-size: 12px;
+}
+#dialog .pr #pr-mapPanel .prMapTabs {
+  display: flex;
+  gap: 3px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+#dialog .pr #pr-mapPanel .prMapTabs button {
+  flex: 1;
+  border: none;
+  color: #60677d;
+}
+#dialog .pr #pr-mapPanel .prMapTabs button.is-pr {
+  color: #533aba;
+  background: #efecff;
+}
+.prMapTurns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.prMapTurns :is(input, label) {
+  min-width: 0;
+}
+.prMapPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  align-items: end;
+}
+.prMapPair :is(input, label, select),
+.prMapLevel input {
+  min-width: 0;
+}
+.prMapLevel {
+  gap: 4px;
+}
+#pr-mapValue {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.prMapColor {
+  align-items: flex-end;
+  justify-content: flex-start;
+  gap: 15px;
+}
+.prMapColor > div {
+  gap: 7px;
+  height: 33px;
+}
+#dialog .pr #pr-mapPanel .prMapColor button {
+  border-radius: 50%;
+  height: 23px;
+  width: 23px;
+  min-height: 0;
+  padding: 0;
+  background: var(--map-ink);
+  border: 2px solid white;
+  box-shadow: 0 0 0 1px #e0deec;
+}
+#dialog .pr #pr-mapPanel .prMapColor button:hover {
+  box-shadow: 0 0 0 2px var(--purple);
+}
+.prMapHist {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  position: relative;
+  height: 34px;
+  margin: 0 7px;
+  border-bottom: 1px solid var(--line);
+}
+.prMapHist i {
+  border-radius: 2px 2px 0 0;
+  background: #c7c3ec;
+  flex: 1;
+}
+.prMapHist b {
+  position: absolute;
+  height: 34px;
+  bottom: -1px;
+  width: 2px;
+  background: #5845c7;
+}
+@media (max-width: 980px) {
+  #dialog .pr #pr-tabs:has([data-pr='tab:map']):has([data-pr='tab:components']) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .prMapColor > div {
+    gap: 5px;
+  }
+}

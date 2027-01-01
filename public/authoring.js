@@ -246,8 +246,8 @@ function createAuthoring(engine, library) {
       'Insert or update a native molecular drawing. For SMILES, structure files, layout and calculated properties, use draw_chemical and inspect_chemical.',
     ],
     protein: [
-      'action id layerName x y w h name text pdbCode model include components drawing values retain resetParts',
-      'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Use inspect_protein for the optional components to include by ID. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
+      'action id layerName x y w h name text pdbCode model include components drawing map values retain resetParts',
+      'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Use inspect_protein for the optional components to include by ID. Attach a local volume with import_protein, adjust values.density and use action removeMap to clear it. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
     ],
     branch: [
       'action id layerName start end root targets count route arms color weight values index',
@@ -1555,7 +1555,7 @@ function createAuthoring(engine, library) {
         }
         const items = resolve(ids ?? selected)
         const code = items.length === 1 && ProteinArt.fromIcon(items[0])
-        if (code && action === 'update') {
+        if (code && (action === 'update' || action === 'replaceMap')) {
           const icon = items[0]
           check(!icon.locked, 'Unlock this protein icon first.')
           check(
@@ -1563,6 +1563,7 @@ function createAuthoring(engine, library) {
             'Set resetParts to replace individual path edits.',
           )
           const art = ProteinArt.sketch(ProteinArt.bundled(code, a.model), a.include, a.components)
+          if (action === 'replaceMap') art.density = ProteinArt.maps.read(a.map)
           icon.kind = 'image'
           icon.pdbCode = code
           icon.iconName = title(a.name || library.find((row) => row.id === icon.key)?.name || 'PDB ' + code)
@@ -1579,12 +1580,24 @@ function createAuthoring(engine, library) {
           o.trace = ProteinArt.fixed(o.trace)
           return items
         }
-        check(action === 'update' && object(a.values), 'Use update with view settings or fix.')
+        check((action === 'update' && object(a.values)) || ['removeMap', 'replaceMap'].includes(action), 'Use update with view settings, removeMap or fix.')
         check(
           (!o.parts && !o.partSets) || a.resetParts === true,
           'Reprojection changes individual paths. Use resetParts to discard per-path edits.',
         )
-        o.trace = ProteinArt.project(o.trace.drawing, { ...o.trace.view, ...a.values }, a.retain !== false)
+        const drawing = { ...o.trace.drawing }
+        const values = { ...o.trace.view, ...a.values }
+        if (action === 'replaceMap') {
+          drawing.density = ProteinArt.maps.read(a.map)
+          if (a.values?.density === undefined) delete values.density
+        } else if (action === 'removeMap') {
+          check(drawing.density, 'This illustration has no attached map.')
+          delete drawing.density
+          delete values.density
+        } else if (object(a.values.density)) {
+          values.density = { ...o.trace.view.density, ...a.values.density }
+        }
+        o.trace = ProteinArt.project(drawing, values, a.retain !== false)
         delete o.src
         delete o.parts
         delete o.partSets
@@ -2264,7 +2277,7 @@ function createAuthoring(engine, library) {
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.chemical ? { chemical: {atoms:o.chemical.atoms.length,bonds:o.chemical.bonds.length,style:o.chemical.style.look} } : {}),
-      ...(o.trace?.illustration ? { protein: {editable: !!o.trace.drawing,style:o.trace.illustration.style,segments:o.trace.segments.length} } : {}),
+      ...(o.trace?.illustration ? { protein: {editable: !!o.trace.drawing,style:o.trace.illustration.style,segments:o.trace.segments.length,...ProteinArt.maps.summary(o.trace.drawing?.density)} } : {}),
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
       ...(o.typeset ? { textLayout: TypeLayout.measure(o), ...(o.flow ? { flow: o.flow } : {}) } : {}),

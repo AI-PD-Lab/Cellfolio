@@ -150,7 +150,15 @@ const StackMaps = (() => {
       endian: le ? 'little' : 'big',
       calibration,
       seriesCount: 1,
-      map: { storageOrder, mode, spaceGroup: group, volumeStack: series3d },
+      map: {
+        storageOrder,
+        mode,
+        spaceGroup: group,
+        volumeStack: series3d,
+        start: [1, 2, 3].map((axis) => i(4 + order.indexOf(axis))),
+        ...([49, 50, 51].map(f).every(Number.isFinite) ? { origin: [49, 50, 51].map(f) } : {}),
+        orthogonal: angles.every((a) => Math.abs(a - 90) <= 0.0001) || angles.every((a) => a === 0),
+      },
       notes,
       read,
     }

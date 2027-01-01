@@ -4,7 +4,7 @@
 
 Open **Home → Templates** in Cellfolio to browse these projects offline. Search by name or method, then click a preview to open a new copy. You can also choose any preview below to download a **.cfpack** and use **Home → Open file**. Save a **.cellfolio** copy to keep your changes.
 
-Each of these 47 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
+Each of these 48 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
 
 [Start with measurements](#start-with-measurements) · [Biological illustration](#biological-illustration) · [Pages and panels](#pages-and-panels) · [Model diagrams](#model-diagrams) · [Data and graphs](#data-and-graphs) · [Images and layers](#images-and-layers)
 
@@ -46,6 +46,9 @@ Each of these 47 projects includes the artwork and its source data. The measurem
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack"><img width="430" src="images/gallery/figure-assembly.png" alt="Download Combining artwork and graphs"><br><b>Combining artwork and graphs</b></a> · 3 KB<br>Reposition a label or edit a graph in place.</td>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/volume-views.cfpack"><img width="430" src="images/gallery/volume-views.png" alt="Download Volume views"><br><b>Volume views</b></a> · 102 KB<br>Rotate a simulated map. Change the contour level, move a slice or shade a surface.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/protein-cutaways.cfpack"><img width="430" src="images/gallery/protein-cutaways.png" alt="Download Protein cutaways"><br><b>Protein cutaways</b></a> · 2 pages · 30 KB<br>Move the envelope divider, rotate a ribbon or restyle individual markers.</td>
   </tr>
 </table>

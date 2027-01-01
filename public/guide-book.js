@@ -188,7 +188,7 @@ const GuideBook = (() => {
       ],
       [
         'Illustrate a protein',
-        'Search the included drawings by PDB code, open a coordinate file or choose an object from a PSE or CXS session. Drag to rotate and use Ranges to highlight part of a chain. Choose Envelope and drag the divider to reveal the inside. Open Ligands to include available components and change each marker.',
+        'Search the included drawings by PDB code, open a coordinate file or choose an object from a PSE or CXS session. Drag to rotate and use Ranges to highlight part of a chain. Choose Envelope and drag the divider to reveal the inside. Open Ligands to include available components and change each marker. In Map, show a local MRC or CCP4 volume as a mesh, section or surface. Check Position before saving.',
         'proteinIcon',
       ],
       [

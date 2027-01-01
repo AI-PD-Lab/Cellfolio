@@ -280,5 +280,5 @@ const ProteinEnvelope = (() => {
     }
     return out
   }
-  return { modes, cores, radius, render, validate, markup }
+  return { modes, cores, radius, render, validate, markup, vectorize, blur }
 })()

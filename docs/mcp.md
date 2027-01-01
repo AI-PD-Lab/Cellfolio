@@ -376,6 +376,32 @@ Open `protein-cutaways` with `open_example` to try the controls. In `import_prot
 
 The envelope follows the drawing and carries no surface measurements. `protein_guide` lists the envelope styles and ranges. A cutaway of 0 covers the drawing and 1 reveals it completely. The angle in degrees rotates the divider independently of the camera.
 
+### Overlay a local volume map
+
+Supply `density` to `inspect_protein` or `import_protein` with a file `name` and base64 `bytes` up to 32 MiB. Set `frame` to a one-based volume number and `limit` to the maximum samples per axis from 8 to 64. Read the dimensions, sample range, histogram and header warnings before drawing. Inspection omits coordinate and grid payloads.
+
+Pair the map with local PDB or mmCIF `text` or a saved session `file` in the same coordinate system. For original archive coordinates use `code` with `source` set to `archive`. Choose `placement` from `auto`, `origin`, `start` or `center`. Only `center` is available with a bundled icon, an uncalibrated map or a saved layer. Pass `id`, `object` and `density` to attach or replace a map on that layer. Check the [positioning limits](illustration.md#show-a-volume-map).
+
+To edit an existing view, pass this command in `edit_figure`. Update only the desired fields. The remaining map settings stay intact.
+
+```json
+{
+  "op": "protein",
+  "ids": ["model"],
+  "options": {
+    "action": "update",
+    "values": {
+      "density": {
+        "mode": "contours", "level": 0.32, "axis": "z", "spacing": 2,
+        "from": 0.15, "to": 0.75, "color": "#c35827", "position": "front"
+      }
+    }
+  }
+}
+```
+
+`protein_guide` lists map modes, ranges and transforms. Use `action` set to `removeMap` to remove the volume or `fix` to retain only visible paths. An editable project includes the sampled display grid even when the map is hidden.
+
 ## Open a saved protein session
 
 Use `inspect_protein` with `file` containing the session filename in `name` and its base64 data in `bytes`. Check the returned `items`, the chosen `item` and the available `states`. Pass the same file to `import_protein` and set `item` to an object's one-based index. Use `model` for the state number, `keepView` for the saved camera angle and `keepColors` to reuse supported chain colors. For an editable preview, use `dryRun` and `preview`. Both file operations run locally. A session input cannot be combined with a PDB accession or an archive lookup. See the [supported formats](session-files.md).

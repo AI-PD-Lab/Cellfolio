@@ -514,7 +514,7 @@ const ProteinArt = (() => {
         }
       : {}
   const index = () => (typeof StructureDrawings !== 'undefined' ? Object.keys(StructureDrawings) : [])
-  function sketch(parsed, selection, components) {
+  function sketch(parsed, selection, components, volume) {
     let ids = null
     if (selection != null) {
       check(
@@ -546,6 +546,7 @@ const ProteinArt = (() => {
     return {
       model: parsed.model,
       ...C.normalize(groups, pack),
+      ...(volume ? { density: MapGrid.attach(volume, parsed, box, scale) } : {}),
       chains: chains.map((v) => ({
         key: v.key,
         breaks: v.breaks.slice(),
@@ -579,7 +580,12 @@ const ProteinArt = (() => {
       }
     })
     check(total >= 2)
-    return { model: integer(d.model, 1, 100000), ...C.validate(d.components), chains }
+    return {
+      model: integer(d.model, 1, 100000),
+      ...C.validate(d.components),
+      ...(d.density != null ? { density: MapGrid.read(d.density) } : {}),
+      chains,
+    }
   }
   function style(raw = {}, d) {
     const settings = { ...design },
@@ -593,6 +599,7 @@ const ProteinArt = (() => {
       'bands',
       'components',
       'componentLayer',
+      'density',
     ])
     for (const [k, v] of Object.entries(raw)) {
       check(validKeys.has(k), 'Unknown illustration setting ' + k.slice(0, 40) + '.')
@@ -600,7 +607,10 @@ const ProteinArt = (() => {
         check(typeof v === 'string' && Object.hasOwn(choices[k], v), 'Choose an available ' + k + '.')
         settings[k] = v
       } else if (Object.hasOwn(ranges, k)) settings[k] = num(v, ...ranges[k])
-      else if (k === 'components') settings.components = C.overrides(v, d)
+      else if (k === 'density') {
+        check(!d || d.density, 'Attach a map before changing its view.')
+        settings.density = MapDrawing.style(v)
+      } else if (k === 'components') settings.components = C.overrides(v, d)
       else if (k === 'componentLayer') {
         check(['depth', 'front'].includes(v), 'Use depth or front for the component layer.')
         settings.componentLayer = v
@@ -650,6 +660,7 @@ const ProteinArt = (() => {
       } else settings[k] = hex(v)
     }
     check(settings.near > settings.far, 'Keep the front clipping plane ahead of the back plane.')
+    if (d?.density && !settings.density) settings.density = MapDrawing.style()
     return settings
   }
 
@@ -749,6 +760,14 @@ const ProteinArt = (() => {
     }
     check(lines.length, 'No connected paths are visible. Choose another chain or model.')
     const detail = C.scene(d, v, rotate, grow)
+    const density = d.density
+      ? MapDrawing.scene(d.density, v, orient || rotation({ ...v, perspective: 0 }), (p) => {
+          for (let j = 0; j < 2; j++) {
+            a[j] = Math.min(a[j], p[j])
+            b[j] = Math.max(b[j], p[j])
+          }
+        })
+      : undefined
     const xy = Math.max(1, b[0] - a[0], b[1] - a[1])
     const nominal = clip(100 / Math.sqrt(lines.length), 3, 9)
     const thickness = {
@@ -840,6 +859,9 @@ const ProteinArt = (() => {
         widths,
         ...(ribbons ? { rails } : {}),
         ...(cover ? { skin: cover.skin } : {}),
+        ...(density
+          ? { density: density(map, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], mag, shade, preview?.quick) }
+          : {}),
         ...detail.place(
           map,
           visible.map((g) => g.depth),
@@ -868,6 +890,7 @@ const ProteinArt = (() => {
         ...C.validateMarks(t.marks, widths.length),
       },
     }
+    if (t.density != null) result.illustration.density = MapDrawing.validate(t.density)
     if (look === 'envelope') result.illustration.skin = F.validate(t.skin)
     if (ProteinRibbon.look(t) || (look === 'envelope' && t.rails != null)) {
       check(Array.isArray(t.rails) && t.rails.length === widths.length, 'Check the ribbon rails.')
@@ -964,12 +987,14 @@ const ProteinArt = (() => {
       }
     }
     const group = (name, art) => (art ? '<g data-name="' + name + '">' + art + '</g>' : '')
-    const layered = look === 'envelope' || trace.illustration.marks?.length
+    const layered = look === 'envelope' || trace.illustration.marks?.length || trace.illustration.density
     return (
       '<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">' +
+      MapDrawing.markup(trace.illustration.density, 'back') +
       (layered ? group(covered ? 'Background markers' : 'Backbone', rim + body) : rim + body) +
       (look === 'envelope' ? group('Envelope', F.markup(trace.illustration)) : '') +
       group('Foreground markers', marks[trace.segments.length]) +
+      MapDrawing.markup(trace.illustration.density, 'front') +
       '</g>'
     )
   }
@@ -988,6 +1013,7 @@ const ProteinArt = (() => {
       model: t.drawing.model,
       chains,
       ...C.summary(t.drawing),
+      ...MapGrid.summary(t.drawing.density),
       values: t.view,
     }
   }
@@ -1021,6 +1047,7 @@ const ProteinArt = (() => {
       palettes,
       defaults: design,
       envelopeModes: F.modes,
+      density: MapDrawing.guide(),
       coreStyles: F.cores,
       envelope:
         'Set style envelope for an illustrative shell over the backbone. size controls radius. Set envelopeMode shade, solid, levels or outline. cutaway reveals the core from 0 to 1. Rotate the divider with cutAngle in degrees. Set core to cartoon, ribbon or trace. Adjust coreSize, lamp direction in degrees and softness. This view has no surface measurements.',
@@ -1121,5 +1148,7 @@ const ProteinArt = (() => {
     maxSites,
     maxChains,
     components: C,
+    maps: MapGrid,
+    mapDrawing: MapDrawing,
   }
 })()

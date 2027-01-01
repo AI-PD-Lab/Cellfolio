@@ -177,6 +177,7 @@ const SessionView = (() => {
         model: state,
         models: [state],
         index,
+        ...(view && info.view ? { lens: lens.slice(0, 12) } : {}),
         chains,
         count,
         ...groups.finish(),

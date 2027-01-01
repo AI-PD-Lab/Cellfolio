@@ -73,6 +73,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
   if(science&&engine.graphics?.png)available.push('psd','ora',...editor.Storyboard.formats)
   if (engine.press && engine.graphics?.png) available.push('pdf', 'pptx', 'zip', 'package')
   const precise = (key) => science?.tools.find((t) => t.name === key)?.inputSchema.properties || {}
+  const density = record({
+    name: text('Local MRC, MAP, MRCS, REC or CCP4 filename.'),
+    bytes: text('Local real-space volume as base64, up to 32 MB.'),
+    frame: simple('integer', 'One-based volume index.'),
+    limit: simple('integer', 'Maximum samples per axis, from 8 to 64. Default 48.'),
+    placement: oneOf('auto','origin','start','center'),
+  }, ['name','bytes'])
   const sessionFields = engine.readSession
     ? {
         file: record(
@@ -513,9 +520,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       'inspect_protein',
       'Inspect a protein layer, an included drawing or PDB or mmCIF text.' +
         (engine.readSession ? ' Supply a local PSE or CXS session for a list of objects, selections and states.' : '') +
-        ' Returns counts and chain names without coordinates.',
+        ' Inspect an optional local density map alone or with a model. Returns counts and chain names without coordinates.',
       {
         ...sessionFields,
+        density,
         id,
         board,
         object: layerId,
@@ -526,13 +534,17 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'import_protein',
-      'Place a bundled drawing or retrieve a public entry by accession.' +
+      'Place PDB or mmCIF text, a bundled drawing or a public entry by accession. Attach a local volume map with density or replace one on an existing layer.' +
         (engine.readSession ? ' Or open a saved PSE or CXS session offline and choose an item and model.' : '') +
         ' Auto tries the library first. Only the RCSB lookup sends a code to files.rcsb.org. Inspect chains with inspectOnly. Save an editable view or fixed projection as a new revision.',
       {
         ...base,
         ...sessionFields,
+        density,
         ...(engine.readSession ? { keepColors: simple('boolean','Reuse uniform chain colors from the session when available.') } : {}),
+        text: text('Local PDB or mmCIF file contents.'),
+        object: layerId,
+        resetParts: bool,
         code: text('Public PDB accession or extended ID'),
         source: oneOf('auto','library','archive'),
         title: text('Illustration title'),
@@ -4550,6 +4562,139 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const result = P.build(engine, a, parts.length ? parts : undefined, existing)
     return finish(result.doc, a, { panels: result.panels })
   }
+  async function proteinTool(name, a) {
+    const P = editor.ProteinArt,
+      inspect = name === 'inspect_protein'
+    let volume
+    if (a.density != null) {
+      const { name, bytes, frame, limit, placement } = a.density
+      const max = 32 * 1024 * 1024
+      check(
+        name.length <= 512 && /\.(?:mrcs?|map|rec|ccp4)$/i.test(name),
+        'Choose a local MRC, MAP, MRCS, REC or CCP4 volume.',
+      )
+      check(
+        bytes.length > 0 &&
+          bytes.length <= Math.ceil(max / 3) * 4 &&
+          bytes.length % 4 === 0 &&
+          /^[A-Za-z0-9+/]+={0,2}$/.test(bytes),
+        'Use a base64 map of up to 32 MB.',
+      )
+      const raw = atob(bytes)
+      check(raw.length <= max && btoa(raw) === bytes, 'Check the map file size and encoding.')
+      const data = new Uint8Array(raw.length)
+      for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i)
+      volume = await P.maps.open(
+        { name, size: data.length, read: (i, n) => data.subarray(i, i + n) },
+        { frame, limit, placement },
+      )
+    }
+    const mapInfo = (parsed) => {
+      if (!volume) return {}
+      const { origin, start, ...info } = volume.info
+      return {
+        density: {
+          ...info,
+          ...(parsed !== undefined ? { placement: P.maps.resolve(parsed, volume) } : {}),
+        },
+      }
+    }
+    const inputs = ['file', 'code', 'text', 'object'].filter((k) => a[k] != null)
+    if (!inputs.length && inspect && volume && !a.id) return mapInfo()
+    check(inputs.length === 1, 'Choose a coordinate file, session, accession or existing protein layer.')
+    if (inspect && !a.object) check(!a.id && !a.board, 'Choose the input file or a saved illustration.')
+    if (!a.file)
+      check(
+        a.item == null && a.keepView == null && a.keepColors == null,
+        'Choose a session file before setting item, keepView or keepColors.',
+      )
+    if (a.code == null) check(a.source == null, 'Only use source with a PDB code.')
+    if (a.object) {
+      check(a.id, 'Choose a figure and protein layer.')
+      const doc = await root(a),
+        o = resolve(doc, a.object),
+        code = P.fromIcon(o)
+      if (inspect) {
+        check(!volume, 'Inspect either the map or the saved layer separately.')
+        if (code) return { id: o.id, editable: true, pdbCode: code, ...P.describe(P.bundled(code)) }
+        check(o.trace, 'Choose a protein illustration.')
+        return { id: o.id, name: o.iconName, pdbCode: o.pdbCode, ...P.leaflet(o.trace) }
+      }
+      check(
+        volume && (code || o.trace?.drawing),
+        'Select an editable protein drawing and supply a density map.',
+      )
+      check(
+        !a.box && !a.include && !a.components && !a.model,
+        'Change the map on the existing illustration without changing the model or box.',
+      )
+      const details = mapInfo(null)
+      if (a.inspectOnly) return details
+      const options = {
+        action: 'replaceMap',
+        map: P.maps.attach(volume),
+        name: a.title,
+        retain: a.retain,
+        resetParts: a.resetParts,
+        values: a.values,
+      }
+      const edited = editor.edit(doc, [{ op: 'protein', ids: [o.id], options }])
+      return finish(edited.doc, a, {
+        selection: edited.selection,
+        log: edited.log,
+        structureSource: 'layer',
+        ...details,
+      })
+    }
+    let data,
+      source,
+      details = {},
+      report = {},
+      title = a.title
+    if (a.file) {
+      check(engine.readSession, 'Session import is unavailable.')
+      const { info, data: session } = await engine.readSession(a.file, {
+        item: a.item,
+        model: a.model,
+        view: a.keepView,
+      })
+      data = session
+      source = 'session'
+      report = {
+        format: info.format,
+        item: data.index,
+        model: data.model,
+        savedView: info.view && a.keepView !== false,
+        notes: info.notes,
+      }
+      details = {
+        ...info,
+        ...report,
+        name: data.name,
+        coloredChains: data.chains.filter((c) => c.color).map((c) => c.key),
+      }
+      title = title || data.name.slice(0, 96)
+    } else if (a.text != null) {
+      data = P.parse(a.text, a.model)
+      source = 'coordinates'
+      report = { format: data.format, model: data.model }
+    } else {
+      check(P.validCode(a.code), 'Choose a valid PDB code.')
+      const bundled = inspect || a.source === 'library' || (a.source !== 'archive' && P.inLibrary(a.code))
+      data = bundled ? P.bundled(a.code, a.model) : P.parse(await P.download(a.code), a.model)
+      source = bundled ? 'library' : 'archive'
+      details = { code: a.code.toUpperCase() }
+      title = title || 'PDB ' + details.code
+    }
+    const map = mapInfo(data)
+    if (inspect || a.inspectOnly) return { ...details, ...P.describe(data), ...map }
+    const drawing = P.sketch(data, a.include, a.components, volume)
+    const values = a.file ? { ...P.sessionStyle(data, drawing, a.keepColors), ...a.values } : a.values
+    const options = { ...a.box, action: 'insert', drawing, name: title, values, retain: a.retain }
+    const { doc, selection, log } = editor.edit(await root(a), [{ op: 'protein', options }])
+    if (a.code) resolve(doc, selection[0]).pdbCode = details.code
+    return finish(doc, a, { selection, log, structureSource: source, ...report, ...map })
+  }
   async function execute(name, a) {
     if (name === 'assemble_panels' || name === 'copy_layers') return panelsTool(name, a)
     const t = tools.find((t) => t.name === name)
@@ -4640,107 +4785,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         }
       return guide
     }
-    if ((name === 'inspect_protein' || name === 'import_protein') && a.file != null) {
-      const P = editor.ProteinArt
-      check(
-        engine.readSession && a.code == null && a.text == null && a.source == null,
-        'Choose a saved session, a library drawing or a code.',
-      )
-      if (name === 'inspect_protein')
-        check(!a.id && !a.object && !a.board, 'Choose a session file or a layer.')
-      const { info, data } = await engine.readSession(a.file, {
-        item: a.item,
-        model: a.model,
-        view: a.keepView,
-      })
-      const detail = {
-        ...info,
-        ...P.describe(data),
-        item: data.index,
-        name: data.name,
-        savedView: info.view && a.keepView !== false,
-        coloredChains: data.chains.filter((c) => c.color).map((c) => c.key),
-      }
-      if (name === 'inspect_protein' || a.inspectOnly) return detail
-      const drawing = P.sketch(data, a.include, a.components)
-      const options = {
-        ...a.box,
-        action: 'insert',
-        drawing,
-        name: a.title || data.name.slice(0, 96),
-        values: { ...P.sessionStyle(data, drawing, a.keepColors), ...a.values },
-        retain: a.retain,
-      }
-      const { doc, selection, log } = editor.edit(await root(a), [{ op: 'protein', options }])
-      return finish(doc, a, {
-        selection,
-        log,
-        structureSource: 'session',
-        format: info.format,
-        item: data.index,
-        model: data.model,
-        savedView: detail.savedView,
-        notes: info.notes,
-      })
-    }
-    if (name === 'inspect_protein' || name === 'import_protein')
-      check(
-        a.item == null && a.keepView == null && a.keepColors == null,
-        'Choose a session file before setting item, keepView or keepColors.',
-      )
-    if (name === 'inspect_protein') {
-      if (a.code != null) {
-        check(
-          a.text == null && !a.id && !a.object,
-          'Choose a library drawing, a file or a saved illustration.',
-        )
-        return {
-          code: a.code.toUpperCase(),
-          ...editor.ProteinArt.describe(editor.ProteinArt.bundled(a.code, a.model)),
-        }
-      }
-      if (a.text != null) {
-        check(!a.id && !a.object, 'Choose a coordinate file or a saved illustration.')
-        return editor.ProteinArt.preview(a.text, a.model)
-      }
-      check(a.id && a.object, 'Choose a figure and protein layer or supply text.')
-      const o = resolve(B.choose((await read(a.id)).doc, a.board), a.object)
-      const code = editor.ProteinArt.fromIcon(o)
-      if (code)
-        return {
-          id: o.id,
-          editable: true,
-          pdbCode: code,
-          ...editor.ProteinArt.describe(editor.ProteinArt.bundled(code)),
-        }
-      check(o.trace, 'Choose a protein illustration.')
-      return { id: o.id, name: o.iconName, pdbCode: o.pdbCode, ...editor.ProteinArt.leaflet(o.trace) }
-    }
-    if (name === 'import_protein') {
-      const P = editor.ProteinArt
-      check(P.validCode(a.code), 'Choose a valid PDB code.')
-      const bundled = a.source === 'library' || (a.source !== 'archive' && P.inLibrary(a.code))
-      const text = bundled ? undefined : await P.download(a.code)
-      if (a.inspectOnly)
-        return {
-          code: a.code.toUpperCase(),
-          ...(bundled ? P.describe(P.bundled(a.code, a.model)) : P.preview(text, a.model)),
-        }
-      const options = {
-        ...a.box,
-        action: 'insert',
-        pdbCode: a.code.toUpperCase(),
-        name: a.title,
-        text,
-        model: a.model,
-        include: a.include,
-        components: a.components,
-        values: a.values,
-        retain: a.retain,
-      }
-      const { doc, selection, log } = editor.edit(await root(a), [{ op: 'protein', options }])
-      return finish(doc, a, { selection, log, structureSource: bundled ? 'library' : 'archive' })
-    }
+    if (name === 'inspect_protein' || name === 'import_protein') return proteinTool(name, a)
     if (name === 'inspect_branches') {
       const doc = B.choose((await read(a.id)).doc, a.board)
       const list = a.object ? [resolve(doc, a.object)] : doc.things.filter((o) => o.route?.branch)

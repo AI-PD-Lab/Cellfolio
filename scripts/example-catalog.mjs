@@ -34,6 +34,7 @@ const sections = [
       ['icon-parts', 'T cell and antibody', 'Select an illustration and edit its parts.'],
       ['vesicle', 'Lipid vesicle', 'Move a path node to reshape a membrane.'],
       ['figure-assembly', 'Combining artwork and graphs', 'Reposition a label or edit a graph in place.'],
+      ['volume-views', 'Volume views', 'Rotate a simulated map. Change the contour level, move a slice or shade a surface.'],
       ['protein-cutaways', 'Protein cutaways', 'Move the envelope divider, rotate a ribbon or restyle individual markers.'],
     ],
   ],
