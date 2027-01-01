@@ -90,3 +90,43 @@
 #lab #ilTables .lab-card-head select {
   max-width: min(100%, 210px);
 }
+#ilViewport[data-annotation]:not([data-annotation='']) {
+  cursor: crosshair;
+}
+#ilViewport[data-annotation='Move'] {
+  cursor: move;
+}
+#ilSettings .il-annotations > div {
+  align-items: center;
+}
+#ilSettings .il-annotations .il-series-rows {
+  display: grid;
+  align-items: stretch;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  max-height: 171px;
+}
+#ilSettings .il-annotations .il-series-rows button {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  gap: 1px 5px;
+  align-content: center;
+  align-items: center;
+  padding: 6px 7px;
+}
+#ilSettings .il-annotations button > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #0002;
+}
+#ilSettings .il-annotations button > span,
+#ilSettings .il-annotations button > small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ilSettings .il-annotations button > small {
+  grid-column: 2;
+  color: #647082;
+  font-size: 11px;
+}

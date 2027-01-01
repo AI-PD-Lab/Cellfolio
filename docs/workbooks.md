@@ -2,7 +2,7 @@
 
 # Editable workbooks
 
-These nine figures cover 298 data methods, 435 image operations and 104 layer effects. Each uses simulated data. Open **Home → Templates** and choose **Data & graphs** or **Image Lab**. Search by method, or choose **Browse methods** on a workbook. You can also download a `.cfpack` below and choose **Home → Open file**. Save a `.cellfolio` copy to keep changes. [See previews of all nine workbooks](gallery.md#data-and-graphs). Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
+These nine figures cover 298 data methods, 437 image operations and 104 layer effects. Each uses simulated data. Open **Home → Templates** and choose **Data & graphs** or **Image Lab**. Search by method, or choose **Browse methods** on a workbook. You can also download a `.cfpack` below and choose **Home → Open file**. Save a `.cellfolio` copy to keep changes. [See previews of all nine workbooks](gallery.md#data-and-graphs). Use **Artboards** to change pages, or **Present figure** to follow the links from Contents.
 
 For a short example that combines both collections, [measure simulated spots and plot their areas in one conversation](one-chat.md).
 
@@ -31,9 +31,11 @@ For a short example that combines both collections, [measure simulated spots and
 | Download | Examples | Pages | What to explore |
 | --- | ---: | ---: | --- |
 | [Light and color](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/light-and-color.cfpack) | 123 | 15 | Channels, contrast, restoration, filters and pixel calculations |
-| [Geometry and measurements](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack) | 134 | 15 | Regions, overlays, measurements and line scans |
+| [Geometry and measurements](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack) | 136 | 15 | Regions, overlays, measurements and line scans |
 | [Labels and trajectories](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/labels-and-trajectories.cfpack) | 178 | 18 | Segmentation, stacks, alignment and tracking |
 | [Layer effects](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/layer-effects.cfpack) | 104 | 12 | Grading, optics, texture, shadows and relief |
+
+**Edit annotations.** Turn to page 8 of *Geometry and measurements*. Open **Edit annotations** and edit the last step. Pick a field, change its label position, then try **Move** and drag the outline across the image. [See the annotation controls](guide.md#edit-image-annotations).
 
 **Measure several regions.** On page 10 of *Geometry and measurements*, open **Manage saved regions** and choose **Show names**. In **Measure a region series**, pick region 2 and then region 1. Choose **Displayed plane** and **One row per plane** to compare their measurements side by side. [Follow the same regions through a stack](guide.md#image-lab) to see the effect of changing position.
 

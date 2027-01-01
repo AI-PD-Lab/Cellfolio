@@ -131,6 +131,9 @@ def burn_overlay(rgb: np.ndarray, overlay: list[dict[str, Any]], img: LumenImage
         if pos and img is not None:
             if pos.get("t") not in (None, t) or pos.get("z") not in (None, z):
                 continue
+        from image_overlays import render_custom
+        if render_custom(im, draw, o, index, img):
+            continue
         if typ == "text":
             _draw_text(draw, o, W, H)
         elif typ == "arrow":

@@ -18,6 +18,20 @@ You can do this in chat too. Ask “Show me an example of a paired t test” and
 
 <p align="center"><img src="images/gallery-chat.png" width="1040" alt="An editable raincloud plot with a matched paired test in the assistant"></p>
 
+### More figures to try
+
+**Compare survival curves.** Open [Signal retention](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-retention.cfpack) to explore two simulated time courses. Mark a sample as censored and watch the curve, score, summary and [test comparison](graphs.md#compare-survival-test-weights) update.
+
+**Rotate a drawing.** In [3D turntable](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/turntable.cfpack), select the large illustration and choose **3D turntable**. Drag the playback slider to compare the moving view with the five fixed references. [Change the order, camera or caption](illustration.md#rotate-a-drawing-in-figure-steps).
+
+**Compare model drawings.** In [Model comparison](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-comparison.cfpack), double-click the large ribbon. In **Models**, switch the foreground and change a comparison line. [See how to keep models in one frame](illustration.md#compare-several-models-in-one-icon).
+
+**Select colors or edges.** In [Live masks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/live-masks.cfpack), select the top left cell and open **Appearance → Effects → Edit live mask**. Drag a point on the brightness curve. Select **Mask** to review the coverage. [Learn how to build a live mask](illustration.md#select-by-brightness-color-or-detail).
+
+**Style part of a drawing.** Open [Strand details](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/strand-details.cfpack) and select the first drawing. Choose **Positions**, drag across the numbered strip on row A and change its symbol. Choose **In figure** to check the new style at page scale.
+
+**Edit a circular diagram.** Open [The cell cycle](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-cycle.cfpack). Double-click the words on an arrow and choose **Layout → Edit baseline points**. Drag a square or a handle, then apply the text. Select a cell and open **Edit parts** to recolor its nucleus or chromatin.
+
 ## Try a complete figure
 
 Open the [paired cells project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). This example contains generated images and illustrative numbers. It has no experimental observations. Move the panels, restyle the graph and export the result. The desktop app can also rerun the measurements.
@@ -158,7 +172,7 @@ To [compare images in chat](mcp.md#compare-an-image-in-chat), paste or attach an
 
 <p align="center"><img src="images/image-example.png" width="1000" alt="Long shadow on a simulated image with editable layer controls"></p>
 
-The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 435 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 75 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
+The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 437 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 75 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
 
 | To do this | In Image Lab |
 | --- | --- |
@@ -212,18 +226,6 @@ The green rows show the values used in the calculation. Click a row to jump to i
 
 ![Selecting two saved windows by group and previewing their names](images/region-series.png)
 
-**Compare survival curves.** Open [Signal retention](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-retention.cfpack) to explore two simulated time courses. Mark a sample as censored and watch the curve, score, summary and [test comparison](graphs.md#compare-survival-test-weights) update.
-
-**Rotate a drawing.** In [3D turntable](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/turntable.cfpack), select the large illustration and choose **3D turntable**. Drag the playback slider to compare the moving view with the five fixed references. [Change the order, camera or caption](illustration.md#rotate-a-drawing-in-figure-steps).
-
-**Compare model drawings.** In [Model comparison](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-comparison.cfpack), double-click the large ribbon. In **Models**, switch the foreground and change a comparison line. [See how to keep models in one frame](illustration.md#compare-several-models-in-one-icon).
-
-**Select colors or edges.** In [Live masks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/live-masks.cfpack), select the top left cell and open **Appearance → Effects → Edit live mask**. Drag a point on the brightness curve. Select **Mask** to review the coverage. [Learn how to build a live mask](illustration.md#select-by-brightness-color-or-detail).
-
-**Style part of a drawing.** Open [Strand details](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/strand-details.cfpack) and select the first drawing. Choose **Positions**, drag across the numbered strip on row A and change its symbol. Choose **In figure** to check the new style at page scale.
-
-**Edit a circular diagram.** Open [The cell cycle](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-cycle.cfpack). Double-click the words on an arrow and choose **Layout → Edit baseline points**. Drag a square or a handle, then apply the text. Select a cell and open **Edit parts** to recolor its nucleus or chromatin.
-
 **Play the measurements.** Open [Three sampling windows](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/sampling-windows.cfpack) and start playback. Watch the line cross the graph as the moving spot passes each window. Double-click the image and edit a rectangle under **Steps**. After you apply the change, the measurements, graph and movie update together. If you change the number, order or sizes of the windows, review the legend, axis range and dimension labels.
 
 **Work with detected objects.** Try **Review detected objects** on the simulated spots. The recording measures the objects, names the first few in scan order and assigns them to group 1. A uniform image yields no objects. The numbers follow detection order. They do not rank size or brightness.
@@ -237,6 +239,22 @@ The green rows show the values used in the calculation. Click a row to jump to i
 The `.ijm` macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
 
 Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
+
+### Edit image annotations
+
+Open **Image Lab → Regions → Draw**. For a worked example, open page 8 of [Geometry and measurements](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack) and open **Edit annotations**. The outlines and text stay separate from the measured pixel values.
+
+<p align="center"><img src="images/image-annotations.png" width="1000" alt="Two fields in a simulated two-channel stack with an editable circle, rectangle, caption and label positions"></p>
+
+1. Choose **Selection** to outline the active region or **Rectangle**, **Ellipse** or **Line** to draw directly. Hold Shift to make a square or circle. With **Path**, draw one stroke and hold Shift to add another. A group of separate strokes is decorative. Use a single continuous path to measure along it.
+2. Choose **Text**, enter the caption and click to position its baseline. Set size, alignment, angle and the optional contrast background. Alt-drag to pan. After inspecting a pixel, click the pen above the preview to resume drawing.
+3. Set **Channel**, **Z slice** and **Time point** to the planes where the drawing belongs. Each starts at 1. Leave an axis at zero to include every plane along it. Choose **Apply**.
+4. Under **Regions → Edit**, choose an action and click one or more items. **Move** accepts a drag or signed offsets. **Show labels** places names or numbers around the regions. **Select** restores one outline as the active selection and goes to its saved plane. Use **Update** to replace its shape with the current selection.
+5. Under **Steps**, edit, reorder or disable a change. Check the target numbers after reordering. Hiding an outline leaves it available for measurement. **Measure Overlay** reads area, line and point annotations. **Line width** changes the drawing, leaving profile sampling width alone.
+
+Leave **Keep source** checked to revise the steps after placement. For a rendered view with visible annotations, export PNG. Flatten or burn into a copy only when the markings should become pixels.
+
+In chat, select the image and try “Draw an overlay ellipse at 20, 30 sized 70 by 54 in #02cebf”, “Add overlay text "Window A" at 115, 64” and “Make it bold”. You can also ask to “Move annotation 1 right 10 px” or “Pin annotation 1 to frame 3”.
 
 ### Open a range from a large stack
 

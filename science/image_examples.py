@@ -414,6 +414,10 @@ def _catalog():
 
     add(["spots", "spots"], "overlay.add_image", {"image": 1, "x": 24, "y": 12, "opacity": 70, "scale": 0.5})
     add("spots", "overlay.arrow", roi=line)
+    outline = dict(kind="Ellipse", x=44, y=54, w=95, h=78, label="Field A", color="#26e1c8", stroke_width=3)
+    add("spots", "overlay.annotate", outline)
+    add("spots", "overlay.edit", dict(action="Show labels", color="#ffffff", background=True, font_size=16),
+        before=[_step("overlay.annotate", outline), _step("overlay.annotate", dict(outline, x=158, y=138, label="Field B"))])
     add(["spots", "spots"], "overlay.burn_image selection.image_to_selection", {"image": 0})
     add(
         "spots",

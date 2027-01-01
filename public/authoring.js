@@ -2364,6 +2364,7 @@ function createAuthoring(engine, library) {
     WorkbookProjects,
     ResultPages,
     AssistantImage,
+    OverlayTools,
     ImageTables,
     AssistantStory,
     AssistantMovie,

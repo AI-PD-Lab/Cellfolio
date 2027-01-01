@@ -111,7 +111,10 @@ const ImageSequence = (() => {
       .replace(/^(?:(?:now|then|also|next|please|and|can you|could you|would you)[, ]+)+/, '')
     if (!q || /\b(?:not|don['’]t|never|avoid|should|how|why|which|what|where|explain|instead of)\b/.test(q))
       return null
-    const regionAction = ImageTables.request(text, previous) || RegionSeries.request(text, previous)
+    const regionAction =
+      OverlayTools.request(text, previous) ||
+      ImageTables.request(text, previous) ||
+      RegionSeries.request(text, previous)
     if (regionAction) return regionAction
     const id = q.match(/^(?:apply |use |add )?((?:image|effect):[a-z0-9_.-]+)(?=\s|$)/)?.[1]
     if (id) return { step: step(id, parameters(id, q)) }

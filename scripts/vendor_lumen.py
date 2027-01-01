@@ -66,6 +66,22 @@ def option_readers(source):
     return "\n".join(out)
 
 
+def overlay_painter(source):
+    """Use the same application renderer for a preview, a flattened copy and burned pixels."""
+    target = '        if typ == "text":\n            _draw_text(draw, o, W, H)'
+    if source.count(target) != 1:
+        raise ValueError("Check the overlay renderer before updating the built-in library.")
+    return source.replace(
+        target,
+        (
+            "        from image_overlays import render_custom\n"
+            "        if render_custom(im, draw, o, index, img):\n"
+            "            continue\n"
+        )
+        + target,
+    )
+
+
 def files(read):
     yield "__init__.py", read("lumen/__init__.py")
     for notice in ("LICENSE.md", "LEGAL.md"):
@@ -75,6 +91,8 @@ def files(read):
         source = read("lumen/core/" + name + ".py")
         if name == "ij_compat":
             source = option_readers(source)
+        elif name == "overlay_render":
+            source = overlay_painter(source)
         elif name == "ops/extras":
             source = source[: source.index('@op("script.run_ij_macro"')].rstrip() + "\n"
         yield "core/" + name + ".py", "\n".join(line.rstrip() for line in source.splitlines()).rstrip() + "\n"

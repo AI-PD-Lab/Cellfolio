@@ -152,7 +152,7 @@ Each of these 60 projects includes the artwork and its source data. The measurem
 <table>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/light-and-color.cfpack"><img width="430" src="images/gallery/workbooks/light-and-color.png" alt="Download Light and color"><br><b>Light and color</b></a> · 15 pages · 5.4 MB<br>Page 3 · Change contrast, color channels and filters.</td>
-    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack"><img width="430" src="images/gallery/workbooks/geometry-and-measurements.png" alt="Download Geometry and measurements"><br><b>Geometry and measurements</b></a> · 15 pages · 4.9 MB<br>Page 14 · Move a line scan or change a region.</td>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack"><img width="430" src="images/gallery/workbooks/geometry-and-measurements.png" alt="Download Geometry and measurements"><br><b>Geometry and measurements</b></a> · 15 pages · 5.1 MB<br>Page 14 · Move a line scan or change a region.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/labels-and-trajectories.cfpack"><img width="430" src="images/gallery/workbooks/labels-and-trajectories.png" alt="Download Labels and trajectories"><br><b>Labels and trajectories</b></a> · 18 pages · 5.5 MB<br>Page 16 · Explore segmentation, alignment and tracking.</td>

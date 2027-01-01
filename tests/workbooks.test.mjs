@@ -63,7 +63,7 @@ test('Each workbook links to a valid page and uses its own example worksheets or
     assert.equal(sheets.size, used.size, file)
   }
   assert.equal(catalog.length, new Set(catalog).size)
-  assert.equal(catalog.length, 837)
+  assert.equal(catalog.length, 839)
   const science = scienceService()
   if (!science) return
   t.after(() => science.close())

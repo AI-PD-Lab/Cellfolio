@@ -656,6 +656,7 @@ const ChatImage = (() => {
     }
     for (const f of tool.fields) {
       if (
+        !OverlayTools.show({ op: tool.code, params: current }, f.key) ||
         !RegionSeries.show({ op: tool.code, params: current }, f.key) ||
         !ImageTables.show({ op: tool.code, params: current }, f.key)
       )
@@ -702,6 +703,11 @@ const ChatImage = (() => {
           for (const k of Object.keys(d.values))
             if (!ImageTables.show({ op: tool.code, params: d.values }, k)) delete d.values[k]
         }
+        if (OverlayTools.applies(tool.code)) {
+          for (const k of Object.keys(d.values))
+            if (!OverlayTools.show({ op: tool.code, params: { ...current, ...d.values } }, k))
+              delete d.values[k]
+        }
         if (RegionSeries.applies(tool.code)) {
           for (const k of Object.keys(d.values))
             if (!RegionSeries.show({ op: tool.code, params: { ...current, ...d.values } }, k))
@@ -711,6 +717,7 @@ const ChatImage = (() => {
         }
         dirty()
         if (
+          (OverlayTools.applies(tool.code) && ['action', 'kind', 'pivot'].includes(f.key)) ||
           (RegionSeries.applies(tool.code) && ['action', 'planes', 'pivot'].includes(f.key)) ||
           (ImageTables.applies(tool.code) && f.key === 'action')
         )

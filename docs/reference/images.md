@@ -2,7 +2,7 @@
 
 # Image operations and layer effects
 
-The Image Lab catalog has 435 operations and 104 layer effects. Use `science_catalog` for accepted parameters and `image_example` for an editable example with simulated data. Use the operation ID or prefix a layer effect with `effect:`. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.
+The Image Lab catalog has 437 operations and 104 layer effects. Use `science_catalog` for accepted parameters and `image_example` for an editable example with simulated data. Use the operation ID or prefix a layer effect with `effect:`. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.
 
 Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -268,17 +268,19 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Show LUT | `color.show_lut` | Lumen |
 | Apply LUT | `type.apply_lut` | Lumen |
 
-## Image/Overlay (16)
+## Image/Overlay (18)
 
 | Operation | ID | Source |
 | --- | --- | --- |
 | Add Selection to Overlay | `overlay.add` | Lumen |
 | Add Image to Overlay | `overlay.add_image` | Lumen |
+| Draw an annotation | `overlay.annotate` | Cellfolio |
 | Add Arrow | `overlay.arrow` | Lumen |
 | Burn Image Overlay | `overlay.burn_image` | Lumen |
 | Burn In Overlay | `overlay.burn_in` | Lumen |
 | Calibration Bar | `overlay.calibration_bar` | Lumen |
 | Clear Overlay Items of Type | `overlay.clear_type` | Lumen |
+| Edit annotations | `overlay.edit` | Cellfolio |
 | Flatten | `overlay.flatten` | Lumen |
 | Overlay from ROI Manager | `overlay.from_manager` | Lumen |
 | List Overlay Elements | `overlay.list` | Lumen |

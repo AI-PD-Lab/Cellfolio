@@ -908,6 +908,30 @@ Ask `editor_guide` for `command: "publication"` to see the fields, list types an
 
 Use `inspect_figure` with `publication: true` to check the section numbers, visible headings, targets, lists and warnings. Review the [editable example](../examples/linked-report.cellfolio) with `preflight_figure` and `allBoards: true`. For whole PDF pages or PPTX slides, `export_figure` accepts `interactive: true`. It includes external addresses. Check `links` and `skippedLinks` in the response. Leave this option off for static exports.
 
+## Edit image annotations
+
+Use `process_image` to preview a new recipe, or `read_image` with the project `id`, image `object` and `includeOverlays: true` to inspect a placed image. The active image’s `overlays` is the full count. `overlayItems` lists the first 500 entries, with up to 60,000 contour points across items. `partial` flags a contour omitted to fit that limit. The items exclude mask pixels. Numbers follow drawing order, including hidden items and drawings on other planes.
+
+```json
+{
+  "sources": [{"sample": "spots"}],
+  "includeOverlays": true,
+  "recipe": {
+    "steps": [
+      {"op": "overlay.annotate", "params": {"kind":"Ellipse","label":"Field A","x":44,"y":54,"w":95,"h":78,"color":"#26e1c8","stroke_width":3}},
+      {"op": "overlay.annotate", "params": {"kind":"Text","x":174,"y":54,"text":"Signal","angle":12,"bold":true,"font_size":18}},
+      {"op": "overlay.edit", "params": {"action":"Show labels","indices":"1","labels":"Names","place":"Above","background":true}},
+      {"op": "overlay.edit", "params": {"action":"Move","indices":"1","dx":-6,"dy":10}},
+      {"op": "overlay.edit", "params": {"action":"Select","indices":"1"}}
+    ]
+  }
+}
+```
+
+Positions in returned metadata count from zero. The editable controls `c`, `z`, `t` and `indices` count from one. Use zero for all planes on a given axis. Use `indices: "2,4-6"`, `"last"` or a blank string for all. **Select** and **Update** need one item. **Remove** needs an explicit choice. Text angles turn counterclockwise, while the **Rotate** action uses clockwise angles in image coordinates. For a path, supply `points` as a JSON string containing a list of strokes, each with at least two X,Y pairs. For example `"[[[10,12],[80,56],[96,56]]]"` draws two connected segments. Read [image annotations](guide.md#edit-image-annotations) for the selection and measurement rules.
+
+For chat, select one image in `assist_figure` and ask “Add overlay text "Window A" at 115, 64”. Pass the returned `imagePlan` as `previousImage` and ask “Tilt it by 12 degrees”. Use `read_image` with `imageSteps` from the last proposal’s `steps` to review the geometry before applying it with `edit_image`.
+
 ## Translate an image recording
 
 Use `image_macro` with `source` to translate recorded commands into a recipe. For image-dependent commands, pass the active description from `process_image` as `image`. You can provide only the relevant metadata. No pixels are needed for translation.

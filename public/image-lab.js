@@ -95,6 +95,7 @@ async function openImageLab({
     view = 'image',
     left = 'tools',
     tool = 'inspect'
+  let annotationActive = false
   let sources = [],
     recipe = { steps: [] },
     result = null,
@@ -213,7 +214,7 @@ async function openImageLab({
   function runtimeImage(data, extra = {}, signal) {
     return request(
       'image',
-      { sources, recipe: data, thresholdPreview: true, maxSide: 1600, ...extra },
+      { sources, recipe: data, thresholdPreview: true, maxSide: 1600, includeOverlays: extra.includeRegions !== false, ...extra },
       signal || ui.events.signal,
     )
   }
@@ -508,6 +509,9 @@ async function openImageLab({
         : describeRoi(roi)
   }
   function toolBar() {
+    const drawingTool = side === 'adjust' ? OverlayTools.dragMode(trial) : ''
+    const drawMode = annotationActive && !showOriginal ? drawingTool : ''
+    viewport.dataset.annotation = drawMode
     const tools = [
       ['inspect', 'scan-search', 'Inspect a pixel'],
       ['hand', 'hand', 'Pan'],
@@ -537,8 +541,9 @@ async function openImageLab({
       erase: 'Erase',
     }
     q('#ilToolBar').innerHTML =
+      (drawingTool ? b('annotationDraw','pen-line','','Draw or position this annotation',drawMode ? 'is-on' : '') : '') +
       tools
-        .map(([id, icon, label]) => b('tool:' + id, icon, '', label, tool === id ? 'is-on' : ''))
+        .map(([id, icon, label]) => b('tool:' + id, icon, '', label, !drawMode && tool === id ? 'is-on' : ''))
         .join('') +
       b('smartSelect', 'wand-sparkles', '', 'Selection brush and magnetic lasso') +
       b('clear', 'x', '', 'Clear selection') +
@@ -563,6 +568,11 @@ async function openImageLab({
     }
     q('#ilHint').innerHTML = showOriginal
       ? '<strong>Original</strong> · ' + b('original', 'arrow-left', 'Back to preview')
+      : drawMode
+        ? (drawMode === 'Move' ? 'Drag to move annotations' :
+            drawMode === 'Text' ? 'Click to place the caption' :
+            drawMode === 'Path' ? 'Draw a path · Shift to add a stroke' :
+            'Draw ' + esc(drawMode.toLowerCase())) + ' · Alt to pan'
       : ['paint', 'erase'].includes(tool)
         ? '<span>' +
           esc(labels[tool]) +
@@ -1421,9 +1431,15 @@ async function openImageLab({
       section(
         'Overlays',
         f('overlays', 'Show artwork overlays', recipe.overlays !== false, 'check') +
+          '<div class="lab-row lab-wrap">' +
+          b('op:overlay.annotate', 'pen-line', 'Draw', 'Add a drawing or caption') +
+          (im.overlays ? b('op:overlay.edit', 'layers-2', 'Edit · ' + im.overlays, 'Select, move or style annotations') : '') +
+          '</div>' +
           b('op:overlay.text', 'type', 'Text') +
           b('op:overlay.arrow', 'move-up-right', 'Arrow') +
           b('op:overlay.scale_bar', 'ruler', 'Scale bar'),
+        !!im.overlays,
+        'overlays',
       ) +
       section(
         'Source and processing',
@@ -1572,6 +1588,10 @@ async function openImageLab({
       b('roiSave', 'download', 'Export') +
       b('roiOpen', 'folder-open', 'Import', 'Import Fiji ROI, ZIP or Cellfolio JSON') +
       '</div>'
+    body += section('Image annotations', '<div class="lab-row lab-wrap">' +
+      b('op:overlay.annotate','pen-line','Draw','Outline a selection, label the image or draw a shape') +
+      (result.overlayItems?.length ? b('op:overlay.edit','layers-2','Edit · ' + active().overlays,'Choose annotations to edit') : '') +
+      '</div>', true, 'drawOverlays')
     return body + section('Saved regions · ' + result.regionCount, manager, true, 'regionManager')
   }
   function pixelFormulaTools(op) {
@@ -1618,7 +1638,7 @@ async function openImageLab({
         '</div>'
       )
     function control(p) {
-      if (!RegionSeries.show(trial, p.name) || !ImageTables.show(trial, p.name)) return ''
+      if (!OverlayTools.show(trial, p.name) || !RegionSeries.show(trial, p.name) || !ImageTables.show(trial, p.name)) return ''
       const tableControl = ImageTables.control(trial, p, baseResult)
       if (tableControl) return tableControl
       if (op.id === 'scan.kinetics' && p.name === 'traces') {
@@ -1656,7 +1676,7 @@ async function openImageLab({
         type = 'chips'
         extra.choices = p.choices.map((name) => [name, name.replaceAll('_', ' ')])
       } else if (p.type === 'text') type = 'textarea'
-      else if (p.type === 'color' || (!ImageTables.applies(trial.op) && p.type === 'string' && /^#[a-fA-F0-9]{6}$/.test(val))) type = 'color'
+      else if (p.type === 'color' || (!ImageTables.applies(trial.op) && !OverlayTools.applies(trial.op) && p.type === 'string' && /^#[a-fA-F0-9]{6}$/.test(val))) type = 'color'
       const el = f(k, p.label, val ?? '', type, extra)
       if (op.formulaGuide && p.name === 'formula')
         return (
@@ -1759,7 +1779,8 @@ async function openImageLab({
         ? f('seed', 'Random seed', trial.seed ?? 42, 'number', { step: 1, min: 0, max: 2147483647 }) +
           help('Use the same seed to reproduce this step.')
         : '') +
-      normal.map((p) => control(p) + (p.name === 'indices' ? RegionSeries.list(trial, baseResult) : '')).join('') +
+      OverlayTools.help(trial) +
+      normal.map((p) => control(p) + (p.name === 'indices' ? RegionSeries.list(trial, baseResult) + OverlayTools.list(trial, baseResult) : '')).join('') +
       ImageTables.widget(trial, baseResult) +
       '</div>' +
       (advanced.length ? section('Advanced', advanced.map(control).join(''), false, 'advanced') : '') +
@@ -1780,6 +1801,7 @@ async function openImageLab({
   }
   function rightPanel() {
     if (!ready() || !result) return
+    if (viewport.dataset.annotation || OverlayTools.applies(trial?.op)) toolBar()
     q('#ilTabs').innerHTML = toggle(
       'side:',
       [
@@ -2090,6 +2112,11 @@ async function openImageLab({
       baseResult.classifiers?.length === 1
     )
       trial.params.model = baseResult.classifiers[0].dimensions === 3 ? 'Voxel (3D)' : 'Pixel (2D)'
+    if (OverlayTools.applies(key)) {
+      annotationActive = true
+      clearDrawing()
+      if (at < 0) OverlayTools.attach(trial,op,baseResult,'start')
+    }
     if (ImageTables.applies(key) && at < 0) ImageTables.start(trial, op, baseResult, tableIndex, cell)
     if (RegionSeries.applies(key) && at < 0) {
       if (recipe.regionIndex != null) trial.params.indices = String(recipe.regionIndex + 1)
@@ -2577,6 +2604,11 @@ async function openImageLab({
         views()
         rightPanel()
       }
+      if (OverlayTools.applies(trial.op) && ['kind','action','pivot','indices'].includes(key)) {
+        if (key === 'kind' || key === 'action') annotationActive = true
+        OverlayTools.attach(trial,command(),baseResult,key)
+        rightPanel()
+      }
       if (RegionSeries.applies(trial.op) && ['action','planes','layout','pivot','indices'].includes(key)) {
         RegionSeries.normalize(trial, command())
         rightPanel()
@@ -2724,7 +2756,8 @@ async function openImageLab({
   viewport.onpointerdown = (e) => {
     if (!result || e.button > 1 || e.target.closest('button,input,output,#ilHint')) return
     viewport.focus({ preventScroll: true })
-    if (tool === 'hand' || e.button === 1 || e.altKey || showOriginal) {
+    const annotate = annotationActive && side === 'adjust' && OverlayTools.dragMode(trial)
+    if ((!annotate && tool === 'hand') || e.button === 1 || e.altKey || showOriginal) {
       viewport.setPointerCapture(e.pointerId)
       stroke = { type: 'hand', x: e.clientX, y: e.clientY, dx, dy }
       return
@@ -2734,6 +2767,14 @@ async function openImageLab({
     if (trialApplied && JSON.stringify(active().shape) !== JSON.stringify(stored().shape))
       return message('Apply the geometry change before making another selection.')
     const [x, y] = imagePosition(e)
+    if (annotate) {
+      if (busy) return message('Wait for the preview before drawing.', false, true)
+      clearTimeout(timer)
+      clearDrawing()
+      viewport.setPointerCapture(e.pointerId)
+      stroke = OverlayTools.gesture(trial,x,y,e.shiftKey)
+      return
+    }
     if (tool === 'move') return startMove(e, x, y)
     if (tool === 'inspect') {
       ui.event(
@@ -2758,6 +2799,7 @@ async function openImageLab({
     stroke = { type: tool, x, y, points: [[x, y]] }
   }
   viewport.ondblclick = (e) => {
+    if (annotationActive && side === 'adjust' && OverlayTools.dragMode(trial)) return
     if (['polygon', 'polyline'].includes(tool)) {
       e.preventDefault()
       ui.event(finishPoints)
@@ -2779,6 +2821,11 @@ async function openImageLab({
     }
     if (!stroke) {
       if (!readout) q('#ilPixel').textContent = Math.floor(x) + ', ' + Math.floor(y) + ' px'
+      return
+    }
+    if (stroke.type === 'annotation') {
+      drawing = OverlayTools.drag(stroke,x,y,e.shiftKey,scale)
+      marks()
       return
     }
     const { x: x0, y: y0, type } = stroke
@@ -2819,6 +2866,22 @@ async function openImageLab({
     stroke = null
     if (viewport.hasPointerCapture(e.pointerId)) viewport.releasePointerCapture(e.pointerId)
     if (prev.type === 'hand') return
+    if (prev.type === 'annotation') {
+      clearDrawing()
+      marks()
+      if (side !== 'adjust' || prev.kind !== OverlayTools.dragMode(trial)) return
+      try {
+        const changed = OverlayTools.finish(prev,...imagePosition(e),e.shiftKey,scale)
+        if (!changed) return message('Drag across the image to draw an annotation.')
+        Object.assign(trial.params,changed)
+        trialApplied = false
+        rightPanel()
+        ui.event(preview,0)
+      } catch (error) {
+        message(error.message,true)
+      }
+      return
+    }
     if (prev.type === 'move') {
       if (drawing && JSON.stringify(drawing) !== JSON.stringify(prev.region))
         ui.event(changeRegion, drawing)
@@ -3469,6 +3532,7 @@ async function openImageLab({
       showState(true)
     }
     showOriginal = false
+    annotationActive = false
     tool = next
     if (next === 'move' && !trial) {
       side = 'region'
@@ -3613,9 +3677,20 @@ async function openImageLab({
       rightPanel()
       return
     }
+    if (action === 'annotationDraw' && OverlayTools.dragMode(trial)) {
+      annotationActive = true
+      showOriginal = false
+      clearDrawing()
+      views()
+      return
+    }
     if (action === 'op') return choose(arg)
     if (action === 'params') {
       trial.params = defaultArgs(command())
+      if (OverlayTools.applies(trial.op)) {
+        annotationActive = true
+        OverlayTools.attach(trial,command(),baseResult,'start')
+      }
       rightPanel()
       preview()
       return
@@ -4092,6 +4167,16 @@ async function openImageLab({
       if (column && source) column.value = source
       if (autoPreview) preview()
       else message('Preview the calculated column before applying.')
+      return
+    }
+    if (action === 'annotationPick' && trial && OverlayTools.applies(trial.op)) {
+      const area = q('.il-series-rows')?.scrollTop || 0
+      OverlayTools.pick(trial,command(),baseResult,arg)
+      trialApplied = false
+      rightPanel()
+      const list = q('.il-series-rows')
+      if (list) list.scrollTop = area
+      preview()
       return
     }
     if (action === 'seriesPick' && trial && RegionSeries.applies(trial.op)) {

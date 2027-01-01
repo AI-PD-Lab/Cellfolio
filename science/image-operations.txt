@@ -216,11 +216,13 @@ noise.remove_outliers
 noise.salt_pepper
 overlay.add
 overlay.add_image
+overlay.annotate
 overlay.arrow
 overlay.burn_image
 overlay.burn_in
 overlay.calibration_bar
 overlay.clear_type
+overlay.edit
 overlay.flatten
 overlay.from_manager
 overlay.grid

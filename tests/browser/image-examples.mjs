@@ -51,7 +51,7 @@ await inStudio(async ({ page: p, run, click, wait }) => {
   assert.equal(await p.locator('#lab .lab-accept').innerText(), 'Update image')
   assert.ok((await p.locator('#ilOutputs').innerText()).includes('Layers · 1'))
   await cmd('examples')
-  assert.equal(await p.locator('#ilExampleList option').count(), 549)
+  assert.equal(await p.locator('#ilExampleList option').count(), 551)
   await p.locator('#ilExampleQuery').fill('kymograph')
   await p.locator('#ilExampleList').selectOption('image:scan.map')
   await click('#labOverlay [type=submit]')

@@ -842,6 +842,10 @@ export const laboratoryTools = [
       showFreeze: { ...index, description: 'Preview protected areas in a liquify layer (zero based).' },
       returnPreview: { type: 'boolean' },
       includeRegions: { type: 'boolean' },
+      includeOverlays: type(
+        'boolean',
+        'Return overlayItems with names, visibility, coordinates and one-based numbers for overlay.edit. Up to 500 items and 60,000 contour points. See overlay.annotate overlayGuide.',
+      ),
       includeMarks: type(
         'boolean',
         'Return the calibrated measurement and counter marks on the active image. See measure.mark markGuide for the coordinate format.',

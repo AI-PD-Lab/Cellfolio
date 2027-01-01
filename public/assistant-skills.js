@@ -230,7 +230,7 @@ const AssistantSkills = (() => {
       )
     )
       return ''
-    if (ImageTables.request(q) || RegionSeries.request(q)) return 'image'
+    if (OverlayTools.request(q) || ImageTables.request(q) || RegionSeries.request(q)) return 'image'
     const method = s.match(/^data:[a-z0-9_]+(?=\s|$)/)?.[0]
     if (method) return graphIds.has(method) ? 'plot' : 'stats'
     if (

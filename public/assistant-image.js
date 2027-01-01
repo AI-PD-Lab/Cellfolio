@@ -41,6 +41,9 @@ const AssistantImage = (() => {
       else if (['string', 'text'].includes(type) && ImageTables.applies(code)) {
         field.type = 'string'
         field.maxLength = key === 'formula' ? 600 : key === 'values' ? 16384 : key === 'label' ? 2048 : 120
+      } else if (['string', 'text'].includes(type) && OverlayTools.applies(code)) {
+        field.type = 'string'
+        field.maxLength = key === 'points' ? 16384 : key === 'indices' ? 720 : key === 'text' ? 512 : 120
       } else if (type === 'string' && RegionSeries.applies(code) && ['indices', 'label'].includes(key))
         field.maxLength = key === 'indices' ? 720 : 110
       else if (!['bool', 'color'].includes(type)) continue
@@ -64,6 +67,10 @@ const AssistantImage = (() => {
       .slice(0, 1600)
       .toLowerCase()
       .replace(/−/g, '-')
+    if (id.startsWith('image:overlay.')) {
+      const action = OverlayTools.request(text)
+      if (action?.step.id === id) return action.step.values
+    }
     if (id.startsWith('image:results.')) {
       const action = ImageTables.request(text)
       if (action?.step.id === id) return action.step.values
@@ -136,7 +143,11 @@ const AssistantImage = (() => {
       } else if (f.type === 'string') {
         if (typeof value !== 'string' || value.length > f.maxLength || /[\u0000-\u001f]/.test(value))
           issue = 'Enter short plain text.'
-        else if (key === 'indices' && RegionSeries.parse(value, 5000) == null)
+        else if (
+          key === 'indices' &&
+          !(tool.code === 'overlay.edit' && value === 'last') &&
+          RegionSeries.parse(value, 5000) == null
+        )
           issue = 'Choose region numbers such as 1,3-5.'
       } else if (f.type === 'color') {
         if (typeof value !== 'string' || !/^#[a-f0-9]{6}$/i.test(value))
@@ -235,6 +246,9 @@ const AssistantImage = (() => {
       if (tool.code !== (tool.effect ? step?.effect : step?.op))
         throw Error('This sample belongs to another operation.')
       if (Object.keys(parameters).length) step.params = { ...step.params, ...parameters }
+      if (OverlayTools.applies(tool.code) && step.params) {
+        for (const k of Object.keys(step.params)) if (!OverlayTools.show(step, k)) delete step.params[k]
+      }
       if (tool.code === 'results.edit' && step.params) {
         for (const k of Object.keys(step.params)) if (!ImageTables.show(step, k)) delete step.params[k]
       }

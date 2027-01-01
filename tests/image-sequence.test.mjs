@@ -54,7 +54,7 @@ test('All image actions can be chosen by their catalog ID for a subsequent step'
     ...catalog.commands.map((t) => 'image:' + t.id),
     ...catalog.layers.effects.map((t) => 'effect:' + t.id),
   ]
-  assert.equal(ids.length, 539)
+  assert.equal(ids.length, 541)
   for (const id of ids) {
     const action = C.follow(previous, id)
     assert.equal(action?.step.id, id, id)
@@ -470,4 +470,111 @@ test('The measurement preview shows a changed cell beyond its first rows and col
   )
   assert.equal(renamed.step.values.column, 'Scaled mean')
   assert.equal(renamed.replace, true)
+})
+test('Review overlay steps, preserve selection and styling and reopen editable annotations', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the science worker')
+  t.after(() => sc.close())
+  const records = new Map()
+  const run = service(
+    E,
+    {
+      write: (r) => records.set(r.id, structuredClone(r)),
+      read: (key) => structuredClone(records.get(key)),
+    },
+    'cellfolio://studio',
+    sc,
+  ).execute
+  const sources = [{ sample: 'spots' }]
+  const { id, object } = await run('edit_image', { name: 'Drawings', sources, recipe: { steps: [] } })
+  const before = JSON.stringify(records.get(id))
+  const raw = await run('process_image', { sources, recipe: { steps: [] }, probe: [[35, 60]] })
+  let previousImage, plan
+  for (const [question, count] of [
+    ['Draw an overlay ellipse at 20, 30 sized 70 by 54 in #02cebf', 1],
+    ['Make it #199cde', 1],
+    ['Add overlay text "Window α" at 115, 64', 2],
+    ['Make it bold', 2],
+    ['Tilt it by 12 degrees', 2],
+    ['Use 24 px text', 2],
+    ['Move it to 135, 80', 2],
+    ['Rename overlay 1 to "Field A"', 3],
+    ['Label overlay 1', 4],
+    ['Move annotation 1 right 10 px', 5],
+    ['Bring overlay 1 to the front', 6],
+    ['Select annotation 2', 7],
+  ]) {
+    plan = await run('assist_figure', {
+      ...(previousImage ? { previousImage } : { id, ids: [object] }),
+      question,
+      preview: true,
+      useModel: false,
+    })
+    previousImage = plan.imagePlan
+    assert.equal(previousImage.steps.length, count)
+    assert.doesNotMatch(JSON.stringify(previousImage), /recipe|data:image|sources|bytes/)
+    assert.equal(plan.tools[0].edit.arguments.dryRun, true)
+    assert.equal(JSON.stringify(records.get(id)), before)
+  }
+  const preview = await run('read_image', {
+    id,
+    object,
+    imageSteps: previousImage.steps,
+    includeOverlays: true,
+    probe: [[35, 60]],
+  })
+  assert.deepEqual(preview.pixels, raw.pixels)
+  assert.equal(preview.region.name, 'Field A')
+  const [label, ellipse] = preview.overlayItems
+  assert.deepEqual(
+    [label.text, label.bold, label.angle, label.font_size, label.x, label.y],
+    ['Window α', true, 12, 24, 135, 80],
+  )
+  assert.deepEqual(ellipse.bounds, [30, 30, 70, 54])
+  assert.equal(ellipse.labels.source, 'Names or numbers')
+  const done = await run('edit_image', { ...plan.tools[0].edit.arguments, dryRun: false })
+  const pack = await run('export_figure', { id: done.id, format: 'package', includeSources: true })
+  const opened = await run('import_figure', { package: pack.resource.blob })
+  const actual = await run('read_image', { id: opened.id, object: done.object, includeOverlays: true })
+  assert.deepEqual(actual.overlayItems, preview.overlayItems)
+  assert.deepEqual(actual.preview, preview.preview)
+  const rerun = await run('process_image', {
+    sources,
+    recipe: { steps: previousImage.steps.map((s) => ({ op: s.id.slice(6), params: s.values })) },
+    includeOverlays: true,
+  })
+  assert.deepEqual(rerun.overlayItems, actual.overlayItems)
+})
+test('Keep ambiguous drawing requests out of local annotation edits', () => {
+  const O = E.author.OverlayTools
+  for (const q of [
+    'How do I label overlay 1?',
+    'do not move overlay 1 to the back',
+    'Select overlays 1 and 2',
+    'Recolor annotations 1 and 1 in #001122',
+    'Fill annotation one',
+    'Move image 1',
+    'Hide the cells',
+    'Write this on the first slide',
+  ])
+    assert.equal(O.request(q), null, q)
+  assert.deepEqual(O.request('Move overlays 1 and 2 down 2 px').step.values, {
+    action: 'Move',
+    indices: '1-2',
+    dy: 2,
+  })
+  assert.deepEqual(O.request('Fill annotation 3 with #23aAbB at 75%').step.values, {
+    action: 'Fill',
+    indices: '3',
+    fill: '#23aAbB',
+    fill_opacity: 75,
+  })
+  assert.deepEqual(O.request('Pin overlay 2 to frame 3').step.values, {
+    action: 'Set position',
+    indices: '2',
+    t: 3,
+  })
+  assert.equal(O.request('Outline the selected region in #000099').step.values.kind, 'Selection')
+  assert.equal(O.show({ op: 'overlay.annotate', params: { kind: 'Ellipse' } }, 'font_size'), false)
+  assert.equal(O.show({ op: 'overlay.edit', params: { action: 'Format text' } }, 'bold'), true)
 })

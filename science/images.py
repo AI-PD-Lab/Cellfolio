@@ -55,6 +55,7 @@ SAFE_FIELDS = {
 LOCAL = (
     "pixel_ops",
     "region_series",
+    "image_overlays",
     "image_tables",
     "restoration",
     "unmix",
@@ -84,6 +85,7 @@ def runtime():
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
         import region_series  # noqa: F401
+        import image_overlays  # noqa: F401
         import image_tables  # noqa: F401
         import scanlines  # noqa: F401
         import restoration  # noqa: F401
@@ -176,6 +178,10 @@ def image_catalog():
             import light_stack
 
             commands[-1]["stackGuide"] = light_stack.GUIDE
+        if d["id"] in {"overlay.annotate", "overlay.edit"}:
+            import image_overlays
+
+            commands[-1]["overlayGuide"] = image_overlays.GUIDE
         if d["id"].startswith("results."):
             import image_tables
 
@@ -550,7 +556,7 @@ def blend_images(result, img, session, notes):
     # Respect per-plane pins and clip before resizing an oversized inset.
     d = img.display
     for layer in img.overlay:
-        if layer.get("type") != "image":
+        if layer.get("type") != "image" or layer.get("cf_hidden"):
             continue
         pos = layer.get("position") or {}
         if pos.get("t") not in (None, d.t) or pos.get("z") not in (None, d.z):
@@ -661,19 +667,9 @@ def draw(img, session, settings, notes):
     if img.overlay and settings.get("overlays", True):
         result = blend_images(result, img, session, notes)
 
-        def display_item(item):
-            if not item.get("cellfolio_manager"):
-                return True
-            c = item.get("position", {}).get("c")
-            if c is None:
-                return True
-            if d.mode == "composite":
-                return 0 <= c < len(d.channels) and d.channels[c].visible
-            return c == d.c
-
         rgb = burn_overlay(
             np.asarray(result.convert("RGB")).copy(),
-            [r for r in img.overlay if display_item(r)],
+            img.overlay,
             img,
             d.t,
             d.z,
@@ -992,6 +988,7 @@ def image_job(body, *, inspect_recording=None):
             "includeTracks",
             "includeScan",
             "includeMarks",
+            "includeOverlays",
             "returnPreview",
             "includeRegions",
         },
@@ -1242,6 +1239,12 @@ def image_job(body, *, inspect_recording=None):
     marks = image_marks.current(session, img)
     if marks:
         output["markCount"] = len(marks)
+    if bool_value(body.get("includeOverlays", False), "Include overlays"):
+        import image_overlays
+
+        output["overlayItems"] = image_overlays.describe(img, True)
+        if len(img.overlay)>500:
+            output["notes"].append("The annotation list contains the first 500 overlay items.")
     if bool_value(body.get("includeMarks", False), "Include marks"):
         output["marks"] = marks
     classifiers = pixel_learning.info(session)
