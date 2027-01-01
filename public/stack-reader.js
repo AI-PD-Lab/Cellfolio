@@ -229,6 +229,36 @@ const StackReader = (() => {
     }
     return ranges
   }
+  // Reuse decoded tiles only while previewing one immutable local File.
+  // Import always rereads the source. Never cache desktop access tickets.
+  const navigating = Symbol()
+  function previewTiles() {
+    const cache = new Map()
+    let bytes = 0
+    function remove(key) {
+      const block = cache.get(key)
+      if (block) {
+        bytes -= block.byteLength
+        cache.delete(key)
+      }
+      return block
+    }
+    function store(key, block) {
+      if (block.byteLength > 16 * mb) return
+      remove(key)
+      while (cache.size >= 512 || bytes + block.byteLength > 16 * mb) remove(cache.keys().next().value)
+      cache.set(key, block)
+      bytes += block.byteLength
+    }
+    return {
+      get(key) {
+        const block = remove(key)
+        if (block) store(key, block)
+        return block
+      },
+      store,
+    }
+  }
   // A low-resolution preview never changes the import selection. If a
   // requested Z, channel or frame lacks its overview, try a finer level.
   async function preview(stack, area, position, options = {}) {
@@ -247,7 +277,7 @@ const StackReader = (() => {
       }
       const p = plan(current, selection)
       try {
-        const bytes = await current.extract(p, options)
+        const bytes = await current.extract(p, { ...options, [navigating]: true })
         return { source: current, plan: p, step, bytes }
       } catch (e) {
         if (current === stack || e.name === 'AbortError' || options.signal?.aborted) throw e
@@ -282,6 +312,10 @@ const StackReader = (() => {
     )
     io.live()
     await source.verify?.()
+    const tiles =
+      tiff && typeof source.read !== 'function' && typeof source.slice === 'function'
+        ? previewTiles()
+        : null
     function resolve(level) {
       const descriptor = meta.levels?.find((item) => item.index === level)
       check(
@@ -311,6 +345,7 @@ const StackReader = (() => {
           check(p.fits, p.issues.join(' '))
           const data = new Uint8Array(p.bytes)
           const block = rangeReader(source, options)
+          if (options[navigating]) block.tiles = tiles
           block.progress(0, p.shape.z * p.shape.t * p.shape.c)
           await read(block, p, data, level)
           await source.verify?.()

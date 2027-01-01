@@ -130,12 +130,19 @@ const StackCompression = (() => {
   async function block(io, layout, offset, length, stride, width, height) {
     const expected = width * height * stride * layout.size
     io.reserve(expected)
+    io.live()
+    const key = io.tiles
+      ? [offset, length, layout.compression, layout.predictor, layout.size, stride, width, height].join('/')
+      : ''
+    const saved = io.tiles?.get(key)
+    if (saved) return saved
     const source = await io.bytes(offset, length)
     const out = new Uint8Array(expected)
     if (layout.compression === 32773) unpack(source, out)
     else if (layout.compression === 5) lzw(source, out)
     else await inflate(source, out, io)
     restore(out, layout, stride, width)
+    io.tiles?.store(key, out)
     return out
   }
   return { block }

@@ -273,3 +273,40 @@ test('Calibrated MRC strided windows preserve logical XYZ, signed values and bot
     assert.deepEqual(Buffer.from(out.bytes, 'base64'), Buffer.from(values))
   }
 })
+
+test('pan across overlapping previews reuses compressed blocks only within the selected file', async () => {
+  const payload = deflateSync(numbers(12, 10))
+  const input = fixture([payload], { compression: 8 })
+  const offset = input.length - payload.length
+  let n = 0
+  class Track extends File {
+    slice(start, end) {
+      if (start === offset) n++
+      return super.slice(start, end)
+    }
+  }
+  const stack = await E.openStack(new Track([input], 'tiles.tif'))
+  const pan = async (stack, x) => S.preview(stack, { x }, { t: 0, z: 0, c: 0 })
+  const a = await pan(stack, [0, 2])
+  assert.equal(n, 1)
+  a.bytes.fill(0)
+  const b = await pan(stack, [1, 3])
+  assert.equal(n, 1)
+  assert.equal(b.bytes[0], 11)
+  assert.equal((await pixels(stack, { x: 1 }))[0], 11)
+  assert.equal(n, 2)
+  const other = await E.openStack(new Track([input], 'tiles.tif'))
+  await pan(other, [1, 2])
+  assert.equal(n, 3)
+  const ticket = await E.openStack({
+    name: 'tiles.tif',
+    size: input.length,
+    read: (start, length) => {
+      if (start === offset) n++
+      return input.subarray(start, start + length)
+    },
+  })
+  await pan(ticket, [0, 2])
+  await pan(ticket, [1, 3])
+  assert.equal(n, 5)
+})

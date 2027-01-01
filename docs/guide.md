@@ -208,6 +208,12 @@ Choose **Image Lab → Open range** and select a TIFF, BigTIFF or [volume map](#
 3. Check the sample count, size and spacing. **Full detail** uses every sample, shortening the range as needed. **Fit by sampling** increases the intervals to stay within the limit. Neither option averages adjacent pixels. Use full detail for quantitative analysis when possible.
 4. Choose **Open range**. With **Keep source** enabled, the figure stores the selected pixels, source dimensions, bounds, intervals and available calibration. Open **Steps → Originals** to review them later. Keep the original file separately to change the bounds.
 
+#### Navigate the preview
+
+Scroll over a detail to zoom toward it or use **−** and **+**. Click the magnification to fit the image again. Use the hand, drag with the middle button or hold Option or Alt while dragging to pan. Click or drag in the small overview to jump across the plane. Panning leaves the crop unchanged. The crop button next to the hand sets X and Y to the visible area at step 1.
+
+Draw a rectangle, drag its interior to move it or pull the handles to resize it. Hold Shift while drawing for a square. Once the preview has focus, arrow keys move the crop by one pixel, Shift with an arrow moves ten, Space switches to panning and **0** fits the image. Use **Full area** to clear the X and Y selection.
+
 #### Choose a stored resolution
 
 Some TIFF files contain several versions of each plane. **Import size** lists the original and the available smaller levels. The picker can use one of these levels to draw a fast overview. The caption below the preview tells you when it does. The purple summary on the right shows what will actually be imported.

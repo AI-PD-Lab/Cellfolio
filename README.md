@@ -172,7 +172,7 @@ Review slices and channels, calibrate an image, segment objects, edit tracks and
 
 </details>
 
-**Large stacks.** [Open a range](docs/guide.md#open-a-range-from-a-large-stack) previews a plane from TIFF, BigTIFF or MRC. Drag a crop, choose channels and step through slices or time points. Cellfolio loads the selected samples and keeps their spacing. For [multiresolution TIFFs](docs/guide.md#choose-a-stored-resolution), preview a stored overview and choose the resolution to import. [Volume maps](docs/guide.md#volume-maps) open in spatial XYZ order and can be saved as one MRC volume or a series.
+**Large stacks.** [Open a range](docs/guide.md#open-a-range-from-a-large-stack) previews a plane from TIFF, BigTIFF or MRC. Zoom, pan, resize a crop, choose channels and step through slices or time points. Cellfolio loads the selected samples and keeps their spacing. For [multiresolution TIFFs](docs/guide.md#choose-a-stored-resolution), preview a stored overview and choose the resolution to import. [Volume maps](docs/guide.md#volume-maps) open in spatial XYZ order and can be saved as one MRC volume or a series.
 
 [Image Lab guide](docs/guide.md#image-lab) · [Operations and layer effects](docs/reference/images.md)
 

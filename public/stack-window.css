@@ -1,6 +1,21 @@
 #lab .lab-pop:has(.sw-picker) {
   width: min(936px, 92vw);
   max-height: calc(95vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+#lab .lab-pop:has(.sw-picker) > .lab-pop-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#lab .lab-pop:has(.sw-picker) > .lab-row {
+  flex-shrink: 0;
+}
+#lab .lab-pop:has(.sw-picker) > .lab-error:not(:empty) {
+  max-height: 6em;
+  overflow: auto;
 }
 #lab .sw-picker {
   color: var(--subtle);
@@ -177,17 +192,29 @@
   touch-action: none;
   user-select: none;
 }
-#lab #swPlane.is-zoom {
-  cursor: default;
+#lab #swPlane:focus-visible {
+  outline: 2px solid #b6a4ff;
+  outline-offset: 3px;
+}
+#lab #swPlane.is-pan {
+  cursor: grab;
+}
+#lab #swPlane.is-moving {
+  cursor: grabbing;
+}
+#lab #swPlane.is-pan #swRect {
+  pointer-events: none;
 }
 #lab #swPlane canvas {
+  position: absolute;
+  pointer-events: none;
   display: block;
   width: 100%;
   height: 100%;
   image-rendering: pixelated;
 }
 #lab #swRect {
-  pointer-events: none;
+  cursor: move;
   position: absolute;
   min-width: 2px;
   min-height: 2px;
@@ -197,6 +224,7 @@
     inset 0 0 0 3px #4e38c2;
 }
 #lab #swViewMessage {
+  pointer-events: none;
   background: #242941;
   border-radius: 6px;
   padding: 7px 9px;
@@ -270,5 +298,107 @@
   }
   #lab .sw-mast {
     padding-bottom: 7px;
+  }
+}
+
+#lab #swRect i {
+  position: absolute;
+  background: white;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #5735d4;
+  border-radius: 3px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+#lab #swRect i[data-sw-edge*='n'] {
+  top: 0;
+}
+#lab #swRect i[data-sw-edge*='s'] {
+  top: 100%;
+}
+#lab #swRect i[data-sw-edge*='e'] {
+  left: 100%;
+}
+#lab #swRect i[data-sw-edge*='w'] {
+  left: 0;
+}
+#lab #swRect i:is([data-sw-edge='n'], [data-sw-edge='s']) {
+  cursor: ns-resize;
+}
+#lab #swRect i:is([data-sw-edge='w'], [data-sw-edge='e']) {
+  cursor: ew-resize;
+}
+#lab #swRect i:is([data-sw-edge='ne'], [data-sw-edge='sw']) {
+  cursor: nesw-resize;
+}
+#lab #swRect i:is([data-sw-edge='nw'], [data-sw-edge='se']) {
+  cursor: nwse-resize;
+}
+#lab #swRect.is-compact i:not([data-sw-edge='se']) {
+  display: none;
+}
+#lab .sw-zoom {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+#lab .sw-zoom button {
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 5px;
+}
+#lab .sw-zoom .is-on {
+  background: #ebe6ff;
+  border-color: #c5b7ff;
+  color: #5128c8;
+}
+#lab #swZoom {
+  min-width: 49px;
+  font-size: 12px;
+}
+#lab #swMap {
+  overflow: hidden;
+  background: #242535;
+  position: relative;
+  border-radius: 3px;
+  margin-left: 4px;
+  outline: 1px solid #c8c0eb;
+  touch-action: none;
+}
+#lab #swMap.is-active {
+  cursor: crosshair;
+}
+#lab #swMap canvas {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+}
+#lab #swMap i {
+  min-width: 3px;
+  min-height: 3px;
+  position: absolute;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 80px #18173894,
+    inset 0 0 0 1.5px #cfc5ff;
+}
+#lab #swCoords {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--subtle);
+}
+#lab #swViewHelp {
+  position: absolute;
+  white-space: nowrap;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+@media (max-width: 935px) and (min-width: 821px), (max-width: 450px) {
+  #lab #swCoords {
+    display: none;
   }
 }

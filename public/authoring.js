@@ -2332,6 +2332,7 @@ function createAuthoring(engine, library) {
     Storyboard,
     FigureMovie,
     StackReader,
+    StackNavigation,
     VectorArtwork,
     DraftPlacement,
     DraftStory,

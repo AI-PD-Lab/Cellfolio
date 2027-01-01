@@ -104,10 +104,7 @@ const StackWindow = (() => {
       <div class="sw-work">
         <div class="sw-left">
           <div class="sw-commands"><b>Preview</b>${action('one', 'This plane', 'scan', 'Use the displayed slice, channel and time')}${action('zoom', 'Zoom to crop', 'zoom-in')}</div>
-          <div class="sw-stage" id="swStage">
-            <div id="swPlane" hidden><canvas aria-label="Plane preview. Drag across the image to set the X and Y range."></canvas><div id="swRect"></div></div>
-            <span id="swViewMessage" role="status">Reading preview…</span>
-          </div>
+          ${StackViewport.layout()}
           <div id="swValues"></div>
           <div class="sw-planes">${playback(s)}</div>
           <div id="swChannelName"></div>
@@ -115,7 +112,7 @@ const StackWindow = (() => {
         <div class="sw-right">
           <div class="sw-commands"><b>Range</b>${action('clear', 'Full area', 'maximize', 'Reset the X and Y bounds')}${action('all', 'All', 'rotate-ccw', 'Reset all five axes')}</div>
           ${rows(s)}
-          <div class="sw-guide">Drag to crop or enter a range. Step 2 keeps every other sample up to the last position.</div>
+          <div class="sw-guide">Drag to crop or move the box. Scroll to zoom. Step 2 keeps every other sample.</div>
           <div class="sw-commands sw-fit">${action('first', 'Full detail', 'focus', 'Keep the finest sampling and trim the end of the range')}${action('sample', 'Fit by sampling', 'grid-3x3', 'Increase the steps until the range fits')}</div>
           <div class="sw-summary" aria-live="polite">
             <div class="sw-size"><b id="swFootprint"></b><span id="swCapacity"></span></div>
@@ -178,11 +175,11 @@ const StackWindow = (() => {
     let source,
       choice,
       position,
-      zoom = false,
+      viewport,
       loading = false,
       saving = false,
       committing = false
-    let preview, previewTimer, resize, scanning, drag, visible, anchor
+    let preview, previewTimer, resize, scanning, visible, anchor
     const session = new AbortController()
     const previous = ui.dismiss
     ui.dismiss = () => {
@@ -265,27 +262,34 @@ const StackWindow = (() => {
         fail(e)
       }
     }
-    function display(stack, ranges, zoomed = false) {
+    function display(stack, ranges, zoomed = false, initial = null) {
       preview?.abort()
       clearTimeout(previewTimer)
       source = stack
-      zoom = false
-      drag = null
       visible = null
       content.innerHTML = layout(source)
       resize?.disconnect()
       resize = new ResizeObserver(resizePlane)
       resize.observe(el('#swStage'))
-      setupDrag()
+      viewport = StackViewport.attach({
+        shape: source.shape,
+        el,
+        selected: () => choice?.ranges,
+        change: (selection) => {
+          status('')
+          set(selection)
+        },
+        request: schedule,
+        busy: () => !valid() || loading || saving,
+        initial: zoomed ? ranges : initial,
+        follow: zoomed,
+      })
       busy(false)
       loading = false
       set(ranges, true)
       setPosition(position)
-      if (zoomed) choose('zoom')
-      else {
-        icons()
-        schedule()
-      }
+      icons()
+      schedule()
     }
     function changeLevel(level) {
       if (!choice || loading || saving) {
@@ -298,7 +302,12 @@ const StackWindow = (() => {
       anchor ??= { source, ranges: choice.ranges }
       const next = level === anchor.source.level ? anchor.source : S.atLevel(source, level)
       const xy = S.remap(anchor.source, anchor.ranges, next)
-      display(next, { ...choice.ranges, x: xy.x, y: xy.y }, zoom)
+      display(
+        next,
+        { ...choice.ranges, x: xy.x, y: xy.y },
+        viewport.follow,
+        S.remap(source, viewport.view, next),
+      )
       status(
         level
           ? 'The range uses level ' + level + ' pixels. X and Y spacing follows the original field of view.'
@@ -375,8 +384,7 @@ const StackWindow = (() => {
         .filter(Boolean)
         .join(' · ')
       ok.disabled = !available || loading || saving
-      el('[data-sw-action="zoom"]').disabled = !choice
-      renderRect()
+      viewport.render()
     }
     function setPosition(p) {
       Object.assign(position, p)
@@ -385,21 +393,6 @@ const StackWindow = (() => {
         field.value = position[k] + 1
       }
       el('#swChannelName').textContent = (!source.rgb && source.names?.[position.c]) || ''
-    }
-    function renderRect() {
-      const rect = el('#swRect')
-      const r = choice?.ranges
-      if (!rect) return
-      rect.hidden = !r || zoom
-      if (rect.hidden) return
-      const shape = source.shape
-      const percent = (n, k) => (100 * n) / shape[k] + '%'
-      Object.assign(rect.style, {
-        left: percent(r.x[0], 'x'),
-        top: percent(r.y[0], 'y'),
-        width: percent(r.x[1] - r.x[0] + 1, 'x'),
-        height: percent(r.y[1] - r.y[0] + 1, 'y'),
-      })
     }
     function resizePlane() {
       if (!valid() || !visible) return
@@ -420,7 +413,7 @@ const StackWindow = (() => {
     }
     async function show(task) {
       if (!valid() || task.signal.aborted) return
-      const area = zoom && choice ? choice.ranges : S.plan(source).ranges
+      const area = viewport.view
       const x = area.x[1] - area.x[0] + 1,
         y = area.y[1] - area.y[0] + 1
       try {
@@ -436,12 +429,12 @@ const StackWindow = (() => {
           (current.level
             ? (current === source ? 'Level ' : 'Overview · level ') + current.level + ' · '
             : '') +
-          paint(el('canvas'), current, p, bytes) +
+          paint(el('#swPlane canvas'), current, p, bytes) +
           (step > 1 ? ' · every ' + step + ' px' : '')
         el('#swViewMessage').textContent = ''
         el('#swPlane').hidden = false
         resizePlane()
-        renderRect()
+        viewport.paint(position)
       } catch (e) {
         if (!valid() || task.signal.aborted) return
         el('#swViewMessage').textContent = 'Preview unavailable. ' + e.message
@@ -450,61 +443,10 @@ const StackWindow = (() => {
       }
     }
 
-    function setupDrag() {
-      const frame = el('#swPlane')
-      const point = (e) => {
-        const bounds = frame.getBoundingClientRect()
-        const px = (s, k) => Math.max(0, Math.min(source.shape[k] - 1, Math.floor(s * source.shape[k])))
-        return [
-          px((e.clientX - bounds.left) / bounds.width, 'x'),
-          px((e.clientY - bounds.top) / bounds.height, 'y'),
-        ]
-      }
-      frame.onpointerdown = (e) => {
-        if (e.button !== 0 || zoom || loading || saving || !choice) return
-        e.preventDefault()
-        drag = { origin: point(e), id: e.pointerId, previous: choice.ranges }
-        frame.setPointerCapture(e.pointerId)
-      }
-      frame.onpointermove = (e) => {
-        if (!drag || drag.id !== e.pointerId || zoom) return
-        const current = point(e),
-          next = { ...drag.previous }
-        ;['x', 'y'].forEach(
-          (k, i) =>
-            (next[k] = [
-              Math.min(drag.origin[i], current[i]),
-              Math.max(drag.origin[i], current[i]),
-              next[k][2],
-            ]),
-        )
-        status('')
-        set(next)
-      }
-      frame.onpointerup = frame.onlostpointercapture = () => {
-        drag = null
-      }
-      frame.onpointercancel = () => {
-        if (drag) set(drag.previous)
-        drag = null
-      }
-    }
-
     function choose(action) {
       if (!source || loading || saving) return
       status('')
-      if (action === 'zoom') {
-        zoom = !zoom
-        const button = el('[data-sw-action="zoom"]')
-        button.innerHTML = ico(zoom ? 'zoom-out' : 'zoom-in') + (zoom ? 'Full view' : 'Zoom to crop')
-        button.title = zoom ? 'View the entire plane' : 'Zoom to crop'
-        button.classList.toggle('is-on', zoom)
-        el('#swPlane').classList.toggle('is-zoom', zoom)
-        icons()
-        renderRect()
-        schedule()
-        return
-      }
+      if (viewport.handle(action)) return
       const r = choice?.ranges || {}
       if (action === 'all') set({})
       if (action === 'clear') set({ ...r, x: undefined, y: undefined })
@@ -517,8 +459,8 @@ const StackWindow = (() => {
         const next = Object.fromEntries(Object.entries(r).map(([k, [a, b]]) => [k, [a, b, 1]]))
         set(S.fit(source, next, limit, action))
       }
-      if (zoom) schedule()
-      else sync()
+      viewport.magnet()
+      sync()
     }
     function sync() {
       if (!choice) return
@@ -551,7 +493,7 @@ const StackWindow = (() => {
         if (swAxis === 'x' || swAxis === 'y') anchor = null
         status('')
         update()
-        if (zoom && choice) schedule(160)
+        viewport.magnet(160)
       } else if (axis && e.target.validity.valid && Number.isInteger(e.target.valueAsNumber)) {
         setPosition({ [axis]: e.target.valueAsNumber - 1 })
         schedule(85)

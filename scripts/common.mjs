@@ -44,6 +44,7 @@ export const extensions = [
   'public/stack-tiff.js',
   'public/stack-maps.js',
   'public/stack-reader.js',
+  'public/stack-navigation.js',
   'public/figure-movie.js',
   'public/storyboard.js',
   'public/artboards.js',
