@@ -1441,7 +1441,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'stack_window',
-        'Inspect a TIFF, BigTIFF or MRC stack before loading a region. Use file bytes, an original in a saved image (id + object), or chooseFile on desktop. The desktop picker returns a temporary ticket for the selected file. Omit ranges for inspection. If stack.levels lists stored resolutions, select level by its index (0 for original). Use zero-based inclusive ranges at the selected resolution to preview the subset. Each axis accepts one index, [first,last] or [first,last,step]. Set dryRun false with ranges to place only those samples as a new image. A selected range is limited to 64 MiB. Never send a file path.',
+        'Inspect a TIFF, BigTIFF or MRC stack before loading a region. Use file bytes, an original in a saved image (id + object), or chooseFile on desktop. The desktop picker returns a temporary ticket for the selected file. Omit ranges for inspection. If stack.levels lists stored resolutions, select level by its index (0 for original). Check stack.compression and stack.notes for the first plane at that level. Imported sources record the selected planes’ codecs in raw.window.codecs. Use zero-based inclusive ranges at the selected resolution to preview the subset. Each axis accepts one index, [first,last] or [first,last,step]. Set dryRun false with ranges to place only those samples as a new image. A selected range is limited to 64 MiB. Never send a file path.',
         {
           ...base,
           file: record(
@@ -2846,7 +2846,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     )
     const reader = editor.StackReader
     const process = async (input, grant = {}) => {
-      const stack = await engine.openStack(input, { series: a.series, level: a.level })
+      const stack = await engine.openStack(input, {
+        series: a.series,
+        level: a.level,
+        decodeTiles: (query) => science.run('stack_tiles', query),
+      })
       const { names, seriesNames, ...meta } = reader.info(stack)
       const details = {
         ...meta,

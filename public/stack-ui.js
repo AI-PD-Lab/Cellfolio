@@ -20,7 +20,7 @@ const StackWindow = (() => {
     ['z', 'c', 't']
       .map((k) => (s[k] > 1 ? ' · ' + s[k].toLocaleString() + ' ' + k.toUpperCase() : ''))
       .join('')
-  const detail = ({ format, shape, ranges, series, level, fullSize }) => {
+  const detail = ({ format, shape, ranges, series, level, fullSize, codecs }) => {
     const loc = S.axes
       .filter((k) => shape[k] > 1)
       .map((k) => {
@@ -30,7 +30,21 @@ const StackWindow = (() => {
       .join(' · ')
     const resolution = level && fullSize ? ' · level ' + level + ' of ' + dims(fullSize) : ''
     return (
-      LabUI.help(format + ' · series ' + (series + 1) + resolution + ' · ' + dims(shape)) + LabUI.help(loc)
+      LabUI.help(
+        format +
+          (codecs?.length ? ' · ' + codecs.join(', ') : '') +
+          ' · series ' +
+          (series + 1) +
+          resolution +
+          ' · ' +
+          dims(shape),
+      ) +
+      LabUI.help(loc) +
+      (codecs?.some((k) => ['JPEG', 'JPEG 2000', 'WebP'].includes(k))
+        ? LabUI.help(
+            'Check the compression settings on the source before using pixel values for measurements.',
+          )
+        : '')
     )
   }
   function review(ui, src) {
@@ -239,6 +253,7 @@ const StackWindow = (() => {
       try {
         const stack = await S.open(file, {
           series,
+          decodeTiles: (query, signal) => LabUI.request('stack_tiles', query, signal),
           signal: task.signal,
           onProgress: ({ current }) => status('Indexed ' + current.toLocaleString() + ' planes…'),
         })

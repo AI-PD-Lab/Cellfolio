@@ -145,5 +145,80 @@ const StackCompression = (() => {
     io.tiles?.store(key, out)
     return out
   }
-  return { block }
+  // Decode neighboring positions in a single trip to the app's local image
+  // worker. The reader sends only the selected chunks and their shared tables.
+  function batch(io, layout, stride, { check, mb, decodeTiles, base64 }) {
+    const codec = layout.compression
+    if (![7, 34712, 34925, 34926, 50000, 50001].includes(codec)) return null
+    check(
+      typeof decodeTiles === 'function',
+      'The built-in image worker is required to read these TIFF tiles.',
+    )
+    const { w, type, size, photo, predictor, le, cacheKey } = layout
+    const tables = layout.tables ? base64(layout.tables) : null
+    let pending = [],
+      stored = 0,
+      expanded = 0
+    async function flush() {
+      if (!pending.length) return
+      io.live()
+      const decoded = await decodeTiles(
+        {
+          codec,
+          type,
+          photo,
+          width: w,
+          channels: stride,
+          little: le,
+          ...(tables ? { tables } : {}),
+          blocks: pending.map(({ data, height }) => ({ data, height })),
+        },
+        io.signal,
+      )
+      io.live()
+      check(
+        Array.isArray(decoded?.blocks) && decoded.blocks.length === pending.length,
+        'Missing decoded TIFF tiles.',
+      )
+      for (const [i, tile] of pending.entries()) {
+        const { height, key, expected, write } = tile
+        const data = decoded.blocks[i]
+        check(
+          typeof data === 'string' && data.length === 4 * Math.ceil(expected / 3),
+          'Incomplete TIFF tile data.',
+        )
+        const out =
+          typeof Uint8Array.fromBase64 === 'function'
+            ? Uint8Array.fromBase64(data)
+            : Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
+        check(out.length === expected, 'The decoded tile has an unexpected length.')
+        restore(out, layout, stride, w)
+        io.tiles?.store(key, out)
+        await write(out)
+      }
+      pending = []
+      stored = expanded = 0
+    }
+    async function add(offset, length, height, write) {
+      const expected = w * height * size * stride
+      io.reserve(expected)
+      io.live()
+      check(
+        length <= 32 * mb && expected <= 32 * mb,
+        'Open a TIFF with compressed strips or tiles up to 32 MiB each.',
+      )
+      const key = io.tiles
+        ? [offset, length, codec, cacheKey, photo, predictor, type, stride, w, height].join('/')
+        : ''
+      const saved = io.tiles?.get(key)
+      if (saved) return write(saved)
+      if (pending.length >= 64 || stored + length > 4 * mb || expanded + expected > 6 * mb) await flush()
+      const data = base64(await io.bytes(offset, length))
+      pending.push({ data, height, key, expected, write })
+      stored += length
+      expanded += expected
+    }
+    return { add, flush }
+  }
+  return { block, batch }
 })()

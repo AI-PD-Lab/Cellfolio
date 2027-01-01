@@ -100,6 +100,10 @@ def calculate(data):
     op = data.get("action")
     if op == "ping":
         return dict(version=VERSION)
+    if op == "stack_tiles":
+        from stack_tiles import decode as decode_tiles
+
+        return decode_tiles(params)
     if op == "print_proof":
         from print_proof import run as print_proof
 

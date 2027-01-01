@@ -81,7 +81,7 @@ const StackReader = (() => {
         for (let i = 0; i < m; i++) copy(j + i, buf, i * stride)
       }
     }
-    return { size, bytes, bounds, progress, live, reserve, rows }
+    return { size, bytes, bounds, progress, live, reserve, rows, signal }
   }
 
   function range(v, n, axis) {
@@ -231,7 +231,8 @@ const StackReader = (() => {
   }
   // Reuse decoded tiles only while previewing one immutable local File.
   // Import always rereads the source. Never cache desktop access tickets.
-  const navigating = Symbol()
+  const navigating = Symbol(),
+    compressionLog = Symbol()
   function previewTiles() {
     const cache = new Map()
     let bytes = 0
@@ -303,8 +304,10 @@ const StackReader = (() => {
       count,
       mb,
       Parser: options.Parser || globalThis.DOMParser,
+      decodeTiles: options.decodeTiles,
+      base64,
     })
-    const { read, ...meta } = response
+    const { read, levelNotes, ...meta } = response
     check(
       axes.every((k) => integers(meta.shape[k]) && meta.shape[k] > 0 && meta.shape[k] <= 0x7fffffff) &&
         types[meta.type],
@@ -340,12 +343,14 @@ const StackReader = (() => {
         series,
         shape,
         calibration,
+        ...(levelNotes ? { notes: levelNotes(level) } : {}),
         ...(descriptor ? { level, compression: descriptor.compression, tiled: descriptor.tiled } : {}),
         async extract(p, options = {}) {
           check(p.fits, p.issues.join(' '))
           const data = new Uint8Array(p.bytes)
           const block = rangeReader(source, options)
           if (options[navigating]) block.tiles = tiles
+          if (options[compressionLog]) block.codecs = options[compressionLog]
           block.progress(0, p.shape.z * p.shape.t * p.shape.c)
           await read(block, p, data, level)
           await source.verify?.()
@@ -398,11 +403,14 @@ const StackReader = (() => {
   }
   async function read(stack, selection = {}, options = {}) {
     const p = plan(stack, selection, options.limit)
-    const pixels = await stack.extract(p, options)
+    const codecs = new Set()
+    const pixels = await stack.extract(p, { ...options, [compressionLog]: codecs })
+    const raw = metadata(stack, p)
+    if (codecs.size) raw.window.codecs = [...codecs]
     return {
       name: stack.name.replace(/\.[^.]*$/, '').slice(0, 159) + ' · range.raw',
       bytes: base64(pixels),
-      raw: metadata(stack, p),
+      raw,
     }
   }
   return {

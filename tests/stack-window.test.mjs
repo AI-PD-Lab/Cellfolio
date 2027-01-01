@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { pyramid } from './pyramid-fixture.mjs'
 import assert from 'node:assert/strict'
-import { mkdtemp, open, rm, writeFile, rename } from 'node:fs/promises'
+import { mkdtemp, open, rm, writeFile, rename, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import picker from '../desktop/stack-files.cjs'
@@ -237,6 +237,97 @@ test(
       const broken = structuredClone(src)
       Object.assign(broken.raw.window, mod)
       await assert.rejects(run('process_image', { sources: [broken] }), /TIFF|overview|level|between/)
+    }
+  },
+)
+
+const field = async () => ({
+  name: 'field.tif',
+  bytes: (await readFile(new URL('./fixtures/tiles/field.tif', import.meta.url))).toString('base64'),
+})
+
+test('Range import requests only intersecting compressed tiles and reuses previews', async () => {
+  const { name, bytes } = await field()
+  const file = new File([Buffer.from(bytes, 'base64')], name)
+  const S = E.author.StackReader
+  const calls = []
+  let missing = false
+  const base = await E.openStack(file, {
+    decodeTiles: async (q, signal) => {
+      calls.push(q)
+      if (missing) return { blocks: [] }
+      return {
+        blocks: q.blocks.map((b) => Buffer.alloc(q.width * b.height * q.channels, 9).toString('base64')),
+      }
+    },
+  })
+  const area = { x: [33, 42, 1], y: [0, 20, 1] },
+    pos = { z: 0, c: 0, t: 0 }
+  const a = await S.preview(base, area, pos)
+  assert.equal(a.bytes.length, 10 * 21 * 3)
+  assert.ok(a.bytes.every((n) => n === 9))
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].codec, 7)
+  assert.equal(calls[0].blocks.length, 1)
+  await S.preview(base, { ...area, x: [37, 53, 1] }, pos)
+  assert.equal(calls.length, 1)
+  await S.read(base, { ...area, z: 1 })
+  assert.equal(calls.at(-1).codec, 34712)
+  await S.read(base, { x: [31, 32], y: [30, 34], z: 0 })
+  assert.equal(calls.at(-1).blocks.length, 4)
+  const controller = new AbortController()
+  controller.abort()
+  const count = calls.length
+  await assert.rejects(S.read(base, area, { signal: controller.signal }), { name: 'AbortError' })
+  assert.equal(calls.length, count)
+  missing = true
+  await assert.rejects(S.read(base, area), /Missing decoded TIFF tiles/)
+  await assert.rejects(S.read(await E.openStack(file), area), /built-in image worker/)
+})
+
+test(
+  'MCP keeps mixed TIFF codec history, level-specific notes and exact samples in a package',
+  science,
+  async (t) => {
+    const { run, saved } = await setup(t)
+    const file = await field()
+    const full = await run('stack_window', { file })
+    assert.deepEqual(
+      full.stack.levels.map((l) => l.compression),
+      ['JPEG', 'WebP'],
+    )
+    assert.match(full.stack.notes.join(' '), /JPEG.*lossy/)
+    const row = await run('stack_window', { file, ranges: { x: 4, y: 3 }, dryRun: false })
+    const src = saved.get(row.id).doc.things[0].imageLab.sources[0]
+    assert.deepEqual(src.raw.window.codecs, ['JPEG', 'JPEG 2000', 'Zstandard'])
+    assert.deepEqual(Array.from(Buffer.from(src.bytes, 'base64').subarray(3)), [13, 13, 11, 14, 14, 12])
+    const placed = await run('stack_window', {
+      file,
+      level: 1,
+      ranges: { x: [3, 32, 3], y: [5, 28] },
+      dryRun: false,
+    })
+    assert.match(placed.stack.notes.join(' '), /WebP.*lossy/)
+    assert.doesNotMatch(placed.stack.notes.join(' '), /JPEG/)
+    const pack = await run('export_figure', { id: placed.id, format: 'package', includeSources: true })
+    const d = E.validate(E.author.ProjectPackage.read(Buffer.from(pack.resource.blob, 'base64')))
+    assert.deepEqual(d, saved.get(placed.id).doc)
+    const data = d.things[0].imageLab.sources[0]
+    const codecs = ['WebP', 'Zstandard', 'LZMA']
+    assert.deepEqual(data.raw.window.codecs, codecs)
+    const actual = Buffer.from(data.bytes, 'base64')
+    const expected = []
+    for (let z = 0; z < 3; z++)
+      for (let c = 0; c < 3; c++)
+        for (let y = 10; y <= 56; y += 2)
+          for (let x = 6; x < 66; x += 6) expected.push([3 * x, 4 * y, x + 2 * y][c] + z)
+    assert.deepEqual(actual, Buffer.from(expected))
+    const again = await run('process_image', { sources: [data] })
+    assert.deepEqual(again.sources[0].window.codecs, codecs)
+    for (const invalid of [['LZMA', 'LZMA'], [], ['unknown'], null, 42]) {
+      const bad = structuredClone(data)
+      bad.raw.window.codecs = invalid
+      await assert.rejects(run('process_image', { sources: [bad] }), /compression/)
     }
   },
 )

@@ -135,6 +135,8 @@ Use `stack_window` to read a TIFF, BigTIFF or MRC file in pieces. On the desktop
 
 Omit `ranges` to see the file dimensions, storage type, scale and space available. Choose a zero-based `series` for a multi-series file. If the selection exceeds the limit, check `suggested.first` for full sampling over a smaller area or `suggested.sample` for a coarser selection. Nothing is placed during inspection.
 
+For TIFF, `stack.compression` describes the first plane at the requested size. Check `stack.notes` before measurements. JPEG, JPEG 2000 and WebP may contain lossy data. The saved source records all compression methods actually used by the selection in `raw.window.codecs`. Decoding is local and works on the strips or tiles that intersect the requested samples.
+
 If `stack.levels` is present, each item lists an `index`, oriented width and height in `x` and `y`, compression and tile storage. The default `level: 0` reads original pixels. Set `level` to an available index to read that stored resolution. For example, when level 2 exists, use `{"ticket":"…","level":2}` to check spacing, then add `"ranges":{"x":[0,99],"y":[0,99],"c":0}` to read the first 100 × 100 pixels of channel 1 at that level. Choose coordinates within the returned bounds. Each requested plane must have a matching level. The embedded source records the chosen `level`, `fullSize` and selected spacing for reduced images.
 
 ```json

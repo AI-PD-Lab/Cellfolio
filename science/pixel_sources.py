@@ -97,6 +97,7 @@ def window_info(window, shape):
             "magnitude",
             "level",
             "fullSize",
+            "codecs",
         },
     )
     fmt = window.get("format")
@@ -116,6 +117,28 @@ def window_info(window, shape):
         require(1 + (last - first) // step == n, "The selected range does not match the stored pixels.")
         ranges[axis] = [first, last, step]
     report = dict(format=fmt, series=series, shape=sizes, ranges=ranges)
+    if "codecs" in window:
+        allowed = (
+            "Uncompressed",
+            "PackBits",
+            "Deflate",
+            "LZW",
+            "JPEG",
+            "JPEG 2000",
+            "WebP",
+            "Zstandard",
+            "LZMA",
+        )
+        codecs = window["codecs"]
+        require(
+            fmt != "MRC"
+            and isinstance(codecs, list)
+            and 0 < len(codecs) <= len(allowed)
+            and all(k in allowed for k in codecs)
+            and len(set(codecs)) == len(codecs),
+            "Check the TIFF compression list.",
+        )
+        report["codecs"] = codecs
     if "level" in window or "fullSize" in window:
         require(fmt != "MRC", "Stored overview levels require a TIFF image.")
         report["level"] = integer(window.get("level"), "TIFF level", 1, 32)

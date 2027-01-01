@@ -1,11 +1,23 @@
 // Seekable classic TIFF and BigTIFF. Index the IFD chain without decoding
 // pixels. Read only the selected strip/tile entries, even for large slides.
 const StackTiff = (() => {
-  const codecs = { 1: 'Uncompressed', 5: 'LZW', 8: 'Deflate', 32946: 'Deflate', 32773: 'PackBits' }
-  const widths = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 16: 8 }
+  const codecs = {
+    1: 'Uncompressed',
+    5: 'LZW',
+    7: 'JPEG',
+    8: 'Deflate',
+    32946: 'Deflate',
+    32773: 'PackBits',
+    34712: 'JPEG 2000',
+    34925: 'LZMA',
+    34926: 'Zstandard',
+    50000: 'Zstandard',
+    50001: 'WebP',
+  }
+  const widths = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 16: 8 }
   const known = new Set([
     254, 256, 257, 258, 259, 262, 266, 270, 273, 274, 277, 278, 279, 282, 283, 284, 296, 317, 322, 323, 324,
-    325, 338, 339, 32997, 32998,
+    325, 338, 339, 347, 32997, 32998,
   ])
   async function index(io, head, { check, view, mb }) {
     const header = view(head),
@@ -103,7 +115,7 @@ const StackTiff = (() => {
           window = null
         async function get(i = 0) {
           check(
-            i >= 0 && i < count && kind !== 2 && kind !== 5,
+            i >= 0 && i < count && kind !== 2 && kind !== 5 && kind !== 7,
             'The TIFF index has an invalid value or data type.',
           )
           if (inline) return number(data, at + i * width, width)
@@ -192,10 +204,11 @@ const StackTiff = (() => {
           orientation = await scalar(274, 1)
         check(
           codecs[compression],
-          'Choose an uncompressed, LZW, Deflate or PackBits TIFF for range import.',
+          'Use uncompressed, LZW, Deflate, PackBits, Zstandard, LZMA, JPEG, JPEG 2000 or WebP TIFF data.',
         )
         check(
-          [0, 1, 2].includes(photo) && (photo !== 2 || samples >= 3),
+          ([0, 1, 2].includes(photo) && (photo !== 2 || samples >= 3)) ||
+            (photo === 6 && compression === 7 && samples === 3 && planar === 1),
           'Choose a grayscale or RGB TIFF for range import.',
         )
         check(
@@ -211,6 +224,31 @@ const StackTiff = (() => {
             (compression !== 1 && ((predictor === 2 && format !== 3) || (predictor === 3 && format === 3))),
           'Unsupported TIFF predictor.',
         )
+        const colors = planar === 2 ? 1 : samples
+        if ([7, 34712, 50001].includes(compression))
+          check(predictor === 1, 'Image-compressed tiles cannot use a separate TIFF predictor.')
+        let tables
+        if (compression === 7) {
+          check(
+            type === 'uint8' && (colors === 1 || (colors === 3 && [2, 6].includes(photo))),
+            'Choose an 8-bit grayscale or color JPEG TIFF.',
+          )
+          const tag = tags.get(347)
+          if (tag) {
+            check([1, 7].includes(tag.kind), 'Check the TIFF JPEG tables.')
+            tables = await tag.bytes(mb)
+          }
+        }
+        if (compression === 34712)
+          check(
+            ['uint8', 'int8', 'uint16', 'int16'].includes(type) && [1, 3, 4].includes(colors),
+            'Use grayscale, RGB or RGBA JPEG 2000 tiles with 8- or 16-bit integers.',
+          )
+        if (compression === 50001)
+          check(
+            type === 'uint8' && photo === 2 && [3, 4].includes(colors),
+            'Use color WebP tiles with three or four components.',
+          )
         const tiled = tags.has(324)
         const w = tiled ? await scalar(322) : x,
           h = tiled ? await scalar(323) : Math.min(y, await scalar(278, y))
@@ -233,6 +271,8 @@ const StackTiff = (() => {
           type,
           size,
           compression,
+          tables,
+          cacheKey: offset,
           photo,
           predictor,
           planar,
@@ -279,12 +319,14 @@ const StackTiff = (() => {
       i += length
     }
   }
-  async function pixels(io, p, out, plane, channels, shift, { check, mb }) {
+  async function pixels(io, p, out, plane, channels, shift, utils) {
+    const { check, mb } = utils
     const { x, y, size, w, h, samples, planar, columns, chunks, tiled, offsets, lengths, compression } =
       plane
     const stride = planar === 1 ? samples : 1,
       pixelSize = stride * size
     const [u, v] = direction(plane, p)
+    const queue = StackCompression.batch(io, plane, stride, utils)
     for (const by of spans(v, h))
       for (const bx of spans(u, w)) {
         const block = by.block * columns + bx.block + (planar === 2 ? channels[0].sample * chunks : 0)
@@ -298,36 +340,42 @@ const StackTiff = (() => {
         check(start > 0 && length > 0, 'The selected strip or tile is missing.')
         io.bounds(offset, length)
         const row = w * pixelSize
-        const decoded =
-          compression === 1
-            ? null
-            : await StackCompression.block(io, plane, offset, length, stride, w, height)
-        if (!decoded) check(length >= expected, 'The requested block ends before its last pixel.')
-        const delta = u.step * pixelSize
-        const group = decoded ? bx.length : Math.max(1, Math.floor((4 * mb) / delta))
-        for (let j = 0; j < bx.length; j += group) {
-          const n = Math.min(group, bx.length - j)
-          const span = (n - 1) * delta + pixelSize,
-            skip = row * v.step
-          const local = by.first * row + (bx.first + j * u.step) * pixelSize
-          function copy(k, source, position) {
-            const index = (by.i + k) * v.stride + v.offset + (bx.i + j) * u.stride + u.offset
-            for (const { sample, dest } of channels) {
-              let from = position + (planar === 1 ? sample * size : 0),
-                to = dest + index * size
-              if (stride === 1 && u.stride === 1 && u.step === 1) {
-                out.set(source.subarray(from, from + n * size), to)
-              } else {
-                for (let i = 0; i < n; i++, from += delta, to += u.stride * size) {
-                  for (let b = 0; b < size; b++) out[to + b] = source[from + b]
+        async function write(decoded) {
+          if (!decoded) check(length >= expected, 'The requested block ends before its last pixel.')
+          const delta = u.step * pixelSize
+          const group = decoded ? bx.length : Math.max(1, Math.floor((4 * mb) / delta))
+          for (let j = 0; j < bx.length; j += group) {
+            const n = Math.min(group, bx.length - j)
+            const span = (n - 1) * delta + pixelSize,
+              skip = row * v.step
+            const local = by.first * row + (bx.first + j * u.step) * pixelSize
+            function copy(k, source, position) {
+              const index = (by.i + k) * v.stride + v.offset + (bx.i + j) * u.stride + u.offset
+              for (const { sample, dest } of channels) {
+                let from = position + (planar === 1 ? sample * size : 0),
+                  to = dest + index * size
+                if (stride === 1 && u.stride === 1 && u.step === 1) {
+                  out.set(source.subarray(from, from + n * size), to)
+                } else {
+                  for (let i = 0; i < n; i++, from += delta, to += u.stride * size) {
+                    for (let b = 0; b < size; b++) out[to + b] = source[from + b]
+                  }
                 }
               }
             }
+            if (decoded) for (let k = 0; k < by.length; k++) copy(k, decoded, local + k * skip)
+            else await io.rows(offset + local, by.length, skip, span, copy)
           }
-          if (decoded) for (let k = 0; k < by.length; k++) copy(k, decoded, local + k * skip)
-          else await io.rows(offset + local, by.length, skip, span, copy)
         }
+        if (queue) await queue.add(offset, length, height, write)
+        else
+          await write(
+            compression === 1
+              ? null
+              : await StackCompression.block(io, plane, offset, length, stride, w, height),
+          )
       }
+    await queue?.flush()
   }
 
   async function open(io, head, series, utils) {
@@ -389,8 +437,17 @@ const StackTiff = (() => {
     if (photo === 0) notes.push('White is zero. Display colors are inverted. Pixel values are unchanged.')
     if (['int8', 'int16', 'int32', 'uint32', 'float64'].includes(type))
       notes.push('The selected source keeps the original values. Processing uses 32-bit floating point.')
-    const levels = []
+    const levels = [],
+      extra = new Map()
     function addLevel(index, plane) {
+      const cautions = []
+      if ([7, 34712, 50001].includes(plane.compression))
+        cautions.push(
+          codecs[plane.compression] +
+            ' can use lossy compression. Pixel values may differ from the original measurements.',
+        )
+      if (plane.photo === 6) cautions.push('JPEG color samples are decoded as red, green and blue.')
+      extra.set(index, cautions)
       const { x, y, compression, tiled } = plane
       levels.push({
         index,
@@ -401,7 +458,10 @@ const StackTiff = (() => {
       })
     }
     function compatible(plane) {
-      return ['type', 'samples', 'photo', 'orientation'].every((k) => plane[k] === base[k])
+      return (
+        ['type', 'samples', 'orientation'].every((k) => plane[k] === base[k]) &&
+        (plane.photo === photo || ([2, 6].includes(photo) && [2, 6].includes(plane.photo)))
+      )
     }
     async function overview(io, id, offset) {
       const plane = await (await dir.directory(io, id, offset)).layout()
@@ -484,6 +544,7 @@ const StackTiff = (() => {
                 'The selected planes have inconsistent overview sizes. Choose the original resolution or a smaller plane range.',
               )
             }
+            io.codecs?.add(codecs[selected.compression])
             if (selected.planar === 1) await pixels(io, p, out, selected, channels, id * planeBytes, utils)
             else
               for (const channel of channels)
@@ -497,10 +558,11 @@ const StackTiff = (() => {
       ...info,
       type,
       endian: dir.le ? 'little' : 'big',
-      rgb: photo === 2 && shape.c === 3 && type === 'uint8',
+      rgb: [2, 6].includes(photo) && shape.c === 3 && type === 'uint8',
       inverted: photo === 0,
       big: dir.big,
       ...(levels.length > 1 ? { levels } : {}),
+      levelNotes: (level) => [...notes, ...extra.get(level)],
       compression: codecs[base.compression],
       tiled: base.tiled,
       read,

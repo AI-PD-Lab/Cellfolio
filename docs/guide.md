@@ -309,7 +309,11 @@ Switching sizes keeps the crop over the same area, rounding its edges outward to
 
 For original pixel values choose **Original** and step 1 on X and Y. A stored overview may contain averaged or otherwise processed pixels. If a level is missing on one of the selected planes, choose another size or narrow the plane range. The reader recognizes ordered TIFF subdirectories for compatible grayscale and RGB images.
 
-Each selection can contain up to 64 MiB of sample data and 4,096 planes across Z and time. The preview adjusts contrast independently. Use the display controls after opening for comparisons. The reader accepts single-file stacks with byte-aligned grayscale or RGB samples, including uncompressed strips and tiles, LZW, Deflate and PackBits. It can read a single contiguous plane sequence from a shared directory. Separate files referenced from metadata stay closed. Very large compressed blocks, very sparse selections and unsupported layouts may require a smaller range or a different source.
+Each selection can contain up to 64 MiB of sample data and 4,096 planes across Z and time. The preview adjusts contrast independently. Use the display controls after opening for comparisons. The reader accepts single-file stacks with byte-aligned grayscale or RGB samples. It can read a single contiguous plane sequence from a shared directory. Separate files referenced from metadata stay closed. Very large compressed blocks, very sparse selections and unsupported layouts may require a smaller range or a different source.
+
+For TIFF, Cellfolio reads just the strips and tiles needed for the selection. It supports uncompressed samples, LZW, Deflate, PackBits, Zstandard and LZMA. It also reads 8-bit JPEG (including shared tables), 8-bit RGB or RGBA WebP and raw JPEG 2000 codestreams with 8- or 16-bit components at full sampling. Each encoded block and its decoded pixels must fit within 32 MiB for these additional codecs.
+
+**Before measuring**, check the original acquisition and compression settings. JPEG, JPEG 2000 and WebP may contain lossy data. The file details describe the first plane at the chosen size. After opening, the source details list every compression method used in the imported range. The project keeps the decoded samples so reopening does not recompress them.
 
 ### Volume maps
 
