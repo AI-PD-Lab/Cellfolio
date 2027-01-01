@@ -556,6 +556,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         text: text('PDB or mmCIF file contents, instead of id and object.'),
         code: text('Inspect a drawing from the included library without network access.'),
         model: index,
+        models: array(simple('integer','Retain this model number on the same drawing frame.'), 24),
       },
     ),
     make(
@@ -577,6 +578,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         include: array(text('Chain label'), 256),
         components: array(index, 512),
         model: index,
+        models: array(simple('integer','Retain this model number on the same drawing frame.'), 24),
         values: obj,
         retain: bool,
         box,
@@ -4671,6 +4673,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       }
     }
     const inputs = ['file', 'code', 'text', 'object'].filter((k) => a[k] != null)
+    if(a.models!=null){
+      P.models.list(a.models,a.model)
+      check(!a.object&&inputs.length===1,'Select the models when opening a file. Use edit_figure to switch an existing drawing.')
+    }
     if (!inputs.length && inspect && volume && !a.id) return mapInfo()
     check(inputs.length === 1, 'Choose a coordinate file, session, accession or existing protein layer.')
     if (inspect && !a.object) check(!a.id && !a.board, 'Choose the input file or a saved illustration.')
@@ -4727,6 +4733,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const { info, data: session } = await engine.readSession(a.file, {
         item: a.item,
         model: a.model,
+        models: a.models,
         view: a.keepView,
       })
       data = session
@@ -4746,13 +4753,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       }
       title = title || data.name.slice(0, 96)
     } else if (a.text != null) {
-      data = P.parse(a.text, a.model)
+      data = P.parse(a.text, a.model, a.models)
       source = 'coordinates'
       report = { format: data.format, model: data.model }
     } else {
       check(P.validCode(a.code), 'Choose a valid PDB code.')
       const bundled = inspect || a.source === 'library' || (a.source !== 'archive' && P.inLibrary(a.code))
-      data = bundled ? P.bundled(a.code, a.model) : P.parse(await P.download(a.code), a.model)
+      data = bundled ? P.bundled(a.code, a.model, a.models) : P.parse(await P.download(a.code), a.model, a.models)
       source = bundled ? 'library' : 'archive'
       details = { code: a.code.toUpperCase() }
       title = title || 'PDB ' + details.code
@@ -4764,7 +4771,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const options = { ...a.box, action: 'insert', drawing, name: title, values, retain: a.retain }
     const { doc, selection, log } = editor.edit(await root(a), [{ op: 'protein', options }])
     if (a.code) resolve(doc, selection[0]).pdbCode = details.code
-    return finish(doc, a, { selection, log, structureSource: source, ...report, ...map })
+    return finish(doc, a, { selection, log, structureSource: source, ...report, ...P.models.summary(drawing), ...map })
   }
   async function execute(name, a) {
     if (name === 'assemble_panels' || name === 'copy_layers') return panelsTool(name, a)

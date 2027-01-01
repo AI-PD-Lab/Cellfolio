@@ -417,6 +417,43 @@ To edit an existing view, pass this command in `edit_figure`. Update only the de
 
 Use `inspect_protein` with `file` containing the session filename in `name` and its base64 data in `bytes`. Check the returned `items`, the chosen `item` and the available `states`. Pass the same file to `import_protein` and set `item` to an object's one-based index. Use `model` for the state number, `keepView` for the saved camera angle and `keepColors` to reuse supported chain colors. For an editable preview, use `dryRun` and `preview`. Both file operations run locally. A session input cannot be combined with a PDB accession or an archive lookup. See the [supported formats](session-files.md).
 
+### Compare several models
+
+For a coordinate or session file, call `inspect_protein` first. Choose model numbers from `models` or from the session item’s `states`. Include the following settings alongside `text` or `file` in `import_protein`. For an archive lookup use `source: "archive"`. Each bundled drawing contains one model.
+
+```json
+{
+  "models": [1, 2, 3, 5],
+  "model": 3,
+  "values": {
+    "style": "ribbon",
+    "compare": {
+      "mode": "palette",
+      "match": true,
+      "width": 1.8,
+      "stroke": "solid",
+      "overrides": [{"model": 2, "color": "#208f85"}]
+    }
+  }
+}
+```
+
+Omit `model` to use the first requested number. The same list works in a `protein` insert command with local text. All selected models share a frame. Use 1–24 models with matching chain names, order, position counts and selected component drawings. The displayed layer keeps up to 48,000 points in total. The reader leaves relative placement unchanged. It does not align the models.
+
+For a saved layer, call `inspect_protein` with `id` and `object`. Check the foreground in `model`, the retained numbers in `models` and the settings in `values.compare`. In `edit_figure`, switch the foreground, recolor a visible comparison line and change the stroke pattern with these commands.
+
+```json
+[
+  {"op":"protein","ids":["drawing"],"options":{"action":"update","model":2}},
+  {"op":"protein","ids":["drawing"],"options":{"action":"modelInk","model":3,"values":{"color":"#dc7145"}}},
+  {"op":"protein","ids":["drawing"],"options":{"action":"update","values":{"compare":{"stroke":"dash"}}}}
+]
+```
+
+Use comparison mode `one` for one default `color`, `palette` for automatic colors or `off` for the foreground alone. Set `match` to color the foreground by model. Strokes accept `solid`, `dash` and `dot` with width 0.2–8. Supplying `overrides` replaces that list. Each entry takes a model number and optional `color` and `hidden` fields. Hiding a line preserves its drawing. Passing a shorter `models` list in an update removes the omitted models from the edited copy. Include the active number.
+
+With one editable drawing selected, try “Switch to model 3”, “Color model 2 purple”, “Use dashed comparison lines”, “Turn the protein left by 25 degrees” or “Set the map slice to 54%”. Chat proposes display changes for review. It does not need the session file or the sampled map.
+
 ### Include and revise structure components
 
 Read `components` from `inspect_protein` for the chosen file, model and session item. Each entry gives the short code, chain, group ID, kind and counts of points and links. A `componentLimit` flag means the source contains more groups than the reader can offer. For a lookup, call `import_protein` with `inspectOnly` first. The bundled drawings omit extra groups.

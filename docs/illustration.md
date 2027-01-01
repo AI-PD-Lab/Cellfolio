@@ -506,9 +506,24 @@ Open **Icons → My icons → Protein structure** and search the [169 included d
 - **Cartoon** uses the helix and sheet annotations in the file. **Ribbon** traces the whole backbone as one continuous strip within each connected section. Change the width, color, shading and twist under **Style**. Unannotated segments appear as loops in the cartoon.
 - To emphasize part of a chain, open **Ranges**. Click its start and end on the drawing, type the positions or select a helix or sheet from the file. Change the width and color or hide that section, then choose **Add range**. For example, highlight positions 23–34 of chain A in ubiquitin. Positions start at 1 on each chain and may differ from residue numbers in the file.
 - Choose **SVG** to save the visible view as a vector file. **Save icon** adds it to your personal library and optionally places it on the canvas.
-- Keep the 3D view to revise it later. The figure keeps simplified Cα paths, annotation marks and any extra components you include, even if hidden. Turn this option off to save the current projection only. The limit is 10,000 positions and 256 chains per icon.
+- Keep the 3D view to revise it later. The figure keeps simplified Cα paths, annotation marks and any extra components you include, even if hidden. Turn this option off to save the current projection only. The limit is 10,000 positions and 256 chains per model.
 
 <p align="center"><img src="images/protein.png" width="960" alt="A cartoon of ubiquitin in Cellfolio with a helix highlighted in red and controls for marking a range"></p>
+
+### Compare several models in one icon
+
+Open [Model comparison](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-comparison.cfpack) and double-click the large ribbon. In **Models**, choose **Model 1**. The first path comes to the front and keeps its color. The four smaller drawings are independent copies. Their labels and the legend are separate text layers.
+
+<p align="center"><img src="images/protein-models.png" width="960" alt="Five illustrative models sharing one frame. A dark blue ribbon sits in front of four colored lines."></p>
+
+1. Open a PDB or mmCIF file with multiple models. In **Models**, enter the model numbers to keep, for example `1–3, 5`, including the foreground. Choose **Compare**. For a saved session, choose **Keep several states** before **Style drawing**.
+2. Use the arrows to switch the foreground. **Current model** turns the comparison lines off. Choose **One color** for a common line color, or **By model** for a palette. A color swatch in the list sets a specific model’s color. **Color foreground by model** applies individual colors or the palette to the front drawing too. Any local chain and range colors take precedence.
+3. Choose a line style and width. Click an eye to hide a comparison line. The foreground keeps its components and full drawing style. Only the paths of the other models appear behind it.
+4. To change the saved set, edit **Models to keep** and choose **Update**. **Keep only model** drops the other drawings when you apply the edit. Keep **Editable 3D view** enabled to turn and switch the models later.
+
+All models use the same camera and frame, including hidden lines. Cellfolio preserves their relative placement in the file. It performs no automatic alignment or interpolation. Use drawings with corresponding paths and check the placement yourself. The example uses simulated paths.
+
+A set can hold up to 24 models and 48,000 points across all included paths and markers. Included chains must have matching names, order and position counts. Selected component drawings must also match. If they differ, include fewer chains or components, or open the drawings separately. Keep the project for 3D edits. SVG and `.af` exports show the current projection.
 
 ### Make a protein cutaway
 
@@ -558,7 +573,7 @@ Drop a saved molecular session onto your figure, choose **File → Open** or use
 
 <p align="center"><img src="images/saved-session.png" width="960" alt="A saved drawing in Cellfolio with a two-state protein, a hidden object and a named selection"></p>
 
-1. Choose an object or a saved selection. **All visible objects** preserves the relative placement of displayed structures. If a drawing has several states, choose one.
+1. Choose an object or a saved selection. **All visible objects** preserves the relative placement of displayed structures. If a drawing has several states, choose a foreground state. Use **Keep several states** to [compare models in one frame](#compare-several-models-in-one-icon).
 2. **Use saved camera angle** starts the icon at the orientation of the saved view. Turn it off to use the model axes. **Use saved chain colors** is available for uniform ribbon colors in CXS files and custom chain colors in PSE files stored in the file.
 3. Choose **Style drawing**. Edit the angle, chains, ranges and palette as for any other protein. Open **Ligands** to add available components before saving. Closing the session picker discards the original records.
 

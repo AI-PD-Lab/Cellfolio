@@ -29,6 +29,7 @@ const AssistantEdits = (() => {
     'textRange',
     'typeset',
     'dnaStyle',
+    'protein',
     'replaceText',
     'blockStyle',
     'chartStyle',
@@ -51,6 +52,7 @@ const AssistantEdits = (() => {
     illustration: 'action preset x y w h rot layerName look palette colors weight values wells',
     dna: 'x y w h layerName points unit spacing closed smooth follow duplex',
     path: 'd x y w h color stroke weight noFill cap join layerName',
+    protein: 'action model values',
     group: 'name tag',
     set: 'values',
     typeset: 'action start end text style baseline',
@@ -129,6 +131,7 @@ const AssistantEdits = (() => {
         if (o.text?.length > layer.text.length) layer.truncated = true
       } else if (o.layerName || o.key || o.parametric || o.ribbon || o.chemical || o.trace?.illustration)
         layer.name = display(o, lookup)
+      if (picked.size === 1 && AssistantProtein.canEdit(o)) layer.protein = AssistantProtein.summary(o)
       if (o.duplex && picked.size === 1) {
         const { look, sites, ends, single } = o.duplex
         layer.strands = {
@@ -255,6 +258,13 @@ const AssistantEdits = (() => {
         item.details =
           'Adjust a biological illustration. On plates, wells maps A1 or B2:C4 to a hex color. On a tube, values.level is height in percent and values.opening is the lid angle.'
         item.example = { preset: 'bio_plate96', wells: { 'A1:B2': '#007778' } }
+      }
+      if (op === 'protein') {
+        item.targets = 'One selected protein illustration with editable display settings.'
+        item.details =
+          'Use action update with model to switch the foreground to an included number. Use values for camera, style and colors. values.compare accepts mode off/one/palette, width, color, match flag to color the foreground by model and stroke solid/dash/dot. action modelInk requires a visible model line number and values {color}. For an existing visible volume use values.density for mode, level, axis, slice, color or opacity.'
+        item.fields = AssistantProtein.allowed
+        item.example = { action: 'update', values: { style: 'ribbon', yaw: 25 } }
       }
       if (op === 'bioBrush') {
         item.targets =
@@ -448,6 +458,10 @@ const AssistantEdits = (() => {
         check(['A', 'B', 'both'].includes(options.strand), 'Name the strand to edit.')
         StrandDetails.revise({ sites: 180 }, options)
       }
+      if (op === 'protein') {
+        check(Array.isArray(ids) && ids.length === 1, 'Select one protein illustration.')
+        AssistantProtein.validate(options)
+      }
       const artwork = op === 'illustration' || op === 'bioBrush'
       if (artwork) {
         const actions =
@@ -568,7 +582,13 @@ const AssistantEdits = (() => {
     const source = engine.validate(doc)
     const preview = new Map()
     for (const step of steps)
-      if (step.op === 'appearance' && AssistantMasks.accepts(step.options)) {
+      if (step.op === 'protein') {
+        check(refs.size === 1, 'Select one protein illustration.')
+        AssistantProtein.onLayer(
+          source.things.find((o) => o.id === step.ids[0]),
+          step.options,
+        )
+      } else if (step.op === 'appearance' && AssistantMasks.accepts(step.options)) {
         for (const id of step.ids) {
           const o = preview.get(id) || source.things.find((o) => o.id === id)
           AssistantMasks.onLayer(o, step.options)

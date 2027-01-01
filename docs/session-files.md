@@ -2,7 +2,7 @@
 
 # Saved protein drawings
 
-Use **Open file** or drag the session onto a figure. The picker offers an individual object, a visible group or a named selection. When a drawing contains several states, choose one before opening the style editor. Save the original session for later changes to the complete scene.
+Use **Open file** or drag the session onto a figure. The picker offers an individual object, a visible group or a named selection. When a drawing contains several states, choose a foreground state and enable **Keep several states** to [compare them](illustration.md#compare-several-models-in-one-icon). Save the original session for later changes to the complete scene.
 
 | File | Supported records | What to check |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ Links stay within one group. The reader uses saved connection pairs, PDB connect
 
 ## Local reader and checks
 
-The browser isolates each import in a worker. The desktop MCP uses the same readers in a bounded thread. The limit is 32 MB per session and 96 MB after expansion. A single icon can include 10,000 positions across 256 chains. The [PSE reader](../public/session-pickle.js) recognizes a restricted set of data records and two metadata or byte wrappers. It never invokes a Python interpreter, session constructor or stored instruction. The [CXS reader](../public/session-pack.js) reads numeric arrays as data and leaves unknown extension records opaque.
+The browser isolates each import in a worker. The desktop MCP uses the same readers in a bounded thread. The limit is 32 MB per session and 96 MB after expansion. Each model can include 10,000 positions across 256 chains. A set of up to 24 models can contain 48,000 illustration points in total, including any component markers. The [PSE reader](../public/session-pickle.js) recognizes a restricted set of data records and two metadata or byte wrappers. It never invokes a Python interpreter, session constructor or stored instruction. The [CXS reader](../public/session-pack.js) reads numeric arrays as data and leaves unknown extension records opaque.
 
 The [tests](../tests/session-files.test.mjs) use artificial polylines, malformed inputs and different compression methods. Additional local checks used PSE and CXS sessions of [1UBQ](https://www.rcsb.org/structure/1UBQ) saved at matching angles. All 76 normalized backbone positions and secondary structure marks agreed in that example. The 58 water markers also agreed across nine session files after normalization with matching views. The example is illustrative, and its result does not establish accuracy on every session.
 

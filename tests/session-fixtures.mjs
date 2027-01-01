@@ -169,9 +169,12 @@ export function cxFixture({
   gzip = false,
   lz4 = false,
   components = false,
+  state = false,
 } = {}) {
-  const coords = numbers(components ? points.concat([3, 5, 0, 4, 6, 0, 2, 7, 0]) : points, true)
-  const set = numbers([1, 1, 0, 0, ids.length + (components ? 3 : 0)])
+  const xyz = components ? points.concat([3, 5, 0, 4, 6, 0, 2, 7, 0]) : points
+  const coords = numbers(state ? xyz.concat(xyz.map((v, i) => (i === 8 ? 3 : v))) : xyz, true)
+  const n = ids.length + (components ? 3 : 0)
+  const set = numbers(state ? [2, 1, 2, 0, 0, n, 0, 0, n] : [1, 1, 0, 0, n])
   const markers = numbers(
     ids
       .flatMap((i) => [i + 1, 32, ...colors, ...colors, 32, 1, 1, 0, 1, i < 4 ? 1 : 2, 0, 0, 1, i])

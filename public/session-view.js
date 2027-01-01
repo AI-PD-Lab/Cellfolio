@@ -73,7 +73,7 @@ const SessionView = (() => {
     }))
     const initial = items.findIndex((v) => v.visible)
     const info = { format, items: list, initial: initial < 0 ? 1 : initial + 1, view: valid(camera), notes }
-    function select(index = info.initial, state, view = true) {
+    function one(index = info.initial, state, view = true) {
       const row = list[index - 1],
         source = items[index - 1]
       check(Number.isInteger(index) && row && source, 'Choose a drawing listed in this session.')
@@ -183,6 +183,23 @@ const SessionView = (() => {
         ...groups.finish(),
         ...(componentLimit ? { componentLimit: true } : {}),
       }
+    }
+    function select(index = info.initial, state, view = true, models) {
+      if (models == null) return one(index, state, view)
+      const list = ProteinModels.list(models, state)
+      state ??= models[0]
+      const drawing = one(index, state, view)
+      let count = drawing.count
+      const frames = []
+      for (const model of list) {
+        if (model === state) continue
+        const part = one(index, model, view)
+        count += part.count
+        check(count <= 160000, 'Select fewer states for the comparison.')
+        const { chains, components } = part
+        frames.push({ model, chains, ...(components ? { components } : {}) })
+      }
+      return { ...drawing, models: list, ...(frames.length ? { frames } : {}) }
     }
     return { info, select }
   }

@@ -10,16 +10,17 @@ function workerURL() {
     const code = [
       "import {parentPort,workerData} from 'node:worker_threads'",
       readFileSync(new URL('../public/protein-components.js', import.meta.url), 'utf8'),
+      readFileSync(new URL('../public/protein-models.js', import.meta.url), 'utf8'),
       ...modules.map((k) =>
         readFileSync(new URL('../public/session-' + k + '.js', import.meta.url), 'utf8'),
       ),
-      'try {const {bytes,name,item,model,view}=workerData, source=await SessionFiles.open(bytes,name);parentPort.postMessage({info:source.info,data:source.select(item,model,view)})} catch (e){parentPort.postMessage({error:SessionFiles.message(e)})}',
+      'try {const {bytes,name,item,model,view,models}=workerData, source=await SessionFiles.open(bytes,name);parentPort.postMessage({info:source.info,data:source.select(item,model,view,models)})} catch (e){parentPort.postMessage({error:SessionFiles.message(e)})}',
     ].join(';\n')
     url = new URL('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
   }
   return url
 }
-export async function readSession(file, { item, model, view = true, signal } = {}) {
+export async function readSession(file, { item, model, models, view = true, signal } = {}) {
   const max = 32 * 1024 * 1024
   if (
     typeof file?.name !== 'string' ||
@@ -37,6 +38,11 @@ export async function readSession(file, { item, model, view = true, signal } = {
     throw Error('Supply the session as base64 up to 32 MB.')
   if (
     [item, model].some((v) => v != null && (!Number.isInteger(v) || v < 1 || v > 100000)) ||
+    (models != null &&
+      (!Array.isArray(models) ||
+        !models.length ||
+        models.length > 24 ||
+        models.some((n) => !Number.isInteger(n)))) ||
     typeof view !== 'boolean'
   )
     throw Error('Choose a listed session item, state and view.')
@@ -46,7 +52,14 @@ export async function readSession(file, { item, model, view = true, signal } = {
   if (signal?.aborted) throw Error('Session import cancelled.')
   if (running >= 2) throw Error('Wait for a session to finish opening, then try again.')
   const worker = new Worker(workerURL(), {
-    workerData: { name: file.name, bytes, item: item ?? undefined, model: model ?? undefined, view },
+    workerData: {
+      name: file.name,
+      bytes,
+      item: item ?? undefined,
+      model: model ?? undefined,
+      view,
+      models,
+    },
     env: {},
     execArgv: [],
     resourceLimits: { maxOldGenerationSizeMb: 224, maxYoungGenerationSizeMb: 24, stackSizeMb: 4 },

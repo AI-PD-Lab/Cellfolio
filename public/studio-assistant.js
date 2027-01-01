@@ -1215,6 +1215,8 @@ const StudioAssistant = (() => {
     if (task.catalog) return labReply(E, task, env.rows)
     if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && (!task.skill || task.skill === 'edit')) {
+      const protein = AssistantProtein.suggest(c, task.raw, env, ink, Object.keys(colors))
+      if (protein) return protein
       const strand = AssistantStrands.suggest(c, task.raw, env, ink, Object.keys(colors))
       if (strand) return strand
       const lettering = AssistantLettering.suggest(c, task.raw, env, ink)

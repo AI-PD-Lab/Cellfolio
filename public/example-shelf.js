@@ -36,6 +36,7 @@ const ExampleShelf = (() => {
     'signal-panels': 'compare graphs linked worksheet panels animated series grouped XY distribution different views',
     'paired-tasks': 'mean paired differences comparison confidence intervals prediction model',
     'circulating-cells': 'red blood cells vessel pattern brush t cell erythrocytes',
+    'model-comparison': '3D protein models comparison session states overlay path lines drawing ribbon foreground angle turn color',
     'volume-views': 'maps volume grid MRC CCP4 illustration contour density 3D surface mesh slice section protein',
     'protein-cutaways': 'ubiquitin pdb 1ubq protein envelope illustration cutaway molecular surface ligands groups view 3d ribbon markers',
     'antibody-parts': 'immunoglobulin bispecific IgG Fab nanobody fragments domains',

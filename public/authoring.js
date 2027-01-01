@@ -246,7 +246,7 @@ function createAuthoring(engine, library) {
       'Insert or update a native molecular drawing. For SMILES, structure files, layout and calculated properties, use draw_chemical and inspect_chemical.',
     ],
     protein: [
-      'action id layerName x y w h name text pdbCode model include components drawing map values retain resetParts',
+      'action id layerName x y w h name text pdbCode model models include components drawing map values retain resetParts',
       'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Use inspect_protein for the optional components to include by ID. Attach a local volume with import_protein, adjust values.density and use action removeMap to clear it. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
     ],
     branch: [
@@ -1548,12 +1548,12 @@ function createAuthoring(engine, library) {
         if (action === 'insert') {
           let art = a.drawing
           if (art != null) {
-            check(a.text == null && a.pdbCode == null && a.include == null && a.model == null && a.components == null, 'Choose one protein source.')
+            check(a.text == null && a.pdbCode == null && a.include == null && a.model == null && a.models == null && a.components == null, 'Choose one protein source.')
           } else {
             const info =
               a.text == null && a.pdbCode
-                ? ProteinArt.bundled(a.pdbCode, a.model)
-                : ProteinArt.parse(a.text, a.model)
+                ? ProteinArt.bundled(a.pdbCode, a.model, a.models)
+                : ProteinArt.parse(a.text, a.model, a.models)
             art = ProteinArt.sketch(info, a.include, a.components)
           }
           const trace = ProteinArt.project(art, a.values, a.retain !== false)
@@ -1577,7 +1577,7 @@ function createAuthoring(engine, library) {
             (!icon.parts && !icon.partSets) || a.resetParts === true,
             'Set resetParts to replace individual path edits.',
           )
-          const art = ProteinArt.sketch(ProteinArt.bundled(code, a.model), a.include, a.components)
+          const art = ProteinArt.sketch(ProteinArt.bundled(code, a.model, a.models), a.include, a.components)
           if (action === 'replaceMap') art.density = ProteinArt.maps.read(a.map)
           icon.kind = 'image'
           icon.pdbCode = code
@@ -1595,13 +1595,17 @@ function createAuthoring(engine, library) {
           o.trace = ProteinArt.fixed(o.trace)
           return items
         }
-        check((action === 'update' && object(a.values)) || ['removeMap', 'replaceMap'].includes(action), 'Use update with view settings, removeMap or fix.')
+        check((action === 'update' && (object(a.values) || (a.values == null && (a.model != null || a.models != null)))) || ['removeMap', 'replaceMap', 'modelInk'].includes(action), 'Use update with view settings or a model number, removeMap or fix.')
         check(
           (!o.parts && !o.partSets) || a.resetParts === true,
           'Reprojection changes individual paths. Use resetParts to discard per-path edits.',
         )
-        const drawing = { ...o.trace.drawing }
-        const values = { ...o.trace.view, ...a.values }
+        const tint = action === 'modelInk'
+        if (tint) check(a.models == null, 'Change a model line without replacing the set.')
+        const result = ProteinArt.models.change(o.trace.drawing, o.trace.view, tint ? undefined : a.model, a.models)
+        const drawing = result.drawing
+        const values = tint ? { ...result.view, compare: ProteinArt.models.tint(o.trace, a.model, a.values) } : { ...result.view, ...a.values }
+        if (object(a.values?.compare)) values.compare = { ...result.view.compare, ...a.values.compare }
         if (action === 'replaceMap') {
           drawing.density = ProteinArt.maps.read(a.map)
           if (a.values?.density === undefined) delete values.density
@@ -1609,7 +1613,7 @@ function createAuthoring(engine, library) {
           check(drawing.density, 'This illustration has no attached map.')
           delete drawing.density
           delete values.density
-        } else if (object(a.values.density)) {
+        } else if (object(a.values?.density)) {
           values.density = { ...o.trace.view.density, ...a.values.density }
         }
         o.trace = ProteinArt.project(drawing, values, a.retain !== false)
@@ -2309,7 +2313,7 @@ function createAuthoring(engine, library) {
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.chemical ? { chemical: {atoms:o.chemical.atoms.length,bonds:o.chemical.bonds.length,style:o.chemical.style.look} } : {}),
       ...(o.vector?.paths ? { vectorParts: o.vector.paths.length } : {}),
-      ...(o.trace?.illustration ? { protein: {editable: !!o.trace.drawing,style:o.trace.illustration.style,segments:o.trace.segments.length,...ProteinArt.maps.summary(o.trace.drawing?.density)} } : {}),
+      ...(o.trace?.illustration ? { protein: {editable: !!o.trace.drawing,style:o.trace.illustration.style,segments:o.trace.segments.length,...ProteinArt.models.summary(o.trace.drawing),...ProteinArt.maps.summary(o.trace.drawing?.density)} } : {}),
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
       ...(o.typeset ? { textLayout: TypeLayout.measure(o), ...(o.flow ? { flow: o.flow } : {}) } : {}),

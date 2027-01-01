@@ -1190,3 +1190,153 @@
     gap: 5px;
   }
 }
+
+/* Model comparisons */
+#dialog .prModelTitle,
+#dialog .prModelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  color: #5c617d;
+  font-size: 12px;
+}
+#dialog .prModelTitle strong,
+#dialog .prModelRow strong {
+  font-weight: 600;
+  color: #5943b1;
+}
+#dialog .prModelSwitch,
+#dialog .prModelSelect,
+#dialog .prModelPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+#dialog .prModelSwitch {
+  grid-template-columns: minmax(0, 1fr) 34px 34px;
+  margin-top: -10px;
+}
+#dialog .prModelPair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#dialog .pr :is(.prModelSwitch, .prModelSelect, .prModelRow) button {
+  border: 1px solid #dfe1ee;
+  border-radius: 8px;
+  font-size: 12px;
+  margin: 0;
+  min-height: 34px;
+  padding: 5px 9px;
+  background: #fff;
+  color: #4e5370;
+}
+#dialog .pr :is(.prModelSwitch, .prModelSelect, .prModelRow) button:hover,
+#dialog .pr .prModelRow button.is-pr {
+  background: #f2effe;
+  color: #5037b1;
+  border-color: #c5bafa;
+}
+#dialog .pr .prModelSelect button {
+  background: #f2effe;
+  color: #4f33b2;
+  font-weight: 600;
+}
+#dialog .pr .prModelSwitch button {
+  padding: 0;
+}
+#dialog .pr .prModelSwitch svg,
+#dialog .pr .prModelRow svg {
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+#dialog .pr .prModelList {
+  display: grid;
+  gap: 3px;
+  max-height: 220px;
+  overflow: auto;
+  margin-top: -4px;
+}
+#dialog .pr .prModelRow button[data-pr^='models:front'] {
+  text-align: left;
+  justify-content: flex-start;
+  flex: 1;
+}
+#dialog .pr .prModelRow button.prModelEye {
+  width: 34px;
+  padding: 0;
+}
+#dialog .pr button.prModelEye[aria-pressed='false'] {
+  color: #888fa6;
+}
+#dialog .pr .prModelRow strong {
+  text-align: center;
+  font-size: 11px;
+  width: 89px;
+}
+#dialog .pr .prModelRow input[type='color'] {
+  width: 49px;
+  margin: 0;
+}
+#dialog .pr .prModelNote {
+  margin: 0;
+  color: #636884;
+}
+#ssRange input {
+  display: block;
+  width: 100%;
+  margin: 4px 0 2px;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+#ssRange {
+  margin-top: 7px;
+}
+#ssModels[hidden],
+#ssRange[hidden],
+#ssState[hidden] {
+  display: none;
+}
+
+#dialog .pr #pr-tabs:has([data-pr='tab:map']):has([data-pr='tab:models']) {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#dialog .pr #pr-tabs:has([data-pr='tab:map']):has([data-pr='tab:models']):has([data-pr='tab:components']) {
+  grid-template-columns: 0.73fr 1.15fr 1fr 1.1fr 1.15fr 0.72fr 1.1fr;
+}
+@media (max-width: 980px) {
+  #dialog .pr #pr-tabs:has([data-pr='tab:map']):has([data-pr='tab:models']) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #dialog
+    .pr
+    #pr-tabs:has([data-pr='tab:map']):has([data-pr='tab:models']):has([data-pr='tab:components']) {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  #pr-tabs:has([data-pr='tab:models']):has([data-pr='tab:components']) button {
+    grid-column: span 3;
+  }
+  #pr-tabs:has([data-pr='tab:models']):has([data-pr='tab:components']) button:nth-child(n + 5) {
+    grid-column: span 4;
+  }
+}
+@media (max-width: 750px) {
+  #dialog .pr:has([data-pr='tab:models'].is-pr) #pr-looks {
+    display: none;
+  }
+  #dialog .pr:has([data-pr='tab:models'].is-pr) .prMain {
+    grid-template-rows: auto minmax(150px, 26vh) auto;
+  }
+}
+.prModelMatch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#dialog .pr .prModelMatch input[type='color'] {
+  height: 28px;
+  width: 50px;
+  margin: 0;
+}

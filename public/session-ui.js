@@ -1,5 +1,5 @@
 // An open session is private to this dialog. The style editor receives one
-// drawing. Closing the picker discards the original bytes and all other objects.
+// drawing and any chosen states. Closing the picker discards the original bytes.
 const SessionUI = (() => {
   const supports = (file) => /\.(pse|pze|psw|pzw|cxs)(\.gz)?$/i.test(file?.name || '')
   function open(file) {
@@ -16,6 +16,8 @@ const SessionUI = (() => {
         <div id="ssItems" role="group" aria-label="Session objects"></div>
         <div class="ss-settings">
           <label id="ssState" hidden>State <select id="ssChoice"></select></label>
+          <div id="ssModels" hidden><label class="prToggle"><input type="checkbox" id="ssMultiple">Keep several states</label>
+          <div id="ssRange" hidden><label>States to keep<input type="text" id="ssKeep" maxlength="256" placeholder="1–3, 5" autocomplete="off"></label></div></div>
           <label class="prToggle"><input type="checkbox" id="ssView" checked disabled>Use saved camera angle</label>
           <label class="prToggle"><input type="checkbox" id="ssColors" disabled>Use saved chain colors</label>
         </div>
@@ -34,6 +36,8 @@ const SessionUI = (() => {
     const toggle = el('View'),
       colors = el('Colors'),
       choice = el('Choice'),
+      multiple = el('Multiple'),
+      keep = el('Keep'),
       list = el('Items'),
       preview = el('Preview'),
       submit = el('Style'),
@@ -43,12 +47,14 @@ const SessionUI = (() => {
       current,
       worker,
       timeout,
+      pending,
       stopped = false,
       ticket = 0
     const alive = () => dialog.open && form.isConnected && !stopped
     const close = () => {
       if (stopped) return
       stopped = true
+      clearTimeout(pending)
       clearTimeout(timeout)
       worker?.terminate()
       observer.disconnect()
@@ -118,6 +124,7 @@ const SessionUI = (() => {
         }
         const art = ProteinArt.sketch(source, keys)
         const view = ProteinArt.sessionStyle(source, art, !colors.disabled && colors.checked)
+        if (art.frames) view.compare = { mode: 'one' }
         const trace = ProteinArt.project(art, view, false)
         preview.innerHTML = ProteinUI.svg(trace)
         const text =
@@ -127,6 +134,7 @@ const SessionUI = (() => {
           ' · ' +
           source.count.toLocaleString('en-US') +
           ' positions' +
+          (art.frames ? ' · ' + (art.frames.length + 1) + ' states kept' : '') +
           (source.components?.length ? ' · ' + source.components.length + ' extra groups in Ligands' : '')
         message(
           text +
@@ -140,8 +148,19 @@ const SessionUI = (() => {
     }
     function model() {
       if (!current || !alive()) return
+      clearTimeout(pending)
+      clearTimeout(timeout)
+      ticket++
+      let models
+      try {
+        if (multiple.checked)
+          models = ProteinArt.models.selection(keep.value, current.states, Number(choice.value))
+      } catch (e) {
+        problem(e.message)
+        return
+      }
       loading('Preparing this view…')
-      request({ item: current.index, model: Number(choice.value), view: toggle.checked })
+      request({ item: current.index, model: Number(choice.value), view: toggle.checked, models })
     }
     function choose(index) {
       current = info.items[index - 1]
@@ -152,6 +171,10 @@ const SessionUI = (() => {
       el('Title').textContent = current.name
       el('Title').title = current.name
       el('State').hidden = current.states.length < 2
+      el('Models').hidden = current.states.length < 2
+      multiple.checked = false
+      el('Range').hidden = true
+      keep.value = ProteinArt.models.compact(ProteinArt.models.suggest(current.states, current.states[0]))
       choice.innerHTML = current.states.map((v) => '<option value="' + v + '">' + v + '</option>').join('')
       model()
     }
@@ -165,7 +188,30 @@ const SessionUI = (() => {
       acts.proteinIcon()
     }
     toggle.onchange = model
-    choice.onchange = model
+    choice.onchange = () => {
+      if (!multiple.checked)
+        keep.value = ProteinArt.models.compact(
+          ProteinArt.models.suggest(current.states, Number(choice.value)),
+        )
+      model()
+    }
+    multiple.onchange = () => {
+      el('Range').hidden = !multiple.checked
+      model()
+    }
+    keep.oninput = () => {
+      clearTimeout(pending)
+      clearTimeout(timeout)
+      ticket++
+      loading('Checking states…')
+      pending = setTimeout(model, 320)
+    }
+    keep.onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault()
+        model()
+      }
+    }
     colors.onchange = draw
     search.oninput = buttons
     search.onkeydown = (e) => {

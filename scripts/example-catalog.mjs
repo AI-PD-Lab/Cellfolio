@@ -43,6 +43,7 @@ const sections = [
       ['membrane-motifs', 'Membrane motifs', 'Bend a lipid tail, resize a whole row of heads or reshape the walls of one channel.'],
       ['vesicle', 'Lipid vesicle', 'Move a path node to reshape a membrane.'],
       ['figure-assembly', 'Combining artwork and graphs', 'Reposition a label or edit a graph in place.'],
+      ['model-comparison', 'Model comparison', 'Compare five illustrative paths at one camera angle. Bring a model to the front, then change its color or the line style.'],
       ['volume-views', 'Volume views', 'Rotate a simulated map. Change the contour level, move a slice or shade a surface.'],
       ['protein-cutaways', 'Protein cutaways', 'Move the envelope divider, rotate a ribbon or restyle individual markers.'],
     ],

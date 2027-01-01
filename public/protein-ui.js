@@ -137,6 +137,7 @@ const ProteinUI = (() => {
       view.light = 0.63
     }
     if (session && !original) view = P.style(P.sessionStyle(session, drawing, keepColors), drawing)
+    if (!original && drawing.frames) view.compare = P.models.style({ mode: 'one' }, drawing)
     const originalView = clone(view)
     if (dialog.open) dialog.close()
     const q = (k) => $('#pr-' + k)
@@ -187,6 +188,65 @@ const ProteinUI = (() => {
         if (style) view.density = style
         else delete view.density
       },
+    })
+    const source = parsed || drawing
+    const models = ProteinModelUI.create({
+      source,
+      read: () => ({ drawing, view }),
+      redraw,
+      select,
+      button,
+      color,
+      range,
+      q,
+      form,
+      schedule,
+      accept(model, requested) {
+        const M = P.models
+        if (!requested && !drawing.frames && !source.frames && data != null) {
+          changeModel(model)
+          return
+        }
+        const wanted = requested || M.ids(drawing)
+        let art, raw
+        if (parsed) {
+          // Reuse already decoded records while stepping between models.
+          const keep = M.ids(parsed)
+          if (wanted.every((n) => keep.includes(n))) raw = M.subset(parsed, model, wanted)
+          else if (session) raw = M.subset(source, model, wanted)
+          else raw = P.parse(data, model, wanted)
+          if (!requested && drawing.frames) art = M.choose(drawing, model)
+          else
+            art = P.sketch(
+              raw,
+              drawing.chains.map((t) => t.key),
+              Array.from(chosenGroups()),
+              volume,
+            )
+        } else {
+          art = M.choose(source, model, wanted)
+          if (drawing.density) art.density = drawing.density
+          else delete art.density
+        }
+        const values = { ...view }
+        if (art.frames) {
+          values.compare = view.compare ? { ...view.compare } : { mode: 'one' }
+          if (values.compare.overrides)
+            values.compare.overrides = values.compare.overrides.filter((t) => wanted.includes(t.model))
+        } else delete values.compare
+        const safe = P.style(values, art)
+        if (raw) parsed = raw
+        view = safe
+        drawing = art
+        previewing = false
+        startBand()
+      },
+    })
+    form.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target.dataset?.prField === 'models:list') {
+        e.preventDefault()
+        form.querySelector('[data-pr="models:apply"]')?.click()
+      }
     })
     const setting = (k) => dialog.querySelector('[data-pr-field="' + k + '"]')
     const over = (k) => (view.chains || []).find((c) => c.key === k) || {}
@@ -590,6 +650,7 @@ const ProteinUI = (() => {
     function info() {
       q('note').textContent = q('retain').checked
         ? 'The editable icon keeps simplified shapes for included chains' +
+          (drawing.frames ? ' in ' + (drawing.frames.length + 1) + ' models' : '') +
           (drawing.components?.length ? ' and components' : '') +
           (drawing.density ? ' and the sampled map' : '') +
           ', even if hidden. The source file is discarded.'
@@ -608,6 +669,7 @@ const ProteinUI = (() => {
       $('#prSummary').textContent =
         'Model ' +
         drawing.model +
+        (drawing.frames ? ' · ' + (drawing.frames.length + 1) + ' kept' : '') +
         ' · ' +
         list.length +
         (list.length === 1 ? ' chain' : ' chains') +
@@ -715,7 +777,8 @@ const ProteinUI = (() => {
           t.segments.length > 400 &&
           !t.illustration.marks &&
           !t.illustration.skin &&
-          !t.illustration.density
+          !t.illustration.density &&
+          !t.illustration.comparison
         )
           fastProjection(scene, t)
         else scene.innerHTML = svg(t)
@@ -746,8 +809,12 @@ const ProteinUI = (() => {
       if (!frame) frame = requestAnimationFrame(render)
     }
     function populate() {
+      const miniDrawing = drawing.frames
+        ? P.models.choose(drawing, drawing.model, [drawing.model])
+        : drawing
       const miniView = () => {
         const v = { ...previewBand() }
+        delete v.compare
         if (v.density) v.density = { ...v.density, hidden: true }
         return v
       }
@@ -762,7 +829,7 @@ const ProteinUI = (() => {
               const t = trace?.illustration?.skin
                 ? trace
                 : P.project(
-                    drawing,
+                    miniDrawing,
                     { ...miniView(), style: k, core: 'trace', mode: 'one', cutaway: 0, light: 0.65 },
                     false,
                     undefined,
@@ -780,7 +847,7 @@ const ProteinUI = (() => {
             trace.segments.length < 1100
           ) {
             try {
-              trace = P.project(drawing, { ...miniView(), style: k }, false)
+              trace = P.project(miniDrawing, { ...miniView(), style: k }, false)
             } catch {}
           }
           let mark = ''
@@ -801,6 +868,7 @@ const ProteinUI = (() => {
               segments,
               illustration: {
                 ...trace.illustration,
+                comparison: undefined,
                 density: undefined,
                 style: k,
                 marks: stride === 1 ? trace.illustration?.marks : undefined,
@@ -823,7 +891,8 @@ const ProteinUI = (() => {
         button('tab:chains', 'Chains', tab === 'chains') +
         button('tab:details', 'Ranges', tab === 'details') +
         (sourceGroups().length ? button('tab:components', 'Ligands', tab === 'components') : '') +
-        button('tab:map', 'Map', tab === 'map')
+        button('tab:map', 'Map', tab === 'map') +
+        (models.many ? button('tab:models', 'Models', tab === 'models') : '')
       let html = ''
       if (tab === 'look') {
         const swatches = Object.entries(P.palettes)
@@ -896,6 +965,8 @@ const ProteinUI = (() => {
           range('near', 'Front', view.near, 0.01, 1) +
           '</div>' +
           '<p>Illustration only. Width and shading describe the drawing. They do not measure molecular volume or surface area.</p>'
+      } else if (tab === 'models') {
+        html = models.fields()
       } else if (tab === 'map') {
         html = maps.fields()
       } else if (tab === 'components') {
@@ -904,7 +975,7 @@ const ProteinUI = (() => {
         html = details()
       } else {
         const kset = new Set(drawing.chains.map((c) => c.key))
-        if (parsed?.models.length > 1)
+        if (parsed?.models.length > 1 && !drawing.frames && !session)
           html += select(
             'model',
             'Model',
@@ -964,6 +1035,7 @@ const ProteinUI = (() => {
       }
       const last = q('fields').scrollTop
       q('fields').innerHTML = html
+      if (tab === 'models') models.update()
       if (tab === 'map') {
         maps.update()
         if (!drawing.density) icons()
@@ -1027,6 +1099,7 @@ const ProteinUI = (() => {
       }
       try {
         const [key, i] = k.split(':')
+        if (key === 'models') return models.input(el)
         if (key === 'map') return i === 'frame' ? undefined : maps.inputField(i, el)
         if (groupInput(key, el)) return
         if (key === 'band') return bandInput(i, el)
@@ -1060,6 +1133,7 @@ const ProteinUI = (() => {
       if (!v) return
       const [cmd, arg] = v.split(':')
       try {
+        if (cmd === 'models') return models.action(v)
         if (cmd === 'map') return maps.action(arg)
         if (cmd === 'svg') {
           if (frame) render()
@@ -1091,7 +1165,8 @@ const ProteinUI = (() => {
           view = clone(originalView)
           componentId = undefined
           componentFilter = 'all'
-          if (parsed && parsed.model !== (original?.drawing?.model || firstModel)) parsed = load(firstModel)
+          models.reset()
+          if (parsed) parsed = source
           drawing = starting()
         } else if (cmd === 'tab') {
           tab = arg
@@ -1132,7 +1207,6 @@ const ProteinUI = (() => {
         q('error').textContent = e.message
       }
     }
-    const firstModel = drawing.model
     scene.onpointerdown = (e) => {
       if (e.button !== 0) return
       gesture = {
@@ -1214,6 +1288,15 @@ const ProteinUI = (() => {
     form.onsubmit = async (e) => {
       e.preventDefault()
       if (busy) return
+      try {
+        models.applyDraft()
+      } catch (e) {
+        tab = 'models'
+        populate()
+        q('error').textContent = e.message
+        setting('models:list')?.focus()
+        return
+      }
       render()
       if (!current || submit.disabled) return
       const iconName = q('name').value.trim()

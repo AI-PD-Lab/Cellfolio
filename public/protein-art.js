@@ -3,7 +3,8 @@
 // retain only their short code and schematic marker geometry.
 // A saved drawing contains short integer polylines in illustration space.
 const ProteinArt = (() => {
-  const C = ProteinComponents,
+  const M = ProteinModels,
+    C = ProteinComponents,
     F = ProteinEnvelope
   const limit = 24 * 1024 * 1024
   const maxSites = 10000
@@ -363,29 +364,39 @@ const ProteinArt = (() => {
       check(!row.length, 'A record in this CIF file is incomplete.')
     }
   }
-  function parse(source, model) {
+  function parse(source, model, models) {
     check(
       typeof source === 'string' && source.trim() && source.length <= limit && !source.includes('\0'),
       'Choose a PDB or mmCIF text file up to 24 MB.',
     )
     if (model != null) integer(model, 1, 100000)
+    if (models != null) {
+      const ids = M.list(models, model)
+      model ??= models[0]
+      models = ids
+    }
     source = source.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
     const mmcif = /^\s*_atom_site\./im.test(source)
-    const byKey = new Map(),
-      models = new Set(),
-      seen = new Set()
-    const available = mmcif ? cif(source) : records(source)
-    let total = 0
-    let componentModel = model
-    const annotations = [],
-      marks = C.collect()
-    for (const row of available) {
-      if (row.template) {
-        marks.template(...row.template)
-        continue
-      }
-      if (row.link) {
-        marks.link(...row.link)
+    const all = new Set(),
+      wanted = new Map()
+    const allocate = () => ({ byKey: new Map(), seen: new Set(), marks: C.collect(), count: 0 })
+    const first = allocate()
+    for (const id of models || []) wanted.set(id, id === model ? first : allocate())
+    const targets = models ? Array.from(wanted.values()) : [first]
+    const annotations = []
+    let componentModel = model,
+      total = 0,
+      markerCount = 0,
+      links = 0
+    // Read the source once for all requested models. Store only selected
+    // positions. Bound accumulated records across models, not per model.
+    for (const row of mmcif ? cif(source) : records(source)) {
+      if (row.template || row.link) {
+        if (models?.length > 1)
+          check((links += targets.length) <= 1500000, 'Reduce the number of models with component links.')
+        for (const t of targets)
+          if (row.template) t.marks.template(...row.template)
+          else t.marks.link(...row.link)
         continue
       }
       if (row.annotation) {
@@ -403,13 +414,19 @@ const ProteinArt = (() => {
         continue
       if (row.component) {
         componentModel ??= model ?? row.model
-        if (row.model === componentModel)
-          marks.atom({ ...row.component, id: row.id, chain: row.key, point: row.point })
+        const part = models ? wanted.get(row.model) : row.model === componentModel ? first : null
+        if (part) {
+          if (models?.length > 1)
+            check(++markerCount <= 160000, 'Select fewer models with extra components.')
+          part.marks.atom({ ...row.component, id: row.id, chain: row.key, point: row.point })
+        }
         continue
       }
-      models.add(row.model)
+      all.add(row.model)
       model ??= row.model
-      if (row.model !== model) continue
+      const part = models ? wanted.get(row.model) : row.model === model ? first : null
+      if (!part) continue
+      const { byKey, seen } = part
       const label = key(row.key) ? row.key : row.key.replace(/[^a-zA-Z0-9._:+-]/g, '_').slice(0, 24) || '_'
       const id = JSON.stringify([row.run, row.key, row.id])
       if (seen.has(id)) continue
@@ -423,31 +440,38 @@ const ProteinArt = (() => {
       c.sites.push({ author: row.author, label: row.label })
       c.run = row.run
       byKey.set(label, c)
-      check(
-        ++total <= 160000 && byKey.size <= 4096,
-        'Choose a smaller file or export a selection from the source viewer.',
-      )
+      part.count++
+      check(++total <= 160000 && byKey.size <= 4096, 'Choose a smaller file or fewer models and chains.')
     }
     check(
-      total >= 2,
-      models.size
+      targets.every((t) => t.count >= 2),
+      all.size
         ? 'No trace in this model. Choose another model.'
         : 'No continuous Cα drawing found. Choose a PDB or mmCIF file with connected positions.',
     )
     if (componentModel != null && componentModel !== model) return parse(source, model)
-    assignSecondary([...byKey.values()], annotations)
-    return {
+    assignSecondary(
+      targets.flatMap((t) => [...t.byKey.values()]),
+      annotations,
+    )
+    const result = (t, model) => ({
       model,
-      models: [...models],
-      format: mmcif ? 'mmCIF' : 'PDB',
-      ...marks.finish(),
-      chains: [...byKey.values()].map(({ key, points, breaks, secondary }) => ({
+      ...t.marks.finish(),
+      chains: [...t.byKey.values()].map(({ key, points, breaks, secondary }) => ({
         key,
         points,
         breaks,
         ...(secondary && /[HE]/.test(secondary) ? { secondary } : {}),
       })),
-      count: total,
+      count: t.count,
+    })
+    return {
+      ...result(first, model),
+      models: [...all],
+      format: mmcif ? 'mmCIF' : 'PDB',
+      ...(targets.length > 1
+        ? { frames: models.filter((k) => k !== model).map((k) => result(wanted.get(k), k)) }
+        : {}),
     }
   }
   function sessionStyle(parsed, drawing, keepColors = false) {
@@ -485,12 +509,17 @@ const ProteinArt = (() => {
       return layer.key.slice(1)
     return null
   }
-  function bundled(code, model) {
+  function bundled(code, model, models) {
     check(
       inLibrary(code),
       'That code is not in the included library. Choose a local structure file or use the PDB lookup.',
     )
     const [first, rows] = StructureDrawings[compactCode(code)]
+    if (models != null)
+      check(
+        M.list(models, model).length === 1 && models[0] === first,
+        'The included drawing contains one model. Choose a local file or an archive lookup for more.',
+      )
     check(
       model == null || model === first,
       'The included drawing contains one model. Open a local file for additional models.',
@@ -526,36 +555,64 @@ const ProteinArt = (() => {
       )
       ids = new Set(selection)
     }
-    const chains = parsed.chains.filter((c) => !ids || ids.has(c.key))
-    if (ids) check(chains.length === ids.size, 'A chosen chain is missing from this model.')
-    const n = chains.reduce((n, c) => n + c.points.length, 0)
-    check(
-      n > 1 && n <= maxSites && chains.length <= maxChains,
-      'Choose up to 10,000 positions and 256 chains for one icon.',
-    )
-    const groups = C.select(parsed, components)
-    const points = [...chains, ...groups].flatMap((v) => v.points)
-    const box = [0, 1, 2].map((j) => {
-      const v = points.map((p) => p[j]),
-        lo = Math.min(...v),
-        hi = Math.max(...v)
-      return [(lo + hi) / 2, hi - lo]
-    })
+    const choose = (frame) => {
+      const chains = frame.chains.filter((c) => !ids || ids.has(c.key))
+      if (ids) check(chains.length === ids.size, 'A chosen chain is missing from this model.')
+      const n = chains.reduce((n, c) => n + c.points.length, 0)
+      check(
+        n > 1 && n <= maxSites && chains.length <= maxChains,
+        'Choose up to 10,000 positions and 256 chains for one icon.',
+      )
+      const groups = C.select(frame, components)
+      return { model: frame.model, chains, groups }
+    }
+    const selected = [parsed, ...(parsed.frames || [])].map(choose)
+    if (selected.length > 1) M.list(selected.map((t) => t.model))
+    const limits = [
+      [Infinity, -Infinity],
+      [Infinity, -Infinity],
+      [Infinity, -Infinity],
+    ]
+    let count = 0
+    for (const frame of selected)
+      for (const obj of [...frame.chains, ...frame.groups]) {
+        check(
+          (count += obj.points.length) <= M.maxPoints,
+          'Choose fewer models, chains or markers. A model set can contain 48,000 points.',
+        )
+        for (const point of obj.points)
+          for (let k = 0; k < 3; k++) {
+            if (point[k] < limits[k][0]) limits[k][0] = point[k]
+            if (point[k] > limits[k][1]) limits[k][1] = point[k]
+          }
+      }
+    const box = limits.map(([lo, hi]) => [(lo + hi) / 2, hi - lo])
     const scale = 2046 / Math.max(0.00001, ...box.map(([m, r]) => r))
     const pack = (q) => q.map((t, j) => Math.round((t - box[j][0]) * scale) || 0)
-    return {
-      model: parsed.model,
-      ...C.normalize(groups, pack),
-      ...(volume ? { density: MapGrid.attach(volume, parsed, box, scale) } : {}),
-      chains: chains.map((v) => ({
+    const [main, ...frames] = selected.map((frame) => ({
+      model: frame.model,
+      ...C.normalize(frame.groups, pack),
+      chains: frame.chains.map((v) => ({
         key: v.key,
         breaks: v.breaks.slice(),
         ...(v.secondary ? { secondary: v.secondary } : {}),
         xyz: v.points.flatMap(pack),
       })),
-    }
+    }))
+    return M.validate({
+      ...main,
+      ...(frames.length ? { frames } : {}),
+      ...(volume ? { density: MapGrid.attach(volume, parsed, box, scale) } : {}),
+    })
   }
-  function validateDrawing(d) {
+  function validateDrawing(d, single = false) {
+    if (single)
+      check(d && d.density == null && d.frames == null, 'Do not nest drawings or maps in model sets.')
+    if (d?.frames != null)
+      check(
+        Array.isArray(d.frames) && d.frames.length >= 1 && d.frames.length < M.maxFrames,
+        'Keep 2 to 24 models per comparison.',
+      )
     check(Array.isArray(d?.chains) && d.chains.length > 0 && d.chains.length <= maxChains)
     const keys = new Set()
     let total = 0
@@ -580,12 +637,15 @@ const ProteinArt = (() => {
       }
     })
     check(total >= 2)
-    return {
+    return M.validate({
       model: integer(d.model, 1, 100000),
       ...C.validate(d.components),
       ...(d.density != null ? { density: MapGrid.read(d.density) } : {}),
       chains,
-    }
+      ...(d.frames
+        ? { frames: d.frames.map((t) => validateDrawing(t, true)).sort((a, b) => a.model - b.model) }
+        : {}),
+    })
   }
   function style(raw = {}, d) {
     const settings = { ...design },
@@ -599,6 +659,7 @@ const ProteinArt = (() => {
       'bands',
       'components',
       'componentLayer',
+      'compare',
       'density',
     ])
     for (const [k, v] of Object.entries(raw)) {
@@ -607,6 +668,7 @@ const ProteinArt = (() => {
         check(typeof v === 'string' && Object.hasOwn(choices[k], v), 'Choose an available ' + k + '.')
         settings[k] = v
       } else if (Object.hasOwn(ranges, k)) settings[k] = num(v, ...ranges[k])
+      else if (k === 'compare') settings.compare = M.style(v, d)
       else if (k === 'density') {
         check(!d || d.density, 'Attach a map before changing its view.')
         settings.density = MapDrawing.style(v)
@@ -705,7 +767,6 @@ const ProteinArt = (() => {
     const rotate = rotation(v),
       palette = palettes[v.palette]
     const overrides = new Map((v.chains || []).map((t) => [t.key, t]))
-    const lines = []
     const a = [Infinity, Infinity, Infinity],
       b = [-Infinity, -Infinity, -Infinity]
     const grow = (point) => {
@@ -714,52 +775,64 @@ const ProteinArt = (() => {
         b[i] = Math.max(b[i], point[i])
       }
     }
-    for (const [index, c] of d.chains.entries()) {
-      const opt = overrides.get(c.key) || {}
-      if (opt.hidden) continue
-      const frame = ribbons ? ProteinRibbon.trace(c, core, rotate, orient) : null
-      const points = frame?.points || []
-      if (!frame)
-        for (let i = 0; i < c.xyz.length; i += 3) points.push(rotate(c.xyz[i], c.xyz[i + 1], c.xyz[i + 2]))
-      const bands = []
-      for (const b of v.bands || []) if (b.key === c.key) for (let i = b.start; i < b.end; i++) bands[i] = b
-      const breaks = new Set(c.breaks)
-      for (let j = 1; j < points.length; j++) {
-        if (breaks.has(j) || bands[j]?.hidden) continue
-        const p = points[j - 1],
-          q = points[j],
-          prev = breaks.has(j - 1) ? p : points[j - 2] || p,
-          next = breaks.has(j + 1) ? q : points[j + 1] || q
-        const left = p.map((t, i) => t + ((q[i] - prev[i]) * v.smooth) / 6)
-        const right = q.map((t, i) => t - ((next[i] - p[i]) * v.smooth) / 6)
-        const depth = (q[2] + p[2]) / 2
-        const length = Math.hypot(...q.map((x, i) => x - p[i]))
-        if (length < 0.00001) continue
-        const k = clip(Math.hypot(q[0] - p[0], q[1] - p[1]) / length, 0, 1)
-        const rail = frame?.rail(j)
-        const secondary = c.secondary?.[j - 1] === c.secondary?.[j] ? c.secondary?.[j] : '.'
-        const scale =
-          (opt.size || 1) *
-          (bands[j]?.size || 1) *
-          (v.style === 'band' ? 0.4 + 0.95 * k * k : rail ? rail.width : ribbons ? 0.29 * v.coilWidth : 1)
-        ;[p, q, left, right].forEach(grow)
-        lines.push({
-          index,
-          opt,
-          site: j,
-          region: bands[j]?.color,
-          secondary,
-          rail,
-          scale,
-          ...(envelope ? { radiusScale: (opt.size || 1) * (bands[j]?.size || 1) } : {}),
-          points: [p, left, right, q],
-          depth,
-          t: (j - 0.5) / (points.length - 1),
-        })
+    function collect(d) {
+      const lines = []
+      for (const [index, c] of d.chains.entries()) {
+        const opt = overrides.get(c.key) || {}
+        if (opt.hidden) continue
+        const frame = ribbons ? ProteinRibbon.trace(c, core, rotate, orient) : null
+        const points = frame?.points || []
+        if (!frame)
+          for (let i = 0; i < c.xyz.length; i += 3)
+            points.push(rotate(c.xyz[i], c.xyz[i + 1], c.xyz[i + 2]))
+        const bands = []
+        for (const b of v.bands || [])
+          if (b.key === c.key) for (let i = b.start; i < b.end; i++) bands[i] = b
+        const breaks = new Set(c.breaks)
+        for (let j = 1; j < points.length; j++) {
+          if (breaks.has(j) || bands[j]?.hidden) continue
+          const p = points[j - 1],
+            q = points[j],
+            prev = breaks.has(j - 1) ? p : points[j - 2] || p,
+            next = breaks.has(j + 1) ? q : points[j + 1] || q
+          const left = p.map((t, i) => t + ((q[i] - prev[i]) * v.smooth) / 6)
+          const right = q.map((t, i) => t - ((next[i] - p[i]) * v.smooth) / 6)
+          const depth = (q[2] + p[2]) / 2
+          const length = Math.hypot(...q.map((x, i) => x - p[i]))
+          if (length < 0.00001) continue
+          const k = clip(Math.hypot(q[0] - p[0], q[1] - p[1]) / length, 0, 1)
+          const rail = frame?.rail(j)
+          const secondary = c.secondary?.[j - 1] === c.secondary?.[j] ? c.secondary?.[j] : '.'
+          const scale =
+            (opt.size || 1) *
+            (bands[j]?.size || 1) *
+            (v.style === 'band' ? 0.4 + 0.95 * k * k : rail ? rail.width : ribbons ? 0.29 * v.coilWidth : 1)
+          ;[p, q, left, right].forEach(grow)
+          lines.push({
+            index,
+            opt,
+            site: j,
+            region: bands[j]?.color,
+            secondary,
+            rail,
+            scale,
+            ...(envelope ? { radiusScale: (opt.size || 1) * (bands[j]?.size || 1) } : {}),
+            points: [p, left, right, q],
+            depth,
+            t: (j - 0.5) / (points.length - 1),
+          })
+        }
       }
+      return lines
     }
+    const lines = collect(d)
     check(lines.length, 'No connected paths are visible. Choose another chain or model.')
     const detail = C.scene(d, v, rotate, grow)
+    const others = (d.frames || []).map((t) => ({
+      model: t.model,
+      lines: collect(t),
+      extent: C.scene(t, v, rotate, grow).extent,
+    }))
     const density = d.density
       ? MapDrawing.scene(d.density, v, orient || rotation({ ...v, perspective: 0 }), (p) => {
           for (let j = 0; j < 2; j++) {
@@ -769,7 +842,11 @@ const ProteinArt = (() => {
         })
       : undefined
     const xy = Math.max(1, b[0] - a[0], b[1] - a[1])
-    const nominal = clip(100 / Math.sqrt(lines.length), 3, 9)
+    const nominal = clip(
+      100 / Math.sqrt(Math.max(lines.length, ...others.map((t) => t.lines.length))),
+      3,
+      9,
+    )
     const thickness = {
       cartoon: 1.55,
       ribbon: 1.42,
@@ -781,15 +858,21 @@ const ProteinArt = (() => {
       silhouette: 2.5,
     }[core.style]
     const width = round(clip(nominal * core.size * thickness, 0.15, 15))
-    const details = lines.map((s) => round(clip(s.scale * width, 0.12, 32)))
-    const maximum = Math.max(...details)
+    const details = (group) =>
+      group.reduce((m, s) => Math.max(m, round(clip(s.scale * width, 0.12, 32))), 0)
+    const maximum = Math.max(details(lines), ...others.map((t) => details(t.lines)))
     const extent = Math.max(
       detail.extent,
-      envelope ? F.radius(lines, xy, v) : 0,
+      ...others.map((t) => t.extent),
+      others.length ? 5.4 : 0,
+      ...(envelope
+        ? [lines, ...others.map((t) => t.lines)].filter((g) => g.length).map((g) => F.radius(g, xy, v))
+        : []),
       maximum * ((v.style === 'beads' ? 0.84 : ribbons ? 0.89 : 0.5) + v.edge * 0.5) + 1.4,
     )
     const mag = ((256 - 2 * extent) * v.fit) / xy
     const map = (point) => [0, 1].map((i) => round(128 + (point[i] - (a[i] + b[i]) / 2) * mag))
+    const modelColor=v.compare?.match?M.color({...v.compare,mode:'palette'},d.model,M.ids(d),palette):null
     const segments = [],
       widths = [],
       rails = []
@@ -799,6 +882,7 @@ const ProteinArt = (() => {
       let color =
         g.region ||
         g.opt.color ||
+        modelColor ||
         (v.mode === 'secondary'
           ? g.secondary === 'H'
             ? v.helix
@@ -812,7 +896,7 @@ const ProteinArt = (() => {
               : tint(palette, v.mode === 'length' ? g.t : f))
       if (envelope)
         g.albedo =
-          !g.region && !g.opt.color && ['length', 'depth'].includes(v.mode)
+          !modelColor && !g.region && !g.opt.color && ['length', 'depth'].includes(v.mode)
             ? tint(palette, Math.round((v.mode === 'length' ? g.t : f) * 6) / 6)
             : color
       if (v.style !== 'silhouette' && v.depth > 0) color = shade(color, (f - 0.5) * v.depth * 1.35)
@@ -859,6 +943,17 @@ const ProteinArt = (() => {
         widths,
         ...(ribbons ? { rails } : {}),
         ...(cover ? { skin: cover.skin } : {}),
+        ...M.place(
+          d,
+          v,
+          others,
+          map,
+          (g) => {
+            const f = (g.depth - a[2]) / Math.max(1, b[2] - a[2])
+            return f >= v.far && f <= v.near
+          },
+          palette,
+        ),
         ...(density
           ? { density: density(map, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], mag, shade, preview?.quick) }
           : {}),
@@ -890,6 +985,7 @@ const ProteinArt = (() => {
         ...C.validateMarks(t.marks, widths.length),
       },
     }
+    if (t.comparison != null) result.illustration.comparison = M.read(t.comparison)
     if (t.density != null) result.illustration.density = MapDrawing.validate(t.density)
     if (look === 'envelope') result.illustration.skin = F.validate(t.skin)
     if (ProteinRibbon.look(t) || (look === 'envelope' && t.rails != null)) {
@@ -987,10 +1083,15 @@ const ProteinArt = (() => {
       }
     }
     const group = (name, art) => (art ? '<g data-name="' + name + '">' + art + '</g>' : '')
-    const layered = look === 'envelope' || trace.illustration.marks?.length || trace.illustration.density
+    const layered =
+      look === 'envelope' ||
+      trace.illustration.marks?.length ||
+      trace.illustration.density ||
+      trace.illustration.comparison
     return (
       '<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">' +
       MapDrawing.markup(trace.illustration.density, 'back') +
+      M.markup(trace.illustration.comparison) +
       (layered ? group(covered ? 'Background markers' : 'Backbone', rim + body) : rim + body) +
       (look === 'envelope' ? group('Envelope', F.markup(trace.illustration)) : '') +
       group('Foreground markers', marks[trace.segments.length]) +
@@ -1011,6 +1112,7 @@ const ProteinArt = (() => {
       editable: true,
       segments: t.segments.length,
       model: t.drawing.model,
+      ...M.summary(t.drawing),
       chains,
       ...C.summary(t.drawing),
       ...MapGrid.summary(t.drawing.density),
@@ -1027,6 +1129,7 @@ const ProteinArt = (() => {
       models: d.models.slice(0, 100),
       modelCount: d.models.length,
       positions: d.count,
+      ...(d.frames ? { selectedModels: M.ids(d) } : {}),
       ...C.summary(d),
       chains: d.chains.map((c) => ({
         key: c.key,
@@ -1051,6 +1154,8 @@ const ProteinArt = (() => {
       coreStyles: F.cores,
       envelope:
         'Set style envelope for an illustrative shell over the backbone. size controls radius. Set envelopeMode shade, solid, levels or outline. cutaway reveals the core from 0 to 1. Rotate the divider with cutAngle in degrees. Set core to cartoon, ribbon or trace. Adjust coreSize, lamp direction in degrees and softness. This view has no surface measurements.',
+      comparison:
+        'For a file with multiple models choose models, a list of 1 to 24 different model numbers including the active model. The first is active unless model is given. All selected paths use the same frame and must have matching chain labels and lengths. Extra groups must match. Up to 48,000 total points. To switch, use action update and model. To discard models keep only the numbers in models. Set values.compare to {mode:"palette"|"one"|"off", color?, width?:0.2..8, match?:true, stroke?:"solid"|"dash"|"dot", overrides?:[{model,color?,hidden?}]}. Displays the other paths behind the foreground model. Set match:true to use an explicit model override or the palette on the foreground, under local chain or range colors. Use action modelInk with model and values {color} for one visible comparison line. No structural alignment or interpolation.',
       componentStyles: C.looks,
       components:
         'Use inspect_protein for the component list. On import, provide components as a list of IDs to include. Only selected groups are retained. Up to 512 groups, 2048 points and 4096 explicit links. Set values.componentLayer to front or depth. Use values.components to replace style overrides with [{id,style?,color?,hidden?,size?}]. Size ranges from 0.2 to 3. No bonds are inferred.',
@@ -1148,6 +1253,7 @@ const ProteinArt = (() => {
     maxSites,
     maxChains,
     components: C,
+    models: M,
     maps: MapGrid,
     mapDrawing: MapDrawing,
   }
