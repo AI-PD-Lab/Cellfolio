@@ -38,6 +38,7 @@ function summarize(item, c, budget) {
   c[keys[item.type]]++
   budget.layers--
   budget.points -= item.paths?.reduce((a, p) => a + p.curves.length, 0) || 0
+  if (item.frame?.baseline) budget.points -= item.frame.baseline.path.curves.length * 2
   budget.runs -= (item.runs?.length || 0) + (item.frame?.paragraphs.length || 0)
   if (item.children) for (const child of item.children) summarize(child, c, budget)
   if (item.mask) {
@@ -215,7 +216,12 @@ function extractEffects(copy, layer, ctx) {
   while (split > 0 && active[split - 1].kind === 'blur' && active[split - 1].preserveAlpha == null) split--
   const effects = active.slice(split)
   if (
-    active.some((v) => v.range || (v.mask && !v.mask.hidden) || (v.kind === 'exposure' && (v.gamma !== 1 || v.offset !== 0))) ||
+    active.some(
+      (v) =>
+        v.range ||
+        (v.mask && !v.mask.hidden) ||
+        (v.kind === 'exposure' && (v.gamma !== 1 || v.offset !== 0)),
+    ) ||
     active.length + Number(!!layer.shadow) + Number(!!layer.blur) > 16 ||
     effects.some(
       (v) =>
@@ -327,6 +333,17 @@ async function object(page, o, ctx) {
       data = frameText(copy, editor.TypeLayout, options.textMode)
     if (data?.frame) {
       ctx.textFrames++
+      if (data.frame.baseline) {
+        ctx.pathText++
+        note(
+          ctx,
+          'Curved labels stay editable on a path. Check font substitution, direction and start and end positions. Size and letter spacing include the current fit.',
+        )
+      }
+      if (data.frame.ellipse) {
+        ctx.ellipseText++
+        note(ctx, 'Elliptical text frames remain editable. Review the line breaks near the top and bottom.')
+      }
       if (data.features)
         note(
           ctx,
@@ -334,17 +351,22 @@ async function object(page, o, ctx) {
         )
       if (data.substituted)
         note(ctx, 'Characters without local outlines stay editable as text. Check the receiving fonts.')
-      note(
-        ctx,
-        'Editable text frames keep their paragraphs and columns. Check font availability and line breaks.',
-      )
+      if (!data.frame.ellipse && !data.frame.baseline)
+        note(
+          ctx,
+          'Editable text frames keep their paragraphs and columns. Check font availability and line breaks.',
+        )
       if (data.frame.inset)
         note(ctx, 'Inset and vertically aligned text uses the inner writing area as the frame.')
     } else if (data) {
       ctx.lineFrames++
       note(ctx, 'Some frames use individual editable lines to preserve positioning. Check the text widths.')
     } else {
-      if (o.typeset) note(ctx, 'Decorated, outlined or curved type is preserved as vector shapes.')
+      if (o.typeset)
+        note(
+          ctx,
+          'Complex text uses outlines. Check decorations, baseline shifts, glyph tilts and fitted lines.',
+        )
       const s = await renderer.svg({ w: page.w, h: page.h, things: [copy] }, true)
       try {
         const svg = picture ? s.replace(copy.src, '#placed-bitmap') : s
@@ -508,6 +530,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       liveAdjustments: 0,
       liveFilters: 0,
       textFrames: 0,
+      pathText: 0,
+      ellipseText: 0,
       lineFrames: 0,
       imageFiles: new Map(),
       embeddedImages: 0,
@@ -557,6 +581,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         liveAdjustments: ctx.liveAdjustments,
         liveFilters: ctx.liveFilters,
         textFrames: ctx.textFrames,
+        pathText: ctx.pathText,
+        ellipseText: ctx.ellipseText,
         embeddedImages: ctx.embeddedImages,
         lineFrames: ctx.lineFrames,
         dpi: resolution,

@@ -52,7 +52,7 @@ const AssistantEdits = (() => {
     path: 'd x y w h color stroke weight noFill cap join layerName',
     group: 'name tag',
     set: 'values',
-    typeset: 'action start end text style',
+    typeset: 'action start end text style baseline',
     style: 'values',
     appearance: 'action section index values stroke toSection to',
     chartStyle: 'values preset keepBox',
@@ -121,6 +121,10 @@ const AssistantEdits = (() => {
       if (o.locked) layer.locked = true
       if (o.kind === 'text') {
         layer.text = take(o.text, 220)
+        if (picked.size === 1 && o.typeset && o.typeset.mode !== 'frame') {
+          const { nodes, mode, closed } = TypeLayout.curves.detail(o)
+          layer.baseline = { mode, closed, count: nodes?.length, reverse: o.typeset.reverse }
+        }
         if (o.text?.length > layer.text.length) layer.truncated = true
       } else if (o.layerName || o.key || o.parametric || o.ribbon || o.chemical || o.trace?.illustration)
         layer.name = display(o, lookup)
@@ -250,6 +254,8 @@ const AssistantEdits = (() => {
       if (op === 'typeset') {
         item.details =
           'Insert letters or units with action insert and text. Omit start to append, or replace [start,end). To format existing characters use action range, start, end and style. Indices count UTF-16 code units. Use textRange for bold, italic, underline or script. Never guess offsets in omitted text.'
+        item.baseline =
+          'For a selected label use action baseline with baseline {action:preset,mode:arc|wave|bend} plus optional sweep (arc degrees) or cycles (wave). On a curved label use baseline.action reverse or move, smooth, corner, split, delete with zero-based index. Move with delta [dx,dy] in pixels and handle anchor, in or out. Do not guess missing points.'
         item.fields = [...TypeLayout.markKeys]
         item.example = { action: 'insert', text: 'µm²', start: 8, end: 12 }
       }
@@ -355,10 +361,25 @@ const AssistantEdits = (() => {
       }
       if (op === 'typeset') {
         check(
-          ['insert', 'range'].includes(options.action),
-          'Only insert text or format a range in a review.',
+          ['insert', 'range', 'baseline'].includes(options.action),
+          'Insert text, format a range or edit the baseline in a review.',
         )
-        if (options.action === 'insert') {
+        if (options.action === 'baseline') {
+          only(options, 'action baseline')
+          const v = options.baseline
+          check(
+            isObject(v) &&
+              ['preset', 'reverse', 'move', 'smooth', 'corner', 'split', 'delete'].includes(v.action),
+            'Choose a preset or edit an existing point.',
+          )
+          if (v.action === 'move')
+            check(
+              Array.isArray(v.delta) &&
+                v.delta.length === 2 &&
+                v.delta.every((n) => Number.isFinite(n) && Math.abs(n) <= 5000),
+              'Use a pixel delta up to 5,000 px for a baseline move.',
+            )
+        } else if (options.action === 'insert') {
           only(options, 'action start end text')
           check(
             typeof options.text === 'string' &&

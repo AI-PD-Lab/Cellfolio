@@ -866,7 +866,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'inspect_text',
-      'Check text layout, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout.',
+      'Check text layout, baseline nodes and handles, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout.',
       { id, board, object: layerId, offset: index, limit: index, glyphs: bool },
       ['id', 'object'],
     ),

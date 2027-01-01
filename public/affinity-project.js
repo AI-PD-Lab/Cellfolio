@@ -599,6 +599,9 @@ const AffinityDocuments = (() => {
       notes.add('A text baseline was resampled to 2,048 positions.')
       t.points = Array.from({ length: 2048 }, (_, i) => path[Math.round(((path.length - 1) * i) / 2047)])
     } else t.points = path
+    const pathNodes = TextBaseline.fromPath(first, n.box)
+    if (pathNodes) t.pathNodes = pathNodes
+    if (n.baseline.path.length > 1) notes.add('Only the first curve of a text baseline was recovered.')
     t.mode = 'path'
     t.reverse = n.baseline.reverse
     t.start = clamp(n.baseline.start, 0, 0.999)

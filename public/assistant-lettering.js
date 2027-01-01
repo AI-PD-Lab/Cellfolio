@@ -228,9 +228,114 @@ const AssistantLettering = (() => {
       }
     return result.reverse()
   }
+  function pathRequest(message) {
+    // Limit this to explicit, complete editing requests. Scientific phrases
+    // such as "plot a sine wave" should still reach the graph tools.
+    const s = String(message)
+      .toLowerCase()
+      .trim()
+      .replace(/[.!?]+$/, '')
+      .replace(/\s+/g, ' ')
+      .replace(/^please /, '')
+    if (!/\b(?:baseline|text|labels?|captions?|lettering|title)\b/.test(s) || s.length > 240) return
+    if (
+      /^(?:reverse|flip the direction of) (?:(?:the|my|this|selected) )*(?:text path|(?:text |label )?baseline|curved label|path text)$/.test(
+        s,
+      )
+    )
+      return { op: { action: 'reverse' }, title: 'Reverse the direction of the lettering' }
+    let m = s.match(
+      /^(?:bend|curve|wrap|put|place|set|turn|make|change) (?:(?:the|this|these|my|selected) )*(?:labels?|text|captions?|lettering|title|baseline) (?:on|onto|to|into|along|as) (?:an? )?(?:(-?[0-9.]+)\s*(?:° |°|[- ]degrees? ))?(arc|bend|wave|circle)(?: (?:of |with |at )?(-?[0-9.]+)\s*(degrees?|°|waves?|cycles?))?$/,
+    )
+    if (m) {
+      const mode = m[2] === 'circle' ? 'arc' : m[2]
+      if (
+        (m[1] && m[3]) ||
+        (m[2] === 'circle' && (m[1] || m[3])) ||
+        (m[1] && mode !== 'arc') ||
+        (m[4] && (mode === 'bend' || (mode === 'arc') !== /^(degrees?|°)$/.test(m[4])))
+      )
+        return
+      const op = { action: 'preset', mode }
+      if (m[2] === 'circle') op.sweep = 360
+      if (m[1] || m[3]) op[mode === 'wave' ? 'cycles' : 'sweep'] = Number(m[1] || m[3])
+      return {
+        op,
+        title:
+          'Shape the lettering into a' +
+          (m[2] === 'arc' ? 'n ' : ' ') +
+          m[2] +
+          (op.sweep ? ' of ' + op.sweep + '°' : op.cycles ? ' with ' + op.cycles + ' cycles' : ''),
+      }
+    }
+    const clean = s.replace(
+      /(?:the |this |my |selected )?(?:text |label )?baseline (point|node) (#?[0-9]+)/,
+      'point $2 of the baseline',
+    )
+    m = clean.match(
+      /^(move|nudge|shift|smooth|delete|remove|sharpen|add a point after|insert a point after) (?:the )?(?:(incoming|outgoing|in|out) handle (?:of|on|at) )?(?:point|node) #?([0-9]+) (?:on|of|in) (?:the |this |my |selected )?(?:text |label )?baseline(?: (up|down|left|right) (?:by )?([0-9.]+) ?(?:px|pixels?)| (?:by )?([0-9.]+) ?(?:px|pixels?) (?:to the )?(up|down|left|right))?$/,
+    )
+    if (!m) return
+    const index = Number(m[3]) - 1
+    const directions = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }
+    const direction = m[4] || m[7]
+    if (['move', 'shift', 'nudge'].includes(m[1])) {
+      const size = Number(m[5] || m[6])
+      if (!direction || !(size > 0 && size <= 5000)) return
+      const handle = m[2]?.startsWith('in') ? 'in' : m[2] ? 'out' : 'anchor'
+      const name =
+        handle === 'anchor'
+          ? 'point '
+          : handle === 'in'
+            ? 'incoming handle of point '
+            : 'outgoing handle of point '
+      return {
+        op: { action: 'move', handle, index, delta: directions[direction].map((n) => n * size) },
+        title:
+          (handle === 'anchor' ? 'Move ' : 'Move the ') +
+          name +
+          (index + 1) +
+          ' ' +
+          direction +
+          ' ' +
+          size +
+          ' px',
+      }
+    }
+    if (m[2] || direction) return
+    const action =
+      { smooth: 'smooth', sharpen: 'corner', delete: 'delete', remove: 'delete' }[m[1]] || 'split'
+    const title = { smooth: 'Smooth', corner: 'Sharpen', delete: 'Delete', split: 'Insert a point after' }[
+      action
+    ]
+    return { op: { action, index }, title: title + ' baseline point ' + (index + 1) }
+  }
+  function pathProposal(req, c, env) {
+    const commands = []
+    for (const { ref } of c.layers) {
+      const o = env.doc?.things.find((t) => t.id === env.refs?.get(ref))
+      if (!o || o.kind !== 'text' || o.locked || o.hidden)
+        return hint('Select visible unlocked labels and ask again.')
+      try {
+        TypeLayout.changeBaseline(o, req.op)
+      } catch (e) {
+        return hint(e.message)
+      }
+      commands.push({ op: 'typeset', ids: [ref], options: { action: 'baseline', baseline: req.op } })
+    }
+    return {
+      text:
+        req.title +
+        (commands.length > 1 ? ' on ' + commands.length + ' labels' : '') +
+        '. Review the result before applying.',
+      commands,
+      used: true,
+    }
+  }
   function suggest(c, q, env, ink) {
-    const req = sentence(q)
-    if (!req) return null
+    const path = pathRequest(q)
+    const req = path ? null : sentence(q)
+    if (!path && !req) return null
     if (
       c.scope !== 'selected' ||
       c.omitted ||
@@ -239,6 +344,7 @@ const AssistantLettering = (() => {
       c.layers.some((layer) => layer.kind !== 'text' || layer.locked)
     )
       return hint('Select one or more unlocked labels to edit. Choose up to 48 labels at a time.')
+    if (path) return pathProposal(path, c, env)
     if (req.words.some((t) => !t.trim() || t.length > 120))
       return hint('Quote up to 120 characters, including the letters to change.')
     const change = req.formatting ? letters(req, ink) : insert(req)
@@ -305,5 +411,5 @@ const AssistantLettering = (() => {
       used: true,
     }
   }
-  return { intent: (value) => !!sentence(value), suggest }
+  return { intent: (value) => !!pathRequest(value) || !!sentence(value), suggest }
 })()

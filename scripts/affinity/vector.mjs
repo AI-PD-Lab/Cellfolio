@@ -678,21 +678,45 @@ export function readVector(xml, DOMParser, scope, width, height, picture) {
 // attachments, or the rest of a threaded story as part of a single frame.
 function columnFrame(o, data, TypeLayout) {
   const t = o.typeset
-  if (o.flow || o.slant || data.overflow || !data.columns || data.attachments?.length) return
-  const story = TypeLayout.storyText(o)
+  const along = t.mode !== 'frame'
+  const ellipse = o.textArea?.shape === 'ellipse'
+  if (o.flow || o.slant || data.overflow || (!along && !data.columns) || data.attachments?.length) return
+  if (ellipse && (t.padding || t.columns !== 1 || t.vertical !== 'top' || o.textArea.minWidth)) return
+  const story = TypeLayout.storyText(ellipse ? { ...o, textArea: undefined } : o)
   if (story.wrapped || story.paragraphs.some((p) => p.complex)) return
-  const width = o.w - t.padding * 2
-  const available = o.h - t.padding * 2
-  const column = (width - (t.columns - 1) * t.gutter) / t.columns
+  let baseline,
+    factor = 1
+  if (along) {
+    if (ellipse || t.tilt || t.upright || t.offset || /[\n\r\t]/.test(o.text) || !data.path?.length) return
+    if (t.end - t.start < 0.001) return
+    const B = TypeLayout.curves
+    let nodes
+    try {
+      nodes = B.generated(o, t)
+    } catch {
+      return
+    }
+    const path = B.toPath(nodes, o.w, o.h)
+    // Keep editable node handles rather than the displayed sampling points.
+    baseline = { path, reverse: t.reverse, start: t.start, end: t.end }
+    factor = data.scale
+    if (!(factor > 0 && factor <= 100)) return
+  }
+  const pad = along ? 0 : t.padding
+  const width = o.w - pad * 2
+  const available = o.h - pad * 2
+  const columns = along ? 1 : t.columns
+  const column = (width - (columns - 1) * t.gutter) / columns
   if (column < 1 || available < 1) return
   const vertical = t.vertical === 'bottom' ? 1 : t.vertical === 'middle' ? 0.5 : 0
-  const shift = (available - data.columns[0].height) * vertical
+  const shift = along ? 0 : (available - data.columns[0].height) * vertical
   if (
+    !along &&
     data.columns.some((c) => c.rows.length && Math.abs(shift - (available - c.height) * vertical) > 0.001)
   )
     return
-  const x = t.padding,
-    y = t.padding + shift
+  const x = pad,
+    y = pad + shift
   const paragraphs = []
   let offset = 0
   for (const p of story.paragraphs) {
@@ -701,13 +725,29 @@ function columnFrame(o, data, TypeLayout) {
     offset += Array.from(o.text.slice(p.start, p.end)).length + 1
     paragraphs.push({
       end: offset,
-      align: p.justify ? 3 : p.align === 'middle' ? 1 : p.align === 'end' ? 2 : 0,
-      leading: p.leading,
-      first: p.indent,
-      left: p.left,
-      right: p.right,
-      before: p.before,
-      after: p.after,
+      align: along
+        ? o.align === 'middle'
+          ? 1
+          : o.align === 'end'
+            ? 2
+            : 0
+        : p.justify
+          ? 3
+          : p.align === 'middle'
+            ? 1
+            : p.align === 'end'
+              ? 2
+              : 0,
+      ...(!along
+        ? {
+            leading: p.leading,
+            first: p.indent,
+            left: p.left,
+            right: p.right,
+            before: p.before,
+            after: p.after,
+          }
+        : {}),
     })
   }
   const glyphWidth = (o.glyphWidth || 100) / 100
@@ -726,7 +766,7 @@ function columnFrame(o, data, TypeLayout) {
     if (!source.first) continue
     if (!['normal', 'uppercase', 'smallCaps'].includes(source.mode)) return
     const settings = {
-      size: source.size,
+      size: source.size * factor,
       capitals: source.mode === 'uppercase',
       smallCaps: source.mode === 'smallCaps',
       kern: t.kern,
@@ -735,11 +775,13 @@ function columnFrame(o, data, TypeLayout) {
       bold: g.bold,
       italic: g.italic,
       fill: rgba(g.color),
-      tracking: g.extra / (g.fs * glyphWidth) || 0,
+      tracking: (g.extra + (data.gaps || 0)) / (g.fs * glyphWidth) || 0,
       horizontal: glyphWidth,
       underline: g.underline,
       strike: g.strike,
     }
+    if (settings.size < 0.01 || settings.size > 5000 || settings.tracking < -0.2 || settings.tracking > 1.5)
+      return
     const key = JSON.stringify(settings)
     if (previous === key) runs.at(-1).text += source.raw
     else {
@@ -760,9 +802,11 @@ function columnFrame(o, data, TypeLayout) {
     'translate(' + o.x + ' ' + o.y + ') rotate(' + (o.rot || 0) + ' ' + o.w / 2 + ' ' + o.h / 2 + ')',
   )
   const frame = {
-    bounds: [x, y, x + width, t.padding + available],
-    widths: Array(t.columns).fill(column),
-    gutters: Array(t.columns - 1).fill(t.gutter),
+    bounds: [x, y, x + width, pad + available],
+    widths: Array(columns).fill(column),
+    gutters: Array(columns - 1).fill(t.gutter),
+    baseline,
+    ellipse,
     inset: !!(x || y),
     paragraphs,
   }
@@ -780,18 +824,17 @@ function columnFrame(o, data, TypeLayout) {
 }
 
 // Keep measured lines editable when a shared frame would substantially
-// change their positions. Curved and decorated type still uses outlines.
+// change their positions. Unsupported decorations still use outlines.
 export function frameText(o, TypeLayout, mode = 'frames') {
   const t = o.typeset
   if (
     !t ||
-    t.mode !== 'frame' ||
     o.plane ||
     o.clips ||
     o.clipDrawing ||
     o.appearance ||
     o.scaleBar ||
-    o.textArea ||
+    (o.textArea && o.textArea.shape !== 'ellipse') ||
     o.skew ||
     t.background ||
     t.border ||
@@ -805,12 +848,12 @@ export function frameText(o, TypeLayout, mode = 'frames') {
     !data.glyphs.length ||
     data.attachments?.length ||
     (t.clip && data.overflow) ||
-    data.glyphs.some((g) => g.leader || g.highlight || g.tab || g.angle)
+    data.glyphs.some((g) => g.leader || g.highlight || g.tab || (t.mode === 'frame' && g.angle))
   )
     return null
   const native = mode === 'frames' && columnFrame(o, data, TypeLayout)
   if (native) return native
-  if (data.glyphs.some((g) => g.missing)) return null
+  if (t.mode !== 'frame' || o.textArea || data.glyphs.some((g) => g.missing)) return null
   const lines = []
   for (const g of data.glyphs) {
     let row = lines.at(-1)

@@ -10,7 +10,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Find a worked example
 
-Open **Home → Templates**. Filter by subject or search across all 62 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+Open **Home → Templates**. Filter by subject or search across all 63 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
 
 <p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
 
@@ -197,6 +197,8 @@ The green rows show the values used in the calculation. Click a row to jump to i
 4. Choose **Results → Data & graphs** to plot the measurements. Keep channels and slices separate when comparing a time series. To repeat the measurement on new sources, start a batch from the original recording.
 
 ![Selecting two saved windows by group and previewing their names](images/region-series.png)
+
+**Edit a circular diagram.** Open [The cell cycle](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-cycle.cfpack). Double-click the words on an arrow and choose **Layout → Edit baseline points**. Drag a square or a handle, then apply the text. Select a cell and open **Edit parts** to recolor its nucleus or chromatin.
 
 **Play the measurements.** Open [Three sampling windows](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/sampling-windows.cfpack) and start playback. Watch the line cross the graph as the moving spot passes each window. Double-click the image and edit a rectangle under **Steps**. After you apply the change, the measurements, graph and movie update together. If you change the number, order or sizes of the windows, review the legend, axis range and dimension labels.
 

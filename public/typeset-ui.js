@@ -457,11 +457,213 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
       dots.join('')
     )
   }
+
+  const B = T.curves
+  let editing = false,
+    selected = 'anchor',
+    linked = true,
+    keepNodes = 48
+  const editingCurve = () => editing && tab === 'layout' && state.o.typeset.mode !== 'frame'
+  const focusCurve = () => {
+    if (!editingCurve()) return
+    page = false
+    marks = true
+    canvas.focus({ preventScroll: true })
+  }
+  function selection(o, info = B.detail(o)) {
+    const { nodes, closed } = info
+    const n = nodes.length - (closed ? 1 : 0)
+    state.node = Math.min(state.node ?? Math.floor((n - 1) / 2), n - 1)
+    const i = state.node
+    if (!closed && ((i === 0 && selected === 'in') || (i === n - 1 && selected === 'out')))
+      selected = 'anchor'
+    const a = nodes[i],
+      left = closed && i === 0 ? nodes.at(-1) : a
+    const at = selected === 'in' ? left : a,
+      k = { anchor: 0, in: 2, out: 4 }[selected]
+    const xy = k ? [at[0] + at[k], at[1] + at[k + 1]] : a.slice(0, 2)
+    return { i, n, closed, a, left, xy }
+  }
+  function curvePanel(o) {
+    const info = B.detail(o)
+    const exit = b('curve:done', 'check', 'Done editing points', '', 'ty-wide')
+    if (info.requiresSimplify) {
+      const simple = B.reduce(o, o.typeset.points, keepNodes)
+      return (
+        exit +
+        help(
+          'This baseline has ' +
+            info.samples +
+            ' sampled positions. Simplify a copy to edit its points. You can undo this change.',
+        ) +
+        number('point.count', 'Maximum points', keepNodes, 2, B.limit, 1) +
+        help(
+          'At most ' +
+            Math.ceil(simple.error * 100) / 100 +
+            ' px from the original samples to the new line segments.',
+        ) +
+        b('curve:simplify', 'spline', 'Use ' + simple.nodes.length + ' points', '', 'ty-wide')
+      )
+    }
+    const { nodes, closed } = info
+    const { i, n, xy } = selection(o, info)
+    const possible = [['anchor', 'Point']]
+    if (closed || i > 0) possible.push(['in', 'In'])
+    if (closed || i < n - 1) possible.push(['out', 'Out'])
+    const pair = (a, b) => '<div class="lab-row ty-pair">' + a + b + '</div>'
+    const disabled = (test) => (test ? 'disabled' : '')
+    return (
+      exit +
+      '<div class="lab-row ty-index">' +
+      b('curve:prev', 'chevron-left', '', 'Previous point') +
+      select(
+        'point.index',
+        'Point',
+        i,
+        nodes.slice(0, n).map((_, k) => [k, k + 1 + ' of ' + n]),
+      ) +
+      b('curve:next', 'chevron-right', '', 'Next point') +
+      '</div>' +
+      pair(b('curve:smooth', 'spline', 'Smooth'), b('curve:corner', 'corner-left-up', 'Corner')) +
+      pair(
+        b(
+          'curve:split',
+          'plus',
+          'Insert',
+          'Insert a point halfway along the adjacent segment',
+          '',
+          disabled(nodes.length >= B.limit),
+        ),
+        b('curve:delete', 'trash-2', 'Delete', 'Delete this point', '', disabled(n <= 2)),
+      ) +
+      '<div class="ty-which">' +
+      L.toggle('part:', possible, selected) +
+      '</div>' +
+      both(
+        number('point.x', 'X (%)', 100 * xy[0], -1200, 1200),
+        number('point.y', 'Y (%)', 100 * xy[1], -1200, 1200),
+      ) +
+      check('point.link', 'Link tangents', linked) +
+      help(
+        'Drag a point or its handle. Double-click the line to add a point. Use arrows to move by 1 px, Shift for 10 px. Hold Option or Alt to move a handle independently.',
+      ) +
+      (info.mode !== 'path' ? help('Your first edit turns this preset into a custom curve.') : '')
+    )
+  }
+  function curveEdit(opts, key = '') {
+    const selectedIndex = opts.index
+    focusCurve()
+    edit((o) => {
+      T.apply(doc, [o], { action: 'baseline', baseline: opts })
+      if (opts.action === 'split') state.node = selectedIndex + 1
+      if (opts.action === 'delete') state.node = Math.max(0, selectedIndex - 1)
+      if (opts.action !== 'move') selected = 'anchor'
+    }, key)
+  }
+  function curveAction(k) {
+    if (k === 'edit' || k === 'done') {
+      editing = k === 'edit'
+      selected = 'anchor'
+      inspect()
+      focusCurve()
+      q('#tySettings').scrollTop = 0
+      return preview()
+    }
+    if (!editingCurve()) return
+    if (k === 'simplify') return curveEdit({ action: 'simplify', count: keepNodes })
+    const { i, n, closed } = selection(state.o)
+    if (k === 'prev' || k === 'next') {
+      state.node = (i + (k === 'next' ? 1 : -1) + n) % n
+      selected = 'anchor'
+      focusCurve()
+      return render()
+    }
+    const index = k === 'split' && !closed && i === n - 1 ? i - 1 : i
+    curveEdit({ action: k, index })
+  }
+  function editCoordinates(k, value) {
+    if (k === 'count') {
+      if (Number.isInteger(value) && value >= 2 && value <= B.limit) keepNodes = value
+      return inspect()
+    }
+    if (k === 'link') {
+      linked = value
+      return
+    }
+    const { i, xy } = selection(state.o)
+    if (k === 'index') {
+      state.node = Number(value)
+      selected = 'anchor'
+      focusCurve()
+      return render()
+    }
+    xy[k === 'x' ? 0 : 1] = value / 100
+    curveEdit(
+      { action: 'move', index: i, handle: selected, to: xy, smooth: linked },
+      'coord-' + i + selected + k,
+    )
+  }
+  function curveOverlay(o, info, v) {
+    if (!info?.nodes) return ''
+    const { nodes } = info
+    const { i, n, a, left, closed } = selection(o, info)
+    const w = o.w,
+      h = o.h,
+      x = w * a[0],
+      y = h * a[1]
+    const path = B.svg(nodes, w, h)
+    let out = `<path d="${path}" class="ty-line"/><path d="${path}" class="ty-add" data-curve="insert"/>`
+    const size = Math.max(3, Math.min(5.4, 6 - 0.04 * n)) * v
+    for (let j = 0; j < n; j++) {
+      const p = nodes[j],
+        r = j === i ? 6.2 * v : size
+      out += `<rect class="ty-handle ty-anchor ${i === j ? 'active' : ''}" x="${p[0] * w - r}" y="${p[1] * h - r}" rx="${r * 0.27}" width="${2 * r}" height="${2 * r}" data-knob="pt-${j}-anchor"><title>Point ${j + 1}</title></rect>`
+    }
+    for (const side of ['in', 'out']) {
+      const k = side === 'in' ? 2 : 4,
+        pt = k === 2 ? left : a
+      if (!closed && (side === 'in' ? i === 0 : i === n - 1)) continue
+      const u = x + w * pt[k],
+        z = y + h * pt[k + 1]
+      if (Math.hypot(u - x, z - y) < v * 5) continue
+      out += `<line class="ty-arm" x1="${x}" y1="${y}" x2="${u}" y2="${z}"/><circle class="ty-handle ty-tangent ${selected === side ? 'active' : ''}" cx="${u}" cy="${z}" r="${v * 4.8}" data-knob="pt-${i}-${side}"><title>${side === 'in' ? 'Incoming' : 'Outgoing'} handle</title></circle>`
+    }
+    return out
+  }
+  function curveBounds(o, info, view, bounds) {
+    const [l, t, w, h] = bounds
+    let x = l,
+      y = t,
+      u = l + w,
+      z = t + h
+    const grow = (a, b, r = 0) => {
+      x = Math.min(x, a - r)
+      u = Math.max(u, a + r)
+      y = Math.min(y, b - r)
+      z = Math.max(z, b + r)
+    }
+    for (const [a, b, c, d, e, f] of info.nodes || []) {
+      grow(a * o.w, b * o.h)
+      grow((a + c) * o.w, (b + d) * o.h)
+      grow((a + e) * o.w, (b + f) * o.h)
+    }
+    for (const g of view.glyphs) grow(g.x, g.y, Math.max(g.fs, g.width) * 1.12)
+    return [x, y, u - x, z - y]
+  }
+
   function inspect() {
     const o = state.o,
       t = o.typeset,
       frame = t.mode === 'frame',
       curve = t.mode === 'path'
+    if (frame) editing = false
+    canvas.tabIndex = editingCurve() ? 0 : -1
+    if (editingCurve())
+      canvas.setAttribute(
+        'aria-label',
+        'Edit the text baseline. Use the arrow keys to move the selected point.',
+      )
+    else canvas.removeAttribute('aria-label')
     const modes = choices.mode.filter(([k]) => k !== 'path' || t.points || state.guide)
 
     q('#tyTabs').innerHTML = L.toggle(
@@ -478,6 +680,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
       (o.flow
         ? help('Linked frame ' + (o.flow.order + 1) + '. Unlink the story to put the letters on a curve.')
         : select('t.mode', 'Layout', t.mode, modes)) +
+      (!frame ? b('curve:edit', 'pen-tool', 'Edit baseline points', '', 'ty-wide') : '') +
       both(number('f.w', 'Width', o.w, 1, 50000), number('f.h', 'Height', o.h, 1, 50000)) +
       both(
         select('f.align', 'Align', o.align || 'middle', choices.align),
@@ -566,7 +769,15 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
       )
     unfold(
       q('#tySettings'),
-      tab === 'layout' ? layout : tab === 'type' ? type : tab === 'warp' ? warpPanel(t.warp) : style,
+      editingCurve()
+        ? curvePanel(o)
+        : tab === 'layout'
+          ? layout
+          : tab === 'type'
+            ? type
+            : tab === 'warp'
+              ? warpPanel(t.warp)
+              : style,
     )
     q('#tyHead').innerHTML =
       '<select data-bind="t.font" aria-label="Font">' +
@@ -631,9 +842,18 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
     } else {
       canvas.classList.remove('ty-all')
       const w = o.w,
-        h = o.h,
-        v = Math.max(w, h) / Math.max(260, canvas.clientWidth),
-        pad = Math.max(22 * v, 2)
+        h = o.h
+      const warp = LetterWarp.prepare(o, view.glyphs)
+      const curve = editingCurve() ? B.detail(o) : null
+      const extent = warp ? warp.bounds() : [0, 0, w, h]
+      const [left, top, width, height] = curve ? curveBounds(o, curve, view, extent) : extent
+      const v =
+        drawing?.v ||
+        Math.max(
+          width / Math.max(180, canvas.clientWidth - 70),
+          height / Math.max(180, canvas.clientHeight - 70),
+        )
+      const pad = Math.max(22 * v, 2)
       let glyphs = T.draw(o, 'ty-live')
       if (full?.things.some((v) => TextPins.location(v)?.frame === o.id)) {
         const [x, y] = TextWrap.fromWorld(o, [0, 0])
@@ -673,8 +893,6 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
             })
             .join('')
         : ''
-      const warp = LetterWarp.prepare(o, view.glyphs)
-      const [left, top, width, height] = warp ? warp.bounds() : [0, 0, w, h]
       const box = drawing?.box || [left - pad, top - pad, width + 2 * pad, height + 2 * pad].join(' ')
       canvas.innerHTML =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' +
@@ -686,15 +904,17 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
         '" fill="' +
         (doc.paper || '#ffffff') +
         '"/>' +
-        (marks ? '<g class="ty-guides">' + guide + '</g>' : '') +
+        (marks && !curve?.nodes ? '<g class="ty-guides">' + guide + '</g>' : '') +
         glyphs +
         (marks
-          ? tab === 'warp' && warp
-            ? warpControls(o, warp, Math.max(v, width / Math.max(260, canvas.clientWidth)))
-            : handles + grip(w, h, 'corner')
+          ? curve
+            ? curveOverlay(o, curve, v)
+            : tab === 'warp' && warp
+              ? warpControls(o, warp, Math.max(v, width / Math.max(260, canvas.clientWidth)))
+              : handles + grip(w, h, 'corner')
           : '') +
         '</svg>'
-      stage = { box, view, warp }
+      stage = { box, view, warp, v, curve }
     }
     const n = input.value.length
     const line = view.path
@@ -722,7 +942,11 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
           : n +
             ' characters' +
             range +
-            (!page && marks && tab !== 'warp' ? ' · Drag the corner to resize' : '')
+            (!page && marks && tab !== 'warp'
+              ? editingCurve()
+                ? ' · Editing baseline'
+                : ' · Drag the corner to resize'
+              : '')
     ui.message(msg, !!(empty || view.missing.length || view.overflow))
   }
   function render() {
@@ -796,6 +1020,12 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
       }
       return preview()
     }
+    if (key === 'curve') return curveAction(v)
+    if (key === 'part') {
+      selected = v
+      focusCurve()
+      return render()
+    }
     if (key === 'warpPoint') return changeWarp('reset', true)
     if (key === 'warpGrid') {
       const m = state.o.typeset.warp.mesh
@@ -865,6 +1095,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
               mode,
               marks,
               points,
+              pathNodes,
               start,
               end,
               bend,
@@ -952,6 +1183,10 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
     const value = fieldVals(el)
     if (prefix === 'warp' && k === 'amount' && event === 'input') return changeWarp(k, value, key, false)
     if (event === 'input') return
+    if (prefix === 'point') {
+      if (el.type === 'number' && !Number.isFinite(el.valueAsNumber)) return inspect()
+      return editCoordinates(k, value)
+    }
     if (prefix === 'warp') {
       if (k === 'amount' && state.o.typeset.warp?.amount === value) return
       if (el.type === 'number' && !Number.isFinite(el.valueAsNumber)) return inspect()
@@ -1004,6 +1239,42 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
       }, key)
   }
   ui.keys = (e) => {
+    if (drawing) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        cancelDrag()
+      }
+      return
+    }
+    if (
+      e.target === canvas &&
+      editingCurve() &&
+      !page &&
+      marks &&
+      stage?.curve?.nodes &&
+      !e.ctrlKey &&
+      !e.metaKey
+    ) {
+      const offset = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]
+      if (offset) {
+        e.preventDefault()
+        const index = state.node
+        return curveEdit(
+          {
+            action: 'move',
+            index,
+            handle: selected,
+            delta: offset.map((n) => n * (e.shiftKey ? 10 : 1)),
+            smooth: linked && !e.altKey,
+          },
+          'nudge-' + index + selected,
+        )
+      }
+      if (e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Insert') {
+        e.preventDefault()
+        return curveAction(e.key === 'Insert' ? 'split' : 'delete')
+      }
+    }
     if (!e.ctrlKey && !e.metaKey) return
     const k = e.key.toLowerCase(),
       m = { b: 'bold', i: 'italic', u: 'underline' }[k]
@@ -1044,21 +1315,56 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(inv)
     return [p.x, p.y]
   }
+  canvas.addEventListener('dblclick', (e) => {
+    if (!editingCurve() || page || !marks || !stage?.curve?.nodes || !e.target.dataset.curve) return
+    e.preventDefault()
+    const where = point(e, canvas.querySelector('svg').getScreenCTM().inverse())
+    curveEdit({ action: 'split', ...B.nearest(stage.curve.nodes, state.o, where) })
+  })
   canvas.addEventListener('pointerdown', (e) => {
-    if (!e.target.dataset.knob || page || e.button !== 0) return
+    if (drawing || !e.target.dataset.knob || page || e.button !== 0) return
     e.preventDefault()
     const inv = canvas.querySelector('svg').getScreenCTM().inverse()
-    drawing = { ...stage, inv, key: e.target.dataset.knob, start: point(e, inv), old: snap() }
+    const key = e.target.dataset.knob
+    if (key.startsWith('pt-')) {
+      const [, index, part] = key.split('-')
+      state.node = Number(index)
+      selected = part
+      focusCurve()
+    }
+    drawing = { ...stage, inv, key, start: point(e, inv), old: snap(), id: e.pointerId }
     if (drawing.key.startsWith('grid-')) warpPoint = drawing.key.split('-').slice(1).map(Number)
     canvas.setPointerCapture(e.pointerId)
+    if (key.startsWith('pt-')) render()
   })
   canvas.addEventListener('pointermove', (e) => {
-    if (!drawing) return
+    if (!drawing || e.pointerId !== drawing.id) return
     const { old, key, inv, start, view } = drawing
     const o = state.o,
       t = o.typeset
     const [x, y] = point(e, inv)
-    if (key.startsWith('grid-')) {
+    if (key.startsWith('pt-')) {
+      let dx = x - start[0],
+        dy = y - start[1]
+      if (!drawing.moved && Math.hypot(dx, dy) < 0.6 * drawing.v) return
+      if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0)
+      try {
+        const nodes = B.revise(old.o, old.o.typeset, {
+          action: 'move',
+          index: state.node,
+          handle: selected,
+          delta: [dx, dy],
+          smooth: linked && !e.altKey,
+        })
+        T.settings(o, { values: { mode: 'path', pathNodes: nodes } })
+        drawing.moved = true
+        const { xy } = selection(o)
+        for (const [j, k] of ['x', 'y'].entries())
+          q('[data-bind="point.' + k + '"]').value = Math.round(xy[j] * 1e6) / 1e4
+      } catch (error) {
+        return ui.message(error.message, true)
+      }
+    } else if (key.startsWith('grid-')) {
       const original = old.o.typeset.warp
       const [i, j] = warpPoint
       const [u, v] = drawing.warp.world(original.mesh[i][j])
@@ -1095,21 +1401,30 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
     }
     preview()
   })
-  canvas.addEventListener('pointerup', () => {
-    if (!drawing) return
+  canvas.addEventListener('pointerup', (e) => {
+    if (!drawing || e.pointerId !== drawing.id) return
+    if (drawing.key.startsWith('pt-') && !drawing.moved) {
+      drawing = null
+      return render()
+    }
     history.push(drawing.old)
+    if (history.length > 60) history.shift()
     future.length = 0
     changed = true
     coalesce = ''
     drawing = null
     render()
   })
-  canvas.addEventListener('pointercancel', () => {
-    if (!drawing) return
+  function cancelDrag(e) {
+    if (!drawing || (e && e.pointerId !== drawing.id)) return
+    const id = drawing.id
     put(drawing.old)
     drawing = null
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id)
     render()
-  })
+  }
+  canvas.addEventListener('pointercancel', cancelDrag)
+  canvas.addEventListener('lostpointercapture', cancelDrag)
   styleControls()
   render()
 }

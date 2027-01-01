@@ -15,7 +15,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-433-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [53 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [54 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -211,7 +211,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 53 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 54 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
 **[Browse nine editable workbooks](docs/workbooks.md)** to try all 298 data methods, 433 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
@@ -221,6 +221,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | [Paired cells](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack) | Follow an image measurement through the worksheet to a line graph. |
 | [Motion along a path](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) | Adjust two traces independently and compare signed velocities in a simulated two-channel movie. |
 | [Paired tasks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) | Edit the simulated scores to update paired changes, confidence intervals, site counts and common axes. |
+| [The cell cycle](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-cycle.cfpack) | Edit the lettering along each arrow and recolor individual parts of each cell. |
 | [Three sampling windows](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/sampling-windows.cfpack) | Move a measurement region and play 45 simulated frames with a synchronized graph. |
 | [Model stability](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-stability.cfpack) | Compare four equations on the same 1,000 samples and check prediction errors. |
 | [Linked report](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/linked-report.cfpack) | Follow the contents to an editable drawing. Move a page and watch the references update. |

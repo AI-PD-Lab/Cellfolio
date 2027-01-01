@@ -194,7 +194,8 @@ const LetterWarp = (() => {
       if (v.mesh) for (const [i, j] of W.handles(v.type, v.mesh)) extent(world(v.mesh[i][j]))
       return [a[0], a[1], b[0] - a[0], b[1] - a[1]]
     }
-    return { ink, decorate, frame, map, world, point, bounds }
+    const position = (g, p) => project(origins.get(g)(p))
+    return { ink, decorate, frame, map, world, point, position, bounds }
   }
   return { validate, edit, prepare }
 })()

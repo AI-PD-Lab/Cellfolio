@@ -138,8 +138,8 @@ function baseFlags(o) {
 function textPieces(o) {
   return o.runs?.length ? o.runs : [[0, o.text.length, baseFlags(o)]]
 }
-function drawTextBox(o) {
-  if(o.typeset)return TypeLayout.draw(o,'cf-type-'+ ++shapeSerial)
+function drawTextBox(o, pick) {
+  if(o.typeset)return TypeLayout.draw(o,'cf-type-'+ ++shapeSerial, pick)
   const align = o.align || 'middle',
     x = align === 'start' ? 0 : align === 'end' ? o.w : o.w / 2
   const lines = [[]],
@@ -988,6 +988,7 @@ function partialLine(l, curve, progress) {
 function svgThing(o, edit, view) {
   if (o.hidden || o.maskLayer || o.folioHidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
+  const textHit = edit && o.typeset ? {} : null
   let b = ''
   if ((o.kind === 'icon' || o.kind === 'image') && !o.chemical && ((!o.trace && !o.vector) || (o.parts && !o.vector?.paths))) {
     // Stretch the whole SVG viewport, including artwork with its own viewBox ratio.
@@ -1040,7 +1041,7 @@ function svgThing(o, edit, view) {
       const fx = (o.glyphWidth || 100) / 100
       const shear = -Math.tan((o.slant || 0) * Math.PI / 180)
       b = group('matrix(' + [fx,0,shear,1,-shear*h/2,0].join(' ') + ')',drawTextBox({...o,w:w/fx}))
-    } else b = drawTextBox(o)
+    } else b = drawTextBox(o, textHit)
   }
   const rampID = o.gradient ? 'cf-gradient-' + ++shapeSerial : ''
   const appearance =
@@ -1130,8 +1131,9 @@ function svgThing(o, edit, view) {
   if (o.flipY && ['text','equation','rect','ellipse'].includes(o.kind)) b=group('translate(0 '+h+') scale(1 -1)',b)
   if (o.scaleBar) b += ScaleMarks.draw(o)
   if (o.resource?.description) b='<title>'+esc(o.resource.description)+'</title>'+b
-  const hit =
-    edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
+  const hit = textHit?.d
+    ? '<path class="type-hit" fill="transparent" d="' + textHit.d + '"/>'
+    : edit && !['line', 'leader', 'arrow', 'strand'].includes(o.kind)
       ? '<rect class="hit" width="' + w + '" height="' + h + '"/>'
       : ''
   const front = o.plane

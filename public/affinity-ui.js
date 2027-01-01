@@ -762,6 +762,8 @@ function affinitySaveDialog(figure, initial = {}) {
           ' · ' +
           count(t.labels, 'label') +
           (data.report.textFrames ? ' (' + count(data.report.textFrames, 'text frame') + ')' : '') +
+          (data.report.pathText ? ' · ' + count(data.report.pathText, 'curved label') : '') +
+          (data.report.ellipseText ? ' · ' + count(data.report.ellipseText, 'ellipse frame') : '') +
           ' · ' +
           count(t.images, 'image') +
           (data.report.embeddedImages ? ' (' + count(data.report.embeddedImages, 'original') + ')' : '') +

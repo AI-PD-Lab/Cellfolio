@@ -81,6 +81,7 @@ const TypeLayout = (() => {
     ...colors,
     ...toggles,
     'points',
+    'pathNodes',
     'marks',
     'warp',
   ]
@@ -148,6 +149,7 @@ const TypeLayout = (() => {
       else if (toggles.includes(k)) t[k] = flag(x)
       else if (colors.includes(k)) t[k] = ink(x)
       else if (k === 'warp') t.warp = LetterWarp.validate(x)
+      else if (k === 'pathNodes') t.pathNodes = TextBaseline.validate(x)
       else if (k === 'points') {
         check(Array.isArray(x) && x.length >= 2 && x.length <= 2048, 'Supply two to 2,048 path positions.')
         t.points = x.map(coord)
@@ -163,6 +165,7 @@ const TypeLayout = (() => {
           })
       }
     }
+    if (t.pathNodes) t.points = TextBaseline.sample(t.pathNodes)
     if (t.mode === 'path') check(t.points, 'Select a curve to use for the baseline.')
     check(t.end > t.start, 'End the baseline after it starts.')
     if (t.mode === 'arc') check(Math.abs(t.sweep) >= 1, 'Set an arc of at least one degree.')
@@ -723,29 +726,8 @@ const TypeLayout = (() => {
     }
   }
   function baseline(o, t) {
-    let data = []
-    const margin = t.padding + o.fs * 1.08 * Math.max(1, ...(t.marks || []).map((v) => v.style.scale ?? 1))
-    const w = Math.max(0.001, o.w - 2 * margin),
-      h = Math.max(0.001, o.h - 2 * margin)
-    const c = o.w / 2,
-      d = o.h / 2
-    if (t.mode === 'path') data = t.points.map(([x, y]) => [x * o.w, y * o.h])
-    else {
-      const count = Math.max(200, Math.ceil(t.cycles * 48))
-      for (let j = 0; j <= count; j++) {
-        const s = j / count
-        if (t.mode === 'arc') {
-          const a = toRad((s - 0.5) * t.sweep + t.rotation + (t.sweep < 0 ? 180 : 0))
-          data.push([c + (w / 2) * Math.sin(a), d - (h / 2) * Math.cos(a)])
-        } else
-          data.push([
-            c + (s - 0.5) * w,
-            d +
-              ((t.bend * h) / 2) *
-                (t.mode === 'wave' ? Math.sin(s * 2 * Math.PI * t.cycles) : 1 - 8 * (s - 0.5) ** 2),
-          ])
-      }
-    }
+    const points = t.mode === 'path' ? t.points : TextBaseline.sample(TextBaseline.generated(o, t))
+    const data = points.map(([x, y]) => [x * o.w, y * o.h])
     if (t.reverse) data.reverse()
     const lengths = [0]
     for (let i = 1; i < data.length; i++)
@@ -812,7 +794,7 @@ const TypeLayout = (() => {
       }
       x += (g.width + g.extra) * scale + gaps
     }
-    return { end, scale, overflow, glyphs: draw, path, visible: 1, rows: 1 }
+    return { end, scale, gaps, overflow, glyphs: draw, path, visible: 1, rows: 1 }
   }
   // Resolve a story before wrapping. Keep the original spaces and paragraph
   // boundaries that a paint-only glyph list necessarily omits.
@@ -866,10 +848,40 @@ const TypeLayout = (() => {
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c],
     )
-  function draw(o, id) {
+  // A label on a circle can have a frame as large as the page. Select its
+  // characters and their spaces without blocking artwork inside the circle.
+  function hitRegions(o, data, warp) {
+    const t = o.typeset
+    if (!t || t.mode === 'frame' || t.background) return
+    if (!data) {
+      data = layout(o)
+      warp = LetterWarp.prepare(o, data.glyphs)
+    }
+    if (!data.glyphs.length) return
+    return data.glyphs.map((g) => {
+      const c = Math.cos(g.angle || 0),
+        s = Math.sin(g.angle || 0)
+      function map(x, y) {
+        const [u, v] = warp ? warp.position(g, [x, y]) : [g.x + x * c - y * s, g.y + x * s + y * c]
+        return [u, o.flipY ? o.h - v : v]
+      }
+      const left = -0.06 * g.fs
+      const top = -0.86 * g.fs,
+        bottom = 0.23 * g.fs
+      const right =
+        Math.max(g.width, 0.08 * g.fs) + Math.min(0.5 * g.fs, Math.max(0, g.extra || 0)) + 0.06 * g.fs
+      return [map(left, top), map(right, top), map(right, bottom), map(left, bottom)]
+    })
+  }
+  function draw(o, id, pick) {
     const t = validate(o.typeset || {}, o.text.length),
       result = layout(o)
     const distortion = LetterWarp.prepare(o, result.glyphs, t.warp)
+    if (pick) {
+      const regions = hitRegions(o, result, distortion)
+      if (regions)
+        pick.d = regions.map((ps) => 'M' + ps.map((p) => p.map(f).join(' ')).join('L') + 'Z').join('')
+    }
     const stretch = (o.glyphWidth || 100) / 100
     const dimension =
       (o.slant ? ' skewX(' + -o.slant + ')' : '') + (stretch !== 1 ? ' scale(' + stretch + ' 1)' : '')
@@ -1026,7 +1038,7 @@ const TypeLayout = (() => {
       '</g>'
     )
   }
-  function offsetPoints(o, layer, a = {}) {
+  function offsetPoints(o, layer, a = {}, capture) {
     const shape = PathStudio.from(layer)
     const ps = PathStudio.paths(shape),
       p = ps[int(a.index ?? 0, 0, ps.length - 1)]
@@ -1049,6 +1061,21 @@ const TypeLayout = (() => {
         const point = c.getPointAtTime(j / n)
         points.push([(point.x - x) / width, (point.y - y) / height])
       }
+    }
+    if (capture && p.curves.length < TextBaseline.limit) {
+      const path = {
+        start: [p.firstSegment.point.x, p.firstSegment.point.y],
+        closed: p.closed,
+        curves: p.curves.map((c) => [
+          c.point1.x + c.handle1.x,
+          c.point1.y + c.handle1.y,
+          c.point2.x + c.handle2.x,
+          c.point2.y + c.handle2.y,
+          c.point2.x,
+          c.point2.y,
+        ]),
+      }
+      capture.pathNodes = TextBaseline.fromPath(path, [x, y, width, height])
     }
     if (!a.keepBox) Object.assign(o, { x, y, w: width, h: height, rot: 0 })
     return points
@@ -1153,7 +1180,10 @@ const TypeLayout = (() => {
       a.values?.warp != null
         ? { ...a.values, warp: LetterWarp.edit(o.typeset?.warp, a.values.warp) }
         : a.values
-    o.typeset = validate({ ...(o.typeset || { font: baseFont(o) }), ...values }, o.text.length)
+    const combined = { ...(o.typeset || { font: baseFont(o) }), ...values }
+    if (values && Object.hasOwn(values, 'points') && !Object.hasOwn(values, 'pathNodes'))
+      delete combined.pathNodes
+    o.typeset = validate(combined, o.text.length)
     if (o.flow)
       check(o.typeset.mode === 'frame', 'Unlink this text frame before placing its words along a path.')
     delete o.wraps
@@ -1190,10 +1220,57 @@ const TypeLayout = (() => {
     }
     o.fs = Math.floor(low * 100) / 100
   }
+  function changeBaseline(o, v) {
+    check(!o.flow, 'Unlink this text frame before placing its words along a path.')
+    const t = validate(o.typeset || { font: baseFont(o) }, o.text.length)
+    let values,
+      h = o.h
+    if (v?.action === 'preset') {
+      const mode = one(v.mode, ['arc', 'wave', 'bend'])
+      fields(v, [
+        'action',
+        'mode',
+        ...(mode === 'arc' ? ['sweep', 'rotation'] : mode === 'wave' ? ['bend', 'cycles'] : ['bend']),
+      ])
+      check(!o.textArea, 'Use a rectangular frame for curved lettering.')
+      check(!o.text.includes('\n'), 'Use a single line of text for curved lettering.')
+      const { action, ...rest } = v
+      values = rest
+      if (t.mode === 'frame' && o.h < 3 * o.fs + 2 * t.padding)
+        h = Math.min(50000, Math.max(o.h, o.w * 0.53, 3 * o.fs + 2 * t.padding))
+      check(
+        o.w > 2 * (t.padding + 1.08 * o.fs) && h > 2 * (t.padding + 1.08 * o.fs),
+        'Enlarge the frame or reduce the type size first.',
+      )
+    } else if (v?.action === 'reverse') {
+      fields(v, ['action'])
+      check(t.mode !== 'frame', 'Select a curved label to reverse.')
+      values = { reverse: !t.reverse }
+    } else values = { mode: 'path', pathNodes: TextBaseline.revise(o, t, v) }
+    return { typeset: validate({ ...t, ...values }, o.text.length), h, y: o.y - (h - o.h) / 2 }
+  }
   function apply(doc, objects, a, guide) {
-    const action = one(a.action || 'set', ['set', 'range', 'insert', 'fit', 'attach', 'plain', 'outlines'])
+    const action = one(a.action || 'set', [
+      'set',
+      'range',
+      'insert',
+      'fit',
+      'attach',
+      'baseline',
+      'plain',
+      'outlines',
+    ])
     const text = objects.filter((o) => o !== guide)
     check(text.length && text.every((o) => o.kind === 'text' && !o.locked), 'Select unlocked text boxes.')
+    if (action === 'baseline') {
+      fields(a, ['action', 'baseline'])
+      const changes = text.map((o) => changeBaseline(o, a.baseline))
+      for (const [i, o] of text.entries()) {
+        Object.assign(o, changes[i])
+        delete o.wraps
+      }
+      return text
+    }
     if (action === 'insert') {
       const value = a.text
       check(
@@ -1245,8 +1322,9 @@ const TypeLayout = (() => {
       }
       if (action === 'attach') {
         check(guide, 'Choose a curve or line as the text baseline.')
-        const points = offsetPoints(o, guide, a)
-        settings(o, { ...a, values: { ...a.values, mode: 'path', points } })
+        const captured = {}
+        const points = offsetPoints(o, guide, a, captured)
+        settings(o, { ...a, values: { ...a.values, mode: 'path', points, pathNodes: captured.pathNodes } })
       } else settings(o, a, doc.typeStyles)
     }
     if (a.hideSource) {
@@ -1422,7 +1500,8 @@ const TypeLayout = (() => {
     const offset = int(a.offset ?? 0, 0, o.text.length)
     const limit = int(a.limit ?? 100, 1, 4000)
     const styles = (o.typeset?.marks || []).filter((v) => v.start < offset + limit && v.end > offset)
-    const { marks, points, ...settings } = o.typeset || {}
+    const { marks, points, pathNodes, ...settings } = o.typeset || {}
+    const baseline = TextBaseline.detail(o, validate(o.typeset || {}, o.text.length))
     const letters = a.glyphs ? layout(o).glyphs : []
     const warp = a.glyphs ? LetterWarp.prepare(o, letters) : null
     return {
@@ -1431,6 +1510,7 @@ const TypeLayout = (() => {
       ...TextWrap.describe(o),
       pins: TextPins.inspect(doc, { object: o.id }).items,
       settings,
+      ...(baseline ? { baseline } : {}),
       runs: o.runs?.filter((v) => v[0] < offset + limit && v[1] > offset),
       styles,
       text: o.text.slice(offset, offset + limit),
@@ -1458,7 +1538,7 @@ const TypeLayout = (() => {
   }
   function guide() {
     return {
-      actions: ['set', 'range', 'insert', 'fit', 'attach', 'outlines', 'plain'],
+      actions: ['set', 'range', 'insert', 'fit', 'attach', 'baseline', 'outlines', 'plain'],
       lettering:
         'Set values.warp to an object with type, amount, flip or mesh to warp the actual letters without losing editable text. Use null to clear it. Types and control grids follow the curve warp guide. Glyph x/y refer to layout before warping. warpedOrigin is the transformed local baseline point.',
       warps: PathStudio.modes,
@@ -1475,7 +1555,10 @@ const TypeLayout = (() => {
       notes: [
         'Find a symbol or unit with find_characters. Use action insert with text and optional start and end to replace a selection while preserving formatting. Omit both to append. Choose only one frame of a linked story.',
         'Add typeset to a new text command, or pass values on a typeset command. Null clears an optional color.',
-        'The attach action samples a path, line, rectangle or ellipse in from. index selects a subpath. keepBox fits the curve into the text frame instead of moving the frame.',
+        'The attach action uses a path, line, rectangle or ellipse in from. Curves with up to 511 spans keep their handles. Longer curves use samples. index selects a subpath. keepBox fits the curve into the text frame instead of moving the frame.',
+        'Set mode path and values.pathNodes to 2–512 anchors. Each is [x,y] or [x,y,inDx,inDy,outDx,outDy], relative to the frame size. Handles are offsets from the anchor. inspect_text returns these in baseline.nodes.',
+        'Choose action baseline with baseline.action preset and mode arc (sweep, rotation), wave (bend, cycles) or bend (bend) for single line labels. Short frames expand about the center. baseline.action reverse switches the reading direction.',
+        'Use action baseline with baseline.action move, smooth, corner, split, delete, convert or simplify. index is zero-based in the stored path direction. split takes an optional fraction (default 0.5). For move use handle anchor, in or out and either to [x,y] in absolute frame fractions or delta [dx,dy] in local pixels. smooth false moves a handle independently. Simplify a dense sampled path with count 2–512. Editing a preset turns it into a custom curve.',
         'Use action fit with fit size or height, or set values.fit to control lettering along a curve.',
         'Outlines turn the visible letters into curves without decorations or the frame. Use keep to retain the editable source and separate for one path per glyph.',
         'Unlink before applying plain or placing a story on a path. Pass inspect_text a layer ID to check layout and missing glyphs.',
@@ -1493,6 +1576,7 @@ const TypeLayout = (() => {
           bold: true,
           style: { font: 'serif', color: '#006951', scale: 1.4 },
         },
+        { action: 'baseline', baseline: { action: 'move', index: 1, delta: [0, -8] } },
         { action: 'attach', from: 'edge', values: { offset: -8, fit: 'spread' }, hideSource: true },
         { action: 'set', values: { warp: { type: 'rise', amount: 0.3 } } },
         { action: 'set', values: { mode: 'arc', sweep: 215 }, format: { align: 'middle' } },
@@ -1520,6 +1604,9 @@ const TypeLayout = (() => {
     replace,
     frame,
     baseline,
+    curves: TextBaseline,
+    changeBaseline,
+    hitRegions,
     layout,
     draw,
     fit,

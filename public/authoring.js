@@ -79,8 +79,8 @@ function createAuthoring(engine, library) {
       'Link independent text frames in the supplied frames order, including across artboards by ID. With no frames use the selection in stacking order. Actions link, add, order, unlink. Text is merged by default with a newline separator. Pass text to replace the story or merge false to retain only the first frame text. Unlink splits at frame boundaries, hides empty copies and keeps overflow in the last frame. Pass full true for full copies.',
     ],
     typeset: [
-      'action values format style text start end clear bold italic underline script fit from index padding keepBox hideSource keep separate',
-      'Style a frame, range of letters, or curved text. Insert text or symbols into a styled range. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options.',
+      'action values format style text start end clear bold italic underline script fit from index padding keepBox hideSource keep separate baseline',
+      'Style a frame, range of letters, or curved text. Insert text or symbols into a styled range. Fit type, attach to a path, move baseline points or convert letters to editable outlines. See the recipes for all options.',
     ],
     illustration: [BioDesign.argumentsList,'Add or update an adjustable biological or laboratory illustration. Use illustration_guide for the preset catalog, drawing options, and groups. Inspect individual layers with inspect_illustration or edit a single path with parts.'],
     bioBrush: [

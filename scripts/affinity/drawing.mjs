@@ -422,6 +422,42 @@ function appearance(layer, curves) {
     ref('phrp', null),
   ]
 }
+function curveData(paths) {
+  const data = [
+    [null, 1, 0],
+    [null, 3, paths.length],
+  ]
+  for (const path of paths) {
+    const records = []
+    const point = (x, y, role = 0) => {
+      if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('A curve contains an invalid point.')
+      const p = Buffer.alloc(18)
+      p.writeDoubleLE(x)
+      p.writeDoubleLE(y, 8)
+      p[16] = role ? 0 : 1
+      p[17] = role
+      records.push(p)
+    }
+    const [x, y] = path.start
+    point(x, y)
+    let px = x,
+      py = y
+    for (const [a, b, c, d, tx, ty] of path.curves) {
+      point(a, b, 1)
+      point(c, d, 2)
+      point(tx, ty)
+      px = tx
+      py = ty
+    }
+    if (path.closed && (px !== x || py !== y)) {
+      point(px, py, 1)
+      point(x, y, 2)
+      point(x, y)
+    }
+    data.push([null, 0x29, !!path.closed], [null, 0xac, [18, records]])
+  }
+  return data
+}
 function makeLayer(layer, ctx) {
   if (layer.adjustments?.length || layer.mask) {
     const attached = []
@@ -442,40 +478,7 @@ function makeLayer(layer, ctx) {
       layer.original ? sourceBitmap(layer, ctx) : tileImage(layer, ctx),
     )
   if (layer.type === 'path') {
-    const paths = layer.paths
-    const data = [
-      [null, 1, 0],
-      [null, 3, paths.length],
-    ]
-    for (const path of paths) {
-      const records = []
-      const point = (x, y, role = 0) => {
-        if (!Number.isFinite(x) || !Number.isFinite(y)) throw Error('A curve contains an invalid point.')
-        const p = Buffer.alloc(18)
-        p.writeDoubleLE(x)
-        p.writeDoubleLE(y, 8)
-        p[16] = role ? 0 : 1
-        p[17] = role
-        records.push(p)
-      }
-      const [x, y] = path.start
-      point(x, y)
-      let px = x,
-        py = y
-      for (const [a, b, c, d, tx, ty] of path.curves) {
-        point(a, b, 1)
-        point(c, d, 2)
-        point(tx, ty)
-        px = tx
-        py = ty
-      }
-      if (path.closed && (px !== x || py !== y)) {
-        point(px, py, 1)
-        point(x, y, 2)
-        point(x, y)
-      }
-      data.push([null, 0x29, !!path.closed], [null, 0xac, [18, records]])
-    }
+    const data = curveData(layer.paths)
     const crv = [
       inline('Crvs', 'PCvD', [['Data', 0x30, data]]),
       ['CvsB', 0x26, layer.bounds],
@@ -1168,19 +1171,38 @@ function lettering(layer, ctx) {
     [],
     2,
   )
-  const frame = layout
+  const baseline = layout?.baseline
+  const pathData = baseline ? curveData([baseline.path]) : null
+  const pathRecord = (tag) => inline(tag, 'PCvD', [['Data', 0x30, pathData]])
+  const frame = baseline
     ? shared(
-        'CoFr',
+        'PaFr',
         [
           ['FrmB', 0x26, bounds],
-          ['ColW', 0x8a, layout.widths],
-          ['GutW', 0x8a, layout.gutters],
-          bool('BalC', false),
+          pathRecord('PCrv'),
+          ['Revr', 0xa9, [!!baseline.reverse, !baseline.reverse]],
+          ['Strt', 0x8a, [baseline.start, 0]],
+          ['Ends', 0x8a, [baseline.end, 1]],
+          ['Advc', 0x8a, [0, 0]],
+          int('Frst', 0),
         ],
         ['Fram'],
       )
-    : shared('ArFr', [['FrmB', 0x26, bounds], en('ArtA', align), num('ArtV', ascent)], ['Fram'])
-  const item = layout ? shared('TxtF', [], node, 2) : shared('TxtA', [], node)
+    : layout
+      ? shared(
+          'CoFr',
+          [
+            ['FrmB', 0x26, bounds],
+            ['ColW', 0x8a, layout.widths],
+            ['GutW', 0x8a, layout.gutters],
+            bool('BalC', false),
+          ],
+          ['Fram'],
+        )
+      : shared('ArFr', [['FrmB', 0x26, bounds], en('ArtA', align), num('ArtV', ascent)], ['Fram'])
+  const item = layout
+    ? shared(baseline ? 'CPTx' : layout.ellipse ? 'TxtS' : 'TxtF', [], node, 2)
+    : shared('TxtA', [], node)
   item.fields = [
     ref('StSt', shared('Stry', [refs('Blok', [block])], [], 3)),
     ref('TxtH', frame),
@@ -1203,6 +1225,8 @@ function lettering(layer, ctx) {
     en('ComO'),
     ref('Flow', shared('TxFl', [refs('Nods', [item]), bool('HOvr', false)])),
     !layout && ['bbox', 0x26, bounds],
+    ...(baseline ? [pathRecord('Crvs'), ['CvsB', 0x26, bounds], en('CvWi')] : []),
+    ...(layout?.ellipse ? [ref('Shpe', shared('ShpE', [], [['Shpe', 0]])), ['ShpB', 0x26, bounds]] : []),
   ]
   return item
 }

@@ -58,7 +58,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `inspect_resources` | List placed images, brushes and artwork across artboards, grouped by source. Includes source credits, pixel dimensions, print resolution, placement size, repeats and measurement links. No original files are returned. Use edit_figure with op resource to replace or update them. |
 | `inspect_sequences` | Read linked blends or repeated layers on a page. Optionally filter by a source, guide or generated layer. Use editor_guide with command sequence to see the editing options. |
 | `inspect_table` | Read an editable figure table or a range. Include details for measured positions, fitted text sizes and visible merged cells. |
-| `inspect_text` | Check text layout, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout. |
+| `inspect_text` | Check text layout, baseline nodes and handles, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout. |
 | `inspect_text_pins` | Show artwork attached to words, the visible frame and the page coordinates of the anchor. Pass an object ID to filter by artwork or text frame. Includes any placement warnings. Use editor_guide with command textPin to edit. |
 | `inspect_text_styles` | Inspect project paragraph and character styles, inherited properties and every linked layer. Use editor_guide with command textStyle for options. |
 | `inspect_text_wrap` | Inspect wrapping artwork, frame boundaries, exclusions and story overflow on an artboard. Pass a text object and lines true to include the line fragments available around artwork in frame coordinates. Use editor_guide with command textWrap for editing options. |
@@ -227,5 +227,5 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `textStyle` | Create and apply linked paragraph or character styles across all artboards. Use install for a preset pack. Create with capture=true or sample a selected layer. Update a style by ID or duplicate with inherit=true. Use apply, clear, reset or detach on text, optionally on a range. Delete retains formatting. Use select to find usages on the active page and inspect_text_styles for the full book. |
 | `textWrap` | Flow text around selected artwork or set a shaped text frame. Use inspect_text_wrap for active exclusions and line positions. |
 | `transform` | Rotate and scale the selection around a fractional anchor. Positive angles turn clockwise. |
-| `typeset` | Style a frame, range of letters, or curved text. Insert text or symbols into a styled range. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options. |
+| `typeset` | Style a frame, range of letters, or curved text. Insert text or symbols into a styled range. Fit type, attach to a path, move baseline points or convert letters to editable outlines. See the recipes for all options. |
 | `ungroup` | Dissolve one level or all levels of the selected groups. |

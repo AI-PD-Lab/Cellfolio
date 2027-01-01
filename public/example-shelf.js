@@ -40,6 +40,7 @@ const ExampleShelf = (() => {
     'antibody-parts': 'immunoglobulin bispecific IgG Fab nanobody fragments domains',
     'icon-parts': 'layers editable parts lymphocyte T cell IgG',
     'dna-brushes': 'strands duplex bases base pairs double helix ladder',
+    'cell-cycle': 'biology cell cycle lettering arc text studio curved labels path phases growth mitosis division editable cells chromatin G1 S G2 M',
     'membrane-motifs': 'bilayer brush studio reshape lipid head tail phospholipid leaflet membrane protein marker gated channel bend copy contour motif repeat',
     vesicle: 'lipid membrane phospholipids bilayer',
     'linked-report': 'presentation slides bookmarks chapters pages figures report links',

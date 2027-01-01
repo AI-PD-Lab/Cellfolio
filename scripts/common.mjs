@@ -88,6 +88,7 @@ export const extensions = [
   'public/text-wrap.js',
   'public/text-pins.js',
   'public/letter-warp.js',
+  'public/text-baseline.js',
   'public/typeset.js',
   'public/type-styles.js',
   'public/brush-structures.js',

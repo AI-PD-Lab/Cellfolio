@@ -378,7 +378,8 @@ Use a copy to preserve named sets. If a crop, mask, adjustment, special stroke o
 Choose **Export** and select the `.af` format. Select the artboards you want to send. The preview shows the source page. The layer report and file size describe the actual file that **Save .af** will download.
 
 - **Editable layers** keeps named groups, editable labels, curves, rectangles, ellipses, gradients and pixel layers. Under **Advanced text**, choose **Keep frames** to edit paragraphs and columns in one text box. This keeps paragraph breaks, indents, alignment, spacing, font changes and colored words. Small capitals and uppercase styling keep the original spelling. Superscripts and subscripts in frames and simple labels stay editable. Check the destination font for script support. The writing area becomes the frame for padded or vertically aligned text. Check the report and compare line breaks if fonts change.
-- **Separate lines** keeps each line editable at its current position. This also happens automatically for some lists, linked frames and special spacing. **Outlines** turns advanced text into curves to preserve glyph shapes. Curved type and complex decorations can also become outlines. Simple labels stay editable.
+- **Keep frames** also keeps [curved labels](#shape-the-line-under-a-label) on editable paths and supports text in a top-aligned ellipse with one column and no inset. The range, reading direction and Bézier handles travel with a curved label. The fitted size and letter spacing carry over. Check spacing after opening, especially on tight curves.
+- **Separate lines** keeps each line editable at its current position. This also happens automatically for some lists, linked frames and special spacing. **Outlines** turns advanced text into curves to preserve glyph shapes. Tilted or upright letters, offsets from the path, overflow, dense sampled curves, warps and special decorations can also become outlines. Simple labels stay editable.
 ![The layered drawing export with a two-column legend and its frame count](images/advanced-text-export.png)
 
 - **Editable adjustments** retain supported color corrections at the start of the effect stack. Keep corrections below shadows and outlines in the list. Smooth curves become natural cubic splines through the same points. Check the report for any rendered layers.
@@ -571,6 +572,21 @@ Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Ente
 The browser lists 5,219 printable characters and 40 unit combinations. A substitute font is identified in the preview when needed. The unit combinations are editable text. Inserting a unit does not convert values or change calibration. Character names come from the bundled [Unicode data](../public/unicode-license.txt).
 
 To edit a label in chat, select it and ask “Replace ‘unit’ with square micrometre”, “Insert uppercase sigma before ‘signal’” or “Make ‘p’ italic”. Match capitalization exactly. If a digit occurs more than once, give the surrounding text as in “Subscript ‘2’ in ‘H2O’”. Choose **Review** to check the change before applying it.
+
+### Shape the line under a label
+
+Select a label and open **Text studio → Layout**. Start with **Arc**, **Wave** or **Bend**, or use **Follow a shape or line** to copy a curve from the canvas. The round handles set how much of the line the text can use.
+
+![A curved label in Text studio with an independently adjusted outgoing handle](images/label-baseline.png)
+
+1. Choose **Edit baseline points**. Drag a square to move it. Use the arrow keys to nudge the selected point one pixel, or hold Shift for ten pixels. The first edit saves the preset as a custom curve.
+2. **Smooth** gives a point two handles where the line continues on both sides. Drag a round handle to change the tangent. Hold Option or Alt to move just that handle, or turn off **Link tangents**. **Corner** removes the handles.
+3. Double-click the line to add a point without changing the curve. **Insert** splits the next segment in half. **Point**, **In** and **Out** show the selected position as a percentage of the frame width and height, measured from its upper left.
+4. Choose **Done editing points** to return to the range and spacing controls. **Reverse** changes the direction of the letters. **Apply text** saves the label. You can reopen it to edit the wording.
+
+A closed curve has one shared start and end. For an older baseline with more than 512 samples, review the error estimate before simplifying. **Undo** restores the original samples.
+
+In chat, try “Bend this label into a 150 degree arc”, “Move baseline point 2 up 8 px” or “Smooth point 2 of the baseline”. Review each change before applying it.
 
 ### Bend letters while keeping the text editable
 

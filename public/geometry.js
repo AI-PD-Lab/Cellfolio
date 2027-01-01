@@ -50,14 +50,40 @@ function createGeometry(groupOf = (o) => o.group) {
     }
     return [...groups.values()].map((items) => ({ ...box(items), items }))
   }
+  function marqueeParts(o) {
+    if (
+      o.kind === 'text' &&
+      o.typeset &&
+      o.typeset.mode !== 'frame' &&
+      !o.plane &&
+      typeof TypeLayout !== 'undefined'
+    ) {
+      const regions = TypeLayout.hitRegions(o)
+      if (regions) {
+        const x = o.w / 2,
+          y = o.h / 2
+        return regions.map((points) =>
+          extent(
+            points.map(([u, v]) => {
+              const [a, b] = rotate(u - x, v - y, o.rot || 0)
+              return [o.x + x + a, o.y + y + b]
+            }),
+          ),
+        )
+      }
+    }
+    return [bounds(o)]
+  }
   function marquee(items, start, end, prior = [], subtract = false) {
     const b = extent([start, end]),
       right = end[0] >= start[0]
     const next = new Set(prior)
     for (const u of units(items.filter((o) => !o.locked && !o.hidden))) {
+      const letters = u.items.some((o) => o.kind === 'text' && o.typeset && o.typeset.mode !== 'frame')
+      const areas = letters ? u.items.flatMap(marqueeParts) : [u]
       const match = right
-        ? u.x >= b.x && u.y >= b.y && u.x + u.w <= b.x + b.w && u.y + u.h <= b.y + b.h
-        : u.x <= b.x + b.w && u.x + u.w >= b.x && u.y <= b.y + b.h && u.y + u.h >= b.y
+        ? areas.every((v) => v.x >= b.x && v.y >= b.y && v.x + v.w <= b.x + b.w && v.y + v.h <= b.y + b.h)
+        : areas.some((v) => v.x <= b.x + b.w && v.x + v.w >= b.x && v.y <= b.y + b.h && v.y + v.h >= b.y)
       if (match) for (const o of u.items) subtract ? next.delete(o.id) : next.add(o.id)
     }
     return [...next]
