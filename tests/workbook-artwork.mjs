@@ -79,7 +79,7 @@ function graph(id, labels, legend, limit) {
   ]
   return drawing(section(0x12, zero(2), packet(0x13, b), ...axes, ...segments, canvas(id, items)))
 }
-export function workbookArtwork({ limit = 12, change } = {}) {
+export function workbookArtwork({ limit = 12, change, content } = {}) {
   const parts = JSON.parse(readFileSync(new URL('./fixtures/workbook.json', import.meta.url)))
   // The layout is written out of order. Only the graph IDs identify the panels.
   const page = zero(300)
@@ -115,8 +115,94 @@ export function workbookArtwork({ limit = 12, change } = {}) {
     'layouts/page/data.bin': layout,
   }
   change?.(binary)
+  parts['data/sets/x.json'].title = 'Time (h)'
+  parts['data/sets/timefit.json'].title = 'Time (h)'
+  content?.(parts)
   const files = Object.fromEntries(
     Object.entries(parts).map(([k, v]) => [k, Buffer.from(typeof v === 'string' ? v : JSON.stringify(v))]),
   )
   return Buffer.from(zipSync({ ...files, ...binary }))
+}
+
+// Numbers here are original simulated measurements. Paired deviations around
+// known curves give an independent reference optimum and residual sum of squares.
+export function workbookCurves(change) {
+  return workbookArtwork({
+    content(parts) {
+      const definition = 'Y = Bottom + (Top-Bottom)/(1+(IC50/X)^HillSlope)'
+      const parameters = ['Bottom', 'Top', 'IC50', 'HillSlope']
+      const settings = {
+        data: {
+          handleReplicatesAs: 'INDIVIDUAL',
+          range: { minX: { enabled: false }, maxX: { enabled: false } },
+        },
+        model: {
+          equation: { name: 'Four-parameter sigmoid', definition, parameters },
+          constraints: {},
+          initialValues: {},
+        },
+        method: {
+          fittingMethod: 'LS',
+          weighting: { type: 'NO_WEIGHTING' },
+          outliers: { method: 'DO_NOT_HANDLE' },
+        },
+        interpolation: { enabled: false },
+        modelComparison: { type: 'NO_COMPARISON' },
+        confidence: { confidenceLevel: 95 },
+      }
+      const xs = [0, 0.25, 0.5, 1, 1.5, 2, 3, 4, 5, 6]
+      const sig = (x, [lo, hi, K, h]) => lo + (hi - lo) / (1 + (K / x) ** h)
+      const a = [1.25, 8, 1.5, 1.9],
+        b = [1.5, 10, 2.1, -1.7]
+      const measurements = (x, t, noise, missing) => {
+        const y = sig(x, t)
+        return [y - noise, y + noise, missing ? '' : y]
+      }
+      parts['data/tables/A/data.csv'] =
+        xs
+          .map((x, i) =>
+            [x, ...measurements(x, a, 0.18, false), ...measurements(x, b, 0.37, i === 5 || i === 7)].join(
+              ',',
+            ),
+          )
+          .join('\n') + '\n'
+      parts['data/sheets/curve/sheet.json'].table.dataSets = ['yfit', 'y2']
+      parts['data/sets/yfit.json'].title = 'Reference'
+      parts['data/sets/y2.json'] = { title: 'Sample' }
+      parts['data/sets/a.json'].title = 'Reference'
+      parts['data/sets/b.json'].title = 'Sample'
+      parts['data/tables/P/data.csv'] =
+        Array.from({ length: 13 }, (_, i) => [sig(i / 2, a), sig(i / 2, b)].join(',')).join('\n') + '\n'
+      parts['graphs/first/sheet.json'].inputDataSets = ['a', 'b', 'yfit', 'y2']
+      parts['analyses/fit/sheet.json'].title = 'Independent response curves'
+      parts['analyses/fit/sheet.json'].inputDataSets = [{ uid: 'a' }, { uid: 'b' }]
+      parts['analyses/fit/parameters.json'] = { content: settings }
+      const singleton = (value) => ({ entry: { id: {}, value } })
+      function fit(uid, t, noise, missing) {
+        const rss = xs.length * 2 * noise ** 2,
+          df = xs.length * 3 - missing - 4
+        const weight = xs.map((x, i) => 3 - (uid === 'a' ? i === 3 : i === 5 || i === 7))
+        const fitted = xs.map((x) => sig(x, t))
+        const mean = fitted.reduce((s, y, i) => s + y * weight[i], 0) / (df + 4)
+        const spread = fitted.reduce((s, y, i) => s + (y - mean) ** 2 * weight[i], rss)
+        return {
+          id: { col: { uid } },
+          value: {
+            status: 'COMPLETED',
+            parameters: Object.fromEntries(parameters.map((k, i) => [k, singleton({ estimate: t[i] })])),
+            goodnessOfFit: {
+              df,
+              ss: singleton(rss),
+              syx: Math.sqrt(rss / df),
+              r2: singleton(1 - rss / spread),
+            },
+          },
+        }
+      }
+      // Intentionally reverse the model order and leave one marked value on row 4.
+      const models = { second: fit('b', b, 0.37, 2), first: fit('a', a, 0.18, 1) }
+      parts['analyses/fit/results.json'] = { content: { status: { error: 'VALID' }, models } }
+      change?.(parts, settings, models)
+    },
+  })
 }

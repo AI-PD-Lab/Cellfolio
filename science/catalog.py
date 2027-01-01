@@ -43,6 +43,7 @@ import time_events  # noqa: F401
 import generalized  # noqa: F401
 import validation  # noqa: F401
 import fit  # noqa: F401
+import series_fit  # noqa: F401
 import curve_selection
 import curve_readings
 import curve_bootstrap
@@ -179,6 +180,14 @@ CONTROLS = {
     "initial": vector("Initial values"),
     "lower": vector("Lower bounds"),
     "fixed": vector("Fixed values"),
+    "curveWidth": number("Columns per curve", 1, 1, 255, 1),
+    "curveObservations": select(
+        "Fit to", "values=Individual values|row=Mean of each row|level=Mean at each X"
+    ),
+    "curveDisplay": select(
+        "Show observations", "values=Individual values|summary=Summary at each X|both=Values and summaries|none=Curves only"
+    ),
+    "seriesReview": number("Diagnostic curve", 1, 1, 16, 1),
     "fitShare": check("Share selected parameters"),
     "fitSD": check("Use a column of measurement SD"),
     "shared": dict(label="Share across curves", type="parameters", default="all"),
@@ -352,6 +361,7 @@ ALIASES = {
     "grouped_logit": "GLM binomial proportions successes trials",
     "gee": "clustered correlated regression repeated measures generalized estimating equations",
     "formula_fit": "user defined equation formula custom regression",
+    "fit_series": "independent regressions separate curves replicates grouped XY subcolumns unshared parameters curve fits individual values per series",
     "global_fit": "shared nonlinear fit across data sets",
     "fit_groups": "grouped nonlinear fit multiple variables long form global fit share parameters factors",
     "formula_groups": "custom equation multiple factors long format fit groups nonlinear shared regression",

@@ -307,9 +307,9 @@ const AnalysisGuide = (() => {
     ],
     [
       'several',
-      'Fit several curves together',
-      'Specify which parameters are shared and how the series are represented. Decide on data weighting before comparing models.',
-      'global_fit fit_groups formula_groups',
+      'Fit several curves',
+      'Fit replicate columns independently for separate uncertainty estimates, or share parameters across series. Check the weighting and whether repeated values are independent.',
+      'fit_series global_fit fit_groups formula_groups',
     ],
     [
       'compare',

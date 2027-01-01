@@ -1789,7 +1789,7 @@ async function openDataLab({
     if (
       m.controls.includes('curveWeights') &&
       colIndices.length === 3 &&
-      !['global_fit', 'fit_standard', 'fit_groups', 'formula_groups'].includes(m.id)
+      !['global_fit', 'fit_series', 'fit_standard', 'fit_groups', 'formula_groups'].includes(m.id)
     )
       out.curveWeights = 'equal'
     if (
@@ -2514,6 +2514,7 @@ async function openDataLab({
           (key === 'goodness' ? settings.gofSimulation : !m.controls.includes('posthoc'))),
       window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
       order: () => settings.operation === 'savgol',
+      seriesReview: () => (settings.fitChecks ?? 'basic') !== 'basic',
       seriesWidth: () => key === 'reshape' ? settings.reshape === 'blocks' : (settings.seriesData ?? 'raw') === 'raw',
       seriesPoints: () => (settings.seriesData ?? 'raw') === 'raw',
       confidence: () => key !== 'replicates' || ((settings.seriesData ?? 'raw') === 'raw' && (settings.error ?? 'ci') === 'ci'),
@@ -2525,7 +2526,7 @@ async function openDataLab({
       curveWeights: () =>
         m.design === 'fit_groups'
           ? !settings.fitSD
-          : key === 'global_fit' || key === 'fit_standard' || colIndices.length === 2,
+          : key === 'global_fit' || key === 'fit_series' || key === 'fit_standard' || colIndices.length === 2,
       showData: () =>
         !m.controls.includes('groupGraph') ||
         ['meanbar', 'boxplot', 'violin', 'raincloud'].includes(settings.groupGraph),
@@ -2534,6 +2535,7 @@ async function openDataLab({
         m.design === 'category_layers' ? ['violin','rain'].includes(settings.categoryLayer) :
         !m.controls.includes('groupGraph') || ['violin', 'raincloud'].includes(settings.groupGraph),
       error: () =>
+        key === 'fit_series' ? ['both', 'summary'].includes(settings.curveDisplay) :
         key === 'replicates' ? (settings.seriesData ?? 'raw') === 'raw' :
         !m.controls.includes('groupGraph') ||
         ['dotplot', 'meanbar', 'beeswarm'].includes(settings.groupGraph),
@@ -2627,6 +2629,24 @@ async function openDataLab({
         }
         if (k === 'curveReadings') return CurveReadingsUI.summary(v)
         if (k === 'curveModels') return EquationGallery.entry(k, v, meta)
+        if (k === 'curveWidth' && key === 'fit_series') {
+          const n = Math.max(0, colIndices.length - 1)
+          const choices = Array.from({ length: n }, (_, j) => j + 1)
+            .filter((w) => n % w === 0 && n / w <= 16 && w <= 255)
+            .map((w) => [String(w), w + ' per curve · ' + (n / w) + (w === n ? ' curve' : ' curves')])
+          if (choices.length) {
+            if (!choices.some(([w]) => Number(w) === v)) choices.unshift([String(v), 'Check grouping (' + v + ')'])
+            return f('option.' + k, ctl.label, String(v), 'select', { choices }) +
+              help('Select X first. Adjacent columns form a curve. Check that the first and last column of each group belong together.')
+          }
+        }
+        if (k === 'seriesReview') {
+          const width = Number(settings.curveWidth) || 1
+          const choices = colIndices.slice(1).flatMap((column, j) =>
+            j % width === 0 ? [[String(1 + j / width), (1 + j / width) + ' · ' + t.headers[column]]] : [])
+          if (choices.length && Number(v) <= choices.length)
+            return f('option.' + k, ctl.label, String(v), 'select', { choices })
+        }
         if (k === 'reviewCurve') {
           const choices = CurveRefits.candidates(settings, meta)
           return f('option.' + k, ctl.label, String(v), 'select', { choices })

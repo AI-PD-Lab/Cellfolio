@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { workbookArtwork } from './workbook-artwork.mjs'
+import { workbookArtwork, workbookCurves } from './workbook-artwork.mjs'
 import assert from 'node:assert/strict'
 import { engine as E } from '../scripts/common.mjs'
 import { service } from '../server/api.mjs'
@@ -316,4 +316,113 @@ test('Unsafe clipping is opt-in. Unsupported or incomplete drawings keep the wor
   const fallback = await importBook({ layout: 0 }, { file, dryRun: false })
   assert.equal(graphs(read(fallback.id)).length, 3)
   assert.equal(read(fallback.id).panelLayout.settings.manual, undefined)
+})
+
+const curvesFile = (change) => ({ format: 'prism', bytes: workbookCurves(change).toString('base64') })
+test('Refit in a saved layout uses linked individual observations and validates checks by original series ID', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, read, records } = env
+  const file = curvesFile()
+  const b = await run('read_worksheet', { ...file, includeResults: true, listOnly: true })
+  const p = b.project
+  assert.equal(p.graphs[0].refitAnalysis, 1)
+  assert.equal(P.linkedFit(b, p.graphs[0]), 1)
+  assert.equal(P.linkedFit(b, p.graphs[1]), undefined)
+  assert.equal(p.analyses[1].proposal.method, 'fit_series')
+  assert.equal(p.analyses[1].record, undefined)
+  const project = {
+    layout: 0,
+    refit: [0],
+    sourceLegend: true,
+    records: [1],
+    sourceRanges: 'safe',
+    arrange: { destination: 'fit', slices: true, frames: true },
+  }
+  const trial = await importBook(project, { file, preview: true })
+  assert.equal(records.size, 0)
+  assert.equal(trial.dryRun, true)
+  const item = trial.project.find((o) => o.refit)
+  assert.equal(item.analysis, 1)
+  assert.ok(item.drawing.applied.includes('legend'))
+  assert.equal(item.snapshot, false)
+  assert.equal(item.options.curveWidth, 3)
+  assert.equal(item.options.equation, 'hill4')
+  assert.equal(item.checks.length, 16)
+  assert.ok(item.checks.every((c) => c.agrees))
+  assert.equal(item.checks.find((v) => v.field === 'Reference · df').calculated, 25)
+  assert.equal(item.checks.find((v) => v.field === 'Sample · df').calculated, 24)
+  assert.equal(item.checks.find((v) => v.field === 'Sample · h (converted)').saved, 1.7)
+  const v = await importBook(project, { file, dryRun: false })
+  const d = E.validate(JSON.parse(JSON.stringify(read(v.id))))
+  const trace = (o) =>
+    graphs(o)[0]
+      .plot.series.filter((p) => p.shape === 'line')
+      .map((p) => p.points)
+  const chart = graphs(d)[0]
+  assert.equal(chart.title, 'Relative signal')
+  assert.equal(chart.link.method, 'fit_series')
+  assert.equal(d.panelLayout.settings.manual, true)
+  assert.equal(d.slices.length, 3)
+  const orig = trace(d)
+  const revised = await run('edit_worksheet', {
+    id: v.id,
+    action: 'paste',
+    sheet: chart.link.sheet,
+    at: { row: 0, column: 1 },
+    values: [[1.6]],
+  })
+  const now = read(revised.id)
+  assert.notDeepEqual(trace(now)[0], orig[0])
+  assert.deepEqual(trace(now)[1], orig[1])
+  assert.deepEqual(trace(read(v.id)), orig)
+  const snapshots = (doc) => doc.sheets.filter((s) => s.name.startsWith('Saved'))
+  assert.equal(snapshots(d).length, 2)
+  assert.deepEqual(snapshots(d), snapshots(now))
+  const pair = await importBook({ analyses: [1], output: 'both' }, { file, dryRun: false })
+  const linked = graphs(read(pair.id))
+  assert.equal(linked[1].table.rows.length, 8)
+  assert.deepEqual(
+    linked.map((x) => x.link.method),
+    ['fit_series', 'fit_series'],
+  )
+  assert.deepEqual(linked[0].plot.series, chart.plot.series)
+})
+test('Stored lines stay fixed by default, with no silent model guessing or partial graph replacement', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, read } = env
+  const file = curvesFile()
+  const original = await importBook({ graphs: [0] }, { file, dryRun: false })
+  assert.ok(graphs(read(original.id))[0].composition)
+  assert.equal(original.project[0].snapshot, true)
+  for (const param of [
+    { graphs: [0], refit: [1] },
+    { graphs: [1], refit: [0] },
+    { graphs: [0], refit: [0, 0] },
+  ]) {
+    await assert.rejects(importBook(param, { file }))
+  }
+  for (const [mutate, proposal] of [
+    [(_, p) => (p.method.weighting.type = 'OTHER'), false],
+    [(_, p) => (p.model.equation.definition = 'Y=custom(X)'), false],
+    [(_, p) => (p.model.constraints = { Top: 20 }), false],
+    [(parts) => (parts['graphs/first/sheet.json'].inputDataSets = ['b', 'a', 'yfit', 'y2']), true],
+    [(parts) => (parts['graphs/first/sheet.json'].inputDataSets = ['a', 'b', 'yfit']), true],
+    [(parts) => (parts['analyses/fit/results.json'].content.status.error = 'ERROR'), true],
+  ]) {
+    const changed = curvesFile(mutate)
+    const b = await run('read_worksheet', { ...changed, includeResults: true, listOnly: true })
+    assert.equal(b.project.graphs[0].refitAnalysis, undefined)
+    assert.equal(!!b.project.analyses[1].proposal, proposal)
+    await assert.rejects(importBook({ graphs: [0], refit: [0] }, { file: changed }), /compatible/)
+  }
+  const different = curvesFile(
+    (_, p, models) => (models.first.value.parameters.Bottom.entry.value.estimate = 42),
+  )
+  const diff = await importBook({ graphs: [0], refit: [0] }, { file: different })
+  const flagged = diff.project[0].checks.filter((o) => !o.agrees)
+  assert.equal(flagged.length, 1)
+  assert.equal(flagged[0].field, 'Reference · Bottom')
+  assert.match(diff.notes.join(' '), /Check differences/)
 })

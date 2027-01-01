@@ -56,7 +56,7 @@ test('Named variables keep explicit order and y against x maps to the correct ax
   assert.equal(Q.lookup([trial, trial], Q.parse('Plot a histogram of Area on sheet Trial')), null)
 })
 
-test('All 297 shipped data examples preserve valid bindings or require explicit design settings', async (t) => {
+test('All 298 shipped data examples preserve valid bindings or require explicit design settings', async (t) => {
   const sc = scienceService()
   if (!sc) return t.skip('Requires the science worker')
   t.after(() => sc.close())

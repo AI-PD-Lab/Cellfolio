@@ -1231,6 +1231,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           project: record({
             layout: simple('integer', 'Index of a saved layout. Rebuilds its linked graphs.'),
             graphs: array(index, 12),
+            refit: {
+              ...array(index, 12),
+              description:
+                'Graph indices to replace saved fit lines with editable native refits. Requires a recognized independent model matching every source series. Review the returned numerical checks.',
+            },
             sourceLayout: simple(
               'boolean',
               'Use saved panel positions with a complete original layout. Automatic for an exact match when arrange does not specify a grid.',

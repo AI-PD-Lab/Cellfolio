@@ -565,6 +565,8 @@ When present, `project.graphs[i].drawing` describes recognized titles, legend en
 
 Try `"project":{"layout":0,"sourceLayout":true,"sourceLabels":true,"sourceRanges":"safe","arrange":{"destination":"fit","slices":true}}`. Set `sourceLayout` to true to require a complete match or false to reflow. `sourceLabels` defaults to true. Enable `sourceType` for approximate label sizes, `sourceRatio` for the nearest supported plot proportions and `sourceLegend` for legend names in order. Verify the series order manually. `sourceRanges` accepts `auto` (default), `safe` (use saved linear limits if values fit) and `saved` (may crop values). Check the returned notes and each entry’s `drawing.outside` for values beyond the saved ranges. The response includes `positions` in page pixels when the placement was recovered.
 
+When a graph has `refitAnalysis`, the value is its zero-based analysis index. To replace the trace on that graph, include the **graph** index in `project.refit`, for example `{"graphs":[0],"refit":[0]}`. The same option works for graphs selected by `layout`. To place a fresh graph and parameter table separately, use the **analysis** index in `project.analyses`. With `records` selected, `record.curveResults` contains stored point estimates and available fit statistics joined by original data set identity. A negative slope may have been converted to the native positive-slope convention by exchanging plateaus. The recorded values remain in the saved worksheets. Review `project[].checks` and the model assumptions before applying.
+
 Project recovery previews by default. Use `preview` for an image and inspect the returned `project` entries for the chosen options, output names and any numeric checks. Review warnings before setting `dryRun` to false. The saved project includes the source tables and any intermediate reshaping steps. Saved result worksheets keep their original values. The [graph guide](graphs.md#rebuild-a-figure-from-a-workbook) covers the review controls and limits.
 
 ## Assemble several graphs from one worksheet
@@ -587,6 +589,26 @@ To try the [signal example](../examples/signal-panels.cellfolio), import the pro
 Set `dryRun` to false with explicit view IDs to save a new revision. Previous artwork remains on its own artboard. Each graph links to the same worksheet. A later `edit_worksheet` recalculates the linked results.
 
 For a conversation use `assist_figure` with the project ID and `question` set to “What could I plot from this worksheet?”. Return its `graphPlan` as `previousExploration` with a follow-up such as “Keep panels 1 and 2”. Review the returned `edit` arguments before saving. The plan holds IDs, roles and layout settings. Ask for a new plan if the worksheet changes.
+
+## Fit independent curves
+
+Use `analyze_data` or `analyze_figure` with `method` set to `fit_series`. Select X first, followed by up to 16 groups of adjacent response columns. Every group has the same number of columns. Missing values are omitted within groups. For two series with three replicates each, try these options.
+
+```json
+{
+  "columns": [0, 1, 2, 3, 4, 5, 6],
+  "equation": "hill4",
+  "curveWidth": 3,
+  "curveObservations": "row",
+  "curveDisplay": "both",
+  "error": "sd",
+  "band": "confidence",
+  "fitChecks": "all",
+  "seriesReview": 2
+}
+```
+
+`curveObservations` accepts `values`, `row` and `level`. These fit individual observations, row means or the mean at each distinct X. `curveDisplay` accepts `values`, `summary`, `both` and `none`. Display summaries use the original observations. `seriesReview` starts at 1 and selects the curve for detailed diagnostic plots. Each curve uses a separate residual scale and degrees of freedom. Inspect **Fit inputs**, **Replicate summaries** and **Model fit**. The first plot contains all curves and the second contains their residuals.
 
 ## Compare candidate curves
 

@@ -50,11 +50,23 @@ A grouped mean with standard deviation is available when every observed group an
 Open a compressed data project in **Data & graphs → Import**. Choose **Rebuild figure** to see how its worksheets, calculations, graphs and layouts fit together. For a table on its own, keep the worksheet picker open. The project reader uses the embedded descriptors and values. It never runs file commands.
 
 1. Choose a recorded layout or individual **Graphs**. Each entry identifies its inputs. Entries without data links stay unavailable. If every graph in a layout has a matching position, **Prefer saved positions** starts with that arrangement. Choose a grid to reflow the panels.
-2. Check which columns represent raw observations and which contain summaries. Graphs can use adjacent replicates, stored error bars, grouped observations and time series. A saved fitted curve appears as a separate trace. It stays fixed if the input values change.
+2. Check which columns represent raw observations and which contain summaries. Graphs can use adjacent replicates, stored error bars, grouped observations and time series. A saved curve stays fixed when the input values change. Use **Refit from measurements** to create a live fit when the graph supports it.
 3. Choose **Recalculate** to run a supported method on the original observations. Review the input order, model assumptions and settings. Available choices depend on the recorded design. They include two-sided comparisons, one-way and two-way ANOVA, column normality tests, fixed-baseline trapezoid areas and time-to-event estimates.
 4. Open **Check values** to compare recognized statistics with the stored numbers. The check uses full precision and a relative tolerance of 10⁻⁸. Agreement applies only to the fields shown. Review the test family, exclusions, sample sizes, intervals and measurement units separately.
 5. Under **Saved results**, keep the settings and values as an independent worksheet. Use **Sheets** for any extra data. **Sources** previews the selections and import notes. Original equations remain plain text.
 6. Choose a drawing style, adjust the layout and place the selection. A blank page can resize to the panels. Existing artwork stays on its own page. Double-click a linked graph to change how it draws the data.
+
+### Recalculate a saved curve
+
+Choose **Refit from measurements** under a graph to replace the saved trace with a live curve. The option appears when the workbook links the full set of observations to one recognized, independent least-squares model in the same order. Cellfolio keeps the original curve values in a separate worksheet. Under **Recalculate**, select the recorded analysis to create a new graph, a parameter table or both.
+
+<p align="center"><img src="images/workbook-refits.png" width="930" alt="Option to refit a saved curve from its measurements in the original three-panel layout"></p>
+
+Open **Check values** and inspect the change for each parameter and fit statistic. Some saved slopes use the opposite sign convention. For recognized four-parameter sigmoids, Cellfolio swaps the plateaus and reverses the sign of a negative slope for comparison. The table marks those changes as **converted**. Check any recorded warnings and the raw units.
+
+<p align="center"><img src="images/workbook-refit-check.png" width="930" alt="Comparison of the saved and recalculated estimates, residual variation and degrees of freedom in two simulated series"></p>
+
+These comparisons cover individual estimates, residual sums of squares, residual degrees of freedom, residual scale and R² where available. Start values, convergence rules and confidence intervals can differ. The reader recognizes a limited set of built-in equations. Weighted fits, shared or fixed parameters, custom starts, active range restrictions and automated outlier handling require manual review.
 
 ### Check the original drawing
 
@@ -118,6 +130,16 @@ For a difference, assign +1 to the mean of interest and −1 to the reference me
 A plan holds up to 60 named contrasts. Each uses 2–32 distinct cells with nonzero weights summing to zero. Plans refer to level names. If a level disappears, review the plan before computing again. For a longitudinal slope comparison, coefficients weight slopes.
 
 Choose the comparison family before interpreting any results. Pointwise intervals and adjusted p values have different coverage. For joint procedures, check which comparisons share a correction. The available interval methods depend on the fitted model. The simulated maximum statistic uses the supplied seed and draw count. Record both. The Šidák setting assumes independence. Tukey–Kramer requires a complete set of pairwise comparisons of independent means with a common error estimate. See the [NIST discussion of pairwise comparisons](https://www.itl.nist.gov/div898/handbook/prc/section4/prc471.htm) and [general linear hypotheses](https://cran.r-project.org/web/packages/multcomp/vignettes/generalsiminf.pdf).
+
+## Fit independent curves
+
+Open **Data & graphs → Analyze → Fit independent curves**. Choose the shared X column first, then the response columns in order. With three replicate columns per curve, select X, A1, A2, A3, B1, B2, B3 and choose **3 per curve**. Cellfolio fits each series with its own parameters, residual variance and degrees of freedom.
+
+<p align="center"><img src="images/series-fits.png" width="930" alt="Two signals with three columns per curve and controls for fitting to row means and displaying error bars"></p>
+
+Use **Fit to** to set the observation unit. **Individual values** treats each complete pair as independent. **Mean of each row** gives one observation to each nonempty row of a series. **Mean at each X** pools all values at the same X before fitting. Check the study design before treating technical replicates as independent. **Show observations** and **Summary** control the drawing only.
+
+Open **Results** to check the original rows and replicate positions in **Fit inputs**. For additional diagnostic plots, choose a curve in **Diagnostic curve**. Open the **Models and outcomes** workbook and search the methods for *Fit independent curves* to try a simulated example.
 
 ## Compare candidate curves
 

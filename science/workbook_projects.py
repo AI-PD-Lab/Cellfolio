@@ -6,6 +6,7 @@ import math
 import re
 import zipfile
 
+import workbook_fits
 from core import MAX_COLS, MAX_ROWS, integer, require
 
 # Disk subcolumn order. A displayed interval can have a different convention
@@ -226,6 +227,8 @@ def native(kind, p, r):
         if not number(alpha) or not 1e-5 <= alpha <= 0.5:
             return
         confidence = {"confidence": 1 - alpha}
+    if kind == "NONLINEAR_REGRESSION":
+        return workbook_fits.proposal(p, r)
     if kind == "T_TESTS_AND_NONPARAMETRIC":
         if (
             options.get("pValueTailType") != "P_VALUE_TWO_TAILED"
@@ -395,7 +398,11 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
         equation = obj(obj(params.get("model")).get("equation"))
         entry["model"] = text(params.get("experimentalDesign"), text(equation.get("name")))
         recipe = native(entry["kind"], params, saved)
-        if recipe and not entry["unresolved"]:
+        if (
+            recipe
+            and not entry["unresolved"]
+            and (recipe["method"] != "fit_series" or workbook_fits.supported_input(entry, meta))
+        ):
             entry["proposal"] = recipe
         if i in collect:
             settings, trim1 = fields(params, 600, min(60000, remaining))
@@ -405,10 +412,17 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
             entry["record"] = dict(settings=settings, results=results, limited=trim1 or trim2)
             if trim1 or trim2:
                 reported += 1
+            if entry.get("proposal", {}).get("method") == "fit_series":
+                estimates_by_curve = workbook_fits.estimates(params, saved, refs(s.get("inputDataSets"), 4096))
+                if estimates_by_curve:
+                    entry["record"]["curveResults"] = estimates_by_curve
         output["analyses"].append(entry)
     for i, u in enumerate(graph_ids):
         s, entry = basic("graph", u, i)
         inputs(s, entry)
+        fit = workbook_fits.linked_fit(entry, output["analyses"], meta)
+        if fit is not None:
+            entry["refitAnalysis"] = fit
         output["graphs"].append(entry)
     for i, u in enumerate(layout_ids):
         s, entry = basic("layout", u, i)

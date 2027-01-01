@@ -32,6 +32,7 @@ const WorkbookReview = (() => {
       l.graphs.every((i) => i != null && !P.available(initial, p.graphs[i]))
     const first = p.layouts.findIndex(accepted)
     const available = p.graphs.findIndex((v) => !P.available(initial, v))
+    const refits = new Set()
     const sets = {
       graphs: new Set(first >= 0 ? p.layouts[first].graphs : available >= 0 ? [available] : []),
       analyses: new Set(),
@@ -280,7 +281,10 @@ const WorkbookReview = (() => {
               ]
                 .filter(Boolean)
                 .join(' · ')
-            return `<label class="wp-item ${why ? 'wp-unlinked' : ''}"><input type="checkbox" data-wp-item="${i}" ${selected ? 'checked' : ''} ${why ? 'disabled' : ''}><span><b>${esc(title)}</b><small>${esc(why || detail)}</small></span></label>`
+            const fit = active === 'graphs' ? P.linkedFit(initial, v) : null
+            const row = `<label class="wp-item ${why ? 'wp-unlinked' : ''}"><input type="checkbox" data-wp-item="${i}" ${selected ? 'checked' : ''} ${why ? 'disabled' : ''}><span><b>${esc(title)}</b><small>${esc(why || detail)}</small></span></label>`
+            if (fit == null) return row
+            return `<div class="wp-refit">${row}<label class="lab-check"><input type="checkbox" data-wp-refit="${i}" ${refits.has(i) ? 'checked' : ''} ${selected ? '' : 'disabled'}>Refit from measurements</label><small>${esc(p.analyses[fit].model || 'Separate curves')} · Check values before placing.</small></div>`
           })
           .join('') +
         (source.length > limit
@@ -328,17 +332,18 @@ const WorkbookReview = (() => {
             v.field,
             short(v.saved),
             short(v.calculated),
+            v.agrees && v.difference === 0 ? '0' : v.difference.toExponential(3),
             v.agrees ? 'Agrees' : 'Review',
           ])
           const fields = item.options.columns.map(
             (i) => preview.sheets.find((s) => s.id === item.sheet)?.headers[i],
           )
           return `<section><h4>${esc(item.title)}</h4><p>${esc(item.scope)}</p><p><b>Input order</b> ${esc(fields.join(' · '))}</p>
-         ${rows.length ? table(['Measure', 'Saved', 'Recalculated', 'Check'], rows) : '<p>No matching full-precision values were found. Review the saved results separately.</p>'}
+         ${rows.length ? table(['Measure', 'Saved', 'Recalculated', 'Change', 'Check'], rows) : '<p>No matching full-precision values were found. Review the saved results separately.</p>'}
          ${item.notes.length ? `<details><summary>Method notes</summary>${item.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</details>` : ''}</section>`
         })
         .join('')
-      paper.innerHTML = `<div class="wp-doc lab-scroll">${html || '<p>Select an analysis under Recalculate to compare new values with the saved results.</p>'}${results.length ? '<p>Agrees means the absolute difference is at most 10⁻⁸ times the larger absolute value. Each check applies to that value alone. Displayed values are rounded.</p>' : ''}</div>`
+      paper.innerHTML = `<div class="wp-doc lab-scroll">${html || '<p>Select an analysis under Recalculate to compare new values with the saved results.</p>'}${results.length ? '<p>Agrees means the absolute difference is at most 10⁻⁸ times the larger absolute value. Change is recalculated minus saved. Each check applies to that value alone. Displayed values are rounded.</p>' : ''}</div>`
     }
 
     function choice() {
@@ -347,6 +352,7 @@ const WorkbookReview = (() => {
       return {
         layout: layout === '' || layout == null ? undefined : +layout,
         graphs: [...sets.graphs],
+        refit: [...refits].filter((i) => sets.graphs.has(i)),
         analyses: [...sets.analyses],
         records: [...sets.records],
         sheets: [...sets.sheets],
@@ -454,11 +460,13 @@ const WorkbookReview = (() => {
             : checks.length
               ? num(checks.length, 'value') + ' checked against the saved results.'
               : ''
-          const note = alert
-            ? 'Saved curves and result sheets stay fixed when the input measurements change.'
-            : v.outputs.length
-              ? 'Linked panels update with their source sheets.'
-              : 'Saved records and tables remain separate from any new calculations.'
+          const note = v.items.some((o) => o.refit)
+            ? 'Refitted curves follow their input values. Original results remain in separate sheets.'
+            : alert
+              ? 'Saved curves and result sheets stay fixed when the input measurements change.'
+              : v.outputs.length
+                ? 'Linked panels update with their source sheets.'
+                : 'Saved records and tables remain separate from any new calculations.'
           const first =
             v.warnings.find((s) => /fixed range can hide values/i.test(s)) ||
             out.warnings[0] ||
@@ -508,6 +516,7 @@ const WorkbookReview = (() => {
       }
       if (btn.dataset.wp === 'clear') {
         sets[active].clear()
+        if (active === 'graphs') refits.clear()
         if (active === 'graphs' && control('layout')) control('layout').value = ''
         updateChoices()
         schedule()
@@ -523,14 +532,29 @@ const WorkbookReview = (() => {
     }
     root.onchange = (e) => {
       const el = e.target
-      if (el.hasAttribute('data-wp-item')) {
+      if (el.hasAttribute('data-wp-refit')) {
+        const i = +el.dataset.wpRefit
+        if (sets.graphs.has(i) && el.checked) refits.add(i)
+        else refits.delete(i)
+      } else if (el.hasAttribute('data-wp-item')) {
         const i = +el.dataset.wpItem
         if (el.checked) sets[active].add(i)
         else sets[active].delete(i)
+        if (active === 'graphs') {
+          const cb = q('[data-wp-refit="' + i + '"]')
+          if (cb) {
+            cb.disabled = !el.checked
+            if (!el.checked) {
+              refits.delete(i)
+              cb.checked = false
+            }
+          }
+        }
         if (active === 'graphs' && control('layout')) control('layout').value = ''
         for (const btn of all('[data-wp-tab]'))
           btn.querySelector('span').textContent = sets[btn.dataset.wpTab].size || ''
       } else if (el.dataset.wpField === 'layout' && el.value !== '') {
+        refits.clear()
         const layout = p.layouts[+el.value]
         sets.graphs = new Set(layout.graphs.filter((i) => i != null && !P.available(initial, p.graphs[i])))
         active = 'graphs'

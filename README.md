@@ -11,7 +11,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Desktop](https://img.shields.io/badge/desktop-3.8.0-6947dc)](#quick-start)
 ![Source version](https://img.shields.io/badge/source%20version-3.9.0--dev-536785)
 [![Artwork](https://img.shields.io/badge/icons-6%2C586-008784)](#artwork-and-credits)
-[![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
+[![Data methods](https://img.shields.io/badge/data%20methods-298-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
@@ -152,7 +152,7 @@ Use **Arrange results** to combine fitted curves, predictions and tables from on
 
 </details>
 
-[Refit two curves](docs/graphs.md#refit-curves-and-inspect-uncertainty) and see how their estimates vary together across simulated samples. The [data catalog](docs/reference/data.md) includes 89 graph methods, 171 analysis methods and 37 transformation, simulation and planning tools. Check the study design, exclusions, model assumptions and fit diagnostics before interpreting an output.
+[Refit two curves](docs/graphs.md#refit-curves-and-inspect-uncertainty) and see how their estimates vary together across simulated samples. The [data catalog](docs/reference/data.md) includes 89 graph methods, 172 analysis methods and 37 transformation, simulation and planning tools. Check the study design, exclusions, model assumptions and fit diagnostics before interpreting an output.
 
 ### Inspect stacks, volumes and trajectories
 
@@ -211,7 +211,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 **[Browse all 50 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
-**[Browse nine editable workbooks](docs/workbooks.md)** to try all 297 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
+**[Browse nine editable workbooks](docs/workbooks.md)** to try all 298 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
 | Example | What to try |
 | --- | --- |

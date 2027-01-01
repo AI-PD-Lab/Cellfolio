@@ -21,6 +21,7 @@ const WorkbookProjects = (() => {
     'normality',
     'auc',
     'survival',
+    'fit_series',
   ]
   const formats = {
     y_sd: 'sd',
@@ -60,6 +61,15 @@ const WorkbookProjects = (() => {
     }
     return ''
   }
+  // A calculated overlay may be replaced only if every plotted response is an
+  // input of the same recognized model, in the same order, on the same sheet.
+  function linkedFit(report, item) {
+    const ref = item?.refitAnalysis
+    if (!Number.isInteger(ref) || available(report, item)) return
+    const v = report.project.analyses[ref]
+    if (available(report, v, true) || v.proposal?.method !== 'fit_series') return
+    return ref
+  }
   function plan(report, choice = {}) {
     const p = report?.project
     check(p && Array.isArray(report.details), 'Choose a compressed workbook project.')
@@ -71,6 +81,7 @@ const WorkbookProjects = (() => {
           [
             'layout',
             'graphs',
+            'refit',
             'analyses',
             'records',
             'sheets',
@@ -92,6 +103,7 @@ const WorkbookProjects = (() => {
     const {
       layout,
       graphs = [],
+      refit = [],
       analyses = [],
       records = [],
       sheets = [],
@@ -125,6 +137,7 @@ const WorkbookProjects = (() => {
     )
     check(['auto', 'safe', 'saved'].includes(sourceRanges), 'Choose automatic, safe or saved limits.')
     listed(p.graphs, graphs, 'graphs', 12)
+    listed(p.graphs, refit, 'graph refits', 12)
     listed(p.analyses, analyses, 'analyses', 12)
     listed(p.analyses, records, 'records')
     listed(report.details, sheets, 'worksheets', 120)
@@ -190,7 +203,15 @@ const WorkbookProjects = (() => {
       }
     }
     if (count) ResultPages.shape(arrange, count, placement)
-    const collect = unique([...records, ...analyses])
+    const replacements = refit.map((i) => {
+      const index = linkedFit(report, p.graphs[i])
+      check(
+        ids.includes(i) && index != null,
+        'Choose a selected graph with a compatible, fully linked fit.',
+      )
+      return index
+    })
+    const collect = unique([...records, ...analyses, ...replacements])
     check(collect.length <= 24, 'Choose up to 24 different records and analyses.')
     const request = {
       includeResults: true,
@@ -201,6 +222,7 @@ const WorkbookProjects = (() => {
     return {
       name,
       graphs: ids,
+      refit,
       placement,
       sourceLabels,
       sourceType,
@@ -231,6 +253,9 @@ const WorkbookProjects = (() => {
       const old = values.get(path)
       const table = result.tables[t]
       const value = table?.rows[r]?.[table.headers.indexOf(h)]
+      numeric(field, old, value)
+    }
+    function numeric(field, old, value) {
       if (!Number.isFinite(old) || !Number.isFinite(value)) return
       const delta = value - old,
         tolerance = 1e-8 * Math.max(Math.abs(old), Math.abs(value), Number.MIN_VALUE)
@@ -241,6 +266,39 @@ const WorkbookProjects = (() => {
         difference: delta,
         agrees: Math.abs(delta) <= tolerance,
       })
+    }
+    if (result.method === 'fit_series' && v.record?.curveResults?.length) {
+      const params = result.tables.find((t) => t.name === 'Parameter estimates')
+      const by = result.tables.find((t) => t.name === 'By curve')
+      const scales = result.tables.find((t) => t.name === 'Model fit')
+      const saved = v.record.curveResults
+      if (
+        !params ||
+        !by ||
+        !scales ||
+        saved.length !== by.rows.length ||
+        saved.length !== scales.rows.length
+      )
+        return []
+      for (const [i, entry] of saved.entries()) {
+        const name = by.rows[i][0]
+        if (name !== scales.rows[i][0]) continue
+        const title = name + ' · '
+        const rows = params.rows.filter((row) => row[0] === name)
+        if (rows.length !== entry.estimates?.length) continue
+        for (const [j, row] of rows.entries()) {
+          const label = title + row[1] + (entry.reversed && [0, 1, 3].includes(j) ? ' (converted)' : '')
+          numeric(label, entry.estimates[j], row[params.headers.indexOf('Estimate')])
+        }
+        for (const [field, t, h] of [
+          ['df', scales, 'Residual df'],
+          ['RSS', by, 'RSS'],
+          ['R²', by, 'R²'],
+          ['Residual scale', scales, 'Residual scale'],
+        ]) {
+          numeric(title + field, entry.summary?.[field], t.rows[i][t.headers.indexOf(h)])
+        }
+      }
     }
     if (result.method === 'welch') {
       const prefix = 'welchTTestModel / welchTTest / '
@@ -355,7 +413,11 @@ const WorkbookProjects = (() => {
     }
     if (choice.sourceLegend && drawing.legend?.length) {
       const original = drawing.legend.map((v) => clean(v.text, 100))
-      const names = p.series.map((s) => s.name || '')
+      const curveNames =
+        item.method === 'fit_series'
+          ? new Map(p.series.filter((s) => !s.continueSeries).map((s) => [s.paint, s.name]))
+          : null
+      const names = p.series.map((s) => curveNames?.get(s.paint) || s.name || '')
       const groups = unique(names)
       if (
         groups.length === original.length &&
@@ -558,11 +620,54 @@ const WorkbookProjects = (() => {
       }
       items.push(detail)
     }
+    function curveRequest(v) {
+      const d = dataMap(sheets, report, v)[0],
+        r = v.proposal
+      check(
+        d.meta.kind === 'xy' && raw.includes(d.format) && d.fields.length <= 16,
+        'Select up to sixteen curves of original XY observations for ' + v.title + '.',
+      )
+      checksForSeries(d)
+      const curveDisplay =
+        d.width > 1 && q.error !== 'none'
+          ? q.points
+            ? 'both'
+            : 'summary'
+          : q.points
+            ? 'values'
+            : 'summary'
+      return {
+        sheet: d.sheet,
+        method: 'fit_series',
+        options: {
+          ...r.options,
+          curveWidth: d.width,
+          curveDisplay,
+          error: q.error,
+          columns: [d.x, ...d.ys],
+        },
+      }
+    }
     for (const i of q.graphs) {
       const item = p.graphs[i],
         data = dataMap(sheets, report, item),
         snapshot = data.some((v) => v.meta.result)
       const info = { graph: i, title: item.title, snapshot }
+      if (q.refit.includes(i)) {
+        const index = linkedFit(report, item),
+          analysis = p.analyses[index]
+        check(
+          analysis?.proposal?.method === 'fit_series',
+          'The linked fit has changed. Check the original file.',
+        )
+        await nativeOutput(
+          curveRequest(analysis),
+          { ...info, snapshot: false, analysis: index, refit: true, scope: analysis.proposal.scope },
+          'graph',
+          analysis,
+        )
+        continue
+      }
       if (data.length === 1) {
         const d = data[0],
           { sheet, ys, x, format, width, meta } = d
@@ -730,6 +835,10 @@ const WorkbookProjects = (() => {
         methods.includes(method) && raw.includes(d.format),
         'Select original observations for ' + v.title + '.',
       )
+      if (method === 'fit_series') {
+        await nativeOutput(curveRequest(v), { analysis: i, title: v.title, scope }, q.output, v)
+        continue
+      }
       let sheet = d.sheet,
         columns = [...d.ys]
       if (method === 'factorial' || method === 'survival') {
@@ -820,5 +929,5 @@ const WorkbookProjects = (() => {
       view.placement,
     )
   }
-  return Object.freeze({ available, plan, compare, prepare, place })
+  return Object.freeze({ available, linkedFit, plan, compare, prepare, place })
 })()

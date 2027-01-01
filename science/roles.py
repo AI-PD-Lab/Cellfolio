@@ -35,7 +35,7 @@ def register(methods):
         by_name="Known X|Standard Y|Sample|Unknown Y+",
     )
     assign("fit_groups formula_groups", "X|Y|Factor+", "fitSD", **{"true": "X|Y|SD|Factor+"})
-    assign("global_fit", "Shared X|Response+")
+    assign("global_fit fit_series", "Shared X|Response+")
     assign("combo", "Category|Bars|Line")
     assign("dual_axis", "X|Left Y|Right Y", "pairX", **{"true": "Left X|Left Y|Right X|Right Y"})
     assign("bars heatmap", "Category|Series+")

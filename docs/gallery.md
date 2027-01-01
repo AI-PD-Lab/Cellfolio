@@ -120,7 +120,7 @@ Each of these 50 projects includes the artwork and its source data. The measurem
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/group-comparisons.cfpack"><img width="430" src="images/gallery/workbooks/group-comparisons.png" alt="Download Comparing groups"><br><b>Comparing groups</b></a> · 30 pages · 77 KB<br>Inspect the inputs behind estimates and contrasts.</td>
-    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/models-and-outcomes.cfpack"><img width="430" src="images/gallery/workbooks/models-and-outcomes.png" alt="Download Models and outcomes"><br><b>Models and outcomes</b></a> · 29 pages · 417 KB<br>Explore model fits and survival curves.</td>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/models-and-outcomes.cfpack"><img width="430" src="images/gallery/workbooks/models-and-outcomes.png" alt="Download Models and outcomes"><br><b>Models and outcomes</b></a> · 30 pages · 434 KB<br>Explore model fits and survival curves.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/patterns-and-series.cfpack"><img width="430" src="images/gallery/workbooks/patterns-and-series.png" alt="Download Patterns and time series"><br><b>Patterns and time series</b></a> · 24 pages · 495 KB<br>Compare clustering, signal and prediction methods.</td>

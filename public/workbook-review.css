@@ -347,3 +347,19 @@
     padding: 13px;
   }
 }
+#wpReview .wp-refit {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  border-bottom: 1px solid #e3e5ee;
+  padding-bottom: 10px;
+}
+#wpReview .wp-refit > .lab-check {
+  padding: 3px 8px 0 11px;
+  align-items: flex-start;
+}
+#wpReview .wp-refit > small {
+  margin: 0 8px 0 36px;
+  color: #53617b;
+  line-height: 1.4;
+}

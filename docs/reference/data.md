@@ -2,7 +2,7 @@
 
 # Graphs, statistics and worksheets
 
-Browse 297 data methods. Each row gives the ID used by `analysis_example` and `analyze_data`. Use `analysis_guide` when choosing a method. The input notes describe example layouts. Check the assumptions for your design before interpreting a result.
+Browse 298 data methods. Each row gives the ID used by `analysis_example` and `analyze_data`. Use `analysis_guide` when choosing a method. The input notes describe example layouts. Check the assumptions for your design before interpreting a result.
 
 Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -222,7 +222,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Paired categories | `square_counts` | A square count matrix with the same categories in the same order before and after. Rows are before and columns after. |
 | Correspondence analysis | `correspondence` | Enter a rectangular count table. Rows and columns represent two categorical variables. This ordination uses χ² distances. |
 
-## Regression &amp; curves (30)
+## Regression &amp; curves (31)
 
 | Method | ID | Input or scope |
 | --- | --- | --- |
@@ -255,6 +255,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Negative binomial regression | `negative_binomial` | Predictors, optional exposure, then counts. Variance equals μ + αμ². Choose a fixed dispersion parameter. |
 | Poisson regression | `poisson` | Predictor columns, optional exposure, then integer counts. Each row is an independent observation. |
 | Ordinal regression | `ordinal` | Predictors then an ordered response coded as ascending integers. The model estimates common slopes and separate thresholds. |
+| Fit independent curves | `fit_series` | Common X, then one or more adjacent response columns per curve. Each curve has its own parameters, residual scale and uncertainty. Set columns per curve for replicate data. |
 | Compare candidate curves | `curve_set` | X and one response Y. Optional column 3 gives measurement SD. Fit 2–10 candidate models to the same observations and choose a shared validation split. |
 
 ## Simulate &amp; plan (17)
