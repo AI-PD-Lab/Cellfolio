@@ -24,8 +24,182 @@ const AssistantResults = (() => {
     plots: /^(?:all )?(?:result |analysis )?(?:plots|graphs)$/,
     report: /^(?:summary|graph and tables|plot and tables|report)$/,
   }
+  // A refit proposal only retains validated analysis controls. It never includes
+  // a worksheet, the parameter draws, rendered graphics or an editable script.
+  const schemes = {
+    residual: 'residual',
+    residuals: 'residual',
+    'centered residuals': 'residual',
+    wild: 'wild',
+    normal: 'normal',
+    gaussian: 'normal',
+    'gaussian simulation': 'normal',
+    pairs: 'pairs',
+    observations: 'pairs',
+    observation: 'pairs',
+    case: 'pairs',
+    cases: 'pairs',
+    'within x': 'replicates',
+    'within-x': 'replicates',
+    replicates: 'replicates',
+  }
+  const names = {
+    residual: 'Centered residuals',
+    wild: 'Wild',
+    normal: 'Gaussian',
+    pairs: 'Observations',
+    replicates: 'Within X',
+  }
+  const numeric = {
+    curveDraws: [200, 5000, 'refits'],
+    seed: [0, 2147483647, 'for the random seed'],
+    curveCoefficient: [1, 40, 'for the histogram coefficient'],
+    curveJoint: [0, 40, 'for the second coefficient'],
+    confidence: [0.5, 0.99999, 'for the confidence level'],
+  }
+  const enums = {
+    curveBootstrap: Object.keys(names),
+    curveEnvelope: ['pointwise', 'simultaneous', 'none'],
+    curveUnits: ['rows', 'independent'],
+  }
+  const refitKeys = [...Object.keys(numeric), ...Object.keys(enums), 'curveSamples']
+  function refitIntent(q) {
+    if (!/\b(?:bootstrap(?:ping)?|refits?|uncertainty)\b/.test(q)) return null
+    const part = q
+      .replace(
+        /^(?:run|do|use|make|create|build|prepare|show|give|plot|try|add|repeat|switch to|change to|rerun|simulate) (?:me )?(?:a |an |the |my )?(?:page of )?/,
+        '',
+      )
+      .replace(
+        / (?:for|from|of|on) (?:the |this |my |current |selected )*(?:fit|curves?|graph|plot|chart|regression|model|analysis)$/,
+        '',
+      )
+      .replace(/ (?:panels|artboard|layout|figure|page|results|plots|report)$/, '')
+    if (/^(?:bootstrap(?: uncertainty)?|curve uncertainty|uncertainty)$/.test(part))
+      return { new: true, collection: 'uncertainty', refits: {} }
+    const m = part.match(
+      /^(?:(\d{1,9}|\d,\d{3}) )?(?:(paired|independent) )?(?:(wild|residuals?|observations?|pairs|gaussian|normal|case|within[- ]x|replicates) )?(?:bootstrap(?:ping)?(?: refits?| runs?| draws?| samples?| replicates?)?|refits?)(?: (?:with|using) (paired|independent) rows)?$/,
+    )
+    if (!m || (!m[1] && !m[3] && !part.includes('bootstrap'))) return null
+    if (m[2] && m[4] && m[2] !== m[4]) return null
+    const refits = {}
+    if (m[1]) refits.curveDraws = Number(m[1].replace(',', ''))
+    if (m[3]) refits.curveBootstrap = schemes[m[3]]
+    if (m[2] || m[4]) refits.curveUnits = (m[2] || m[4]) === 'paired' ? 'rows' : 'independent'
+    return { new: true, collection: 'uncertainty', refits }
+  }
+  function refitRevision(q) {
+    const direct = refitIntent(q)
+    if (direct && Object.keys(direct.refits).length) return direct.refits
+    const clean = q.replace(
+      /^(?:switch to|use|try|set|change to|choose|give me|show|make it|plot|change) (?:me )?(?:a |the )?/,
+      '',
+    )
+    if (Object.hasOwn(schemes, clean)) return { curveBootstrap: schemes[clean] }
+    if (
+      /^(?:pair (?:the )?rows|paired rows|keep (?:the )?(?:worksheet )?rows together|resample rows together)$/.test(
+        clean,
+      )
+    )
+      return { curveUnits: 'rows' }
+    if (
+      /^(?:unpair (?:the )?rows|independent (?:rows|curves|sampling)|resample (?:the )?curves independently)$/.test(
+        clean,
+      )
+    )
+      return { curveUnits: 'independent' }
+    if (
+      /^(?:remove|hide|omit|disable|turn off|no) (?:the )?(?:confidence |mean |curve )?bands?$/.test(clean)
+    )
+      return { curveEnvelope: 'none' }
+    const band = clean.match(
+      /^(?:(\d{1,3}(?:\.\d{1,5})?)% )?(pointwise|simultaneous)(?: confidence| mean| curve)?(?: bands?| intervals?)?$/,
+    )
+    if (band) return { curveEnvelope: band[2], ...(band[1] ? { confidence: Number(band[1]) / 100 } : {}) }
+    const conf = clean.match(
+      /^(?:confidence(?: level)? (?:to )?)?(\d{1,3}(?:\.\d{1,5})?)%(?: confidence(?: level| bands?| intervals?)?)?$/,
+    )
+    if (conf) return { confidence: Number(conf[1]) / 100 }
+    const seed = clean.match(/^(?:random )?seed (?:to )?(\d{1,11})$/)
+    if (seed) return { seed: Number(seed[1]) }
+    const draws = clean.match(/^(\d{1,9}|\d,\d{3}) (?:draws|samples|iterations)$/)
+    if (draws) return { curveDraws: Number(draws[1].replace(',', '')) }
+    const pair = clean.match(
+      /^(?:compare |joint plot (?:for |of )?|plot )?(?:parameters?|coefficients?) (\d{1,2}) (?:and|against|vs\.?|versus|with) (?:(?:parameter|coefficient) )?(\d{1,2})$/,
+    )
+    if (pair) return { curveCoefficient: Number(pair[1]), curveJoint: Number(pair[2]) }
+    const coefficient = clean.match(
+      /^(?:distribution|histogram) (?:of |for )?(?:coefficient|parameter) (\d{1,2})$/,
+    )
+    if (coefficient) return { curveCoefficient: Number(coefficient[1]), curveJoint: 0 }
+    const samples = q.match(
+      /^(keep|save|include|enable|hide|remove|omit|drop|exclude) (?:a table of |the )?(?:individual|all|raw) (?:draws|refits|samples)$/,
+    )
+    if (samples) return { curveSamples: ['keep', 'save', 'include', 'enable'].includes(samples[1]) }
+    return null
+  }
+  function refitSettings(options, controls, prior, changes, reset) {
+    check(
+      controls.includes('curveBootstrap'),
+      'Select a linked constrained, global, grouped, standard, custom or candidate curve fit for bootstrap refits.',
+    )
+    check(
+      !options.curveLoss || options.curveLoss === 'linear',
+      'Choose least squares in Setup before requesting refits.',
+    )
+    const allowed = refitKeys.filter((k) => controls.includes(k))
+    const defaults = {
+      curveBootstrap: options.absolute ? 'normal' : 'residual',
+      curveDraws: 1000,
+      curveUnits: 'independent',
+      seed: 42,
+      confidence: 0.95,
+      curveEnvelope: 'pointwise',
+      curveCoefficient: 1,
+      curveJoint: 0,
+      curveSamples: false,
+    }
+    const values = Object.fromEntries(
+      allowed.map((k) => [
+        k,
+        (k === 'curveBootstrap' && options[k] === 'none' ? null : options[k]) ?? defaults[k],
+      ]),
+    )
+    for (const patch of [prior, reset ? { curveCoefficient: 1, curveJoint: 0 } : null, changes]) {
+      if (!patch) continue
+      for (const [k, v] of Object.entries(patch)) {
+        check(
+          allowed.includes(k),
+          k === 'curveUnits'
+            ? 'Paired worksheet rows need a global fit.'
+            : 'Use the previous bootstrap proposal.',
+        )
+        if (Object.hasOwn(numeric, k)) {
+          const [min, max, title] = numeric[k]
+          check(
+            Number.isFinite(v) && (k === 'confidence' || Number.isInteger(v)) && v >= min && v <= max,
+            'Choose ' + min + ' to ' + max + ' ' + title + '.',
+          )
+        } else if (Object.hasOwn(enums, k)) check(enums[k].includes(v), 'Check the refit settings.')
+        else check(typeof v === 'boolean', 'Check whether to include the individual refits.')
+        values[k] = v
+      }
+    }
+    check(
+      !options.absolute || values.curveBootstrap === 'normal',
+      'Known measurement uncertainty requires Gaussian simulation.',
+    )
+    check(
+      values.curveUnits !== 'rows' || ['pairs', 'wild', 'replicates'].includes(values.curveBootstrap),
+      'Choose wild or observation sampling with paired rows, or choose independent curves first.',
+    )
+    check(values.curveCoefficient !== values.curveJoint, 'Choose two different free coefficients.')
+    return values
+  }
   function intent(value) {
     const q = clean(value)
+    const refits = refitIntent(q)
+    if (refits) return refits
     if (
       /^(?:arrange|assemble|lay out|combine|collect|place|show|plot) (?:my |these |the |its |all )*(?:analysis |fit |model )?results(?: (?:on|in|as|into) (?:a |one |a new |a single )?(?:page|figure|artboard|layout|grid))?(?: (?:for|from) (?:the |this |selected )*(?:fit|layer|graph|chart|analysis|plot))?$/.test(
         q,
@@ -54,8 +228,47 @@ const AssistantResults = (() => {
     }
     return null
   }
-  function revision(value) {
+  function refitPanels(q) {
+    const command = q.match(/^(show only|keep only|keep|only|add|include|remove|drop|hide) (.+)$/)
+    if (!command) return null
+    const names = {
+      intervals: 'Bootstrap intervals',
+      'interval table': 'Bootstrap intervals',
+      'coefficient table': 'Bootstrap intervals',
+      distribution: 'Bootstrap distribution',
+      histogram: 'Bootstrap distribution',
+      curves: 'Bootstrap mean curves',
+      'mean curves': 'Bootstrap mean curves',
+      'curve plot': 'Bootstrap mean curves',
+      'joint estimates': 'Bootstrap joint estimates',
+      'joint plot': 'Bootstrap joint estimates',
+      scatterplot: 'Bootstrap joint estimates',
+      contrasts: 'Bootstrap contrasts',
+      readings: 'Bootstrap readings',
+      parameters: 'Bootstrap parameters',
+      'refit counts': 'Bootstrap refits',
+      'sampling details': 'Bootstrap refits',
+    }
+    const selected = command[2]
+      .split(/, (?:and )?| and | & /)
+      .map((s) => s.replace(/^(?:the )?(?:bootstrap )?/, ''))
+    if (!selected.length || selected.length > 12 || !selected.every((s) => Object.hasOwn(names, s)))
+      return null
+    return {
+      action: ['add', 'include'].includes(command[1])
+        ? 'add'
+        : ['remove', 'drop', 'hide'].includes(command[1])
+          ? 'remove'
+          : 'keep',
+      selected: selected.map((s) => names[s]),
+    }
+  }
+  function revision(value, prior) {
     const q = clean(value)
+    const changes = prior?.refits && refitRevision(q)
+    if (changes) return { refits: changes }
+    const named = prior?.refits && refitPanels(q)
+    if (named) return { named }
     const fit = q.match(
       /^(?:use|review|check|inspect|show)(?: (?:the )?diagnostics (?:for|of))? (?:model|candidate|curve) (10|[1-9])$/,
     )
@@ -120,7 +333,7 @@ const AssistantResults = (() => {
       object,
       method: link.method,
     }
-    const update = previous && revision(question)
+    const update = previous && revision(question, previous)
     if (previous)
       check(
         Object.keys(basis).every((k) => previous[k] === basis[k]),
@@ -128,8 +341,9 @@ const AssistantResults = (() => {
       )
     const request = update ? {} : intent(question)
     check(update || request, 'Ask for a set of results, panel order or layout.')
+    const sampling = update ? !!previous.refits : !!request.refits
     const diagnostics = update
-      ? previous.diagnostics === true || !!update.reviewCurve
+      ? previous.diagnostics === true || (!sampling && !!update.reviewCurve)
       : ['diagnostics', 'influence'].includes(request.collection)
     const reviewCurve = update?.reviewCurve ?? (update ? previous.reviewCurve : null)
     const options = { ...Worksheets.linkedOptions(sheet, link) }
@@ -144,22 +358,70 @@ const AssistantResults = (() => {
       )
       options.reviewCurve = reviewCurve
     }
+    const refits = sampling
+      ? refitSettings(
+          options,
+          controls,
+          update ? previous.refits : null,
+          update?.refits || request?.refits,
+          !!update?.reviewCurve,
+        )
+      : null
+    if (refits) Object.assign(options, refits)
     const result = await calculate({ method: link.method, table: Worksheets.contents(sheet), options })
+    const counts = refits && result.tables.find((t) => t.name === 'Bootstrap refits')?.rows[0]
+    if (refits)
+      check(
+        counts,
+        result.notes?.find((t) => /diagnostics unavailable|unique leading/i.test(t)) ||
+          'Choose an identified model to refit.',
+      )
     const list = P.list(result)
     const sets = P.collections(result)
     const match = (row) => list.find((v) => v.id === row.id && v.name === row.name)
     let choices, layout
-    if (update && (!update.reviewCurve || previous.diagnostics)) {
+    if (update && (!update.reviewCurve || previous.diagnostics || sampling)) {
       check(
         Array.isArray(previous.items) && previous.items.length >= 1 && previous.items.length <= 12,
         'Use the last results proposal.',
       )
-      choices = previous.items.map(match)
+      const band = 'Bootstrap mean curves'
+      const requested = refits && update.refits?.curveEnvelope
+      const keep = requested === 'none' ? previous.items.filter((row) => row.name !== band) : previous.items
+      choices = keep.map((row) => {
+        const item = match(row)
+        if (item || !sampling || (!update.refits && !update.reviewCurve)) return item
+        // Optional per-draw tables can move a later output. Retain the same
+        // unique name and kind when recalculating the reviewed proposal.
+        const named = list.filter((x) => x.name === row.name && row.id.startsWith(x.kind + ':'))
+        return named.length === 1 ? named[0] : null
+      })
+      if (requested && requested !== 'none' && !keep.some((row) => row.name === band)) {
+        const curve = list.find((v) => v.name === band && v.kind === 'plot')
+        check(curve, 'A mean band is unavailable for this fit. Check the usable draws.')
+        choices.unshift(curve)
+      }
       check(
         choices.every(Boolean) && new Set(choices).size === choices.length,
         'The available results changed. Ask for the page again.',
       )
       layout = { ...previous.layout, ...update.layout }
+      if (update.named) {
+        const { selected, action } = update.named
+        const items = selected.map((name) => list.find((x) => x.name === name))
+        check(
+          items.every(Boolean) && new Set(items).size === items.length,
+          'Choose distinct available bootstrap results. Check the fit and the derived readings.',
+        )
+        if (action === 'add') choices = [...new Set([...choices, ...items])]
+        else if (action === 'remove') {
+          check(
+            items.every((i) => choices.includes(i)),
+            'Only remove panels in the current preview.',
+          )
+          choices = choices.filter((i) => !items.includes(i))
+        } else choices = items
+      }
       if (update.indexes) {
         const nums = update.indexes.map((v) => v - 1)
         check(
@@ -181,7 +443,7 @@ const AssistantResults = (() => {
       if (layout.arrangement !== 'grid' || (layout.columns > choices.length && !update.layout?.columns))
         delete layout.columns
     } else {
-      const group = update?.reviewCurve ? 'diagnostics' : request.collection
+      const group = refits ? 'uncertainty' : update?.reviewCurve ? 'diagnostics' : request.collection
       const wanted = group && sets.find((g) => g.id === group)
       const first = link.outputName
         ? list.find((v) => v.kind === (source.chart.plot ? 'plot' : 'table') && v.name === link.outputName)
@@ -207,12 +469,55 @@ const AssistantResults = (() => {
       layout,
       diagnostics,
       ...(reviewCurve != null ? { reviewCurve } : {}),
+      ...(refits ? { refits } : {}),
       items: choices.map(({ id, name }) => ({ id, name })),
     }
     const outputs = choices.map(({ kind, index }) => ({ kind, index }))
     const text = [result.title + ' · ' + sheet.name, ...choices.map((v, i) => i + 1 + '. ' + v.name)]
     const reviewed = result.tables.find((t) => t.name === 'Diagnostic model')?.rows[0]
     if (reviewed) text.push('Checked model · ' + reviewed[0])
+    if (refits) {
+      text.push(
+        names[refits.curveBootstrap] +
+          ' · ' +
+          counts[1] +
+          ' · ' +
+          counts[4] +
+          ' of ' +
+          counts[3] +
+          ' usable refits · seed ' +
+          refits.seed,
+      )
+      const band = {
+        none: 'no mean band',
+        pointwise: 'pointwise mean bands',
+        simultaneous: 'simultaneous mean band',
+      }[refits.curveEnvelope]
+      text.push(Number((refits.confidence * 100).toFixed(5)) + '% intervals · ' + band)
+      const parameters = result.tables.find((t) => t.name === 'Bootstrap parameters')?.rows || []
+      const x = refits.curveCoefficient - 1,
+        y = refits.curveJoint ? refits.curveJoint - 1 : (x + 1) % parameters.length
+      if (parameters[x])
+        text.push(
+          'Distribution · ' +
+            parameters[x][1] +
+            (parameters.length > 1 && parameters[y] ? ' vs ' + parameters[y][1] : ''),
+        )
+      if (refits.curveSamples) text.push('Individual draws included in Results.')
+      if (counts[4] < counts[3] || counts[5])
+        text.push(
+          counts[3] -
+            counts[4] +
+            ' omitted · ' +
+            counts[5] +
+            ' at a bound. Inspect the refits before reporting intervals.',
+        )
+      if (counts[9] === 'Withheld')
+        text.push('Limits withheld. Check the fit and the number of usable draws.')
+      else if ((counts[4] * (1 - refits.confidence)) / 2 < 10)
+        text.push('Few draws per tail. Increase refits to improve stability.')
+      if (link.method === 'curve_set') text.push('Intervals assume the chosen model.')
+    }
     text.push('A new artboard will keep each panel linked to the worksheet.')
     return { state, outputs, sheet, options, result, text: text.join('\n') }
   }

@@ -2,13 +2,14 @@
 // in the conversation passed to a connected writing model.
 const ChatResults = (() => {
   const A = AssistantResults,
-    previews = new WeakMap()
+    previews = new WeakMap(),
+    answers = new WeakMap()
   const scope = () => JSON.stringify([activeDraft, Artboards.active(doc), saveIteration])
   const stale = 'The page or worksheet changed. Select a linked graph or result table and ask again.'
   function request(raw, last, skill) {
     if (skill && !['plot', 'stats'].includes(skill)) return null
     const prior = last?.resultPlan
-    if (prior && A.revision(raw)) return { raw, previous: prior, object: prior.object }
+    if (prior && A.revision(raw, prior)) return { raw, previous: prior, object: prior.object }
     if (!A.intent(raw)) return null
     const target = sel.length === 1 && one()
     if (!target?.chart?.link && !prior) return null
@@ -21,8 +22,13 @@ const ChatResults = (() => {
     const method = page.things.find((o) => o.id === object)?.chart?.link?.method
     const catalog = await LabUI.catalog('catalog')
     const controls = catalog.methods.find((row) => row.id === method)?.controls || []
+    // A rearrangement of the same reviewed refits does not need another
+    // simulation. The saved plan contains only controls and identifiers.
+    const prior = previous && answers.get(previous)
     const d = await A.draft(page, object, raw, previous, controls, (p) =>
-      LabUI.request('analyze', p, signal),
+      prior && prior.method === p.method && prior.options === JSON.stringify(p.options)
+        ? prior.result
+        : LabUI.request('analyze', p, signal),
     )
     if (signal.aborted) return
     if (doc !== page || key !== scope()) throw Error(stale)
@@ -43,6 +49,12 @@ const ChatResults = (() => {
       text: d.text + (out.warnings.length ? '\n' + out.warnings.join(' ') : ''),
       resultPlan: { ...d.state, scope: key },
     }
+    if (d.state.refits)
+      answers.set(msg.resultPlan, {
+        method: d.state.method,
+        options: JSON.stringify(d.options),
+        result: d.result,
+      })
     const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgDoc(out.doc))
     if (src.length < 2500000) previews.set(msg, src)
     return msg
@@ -61,6 +73,7 @@ const ChatResults = (() => {
       const options = { ...Worksheets.linkedOptions(sheet, link) }
       if (state.diagnostics) options.fitChecks = 'all'
       if (state.reviewCurve) options.reviewCurve = state.reviewCurve
+      if (state.refits) Object.assign(options, state.refits)
       openDataLab({
         method: state.method,
         sheetId: sheet.id,
@@ -89,7 +102,11 @@ const ChatResults = (() => {
       box.append(b)
     }
     const hint = document.createElement('small')
-    hint.textContent = valid ? 'Try “Keep panels 1 and 3” or “Use two columns”.' : stale
+    hint.textContent = !valid
+      ? stale
+      : state.refits
+        ? 'Try “Use 1,000 refits”, “Use simultaneous bands” or “Keep panels 1 and 3”.'
+        : 'Try “Keep panels 1 and 3” or “Use two columns”.'
     box.append(hint)
     bubble.append(box)
   }

@@ -664,6 +664,15 @@ The preview returns the panel bounds, layer IDs, sheet, destination, and warning
 
 Select a linked graph or result table. Ask “Arrange these results on one page” or “Create a residual diagnostics page”. To revise the preview, try “Check model 2”, “Keep panels 1 and 3”, “Move panel 2 first”, “Use one column”, “Set gap to 40” or “Animate these panels”. Review the changes in **Review layout** before placement. A candidate number refers to the order in **Choose models**. The model name appears under the diagnostic plot title and can be overridden with **Style → Subtitle**.
 
+For a linked global fit, try “Show 400 paired wild refits for this graph”. The preview reports the sampling unit, method, seed, usable count, confidence level and the coefficient or pair being plotted. The source remains unchanged. Try these follow-ups one at a time.
+
+- “Compare parameters 3 and 4” selects two free coefficients in the order shown under **Bootstrap parameters**.
+- “Use 90% simultaneous bands” changes the uncertainty calculation. “Set seed to 72” repeats the analysis with a new seed.
+- “Keep the curves and the intervals” selects two panels by name. “Add the joint plot” restores a panel. Rearranging a local preview reuses its simulation.
+- “Include all draws” keeps individual estimates in **Results**. “Use independent curves” changes the sampling unit. Choose the unit according to the study design.
+
+For candidate curves, ask for a bootstrap page and then “Check model 2”. The refits assume that candidate. An example in **Home → Templates → Paired curve refits** includes two simulated signals. [Review the sampling assumptions](graphs.md#refit-curves-and-inspect-uncertainty).
+
 With `assist_figure`, supply the project ID, one layer in `ids` and the question. Use `preview: true` for the picture. Pass the returned `resultPlan` as `previousResults` with the next question. The proposal keeps the original worksheet revision and source layer. Use the returned `analyze_figure` arguments with `dryRun: false` to save a new linked page.
 
 ## Match graphs and check their data

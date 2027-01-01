@@ -151,3 +151,145 @@ test('Individual refit plots track the original named result and reject ambiguou
     'Bootstrap intervals',
   )
 })
+
+test('Bootstrap requests are scoped to a linked model and refit-specific revisions to a prior proposal', () => {
+  const R = E.author.AssistantResults
+  for (const q of [
+    'what is a bootstrap?',
+    'do not run 500 refits',
+    'Explain uncertainty',
+    'make an uncertain shape',
+    'use a Gaussian blur',
+    'refit the page',
+    'change model 3 and release it',
+  ])
+    assert.equal(R.intent(q), null, q)
+  const plan = R.intent('Please show me 1,000 paired wild bootstrap refits for this graph')
+  assert.equal(plan.collection, 'uncertainty')
+  assert.deepEqual(plan.refits, { curveDraws: 1000, curveBootstrap: 'wild', curveUnits: 'rows' })
+  for (const [text, settings] of [
+    ['Use 500 refits', { curveDraws: 500 }],
+    ['Use 95% confidence', { confidence: 0.95 }],
+    ['Try 90% simultaneous bands', { curveEnvelope: 'simultaneous', confidence: 0.9 }],
+    ['Remove the mean band', { curveEnvelope: 'none' }],
+    ['Set seed to 72', { seed: 72 }],
+    ['Compare parameters 3 and 4', { curveCoefficient: 3, curveJoint: 4 }],
+    ['Use the histogram for coefficient 2', { curveCoefficient: 2, curveJoint: 0 }],
+    ['Include all draws', { curveSamples: true }],
+    ['Keep worksheet rows together', { curveUnits: 'rows' }],
+    ['Use independent curves', { curveUnits: 'independent' }],
+    ['Try within-X', { curveBootstrap: 'replicates' }],
+  ]) {
+    assert.deepEqual(R.revision(text, plan)?.refits, settings, text)
+    assert.equal(R.revision(text), null, text)
+  }
+})
+test('Chat revises refits, preserves a named subset, and saves only the page the user reviewed', async (t) => {
+  const ctx = session(t)
+  if (!ctx) return
+  const { run, records } = ctx
+  const start = await run('analyze_figure', {
+    method: sample.method,
+    table: sample.table,
+    options: { equation: 'exp_decay', shared: ['Start', 'Plateau'] },
+  })
+  const query = { id: start.id, ids: [start.outputs[0].object] }
+  const initial = structuredClone(records.get(start.id))
+  const first = await run('assist_figure', {
+    ...query,
+    question: 'Show 250 paired wild refits',
+    preview: true,
+  })
+  assert.match(first.preview, /^data:image\/png/)
+  assert.match(first.text, /Paired rows.*250 of 250/)
+  assert.ok(!JSON.stringify(first.resultPlan).includes('Simulated signal'))
+  assert.ok(!JSON.stringify(first.resultPlan).includes('rows":['))
+  assert.equal(first.edit.arguments.dryRun, true)
+  const ask = (prior, question) => run('assist_figure', { previousResults: prior.resultPlan, question })
+  const paired = await ask(first, 'Compare parameters 3 and 4')
+  assert.match(paired.text, /Fast · k vs Slow · k/)
+  const band = await ask(paired, 'Use 90% simultaneous bands')
+  const named = await ask(band, 'Keep the intervals and the curves')
+  const saved = await ask(named, 'Include all draws')
+  assert.deepEqual(
+    saved.resultPlan.items.map((x) => x.name),
+    ['Bootstrap intervals', 'Bootstrap mean curves'],
+  )
+  assert.notEqual(named.resultPlan.items[0].id, saved.resultPlan.items[0].id)
+  const noBand = await ask(saved, 'Remove the mean band')
+  assert.deepEqual(
+    noBand.resultPlan.items.map((x) => x.name),
+    ['Bootstrap intervals'],
+  )
+  const restored = await ask(noBand, 'Use pointwise bands')
+  const add = await ask(restored, 'Add the joint plot')
+  const style = await ask(add, 'Use one column')
+  const more = await ask(style, 'Set the seed to 97')
+  assert.equal(more.resultPlan.layout.columns, 1)
+  assert.equal(more.resultPlan.refits.curveSamples, true)
+  assert.equal(more.resultPlan.refits.confidence, 0.9)
+  assert.equal(more.resultPlan.refits.seed, 97)
+  assert.equal(more.resultPlan.refits.curveCoefficient, 3)
+  for (const [q, why] of [
+    ['Use Gaussian', /independent/],
+    ['Set confidence to 100%', /confidence/],
+    ['Use 99 refits', /200/],
+    ['Compare parameters 2 and 2', /different/],
+    ['Keep the contrasts', /available/],
+    ['Drop the histogram', /current preview/],
+  ])
+    await assert.rejects(ask(more, q), why)
+  for (const patch of [{ curveUnits: 'invalid' }, { seed: 2.5 }, { extra: 1 }, { confidence: 1 }]) {
+    await assert.rejects(
+      ask(
+        { resultPlan: { ...more.resultPlan, refits: { ...more.resultPlan.refits, ...patch } } },
+        'Use one column',
+      ),
+    )
+  }
+  assert.equal(records.size, 1)
+  assert.deepEqual(records.get(start.id), initial)
+  const edit = await run(more.edit.name, { ...more.edit.arguments, dryRun: false })
+  const placed = charts(records.get(edit.id).doc)
+  assert.deepEqual(
+    placed.map((x) => x.link.outputName),
+    more.resultPlan.items.map((x) => x.name),
+  )
+  assert.ok(placed.every((x) => x.link.options.seed === 97 && x.link.options.curveSamples))
+  assert.equal(
+    placed.find((x) => x.link.outputName === 'Bootstrap joint estimates').plot.series[0].points.length,
+    250,
+  )
+})
+test('Refitting a candidate preserves the review and rejects a different sampling design', async (t) => {
+  const ctx = session(t)
+  if (!ctx) return
+  const { run } = ctx
+  const start = await run('analyze_figure', { method: 'curve_set', example: true })
+  const first = await run('assist_figure', {
+    id: start.id,
+    ids: [start.outputs[0].object],
+    question: 'Show 200 wild bootstrap refits for this model',
+  })
+  const second = await run('assist_figure', {
+    previousResults: first.resultPlan,
+    question: 'Check model 2',
+  })
+  assert.match(second.text, /Checked model · Quadratic/)
+  assert.equal(second.resultPlan.reviewCurve, 2)
+  assert.equal(second.edit.arguments.options.curveBootstrap, 'wild')
+  assert.equal(second.edit.arguments.options.curveDraws, 200)
+  await assert.rejects(
+    run('assist_figure', { previousResults: second.resultPlan, question: 'Use paired rows' }),
+    /global fit/,
+  )
+  const other = await run('analyze_figure', { method: 'meanbar', example: true })
+  await assert.rejects(
+    run('assist_figure', {
+      id: other.id,
+      ids: [other.outputs[0].object],
+      question: 'Show a bootstrap page',
+    }),
+    /curve fit/,
+  )
+})

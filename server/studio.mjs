@@ -266,9 +266,20 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...record({
             project: id, board, object: layerId, sheet, revision: index, method:text('Method of the selected result.'),
             reviewCurve: {type:'integer', minimum:1, maximum:10}, diagnostics:bool, layout: resultLayout,
+            refits: record({
+              curveBootstrap: oneOf('residual', 'wild', 'normal', 'pairs', 'replicates'),
+              curveUnits: oneOf('rows', 'independent'),
+              curveEnvelope: oneOf('pointwise', 'simultaneous', 'none'),
+              curveCoefficient: { type:'integer', minimum:1, maximum:40 },
+              curveJoint: { type:'integer', minimum:0, maximum:40 },
+              curveDraws: { type:'integer', minimum:200, maximum:5000 },
+              curveSamples: bool,
+              confidence: { type:'number', minimum:0.5, maximum:0.99999 },
+              seed: { type:'integer', minimum:0, maximum:2147483647 }
+            }, ['curveBootstrap','curveEnvelope','curveCoefficient','curveJoint','curveDraws','curveSamples','confidence','seed']),
             items: array(record({id:text('Result reference.'),name:text('Result name.')},['id','name']),12),
           },['project','board','object','sheet','revision','method','diagnostics','layout','items']),
-          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, or candidate being checked.',
+          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, candidate or bootstrap sampling settings.',
         },
         previousExploration: {
           ...record(

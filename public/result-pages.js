@@ -55,23 +55,17 @@ const ResultPages = (() => {
       ])
     }
     if (tables.some((t) => t.name === 'Bootstrap refits')) {
-      add(
-        'uncertainty',
-        'Bootstrap uncertainty',
-        [
-          ...match(plots, /^Bootstrap mean curves$/, /^Bootstrap distribution$/),
-          ...match(plots, /^Bootstrap joint estimates$/),
-          ...match(
-            tables,
-            /^Bootstrap intervals$/,
-            /^Bootstrap contrasts$/,
-            /^Bootstrap readings$/,
-            /^Bootstrap refits$/,
-          ),
-        ]
-          .filter(Boolean)
-          .slice(0, 4),
-      )
+      const refits = [
+        ...match(
+          plots,
+          /^Bootstrap mean curves$/,
+          /^Bootstrap distribution$/,
+          /^Bootstrap joint estimates$/,
+        ),
+        ...match(tables, /^Bootstrap intervals$/),
+      ].filter(Boolean)
+      if (refits.length < 2) refits.push(...match(tables, /^Bootstrap refits$/))
+      add('uncertainty', 'Bootstrap uncertainty', refits)
     }
     const diag = match(
       plots,
