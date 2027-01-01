@@ -123,6 +123,11 @@ const sourceImage = obj({
         {
           format: { enum: ['TIFF', 'BigTIFF', 'ImageJ TIFF', 'OME-TIFF', 'MRC'] },
           series: index,
+          level: { type: 'integer', minimum: 1, maximum: 32 },
+          fullSize: obj({ x: { type: 'integer', minimum: 1 }, y: { type: 'integer', minimum: 1 } }, [
+            'x',
+            'y',
+          ]),
           shape: obj(Object.fromEntries([...'xyztc'].map((k) => [k, { type: 'integer', minimum: 1 }]))),
           ranges: obj(Object.fromEntries([...'xyztc'].map((k) => [k, { ...list(index, 3), minItems: 3 }]))),
           names: list({ type: 'string', maxLength: 80 }, 96),

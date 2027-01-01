@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { pyramid } from './pyramid-fixture.mjs'
 import assert from 'node:assert/strict'
 import { mkdtemp, open, rm, writeFile, rename } from 'node:fs/promises'
 import path from 'node:path'
@@ -200,5 +201,42 @@ test(
     assert.equal(saved.size, 2)
     assert.equal(saved.get(placed.id).doc.things.length, 2)
     assert.equal(saved.get(placed.id).doc.things[1].imageLab.sources[0].raw.slices, 6)
+  },
+)
+
+test(
+  'stack_window exposes stored sizes and saves calibrated reduced pixels with a reusable source',
+  science,
+  async (t) => {
+    const { run, saved } = await setup(t)
+    const file = { name: 'Field.ome.tif', bytes: pyramid({ big: true }).data.toString('base64') }
+    const result = await run('stack_window', { file })
+    assert.equal(result.stack.level, 0)
+    assert.deepEqual(
+      result.stack.levels.map((l) => [l.index, l.x, l.y]),
+      [
+        [0, 19, 13],
+        [1, 10, 7],
+        [2, 5, 4],
+      ],
+    )
+    assert.equal(saved.size, 0)
+    await assert.rejects(run('stack_window', { file, level: 3 }), /resolution/)
+    await assert.rejects(run('stack_window', { file, level: 2, ranges: { x: 5 } }), /range/)
+    const a = await run('stack_window', { file, level: 1, ranges: { x: [1, 9, 2], c: 1 }, dryRun: false })
+    const src = saved.get(a.id).doc.things[0].imageLab.sources[0]
+    assert.deepEqual(a.image.shape, { x: 5, y: 7, z: 1, c: 1, t: 1 })
+    assert.equal(a.selected.calibration.pixel_width, 1.9)
+    assert.equal(src.raw.window.level, 1)
+    assert.deepEqual(src.raw.window.fullSize, { x: 19, y: 13 })
+    assert.equal(Buffer.from(src.bytes, 'base64')[0], 101)
+    const b = await run('process_image', { sources: [src] })
+    assert.equal(b.sources[0].window.level, 1)
+    assert.equal(b.sources[0].window.fullSize.x, 19)
+    for (const mod of [{ fullSize: { x: 10, y: 7 } }, { level: 0 }, { level: 33 }, { format: 'MRC' }]) {
+      const broken = structuredClone(src)
+      Object.assign(broken.raw.window, mod)
+      await assert.rejects(run('process_image', { sources: [broken] }), /TIFF|overview|level|between/)
+    }
   },
 )

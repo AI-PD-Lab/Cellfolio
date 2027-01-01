@@ -20,7 +20,7 @@ const StackWindow = (() => {
     ['z', 'c', 't']
       .map((k) => (s[k] > 1 ? ' · ' + s[k].toLocaleString() + ' ' + k.toUpperCase() : ''))
       .join('')
-  const detail = ({ format, shape, ranges, series }) => {
+  const detail = ({ format, shape, ranges, series, level, fullSize }) => {
     const loc = S.axes
       .filter((k) => shape[k] > 1)
       .map((k) => {
@@ -28,7 +28,10 @@ const StackWindow = (() => {
         return k.toUpperCase() + ' ' + (a + 1) + (a < b ? '–' + (b + 1) : '') + (d > 1 ? ' every ' + d : '')
       })
       .join(' · ')
-    return LabUI.help(format + ' · series ' + (series + 1) + ' · ' + dims(shape)) + LabUI.help(loc)
+    const resolution = level && fullSize ? ' · level ' + level + ' of ' + dims(fullSize) : ''
+    return (
+      LabUI.help(format + ' · series ' + (series + 1) + resolution + ' · ' + dims(shape)) + LabUI.help(loc)
+    )
   }
   function review(ui, src) {
     ui.overlay(
@@ -86,6 +89,14 @@ const StackWindow = (() => {
           ? `<label>Series <select id="swSeries">${LabUI.options(
               s.seriesNames.map((name, i) => [i, i + 1 + ' · ' + name]),
               s.series,
+            )}</select></label>`
+          : ''
+      }
+      ${
+        s.levels
+          ? `<label>Import size <select id="swLevel" title="X and Y use pixels at the selected resolution. The preview may use a smaller stored image.">${LabUI.options(
+              s.levels.map((l) => [l.index, (l.index ? 'Level ' + l.index : 'Original') + ' · ' + dims(l)]),
+              s.level,
             )}</select></label>`
           : ''
       }
@@ -171,7 +182,7 @@ const StackWindow = (() => {
       loading = false,
       saving = false,
       committing = false
-    let preview, previewTimer, resize, scanning, drag, visible
+    let preview, previewTimer, resize, scanning, drag, visible, anchor
     const session = new AbortController()
     const previous = ui.dismiss
     ui.dismiss = () => {
@@ -237,26 +248,14 @@ const StackWindow = (() => {
         if (!valid() || task.signal.aborted) return
         const plan = S.plan(stack, {}, limit)
         const ranges = plan.fits ? plan.ranges : S.fit(stack, {}, limit)
-        source = stack
-        zoom = false
-        visible = null
         position = { z: Math.floor((stack.shape.z - 1) / 2), c: 0, t: 0 }
-        content.innerHTML = layout(source)
-        resize?.disconnect()
-        resize = new ResizeObserver(resizePlane)
-        resize.observe(el('#swStage'))
-        setupDrag()
-        busy(false)
-        loading = false
-        set(ranges)
-        setPosition(position)
+        anchor = null
+        display(stack, ranges)
         status(
           plan.fits
             ? ''
             : 'A sampled range is selected to fit. Choose Full detail for a smaller area at the original resolution.',
         )
-        icons()
-        schedule()
       } catch (e) {
         if (!valid() || task.signal.aborted) return
         busy(false)
@@ -265,6 +264,47 @@ const StackWindow = (() => {
         loading = false
         fail(e)
       }
+    }
+    function display(stack, ranges, zoomed = false) {
+      preview?.abort()
+      clearTimeout(previewTimer)
+      source = stack
+      zoom = false
+      drag = null
+      visible = null
+      content.innerHTML = layout(source)
+      resize?.disconnect()
+      resize = new ResizeObserver(resizePlane)
+      resize.observe(el('#swStage'))
+      setupDrag()
+      busy(false)
+      loading = false
+      set(ranges, true)
+      setPosition(position)
+      if (zoomed) choose('zoom')
+      else {
+        icons()
+        schedule()
+      }
+    }
+    function changeLevel(level) {
+      if (!choice || loading || saving) {
+        el('#swLevel').value = String(source.level)
+        status('Check the current range before switching resolution.', true)
+        return
+      }
+      // Anchor the crop to the last edited plane to avoid rounding drift
+      // when toggling repeatedly between odd-sized levels.
+      anchor ??= { source, ranges: choice.ranges }
+      const next = level === anchor.source.level ? anchor.source : S.atLevel(source, level)
+      const xy = S.remap(anchor.source, anchor.ranges, next)
+      display(next, { ...choice.ranges, x: xy.x, y: xy.y }, zoom)
+      status(
+        level
+          ? 'The range uses level ' + level + ' pixels. X and Y spacing follows the original field of view.'
+          : 'Original resolution selected. Check the range and steps before opening.',
+      )
+      el('#swLevel').focus({ preventScroll: true })
     }
     function ranges() {
       const selected = {}
@@ -285,7 +325,8 @@ const StackWindow = (() => {
         if (b < a) throw Error('Last must be at least First for ' + label[k] + '.')
       return selected
     }
-    function set(selection) {
+    function set(selection, keep = false) {
+      if (!keep) anchor = null
       const p = S.plan(source, selection, limit)
       for (const field of all('[data-sw-axis]')) {
         const k = field.dataset.swAxis,
@@ -310,7 +351,8 @@ const StackWindow = (() => {
       el('#swFootprint').textContent = choice ? size(choice.bytes) : 'Check range'
       el('#swCapacity').textContent = 'of ' + size(limit)
       el('#swBar').value = choice ? Math.min(100, (choice.bytes / limit) * 100) : 0
-      el('#swOutput').textContent = choice ? dims(choice.shape) : ''
+      const levelText = source.levels ? (source.level ? 'Level ' + source.level : 'Original') + ' · ' : ''
+      el('#swOutput').textContent = choice ? levelText + dims(choice.shape) : ''
       el('#swWarning').textContent = issue
       const spaced = choice && Object.values(choice.ranges).some((v) => v[2] > 1)
       el('#swSpacing').textContent = [
@@ -381,20 +423,21 @@ const StackWindow = (() => {
       const area = zoom && choice ? choice.ranges : S.plan(source).ranges
       const x = area.x[1] - area.x[0] + 1,
         y = area.y[1] - area.y[0] + 1
-      const step = Math.max(1, Math.ceil(Math.max(x, y) / 640))
-      const selection = {
-        ...position,
-        x: [area.x[0], area.x[1], Math.min(x, step)],
-        y: [area.y[0], area.y[1], Math.min(y, step)],
-      }
-      if (source.rgb) delete selection.c
-      const p = S.plan(source, selection)
       try {
-        const bytes = await source.extract(p, { signal: task.signal })
+        const {
+          source: current,
+          plan: p,
+          step,
+          bytes,
+        } = await S.preview(source, area, position, { signal: task.signal })
         if (!valid() || task.signal.aborted) return
         visible = { x, y }
         el('#swValues').textContent =
-          paint(el('canvas'), source, p, bytes) + (step > 1 ? ' · every ' + step + ' px' : '')
+          (current.level
+            ? (current === source ? 'Level ' : 'Overview · level ') + current.level + ' · '
+            : '') +
+          paint(el('canvas'), current, p, bytes) +
+          (step > 1 ? ' · every ' + step + ' px' : '')
         el('#swViewMessage').textContent = ''
         el('#swPlane').hidden = false
         resizePlane()
@@ -468,7 +511,7 @@ const StackWindow = (() => {
       if (action === 'one') {
         const next = { ...r, ...position }
         if (source.rgb) delete next.c
-        set(next)
+        set(next, true)
       }
       if (action === 'first' || action === 'sample') {
         const next = Object.fromEntries(Object.entries(r).map(([k, [a, b]]) => [k, [a, b, 1]]))
@@ -505,6 +548,7 @@ const StackWindow = (() => {
       const { swAxis, swPlane, swPosition } = e.target.dataset
       const axis = swPlane || swPosition
       if (swAxis) {
+        if (swAxis === 'x' || swAxis === 'y') anchor = null
         status('')
         update()
         if (zoom && choice) schedule(160)
@@ -515,6 +559,7 @@ const StackWindow = (() => {
     }
     root.onchange = (e) => {
       if (e.target.id === 'swSeries') inspect(+e.target.value)
+      if (e.target.id === 'swLevel') changeLevel(+e.target.value)
       if (e.target.dataset.swAxis) sync()
       if (e.target.dataset.swPosition) setPosition(position)
     }

@@ -4,8 +4,8 @@ const StackTiff = (() => {
   const codecs = { 1: 'Uncompressed', 5: 'LZW', 8: 'Deflate', 32946: 'Deflate', 32773: 'PackBits' }
   const widths = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 16: 8 }
   const known = new Set([
-    256, 257, 258, 259, 262, 266, 270, 273, 274, 277, 278, 279, 282, 283, 284, 296, 317, 322, 323, 324, 325,
-    338, 339, 32997, 32998,
+    254, 256, 257, 258, 259, 262, 266, 270, 273, 274, 277, 278, 279, 282, 283, 284, 296, 317, 322, 323, 324,
+    325, 338, 339, 32997, 32998,
   ])
   async function index(io, head, { check, view, mb }) {
     const header = view(head),
@@ -67,15 +67,28 @@ const StackTiff = (() => {
       if (chain.length % 256 === 0) io.progress(chain.length)
     }
     check(chain.length, 'This TIFF has no image directories.')
-    async function directory(io, page) {
+    async function directory(io, page, child = null) {
       check(chain[page], 'A requested TIFF plane is missing.')
-      const { offset, n } = chain[page]
+      let { offset, n } = chain[page]
+      if (child !== null) {
+        check(child >= (big ? 16 : 8) && !visited.has(child), 'Invalid TIFF overview offset.')
+        n = number(view(await io.bytes(child, countWidth)), 0, countWidth)
+        check(n > 0 && n <= 4096, 'Invalid number of fields in a TIFF overview.')
+        offset = child + countWidth
+      }
       const raw = await io.bytes(offset, n * entryWidth),
         data = view(raw)
       const tags = new Map()
+      let sub = -1
       for (let pos = 0; pos < raw.length; pos += entryWidth) {
         const id = data.getUint16(pos, le)
-        if (!known.has(id) || (id === 270 && tags.has(id))) continue
+        if (id === 330) {
+          // Parse optional SubIFDs separately. An invalid overview must
+          // not prevent the user from reading the full-size image.
+          sub = sub === -1 ? pos : -2
+          continue
+        }
+        if (!known.has(id) || (id === 254 && child === null) || (id === 270 && tags.has(id))) continue
         check(!tags.has(id), 'A TIFF directory contains duplicate fields.')
         const kind = data.getUint16(pos + 2, le),
           count = number(data, pos + 4, offsetWidth)
@@ -105,6 +118,26 @@ const StackTiff = (() => {
           return inline ? raw.subarray(at, at + length) : io.bytes(at, length)
         }
         tags.set(id, { kind, count, get, bytes })
+      }
+      async function children() {
+        if (sub === -1) return []
+        check(sub >= 0 && child === null, 'Invalid TIFF overview directory.')
+        const kind = data.getUint16(sub + 2, le)
+        const width = kind === 4 || kind === 13 ? 4 : big && (kind === 16 || kind === 18) ? 8 : 0
+        const count = number(data, sub + 4, offsetWidth)
+        check(width && count > 0 && count <= 32, 'Choose a TIFF with up to 32 stored overview levels.')
+        const slot = sub + 4 + offsetWidth,
+          length = count * width
+        const list =
+          length <= offsetWidth
+            ? view(raw.subarray(slot, slot + length))
+            : view(await io.bytes(number(data, slot, offsetWidth), length))
+        const offsets = Array.from({ length: count }, (_, i) => number(list, i * width, width))
+        check(
+          new Set(offsets).size === count && offsets.every((p) => p >= (big ? 16 : 8) && !visited.has(p)),
+          'An overview offset is missing or repeated.',
+        )
+        return offsets
       }
       async function description() {
         const entry = tags.get(270)
@@ -213,10 +246,11 @@ const StackTiff = (() => {
           offsets,
           lengths,
           resolution,
+          subfile: await scalar(254, null),
           le,
         }
       }
-      return { description, layout }
+      return { description, layout, children }
     }
     return { directory, le, big, n: chain.length }
   }
@@ -302,11 +336,14 @@ const StackTiff = (() => {
     const first = await dir.directory(io, 0)
     const text = await first.description()
     const ome = /<(?:[\w.-]+:)?OME(?:\s|>)/.test(text)
-    let model, base
+    let model,
+      base,
+      root = first
     if (ome) {
       model = StackTags.parseOME(text, series, dir.n, utils)
       const start = model.page(0, 0, 0)
-      base = await (start ? await dir.directory(io, start) : first).layout()
+      if (start) root = await dir.directory(io, start)
+      base = await root.layout()
     } else {
       check(series === 0, 'This stack has one series.')
       base = await first.layout()
@@ -352,7 +389,66 @@ const StackTiff = (() => {
     if (photo === 0) notes.push('White is zero. Display colors are inverted. Pixel values are unchanged.')
     if (['int8', 'int16', 'int32', 'uint32', 'float64'].includes(type))
       notes.push('The selected source keeps the original values. Processing uses 32-bit floating point.')
-    async function read(io, p, out) {
+    const levels = []
+    function addLevel(index, plane) {
+      const { x, y, compression, tiled } = plane
+      levels.push({
+        index,
+        x: orientation >= 5 ? y : x,
+        y: orientation >= 5 ? x : y,
+        compression: codecs[compression],
+        tiled,
+      })
+    }
+    function compatible(plane) {
+      return ['type', 'samples', 'photo', 'orientation'].every((k) => plane[k] === base[k])
+    }
+    async function overview(io, id, offset) {
+      const plane = await (await dir.directory(io, id, offset)).layout()
+      const { x, y, subfile } = plane
+      check(
+        compatible(plane) &&
+          (subfile === null ? ome : subfile === 1 || subfile === 3) &&
+          x <= base.x &&
+          y <= base.y &&
+          (x < base.x || y < base.y) &&
+          Math.abs(x * base.y - y * base.x) <= base.x + base.y,
+        'A TIFF overview does not match the main plane.',
+      )
+      return plane
+    }
+    addLevel(0, base)
+    const primary = page(0, 0, 0)
+    let roots = []
+    if (!virtual) {
+      try {
+        roots = await root.children()
+      } catch {
+        io.live()
+        notes.push('The overview index is invalid. The original size is still available.')
+      }
+      let previous = base
+      for (let i = 0; i < roots.length; i++) {
+        try {
+          const plane = await overview(io, primary, roots[i])
+          check(
+            plane.x <= previous.x &&
+              plane.y <= previous.y &&
+              (plane.x < previous.x || plane.y < previous.y),
+            'Overview sizes must decrease.',
+          )
+          addLevel(i + 1, plane)
+          previous = plane
+        } catch {
+          io.live()
+          notes.push('Skipped stored level ' + (i + 1) + '. Its size, format or directory is incompatible.')
+        }
+      }
+    }
+    async function read(io, p, out, level = 0) {
+      const target = levels.find((item) => item.index === level)
+      check(target, 'Choose an available TIFF resolution.')
+      const seen = new Map(roots.map((offset) => [offset, primary]))
       const { ranges: r, shape: s } = p,
         planeSize = s.x * s.y * size
       let done = 0
@@ -367,11 +463,27 @@ const StackTiff = (() => {
             groups.get(id).push({ sample: channel % samples, dest: ((t * s.z + z) * s.c + c) * planeSize })
           }
           for (const [id, channels] of groups) {
-            const selected = await (await dir.directory(io, virtual ? 0 : id)).layout()
+            const parent = await dir.directory(io, virtual ? 0 : id)
+            let selected = await parent.layout()
             check(
-              ['x', 'y', 'type', 'samples', 'photo', 'orientation'].every((k) => selected[k] === base[k]),
+              compatible(selected) && selected.x === base.x && selected.y === base.y,
               'Selected TIFF pages use different sizes, orientations or pixel types. Choose a matching range.',
             )
+            if (level) {
+              const offsets = await parent.children()
+              const ptr = offsets[level - 1]
+              check(
+                ptr && (!seen.has(ptr) || seen.get(ptr) === id),
+                'A selected plane has no distinct overview at this level. Choose the original resolution or a smaller plane range.',
+              )
+              seen.set(ptr, id)
+              selected = await overview(io, id, ptr)
+              check(
+                (orientation >= 5 ? selected.y : selected.x) === target.x &&
+                  (orientation >= 5 ? selected.x : selected.y) === target.y,
+                'The selected planes have inconsistent overview sizes. Choose the original resolution or a smaller plane range.',
+              )
+            }
             if (selected.planar === 1) await pixels(io, p, out, selected, channels, id * planeBytes, utils)
             else
               for (const channel of channels)
@@ -388,6 +500,7 @@ const StackTiff = (() => {
       rgb: photo === 2 && shape.c === 3 && type === 'uint8',
       inverted: photo === 0,
       big: dir.big,
+      ...(levels.length > 1 ? { levels } : {}),
       compression: codecs[base.compression],
       tiled: base.tiled,
       read,

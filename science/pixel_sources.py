@@ -84,7 +84,21 @@ def window_info(window, shape):
     from lumen.core.image import Calibration
 
     axes = "tzcyx"
-    fields(window, {"format", "series", "shape", "ranges", "calibration", "names", "inverted", "magnitude"})
+    fields(
+        window,
+        {
+            "format",
+            "series",
+            "shape",
+            "ranges",
+            "calibration",
+            "names",
+            "inverted",
+            "magnitude",
+            "level",
+            "fullSize",
+        },
+    )
     fmt = window.get("format")
     require(fmt in ("TIFF", "BigTIFF", "ImageJ TIFF", "OME-TIFF", "MRC"), "Choose a supported source format.")
     series = integer(window.get("series", 0), "Series", 0, 65535)
@@ -102,6 +116,14 @@ def window_info(window, shape):
         require(1 + (last - first) // step == n, "The selected range does not match the stored pixels.")
         ranges[axis] = [first, last, step]
     report = dict(format=fmt, series=series, shape=sizes, ranges=ranges)
+    if "level" in window or "fullSize" in window:
+        require(fmt != "MRC", "Stored overview levels require a TIFF image.")
+        report["level"] = integer(window.get("level"), "TIFF level", 1, 32)
+        original = window.get("fullSize")
+        fields(original, {"x", "y"})
+        full = {k: integer(original.get(k), "Original size", sizes[k], 2147483647) for k in "xy"}
+        require(any(full[k] > sizes[k] for k in "xy"), "The overview should be smaller than the original.")
+        report["fullSize"] = full
     for k in ("inverted", "magnitude"):
         require(isinstance(window.get(k, False), bool), "Use true or false for " + k + ".")
         if window.get(k):

@@ -204,6 +204,56 @@ const StackReader = (() => {
     throw Error('There is too little space for this selection. Open a new range or use fewer channels.')
   }
 
+  // Resolution changes reuse one index. Keep the range access function
+  // private even when the caller serializes the public level descriptions.
+  const scopes = new WeakMap()
+  function atLevel(stack, level) {
+    const resolver = scopes.get(stack)
+    check(resolver, 'Open a stack before choosing its resolution.')
+    return level === (stack.level ?? 0) ? stack : resolver(level)
+  }
+  // Map both edges outwards, including the last pixel. Products of the
+  // largest supported plane dimensions can exceed the exact Number range.
+  function remap(stack, selection, target) {
+    check(
+      scopes.has(stack) && scopes.get(stack) === scopes.get(target),
+      'Choose resolutions of the same stack.',
+    )
+    const { ranges } = plan(stack, selection)
+    if (stack === target) return ranges
+    for (const k of ['x', 'y']) {
+      const [a, b] = ranges[k],
+        n = BigInt(stack.shape[k]),
+        m = BigInt(target.shape[k])
+      ranges[k] = [Number((BigInt(a) * m) / n), Number((BigInt(b + 1) * m - 1n) / n), 1]
+    }
+    return ranges
+  }
+  // A low-resolution preview never changes the import selection. If a
+  // requested Z, channel or frame lacks its overview, try a finer level.
+  async function preview(stack, area, position, options = {}) {
+    const levels = stack.levels?.filter((l) => l.index >= stack.level).reverse() || [{ index: 0 }]
+    for (const { index } of levels) {
+      const current = atLevel(stack, index)
+      const ranges = remap(stack, area, current),
+        selection = { ...position }
+      if (current.rgb) delete selection.c
+      const extent = Math.max(...['x', 'y'].map((k) => ranges[k][1] - ranges[k][0] + 1))
+      if (current !== stack && extent < 480) continue
+      const step = Math.max(1, Math.ceil(extent / 640))
+      for (const k of ['x', 'y']) {
+        const [a, b] = ranges[k]
+        selection[k] = [a, b, Math.min(b - a + 1, step)]
+      }
+      const p = plan(current, selection)
+      try {
+        const bytes = await current.extract(p, options)
+        return { source: current, plan: p, step, bytes }
+      } catch (e) {
+        if (current === stack || e.name === 'AbortError' || options.signal?.aborted) throw e
+      }
+    }
+  }
   async function open(source, options = {}) {
     const name = String(source.name || 'Image')
       .split(/[\\/]/)
@@ -232,22 +282,46 @@ const StackReader = (() => {
     )
     io.live()
     await source.verify?.()
-    return {
-      name,
-      size: source.size,
-      ...meta,
-      series,
-      async extract(p, options = {}) {
-        check(p.fits, p.issues.join(' '))
-        const data = new Uint8Array(p.bytes)
-        const block = rangeReader(source, options)
-        block.progress(0, p.shape.z * p.shape.t * p.shape.c)
-        await read(block, p, data)
-        await source.verify?.()
-        block.live()
-        return data
-      },
+    function resolve(level) {
+      const descriptor = meta.levels?.find((item) => item.index === level)
+      check(
+        Number.isSafeInteger(level) && (level === 0 || descriptor),
+        'Choose an available stack resolution. Level 0 is the original.',
+      )
+      const shape = { ...meta.shape },
+        calibration = { ...meta.calibration }
+      if (descriptor) {
+        shape.x = descriptor.x
+        shape.y = descriptor.y
+        for (const [key, k] of [
+          ['pixel_width', 'x'],
+          ['pixel_height', 'y'],
+        ])
+          if (calibration[key]) calibration[key] *= meta.shape[k] / shape[k]
+      }
+      const stack = {
+        name,
+        size: source.size,
+        ...meta,
+        series,
+        shape,
+        calibration,
+        ...(descriptor ? { level, compression: descriptor.compression, tiled: descriptor.tiled } : {}),
+        async extract(p, options = {}) {
+          check(p.fits, p.issues.join(' '))
+          const data = new Uint8Array(p.bytes)
+          const block = rangeReader(source, options)
+          block.progress(0, p.shape.z * p.shape.t * p.shape.c)
+          await read(block, p, data, level)
+          await source.verify?.()
+          block.live()
+          return data
+        },
+      }
+      scopes.set(stack, resolve)
+      return stack
     }
+    return resolve(options.level ?? 0)
   }
   function info(stack) {
     const { extract, ...details } = stack
@@ -270,6 +344,9 @@ const StackReader = (() => {
         shape: stack.shape,
         ranges: p.ranges,
         series: stack.series,
+        ...(stack.level
+          ? { level: stack.level, fullSize: { x: stack.levels[0].x, y: stack.levels[0].y } }
+          : {}),
         calibration: p.calibration,
         ...(p.names ? { names: p.names } : {}),
         ...(stack.inverted ? { inverted: true } : {}),
@@ -295,6 +372,9 @@ const StackReader = (() => {
   }
   return {
     open,
+    atLevel,
+    remap,
+    preview,
     info,
     plan,
     fit,

@@ -34,10 +34,13 @@
 }
 #lab .sw-mast label {
   display: flex;
+  white-space: nowrap;
+  flex-shrink: 0;
   align-items: center;
   gap: 7px;
   min-width: 145px;
 }
+#lab #swLevel,
 #lab #swSeries {
   width: min(230px, 23vw);
 }
@@ -243,8 +246,9 @@
   #lab .sw-mast {
     flex-wrap: wrap;
   }
-  #lab #swSeries {
-    width: 200px;
+  #lab #swSeries,
+  #lab #swLevel {
+    width: min(210px, 54vw);
   }
   #lab .sw-stage {
     flex-basis: 190px;

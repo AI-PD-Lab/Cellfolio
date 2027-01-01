@@ -208,6 +208,16 @@ Choose **Image Lab → Open range** and select a TIFF, BigTIFF or [volume map](#
 3. Check the sample count, size and spacing. **Full detail** uses every sample, shortening the range as needed. **Fit by sampling** increases the intervals to stay within the limit. Neither option averages adjacent pixels. Use full detail for quantitative analysis when possible.
 4. Choose **Open range**. With **Keep source** enabled, the figure stores the selected pixels, source dimensions, bounds, intervals and available calibration. Open **Steps → Originals** to review them later. Keep the original file separately to change the bounds.
 
+#### Choose a stored resolution
+
+Some TIFF files contain several versions of each plane. **Import size** lists the original and the available smaller levels. The picker can use one of these levels to draw a fast overview. The caption below the preview tells you when it does. The purple summary on the right shows what will actually be imported.
+
+<p align="center"><img src="images/stack-levels.png" width="930" alt="The preview uses stored level 2. A 1,231 by 1,021 pixel crop will open at the original 0.12 micrometre spacing across all three slices and both channels."></p>
+
+Switching sizes keeps the crop over the same area, rounding its edges outward to cover whole pixels. X and Y now count pixels of the chosen level. The step resets to 1 on a different level. Returning to the original selection restores the exact bounds and steps until you edit them. A reduced image inherits the full field of view, so spacing is multiplied by the ratio of original to reduced width and height. Check this assumption before measuring. Channel, slice and time ranges stay the same.
+
+For original pixel values choose **Original** and step 1 on X and Y. A stored overview may contain averaged or otherwise processed pixels. If a level is missing on one of the selected planes, choose another size or narrow the plane range. The reader recognizes ordered TIFF subdirectories for compatible grayscale and RGB images.
+
 Each selection can contain up to 64 MiB of sample data and 4,096 planes across Z and time. The preview adjusts contrast independently. Use the display controls after opening for comparisons. The reader accepts single-file stacks with byte-aligned grayscale or RGB samples, including uncompressed strips and tiles, LZW, Deflate and PackBits. It can read a single contiguous plane sequence from a shared directory. Separate files referenced from metadata stay closed. Very large compressed blocks, very sparse selections and unsupported layouts may require a smaller range or a different source.
 
 ### Volume maps
