@@ -28,6 +28,7 @@ const Appearance = (() => {
     outline: 'Outline',
     blur: 'Gaussian blur',
     color: 'Color overlay',
+    gradientOverlay: 'Gradient overlay',
     bevel: 'Bevel',
     emboss: 'Emboss',
     saturation: 'Saturation',
@@ -192,6 +193,15 @@ const Appearance = (() => {
     return result
   }
   function rawEffect(v) {
+    if (v?.kind === 'gradientOverlay') {
+      obj(
+        v,
+        'kind type name hidden opacity blend color start end stops radius spread interpolation resolution turns',
+      )
+      const type = pick(v.type ?? 'linear', FieldPaint.ramps)
+      const gradient = paint({ ...v, kind: 'fill', type })
+      return { ...gradient, kind: v.kind, color: gradient.stops[0][1] }
+    }
     if (v && TonalAdjustments.is(v.kind))
       return {
         kind: v.kind,
@@ -885,14 +895,21 @@ const Appearance = (() => {
         )
       } else {
         const a = alpha(input)
-        if (k === 'color' && e.blend && e.blend !== 'normal') {
+        if (k === 'gradientOverlay' || (k === 'color' && e.blend && e.blend !== 'normal')) {
           // Blend unassociated colors, then reapply the exact source coverage.
           const opaque = emit(
             'feComponentTransfer',
             'in="' + input + '"',
             '<feFuncA type="linear" slope="0" intercept="1"/>',
           )
-          const fill = emit('feFlood', 'flood-color="' + e.color + '"')
+          let fill
+          if (k === 'gradientOverlay') {
+            const token = id + '-overlay' + effects.indexOf(e)
+            defs +=
+              paintSource(e, token, e.color, 1, o) +
+              `<g id="${token}-input" transform="translate(${pad} ${pad})"><rect width="${o.w}" height="${o.h}" fill="url(#${token})"/></g>`
+            fill = emit('feImage', `${box(o, pad)} preserveAspectRatio="none" href="#${token}-input"`)
+          } else fill = emit('feFlood', 'flood-color="' + e.color + '"')
           const overlay = emit('feBlend', 'in="' + fill + '" in2="' + opaque + '" mode="' + e.blend + '"')
           input = mix(comp(overlay, a, 'in'), e.opacity)
         } else if (k === 'color') input = mix(tint(a, e.color, 1), e.opacity)
@@ -981,7 +998,10 @@ const Appearance = (() => {
     if (a.masks) target = masked(o, a.masks, id, target, pad)
     if (a.effects) {
       target = filterStack(o, a.effects, id + '-fx', target, pad, artwork?.rangePreview)
-      if (artwork?.localFilter && a.effects.some((e) => !e.hidden && e.mask && !e.mask.hidden))
+      if (
+        artwork?.localFilter &&
+        a.effects.some((e) => !e.hidden && (e.kind === 'gradientOverlay' || (e.mask && !e.mask.hidden)))
+      )
         target = artwork.localFilter(target, o, pad)
     }
     return target
@@ -1308,7 +1328,7 @@ const Appearance = (() => {
       effects: starter.effects(),
       adjustments: TonalAdjustments.guide,
       lighting:
-        'Gaussian blur accepts preserveAlpha to keep the original coverage. Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. A color overlay accepts blend from blendModes.',
+        'Gaussian blur accepts preserveAlpha to keep the original coverage. Give a bevel or emboss its own highlight strength with lightOpacity from 0 to 1. Omit it to follow opacity. Color and gradient overlays accept blend from blendModes. Use kind gradientOverlay with type linear, radial, conical, diamond, square, mirror or spiral. Supply start, end and stops as for a gradient fill. An overlay preserves the coverage of the incoming image, lettering or vector layer.',
       masks: starter.masks(),
       combinations,
       effectRange: EffectRange.guide,
@@ -1368,6 +1388,7 @@ const Appearance = (() => {
     mask,
     effect,
     paint,
+    paintSource,
     paints,
     modes,
     effects,

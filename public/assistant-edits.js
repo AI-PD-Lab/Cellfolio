@@ -146,6 +146,9 @@ const AssistantEdits = (() => {
                   index,
                   kind: e.kind,
                   opacity: e.opacity,
+                  ...(e.kind === 'gradientOverlay'
+                    ? { type: e.type, blend: e.blend, stopCount: e.stops.length }
+                    : {}),
                   ...(e.range ? { range: e.range } : {}),
                   ...(e.mask && !e.mask.hidden ? { mask: AssistantMasks.summary(e.mask) } : {}),
                 },
@@ -233,6 +236,8 @@ const AssistantEdits = (() => {
       if (op === 'appearance') {
         item.details =
           'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display. Set values.range to limit this effect to one range or null to remove the restriction.'
+        item.overlay =
+          'Use kind gradientOverlay with type linear, radial, conical, diamond, square, mirror or spiral. Use start and end as [x,y] fractions. Stops are ordered [position, hex, opacity, optional midpoint] from 0 to 1. Omit stops for revisions that should keep the existing colors.'
         item.range = EffectRange.guide
         item.masks = AssistantMasks.guide
         item.kinds = Object.keys(Appearance.effects)

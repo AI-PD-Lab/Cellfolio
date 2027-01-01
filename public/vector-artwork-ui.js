@@ -22,15 +22,18 @@ const VectorArtworkUI = (() => {
        <label>First part<input type="number" id="va-first" value="1" min="1" max="${total}" required></label>
        <label>Last part<input type="number" id="va-last" value="${count}" min="1" max="${total}" required></label>
      </div>`
-    const text = expand
-      ? 'Choose parts to edit as independent curves. Other paths keep their drawing order.'
-      : 'Keep each color and curve editable in one layer. Rectangles and ellipses become paths.'
+    const styled = expand && !!o.appearance
+    const text = styled
+      ? 'Selected parts are copied as curves with their own fills and strokes. The original keeps its effects and masks.'
+      : expand
+        ? 'Choose parts to edit as independent curves. Other paths keep their drawing order.'
+        : 'Keep each color and curve editable in one layer. Rectangles and ellipses become paths.'
     if (dialog.open) dialog.close()
     modal(
       title,
       `<div class="va-controls"><div id="va-preview" aria-label="Preview of vector artwork"></div>
       <section><p>${text}</p>${expand ? range : `<label>Layer name<input id="va-name" maxlength="100" type="text" value="Vector artwork" required></label>`}
-      <label id="va-check"><input id="va-keep" type="checkbox" ${options.length ? 'checked' : ''}>Keep original${expand ? ' artwork' : ' layers'}</label>
+      <label id="va-check"><input id="va-keep" type="checkbox" ${styled ? 'checked disabled' : options.length ? 'checked' : ''}>Keep original${expand ? ' artwork' : ' layers'}</label>
       <small id="va-summary" role="status"></small>
       </section></div>
       <div class="va-footer"><span id="va-message" role="alert"></span><button type="submit" class="primary">${expand ? 'Expand' : 'Combine'}</button></div>`,

@@ -89,7 +89,11 @@ test('Reconstructed pressure, masked patterns, ramps and effects remain native c
   const effects = fx.things.flatMap((v) => v.appearance?.effects?.map((e) => e.kind) || [])
   for (const key of ['shadow', 'innerShadow', 'glow', 'innerGlow', 'outline', 'blur', 'color'])
     assert.ok(effects.includes(key), key)
-  assert.ok(fx.things.some((v) => v.appearance?.paints?.some((p) => p.name === 'Gradient overlay')))
+  assert.ok(
+    fx.things.some((v) =>
+      v.appearance?.effects?.some((p) => p.kind === 'gradientOverlay' && p.stops.length >= 2),
+    ),
+  )
 })
 test('Special shapes convert to adjustable curves with their own named properties', async () => {
   const { things } = await fetchDoc('06')

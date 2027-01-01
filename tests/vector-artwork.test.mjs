@@ -254,3 +254,87 @@ test('MCP imports a dense example without pixel conversion and can release part 
   assert.equal(exported.things.filter((o) => o.kind === 'text').length, 14)
   assert.ok(exported.things.every((o) => !o.src))
 })
+test('Packed vector gradients use layer-local identifiers, survive edits and recover original stops', async () => {
+  const inputs = structuredClone(initial)
+  for (const [i, o] of inputs.things.entries()) {
+    o.appearance = {
+      paints: [
+        {
+          kind: 'fill',
+          type: i % 2 ? 'linear' : 'radial',
+          radius: 0.65,
+          interpolation: 'oklab',
+          stops: [
+            [0, '#dfa345', 1, 0.29],
+            [0.5, '#feb9a4', 0.8],
+            [1, '#625def'],
+          ],
+        },
+        {
+          kind: 'stroke',
+          type: 'linear',
+          width: 4,
+          opacity: 0.8,
+          cap: 'square',
+          stops: [
+            [0, '#8baa39'],
+            [1, '#e9003d'],
+          ],
+        },
+      ],
+    }
+  }
+  const plain = E.validate(inputs),
+    packed = action(plain, { action: 'combine' })
+  const o = packed.things[0]
+  assert.equal(o.vector.paths[0].fillGradient.stops[0][3], 0.29)
+  assert.equal(o.vector.paths[0].strokeGradient.type, 'linear')
+  assert.equal(o.vector.paths[1].fillGradient.type, 'linear')
+  const restored = action(packed, { action: 'expand' })
+  assert.equal(restored.things[0].appearance.paints[0].interpolation, 'oklab')
+  // Separate fill and stroke groups have an extra alpha rounding step
+  // compared to the same paints on one path.
+  const ref = await render(plain)
+  await checkPixels(plain, restored)
+  {
+    const pixels = await render(packed)
+    let max = 0,
+      total = 0
+    for (let i = 0; i < ref.length; i++) {
+      const change = Math.abs(ref[i] - pixels[i])
+      max = Math.max(max, change)
+      total += change
+    }
+    assert.ok(total / ref.length < 0.02 && max <= 8, [total / ref.length, max].join(', '))
+  }
+  const dual = structuredClone(packed)
+  dual.things.push({
+    ...structuredClone(o),
+    id: 'copy',
+    parts: { 0: { fill: '#112233' }, 1: { stroke: '#332211' } },
+  })
+  const svg = await E.graphics().svg(E.validate(dual), true)
+  const ids = [...svg.matchAll(/<(?:linear|radial)Gradient id="([^"]+)"/g)].map((t) => t[1])
+  assert.equal(ids.length, 24)
+  assert.equal(ids.length, new Set(ids).size)
+  const revised = action(dual, { action: 'expand' }, ['copy'])
+  assert.equal(revised.things[1].appearance.paints[0].type, 'solid')
+  assert.equal(revised.things[1].appearance.paints[0].color, '#112233')
+  assert.equal(revised.things[1].appearance.paints[1].type, 'linear')
+  assert.equal(revised.things[2].appearance.paints[1].type, 'solid')
+  for (const bad of [
+    { type: 'tile' },
+    { start: [1, Infinity] },
+    { name: '<image>' },
+    {
+      stops: [
+        [0, 'url(#id)'],
+        [1, '#345678'],
+      ],
+    },
+  ]) {
+    const copy = structuredClone(packed)
+    Object.assign(copy.things[0].vector.paths[0].fillGradient, bad)
+    assert.throws(() => E.validate(copy))
+  }
+})

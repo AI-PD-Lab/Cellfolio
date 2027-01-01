@@ -95,7 +95,7 @@ Choose **Images → Picture frame** to give a photograph, micrograph or icon a f
 
 ### Draw cells, complexes and membranes
 
-Choose **Bio icons** for 6,244 illustrations. Start with one of 154 adjustable designs, then change the structure, palette, stroke or individual parts. [Paint individual wells or whole ranges](docs/illustration.md#draw-labware-and-paint-wells) and adjust the liquid level in a tube by dragging. Make a reusable group of details inside an icon, save a variant to **My icons** or save an entire annotated panel as reusable artwork.
+Choose **Bio icons** for 6,244 illustrations. Start with one of 154 adjustable designs, then change the structure, palette, stroke or individual parts. [Paint individual wells or whole ranges](docs/illustration.md#draw-labware-and-paint-wells) and adjust the liquid level in a tube by dragging. Use a [gradient overlay](docs/illustration.md#color-a-layer-with-a-gradient) to shade a drawing while retaining its separate fills. Make a reusable group of details inside an icon, save a variant to **My icons** or save an entire annotated panel as reusable artwork.
 
 <p align="center"><img src="docs/images/illustration-studio.png" width="930" alt="Illustration studio controls for cell shape, surface projections, the nucleus and granules"></p>
 

@@ -1,5 +1,7 @@
 // Convert validated project content into editable Affinity layers. Objects
 // requiring unsupported effects are rendered one at a time by Cellfolio.
+import { canOverlay, placeOverlays } from './overlays.mjs'
+import { partFolders } from './part-sets.mjs'
 import { encodeDocument } from './drawing.mjs'
 import { blend, PixelLayer, readVector, rgba, frameText, vectorMask } from './vector.mjs'
 const check = (condition, why) => {
@@ -164,6 +166,7 @@ const supportedEffects = new Set([
   'outline',
   'blur',
   'color',
+  'gradientOverlay',
   'bevel',
   'emboss',
 ])
@@ -218,7 +221,7 @@ function extractEffects(copy, layer, ctx) {
       (v) =>
         !supportedEffects.has(v.kind) ||
         v.preserveAlpha ||
-        v.spread ||
+        (v.kind === 'gradientOverlay' ? !canOverlay(v) : v.spread) ||
         (['bevel', 'emboss'].includes(v.kind) && !v.blur),
     )
   ) {
@@ -385,7 +388,9 @@ async function object(page, o, ctx) {
     }
   }
   if (!data) return
+  partFolders(data, o, (message) => note(ctx, message))
   if (clip) data = { type: 'group', children: [data], mask: clip }
+  placeOverlays(layer.liveEffects, data, o, (message) => note(ctx, message))
   if (layer.adjustments?.length) {
     const filters = layer.adjustments.filter((v) => v.kind === 'blur').length
     ctx.liveFilters += filters

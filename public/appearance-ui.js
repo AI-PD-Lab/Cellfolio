@@ -519,6 +519,17 @@ function appearanceDialog(initial = '', adjust = false) {
     )
   }
   function effectPanel(v) {
+    if (v.kind === 'gradientOverlay')
+      return (
+        pick(
+          'v.type',
+          'Gradient',
+          v.type,
+          FieldPaint.ramps.map((k) => [k, FieldPaint.titles[k] || cap(k)]),
+        ) +
+        colors(v) +
+        pick('v.blend', 'Blend with artwork', v.blend, choices(A.modes))
+      )
     if (TonalAdjustments.is(v.kind)) return tones.panel(v)
     let html = ''
     if (v.color) html += hex('v.color', v.light ? 'Shade' : 'Color', v.color)
@@ -846,7 +857,7 @@ function appearanceDialog(initial = '', adjust = false) {
               if (x > 0.001 && x < 0.999)
                 handles += handle([a[0] + x * (b[0] - a[0]), a[1] + x * (b[1] - a[1])], 'ramp-' + index, c)
             })
-          message = 'Drag the two handles to position the ' + (mode === 'paints' ? 'gradient.' : 'fade.')
+          message = 'Drag the two handles to position the ' + (v.stops ? 'gradient.' : 'fade.')
         }
         handles += '</g>'
       }
@@ -1095,7 +1106,7 @@ function appearanceDialog(initial = '', adjust = false) {
           next.start = [0.5, 0.5]
         if (val === 'linear' && v.type !== 'linear' && v.start?.[0] === 0.5 && v.start[1] === 0.5)
           next.start = [0, 0.5]
-        list()[at] = A.paint(next)
+        list()[at] = v.kind === 'gradientOverlay' ? A.effect(next) : A.paint(next)
         stopIndex = 0
         rebuild = true
       } else {

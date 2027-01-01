@@ -78,8 +78,8 @@ function brushPath(o, stroke, color) {
     result += path(first, 'none', color, stroke) + path(second, 'none', '#279eaa', stroke)
   return result
 }
-function vectorDrawing(v) {
-  if (v.paths) return VectorArtwork.markup(v)
+function vectorDrawing(v, prefix) {
+  if (v.paths) return VectorArtwork.markup(v, prefix)
   const line = v.boundary ? 0 : v.outline
   const contour = v.boundary
     ? '<path d="' +
@@ -267,7 +267,7 @@ function strandGeometry(o) {
 }
 // An instance keeps only edits keyed by the original drawing order. The source
 // stays in the catalog. Only bundled drawings and validated traces pass here.
-function partSource(o) {
+function partSource(o, prefix) {
   if (o.chemical) return Chemistry.draw(o.chemical).svg
   if (o.key) {
     const uri = art[o.key]
@@ -286,7 +286,7 @@ function partSource(o) {
     ' ' +
     h +
     '">' +
-    (o.vector ? vectorDrawing(o.vector) : traceDrawing(o.trace)) +
+    (o.vector ? vectorDrawing(o.vector, prefix) : traceDrawing(o.trace)) +
     '</svg>'
   )
 }
@@ -1015,9 +1015,10 @@ function svgThing(o, edit, view) {
     b = group('scale(' + w / picture.w + ' ' + h / picture.h + ')', picture.markup)
   }
   if (o.vector && (!o.parts || o.vector.paths)) {
+    const prefix = 'cf-vector-' + ++shapeSerial + '-'
     const source = o.parts
-      ? partMarkup(partSource(o), o.parts, false, 'cf-vector-' + ++shapeSerial + '-').replace(/^<svg[^>]*>|<\/svg>$/g, '')
-      : vectorDrawing(o.vector)
+      ? partMarkup(partSource(o, prefix), o.parts, false, prefix).replace(/^<svg[^>]*>|<\/svg>$/g, '')
+      : vectorDrawing(o.vector, prefix)
     b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', source)
   }
   if (o.trace && !o.parts) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))

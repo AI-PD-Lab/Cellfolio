@@ -1168,7 +1168,11 @@ function createAuthoring(engine, library) {
     if (o.duplex?.bases) o.duplex.bases = o.duplex.bases.map(change)
     for (const t of o.chart?.style?.tones || []) paint(t)
     for (const v of o.trace?.segments || []) v[0] = change(v[0])
-    for (const p of o.vector?.paths || []) paint(p)
+    for (const p of o.vector?.paths || []) {
+      paint(p)
+      for (const g of [p.fillGradient, p.strokeGradient])
+        for (const stop of g?.stops || []) stop[1] = change(stop[1])
+    }
     for (const v of o.vector?.layers || [])
       if (Array.isArray(v)) v[0] = change(v[0])
       else paint(v)

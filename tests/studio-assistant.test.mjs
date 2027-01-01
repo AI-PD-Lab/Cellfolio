@@ -884,3 +884,39 @@ test('Reviewed symbol edits and range marks share the MCP preview and leave the 
   assert.throws(() => plan({ start: 0, end: 1, script: 'sub' }, 'textRange'), /whole Unicode/)
   assert.equal(plan({ action: 'insert', text: '°', start: 2 }).doc.things[0].text, '🧪° + µg')
 })
+
+test('Chat revises positioned overlays separately from tonal gradient maps', () => {
+  const first = ask('Apply a gradient overlay from teal through blue to #aa55dd in multiply mode', 'chat', [
+    'second',
+  ])
+  const value = first.after[1].appearance.effects[0]
+  assert.equal(value.kind, 'gradientOverlay')
+  assert.equal(value.blend, 'multiply')
+  assert.equal(value.stops.length, 3)
+  assert.equal(value.stops.at(-1)[1], '#aa55dd')
+  const curved = ask('Set the gradient overlay to conical', 'chat', ['second'], first.review.doc)
+  const faded = ask('Set the gradient overlay opacity to 60%', 'chat', ['second'], curved.review.doc)
+  const [effect] = faded.after[1].appearance.effects
+  assert.equal(faded.after[1].appearance.effects.length, 1)
+  assert.equal(effect.type, 'conical')
+  assert.equal(effect.opacity, 0.6)
+  assert.equal(effect.blend, 'multiply')
+  assert.equal(
+    ask('Apply a gradient overlay from blue to purple in Color mode', 'chat', ['second']).after[1]
+      .appearance.effects[0].blend,
+    'color',
+  )
+  assert.deepEqual(effect.stops, value.stops)
+  assert.equal(
+    ask('Add a radial gradient overlay to the highlights', 'chat', ['second']).after[1].appearance
+      .effects[0].range.low,
+    0.75,
+  )
+  for (const q of [
+    'What is a gradient overlay?',
+    'Add a gradient overlay with #777777',
+    'Add a vertical horizontal gradient overlay',
+    'Add a 850 degree gradient overlay',
+  ])
+    assert.ok(!ask(q, 'chat', ['second']).commands?.length, q)
+})

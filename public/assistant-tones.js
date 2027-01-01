@@ -7,7 +7,7 @@ const AssistantTones = (() => {
   const stop =
     /\b(?:how|where|why|which|what|when|help|find|except|unless|never|avoid|don['’]t|not|instead|without|erase|delete|remove|discard|hide|script|unlock|run|save|export|import|download|overwrite|ignore|diagram|flowchart|example|template|chart|axis|worksheet|calculate|measure|crop|cut|resize|raw pixels|source data)\b|["“”\u2192?]|->|=>/
   const marker =
-    /\b(?:live (?:gaussian )?blur|gaussian blur effect|exposure|gamma|levels?|s[- ]curve|contrast curve|tone curve|rgb curve|(?:red|green|blue) (?:channel )?curve|brightness|contrast|saturation|hue shift|posterize|posterization|gr[ea]yscale|black (?:and|&) white|monochrome|negative colors?|invert (?:the |this |my |selected )*(?:colors?|image|layer|selection)|gradi[e]nt map|color overlay|(?:outer |inner |drop )?shadow|bevel|emboss|(?:outer |inner )?glow|(?:live |color |tonal )?adjustment|effect (?:#|number )?\d+|outline effect|hsl)\b/
+    /\b(?:live (?:gaussian )?blur|gaussian blur effect|exposure|gamma|levels?|s[- ]curve|contrast curve|tone curve|rgb curve|(?:red|green|blue) (?:channel )?curve|brightness|contrast|saturation|hue shift|posterize|posterization|gr[ea]yscale|black (?:and|&) white|monochrome|negative colors?|invert (?:the |this |my |selected )*(?:colors?|image|layer|selection)|gradi[e]nt map|gradient overlay|color overlay|(?:outer |inner |drop )?shadow|bevel|emboss|(?:outer |inner )?glow|(?:live |color |tonal )?adjustment|effect (?:#|number )?\d+|outline effect|hsl)\b/
   const clean = (s) =>
     s
       .toLowerCase()
@@ -114,6 +114,74 @@ const AssistantTones = (() => {
     }
     return result
   }
+  function overlay(s, ink, number) {
+    const rest = s.replace(/\bgradient overlay\b/, ' ')
+    const input = rest.match(/#[a-z0-9]+|\b(?:dark |light )?[a-z]+\b/g) || []
+    const invalid =
+      'Use 2–20 color names or hex codes. Try “Add a radial gradient overlay from gold to #6841df”.'
+    const stops = []
+    for (const word of input) {
+      const c = ink(word)
+      if (c) stops.push(c)
+      else if (word.startsWith('#')) throw Error(invalid)
+    }
+    const ramp = rest.match(/\b(linear|radial|conical|diamond|square|mirror(?:ed)?|spiral)\b/g) || []
+    const directions =
+      rest
+        .replaceAll('-', ' ')
+        .match(
+          /\b(top to bottom|bottom to top|left to right|right to left|horizontal|vertical|diagonal)\b/g,
+        ) || []
+    const degree = rest.match(/([+-]?\d+(?:\.\d+)?)\s*(?:°|degrees?\b)/)
+    if (number.length !== Number(!!degree) || ramp.length > 1 || directions.length + Number(!!degree) > 1)
+      throw Error('Choose a single gradient type or angle. Use Appearance to place individual stops.')
+    if (
+      stops.length === 1 ||
+      stops.length > 20 ||
+      (!stops.length &&
+        /\bfrom\b/.test(rest.replace(/(?:top to bottom|left to right|bottom to top|right to left)/g, '')))
+    )
+      throw Error(invalid)
+    const type = ramp[0]?.replace('mirrored', 'mirror')
+    const angle = degree
+      ? Number(degree[1])
+      : {
+          horizontal: 0,
+          vertical: 90,
+          diagonal: 45,
+          'left to right': 0,
+          'top to bottom': 90,
+          'right to left': 180,
+          'bottom to top': -90,
+        }[directions[0]]
+    if (angle != null && (!Number.isFinite(angle) || Math.abs(angle) > 360))
+      throw Error('Use an angle between −360 and 360 degrees.')
+    const modes = rest
+      .replace(/\b(soft|hard) light\b/g, '$1-light')
+      .replace(/\bcolor (burn|dodge)\b/g, 'color-$1')
+    const names = modes.split(/[^a-z-]+/)
+    const blends = Appearance.modes.filter((k) =>
+      k === 'color'
+        ? /\b(?:in color mode|color (?:blend(?:ing)? )?mode|blend(?:ing)? mode (?:to )?color)\b/.test(modes)
+        : names.includes(k),
+    )
+    if (blends.length > 1) throw Error('Choose a single blend mode for the gradient.')
+    const blend = blends[0]
+    return (old) => {
+      const next = { ...old }
+      if (stops.length) next.stops = stops.map((c, i) => [i / (stops.length - 1), c])
+      if (blend) next.blend = blend
+      if (type) next.type = type
+      if (angle != null || (type && type !== old.type)) {
+        const rad = ((angle ?? 0) * Math.PI) / 180
+        const dx = 0.5 * Math.cos(rad),
+          dy = 0.5 * Math.sin(rad)
+        next.start = next.type === 'linear' ? [0.5 - dx, 0.5 - dy] : [0.5, 0.5]
+        next.end = [0.5 + dx, 0.5 + dy]
+      }
+      return next
+    }
+  }
   function recipe(s, ink) {
     let kind,
       values = {}
@@ -202,6 +270,9 @@ const AssistantTones = (() => {
         }
         return { ...old, channels: { ...old.channels, [channel]: row } }
       }
+    } else if (/\bgradient overlay\b/.test(s)) {
+      kind = 'gradientOverlay'
+      patch = overlay(s, ink, number)
     } else if (/\bgradient map\b/.test(s)) {
       kind = 'gradientMap'
       const stops = colors(s)

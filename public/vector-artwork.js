@@ -41,12 +41,44 @@ const VectorArtwork = (() => {
     return [c, s, -s, c, x - c * x + s * y, y - s * x - c * y]
   }
   const scaled = (m) => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]))
+  const gradientKeys = ['type', 'start', 'end', 'radius', 'spread', 'interpolation', 'stops']
+  function gradientFields(value) {
+    return Object.fromEntries(gradientKeys.filter((k) => value[k] != null).map((k) => [k, value[k]]))
+  }
+  function gradient(v, ink) {
+    check(
+      ink &&
+        v &&
+        ['linear', 'radial'].includes(v.type) &&
+        Array.isArray(v.stops) &&
+        Object.keys(v).every((k) => gradientKeys.includes(k)),
+      'Check the vector part gradient.',
+    )
+    const p = Appearance.paint({ ...v, kind: 'fill' })
+    p.stops[0][1] = ink
+    return gradientFields(p)
+  }
+  // Budget the interpolated SVG too. A curved transition may need
+  // 24 samples while a straight sRGB interval needs just one.
+  function gradientCost(v) {
+    if (!v) return 0
+    return v.stops.reduce(
+      (size, s, i) =>
+        size +
+        (i === v.stops.length - 1 || ((v.interpolation ?? 'srgb') === 'srgb' && (s[3] ?? 0.5) === 0.5)
+          ? 1
+          : 24),
+      0,
+    )
+  }
+  const maxStops = 64000
   function validate(v) {
     check(
       Array.isArray(v?.paths) && v.paths.length > 0 && v.paths.length <= bound,
       'Choose 1 to 12,000 vector parts.',
     )
-    let count = 0
+    let count = 0,
+      stops = 0
     const paths = v.paths.map((row) => {
       check(
         row &&
@@ -79,6 +111,15 @@ const VectorArtwork = (() => {
           p.phase = num(row.phase ?? 0, -5e7, 5e7)
         }
       }
+      for (const field of ['fill', 'stroke']) {
+        const k = field + 'Gradient'
+        if (row[k] == null) continue
+        p[k] = gradient(row[k], p[field])
+        check(
+          (stops += gradientCost(p[k])) <= maxStops,
+          'Reduce the number of gradient stops in this artwork.',
+        )
+      }
       if (row.evenOdd === true) p.evenOdd = true
       for (const k of ['opacity', 'fillOpacity', 'strokeOpacity']) if (row[k] != null) p[k] = num(row[k])
       check(p.stroke || p.fill, 'Each vector part needs a fill or a stroke.')
@@ -91,17 +132,26 @@ const VectorArtwork = (() => {
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[c],
     )
-  function markup(v) {
-    let body = ''
-    for (const p of v.paths) {
+  function markup(v, prefix = 'cf-vector-paint-') {
+    let body = '',
+      defs = ''
+    check(/^[A-Za-z][A-Za-z0-9_-]*$/.test(prefix))
+    for (const [slot, p] of v.paths.entries()) {
+      const paint = (k) => {
+        const g = p[k + 'Gradient']
+        if (!g) return p[k] || 'none'
+        const token = prefix + 'part-' + slot + '-' + k
+        defs += Appearance.paintSource(g, token, p[k], 1)
+        return 'url(#' + token + ')'
+      }
       const attrs = [
         ['d', p.d],
         ['transform', 'matrix(' + p.matrix.join(' ') + ')'],
         ['data-name', p.name],
-        ['fill', p.fill || 'none'],
+        ['fill', paint('fill')],
         ['fill-rule', p.evenOdd ? 'evenodd' : undefined],
         ['fill-opacity', p.fillOpacity],
-        ['stroke', p.stroke || 'none'],
+        ['stroke', paint('stroke')],
         ['stroke-width', p.width],
         ['stroke-opacity', p.strokeOpacity],
         ['stroke-linecap', p.cap],
@@ -118,7 +168,7 @@ const VectorArtwork = (() => {
           .join('') +
         '/>'
     }
-    return body
+    return (defs ? '<defs>' + defs + '</defs>' : '') + body
   }
   function local(o) {
     const pos = mul(move(o.x, o.y), rotate(o.rot || 0, o.w / 2, o.h / 2))
@@ -179,7 +229,7 @@ const VectorArtwork = (() => {
     if (o.evenOdd) row.evenOdd = true
     for (const p of paints) {
       if (
-        p.type !== 'solid' ||
+        !['solid', 'linear', 'radial'].includes(p.type) ||
         p.hidden ||
         p.name ||
         (p.blend && p.blend !== 'normal') ||
@@ -187,9 +237,10 @@ const VectorArtwork = (() => {
       )
         return
       const fill = p.kind === 'fill'
-      const ink = (p.primary && (fill ? o.color : o.stroke)) || p.color
+      const ink = (p.primary && (fill ? o.color : o.stroke)) || p.stops?.[0]?.[1] || p.color
       if (!/^#[a-fA-F0-9]{6}$/.test(ink)) return
       row[p.kind] = ink
+      if (p.type !== 'solid') row[p.kind + 'Gradient'] = gradientFields(p)
       if (p.opacity != null && p.opacity !== 1) row[p.kind + 'Opacity'] = p.opacity
       if (!fill) {
         row.width = p.primary && o.weight ? o.weight : p.width / scale
@@ -255,6 +306,25 @@ const VectorArtwork = (() => {
     })
     return out
   }
+  // A bounding box shared by every curve lets one overlay, mask or
+  // adjustment composite the finished artwork as a single layer.
+  function group(items, name) {
+    if (!items.length || items.length > bound) return
+    let size = 0,
+      stops = 0
+    const rows = []
+    for (const o of items) {
+      const p = basic(o)
+      if (
+        !p ||
+        (size += p.d.length) > maxChars ||
+        (stops += gradientCost(p.fillGradient) + gradientCost(p.strokeGradient)) > maxStops
+      )
+        return
+      rows.push([o, p])
+    }
+    return pack(rows, name)
+  }
   function compact(things, policy = 'auto', limit = 1500) {
     check(
       typeof policy === 'string' && Object.hasOwn(policies, policy),
@@ -267,7 +337,8 @@ const VectorArtwork = (() => {
     if (policy === 'layers' || (policy === 'auto' && !required)) return { things, parts, layers }
     let rows = [],
       last = null,
-      total = 0
+      total = 0,
+      stops = 0
     const flush = () => {
       if (!rows.length) return
       const item = rows.length > 1 && pack(rows)
@@ -278,6 +349,7 @@ const VectorArtwork = (() => {
       } else for (const [o] of rows) out.push(o)
       rows = []
       total = 0
+      stops = 0
     }
     for (const o of things) {
       const primitiveShape =
@@ -296,7 +368,10 @@ const VectorArtwork = (() => {
         +!!o.hidden +
         '#' +
         +!!o.locked
-      if (key !== last || rows.length === bound || total + p.d.length > maxChars) flush()
+      const cost = gradientCost(p.fillGradient) + gradientCost(p.strokeGradient)
+      if (key !== last || rows.length === bound || total + p.d.length > maxChars || stops + cost > maxStops)
+        flush()
+      stops += cost
       total += p.d.length
       rows.push([o, p])
       last = key
@@ -374,7 +449,7 @@ const VectorArtwork = (() => {
       const p = basic(primitive(o))
       check(
         p,
-        'Choose plain curves or shapes with solid paint. Leave live shapes, special strokes, masks, effects and linked layers separate.',
+        'Choose plain curves or shapes with solid paint or linear or radial gradients. Leave live shapes, special strokes, masks, effects and linked layers separate.',
       )
       return [o, p]
     })
@@ -461,6 +536,7 @@ const VectorArtwork = (() => {
       paints.push({
         kind: 'fill',
         type: 'solid',
+        ...(!edit.fill && raw.fillGradient ? structuredClone(raw.fillGradient) : {}),
         primary: true,
         color: fill,
         opacity: raw.fillOpacity ?? 1,
@@ -473,6 +549,7 @@ const VectorArtwork = (() => {
       const line = {
         kind: 'stroke',
         type: 'solid',
+        ...(!edit.stroke && raw.strokeGradient ? structuredClone(raw.strokeGradient) : {}),
         color: stroke,
         width,
         opacity: raw.strokeOpacity ?? 1,
@@ -496,7 +573,12 @@ const VectorArtwork = (() => {
       paints.push(line)
     }
     check(paints.length, 'Give the chosen parts a visible fill or stroke.')
-    if (paints.length > 1 || paints[0].kind === 'stroke' || paints[0].opacity !== 1)
+    if (
+      paints.length > 1 ||
+      paints[0].kind === 'stroke' ||
+      paints[0].opacity !== 1 ||
+      paints[0].type !== 'solid'
+    )
       item.appearance = { paints }
     LayerTree.put(item, LayerTree.path(o), { locked: !!edit.locked, hidden: !!edit.hidden })
     return item
@@ -517,7 +599,7 @@ const VectorArtwork = (() => {
         !o.textPin &&
         !o.wrapRule &&
         !o.sequence &&
-        !o.appearance &&
+        (a.keep || !o.appearance) &&
         !o.hue &&
         (!o.blend || o.blend === 'normal') &&
         o.opacity === 1,
@@ -582,5 +664,5 @@ const VectorArtwork = (() => {
     check(a.keep == null || typeof a.keep === 'boolean', 'Choose whether to keep the original artwork.')
     return a.action === 'combine' ? combine(doc, items, a, uid) : expand(doc, items, a, uid)
   }
-  return { validate, markup, compact, policies, note, edit, sourceRows }
+  return { validate, markup, group, compact, policies, note, edit, sourceRows }
 })()

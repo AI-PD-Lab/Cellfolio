@@ -32,7 +32,7 @@ const color = ([r, g, b, a = 1]) => {
   }
   return shared('RGBA', [['_col', 0x44, bytes]])
 }
-function fill(value) {
+function fill(value, scaled = true) {
   if (value?.stops) {
     const stops = shared('Grad', [
       ['Posn', 0xa4, value.stops.map((s) => [s.at, s.bias ?? 0.5])],
@@ -45,7 +45,7 @@ function fill(value) {
     return shared('FDsc', [
       ref('FDeF', grad),
       ['FDeX', 0x28, value.matrix],
-      bool('FDSc', true),
+      bool('FDSc', scaled),
       bool('FDAb', false),
     ])
   }
@@ -135,6 +135,8 @@ function effects({ blur, shadow, liveEffects = [] }) {
     switch (v.kind) {
       case 'blur':
         return f('Gaus', [radius, bool('PrAl', false)])
+      case 'gradientOverlay':
+        return f('GrdO', [ref('GrFl', fill(v.paint, false))])
       case 'color':
         return f('ColO', [ref('Colr', color(v.color))])
       case 'innerShadow':

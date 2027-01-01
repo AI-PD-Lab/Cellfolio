@@ -161,7 +161,7 @@
          let embedded = self.pending.take();
 +        let source_label = self.source_label.take();
          // A compound's children are its operands, already merged into its outline.
-@@ -338,3 +350,92 @@
+@@ -338,5 +350,109 @@
          self.active.remove(&id);
 -        let mut node = Node { class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
 +        let fill_opacity = s.f64(id, b"FOpc").unwrap_or(1.0).clamp(0.0, 1.0);
@@ -255,31 +255,49 @@
 +        }
 +        let mut node = Node { placement,adjustments,drawing,pattern_fills,columns,gutter,first_path,paint_order, fill_opacity, transparency, class, name, visible, locked, opacity, blend, kind, mask, pixel_mask, effects: Vec::new(), children };
          // Gradient overlays are laid out over the node's bounds, also while it is hidden.
-@@ -348,2 +449,3 @@
+-        let bounds = tree_bounds(&node);
++        // An artistic text anchor alone gives an empty effect space. Use
++        // the saved glyph bounds, then the writing frame, if available.
++        let bounds = if s.is(id, b"TxtA") {
++            let frame = s.floats::<4>(id, b"bbox")
++                .or_else(|| s.obj(id, b"TxtH").and_then(|f| s.floats::<4>(f, b"FrmB")));
++            frame.filter(|[x,y,r,b]| r>x && b>y).and_then(|[x,y,r,b]| {
++                let mut out: Option<Rect> = None;
++                for (x,y) in [(x,y),(r,y),(r,b),(x,b)] {
++                    let p = world.apply(Point{x,y});
++                    if !(p.x.is_finite() && p.y.is_finite()) { return None; }
++                    let dot = Rect{x0:p.x, y0:p.y, x1:p.x, y1:p.y};
++                    out = Some(out.map_or(dot, |v| union(v,dot)));
++                }
++                out
++            }).or_else(|| tree_bounds(&node))
++        } else { tree_bounds(&node) };
+         node.effects = self.effects(id, world, bounds);
+@@ -348,2 +464,3 @@
          Ok(match &class.0.to_be_bytes() {
 +            _ if Self::adjustment_tag(class) => Kind::Unsupported,
              b"Scop" => Kind::Layer,
-@@ -372,3 +474,3 @@
+@@ -372,3 +489,3 @@
              },
 -            b"TxtA" | b"TxtF" | b"TxtC" => match crate::text::read(self, id, world) {
 +            b"TxtA" | b"TxtF" | b"TxtC" | b"CPTx" | b"TxtS" => match crate::text::read(self, id, world) {
                  Some(t) => Kind::Text(t),
-@@ -455,2 +557,3 @@
+@@ -455,2 +572,3 @@
                  (Some(b"InnS"), Some(color)) => out.push(Effect::InnerShadow { color, opacity, radius: len(b"Radi"), distance: len(b"Offs"), angle }),
 +                (Some(b"InnG"), Some(color)) => out.push(Effect::InnerGlow { color, opacity, radius: len(b"Radi") }),
                  (Some(b"OutG"), Some(color)) => out.push(Effect::OuterGlow { color, opacity, radius: len(b"Radi") }),
-@@ -461,3 +564,4 @@
+@@ -461,3 +579,4 @@
                  (Some(b"Strk"), _) => self.warn("gradient outline effects (left out)"),
 -                (Some(b"BevE" | b"EmbE"), _) => {
 +                (Some(b"BevE" | b"EmbE" | b"PhgB"), _) => {
 +                    if s.is(e,b"PhgB") { self.warn("3D lighting (approximated by bevel)"); }
                      // No radius, no bevel (as Affinity draws it).
-@@ -498,3 +602,3 @@
+@@ -498,3 +617,3 @@
                  (Some(b"ColO"), None) => self.warn("colour overlay effects that could not be read (left out)"),
 -                (Some(b"Gaus"), _) => self.warn("blur effects (left out)"),
 +                (Some(b"Gaus"), _) => out.push(Effect::Blur { opacity, radius: len(b"Radi") }),
                  _ => self.warn("layer effects of other kinds (left out)"),
-@@ -502,32 +606,95 @@
+@@ -502,32 +621,95 @@
          }
 -        for a in self.objs(id, b"AdCh") {
 -            if let Some(effect) = self.attached_recolor(a) {
@@ -402,7 +420,7 @@
 +        Ok(out)
 +    }
      fn effect_blend(&mut self, e: ObjId) -> Blend {
-@@ -567,4 +734,4 @@
+@@ -567,4 +749,4 @@
                  }
 -            } else if class == Tag::of(b"RcRA") {
 -                // Handled in `effects` as a colour overlay.

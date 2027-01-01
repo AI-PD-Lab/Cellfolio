@@ -1043,7 +1043,7 @@ const AffinityDocuments = (() => {
     return place({ kind: 'table', table, w: sum(widths), h: sum(heights) }, ...center, axes, notes)
   }
 
-  function maskFor(entry, o, view, notes) {
+  function localSpace(o, view) {
     const phi = ((o.rot || 0) * Math.PI) / 180,
       u = Math.cos(phi),
       v = Math.sin(phi)
@@ -1053,19 +1053,26 @@ const AffinityDocuments = (() => {
         dy = point[1] - o.y - o.h / 2
       return [(dx * u + dy * v) / o.w + 0.5, (dy * u - dx * v) / o.h + 0.5]
     }
+    return local
+  }
+  function localGradient(value, o, local, notes) {
+    const [a, b, c, d, tx, ty] = value.matrix
+    const [x, y] = local(tx, ty),
+      [ax, ay] = local(tx + a, ty + b),
+      [bx, by] = local(tx + c, ty + d)
+    const matrix = [(ax - x) * o.w, (ay - y) * o.h, (bx - x) * o.w, (by - y) * o.h, x * o.w, y * o.h]
+    return paint(
+      { ...value, matrix },
+      'fill',
+      { x: 0, y: 0, w: o.w, h: o.h },
+      { s: 1, point: (a, b) => [a, b] },
+      notes,
+    )
+  }
+  function maskFor(entry, o, view, notes) {
+    const local = localSpace(o, view)
     if (entry.fade) {
-      const [a, b, c, d, tx, ty] = entry.fade.matrix
-      const [x, y] = local(tx, ty),
-        [ax, ay] = local(tx + a, ty + b),
-        [bx, by] = local(tx + c, ty + d)
-      const matrix = [(ax - x) * o.w, (ay - y) * o.h, (bx - x) * o.w, (by - y) * o.h, x * o.w, y * o.h]
-      const v = paint(
-        { ...entry.fade, matrix },
-        'fill',
-        { x: 0, y: 0, w: o.w, h: o.h },
-        { s: 1, point: (a, b) => [a, b] },
-        notes,
-      )
+      const v = localGradient(entry.fade, o, local, notes)
       if (!v.stops || !['linear', 'radial'].includes(v.type)) {
         notes.add('An unsupported transparency field was omitted.')
         return
@@ -1286,22 +1293,15 @@ const AffinityDocuments = (() => {
         appearance.effects = state.effects
           .slice(-16)
           .map((v) => {
-            if (
-              v.type === 'overlay' &&
-              v.paint?.stops &&
-              o.kind === 'path' &&
-              !o.noFill &&
-              (appearance.paints?.length || 0) < 16
-            ) {
-              const p = paint(v.paint, 'fill', o, view, notes)
-              p.name = 'Gradient overlay'
-              p.blend = blend(v.blend, notes)
-              p.opacity *= clamp(v.alpha ?? 1)
-              const stack = appearance.paints ?? [
-                { kind: 'fill', type: 'solid', color: o.color, primary: true },
-              ]
-              appearance.paints = [...stack, p]
-              return
+            if (v.type === 'overlay' && v.paint?.stops?.length > 1) {
+              const p = localGradient(v.paint, o, localSpace(o, view), notes)
+              if (p?.stops && ['linear', 'radial', 'conical'].includes(p.type))
+                return {
+                  ...p,
+                  kind: 'gradientOverlay',
+                  blend: blend(v.blend, notes),
+                  opacity: p.opacity * clamp(v.alpha ?? 1),
+                }
             }
             return effect(v, view, notes)
           })
@@ -1315,7 +1315,10 @@ const AffinityDocuments = (() => {
         'Choose fewer pages or a smaller document to stay within the project size limit.',
       )
       things.push(o)
-      note(o.kind)
+      if (o.vector?.paths) {
+        note('artwork')
+        counts.parts = (counts.parts || 0) + o.vector.paths.length
+      } else note(o.kind)
       return true
     }
     const clip = (path, evenOdd = false) => ({
@@ -1384,6 +1387,87 @@ const AffinityDocuments = (() => {
           else walk(n, { ...parent, effects: scopes[i] })
         }
     }
+    // A group effect operates on the composited artwork. Repeating it on
+    // individual paths changes overlaps, and creates a filter per curve.
+    // Preserve group names as part selections without changing paint order.
+    function styledGroup(n) {
+      if (
+        options.curves === 'layers' ||
+        n.kind !== 'group' ||
+        !n.children?.length ||
+        n.path?.length ||
+        !(
+          n.effects?.length ||
+          n.adjustments?.length ||
+          n.opacity < 1 ||
+          n.transparency ||
+          n.mask?.length ||
+          n.pixelMask
+        )
+      )
+        return
+      const paths = [],
+        sets = [],
+        used = new Set(),
+        messages = new Set()
+      let remaining = 24000,
+        count = 0,
+        bytes = 0
+      function add(node, depth) {
+        if (
+          ++count > 24000 ||
+          depth > 32 ||
+          node.visible === false ||
+          node.locked ||
+          node.effects?.length ||
+          node.adjustments?.length ||
+          node.transparency ||
+          node.mask?.length ||
+          node.pixelMask ||
+          (node.blend && !['Normal', 'PassThrough'].includes(node.blend))
+        )
+          return false
+        if (node.kind === 'group') {
+          if (node.opacity < 1 || node.path?.length || !node.children?.length) return false
+          const first = paths.length
+          for (const child of node.children) if (!add(child, depth + 1)) return false
+          const length = paths.length - first
+          const base = label(node.name).slice(0, 70).trim()
+          if (base && length) {
+            if (sets.length >= 128 || length > remaining) return false
+            let name = base
+            for (let i = 2; used.has(name.toLowerCase()); i++) {
+              const suffix = ' ' + i
+              name = base.slice(0, 70 - suffix.length) + suffix
+            }
+            used.add(name.toLowerCase())
+            sets.push({ name, slots: Array.from({ length }, (_, i) => first + i) })
+            remaining -= length
+          }
+          return true
+        }
+        if (
+          node.kind !== 'path' ||
+          node.children?.length ||
+          paths.length >= 12000 ||
+          node.strokes?.some((v) => v.profile?.length)
+        )
+          return false
+        const part = shape(node, view, messages)
+        if (!part || part.kind !== 'path' || (bytes += part.d.length) > 8 * 1024 * 1024) return false
+        if (node.name) part.layerName = label(node.name)
+        if (node.opacity < 1) part.opacity = (part.opacity ?? 1) * clamp(node.opacity)
+        paths.push(part)
+        return true
+      }
+      for (const child of n.children) if (!add(child, 1)) return
+      if (paths.length < 2) return
+      const result = VectorArtwork.group(paths, label(n.name, 'Vector artwork'))
+      if (!result) return
+      if (sets.length) result.partSets = PartSets.validate(sets, paths.length)
+      for (const message of messages) notes.add(message)
+      return result
+    }
     function walk(n, parent) {
       if (n.visible === false && !options.includeHidden) {
         note('hidden')
@@ -1391,8 +1475,9 @@ const AffinityDocuments = (() => {
       }
       if (n.kind === 'master' && options.masters === 'omit') return
       const hasChildren = !!n.children?.length
+      const artwork = styledGroup(n)
       let folders = parent.folders
-      if (hasChildren) {
+      if (hasChildren && !artwork) {
         if (folders.length >= 23) notes.add('Some nested groups were flattened to keep layers editable.')
         else {
           const group = { id: uid(), name: label(n.name, layerNames[n.kind] || 'Group') }
@@ -1402,7 +1487,7 @@ const AffinityDocuments = (() => {
         }
       }
       const mode = blend(n.blend, notes)
-      if (hasChildren && (n.opacity < 1 || mode !== 'normal' || n.effects?.length))
+      if (hasChildren && !artwork && (n.opacity < 1 || mode !== 'normal' || n.effects?.length))
         notes.add('Group opacity, blends and effects apply to each member. Check overlapping artwork.')
       const masks = parent.masks.slice()
       if (n.mask?.length) masks.push(clip(n.mask))
@@ -1418,6 +1503,10 @@ const AffinityDocuments = (() => {
           (Array.isArray(n.transparency) ? ink(n.transparency, notes).opacity : 1),
         effects: chain([...adjustments(n), ...(n.effects || [])], parent.effects),
         blend: mode === 'normal' ? parent.blend : mode,
+      }
+      if (artwork) {
+        insert(artwork, n, state)
+        return
       }
       let top
       if (n.kind === 'path' || n.kind === 'artboard') {
@@ -1449,16 +1538,26 @@ const AffinityDocuments = (() => {
     siblings(item.nodes, root)
     if (counts.hidden) notes.add('Hidden layers were omitted. Enable Include hidden layers to keep them.')
     if (!things.length) notes.add('At least one page has no supported visible artwork.')
-    const grouped=VectorArtwork.compact(things,options.curves)
-    if(grouped.parts){
-      notes.add(VectorArtwork.note(grouped))
-      counts.parts=grouped.parts
-      counts.artwork=grouped.layers
-      counts.path-=grouped.parts
+    const grouped = VectorArtwork.compact(things, options.curves)
+    if (grouped.parts) {
+      counts.parts = (counts.parts || 0) + grouped.parts
+      counts.artwork = (counts.artwork || 0) + grouped.layers
+      counts.path = Math.max(0, (counts.path || 0) - grouped.parts)
     }
-    check(grouped.things.length<=1500,'This page exceeds 1,500 layers. Try grouping curves as editable parts or choose another page.')
+    if (counts.parts) notes.add(VectorArtwork.note({ parts: counts.parts, layers: counts.artwork }))
+    check(
+      grouped.things.length <= 1500,
+      'This page exceeds 1,500 layers. Try grouping curves as editable parts or choose another page.',
+    )
     return {
-      page: { id: uid(), name: item.name, w, h, things:grouped.things, ...(printWidth ? { printWidth } : {}) },
+      page: {
+        id: uid(),
+        name: item.name,
+        w,
+        h,
+        things: grouped.things,
+        ...(printWidth ? { printWidth } : {}),
+      },
       counts,
     }
   }

@@ -303,7 +303,7 @@ const AssistantSkills = (() => {
     if (
       !key &&
       AssistantTones.intent(raw) &&
-      (/\b(?:live|display|adjustment|effects?|curve|levels|s-curve|selected (?:layers?|artwork))\b/i.test(
+      (/\b(?:live|display|adjustment|gradient overlay|effects?|curve|levels|s-curve|selected (?:layers?|artwork))\b/i.test(
         raw,
       ) ||
         /\b(?:contrast|brightness|saturation)\b.*\d\s*%/i.test(raw))

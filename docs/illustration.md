@@ -139,6 +139,19 @@ Select a layer and open **Appearance → Masks**. Add a rectangle or ellipse, th
 
 Use **Show combined mask** while dragging. White reveals the artwork, gray makes it translucent and black hides it. Switch back to **Show artwork** before judging its appearance in the figure. You can mix shape masks with gradients and photos, hide individual masks or reorder them. The first visible mask at the bottom sets the starting area.
 
+### Color a layer with a gradient
+
+Select a cell, label, curve or picture. In **Appearance → Effects**, add **Gradient overlay**. The gradient follows the layer as you rotate or resize it. You can turn it off at any time to see the original colors.
+
+<p align="center"><img src="images/gradient-overlay.png" width="960" alt="The radial gradient on a T cell blends peach, pink and violet while the original texture shows through"></p>
+
+1. Choose **Radial** and drag the center to the lit side of the object. Drag the second handle to set the reach. For a stripe or a directional wash, try **Linear**.
+2. Select a stop to edit color and opacity. Click between two stops to add one. Adjust the midpoint to favor one color.
+3. Choose **Color** to retain the original shading, **Multiply** to darken it or **Normal** to use the gradient directly. Lower the strength to let more of the drawing show through.
+4. To keep the gradient off a cell’s nucleus, choose **Shape or fade** or **Paint mask** on the overlay. To recolor the nucleus itself, use **Edit parts**.
+
+A **Gradient map** assigns colors by brightness. An **Overlay** positions colors on the layer. Both support masks and can be revised later.
+
 ### Limit an effect to a shape or fade
 
 Select a layer and choose **Appearance → Effects**. Select an effect such as **Hue shift** and choose **Shape or fade**. Start with an ellipse, rectangle, linear fade or radial fade. You can also use an existing mask or the outline of a separate shape. Cellfolio copies the outline into the selected layer’s coordinates, so moving the source later leaves this mask in place.
@@ -334,9 +347,11 @@ Keep the original file. The reader recovers supported curves, multiple fills and
 
 In **Open a layered drawing**, leave **Curves** on **Automatic** to keep ordinary pages as separate layers. If a page would exceed the layer limit, Cellfolio collects adjacent, simply painted curves into vector layers. You can also choose **Group as editable parts** on smaller pages, or **Separate layers** for a page that fits. The report lists the number of parts and vector layers.
 
-- **Edit parts** changes individual shapes inside the layer. Select by color, move a path, edit its nodes or save a named selection. Automatic grouping preserves drawing order and folder boundaries. Text, masked layers, filters and complex paints stay separate. Large SVGs use automatic grouping too.
+A group of compatible curves with an effect, mask or shared opacity stays together so the effect applies once to the finished artwork. Named subgroups become saved part selections. **Separate layers** applies group effects to the individual members instead. Check overlapping areas if you choose this option.
+
+- **Edit parts** changes individual shapes inside the layer. Select by color, move a path, edit its nodes or save a named selection. Automatic grouping preserves drawing order, solid colors, linear gradients and radial gradients. Text, individually masked curves and complex paints stay separate. Large SVGs use automatic grouping too.
 - To make your own vector layer, select adjacent curves, rectangles or ellipses in one folder. Right-click and choose **Combine as artwork**. Name the layer and choose **Combine**. Rectangles and ellipses become paths. Choose **Keep original layers** to add the new layer as a copy.
-- To edit some curves directly on the canvas, select the vector artwork and choose **Expand**. Pick all parts, a saved set or a range. The preview highlights the chosen paths. The other parts stay together on either side of the new curves in the layer stack. You can also expand traced images.
+- To edit some curves directly on the canvas, select the vector artwork and choose **Expand**. Pick all parts, a saved set or a range. The preview highlights the chosen paths. The other parts stay together on either side of the new curves in the layer stack. You can also expand traced images. On a layer with effects, **Expand** copies the chosen parts with their own fills and strokes. The original keeps its masks, effects and saved selections.
 
 <p align="center"><img src="images/expand-curves.png" width="960" alt="Fourteen selected paths highlighted in a larger drawing, with a preview of the layer count after expanding"></p>
 
@@ -352,7 +367,7 @@ Choose **Export** and select the `.af` format. Select the artboards you want to 
 
 - **Editable adjustments** retain supported color corrections at the start of the effect stack. Keep corrections below shadows and outlines in the list. Smooth curves become natural cubic splines through the same points. Check the report for any rendered layers.
 - **Live filters** include Gaussian blur before or between color adjustments and blur with **Preserve transparency**. The report lists them separately from layer effects. Exposure stays editable with an offset of 0 and output gamma of 1. Check soft edges and tonal values against the saved preview.
-- **Live effects** keep shadows, glows, outlines, color overlays, blur, bevels and embossing editable. Select the layer and open **Appearance** to change their order and strength. Give highlights their own strength or blend a colored overlay with the drawing. The export report counts live effects. When an effect uses spread or a stack includes unsupported settings, Cellfolio renders the stack together on its own layer. Check lighting, blur edges and stacking after reopening.
+- **Live effects** keep shadows, glows, outlines, color and gradient overlays, blur, bevels and embossing editable. Linear, radial and conical overlays can stay live with sRGB blending between stops and no repeat. Masks on individual effects, other interpolation settings and more complex gradients use pixels on the affected layer. Select the layer and open **Appearance** to change their order and strength. Give highlights their own strength or blend a colored overlay with the drawing. The export report counts live effects. When a shadow or glow uses spread or a stack includes unsupported settings, Cellfolio renders the stack together on its own layer. Check lighting, blur edges and stacking after reopening.
 - **Embed full pictures** is off by default. Turn it on to retain supported PNG and JPEG files at their original resolution with editable crop masks. These files include pixels outside the crop, source filenames and file metadata. Check the original picture count in the report. Unsupported edits and images processed in Image Lab use rendered pixels. For sensitive pictures, keep this option off and choose **One image per page**.
 - **Image scale** controls the resolution of images and effects that need rendering. The report lists any extra pixel layers. **One image per page** flattens everything to preserve the rendered layout.
 - **Include hidden layers** is off by default. Keep it off when sharing a figure. Clipping masks can be removed in another editor, revealing the artwork outside the mask. Choose flattened pages for a view-only rendering. Use **Credits** to save an attribution file. The document also includes artwork credits in its description.
