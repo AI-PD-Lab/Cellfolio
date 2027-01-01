@@ -15,7 +15,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [49 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [50 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -209,7 +209,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 49 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 50 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
 **[Browse nine editable workbooks](docs/workbooks.md)** to try all 297 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
