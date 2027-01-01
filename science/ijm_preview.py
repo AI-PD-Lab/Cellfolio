@@ -16,6 +16,8 @@ READ_ONLY = {
     "analyze.clear_results",
     "regions.manage",
     "regions.readout",
+    "results.edit",
+    "results.calculate",
     "overlay.add",
     "overlay.from_manager",
     "overlay.remove",
@@ -125,6 +127,8 @@ class Preview:
         session.measurements = list(source.measurements)
         session.results.rows = list(source.results.rows)
         session.results.columns = list(source.results.columns)
+        # Table operations copy records before any change.
+        session.tables = dict(source.tables)
         session.roi_manager.rois.extend(dict(v) for v in source.roi_manager.rois)
         self.session = session
 

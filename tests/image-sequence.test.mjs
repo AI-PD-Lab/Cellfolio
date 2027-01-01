@@ -54,7 +54,7 @@ test('All image actions can be chosen by their catalog ID for a subsequent step'
     ...catalog.commands.map((t) => 'image:' + t.id),
     ...catalog.layers.effects.map((t) => 'effect:' + t.id),
   ]
-  assert.equal(ids.length, 537)
+  assert.equal(ids.length, 539)
   for (const id of ids) {
     const action = C.follow(previous, id)
     assert.equal(action?.step.id, id, id)
@@ -324,4 +324,150 @@ test('The sampling example updates all 45 playback frames and only the moved sig
     }
   }
   assert.equal(records.get(id).doc.things.find((o) => o.imageLab).imageLab.recipe.steps[2].roi.x, 108)
+})
+
+test('Result prompts use named fields, specific tables and safe formula references', () => {
+  const T = E.author.ImageTables
+  for (const [text, values] of [
+    [
+      'Sort measurements by Mean descending',
+      { action: 'Sort descending', column: 'Mean', table: 'Measurements' },
+    ],
+    [
+      'Label measurement 2 as “Center left”',
+      { action: 'Set text', column: 'Label', row: 2, label: 'Center left' },
+    ],
+    ['Copy measurements to "Summary"', { action: 'Copy table', table: 'Measurements', target: 'Summary' }],
+    [
+      'Sort table "Summary" by "Area" ascending',
+      { action: 'Sort ascending', table: 'Summary', column: 'Area' },
+    ],
+    [
+      'Rename measurement column Mean to "Brightness"',
+      { action: 'Rename column', column: 'Mean', target: 'Brightness' },
+    ],
+    [
+      'Center the Mean measurements',
+      { column: 'Centered', table: 'Measurements', formula: 'col("Mean") - mean(col("Mean"))' },
+    ],
+    [
+      'Add a results column "Integrated" = Area * Mean',
+      { column: 'Integrated', table: 'Measurements', formula: 'col("Area") * col("Mean")' },
+    ],
+    [
+      'Calculate the running mean of Mean in table "Overview"',
+      { column: 'Running mean', table: 'Overview', formula: 'running_mean(col("Mean"))' },
+    ],
+  ]) {
+    const expected = C.step('image:results.' + (values.action ? 'edit' : 'calculate'), values)
+    assert.equal(E.author.StudioAssistant.route({ question: text }).skill, 'image', text)
+    assert.deepEqual(C.follow(previous, text), { step: expected })
+    assert.deepEqual(E.author.AssistantImage.infer(expected.id, text), values)
+  }
+  for (const text of [
+    'Do not copy measurements to "Sheet"',
+    'Delete all results',
+    'Sort by x',
+    'How do I label measurement 3?',
+    'Sort measurements by Mean and delete the top row',
+    'Add a results column "A" = import("os")',
+    'Add a results column "B" = Mean + Area + Mean',
+    'Clear measurements',
+    'Call it "Scaled mean"',
+  ])
+    assert.equal(T.request(text), null, text)
+  assert.equal(T.show({ op: 'results.edit', params: { action: 'Sort descending' } }, 'value'), false)
+  assert.equal(T.show({ op: 'results.edit', params: { action: 'Delete rows' } }, 'last'), true)
+})
+test('Recorded tables and edited calculations replay after a chat preview and package round trip', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the science worker')
+  t.after(() => sc.close())
+  const records = new Map()
+  const run = service(
+    E,
+    {
+      write: (r) => records.set(r.id, structuredClone(r)),
+      read: (key) => structuredClone(records.get(key)),
+    },
+    'cellfolio://studio',
+    sc,
+  ).execute
+  const sources = [{ sample: 'spots' }]
+  const recording = {
+    source:
+      'for(i=0;i<4;i++){makeRectangle(10+i*36,30,30,47);run("Measure");setResult("Label",nResults-1,"R"+i);}updateResults();',
+  }
+  const { id, object } = await run('edit_image', { name: 'Window values', sources, recording })
+  const orig = await run('read_image', { id, object })
+  const before = JSON.stringify(records.get(id))
+  let previousImage
+  const ask = async (question, size, table = 'Measurements') => {
+    const response = await run('assist_figure', {
+      ...(previousImage ? { previousImage } : { id, ids: [object] }),
+      question,
+      preview: true,
+      useModel: false,
+    })
+    previousImage = response.imagePlan
+    assert.equal(previousImage.steps.length, size)
+    assert.doesNotMatch(JSON.stringify(previousImage), /recipe|data:image|sources|bytes/)
+    assert.equal(response.tools[0].edit.arguments.dryRun, true)
+    assert.equal(JSON.stringify(records.get(id)), before)
+    assert.equal(response.image.table.name, table)
+    return response
+  }
+  await ask('Copy measurements to "Original"', 1, 'Original')
+  await ask('Label measurement 2 as "Left side"', 2)
+  await ask('Add a results column "Integrated" = Area * Mean', 3)
+  await ask('Sort measurements by "Integrated" descending', 4)
+  const sorted = await ask('Use ascending order', 4)
+  const data = sorted.image.table.values
+  assert.ok(data.every((r, i) => !i || r.at(-1) >= data[i - 1].at(-1)))
+  assert.ok(data.every((r) => Math.abs(r.at(-1) - r[1] * r[2]) < 1e-5))
+  assert.ok(data.some((r) => r.includes('Left side')))
+  await ask('Calculate the running mean of Mean in Measurements', 5)
+  const plan = await ask('Call it "Average so far"', 5)
+  const out = plan.image.table
+  assert.equal(out.headers.at(-1), 'Average so far')
+  assert.equal(out.values[0].at(-1), data[0][2])
+  assert.ok(Math.abs(out.values[1].at(-1) - (data[0][2] + data[1][2]) / 2) < 1e-6)
+  const done = await run('edit_image', { ...plan.tools[0].edit.arguments, dryRun: false })
+  const pack = await run('export_figure', { id: done.id, format: 'package', includeSources: true })
+  const opened = await run('import_figure', { package: pack.resource.blob })
+  const result = await run('read_image', { id: opened.id, object: done.object })
+  assert.deepEqual(result.tables[1].rows, orig.tables[0].rows)
+  assert.deepEqual(result.tables[0].rows, out.values)
+  assert.deepEqual((await run('read_image', { id, object })).tables, orig.tables)
+})
+
+test('The measurement preview shows a changed cell beyond its first rows and columns', () => {
+  const T = E.author.ImageTables
+  const table = {
+    name: 'Measurements',
+    headers: Array.from({ length: 40 }, (_, i) => 'Sample ' + (i + 1)),
+    rows: Array.from({ length: 100 }, (_, j) => Array.from({ length: 40 }, (_, k) => 100 * j + k)),
+  }
+  const step = {
+    op: 'results.edit',
+    params: { action: 'Set number', column: 'Sample 38', row: 88, value: 8737 },
+  }
+  const review = T.excerpt(table, step)
+  assert.deepEqual(review.headers.slice(-2), ['Sample 11', 'Sample 38'])
+  assert.equal(review.firstRow, 85)
+  assert.equal(review.columnNumbers.at(-1), 38)
+  assert.equal(review.values[3].at(-1), 8737)
+  assert.deepEqual([review.rows, review.columns], [100, 40])
+  assert.equal(
+    T.excerpt(table, { ...step, params: { ...step.params, row: 0 } })
+      .values.at(-1)
+      .at(-1),
+    9937,
+  )
+  const renamed = C.follow(
+    C.step('image:results.calculate', { column: 'Centered', formula: 'A - mean(A)' }),
+    'Call it ‘Scaled mean’',
+  )
+  assert.equal(renamed.step.values.column, 'Scaled mean')
+  assert.equal(renamed.replace, true)
 })

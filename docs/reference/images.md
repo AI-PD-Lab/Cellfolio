@@ -2,7 +2,7 @@
 
 # Image operations and layer effects
 
-The Image Lab catalog has 433 operations and 104 layer effects. Use `science_catalog` for accepted parameters and `image_example` for an editable example with simulated data. Use the operation ID or prefix a layer effect with `effect:`. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.
+The Image Lab catalog has 435 operations and 104 layer effects. Use `science_catalog` for accepted parameters and `image_example` for an editable example with simulated data. Use the operation ID or prefix a layer effect with `effect:`. Source identifies the implementation. All operations are built in. The layer list covers non-destructive adjustments and filters.
 
 Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts/reference.mjs).
 
@@ -81,6 +81,13 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | Measure a region series | `regions.readout` | Cellfolio |
 | Measure regions by channel | `regions.stats` | Cellfolio |
 | Trace saved regions | `regions.trace` | Cellfolio |
+
+## Analyze/Results (2)
+
+| Operation | ID | Source |
+| --- | --- | --- |
+| Calculate a results column | `results.calculate` | Cellfolio |
+| Edit results | `results.edit` | Cellfolio |
 
 ## Analyze/Tools (4)
 

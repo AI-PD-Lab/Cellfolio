@@ -38,7 +38,10 @@ const AssistantImage = (() => {
         field.step = p.step ?? (type === 'int' ? 1 : 'any')
       } else if (type === 'choice' && p.choices?.every((c) => typeof c === 'string'))
         field.choices = p.choices
-      else if (type === 'string' && RegionSeries.applies(code) && ['indices', 'label'].includes(key))
+      else if (['string', 'text'].includes(type) && ImageTables.applies(code)) {
+        field.type = 'string'
+        field.maxLength = key === 'formula' ? 600 : key === 'values' ? 16384 : key === 'label' ? 2048 : 120
+      } else if (type === 'string' && RegionSeries.applies(code) && ['indices', 'label'].includes(key))
         field.maxLength = key === 'indices' ? 720 : 110
       else if (!['bool', 'color'].includes(type)) continue
       fields.push(field)
@@ -61,6 +64,10 @@ const AssistantImage = (() => {
       .slice(0, 1600)
       .toLowerCase()
       .replace(/−/g, '-')
+    if (id.startsWith('image:results.')) {
+      const action = ImageTables.request(text)
+      if (action?.step.id === id) return action.step.values
+    }
     if (id.startsWith('image:regions.')) {
       const action = RegionSeries.request(text)
       if (action?.step.id === id) return action.step.values
@@ -228,6 +235,9 @@ const AssistantImage = (() => {
       if (tool.code !== (tool.effect ? step?.effect : step?.op))
         throw Error('This sample belongs to another operation.')
       if (Object.keys(parameters).length) step.params = { ...step.params, ...parameters }
+      if (tool.code === 'results.edit' && step.params) {
+        for (const k of Object.keys(step.params)) if (!ImageTables.show(step, k)) delete step.params[k]
+      }
       if (scope != null) step.scope = scope
       patch = { sources: base.sources, recipe }
     } else if (tool.effect) {

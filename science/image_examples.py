@@ -423,6 +423,9 @@ def _catalog():
     add("spots", "overlay.from_manager regions.overlap regions.stats", rois=regions)
     add("spots", "regions.manage", {"action":"Show names","width":2}, rois=regions)
     add("spots", "regions.readout", {"planes":"Displayed plane"}, rois=regions)
+    readings = [_step("regions.readout", {"planes":"Displayed plane"}, rois=regions)]
+    add("spots", "results.edit", {"action":"Set text","column":"Sample","row":1,"label":"Left window"}, before=readings)
+    add("spots", "results.calculate", {"column":"Centered","formula":'col("Mean") - mean(col("Mean"))'}, before=readings)
     add("spots", "overlay.text", {"text": "Region A", "color": "#F0F697", "font_size": 28})
     add("timelapse", "overlay.time_stamp", {"font_size": 24})
 

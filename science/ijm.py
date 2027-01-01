@@ -234,6 +234,43 @@ if (high>low) {
 }""")
 ]
 
+TABLE_EXAMPLES = [
+    dict(name="Rank four windows", text="""// Measure four windows inside the current selection.
+// Add their values to Measurements and sort a separate summary.
+getSelectionBounds(left,top,w,h);
+first = nResults;
+for (i=0; i<4; i++) {
+    width = floor(w/4);
+    makeRectangle(left+i*width,top,width,h);
+    run("Measure");
+    setResult("Label",first+i,"Window "+(i+1));
+}
+updateResults();
+
+Table.create("Window signals");
+for (i=0; i<4; i++) {
+    Table.set("Window",i,getResultLabel(first+i));
+    Table.set("Signal",i,getResult("Mean",first+i));
+}
+Table.sort("Signal");
+Table.update;
+run("Select None");"""),
+    dict(name="Calculate signal totals", text="""// Preserve the original table while sorting a summary.
+run("Measure");
+signal = Table.getColumn("Mean", "Results");
+area = Table.getColumn("Area", "Results");
+total = newArray(signal.length);
+for (i=0; i<signal.length; i++) {
+    total[i] = signal[i]*area[i];
+}
+Table.create("Signal totals");
+Table.setColumn("Mean",signal);
+Table.setColumn("Area",area);
+Table.setColumn("Integrated",total);
+Table.sort("Integrated");
+Table.update;"""),
+]
+
 SNIPPETS = [
     'Stack.setDisplayMode("grayscale");',
     "Stack.setChannel(1); setMinAndMax(0, 250);",
@@ -318,7 +355,7 @@ def describe(q):
         commands=sorted(commands, key=lambda v: v["command"].strip().rstrip(".").lower()),
         count=len(commands),
         operations=len({v["op"] for v in commands}),
-        examples=EXAMPLES + BOUND_EXAMPLES + PIXEL_EXAMPLES + REGION_EXAMPLES,
+        examples=EXAMPLES + BOUND_EXAMPLES + PIXEL_EXAMPLES + REGION_EXAMPLES + TABLE_EXAMPLES,
         metadata=[
             "getDimensions(w, h, c, z, t);",
             "getRawStatistics(n, mean, min, max, sd);",
@@ -332,6 +369,16 @@ def describe(q):
             "rows = nResults;",
             'mean = getResult("Mean", nResults - 1);',
             'label = getResultString("Label", nResults - 1);',
+            'setResult("Sample", nResults - 1, "Left");',
+            'updateResults();',
+            'label = getResultLabel(0);',
+            'Table.create("Summary");',
+            'Table.set("Value", 0, 3.2, "Summary");',
+            'column = Table.getColumn("Mean", "Results");',
+            'Table.setColumn("Signal", column, "Summary");',
+            'Table.renameColumn("Value", "Adjusted", "Summary");',
+            'Table.sort("Signal", "Summary");',
+            'Table.deleteRows(1, 2, "Summary");',
             "getVoxelSize(sx, sy, sz, unit);",
             "Stack.getPosition(c, z, t);",
             "getMinAndMax(low, high);",
@@ -419,7 +466,7 @@ def convert(name, args, ops, records, pending, notes, prefer):
         step, warnings = translate(records, ops, args[0], args[1] if len(args) == 2 else "", prefer)
         notes.extend(warnings)
         return step
-    if name == "@managerStep":
+    if name in ("@managerStep", "@tableStep"):
         key, params = args
         return dict(op=key, params=checks(ops[key], params), scope="stack")
     if name == "@list":
@@ -702,6 +749,10 @@ def write_step(step, ops, records):
         line = "setAutoThreshold(" + quoted(p["method"] + (" dark" if p["dark_background"] else "")) + ");"
     elif key == "threshold.set":
         line = "setThreshold(" + stringify(p["lower"]) + ", " + stringify(p["upper"]) + ");"
+    elif key == "results.edit":
+        from ijm_tables import recording
+
+        line = recording(p)
     elif key in ("regions.manage", "regions.readout"):
         from ijm_manager import recording
 
@@ -727,6 +778,11 @@ def write_step(step, ops, records):
     expected = read(line, key.startswith("fiji."))["recipe"]["steps"][0]
     require(expected["op"] == key, "The command would use a different operation.")
     actual = op.coerce_params(expected["params"])
+    if key == "results.edit" and p["action"] == "Set column":
+        from image_tables import unpack
+
+        if unpack(p["values"]) == unpack(actual["values"]):
+            actual["values"] = p["values"]
     missing = [k for k in p if p[k] != actual[k]]
     require(not missing, "These settings cannot be preserved in the recording: " + ", ".join(missing) + ".")
     if op.kind == "plane" or key.startswith("fiji."):

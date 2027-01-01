@@ -290,6 +290,8 @@ registration.tile_grid
 restore.blur
 restore.detail
 restore.psf
+results.calculate
+results.edit
 scan.compare
 scan.kinetics
 scan.map

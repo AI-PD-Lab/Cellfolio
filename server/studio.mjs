@@ -3789,10 +3789,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       simulated: input.sources.some((o) => o.sample),
     }
     result.preview = outcome.preview
-    if (outcome.tables.length)
-      result.image.table = editor.AssistantData.excerpt(
-        prefix.length ? outcome.tables.at(-1) : outcome.tables[0],
-      )
+    if (outcome.tables.length) {
+      const selected = editor.ImageTables.index(input.recipe.steps.at(-1), outcome, true)
+      result.image.table = selected >= 0
+        ? editor.ImageTables.excerpt(outcome.tables[selected], input.recipe.steps.at(-1))
+        : editor.AssistantData.excerpt(prefix.length ? outcome.tables.at(-1) : outcome.tables[0])
+    }
   }
   async function traceIcon(a) {
     check(!!a.object !== !!a.src, 'Choose either an image layer or embedded pixels.')

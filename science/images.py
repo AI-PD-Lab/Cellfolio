@@ -55,6 +55,7 @@ SAFE_FIELDS = {
 LOCAL = (
     "pixel_ops",
     "region_series",
+    "image_tables",
     "restoration",
     "unmix",
     "light_stack",
@@ -83,6 +84,7 @@ def runtime():
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
         import region_series  # noqa: F401
+        import image_tables  # noqa: F401
         import scanlines  # noqa: F401
         import restoration  # noqa: F401
         import unmix  # noqa: F401
@@ -174,6 +176,10 @@ def image_catalog():
             import light_stack
 
             commands[-1]["stackGuide"] = light_stack.GUIDE
+        if d["id"].startswith("results."):
+            import image_tables
+
+            commands[-1]["tableGuide"] = image_tables.GUIDE
         if d["id"].startswith("restore."):
             import restoration
 
@@ -297,8 +303,8 @@ def configure(session, settings, roi=None):
     fields(
         cal, {"pixel_width", "pixel_height", "pixel_depth", "unit", "frame_interval", "time_unit", "value_unit"}
     )
-    if set(cal).intersection({'unit', 'pixel_width', 'pixel_height'}):
-        img.metadata.pop('scan_axes', None)
+    if set(cal).intersection({"unit", "pixel_width", "pixel_height"}):
+        img.metadata.pop("scan_axes", None)
     for k, v in cal.items():
         if k.endswith("unit"):
             require(isinstance(v, str) and len(v) <= 20, "Provide a short unit name.")
@@ -654,10 +660,11 @@ def draw(img, session, settings, notes):
             return result
     if img.overlay and settings.get("overlays", True):
         result = blend_images(result, img, session, notes)
+
         def display_item(item):
             if not item.get("cellfolio_manager"):
                 return True
-            c = item.get("position",{}).get("c")
+            c = item.get("position", {}).get("c")
             if c is None:
                 return True
             if d.mode == "composite":
@@ -665,7 +672,12 @@ def draw(img, session, settings, notes):
             return c == d.c
 
         rgb = burn_overlay(
-            np.asarray(result.convert("RGB")).copy(), [r for r in img.overlay if display_item(r)], img, d.t, d.z, session.settings
+            np.asarray(result.convert("RGB")).copy(),
+            [r for r in img.overlay if display_item(r)],
+            img,
+            d.t,
+            d.z,
+            session.settings,
         )
         rendered = Image.fromarray(np.ascontiguousarray(rgb))
         if "A" in result.getbands():
@@ -855,6 +867,10 @@ def run_step(session, step, index, ops, output, active_roi, *, scan_number=0):
             response = op.func(ctx, **op.coerce_params(params))
             img.replace_data(response.data)
             return {"op": key, "message": response.message}
+        if key == "results.edit":
+            # Plot values precede native result tables. They remain unchanged
+            # even if a named copy is edited in a later step.
+            session._plot_tables = output.get("tables", [])
         return session.run_op(key, params, scope=scope, roi=roi, record=False)
 
     if scan_number:
@@ -920,11 +936,11 @@ def recording_plan(spec, session, roi=None):
     import ijm
 
     source = brief(session.active)
-    saved=session.roi_manager.rois
-    desc={k:source[k] for k in ("shape","display","calibration","rgb")}
-    desc["display"]={**desc["display"],"channels":desc["display"]["channels"][:96]}
+    saved = session.roi_manager.rois
+    desc = {k: source[k] for k in ("shape", "display", "calibration", "rgb")}
+    desc["display"] = {**desc["display"], "channels": desc["display"]["channels"][:96]}
     desc.update(region=roi, regions=list(saved[:1000]), regionCount=len(saved))
-    return ijm.job({**spec,"image":desc}, context=(session,roi))
+    return ijm.job({**spec, "image": desc}, context=(session, roi))
 
 
 def resolve_recording(recording, session):
@@ -1129,7 +1145,9 @@ def image_job(body, *, inspect_recording=None):
             scan = isinstance(step, dict) and str(step.get("op", "")).startswith("scan.")
             if scan:
                 scan_number += 1
-            active_roi = run_step(session, step, i, ops, output, active_roi, scan_number=scan_number if scan else 0)
+            active_roi = run_step(
+                session, step, i, ops, output, active_roi, scan_number=scan_number if scan else 0
+            )
         except (ValueError, TypeError, KeyError, IndexError, ArithmeticError, RuntimeError) as error:
             raise ValueError(f"Step {i + 1} · {str(error)[:350]}") from None
     del output["_includeScan"]
@@ -1147,7 +1165,7 @@ def image_job(body, *, inspect_recording=None):
         output["engine"] += " · LibRaw " + ", ".join(sorted(camera_versions))
     active_roi = configure(session, recipe, active_roi)
     if inspect_recording is not None:
-        return recording_plan(inspect_recording,session,active_roi)
+        return recording_plan(inspect_recording, session, active_roi)
     img = session.active
     if "tone" in recipe:
         import light_ops
@@ -1172,6 +1190,11 @@ def image_job(body, *, inspect_recording=None):
                 "Only the first 500 regions are outlined. Measurement tables include all objects."
             )
     output["threshold"] = session.thresholds.get(img.id)
+    if output["tables"]:
+        output["plotTables"] = len(output["tables"])
+    empty = [name for name, t in session.tables.items() if not t.get("columns") or not len(t.get("rows", []))]
+    if empty:
+        output["emptyTables"] = empty
     if session.results.rows:
         add_table(output, "Measurements", session.results.columns, session.results.rows)
     for name, table in session.tables.items():

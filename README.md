@@ -12,7 +12,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 ![Source version](https://img.shields.io/badge/source%20version-3.9.0--dev-536785)
 [![Artwork](https://img.shields.io/badge/icons-6%2C586-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-298-286ab1)](docs/reference/data.md)
-[![Image tools](https://img.shields.io/badge/image%20tools-433-b24a79)](docs/reference/images.md)
+[![Image tools](https://img.shields.io/badge/image%20tools-435-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
 [Download](#quick-start) · [Gallery](#gallery) · [56 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
@@ -160,7 +160,7 @@ Use **Arrange results** to combine fitted curves, predictions and tables from on
 
 Try any image tool in **Image Lab → Examples**, or type “Analyze particles” in the assistant and choose **Sample**. You can change the threshold, check which objects were counted and add the result as a separate image.
 
-Review slices and channels, calibrate an image, segment objects, edit tracks and [follow named regions across a stack](docs/guide.md#image-lab). Image Lab includes the [Lumen processing library](science/lumen/UPSTREAM.md) and 30 [built-in filters and measurements](tests/fixtures/README.md). All 433 operations run inside Cellfolio without installing another imaging program. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
+Review slices and channels, calibrate an image, segment objects, edit tracks and [follow named regions across a stack](docs/guide.md#image-lab). Double-click a measurement to edit it or add a calculated column that updates with each image. Image Lab includes the [Lumen processing library](science/lumen/UPSTREAM.md) and 30 [built-in filters and measurements](tests/fixtures/README.md). All 435 operations run inside Cellfolio without installing another imaging program. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
 
 <p align="center"><img src="docs/images/volume.png" width="930" alt="Two-channel synthetic bead volume with rotation, density and clipping controls"></p>
 
@@ -213,7 +213,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 **[Browse all 56 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
-**[Browse nine editable workbooks](docs/workbooks.md)** to try all 298 data methods, 433 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
+**[Browse nine editable workbooks](docs/workbooks.md)** to try all 298 data methods, 435 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
 | Example | What to try |
 | --- | --- |

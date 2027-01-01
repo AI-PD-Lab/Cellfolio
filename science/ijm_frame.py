@@ -10,6 +10,7 @@ import math
 import re
 from core import finite, integer, require
 import ijm_selection
+import ijm_tables
 from ijm_pixels import OUTPUTS as PIXEL_OUTPUTS
 
 CAL = ("pixel_width", "pixel_height", "pixel_depth", "unit")
@@ -69,6 +70,7 @@ def scale_text(x):
 class Frame:
     def __init__(self, description, records, create):
         self.records = records
+        self.table = ijm_tables.PRIMARY
         self.notes = []
         self.bound = set()
         self.stale = None
@@ -190,6 +192,8 @@ class Frame:
         return [finite(c[k], k, -1e12, 1e12) for k in ("min", "max")]
 
     def observe(self, name, args):
+        if name in ijm_tables.STATEMENTS:
+            return ijm_tables.statement(self, name, args)
         k = None
         if name == "run" and args and isinstance(args[0], str):
             record = self.records.get(args[0])

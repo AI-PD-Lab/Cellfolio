@@ -13,6 +13,7 @@ import re
 from core import require, integer
 from ijm_frame import QUERIES, SCALARS
 import ijm_pixels
+import ijm_tables
 from ijm_selection import READS as SELECTION_READS
 from ijm_inputs import Inputs, PROMPTS, GETTERS
 
@@ -225,6 +226,7 @@ class Reader:
             and name not in ("true", "false", "newArray", "PI")
             and name not in SCALARS
             and name not in ijm_pixels.READS
+            and name not in ijm_tables.READS
             and name not in SELECTION_READS,
             "Choose another variable.",
         )
@@ -286,7 +288,7 @@ class Reader:
             token = self.items[self.at][0]
             line = self.line
             key = self.take()
-            if key in ("Math", "Stack", "Array", "Dialog", "Roi", "RoiManager") and self.next == ".":
+            if key in ("Math", "Stack", "Array", "Dialog", "Roi", "RoiManager", "Table") and self.next == ".":
                 self.take(".")
                 key += "." + self.take(kind="name")
             if token == "string":
@@ -303,6 +305,12 @@ class Reader:
                 v = math.pi
             elif key in MATH or key in ("d2s", "lengthOf"):
                 v = constant(key, self.args(depth + 1))
+            elif key in ijm_tables.READS:
+                require(self.frame is not None, "Provide table inputs.")
+                args = [] if key in ijm_tables.PROPERTIES and self.next != "(" else self.args(depth + 1)
+                v = ijm_tables.value(self.frame.readings, key, line, args)
+                if isinstance(v, list):
+                    self.charge(v)
             elif key in ijm_pixels.READS:
                 require(self.frame is not None, "Provide image sources.")
                 args = [] if key in ("nResults", "bitDepth") and self.next != "(" else self.args(depth + 1)
@@ -514,7 +522,11 @@ class Reader:
                     if self.next and self.next != "}":
                         self.take(";")
                     continue
-                args = [] if name == "resetMinAndMax" and self.next != "(" else self.args()
+                args = (
+                    []
+                    if (name == "resetMinAndMax" or name in ijm_tables.UPDATES) and self.next != "("
+                    else self.args()
+                )
                 if name == "run" and len(args) == 2 and isinstance(args[1], str):
                     # Only substitute scalar values in option-value positions.
                     sub = re.compile(r"(?<==)&([A-Za-z_][A-Za-z0-9_]*)\b")

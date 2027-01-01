@@ -870,7 +870,7 @@ async function openImageLab({
             '">' +
             (i + 1) +
             ' · ' +
-            esc(cleanTitle(lookup(step.op))) +
+            esc(ImageTables.description(step) || cleanTitle(lookup(step.op))) +
             '</button></div>' +
             '<div class="lab-row">' +
             b('editStep:' + i, 'pencil', 'Edit') +
@@ -1132,6 +1132,12 @@ async function openImageLab({
         ) +
         '</select><div class="spacer"></div>' +
         editScan +
+        (!trial && tableIndex < (result.plotTables || 0)
+          ? b('op:results.edit', 'copy', 'Copy to edit', 'Copy plot values to a new results table')
+          : !trial
+            ? b('op:results.edit', 'pencil', 'Edit', 'Edit the results or double-click a cell') +
+              b('op:results.calculate', 'calculator', 'Add column', 'Calculate a new column on every replay')
+            : '') +
         b('csv', 'download', 'CSV') +
         b('copyResults', 'clipboard-copy', '', 'Copy results') +
         b('data', 'chart-spline', 'Data & graphs', 'Save and analyze this table', 'lab-link') +
@@ -1139,7 +1145,7 @@ async function openImageLab({
         '<div class="lab-scroll">' +
         LabUI.resultTable(t, start) +
         '</div><div class="lab-row dl-pages"><span class="lab-quiet">' +
-        (start + 1) +
+        (t.rows.length ? start + 1 : 0) +
         '–' +
         Math.min(start + 200, t.rows.length) +
         ' of ' +
@@ -1155,6 +1161,29 @@ async function openImageLab({
           start + 200 >= t.rows.length ? 'disabled' : '',
         ) +
         '</div>'
+      const grid = wrap.querySelector('.lab-results')
+      if (!trial && tableIndex >= (result.plotTables || 0)) {
+        grid.classList.add('it-editable')
+        grid.ondblclick = (event) => {
+          const td = event.target.closest('tbody td')
+          if (td) choose('results.edit', -1, [start + td.parentElement.sectionRowIndex, td.cellIndex])
+        }
+      }
+      if (ImageTables.applies(trial?.op) && tableIndex === ImageTables.index(trial, result, trialApplied)) {
+        const col = t.headers.indexOf(trial.params.column)
+        const row = trial.params.row === 0 ? t.rows.length : trial.params.row
+        if (col >= 0) {
+          const head = grid.tHead.rows[0].cells[col]
+          const target = /^Set (number|text)$/.test(trial.params.action)
+            ? grid.tBodies[0].rows[row - start - 1]?.cells[col]
+            : null
+          head.classList.add('it-focus')
+          target?.classList.add('it-focus')
+          ;(target || head).scrollIntoView({ block: 'nearest', inline: 'nearest' })
+        }
+      } else if (!trial && recipe.steps.at(-1)?.op === 'results.calculate') {
+        wrap.querySelector('.lab-scroll').scrollLeft = grid.scrollWidth
+      }
     } else
       wrap.innerHTML =
         '<div class="lab-placeholder">' +
@@ -1589,7 +1618,9 @@ async function openImageLab({
         '</div>'
       )
     function control(p) {
-      if (!RegionSeries.show(trial, p.name)) return ''
+      if (!RegionSeries.show(trial, p.name) || !ImageTables.show(trial, p.name)) return ''
+      const tableControl = ImageTables.control(trial, p, baseResult)
+      if (tableControl) return tableControl
       if (op.id === 'scan.kinetics' && p.name === 'traces') {
         const count = LineScan.readTraces(trial.params.traces).length
         return help(
@@ -1625,7 +1656,7 @@ async function openImageLab({
         type = 'chips'
         extra.choices = p.choices.map((name) => [name, name.replaceAll('_', ' ')])
       } else if (p.type === 'text') type = 'textarea'
-      else if (p.type === 'color' || (p.type === 'string' && /^#[a-fA-F0-9]{6}$/.test(val))) type = 'color'
+      else if (p.type === 'color' || (!ImageTables.applies(trial.op) && p.type === 'string' && /^#[a-fA-F0-9]{6}$/.test(val))) type = 'color'
       const el = f(k, p.label, val ?? '', type, extra)
       if (op.formulaGuide && p.name === 'formula')
         return (
@@ -1729,6 +1760,7 @@ async function openImageLab({
           help('Use the same seed to reproduce this step.')
         : '') +
       normal.map((p) => control(p) + (p.name === 'indices' ? RegionSeries.list(trial, baseResult) : '')).join('') +
+      ImageTables.widget(trial, baseResult) +
       '</div>' +
       (advanced.length ? section('Advanced', advanced.map(control).join(''), false, 'advanced') : '') +
       '<div class="lab-pad il-run">' +
@@ -1821,12 +1853,21 @@ async function openImageLab({
         : s.tables.includes(result.tables[Math.min(tableIndex, result.tables.length - 1)]?.name),
     )
   }
-  function selectResults(data, step) {
+  function selectResults(data, step, steps = []) {
     const scan = data.scans?.find((s) => s.step === step)
     const match = scan ? data.tables.findIndex((t) => scan.tables.includes(t.name)) : -1
     tableIndex = match >= 0 ? match : primaryTable(data)
     graphIndex = scan?.plots[0] ?? Math.max(0, data.plots.length - 1)
     tablePage = 0
+    const edit = steps[step]
+    const chosen = ImageTables.index(edit, data, true)
+    if (chosen >= 0) {
+      tableIndex = chosen
+      if (/^Set (number|text)$/.test(edit.params?.action)) {
+        const rows = data.tables[chosen].rows.length
+        tablePage = Math.max(0, Math.floor((Math.min(edit.params.row || rows, rows) - 1) / 200))
+      }
+    }
   }
   function primaryTable(data) {
     const i = data.tables.findIndex((t) => t.name === 'Measurements')
@@ -1864,7 +1905,7 @@ async function openImageLab({
       readout = ''
       showOriginal = false
       if (opts.reveal && answer.tables.length) {
-        selectResults(answer, opts.activeStep ?? next.steps.length - 1)
+        selectResults(answer, opts.activeStep ?? next.steps.length - 1, next.steps)
         view = opts.reveal === 'plot' && answer.plots.length ? 'plot' : 'table'
       }
       if (opts.reveal === 'image') view = 'image'
@@ -1896,10 +1937,14 @@ async function openImageLab({
     busy = false
     showOriginal = false
     if (stepResult) baseResult = stepResult
+    const tables = ImageTables.applies(trial?.op)
+    const source = ImageTables.index(trial, baseResult)
     closeTrial()
     clearDrawing()
     if (result) {
-      view = 'image'
+      view = tables && result.tables.length ? 'table' : 'image'
+      if (source >= 0) tableIndex = source
+      if (tables) tablePage = 0
       message(summary(result))
       showState()
     }
@@ -1908,10 +1953,13 @@ async function openImageLab({
   function preview(delay = 240) {
     clearTimeout(timer)
     if (!trial || (!autoPreview && delay)) return
-    if (!delay) return process(draft(), { preview: true })
+    const options = ImageTables.applies(trial.op)
+      ? { preview: true, reveal: 'table', activeStep: editing >= 0 ? editing : recipe.steps.length }
+      : { preview: true }
+    if (!delay) return process(draft(), options)
     ++index
     timer = setTimeout(() => {
-      if (trial && ready()) process(draft(), { preview: true })
+      if (trial && ready()) process(draft(), options)
     }, delay)
   }
   async function apply() {
@@ -1950,6 +1998,8 @@ async function openImageLab({
             'analyze.directionality',
             'regions.stats',
             'regions.readout',
+            'results.edit',
+            'results.calculate',
             'volume.measure',
             'regions.bands',
             'regions.overlap',
@@ -1964,7 +2014,7 @@ async function openImageLab({
       resetGridIfNeeded()
       closeTrial()
       if (reveal !== 'image' && result.tables.length) {
-        selectResults(result, activeStep)
+        selectResults(result, activeStep, next.steps)
         view = reveal === 'plot' && result.plots.length ? 'plot' : 'table'
       } else view = 'image'
       message(summary(result))
@@ -1977,7 +2027,7 @@ async function openImageLab({
     commandList()
     if (innerWidth < 890) ui.root.classList.remove('show-right')
   }
-  function choose(key, at = -1) {
+  function choose(key, at = -1, cell = null) {
     if (!baseResult) return
     const op = commands.get(key) || meta.commands.find((v) => v.shortId && v.shortId === key)
     if (!op) throw Error('Choose a supported image command.')
@@ -2040,6 +2090,7 @@ async function openImageLab({
       baseResult.classifiers?.length === 1
     )
       trial.params.model = baseResult.classifiers[0].dimensions === 3 ? 'Voxel (3D)' : 'Pixel (2D)'
+    if (ImageTables.applies(key) && at < 0) ImageTables.start(trial, op, baseResult, tableIndex, cell)
     if (RegionSeries.applies(key) && at < 0) {
       if (recipe.regionIndex != null) trial.params.indices = String(recipe.regionIndex + 1)
       if (key === 'regions.readout' && stored().shape.t * stored().shape.c * stored().shape.z > 1)
@@ -2070,10 +2121,11 @@ async function openImageLab({
       !key.startsWith('tracking.') &&
       !key.startsWith('measure.') &&
       !key.startsWith('morpho.') &&
+      !ImageTables.applies(key) &&
       key !== 'regions.readout' &&
       !['stacks.to_images', 'filters.nlmeans', 'edit.paint_stroke', 'analyze.particles'].includes(key)
     side = 'adjust'
-    view = 'image'
+    view = ImageTables.applies(key) && baseResult.tables.length ? 'table' : 'image'
     if (innerWidth < 890) {
       ui.root.classList.remove('show-left')
       ui.root.classList.add('show-right')
@@ -2082,6 +2134,7 @@ async function openImageLab({
     commandList()
     showState()
     q('#ilSettings').scrollTop = 0
+    if (cell) q('[data-bind="arg.' + (trial.params.action === 'Set number' ? 'value' : 'label') + '"]')?.select()
     if (editing >= 0) {
       stepResult = baseResult
       return loadStepInput(trial)
@@ -2115,7 +2168,11 @@ async function openImageLab({
       trialApplied = false
       lastResponseKey = null
       showOriginal = false
-      view = 'image'
+      view = ImageTables.applies(step.op) && answer.tables.length ? 'table' : 'image'
+      if (view === 'table') {
+        tableIndex = Math.max(0, ImageTables.index(step, answer))
+        tablePage = 0
+      }
       side = desiredSide
       result = baseResult = answer
       clearDrawing()
@@ -2447,6 +2504,7 @@ async function openImageLab({
   }
   ui.field = (bind, el, event) => {
     const [where, key] = bind.split('.')
+    if (where === 'formulaColumn') return
     if (where === 'brush') {
       brush = +el.value
       el.nextElementSibling.textContent = brush + ' px'
@@ -2502,6 +2560,23 @@ async function openImageLab({
       } else if (p.type === 'multichoice') {
         trial.params[key] = all('[data-bind="' + bind + '"]:checked').map((node) => node.value)
       } else trial.params[key] = value
+      if (ImageTables.applies(trial.op) && el.tagName === 'SELECT' && ['action','table','row'].includes(key)) {
+        if (key === 'row' && trial.params.action === 'Copy plot data') {
+          trial.params.row = +value
+          trial.params.table = baseResult.tables[+value - 1].name
+        }
+        ImageTables.normalize(trial, command(), baseResult, key === 'action' ? 'change' : 'table')
+        trialApplied = false
+        result = baseResult
+        const source = ImageTables.index(trial, baseResult)
+        if (source >= 0) {
+          tableIndex = source
+          view = 'table'
+        }
+        tablePage = 0
+        views()
+        rightPanel()
+      }
       if (RegionSeries.applies(trial.op) && ['action','planes','layout','pivot','indices'].includes(key)) {
         RegionSeries.normalize(trial, command())
         rightPanel()
@@ -4004,6 +4079,21 @@ async function openImageLab({
     }
     if (action === 'saveRegion' || action === 'renameRegion')
       return addRegion(action === 'saveRegion' ? null : +arg)
+    if (action === 'resultColumn' && ImageTables.applies(trial?.op)) {
+      const field = trial.op === 'results.calculate' ? 'formula' : 'column'
+      return ImageTables.insert(q('[data-bind="arg.' + field + '"]'), trial, baseResult, +arg)
+    }
+    if (action === 'resultPreset' && trial?.op === 'results.calculate') {
+      const source = q('[data-bind="formulaColumn"]')?.value
+      ImageTables.preset(trial, baseResult, arg, source)
+      trialApplied = false
+      rightPanel()
+      const column = q('[data-bind="formulaColumn"]')
+      if (column && source) column.value = source
+      if (autoPreview) preview()
+      else message('Preview the calculated column before applying.')
+      return
+    }
     if (action === 'seriesPick' && trial && RegionSeries.applies(trial.op)) {
       const area = q('.il-series-rows')?.scrollTop || 0
       RegionSeries.toggle(trial,baseResult,arg)

@@ -892,6 +892,30 @@ Recorded `roiManager("Select", newArray(1,0))` uses zero-based indices for the n
 
 With `assist_figure`, select one placed image in `ids` and ask “Measure regions 3 and 1 on every plane”. Pass `imagePlan` as `previousImage` and ask “Use one row per plane”. Previewing leaves the saved version unchanged.
 
+### Edit measurements without changing the source
+
+Use `process_image` or `edit_image` with this recipe. The new **Window readings** table keeps the measurements in descending order of integrated signal. The unchanged `Measurements` table stays in input order.
+
+```json
+{
+  "sources": [{"sample": "spots"}],
+  "recipe": {
+    "steps": [
+      {"op": "analyze.measure", "roi": {"type": "rect", "x": 10, "y": 30, "w": 36, "h": 40}},
+      {"op": "analyze.measure", "roi": {"type": "rect", "x": 50, "y": 30, "w": 36, "h": 40}},
+      {"op": "results.edit", "params": {"action": "Copy table", "target": "Window readings"}},
+      {"op": "results.calculate", "params": {"table": "Window readings", "column": "Integrated", "formula": "col(\"Area\") * col(\"Mean\")"}},
+      {"op": "results.edit", "params": {"action": "Sort descending", "table": "Window readings", "column": "Integrated"}}
+    ]
+  }
+}
+```
+
+- In `results.edit`, `row` starts at 1. For **Set number** and **Set text**, 0 appends a row. **Delete rows** includes `last`. **Set column** accepts `values` as a JSON array encoded in a string. **Copy plot data** uses a one-based `row` within the initial `plotTables` entries, their exact `table` title and a new `target`. Plot data remain unchanged.
+- In `results.calculate`, choose a new `column`. Use worksheet functions such as `running_mean`, `rank` or `diff`. The formula runs again when a previous step changes or a recipe runs in a batch. `read_image` returns the resulting tables.
+- For `image_macro`, recorded row indices start at zero. Use `setResult`, `updateResults`, `getResultLabel` or the supported `Table` commands to create, read, label, sort and edit local tables. `Results` names the primary table. Reads of a numeric column become values in the translated steps. For a fresh reading per input, pass `recording.source` to `batch_images`. Keep the native recipe for calculations, descending sorts and copies that cannot be represented in a recording.
+- With `assist_figure` select a placed image with measurements. Ask “Add a results column "Integrated" = Area * Mean”, then “Call it "Total"”. Pass the previous `imagePlan` as `previousImage` for each follow-up. “Sort measurements by "Total" descending” adds a step. “Use ascending order” revises it. For large tables, `image.table.firstRow` and `columnNumbers` indicate where an excerpt begins and which one-based columns it shows. Both default to consecutive entries starting at 1.
+
 ### Calculate a setting from the pixels
 
 For `image_macro`, send `sources` in place of `image`. A metadata-only review that reaches a pixel query returns `needsPixels: true` without a recipe. An optional `baseRecipe` supplies existing processing steps, table rows, active region and position for an appended recording. Only the new steps are returned.

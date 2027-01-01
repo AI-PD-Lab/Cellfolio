@@ -158,7 +158,7 @@ To [compare images in chat](mcp.md#compare-an-image-in-chat), paste or attach an
 
 <p align="center"><img src="images/image-example.png" width="1000" alt="Long shadow on a simulated image with editable layer controls"></p>
 
-The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 433 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 71 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
+The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 435 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 75 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
 
 | To do this | In Image Lab |
 | --- | --- |
@@ -190,6 +190,18 @@ The green rows show the values used in the calculation. Click a row to jump to i
 ![Threshold calculated from the selected plane after smoothing](images/recorded-pixels.png)
 
 **Read measurements already made.** Choose **Compare two strips** to measure the left and right quarters of the current bounds. The two means set a new display range. To reuse an earlier measurement in your own recording, choose **After my steps** and read its column with `getResult("Mean", nResults-1)`. The first Results row has index 0. **Replace my steps** starts a fresh table.
+
+**Calculate a column from the measurements.** Open **Steps → Recordings → Examples → Rank four windows** on the sample image. The recording measures four windows and sorts a copy by mean intensity. In **Results**, choose **Measurements**.
+
+1. Double-click the second label. Enter `Center left`, then choose **Apply**. For several changes, start with **Edit → Copy table** and work on a named copy.
+2. Choose **Add column**. Select **Mean** under **Quick calculation on**, choose **Running mean**, then **Preview**. The first value equals the first mean. The second averages the first two means. Apply the step.
+3. Add a column named `Integrated` with `col("Area") * col("Mean")`. Click column names to insert them. The units are area times intensity. For a sum of pixel intensities, use an area in pixels. Undefined values stay blank.
+4. Choose **Edit → Sort descending** and select **Integrated**. The whole row moves. To calculate a running mean in this order, put the sort before the running mean in **Steps**. Open an earlier step to change its settings, or disable it to see its effect.
+5. For a histogram or profile, choose **Copy to edit** in **Results**. This creates a separate table of plot values. The source graph stays intact. Use **Data & graphs** to plot the edited table.
+
+![Results preview with a running mean and a menu of quick calculations](images/result-columns.png)
+
+**Repeat a calculation on new images.** **Add column** evaluates its formula every time the recipe runs. Edits to a cell and values read by a recording become fixed entries in the translated steps. Use **Fit to batch** with the original recording to read each input again. In **Calculate signal totals**, the recording reads the measured area and mean and writes a sorted table of their products. Cellfolio stores these tables inside the image. No external files are read or written by a recording.
 
 **Follow a set of regions.** Choose **Steps → Recordings → Examples → Follow named regions**. Set **Windows** to three and apply the recording. Cellfolio places equal-width sampling windows inside the current selection bounds or across the whole image. On the two-channel example with nine slices this gives 54 measurements.
 

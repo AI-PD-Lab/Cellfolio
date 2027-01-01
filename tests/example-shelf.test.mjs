@@ -51,7 +51,7 @@ test('Gallery coverage includes each project and template exactly once, with a w
       assert.equal(assistant.examples?.[0]?.matches?.[0]?.method, method)
     }
   }
-  assert.equal(seen.size, 835)
+  assert.equal(seen.size, 837)
 })
 
 test('Common names, ambiguous terms, collections, pagination and independently opened copies', async () => {

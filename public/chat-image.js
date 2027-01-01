@@ -533,9 +533,17 @@ const ChatImage = (() => {
       d.after = frame.preview
       d.outcome = B.summary(frame)
       const i = frame.tables.findIndex((t) => t.name === 'Measurements')
+      const selectedTable = ImageTables.index(input.recipe.steps.at(-1), frame, true)
       const table =
-        ['analyze.particles', 'regions.readout'].includes(item.code) && i >= 0 ? i : frame.tables.length - 1
-      d.tables = frame.tables.map((t) => ({ ...AssistantData.excerpt(t, 12, 10), title: t.name }))
+        selectedTable >= 0
+          ? selectedTable
+          : ['analyze.particles', 'regions.readout'].includes(item.code) && i >= 0
+            ? i
+            : frame.tables.length - 1
+      d.tables = frame.tables.map((t, i) => ({
+        ...ImageTables.excerpt(t, i === selectedTable ? input.recipe.steps.at(-1) : null, 12, 10),
+        title: t.name,
+      }))
       d.charts = frame.plots.map((plot, i) => {
         if (i > 2 && i !== frame.plots.length - 1) return
         try {
@@ -547,11 +555,12 @@ const ChatImage = (() => {
           return null
         }
       })
-      d.resultIndex = frame.plots.length
-        ? 'p' + (frame.plots.length - 1)
-        : table >= 0
-          ? 't' + table
-          : 'none'
+      d.resultIndex =
+        frame.plots.length && selectedTable < 0
+          ? 'p' + (frame.plots.length - 1)
+          : table >= 0
+            ? 't' + table
+            : 'none'
       if (
         (t && Worksheets.dependents(doc, t.id).length) ||
         item.effect ||
@@ -646,7 +655,11 @@ const ChatImage = (() => {
       }
     }
     for (const f of tool.fields) {
-      if (!RegionSeries.show({ op: tool.code, params: current }, f.key)) continue
+      if (
+        !RegionSeries.show({ op: tool.code, params: current }, f.key) ||
+        !ImageTables.show({ op: tool.code, params: current }, f.key)
+      )
+        continue
       const v = current[f.key] ?? f.default
       if (v == null || typeof v === 'object') continue
       const label = el('label', 'ci-value')
@@ -685,6 +698,10 @@ const ChatImage = (() => {
             : input.type === 'number'
               ? input.valueAsNumber
               : input.value
+        if (ImageTables.applies(tool.code) && f.key === 'action') {
+          for (const k of Object.keys(d.values))
+            if (!ImageTables.show({ op: tool.code, params: d.values }, k)) delete d.values[k]
+        }
         if (RegionSeries.applies(tool.code)) {
           for (const k of Object.keys(d.values))
             if (!RegionSeries.show({ op: tool.code, params: { ...current, ...d.values } }, k))
@@ -693,7 +710,11 @@ const ChatImage = (() => {
             d.values.layout = 'One row per region'
         }
         dirty()
-        if (RegionSeries.applies(tool.code) && ['action','planes','pivot'].includes(f.key)) paint(m)
+        if (
+          (RegionSeries.applies(tool.code) && ['action', 'planes', 'pivot'].includes(f.key)) ||
+          (ImageTables.applies(tool.code) && f.key === 'action')
+        )
+          paint(m)
       }
       input.onkeydown = (e) => {
         if (e.key === 'Enter' && input.type === 'number') {
@@ -782,7 +803,13 @@ const ChatImage = (() => {
       const t = d.tables[Number(d.resultIndex.slice(1))]
       const view = el('details', 'ci-details')
       view.append(el('summary', '', 'View values · ' + t.rows + ' rows × ' + t.columns + ' columns'))
+      if (t.firstRow)
+        view.append(
+          el('small', 'cd-order', 'Rows ' + t.firstRow + '–' + (t.firstRow + t.values.length - 1)),
+        )
+      if (t.columnNumbers) view.append(el('small', 'cd-order', 'Columns ' + t.columnNumbers.join(', ')))
       view.append(ChatData.table({ name: t.name, rows: t.values, headers: t.headers }))
+      if (ImageTables.applies(d.id?.split(':')[1])) view.open = true
       if (t.rows > t.values.length || t.columns > t.headers.length)
         view.append(el('small', 'cd-order', 'Excerpt only. All values are linked.'))
       details.append(view)

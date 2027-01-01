@@ -400,7 +400,7 @@ const StudioAssistant = (() => {
           [/\b(?:dot plot|strip plot)\b/, 'dotplot color_strip'],
           [/\bforest plot\b/, 'forest intervals'],
         ]
-    const regionAction = image && RegionSeries.request(task.raw)
+    const regionAction = image && (ImageTables.request(task.raw) || RegionSeries.request(task.raw))
     if (regionAction) offer(regionAction.step.id)
     else if (image && literal) offer(literal.id)
     else if (image && /\b(?:3d gaussian blur|gaussian blur 3d)\b/.test(q)) offer('image:filters.gaussian3d')
