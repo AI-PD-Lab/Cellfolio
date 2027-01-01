@@ -15,7 +15,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [50 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [51 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -99,7 +99,7 @@ Choose **Bio icons** for 6,244 illustrations. Start with one of 154 adjustable d
 
 <p align="center"><img src="docs/images/illustration-studio.png" width="930" alt="Illustration studio controls for cell shape, surface projections, the nucleus and granules"></p>
 
-[Brush studio](docs/illustration.md#draw-a-biological-brush) includes 73 editable designs for membranes, nerves, cell junctions, extracellular matrix and other structures. Bend or cut a brush anywhere along its path and [edit individual repeats](docs/illustration.md#change-a-single-repeat). Enter the letters on one strand and adjust the four ends independently. Select artwork to [make a pattern brush](docs/illustration.md#make-a-pattern-brush), then edit individual repeats. [Symmetry](docs/illustration.md#draw-in-symmetry) keeps reflected strokes linked to the original.
+[Brush studio](docs/illustration.md#draw-a-biological-brush) includes 73 editable designs for membranes, nerves, cell junctions, extracellular matrix and other structures. Bend or cut a brush anywhere along its path and [edit individual repeats](docs/illustration.md#change-a-single-repeat). [Reshape a motif](docs/illustration.md#reshape-a-motif) to bend one lipid tail, widen a row of heads or adjust the wall of a single channel. Enter the letters on one strand and adjust the four ends independently. Select artwork to [make a pattern brush](docs/illustration.md#make-a-pattern-brush), then edit individual repeats. [Symmetry](docs/illustration.md#draw-in-symmetry) keeps reflected strokes linked to the original.
 
 <p align="center"><img src="docs/images/pattern-studio.png" width="930" alt="Pattern Studio showing fourteen individual blood cells and a second editable brush for the vessel wall"></p>
 
@@ -209,7 +209,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 50 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 51 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
 **[Browse nine editable workbooks](docs/workbooks.md)** to try all 298 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
@@ -225,6 +225,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | [Circulating cells](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack) | Double-click a blood cell to edit its position, size or angle. Cut the vessel wall to expose a section. |
 | [DNA brushes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) | Shorten one strand and move the path handles. |
 | [T cell and IgG](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack) · [Eight antibody formats](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/antibody-parts.cfpack) | Recolor a group or change a single domain. |
+| [Membrane motifs](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/membrane-motifs.cfpack) | Bend one lipid tail or reshape a whole layer. |
 | [Vesicle](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/vesicle.cfpack) | Edit the membrane shape. |
 | [Solid model blocks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack) | Adjust dimensions, feature labels, links and colors. |
 

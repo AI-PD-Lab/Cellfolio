@@ -43,7 +43,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `inspect_artwork` | List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes. |
 | `inspect_asset` | Inspect reusable layers. Set includeProject only to retrieve the full artwork including saved data. |
 | `inspect_branches` | Read branching arrows with resolved junctions, endpoint coordinates, individual arrowheads and target IDs. Use editor_guide with command branch for settings and examples. |
-| `inspect_brush` | Read any brush stroke, anchor and handle coordinates, centerline length, biological layers, DNA or repeated motif positions in local pixels. |
+| `inspect_brush` | Read any brush stroke, anchor and handle coordinates, centerline length, biological layers, DNA or repeated motif positions in local pixels. For a biological brush pass motif {section, index, optional copy} for individually named paths, control points and editable paint roles in brush units. |
 | `inspect_chart` | Inspect a scientific chart, data source, result notes, styles and series. Page its values with a series index, or read rows of a result table. |
 | `inspect_chemical` | Inspect a local structure or a placed chemical layer without saving. Return its graph, formula, mass, charge, SMILES and drawing notes. Choose action clean for a new layout, expand for explicit hydrogens or condense to hide simple hydrogen atoms. |
 | `inspect_colors` | Read source paints from a project or a library icon. Return optional ready-to-use remapping commands for this page of results. On desktop sample takes 1–64 colors from a rendered artboard. No edits are applied. |
@@ -140,7 +140,7 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `arrangeGrid` | Arrange groups in rows with consistent column widths and row heights. |
 | `artboard` | Actions: new, duplicate, switch, delete, rename, setup, reorder, copySelection or moveSelection. board is an existing board ID, id assigns a new ID. width, height and bleed in px, printWidth in mm, paper in #rrggbb. index starts at zero. scale fits the artwork, center preserves size. New and copied boards become active. |
 | `asset` | Insert a portable artwork document with independent layers and resources. Use place_asset for a saved library ID. |
-| `bioBrush` | Draw a custom scientific brush along an editable path. Use browse_brushes for membranes, cells, nerves, junctions, filaments and extracellular matrix and inspect_brush for details. |
+| `bioBrush` | Draw a custom scientific brush along an editable path. Use browse_brushes for membranes, cells, nerves, junctions, filaments and extracellular matrix and inspect_brush for details. Use reshape to edit the contours of one motif or an entire row. |
 | `blockStyle` | Change ML module appearance and adapt label contrast. |
 | `branch` | Make a branching arrow with any combination of free and linked ends. Insert, convert an ordinary connector, update, reverse, edit one arm, distribute, detach or release. Use inspect_branches to get endpoints in page coordinates. |
 | `brush` | Repeat a motif along 2–64 normalized points. Default brush uses a bilayer. |

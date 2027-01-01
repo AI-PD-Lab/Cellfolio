@@ -424,6 +424,7 @@ const BrushGallery = (() => {
         ) +
         '</div>' +
         select('single.kind', 'Motif', style.kind, list(M.icons)) +
+        b('reshape', 'pen-tool', 'Reshape motif', 'Edit this copy’s contours', 'bb-reshape') +
         both(swatch('color', 'Fill'), swatch('edge', 'Edge')) +
         swatch('detail', 'Detail') +
         both(amount('size', 'Scale'), amount('turn', 'Rotation')) +
@@ -527,6 +528,15 @@ const BrushGallery = (() => {
               b('remove', 'trash-2', '', 'Remove'),
           ) +
           select('t.kind', 'Motif', t.kind, list(pin ? M.icons : M.repeats)) +
+          (stamp
+            ? b(
+                'reshape',
+                'pen-tool',
+                'Reshape motif',
+                pin ? 'Edit the marker’s contours' : 'Edit all repeats on this layer',
+                'bb-reshape',
+              )
+            : '') +
           (pin ? range('t.at', 'Along path', t.at, 0, 1, 0.001) : '') +
           both(swatch('color', 'Fill'), swatch('edge', 'Edge')) +
           (stamp ? swatch('detail', 'Detail') : '') +
@@ -702,6 +712,18 @@ const BrushGallery = (() => {
     ui.action = (cmd, btn) => {
       const [key, v] = cmd.split(':'),
         i = +v
+      if (key === 'reshape') {
+        const address = {
+          section: active === 'pins' ? 'pins' : 'tracks',
+          index: focus,
+          ...(active === 'copies' ? { copy } : {}),
+        }
+        return BrushContourUI.open(ui, o, address, (next) =>
+          edit(() => {
+            o = next
+          }),
+        )
+      }
       if (key === 'accept') return finish()
       if (key === 'free') {
         ui.close()
@@ -907,8 +929,11 @@ const BrushGallery = (() => {
           if (!Number.isFinite(+v) || +v < +(el.min || -50000) || +v > +(el.max || 50000))
             throw Error('Enter a value in range.')
           o[k] = v
-        } else if (part === 't') o.ribbon[active][focus][k] = v
-        else if (part === 'profile' || part === 'gaps') o.ribbon[part][+k][+j] = v
+        } else if (part === 't') {
+          const t = o.ribbon[active][focus]
+          if (k === 'kind') M.changeKind(t, v)
+          else t[k] = v
+        } else if (part === 'profile' || part === 'gaps') o.ribbon[part][+k][+j] = v
       }
       if (el.type === 'range' || el.type === 'color') {
         if (!el.old) el.old = stamp()

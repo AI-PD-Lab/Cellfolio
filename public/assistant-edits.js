@@ -46,7 +46,7 @@ const AssistantEdits = (() => {
     connect: 'from to kind color weight tip bend dashed layerName',
     shape: 'type values x y w h rot layerName color stroke noFill width',
     bioBrush:
-      'action preset palette form smooth follow closed points unit spacing flipY rot x y w h layerName index copy values',
+      'action preset palette form smooth follow closed points unit spacing flipY rot x y w h layerName index copy section part values',
     illustration: 'action preset x y w h rot layerName look palette colors weight values wells',
     dna: 'x y w h layerName points unit spacing closed smooth follow duplex',
     path: 'd x y w h color stroke weight noFill cap join layerName',
@@ -124,6 +124,26 @@ const AssistantEdits = (() => {
         if (o.text?.length > layer.text.length) layer.truncated = true
       } else if (o.layerName || o.key || o.parametric || o.ribbon || o.chemical || o.trace?.illustration)
         layer.name = display(o, lookup)
+      if (o.ribbon && picked.size === 1) {
+        const entry = (t, index) =>
+          t.hidden
+            ? null
+            : {
+                index,
+                kind: t.kind,
+                ...(BioBrush.lines.includes(t.kind)
+                  ? {}
+                  : {
+                      details: BioBrush.outlines(t.kind)
+                        .slice(0, 12)
+                        .map((p) => p.name),
+                    }),
+              }
+        layer.brush = {
+          tracks: o.ribbon.tracks.slice(0, 12).map(entry).filter(Boolean),
+          pins: o.ribbon.pins.slice(0, 12).map(entry).filter(Boolean),
+        }
+      }
       if (o.diagram) {
         const d = o.diagram
         layer.diagram = {
@@ -225,7 +245,7 @@ const AssistantEdits = (() => {
         item.targets =
           'Insert without ids. Edit a single repeat using action editCopy or resetCopy and one selected layer.'
         item.details =
-          'Find brushes by preset. Use zero-based index (track) and copy to override one motif with values such as color, size or turn.'
+          'Find brushes by preset. Use zero-based index (track) and copy to override one motif with values such as color, size or turn. For contour changes, use action reshape with section tracks or pins, index, zero-based part from details, optional copy, and values {fill, stroke, width, transform:{scale:[sx,sy],rotate,pivot}}. Use pivot first for tails, center for heads. Use resetShape on a part to restore defaults.'
       }
       if (op === 'typeset') {
         item.details =
@@ -383,12 +403,20 @@ const AssistantEdits = (() => {
       }
       const artwork = op === 'illustration' || op === 'bioBrush'
       if (artwork) {
-        const actions = op === 'illustration' ? ['insert', 'update'] : ['insert', 'editCopy', 'resetCopy']
+        const actions =
+          op === 'illustration'
+            ? ['insert', 'update']
+            : ['insert', 'editCopy', 'resetCopy', 'reshape', 'resetShape']
         check(actions.includes(options.action ?? 'insert'), 'Use the artwork editor for this change.')
         if (options.action && options.action !== 'insert') {
           check(Array.isArray(ids) && ids.length === 1, 'Select one drawing to edit.')
           if (op === 'illustration') only(options, 'action look palette colors weight values wells')
-          else only(options, 'action index copy values')
+          else if (['reshape', 'resetShape'].includes(options.action)) {
+            only(options, 'action index copy section part values')
+            check(Number.isInteger(options.part) && options.part >= 0, 'Choose one motif detail.')
+            if (options.action === 'reshape')
+              only(options.values, 'point transform nodes closed fill stroke width')
+          } else only(options, 'action index copy values')
         } else if (op === 'bioBrush')
           only(
             options,

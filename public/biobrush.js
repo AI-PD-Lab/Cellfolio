@@ -122,14 +122,26 @@ const BioBrush = (() => {
     amplitude: [-3, 3],
     gap: [0, 5],
   }
-  const layerKeys = ['kind', 'color', 'edge', 'detail', 'size', 'offset', 'turn', 'flip', 'width', 'hidden']
+  const layerKeys = [
+    'kind',
+    'color',
+    'edge',
+    'detail',
+    'size',
+    'offset',
+    'turn',
+    'flip',
+    'width',
+    'hidden',
+    'contours',
+  ]
   const options = {
     tracks: [...layerKeys, 'step', 'phase', 'start', 'end', 'jitter', 'amplitude', 'ignoreGaps', 'copies'],
     pins: [...layerKeys, 'at', 'gap'],
   }
   const copyKeys = [...layerKeys, 'position']
   const swatches = ['color', 'edge', 'detail']
-  function overrides(value) {
+  function overrides(value, kind) {
     const used = new Set()
     return list(value, 461).map((item) => {
       fields(item, ['at', ...copyKeys])
@@ -140,6 +152,7 @@ const BioBrush = (() => {
       for (const [key, v] of Object.entries(item)) {
         if (key === 'at') continue
         if (key === 'kind') out.kind = one(v, icons)
+        else if (key === 'contours') out.contours = validateContours(v, item.kind ?? kind)
         else if (swatches.includes(key)) out[key] = ink(v)
         else if (key === 'hidden' || key === 'flip') out[key] = bit(v)
         else if (key === 'position') out[key] = n(v, 0, 1)
@@ -172,10 +185,14 @@ const BioBrush = (() => {
       const value = raw[k] ?? d
       v[k] = typeof d === 'boolean' ? bit(value) : n(value, ...limits[k])
     }
+    if (raw.contours != null) {
+      const shape = validateContours(raw.contours, v.kind)
+      if (shape.length) v.contours = shape
+    }
     if (!pin) {
       check(v.start < v.end, 'End a track after its start.')
       if (raw.copies != null) {
-        const value = overrides(raw.copies)
+        const value = overrides(raw.copies, v.kind)
         if (value.length) v.copies = value
       }
     }
@@ -192,6 +209,12 @@ const BioBrush = (() => {
       'Keep up to 2,400 customized copies.',
     )
     const pins = list(r.pins || [], 96).map((v) => unit(v, true))
+    const cost = (row) => BrushContours.costs(row.contours)
+    const points = [...tracks, ...pins].reduce(
+      (n, t) => n + cost(t) + (t.copies || []).reduce((a, b) => a + cost(b), 0),
+      0,
+    )
+    check(points <= 12000, 'Keep the total number of edited motif points within 12,000.')
     check(tracks.length || pins.length, 'Keep a track or an individual marker.')
     const profile = list(r.profile || [], 24)
       .map((v) => {
@@ -608,6 +631,9 @@ const BioBrush = (() => {
     const tones = colors[one(key, Object.keys(colors))]
     const convert = (c) => (old.includes(c) ? tones[old.indexOf(c)] : c)
     for (const t of [...v.tracks, ...v.pins]) {
+      for (const q of [t, ...(t.copies || [])])
+        for (const p of q.contours || [])
+          for (const k of BrushContours.paints) if (p[k]) p[k] = convert(p[k])
       for (const k of swatches) {
         t[k] = convert(t[k])
         for (const v of t.copies || []) if (v[k]) v[k] = convert(v[k])
@@ -806,7 +832,191 @@ const BioBrush = (() => {
       } else single(a, b)
     }
   }
-  function motif(o, t, h, jitter, add) {
+  // Evaluate the library shape in an unrotated frame with tagged paint
+  // channels. The same point order is used by the inspector and renderer.
+  const numbered = (count, ...names) =>
+    Array.from({ length: count }, (_, i) => names.map((name) => name + ' ' + (i + 1))).flat()
+  const paired = (a, b, ...names) => [a, b].flatMap((side) => names.map((name) => side + ' ' + name))
+  const halves = (...names) => paired('Upper', 'Lower', ...names)
+  const sides = (...names) => paired('Left', 'Right', ...names)
+  const cellParts = ['Cell body', 'Nucleus', 'Nucleolus']
+  const spineParts = ['Spine', 'Contact', 'Highlight']
+  const poreParts = ['Left wall', 'Right wall', 'Left inset', 'Right inset']
+  const contourNames = {
+    lipid: ['Left tail', 'Right tail', 'Head'],
+    kink: ['Left tail', 'Bent tail', 'Head'],
+    sphingo: ['Left tail', 'Right tail', 'Head', 'Head group'],
+    dot: ['Head group'],
+    sterol: ['Tail', 'Core', 'Head'],
+    sugar: ['Chain', ...numbered(4, 'Sugar')],
+    glycan: ['Chain', 'Branch', ...numbered(4, 'Sugar'), ...numbered(2, 'Branch sugar')],
+    pore: poreParts,
+    gate: [...poreParts, 'Gate', 'Gate tail'],
+    pump: ['Outer body', 'Inner fold', 'Inset'],
+    receptor: ['Stem outline', 'Stem', 'Tail', 'Head', 'Highlight'],
+    anchor: ['Stem outline', 'Stem', 'Head', 'Highlight'],
+    fork: [...sides('chain outline', 'chain'), ...sides('arm outline', 'arm'), 'Bridge'],
+    helix: numbered(5, 'Helix outline', 'Helix', 'Turn').slice(0, -1),
+    bead: ['Bead'],
+    pair: ['Left bead', 'Right bead'],
+    spool: ['Core', ...numbered(3, 'Strand outline', 'Strand')],
+    hook: ['Stem', 'Head'],
+    actin: ['First subunit', 'Second subunit'],
+    tubulin: ['First subunit', 'Second subunit'],
+    subunit: ['Subunit'],
+    myosin: [...numbered(2, 'Stem outline', 'Stem'), 'Left foot', 'Right foot', 'Head'],
+    column: cellParts,
+    cube: cellParts,
+    tile: cellParts.slice(0, 2),
+    goblet: [...cellParts, ...numbered(6, 'Granule')],
+    cilia: numbered(6, 'Cilium'),
+    villi: numbered(6, 'Microvillus outline', 'Microvillus'),
+    cell: [...cellParts, ...numbered(2, 'Granule')],
+    red: ['Cell body', 'Pale center'],
+    endothelium: cellParts.slice(0, 2),
+    muscle: cellParts.slice(0, 2),
+    axon: ['Sheath', ...halves('stripe', 'edge'), 'Nucleus'],
+    branch: numbered(3, 'Branch outline', 'Branch', 'Tip'),
+    neckSpine: spineParts,
+    fineSpine: spineParts,
+    stubSpine: spineParts,
+    bouton: ['Terminal', 'Contact', ...numbered(7, 'Vesicle')],
+    sheath: [...halves('wrap', ...numbered(3, 'stripe')), 'Nucleus', 'Nuclear detail'],
+    swelling: ['Swelling', ...numbered(5, 'Granule')],
+    cadherin: halves('arm outline', 'arm', ...numbered(4, 'domain'), 'anchor'),
+    desmosome: halves(
+      ...numbered(6, 'fiber'),
+      ...numbered(3, 'link outline', 'link', 'tip'),
+      'plaque',
+      'plaque edge',
+    ),
+    connexon: halves('wall', 'channel', 'highlight'),
+    seal: halves('loop outline', 'loop', 'tip'),
+    integrin: [...sides('chain outline', 'chain', 'head', 'tip'), 'Anchor'],
+    laminin: [...sides('arm outline', 'arm', 'tip'), 'Stem outline', 'Stem', ...numbered(3, 'Terminal')],
+    proteoglycan: [
+      ...numbered(6, 'Left branch', 'Left tip', 'Right branch', 'Right tip'),
+      'Core outline',
+      'Core',
+      'Base',
+    ],
+    bandedFiber: ['Fibril', ...numbered(3, 'Wide stripe', 'Dark stripe', 'Light stripe')],
+    tie: numbered(2, 'Link outline', 'Link', 'Top end', 'Bottom end'),
+    osteocyte: [...numbered(9, 'Process outline', 'Process', 'Branch'), 'Cell body', 'Nucleus'],
+    columnStack: ['Outer wall', ...numbered(3, 'Cell', 'Nucleus')],
+    adipocyte: ['Cell body', 'Lipid droplet', 'Nucleus', 'Highlight'],
+    hair: ['Bristle'],
+    fiber: numbered(5, 'Fiber outline', 'Fiber'),
+    globule: ['Granule', 'Highlight'],
+    triangle: ['Triangle'],
+    diamond: ['Diamond'],
+    cross: ['Cross'],
+    bar: ['Tick'],
+    arrow: ['Arrowhead'],
+    chevron: ['Chevron'],
+  }
+  const originals = new Map()
+  function original(kind) {
+    if (!originals.has(kind)) originals.set(kind, outlines(kind))
+    return originals.get(kind)
+  }
+  function outlines(kind, width = 0.018) {
+    one(kind, icons)
+    const result = [],
+      unit = 1000
+    const style = {
+      kind,
+      width: n(width, 0, 0.16),
+      size: 1,
+      turn: 0,
+      offset: 0,
+      color: 'color',
+      edge: 'edge',
+      detail: 'detail',
+    }
+    motif(
+      {},
+      style,
+      { unit, angle: 0, shift: () => [0, 0] },
+      0,
+      (d, fill, stroke, w, part) => {
+        const contour = BrushContours.capture(d, unit)
+        result.push({
+          part,
+          name: contourNames[kind]?.[part] || (contour.closed ? 'Shape ' : 'Line ') + (part + 1),
+          ...contour,
+          fill,
+          stroke,
+          width: w / unit,
+          hidden: false,
+        })
+      },
+      true,
+    )
+    return result
+  }
+  function validateContours(value, kind) {
+    check(!lines.includes(kind), 'Choose a repeated shape or a marker to change its contours.')
+    return BrushContours.validate(value, original(kind).length)
+  }
+  function target(o, a) {
+    const section = one(a.section || 'tracks', ['tracks', 'pins'])
+    const rows = o.ribbon[section]
+    const t = rows[index(a.index, rows)]
+    check(!lines.includes(t.kind), 'Choose a repeated shape or marker. Bands and lines follow the stroke.')
+    if (a.copy == null) return { style: t, row: t }
+    check(section === 'tracks', 'Choose a layer to edit one repeat.')
+    const n = frequencies(o, spine(o))[a.index]
+    check(n, 'Choose a visible layer with repeated motifs.')
+    const { last, changes } = slots(t, n, o.closed)
+    check(Number.isInteger(a.copy) && a.copy >= 0 && a.copy <= last, 'Choose an existing repeat.')
+    const edit = changes.get(a.copy)?.edit
+    return { style: copyStyle(t, edit), row: edit }
+  }
+  function inspectMotif(o, a) {
+    const { style: t, row } = target(o, a)
+    const parts = BrushContours.joined(outlines(t.kind, t.width), t.contours)
+    const edits = structuredClone(row?.contours || [])
+    return {
+      kind: t.kind,
+      name: alphabet[t.kind],
+      color: t.color,
+      edge: t.edge,
+      detail: t.detail,
+      parts: structuredClone(parts),
+      edits,
+      bounds: BrushContours.bounds(parts),
+      units:
+        'Local brush units before placement and rotation. Points are [x,y,inX,inY,outX,outY]. Handles are offsets from each point. Positive y goes down.',
+    }
+  }
+  function reshape(o, a) {
+    const model = inspectMotif(o, a)
+    const list = BrushContours.change(model.edits, model.parts, a)
+    if (a.copy != null)
+      return changeCopy(o, {
+        action: 'editCopy',
+        index: a.index,
+        copy: a.copy,
+        values: { contours: list.length ? list : null },
+      })
+    const { row } = target(o, a)
+    if (list.length) row.contours = list
+    else delete row.contours
+  }
+  // Kind-specific geometry must never be attached to a different motif.
+  function changeKind(t, kind) {
+    if (t.kind !== kind) {
+      delete t.contours
+      for (const row of t.copies || []) if (!row.kind) delete row.contours
+      if (t.copies) {
+        t.copies = t.copies.filter((row) => Object.keys(row).length > 1)
+        if (!t.copies.length) delete t.copies
+      }
+      t.kind = kind
+    }
+  }
+  function motif(o, t, h, jitter, add, inspect = false) {
     const { color: c, detail: d, edge: e } = t
     const u = h.unit * t.size * (1 + jitter * 0.5),
       rot = (o.follow === false ? 0 : h.angle) + rad((o.offset || 0) + t.turn + 18 * jitter)
@@ -817,15 +1027,31 @@ const BioBrush = (() => {
     const project = ([a, b]) => [x + u * (cos * a - sin * b * sign), y + u * (sin * a + cos * b * sign)]
     const w = t.width * u
     let level = 0
-    const draw = (path, color, stroke, width = w) =>
-      add(path, color, width > 0 ? stroke : 'none', width, level++)
+    const draw = (path, color, stroke, width = w) => {
+      const index = level++
+      if (inspect) return add(path, color, stroke, width, index)
+      const part = t.contours?.find((v) => v.part === index)
+      if (part?.hidden) return
+      if (part) {
+        if (part.nodes || part.closed != null)
+          path = BrushContours.path(
+            part.nodes ?? original(t.kind)[index].nodes,
+            part.closed ?? path.endsWith('Z'),
+            (q) => pt(project(q)),
+          )
+        if (part.width != null) width = part.width * u
+        if (part.fill) color = BrushContours.resolve(t, part.fill)
+        if (part.stroke) stroke = BrushContours.resolve(t, part.stroke)
+      }
+      if (color === 'none' && (!width || stroke === 'none')) return
+      add(path, color, width > 0 ? stroke : 'none', width, index)
+    }
     const poly = (ps, color = c, edge = e, width = w) =>
       draw(chain(ps.map(project), true), color, edge, width)
     const organic = (ps, color = c, edge = e, width = w) =>
       draw(smooth(ps.map(project)), color, edge, width)
     const line = (ps, color = e, width = w, curved = false) => {
-      if (width > 0)
-        draw(curved ? smooth(ps.map(project), false) : chain(ps.map(project)), 'none', color, width)
+      draw(curved ? smooth(ps.map(project), false) : chain(ps.map(project)), 'none', color, width)
     }
     const orb = (x, y, rx, ry = rx, color = c, edge = e, width = w) => {
       const k = 0.55228475
@@ -1459,6 +1685,8 @@ const BioBrush = (() => {
             .some(([a, b]) => values.position >= a && values.position <= b),
           'Choose a position on the visible part of this layer.',
         )
+      if (Object.hasOwn(values, 'kind') && (values.kind ?? t.kind) !== (item.kind ?? t.kind))
+        delete item.contours
       for (const [key, v] of Object.entries(values)) {
         if (v === null) delete item[key]
         else item[key] = v
@@ -1467,14 +1695,19 @@ const BioBrush = (() => {
     const next = [...(t.copies || [])]
     if (current) next.splice(current.index, 1)
     if (action === 'editCopy' && Object.keys(item).length > 1) next.push(item)
-    if (next.length) t.copies = overrides(next)
+    if (next.length) t.copies = overrides(next, t.kind)
     else delete t.copies
   }
   function copyStyle(track, edit) {
     const { copies, ...base } = track
     if (!edit) return base
     const { at, position, ...style } = edit
-    return { ...base, ...style }
+    const combined = { ...base, ...style }
+    if (combined.kind !== base.kind) {
+      if (!style.contours) delete combined.contours
+    } else if (style.contours && base.contours)
+      combined.contours = BrushContours.joined(base.contours, style.contours)
+    return combined
   }
   function compile(o, individual = false) {
     const r = o.ribbon,
@@ -1758,7 +1991,10 @@ const BioBrush = (() => {
     const action = a.action || 'set'
     const original = o.ribbon
     let r = structuredClone(o.ribbon || preset(a.preset || 'bilayer', a.palette))
-    if (['editCopy', 'resetCopy', 'resetCopies'].includes(action)) {
+    if (['reshape', 'resetShape'].includes(action)) {
+      check(original, 'Choose a biological brush with repeated motifs.')
+      reshape({ ...o, ribbon: r }, a)
+    } else if (['editCopy', 'resetCopy', 'resetCopies'].includes(action)) {
       check(original, 'Choose a biological brush with repeated motifs.')
       changeCopy({ ...o, ribbon: r }, a)
     } else if (action === 'set') {
@@ -1782,8 +2018,10 @@ const BioBrush = (() => {
         else l.splice(index(a.index, l), 0, v)
       } else {
         const i = index(a.index, l)
-        if (action === 'update') l[i] = unit({ ...l[i], ...a.values }, k === 'pins')
-        else if (action === 'remove') l.splice(i, 1)
+        if (action === 'update') {
+          if (a.values?.kind != null) changeKind(l[i], a.values.kind)
+          l[i] = unit({ ...l[i], ...a.values }, k === 'pins')
+        } else if (action === 'remove') l.splice(i, 1)
         else if (action === 'move') {
           const to = index(a.to, l)
           l.splice(to, 0, l.splice(i, 1)[0])
@@ -1833,6 +2071,7 @@ const BioBrush = (() => {
     return {
       id: o.id,
       settings: o.ribbon,
+      ...(a.motif != null ? { motif: inspectMotif(o, a.motif) } : {}),
       hiddenCopies: info.copies.filter((p) => p.hidden).map(({ track, copy, at }) => ({ track, copy, at })),
       counts: info.counts,
       length: info.length,
@@ -1851,8 +2090,23 @@ const BioBrush = (() => {
       'editCopy',
       'resetCopy',
       'resetCopies',
+      'reshape',
+      'resetShape',
       'release',
     ],
+    motifContours: {
+      inspect:
+        'inspect_brush with motif {section: tracks or pins, index, optional copy} returns the local paths, colors and edits. Indices start at 0.',
+      edit: 'Use reshape with section, index, optional copy and part or parts. resetShape removes the selected overrides, or all shape edits on the target if no parts are specified.',
+      fields:
+        'values can set hidden, closed, width 0–0.5, fill or stroke (color, detail, edge, none or hex). Null restores the default. Change geometry with nodes, point, or transform.',
+      nodes:
+        'Use [x,y] or [x,y,inX,inY,outX,outY]. Handles are relative. Coordinates are fractions of the unscaled brush size, before placement. Use 2–80 points per contour, 256 edited points per motif.',
+      point:
+        'Give index and one of to, in, out, corner:true, smooth:true, split:0.5 or remove:true. Split inserts a point on the following segment.',
+      transform:
+        'Give scale:[sx,sy], rotate in degrees, translate:[dx,dy] and optional pivot center, first, last, origin or [x,y].',
+    },
     copyFields: copyKeys,
     forms,
     palettes: colors,
@@ -1869,6 +2123,13 @@ const BioBrush = (() => {
     ],
     recipes: [
       { action: 'insert', preset: 'fluid', form: 'wave', unit: 44 },
+      {
+        action: 'reshape',
+        section: 'tracks',
+        index: 0,
+        part: 2,
+        values: { transform: { scale: [1.15, 0.85] } },
+      },
       {
         action: 'set',
         values: {
@@ -1907,6 +2168,10 @@ const BioBrush = (() => {
     compile,
     frequencies,
     copyStyle,
+    inspectMotif,
+    outlines,
+    contours: BrushContours,
+    changeKind,
     bounds,
     matches,
     draw,

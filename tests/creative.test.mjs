@@ -10,6 +10,7 @@ const graphics = vm.runInNewContext(
     read('public/art.js'),
     ...['bio-design','bio-motifs','bio-presets','bio-lab','bio-catalog'].map(k=>read('public/'+k+'.js')),
     read('public/brush-structures.js'),
+    read('public/brush-contours.js'),
     read('public/biobrush.js'),
     read('public/brush-path.js'),
     read('public/brush-pattern.js'),

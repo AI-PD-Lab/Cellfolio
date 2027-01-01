@@ -20,6 +20,7 @@ const {
     read('public/data.js'),
     read('public/art.js'),
     read('public/brush-structures.js'),
+    read('public/brush-contours.js'),
     read('public/biobrush.js'),
     read('public/brush-path.js'),
     read('public/brush-pattern.js'),

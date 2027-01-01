@@ -1,0 +1,279 @@
+#lab .lab-pop:has(#bmShape) {
+  width: min(940px, 100%);
+  padding: 18px 22px 16px;
+}
+#lab .lab-pop:has(#bmShape) .lab-pop-body {
+  padding-top: 12px;
+}
+#lab .lab-pop:has(#bmShape) .lab-error:empty {
+  display: none;
+}
+#bmShape {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 20px;
+  align-items: stretch;
+  color: #292b41;
+  font-size: 13px;
+}
+#bmShape .bm-work {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto clamp(258px, 100dvh - 412px, 400px) auto 96px;
+  gap: 9px;
+}
+#bmShape .bm-tools {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+#lab #bmShape .bm-tools button {
+  padding: 5px 7px;
+}
+#bmCanvas,
+#bmContext {
+  width: 100%;
+  height: 100%;
+  background: #fafbfe;
+  border: 1px solid #e1e4ee;
+  border-radius: 12px;
+  min-width: 0;
+}
+#bmCanvas {
+  contain: size;
+  min-height: 0;
+  background:
+    radial-gradient(circle, #d9deeb 0.82px, transparent 1px) 50% 50%/18px 18px,
+    #fbfbfe;
+  touch-action: none;
+  cursor: grab;
+  outline-offset: 1px;
+  outline: none;
+}
+#bmCanvas:focus-visible {
+  border-color: #afa2f6;
+}
+#bmCanvas:active {
+  cursor: grabbing;
+}
+#bmCanvas [data-piece] {
+  cursor: move;
+}
+#lab #bmCanvas .bm-outline,
+#lab #bmCanvas .bm-link {
+  pointer-events: none;
+  stroke: #6545dc;
+  stroke-width: 1.55;
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+#lab #bmCanvas .bm-link {
+  stroke: #8867e9;
+  stroke-width: 1.2;
+}
+#lab #bmCanvas :is(.bm-node, .bm-arm, .bm-knob, .bm-rotate) {
+  fill: white;
+  stroke: #5f44cf;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  cursor: grab;
+}
+#lab #bmCanvas .bm-rotate {
+  fill: #fff6dd;
+  stroke: #b87b19;
+}
+#lab #bmCanvas .bm-arm {
+  fill: #eee7ff;
+  stroke: #9064df;
+  cursor: move;
+}
+#lab #bmCanvas :is(.bm-selected, .bm-node:hover, .bm-knob:hover, .bm-arm:hover) {
+  fill: #6241d5;
+  stroke: white;
+}
+#bmHint {
+  font-size: 12px;
+  color: #686b81;
+  line-height: 1.4;
+  text-align: center;
+  padding: 0 6px;
+}
+#bmContext {
+  overflow: hidden;
+  position: relative;
+  background: white;
+}
+#bmContext span {
+  position: absolute;
+  left: 8px;
+  top: 7px;
+  background: white;
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11px;
+  color: #565c76;
+  font-weight: 600;
+  z-index: 1;
+}
+#lab #bmContext svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#bmShape .bm-side,
+#bmPointFields,
+#bmTransformFields,
+.bm-paints {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+#bmShape .bm-side {
+  border-left: 1px solid #ececf4;
+  padding-left: 19px;
+}
+#bmShape .bm-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+}
+#bmShape .bm-row > * {
+  min-width: 0;
+}
+#bmShape .bm-row label,
+#bmShape .bm-row button:has(span) {
+  flex: 1;
+}
+#lab #bmShape .bm-row button {
+  padding: 6px 8px;
+  min-width: 31px;
+  border: 1px solid #e4e6f0;
+}
+#lab #bmShape .bm-row button.is-on {
+  border-color: #d6cdfb;
+}
+#bmCount {
+  flex: 1;
+  align-self: center;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+#bmShape .bm-target {
+  display: grid;
+  gap: 3px;
+  padding: 8px 11px;
+  background: #f4f2ff;
+  color: #583fc4;
+  border-radius: 9px;
+}
+#bmShape .bm-target span,
+#bmShape small {
+  font-size: 12px;
+  color: #686b81;
+}
+#bmShape label {
+  display: grid;
+  gap: 5px;
+  line-height: 1.22;
+  color: #54586b;
+  font-size: 12px;
+  min-width: 0;
+}
+#lab #bmShape :is(select, input[type='number']) {
+  min-width: 0;
+  width: 100%;
+  padding: 5px 7px;
+  height: 31px;
+  margin: 0;
+  font-size: 12.5px;
+}
+#lab #bmShape .bm-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 21px;
+}
+#bmShape .bm-paints {
+  padding-top: 12px;
+  border-top: 1px solid #e8e9f1;
+}
+#bmShape .bm-paints label {
+  display: grid;
+  grid-template-columns: 1fr 99px;
+  gap: 6px;
+  align-items: center;
+}
+#bmShape .bm-paints .bm-ink {
+  grid-template-columns: 1fr 92px 34px;
+}
+#lab #bmShape input[type='color'] {
+  height: 30px;
+  width: 33px;
+  padding: 2px;
+  border-radius: 6px;
+}
+#lab #bmShape input.bm-none {
+  opacity: 0.42;
+}
+#lab .bb-reshape {
+  justify-content: center;
+  width: 100%;
+  background: #f3f0ff;
+  color: #6042ce;
+  font-weight: 600;
+}
+#lab .bb-reshape:hover {
+  background: #e8e2ff;
+}
+@media (max-width: 760px) {
+  #bmShape {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  #bmShape .bm-work {
+    grid-template-rows: auto 280px auto 78px;
+  }
+  #bmShape .bm-side {
+    border-left: 0;
+    padding: 0;
+  }
+  #lab .lab-pop:has(#bmShape) {
+    padding: 14px;
+  }
+}
+@media (max-width: 480px) {
+  #labOverlay:has(#bmShape) {
+    padding: 6px;
+  }
+  #lab .lab-pop:has(#bmShape) {
+    padding: 10px;
+  }
+  #bmShape .bm-tools {
+    gap: 1px;
+  }
+  #lab #bmShape .bm-tools button {
+    padding: 4px 5px;
+  }
+  #lab #bmShape .bm-tools .lab-switch .lucide {
+    display: none;
+  }
+}
+
+#lab #bmShape .lab-switch button {
+  flex: 0 0 auto;
+}
+#lab .lab-pop:has(#bmShape) > .lab-row:last-child {
+  position: sticky;
+  z-index: 3;
+  bottom: -16px;
+  margin-bottom: -10px;
+  background: white;
+  padding: 8px 0 10px;
+}
+@media (max-width: 760px) {
+  #lab .lab-pop:has(#bmShape) > .lab-row:last-child {
+    bottom: -10px;
+    border-top: 1px solid #e8e9f1;
+  }
+}

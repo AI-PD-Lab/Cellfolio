@@ -59,6 +59,22 @@ In **Brush studio → Copies**, click a shape on the preview or choose its layer
 
 Copies inherit the layer settings until you change them. If you change spacing or reshape a curve, edits follow the nearest repeat. When two edits fall on one position the closer edit is shown. Increase the number of repeats to see both again. Cutting a brush keeps each change on the piece that contains it.
 
+### Reshape a motif
+
+Try the [Membrane motifs example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/membrane-motifs.cfpack). Each large detail is a marker on its own brush. The three curved bilayers have separate rows of repeating lipids. To adjust just the darker tail in panel b, select the middle bilayer and choose layer 1, copy 8.
+
+In **Brush studio**, choose **Layers** for every repeat on a layer, **Copies** for just one repeat or **Markers** for a placed detail. Choose **Reshape motif**. The box at the top of the controls tells you exactly what will change. Solid bands and continuous lines follow the brush path and have no separate motif.
+
+<p align="center"><img src="images/brush-contours.png" width="950" alt="The right tail of a phospholipid curves outwards. A second preview shows the changed heads and tails along the whole membrane."></p>
+
+1. In **Lipid bilayer**, choose the first layer, then **Reshape motif → Right tail**. Select the first point and click **+**. Drag the new point to the side and choose **Smooth**. Drag either direction handle or hold Option or Alt to turn one independently.
+2. Select **Head**. In **Transform**, drag a side handle to change its width. Drag the gold handle to rotate it. Hold Shift to keep proportions while resizing. **Transform all parts** moves or scales the entire motif together.
+3. Choose **Main**, **Detail** or **Edge** to follow the brush colors. Use the swatch for a custom color. Set **Stroke width** as a percentage of the brush size. Hide any detail with the eye button. The strip below the editor shows the result along the stroke.
+4. Choose **Apply shape** to return to the studio. To make a single exception, open **Copies**, choose a repeat and change the same part again. Unchanged settings still follow the layer. Restore a part with the curved arrow next to its name, or choose **Restore motif** to clear the shape edits at this level.
+5. Apply the brush to the figure. You can reopen it, cut it, change its palette or separate it into editable vector shapes. Changing a motif to another kind clears the old shape edits on that motif.
+
+Coordinates use the motif’s own orientation before it follows the path. **X**, **Y** and the dimensions use the brush size as 100%. The arrow keys nudge a point by 1%, Shift by 5% and Option or Alt by 0.1%. Drag the background to pan.
+
 ## DNA brushes
 
 Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and drag on the canvas. Try the [editable DNA style sheet](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) to compare letters, color blocks, beads, a helix, a ladder and a single strand.

@@ -62,8 +62,8 @@ const AssistantArtwork = (() => {
     const s = clean(value).replace(intro, '')
     return (
       !veto.test(s) &&
-      action.test(s) &&
-      (address.test(s) || vessel.test(s) || byName.test(s) || byNumber.test(s))
+      ((action.test(s) && (address.test(s) || vessel.test(s) || byName.test(s) || byNumber.test(s))) ||
+        ((action.test(s) || contourVerb.test(s) || start.test(s)) && contourRef.test(s)))
     )
   }
   function paint(M, raw, values, colorNames, ink) {
@@ -209,6 +209,193 @@ const AssistantArtwork = (() => {
       target?.ref,
     )
   }
+  // Match a named motif detail only inside a single selected brush. A
+  // numbered row, copy or marker stays explicit in the review.
+  const contourRef =
+    /\b(?:(?:lipid |phospholipid )?(?:heads?|tails?)|(?:left|right) (?:tail|wall|inset|bead)|gate|nucleus|nuclei|nucleolus|vesicle \d+|granule \d+|part (?:#|number )?\d+)\b/
+  const contourVerb =
+    /^(?:bend|lengthen|shorten|widen|narrow|stretch|reshape|smooth|straighten|tilt|grow|shrink)\b/
+  function contourEdit(B, s, c, env, inks) {
+    const focus = selection(c, env, (o) => o.ribbon)
+    if (!focus || !contourRef.test(s)) return null
+    const { o, ref } = focus
+    const fail = (text) => help(text, 'panel:brushes')
+    const layers = [...s.matchAll(/\b(?:track|layer|row)\s*(?:#|number )?(\d+)\b/g)]
+    const pins = [...s.matchAll(/\b(?:pin|marker)\s*(?:#|number )?(\d+)\b/g)]
+    const copies = [...s.matchAll(/\b(?:copy|repeat|motif)\s*(?:#|number )?(\d+)\b/g)]
+    const named = s.match(
+      /\b(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|last) (?:copy|repeat|motif)\b/,
+    )
+    if (
+      layers.length + pins.length > 1 ||
+      copies.length + Number(!!named) > 1 ||
+      (pins.length && (copies.length || named)) ||
+      /\b(?:layers|rows|copies|markers|repeats) (?:#|number )?\d+|\b(?:and|or) (?:#|number )?\d+/.test(s)
+    )
+      return fail('Pick one layer, copy or marker at a time.')
+    const marker = !!pins.length
+    const section = marker ? 'pins' : 'tracks'
+    const row = (marker ? pins : layers)[0]
+    const requested = s.match(/\bpart (?:#|number )?(\d+)\b/)
+    const tail = /\btails?\b/.test(s),
+      head = /\bheads?\b/.test(s)
+    const details = [...s.matchAll(new RegExp(contourRef.source, 'g'))]
+    if (details.length !== 1)
+      return fail('Choose one part, or say “both tails” to change the two together.')
+    const phrase = details[0][0]
+    if (/\b(?:and|or|then|also|but|except)\b/.test(s))
+      return fail('Choose one part or one operation per change.')
+    const listings = copies.length || named ? B.compile(o, true).copies : []
+    const candidates = []
+    for (const [index, t] of o.ribbon[section].entries()) {
+      if (t.hidden || B.lines.includes(t.kind) || (row && +row[1] !== index + 1)) continue
+      const address = { section, index }
+      if (copies.length) address.copy = +copies[0][1] - 1
+      if (named) {
+        if (named[1] === 'last') {
+          const match = listings.findLast((p) => p.track === index && !p.hidden)
+          if (!match) continue
+          address.copy = match.copy
+        } else
+          address.copy = 'first second third fourth fifth sixth seventh eighth ninth tenth'
+            .split(' ')
+            .indexOf(named[1])
+      }
+      if (
+        address.copy != null &&
+        !listings.some((p) => p.track === index && p.copy === address.copy && !p.hidden)
+      )
+        continue
+      const model = B.inspectMotif(o, address)
+      const lipid = ['lipid', 'kink', 'sphingo'].includes(model.kind)
+      if (/\b(?:phospho)?lipids?\b/.test(s) && !lipid) continue
+      const parts = model.parts.filter((p) => {
+        if (requested) return p.part === +requested[1] - 1
+        const name = plain(p.name)
+        if (head) return name === 'head'
+        if (tail) {
+          if (/\bleft\b/.test(phrase)) return name === 'left tail'
+          if (/\bright\b/.test(phrase)) return name === 'right tail' || name === 'bent tail'
+          return /\btail$/.test(name)
+        }
+        return name === (phrase === 'nuclei' ? 'nucleus' : phrase)
+      })
+      if (parts.length) candidates.push({ model, address, parts })
+    }
+    if (candidates.length !== 1)
+      return fail(
+        candidates.length
+          ? 'Name one brush layer. Try “Make the heads on layer 1 wider by 10%”.'
+          : 'Choose an existing part on a visible brush layer, copy or marker.',
+      )
+    const { address, parts, model } = candidates[0]
+    if (parts.length > 1 && !/\b(?:tails|both)\b/.test(s))
+      return fail('Choose the left tail, the right tail or both tails.')
+    const pointRef = s.match(/\b(?:point|node)\s*(?:#|number )?(\d+)\b/)
+    const color = inks.ink(s)
+    const percents = [...s.matchAll(/([+-]?\d+(?:\.\d+)?)\s*%/g)]
+    const degrees = [...s.matchAll(/([+-]?\d+(?:\.\d+)?)\s*(?:°|degrees?\b)/g)]
+    const left = s
+      .replace(
+        /\b(?:layer|copy|track|row|pin|marker|motif|repeat|part|point|node|vesicle|granule)\s*(?:#|number )?\d+\b/g,
+        '',
+      )
+      .replace(/#[a-f0-9]{6}\b/g, '')
+      .replace(/[+-]?\d+(?:\.\d+)?\s*(?:%|°|degrees?\b)/g, '')
+    if (
+      percents.length + degrees.length + Number(!!color) > 1 ||
+      /\d|\b(?:except|only if|pixels?)\b/.test(left)
+    )
+      return fail('Use a single percentage, color or angle per edit. Point positions are in brush units.')
+    const percent = percents.length ? Number(percents[0][1]) : null
+    const reset = /^(?:reset|restore)\b/.test(s)
+    const commands = []
+    let proposal = structuredClone(o)
+    for (const p of parts) {
+      if (reset && !model.edits.some((v) => v.part === p.part)) continue
+      const params = { ...address, part: p.part }
+      let values
+      if (reset) {
+        if (pointRef || color || percent != null || degrees.length)
+          return fail('Reset an entire motif part or specify a change.')
+      } else if (pointRef) {
+        const index = +pointRef[1] - 1
+        const node = p.nodes[index]
+        if (!node || color || degrees.length) return fail('Use a point number shown in Reshape motif.')
+        if (/\bsmooth\b/.test(s)) values = { point: { index, smooth: true } }
+        else if (/\bcorner\b/.test(s)) values = { point: { index, corner: true } }
+        else if (/\b(?:insert|add|split)\b/.test(s))
+          values = { point: { index, split: percent == null ? 0.5 : percent / 100 } }
+        else if (percent != null && /\bmove\b/.test(s)) {
+          const dir = left.replace(phrase, '').match(/\b(?:left|right|up|down)\b/g)
+          if (dir?.length === 1) {
+            const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[dir[0]]
+            values = {
+              point: { index, to: [node[0] + (dx * percent) / 100, node[1] + (dy * percent) / 100] },
+            }
+          }
+        }
+      } else if (color) {
+        const k = !p.closed || /\b(?:stroke|outline|border|edge)\b/.test(s) ? 'stroke' : 'fill'
+        values = { [k]: color }
+      } else if (degrees.length && /\b(?:turn|rotate|tilt)\b/.test(s)) {
+        values = { transform: { rotate: +degrees[0][1], pivot: tail ? 'first' : 'center' } }
+      } else if (tail && /^(?:bend|straighten)\b/.test(s)) {
+        const a = p.nodes[0],
+          b = p.nodes.at(-1)
+        if (s.startsWith('straighten')) values = { nodes: [a.slice(0, 2), b.slice(0, 2)] }
+        else {
+          const u = ((percent ?? 15) / 100) * Math.hypot(b[0] - a[0], b[1] - a[1])
+          const x = (a[0] + b[0]) / 2 + u * (p.part === 0 ? -1 : 1)
+          values = {
+            nodes: [
+              a.slice(0, 2),
+              [x, (a[1] + b[1]) / 2, 0, (a[1] - b[1]) / 6, 0, (b[1] - a[1]) / 6],
+              b.slice(0, 2),
+            ],
+          }
+        }
+      } else if (percent != null) {
+        const shrink =
+          /\b(?:smaller|narrow|narrower|shorter|shorten|shrink|reduce|decrease|thinner)\b/.test(s)
+        const absolute = /\b(?:to|at)\s+\d+(?:\.\d+)?\s*%(?!\s*(?:wider|narrower|longer|shorter))/.test(s)
+        const factor = absolute ? percent / 100 : 1 + ((shrink ? -1 : 1) * percent) / 100
+        if (!(factor > 0 && factor <= 10)) return fail('Choose a positive final scale up to 1000%.')
+        const wide = /\b(?:width|wider?|narrow(?:er)?|widen|thinner)\b/.test(s)
+        const tall = /\b(?:height|length|taller|longer|shorter|shorten|lengthen)\b/.test(s)
+        if (wide && p.nodes.every((n) => n[0] === p.nodes[0][0])) values = { width: p.width * factor }
+        else if (
+          wide ||
+          tall ||
+          /\b(?:larger|bigger|smaller|resize|scale|grow|shrink|increase|reduce|stretch)\b/.test(s)
+        )
+          values = {
+            transform: { scale: [tall ? 1 : factor, wide ? 1 : factor], pivot: tail ? 'first' : 'center' },
+          }
+      }
+      if (!values && !reset)
+        return fail('Name a color or size change. Try “Widen the heads on layer 1 by 10%”.')
+      const options = { ...params, action: reset ? 'resetShape' : 'reshape', ...(values ? { values } : {}) }
+      proposal = B.revise(proposal, options)
+      commands.push({ op: 'bioBrush', ids: [ref], options })
+    }
+    const label =
+      (marker ? 'marker ' : 'layer ') +
+      (address.index + 1) +
+      (address.copy == null ? '' : ', copy ' + (address.copy + 1))
+    if (!commands.length || JSON.stringify(proposal.ribbon) === JSON.stringify(o.ribbon))
+      return fail('Those motif parts already use these settings.')
+    return {
+      used: true,
+      text:
+        'Review the ' +
+        parts.map((p) => p.name.toLowerCase()).join(' and ') +
+        ' on ' +
+        label +
+        '. The brush remains editable.',
+      commands,
+    }
+  }
   function changeCopy(B, s, c, env, inks) {
     const first = s.match(byName),
       last = s.match(byNumber)
@@ -300,6 +487,10 @@ const AssistantArtwork = (() => {
     const s = clean(raw).replace(intro, '').replace(/[.!]$/, '')
     if (!s || veto.test(s)) return null
     const add = start.test(s)
+    if (action.test(s) || contourVerb.test(s) || add) {
+      const contour = contourEdit(B, s, c, env, inks)
+      if (contour) return contour
+    }
     if (!add && !action.test(s)) return null
     if (!add || (s.startsWith('make ') && !/^make (?:a |an |new |another |me )/.test(s))) {
       if (copyRef.test(s)) {

@@ -91,6 +91,7 @@ export const extensions = [
   'public/typeset.js',
   'public/type-styles.js',
   'public/brush-structures.js',
+  'public/brush-contours.js',
   'public/biobrush.js',
   'public/brush-path.js',
   'public/brush-pattern.js',

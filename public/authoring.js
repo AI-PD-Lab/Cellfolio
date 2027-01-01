@@ -84,8 +84,8 @@ function createAuthoring(engine, library) {
     ],
     illustration: [BioDesign.argumentsList,'Add or update an adjustable biological or laboratory illustration. Use illustration_guide for the preset catalog, drawing options, and groups. Inspect individual layers with inspect_illustration or edit a single path with parts.'],
     bioBrush: [
-      'action preset palette from samples pad form smooth follow closed points unit spacing offset flipY rot id x y w h layerName ribbon values index copy section to individual keep',
-      'Draw a custom scientific brush along an editable path. Use browse_brushes for membranes, cells, nerves, junctions, filaments and extracellular matrix and inspect_brush for details.',
+      'action preset palette from samples pad form smooth follow closed points unit spacing offset flipY rot id x y w h layerName ribbon values index copy section part parts to individual keep',
+      'Draw a custom scientific brush along an editable path. Use browse_brushes for membranes, cells, nerves, junctions, filaments and extracellular matrix and inspect_brush for details. Use reshape to edit the contours of one motif or an entire row.',
     ],
     shape: [
       'action type values reset x y w h rot id layerName color stroke noFill width',
@@ -1164,6 +1164,13 @@ function createAuthoring(engine, library) {
       for (const stop of entry.stops || []) stop[1] = change(stop[1])
       for (const node of entry.nodes || entry.sources || []) node.color = change(node.color)
       if (entry.source?.stroke) entry.source.stroke = change(entry.source.stroke)
+    }
+    for (const layer of [...(o.ribbon?.tracks || []), ...(o.ribbon?.pins || [])]) {
+      for (const p of layer.contours || []) paint(p)
+      for (const edit of layer.copies || []) {
+        paint(edit)
+        for (const p of edit.contours || []) paint(p)
+      }
     }
     if (o.duplex?.bases) o.duplex.bases = o.duplex.bases.map(change)
     for (const t of o.chart?.style?.tones || []) paint(t)
