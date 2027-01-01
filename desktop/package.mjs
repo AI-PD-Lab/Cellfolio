@@ -2,6 +2,7 @@ import path from 'node:path'
 import fs from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { packager } from '@electron/packager'
+import { files, checkApplication } from './application-files.mjs'
 import { electronVersion } from './version.mjs'
 import os from 'node:os'
 import { execFileSync } from 'node:child_process'
@@ -10,54 +11,12 @@ const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'cellfolio-stage-'))
 const out = path.join(root, 'release')
 const version = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8')).version
 try {
-  for (const entry of [
-    'public',
-    'scripts/common.mjs',
-    'scripts/chemical.mjs',
-    'scripts/equation.mjs',
-    'scripts/session.mjs',
-    'scripts/affinity/index.mjs',
-    'scripts/affinity/encode.mjs',
-    'scripts/affinity/drawing.mjs',
-    'scripts/affinity/vector.mjs',
-    'scripts/affinity/write.mjs',
-    'scripts/affinity/worker.mjs',
-    'scripts/affinity/reader.wasm',
-    'scripts/affinity/NOTICES.txt',
-    'scripts/science.mjs',
-    'scripts/video.mjs',
-    'scripts/video-worker.mjs',
-    'scripts/laboratory.mjs',
-    'scripts/store.mjs',
-    'server/api.mjs',
-    'server/assets.mjs',
-    'server/shelf.mjs',
-    'server/studio.mjs',
-    'desktop/main.cjs',
-    'desktop/documents.cjs',
-    'desktop/assistant.cjs',
-    'desktop/assistant/runtime.cjs',
-    'desktop/structures.cjs',
-    'desktop/exchange.cjs',
-    'desktop/stack-files.cjs',
-    'desktop/live.cjs',
-    'desktop/connected.cjs',
-    'desktop/figure-context.cjs',
-    'desktop/mcp-settings.cjs',
-    'desktop/updates.cjs',
-    'desktop/smoke.cjs',
-    'desktop/smoke.pze',
-    'desktop/app.png',
-  ]) {
+  for (const entry of files) {
     await fs.cp(path.join(root, entry), path.join(dir, entry), { recursive: true })
   }
   const video = path.join(root, 'node_modules', 'h264-mp4-encoder')
   for (const entry of ['dist/index.mjs', 'LICENSE.md', 'THIRD_PARTY_LICENSES.md']) {
     await fs.cp(path.join(video, entry), path.join(dir, 'scripts', 'encoder', path.basename(entry)))
-  }
-  const { engine } = await import('../scripts/common.mjs')
-  for (const { path: file } of engine.author.ExampleShelf.files()) {
-    await fs.cp(path.join(root, file), path.join(dir, file))
   }
   await fs.writeFile(
     path.join(dir, 'package.json'),
@@ -69,6 +28,10 @@ try {
       version,
     }),
   )
+  const engine = await checkApplication(dir)
+  for (const { path: file } of engine.author.ExampleShelf.files()) {
+    await fs.cp(path.join(root, file), path.join(dir, file))
+  }
   for (const pair of process.argv.slice(2)) {
     const [platform, arch] = pair.split('-')
     const science = path.join(root, '.science-build/dist/CellfolioScience')
