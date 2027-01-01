@@ -71,5 +71,42 @@ await inStudio(async ({ page: p, run, click, wait }) => {
   if ((await run('JSON.stringify(doc)')) !== original) await run('acts.undo()')
   await run('acts.undo()')
   assert.equal(await run('JSON.stringify(doc)'), src)
-  console.log('✓ On-curve independent widths, handle edits, undo and reopening')
+  await run(
+    'replaceDoc(engine.validate({name:"Signal flow",w:840,h:530,things:[{kind:"line",id:"l",x:120,y:255,w:530,h:115,ry:true,bend:0.72,weight:38,color:"#217f88",layerName:"Transport"},{kind:"line",id:"b",x:115,y:425,w:530,h:115,ry:true,bend:0.72,weight:23,color:"#5754BA",layerName:"Secondary path"}]}))',
+  )
+  const multi = async (ids) => {
+    await run('setSelection(' + JSON.stringify(ids) + ');acts.pressure()')
+    await wait('!!$("#ptPressure")')
+  }
+  await multi(['l'])
+  assert.equal(await p.locator('.pt-width-shapes button').count(), 20)
+  await go('widthShape:arrow')
+  assert.equal(await field('smooth').isChecked(), false)
+  await go('accept')
+  await wait('!$("#lab").open')
+  await multi(['l', 'b'])
+  await go('widthShape:spindle')
+  assert.equal(await field('sameWidth').isChecked(), false)
+  await go('accept')
+  await wait('!$("#lab").open')
+  assert.deepEqual(await run('doc.things.map(o=>o.construction.settings.width).map(Math.round)'), [38, 23])
+  await multi(['l', 'b'])
+  await field('sameWidth').check()
+  await field('width').fill('40')
+  await field('width').press('Tab')
+  await go('widthShape:scallop')
+  await go('mirrorProfile')
+  await go('accept')
+  await wait('!$("#lab").open')
+  assert.ok(
+    await run(
+      'doc.things.every(o=>o.construction.settings.profile.length===9&&o.construction.settings.width===40)',
+    ),
+  )
+  await multi(['l', 'b'])
+  await go('centerProfile')
+  await go('accept')
+  await wait('!$("#lab").open')
+  assert.ok(await run('doc.things.every(o=>o.construction.settings.profile.every(p=>p[2]===0))'))
+  console.log('✓ Independent sides, preset gallery, relative widths, joint editing and source preservation')
 })

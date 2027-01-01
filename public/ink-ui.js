@@ -224,7 +224,7 @@ const InkUI = (() => {
           {
             custom: 'Custom',
             ...Object.fromEntries(
-              Object.keys(PathStudio.profiles).map((k) => [k, k[0].toUpperCase() + k.slice(1)]),
+              Object.keys(PathStudio.profiles).map((k) => [k, PathStudio.profileName(k)]),
             ),
           },
           Object.keys(PathStudio.profiles).find(
@@ -426,7 +426,10 @@ const InkUI = (() => {
     else if (k === 'width' || k === 'reverse') prefs[k] = u
     else if (k === 'closed') closed = u
     else if (k === 'profile') {
-      if (u !== 'custom') prefs.profile = clone(PathStudio.profiles[u])
+      if (u !== 'custom') {
+        prefs.profile = clone(PathStudio.profiles[u])
+        prefs.smooth = !PathStudio.linearProfile(u)
+      }
     } else if (Object.hasOwn(controls, k)) {
       controls[k] = u
       if (k === 'stabilizer') controls.radius = u === 'rope' ? 12 : 2

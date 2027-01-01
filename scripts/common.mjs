@@ -162,6 +162,7 @@ export const extensions = [
   'public/assistant-story.js',
   'public/draft-story.js',
   'public/assistant-gradients.js',
+  'public/assistant-strokes.js',
   'public/assistant-tones.js',
   'public/assistant-lettering.js',
   'public/assistant-strands.js',

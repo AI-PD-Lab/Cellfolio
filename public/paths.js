@@ -31,6 +31,7 @@ const PathStudio = (() => {
     'release',
     'bake',
     'revise',
+    'pressure',
     'node',
     'split',
     'removeNodes',
@@ -388,6 +389,126 @@ const PathStudio = (() => {
       [0.5, 0.35],
       [0.75, 1.5],
       [1, 0.35],
+    ],
+    // Centerline widths use symmetric edges unless a third position marks
+    // an intentional bias toward one side of the path.
+    arrow: [
+      [0, 0.32],
+      [0.696, 0.32],
+      [0.7, 1.35],
+      [1, 0],
+    ],
+    twoWay: [
+      [0, 0],
+      [0.19, 1.26],
+      [0.194, 0.31],
+      [0.806, 0.31],
+      [0.81, 1.26],
+      [1, 0],
+    ],
+    halfArrow: [
+      [0, 0.3],
+      [0.696, 0.3],
+      [0.7, 0.96, 0.6875],
+      [1, 0],
+    ],
+    flare: [
+      [0, 0.07],
+      [0.28, 0.15],
+      [0.58, 0.36],
+      [0.81, 0.68],
+      [1, 1.22],
+    ],
+    spindle: [
+      [0, 0],
+      [0.18, 0.53],
+      [0.5, 1.24],
+      [0.82, 0.53],
+      [1, 0],
+    ],
+    comet: [
+      [0, 0],
+      [0.23, 0.07],
+      [0.57, 0.21],
+      [0.83, 0.48],
+      [0.89, 0.94],
+      [0.94, 1.03],
+      [0.98, 0.75],
+      [1, 0],
+    ],
+    stalk: [
+      [0, 1.25],
+      [0.045, 1.13],
+      [0.13, 0.53],
+      [0.4, 0.35],
+      [0.7, 0.29],
+      [0.86, 0.34],
+      [1, 0.54],
+    ],
+    branch: [
+      [0, 1.43],
+      [0.075, 1],
+      [0.21, 0.7],
+      [0.46, 0.63],
+      [0.51, 0.44],
+      [0.8, 0.28],
+      [1, 0.08],
+    ],
+    bead: [
+      [0, 0.25],
+      [0.36, 0.25],
+      [0.41, 0.84],
+      [0.455, 1.08],
+      [0.5, 1.16],
+      [0.545, 1.08],
+      [0.59, 0.84],
+      [0.64, 0.25],
+      [1, 0.25],
+    ],
+    thread: [
+      [0, 0.33],
+      [0.12, 0.33],
+      [0.16, 1.08],
+      [0.2, 0.33],
+      [0.46, 0.33],
+      [0.5, 1.08],
+      [0.54, 0.33],
+      [0.8, 0.33],
+      [0.84, 1.08],
+      [0.88, 0.33],
+      [1, 0.33],
+    ],
+    ribbon: [
+      [0, 0.15],
+      [0.18, 1, 0.5],
+      [0.4, 0.3],
+      [0.64, 1, -0.5],
+      [0.88, 0.3],
+      [1, 0.86, 0.37],
+    ],
+    scallop: [
+      [0, 0.2],
+      [0.125, 1, 0.8],
+      [0.25, 0.2],
+      [0.375, 1, 0.8],
+      [0.5, 0.2],
+      [0.625, 1, 0.8],
+      [0.75, 0.2],
+      [0.875, 1, 0.8],
+      [1, 0.2],
+    ],
+    crescent: [
+      [0, 0],
+      [0.22, 0.72, 0.68],
+      [0.5, 1.18, 0.8],
+      [0.78, 0.72, 0.68],
+      [1, 0],
+    ],
+    lance: [
+      [0, 0.03],
+      [0.28, 0.52],
+      [0.71, 1.1],
+      [1, 0],
     ],
     uniform: [
       [0, 1],
@@ -1075,6 +1196,101 @@ const PathStudio = (() => {
     }
     return results
   }
+  // Updating multiple strokes must keep each original centerline, ink nib,
+  // color, local angle and masks. Never apply a profile to an expanded copy.
+  const profileName = (k) =>
+    ({ twoWay: 'Two-way arrow', halfArrow: 'Half arrow' })[k] || k.charAt(0).toUpperCase() + k.slice(1)
+  const linearProfile = (k) => ['arrow', 'twoWay', 'halfArrow', 'lance'].includes(k)
+  const profileSource = (o) =>
+    o?.construction?.settings?.action === 'profile' &&
+    o.construction.parts.length === 1 &&
+    !o.construction.parts[0].hidden
+  const canPressure = (o) =>
+    !!o &&
+    !o.hidden &&
+    !o.locked &&
+    !o.plane &&
+    (profileSource(o) ||
+      (!o.construction &&
+        !o.appearance?.paints &&
+        !o.gradient &&
+        !o.dashed &&
+        !o.dashes &&
+        !o.brush &&
+        ((o.kind === 'line' && !o.route && !o.from && !o.to && !o.label && (!o.tip || o.tip === 'none')) ||
+          (o.kind === 'path' && o.noFill && o.stroke && !o.parametric))))
+  function validatePressure(a, chat = false) {
+    const keys = 'action width profile reverse smooth widthEdits side match keep'
+    check(
+      a.action === 'pressure' && Object.keys(a).every((k) => keys.split(' ').includes(k)),
+      'Choose a pressure setting.',
+    )
+    check(
+      Object.keys(a).some((k) => !['action', 'keep'].includes(k)),
+      'Choose a width or profile to change.',
+    )
+    if (a.match != null) {
+      one(a.match, ['size', 'shape'])
+      check(a.profile == null, 'Choose a preset or the profile from the first layer.')
+    }
+    if (a.width != null) num(a.width, 0.1, 1000)
+    if (a.side != null) one(a.side, ['mirror', 'center'])
+    if (a.profile != null) {
+      if (chat) one(a.profile, Object.keys(profiles))
+      else profile(a)
+    }
+    if (a.smooth != null) check(typeof a.smooth === 'boolean')
+    if (a.reverse != null) check(typeof a.reverse === 'boolean' || a.reverse === 'toggle')
+    if (a.widthEdits != null) {
+      check(
+        Array.isArray(a.widthEdits) && a.widthEdits.length > 0 && a.widthEdits.length <= (chat ? 32 : 128),
+        'Choose the handles to edit.',
+      )
+      for (const entry of a.widthEdits) StrokeProfile.validateEdit(entry)
+    }
+    if (chat) check(!('keep' in a), 'Make a separate copy before editing its width.')
+  }
+  function pressureStrokes(os, a) {
+    validatePressure(a)
+    check(
+      os.length <= 64 && os.every(canPressure),
+      'Select up to 64 visible, unlocked pressure strokes, ink strokes, plain lines or unfilled curves.',
+    )
+    if (a.match)
+      check(
+        os.length > 1 && profileSource(os[0]),
+        'Choose an existing pressure stroke below the other selected lines.',
+      )
+    const source = a.match ? StrokeProfile.current(os[0]) : null
+    return os.map((o, i) => {
+      if (source && !i) return structuredClone(o)
+      const live = profileSource(o)
+      if (!live && !source && !a.profile) throw Error('Choose a width preset to apply to an ordinary line.')
+      const p = live
+        ? StrokeProfile.current(o)
+        : { width: clamp(0.1, 1000, (o.weight ?? 4) * Appearance.strokeFactor(o)) }
+      const prior = source || p
+      const next = recipe({
+        ...p,
+        action: 'profile',
+        width: a.width ?? (a.match === 'size' ? source.width : p.width),
+        reverse: a.reverse === 'toggle' ? !prior.reverse : (a.reverse ?? prior.reverse),
+        profile: a.profile ?? prior.profile,
+        smooth: a.smooth ?? (linearProfile(a.profile) ? false : prior.smooth),
+        widthEdits: a.widthEdits,
+      })
+      if (a.side) StrokeProfile.sides(next, a.side)
+      if (
+        live &&
+        p.width === next.width &&
+        p.smooth === next.smooth &&
+        p.reverse === next.reverse &&
+        JSON.stringify(p.profile) === JSON.stringify(next.profile)
+      )
+        return structuredClone(o)
+      return live ? revise(o, next) : constructed(o, [o], [from(o)], next, true)
+    })
+  }
   function create(os, a) {
     const action = one(a.action, actions)
     check(os.length && os.every(shape), 'Select vector shapes or ordinary lines first.')
@@ -1082,6 +1298,7 @@ const PathStudio = (() => {
       os.every((o) => !o.locked),
       'Unlock the source shapes first.',
     )
+    if (action === 'pressure') return pressureStrokes(os, a)
     const ps = os.map(from)
     const base = os[0]
     if (ops.includes(action))
@@ -1218,6 +1435,8 @@ const PathStudio = (() => {
       profiles,
       modes,
       warp: 'Use together true to warp all selected paths within one frame and retain each layer and its colors. Set flip true for the other axis. Mesh and smoothMesh take grids of 2–9 rows and columns. Supply normalized [x,y] pairs in row-major order. Quad and perspective use 2 × 2 corner points. Envelope uses four cubic edges on the border of a 4 × 4 grid. The interior four entries are ignored. Use revise on the original layers to change the warp. Set gridSize to [rows, columns] to sample the current warp as a mesh. Move handles with zero-based row and column, normalized x/y or dx/dy, or reset true. In a mesh, move can be point, row, column or grid. inspect_curve returns settings and the unit-to-page matrix frameOnPage.',
+      pressureEdit:
+        'Use action pressure to revise 1–64 visible pressure or ink strokes without replacing their centerlines or nibs. Apply a preset from profiles to plain lines or unfilled curves. Set width in page pixels, profile, smooth, reverse (boolean or toggle), side (center or mirror) and widthEdits. Each edit may set pixels for the full width of a handle. Use match shape to copy the lowest selected stroke profile or match size to copy its base width too. The source remains unchanged.',
       pressure:
         'Use inspect_curve with pressure true to get editable width handles. Profile entries are [position, width factor, optional balance]. The position runs from 0 to 1 along the path and the factor multiplies the base width. Balance is 0 for centered, 1 for the left edge only and -1 for the right edge only. Use widthEdits on profile or revise, with {index,left} or {index,right} in page pixels. Set both to fit exact distances. Use at to insert a handle, index and at to move one, or index and value null to remove an interior one.',
       corners:
@@ -1313,6 +1532,11 @@ const PathStudio = (() => {
     resample,
     corners,
     profiles,
+    profileName,
+    linearProfile,
+    profileSource,
+    canPressure,
+    validatePressure,
     ops,
     modes,
     actions,

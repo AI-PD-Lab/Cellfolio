@@ -81,7 +81,7 @@ const StudioAssistant = (() => {
       .find(([name]) => (' ' + value + ' ').includes(' ' + name + ' '))?.[1]
   }
   const nativeToolIds = new Set(
-    'panel:icons panel:layers panel:arrange panel:brushes figureSteps playImage animateSelection followPath bioBrush strandStudio shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio colorAdjustments appearance swatches colorPalettes parts pathStudio pathCorners vectorWarp typeStudio typeWarp textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
+    'panel:icons panel:layers panel:arrange panel:brushes figureSteps playImage animateSelection followPath bioBrush strandStudio shapeLibrary newChart diagram preflight affinity openPdf openSlides figureStudio artworkLibrary createIcon colorStudio colorAdjustments appearance swatches colorPalettes parts pathStudio pathCorners pressure vectorWarp typeStudio typeWarp textStyles findText chemistry proteinIcon imageLab dataLab seriesGraph facetLab matchGraphs printSize pageGuides constraints scaleBar pages transformSelection sequences modelGallery gridSettings help'.split(
       ' ',
     ),
   )
@@ -1223,8 +1223,10 @@ const StudioAssistant = (() => {
       if (lettering) return lettering
       const mask = AssistantMasks.suggest(c, task.raw, env)
       if (mask) return mask
-      const gradient=AssistantGradients.suggest(c,task.raw,env,ink)
-      if(gradient)return gradient
+      const pressure = AssistantStrokes.suggest(c, task.raw, env)
+      if (pressure) return pressure
+      const gradient = AssistantGradients.suggest(c, task.raw, env, ink)
+      if (gradient) return gradient
       const tone = AssistantTones.suggest(c, q, env, ink)
       if (tone) return tone
       const artwork = AssistantArtwork.suggest(E, c, q, env, ink, Object.keys(colors))

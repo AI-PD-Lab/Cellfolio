@@ -298,7 +298,7 @@ const AssistantSkills = (() => {
     let key = forced
     if (!key && previous && repeat.test(q)) key = previous
     if (!key && ExampleShelf.request(q) != null) key = 'example'
-    if (!key && AssistantGradients.intent(raw)) key = 'edit'
+    if (!key && (AssistantGradients.intent(raw)||AssistantStrokes.intent(raw))) key = 'edit'
     if (!key && (AssistantLettering.intent(raw) || AssistantMasks.intent(raw) || AssistantStrands.intent(raw))) key = 'edit'
     if (!key && AssistantMovie.intent(q)) key = 'present'
     if (!key && AssistantStory.intent(q, previous === 'present')) key = 'present'

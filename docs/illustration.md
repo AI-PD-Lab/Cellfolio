@@ -295,7 +295,18 @@ Select a line or curve, open **Curve studio** and choose **Stroke pressure**. Fo
 - Click the centerline to add a handle. Drag the middle dot along the curve to place it. Option-click or Alt-click an interior dot to remove it.
 - Drag an outside handle to change the stroke width. Hold Shift to move just that edge. Left and right follow the direction you drew the path.
 - In **Stroke pressure**, enter the two distances in pixels. **Center** distributes the width evenly. **Swap sides** flips the balance at this point. The purple line in the graph shows the full width. Teal shows the left distance when you have edited one edge.
+- Choose a silhouette under **Width preset** to start with an arrow, bead, thread or another editable shape. **Mirror all** exchanges the left and right distances along the whole stroke. **Center all** shares each width equally between the two sides. **Reverse profile** moves the tip to the opposite end.
 - Keep the sources to come back to this curve. When you write a layered `.af` drawing, a supported stroke keeps its editable centerline and pressure points. Use a single open curve with balanced edges and a solid color. To check a reopened line, select it and return to **Stroke pressure**.
+
+#### Match widths on several lines
+
+Select a pressure stroke and the lines that should follow it. Open **Curve studio → Stroke pressure**. The first pressure stroke from the bottom of the layer stack supplies the handles. The preview names this stroke and shows the result on all selected lines.
+
+<p align="center"><img src="images/shared-strokes.png" width="930" alt="The spindle preset applied to two curved paths with different widths and colors"></p>
+
+Each line keeps its own base width. Enable **Use the same base width** to set a common value. Click **Apply to figure** to update the selected lines together. Each result stays independently editable. Use simple lines, open unfilled curves or existing pressure and ink strokes. Keep attached arrows separate.
+
+In chat, try “Apply an arrow width profile”, “Set the left edge of width handle 2 to 10 px” or “Match the width profiles and base widths”. Grip numbers start at 1 on the width graph. You can review each change before applying it.
 
 ### Warp several layers together
 

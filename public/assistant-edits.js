@@ -34,6 +34,7 @@ const AssistantEdits = (() => {
     'blockStyle',
     'chartStyle',
     'matchGraphs',
+    'curve',
     'appearance',
   ]
   const available = [...insert, ...revise]
@@ -57,6 +58,7 @@ const AssistantEdits = (() => {
     set: 'values',
     typeset: 'action start end text style baseline',
     style: 'values',
+    curve: 'action width profile reverse smooth widthEdits side match',
     appearance: 'action section index values stroke toSection to',
     chartStyle: 'values preset keepBox',
     matchGraphs: 'action x y align layout area columns gap margin',
@@ -171,6 +173,7 @@ const AssistantEdits = (() => {
           steps: d.steps.slice(0, 20).map((u) => ({ step: u.id, title: take(u.title, 80) })),
         }
       }
+      if (picked.size && PathStudio.canPressure(o)) layer.pressure = AssistantStrokes.describe(o)
       const gradients = AssistantGradients.summary(o)
       if (gradients.length) layer.gradients = gradients
       if (o.appearance?.masks?.some((m) => !m.hidden))
@@ -288,6 +291,7 @@ const AssistantEdits = (() => {
         item.fields = [...TypeLayout.markKeys]
         item.example = { action: 'insert', text: 'µm²', start: 8, end: 12 }
       }
+      if (op === 'curve') Object.assign(item, AssistantStrokes.guide())
       if (op === 'appearance') {
         item.details =
           'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display. Set values.range to limit this effect to one range or null to remove the restriction.'
@@ -428,6 +432,10 @@ const AssistantEdits = (() => {
             'Supply the style and the exact range of letters.',
           )
         }
+      }
+      if (op === 'curve') {
+        check(Array.isArray(ids) && ids.length > 0 && ids.length <= 48, 'Select up to 48 strokes.')
+        PathStudio.validatePressure(options, true)
       }
       if (op === 'appearance' && options.action === 'gradient') GradientEdit.validate(options)
       else if (op === 'appearance' && AssistantMasks.accepts(options)) AssistantMasks.validate(options)

@@ -47,6 +47,11 @@ const StrokeProfile = (() => {
     return p
   }
   function edit(p, a) {
+    if (a.pixels != null) {
+      number(a.pixels, 0, 8 * p.width)
+      check(a.value === undefined, 'Choose an absolute width or a width factor.')
+      a = { ...a, value: Math.min(8, a.pixels / p.width) }
+    }
     const list = p.profile
     const side = a.left != null || a.right != null
     check(
@@ -87,16 +92,38 @@ const StrokeProfile = (() => {
     else if (a.balance != null) list[i][2] = number(a.balance, -1, 1)
     return p
   }
+  function validateEdit(item) {
+    check(
+      item &&
+        typeof item === 'object' &&
+        !Array.isArray(item) &&
+        Object.keys(item).every((k) =>
+          ['index', 'at', 'value', 'balance', 'left', 'right', 'pixels'].includes(k),
+        ),
+      'Choose a width handle and its new settings.',
+    )
+    if (item.pixels !== undefined) number(item.pixels, 0, 8000)
+    if (item.at !== undefined) number(item.at, 0, 1)
+    if (item.index !== undefined)
+      check(
+        Number.isSafeInteger(item.index) && item.index >= 0 && item.index < 64,
+        'Choose a width handle.',
+      )
+    check(item.at != null || item.index != null, 'Choose a width handle or a position.')
+    if (item.index == null) check(item.value !== null, 'Choose an existing handle to remove.')
+    if (item.value != null) number(item.value, 0, 8)
+    if (item.balance != null) number(item.balance, -1, 1)
+    for (const k of ['left', 'right']) if (item[k] !== undefined) number(item[k], 0, 8000)
+  }
+  function sides(p, mode) {
+    check(['center', 'mirror'].includes(mode), 'Choose center or mirror.')
+    for (const row of p.profile) row[2] = mode === 'center' ? 0 : -(row[2] ?? base(p))
+    return p
+  }
   function edits(p, list) {
     check(Array.isArray(list) && list.length <= 128, 'Use up to 128 width edits.')
     for (const item of list) {
-      check(
-        item &&
-          typeof item === 'object' &&
-          !Array.isArray(item) &&
-          Object.keys(item).every((k) => ['index', 'at', 'value', 'balance', 'left', 'right'].includes(k)),
-        'Choose a width handle and its new settings.',
-      )
+      validateEdit(item)
       edit(p, item)
     }
     return p
@@ -159,5 +186,20 @@ const StrokeProfile = (() => {
     }
     return uniform.length === n + 1 ? uniform : uniform.sort((a, b) => a - b)
   }
-  return { sample, at, row, edges, edit, edits, handles, mirror, current, drag, nearest, positions }
+  return {
+    sample,
+    at,
+    row,
+    edges,
+    edit,
+    edits,
+    sides,
+    validateEdit,
+    handles,
+    mirror,
+    current,
+    drag,
+    nearest,
+    positions,
+  }
 })()

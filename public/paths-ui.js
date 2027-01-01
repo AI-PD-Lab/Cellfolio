@@ -9,6 +9,8 @@ function openPathStudio(requested) {
   const base = os[0],
     n = os.length
   const current = (n === 1 || W.same(os)) && base.construction?.settings
+  const activeStroke = os.find(P.profileSource)
+  const sharedProfile = n > 1 && n <= 64 && activeStroke && os.every(P.canPressure)
   const boxes = geo.box(os)
   const { button: b, show, field: f, both, help, toggle } = LabUI
   const pair = (a, b) => [a, b],
@@ -87,17 +89,20 @@ function openPathStudio(requested) {
   if (current) groups.unshift(['Live construction', 'release bake'])
   const multi = new Set(['compound', 'build', 'divide', 'combine', 'blend'])
   const disabled = (k) =>
-    current?.action === k
-      ? ''
-      : multi.has(k) && n < 2
-        ? 'Select at least two shapes.'
-        : k === 'blend' && n !== 2
-          ? 'Select exactly two shapes.'
-          : k === 'nodes' && n !== 1
-            ? 'Select a single path.'
-            : ''
+    k === 'profile' && n > 1 && activeStroke && !sharedProfile
+      ? 'Select up to 64 pressure strokes, ordinary lines and unfilled curves.'
+      : current?.action === k
+        ? ''
+        : multi.has(k) && n < 2
+          ? 'Select at least two shapes.'
+          : k === 'blend' && n !== 2
+            ? 'Select exactly two shapes.'
+            : k === 'nodes' && n !== 1
+              ? 'Select a single path.'
+              : ''
   const first =
-    requested ||
+    (requested && !disabled(requested) ? requested : '') ||
+    (sharedProfile ? 'profile' : '') ||
     current?.action ||
     (n > 1
       ? os.some(Routes.line)
@@ -212,15 +217,27 @@ function openPathStudio(requested) {
     pressure = 0
     nodeAction = 'transformNodes'
     knifeKind = 'line'
-    revise = current && current.action === k
-    source = revise ? os.flatMap((o) => P.inputs(o)) : os
+    const sharing = k === 'profile' && sharedProfile
+    revise = sharing || (current && current.action === k)
+    source = sharing
+      ? [activeStroke, ...os.filter((o) => o !== activeStroke)].map((o) =>
+          P.profileSource(o) ? P.inputs(o)[0] : o,
+        )
+      : revise
+        ? os.flatMap((o) => P.inputs(o))
+        : os
     sourceShapes = source.map((o) => P.from(k === 'corners' && o.kind === 'rect' ? { ...o, radius: 0 } : o))
     sourceBox = geo.box(
       sourceShapes.map((p) => ({ x: p.bounds.x, y: p.bounds.y, w: p.bounds.width, h: p.bounds.height })),
     )
     const { x, y, w, h } = sourceBox
     const weight = (base.weight || 6) * Appearance.strokeFactor(base)
-    const v = revise ? (k === 'profile' ? StrokeProfile.current(base) : clone(current)) : { action: k }
+    const v = revise
+      ? k === 'profile'
+        ? StrokeProfile.current(sharing ? activeStroke : base)
+        : clone(current)
+      : { action: k }
+    if (sharing) v.sameWidth = false
     regionList = null
     if (k === 'build') regionList = P.regions(sourceShapes)
     anchors = []
@@ -308,6 +325,10 @@ function openPathStudio(requested) {
       const a = { ...settings, action: nodeAction, keep }
       if (nodeAction === 'node') a.type = settings.type || 'smooth'
       return a
+    }
+    if (mode === 'profile' && sharedProfile) {
+      const { profile, reverse, smooth, sameWidth, width } = settings
+      return { action: 'pressure', profile, reverse, smooth, ...(sameWidth ? { width } : {}), keep }
     }
     if (revise) return { ...settings, action: 'revise', keep }
     return { ...settings, keep, live }
@@ -441,6 +462,44 @@ function openPathStudio(requested) {
     }
     pressureGraph()
   }
+  function profileChoices(v) {
+    const same = JSON.stringify(v.profile)
+    const buttons = Object.entries(P.profiles).map(([id, profile]) => {
+      const shape = { width: 1, profile, smooth: !P.linearProfile(id) }
+      const points = StrokeProfile.positions(68, shape)
+      const upper = [],
+        lower = []
+      for (const x of points) {
+        const { width, balance } = StrokeProfile.at(shape, x)
+        const a = round(2 + 48 * x) + ' '
+        upper.push(a + round(12 - 7.5 * width * (1 + balance)))
+        lower.push(a + round(12 + 7.5 * width * (1 - balance)))
+      }
+      const label = P.profileName(id),
+        active = same === JSON.stringify(profile)
+      return (
+        '<button type="button" title="' +
+        label +
+        '" aria-label="' +
+        label +
+        ' width" aria-pressed="' +
+        active +
+        '" data-cmd="widthShape:' +
+        id +
+        '"><svg viewBox="0 -5 52 34" aria-hidden="true"><path fill="currentColor" d="M' +
+        upper.concat(lower.reverse()).join('L') +
+        'Z"/></svg></button>'
+      )
+    })
+    return (
+      '<div class="pt-width-shapes" role="group" aria-label="Width presets">' + buttons.join('') + '</div>'
+    )
+  }
+  function choosePressure(v, id) {
+    v.profile = clone(P.profiles[id])
+    v.smooth = !P.linearProfile(id)
+    pressure = 0
+  }
   function profilePanel(v) {
     const l = v.profile
     pressure = clamp(0, l.length - 1, pressure)
@@ -451,9 +510,21 @@ function openPathStudio(requested) {
         'Width preset',
         Object.keys(P.profiles).find((k) => JSON.stringify(P.profiles[k]) === JSON.stringify(l)) ||
           'custom',
-        [['custom', 'Custom'], ...opts(Object.keys(P.profiles))],
+        [['custom', 'Custom'], ...Object.keys(P.profiles).map((k) => [k, P.profileName(k)])],
       ) +
-      number('width', 'Base width (px)', v.width, 0.1, 1000) +
+      profileChoices(v) +
+      (sharedProfile
+        ? help(
+            'Editing all ' +
+              n +
+              ' strokes from the centerline of “' +
+              layerCaption(activeStroke) +
+              '”. Each stroke keeps its own path and color.',
+          ) + check('sameWidth', 'Use the same base width', v.sameWidth)
+        : '') +
+      (sharedProfile && !v.sameWidth
+        ? help('Widths are relative to each stroke. Edge distances below refer to the highlighted line.')
+        : number('width', 'Base width (px)', v.width, 0.1, 1000)) +
       '<svg id="ptPressure" viewBox="0 0 236 146" aria-label="Edit stroke pressure"></svg>' +
       row(
         small('pressurePrev', 'chevron-left', 'Previous handle') +
@@ -482,7 +553,11 @@ function openPathStudio(requested) {
         'The width graph shows the full stroke. Teal shows the left distance when an edge is adjusted separately.',
       ) +
       check('smooth', 'Smooth transitions', v.smooth !== false) +
-      check('reverse', 'Reverse profile', v.reverse)
+      check('reverse', 'Reverse profile', v.reverse) +
+      row(
+        b('mirrorProfile', 'arrow-right-left', 'Mirror all') +
+          b('centerProfile', 'align-center-vertical', 'Center all'),
+      )
     )
   }
   function pressureGraph() {
@@ -1153,6 +1228,10 @@ function openPathStudio(requested) {
     } else if (k === 'restorePoint') {
       const [r, c] = meshIndex
       movePoint([c / (v.mesh[0].length - 1), r / (v.mesh.length - 1)], v.mesh, 'point')
+    } else if (key === 'widthShape' && Object.hasOwn(P.profiles, val)) {
+      choosePressure(v, val)
+    } else if (k === 'mirrorProfile' || k === 'centerProfile') {
+      StrokeProfile.sides(v, k === 'mirrorProfile' ? 'mirror' : 'center')
     } else if (k === 'pressureCenter') {
       StrokeProfile.edit(v, { index: pressure, balance: 0 })
     } else if (k === 'pressureSwap') {
@@ -1228,11 +1307,12 @@ function openPathStudio(requested) {
     } else if (key === 'offsetRange') {
       v.amount = value
       q('[data-bind="amount"]').value = value
+    } else if (key === 'sameWidth') {
+      v.sameWidth = value
+      if (!value) v.width = StrokeProfile.current(activeStroke).width
+      controls = true
     } else if (key === 'profilePreset') {
-      if (value !== 'custom') {
-        v.profile = clone(P.profiles[value])
-        pressure = 0
-      }
+      if (value !== 'custom') choosePressure(v, value)
     } else if (key === 'edgeLeft' || key === 'edgeRight') {
       const side = key === 'edgeLeft' ? 'left' : 'right'
       const e = StrokeProfile.edges(v, v.profile[pressure])
