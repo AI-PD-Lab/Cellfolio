@@ -139,6 +139,19 @@ Select a layer and open **Appearance → Masks**. Add a rectangle or ellipse, th
 
 Use **Show combined mask** while dragging. White reveals the artwork, gray makes it translucent and black hides it. Switch back to **Show artwork** before judging its appearance in the figure. You can mix shape masks with gradients and photos, hide individual masks or reorder them. The first visible mask at the bottom sets the starting area.
 
+### Limit an effect to a shape or fade
+
+Select a layer and choose **Appearance → Effects**. Select an effect such as **Hue shift** and choose **Shape or fade**. Start with an ellipse, rectangle, linear fade or radial fade. You can also use an existing mask or the outline of a separate shape. Cellfolio copies the outline into the selected layer’s coordinates, so moving the source later leaves this mask in place.
+
+![A radial fade limits a hue shift to the upper part of a cell illustration](images/effect-area.png)
+
+- **Shape**. Drag the purple center to move, a white edge or corner to resize, or the gold handle to rotate. Hold Shift to maintain proportions or snap rotation to 15° steps. Option or Alt keeps the opposite edge fixed.
+- **Fade**. Drag the endpoints to set direction and reach. Drag the teal handle to move both endpoints together. The gold handle adjusts the height of a radial fade. Use **Add stop** to change how quickly it fades, then drag the new stop or enter its position, visibility and midpoint.
+- **Preview**. Choose **Mask** for just the shape or fade. Choose **Combined** to include the effect’s color or tone range. White selects the effect and black excludes it. Return to **Result** to see the artwork.
+- **Reuse**. Use **Copy to** or **Move to** for a layer mask or another effect. A copy stays independent. Moving removes the source. If the destination already has a mask, you can choose whether to replace it. Image masks can only be used on the layer.
+
+Choose **Effect settings** to adjust the effect itself. **Apply appearance** saves the edits together as one undo step. The image data stays unchanged.
+
 ### Paint an editable mask
 
 Right-click an unlocked layer and choose **Color & appearance → Paint mask**. Drag to hide artwork. Press **X** to switch between **Hide** and **Reveal**, or hold **Alt** or **Option** during one stroke. Use **[** and **]** to change size. **Overlay** marks the areas you painted. **Mask** shows the result in black and white.

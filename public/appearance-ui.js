@@ -157,6 +157,39 @@ function appearanceDialog(initial = '', adjust = false) {
   const fieldEditor = createPaintEditor({ q, b, btn, row, pick, both, hex, num, range, help, base })
   const brush = createBrushMaskEditor({ q, base, b, btn, row, pick, range, check, help, round })
   const activeBrush = () => brush.current(entry(), mode)
+  const area = createAreaMaskEditor({
+    ui,
+    q,
+    base,
+    items,
+    heading,
+    pick,
+    b,
+    btn,
+    check,
+    help,
+    icons2,
+    state: () => ({ stacks, mode, at }),
+    activate(k, i, source) {
+      if (source) dirty.add(source)
+      mode = k
+      at = i
+      maskPreview = compared = false
+      brush.leave(k === 'masks' ? entry() : null)
+      area.leave()
+      reach.leave()
+      if (k === 'effects') {
+        if (entry().mask?.kind === 'brush') brush.action(entry(), mode, 'open')
+        else area.enter()
+      }
+      record(mode)
+      redraw(true)
+      q('#apStack .current')?.scrollIntoView({ block: 'nearest' })
+    },
+  })
+  const localArea = () => area.current(entry(), mode)
+  const subject = () => localArea() || entry()
+  const editingMask = () => mode === 'masks' || !!localArea()
   const selected = items.map((o) => o.id)
   const label = items.length > 1 ? items.length + ' layers' : layerCaption(base)
   q('.ap-target').textContent = label
@@ -193,6 +226,7 @@ function appearanceDialog(initial = '', adjust = false) {
     last = value
     tones.restore(entry())
     if (!activeBrush()) brush.leave()
+    if (!localArea()) area.leave()
     brush.resetSelection()
     redraw(true)
   }
@@ -306,7 +340,11 @@ function appearanceDialog(initial = '', adjust = false) {
         : '') +
       esc(heading(v)) +
       (v.range ? ' · ' + esc(EffectRange.names[v.range.channel]) : '') +
-      (v.mask ? ' · Mask' : v.kind === 'brush' ? ' · ' + v.strokes.length : '') +
+      (v.mask
+        ? ' · ' + esc(A.masks[v.mask.kind]) + (v.mask.hidden ? ' (off)' : '')
+        : v.kind === 'brush'
+          ? ' · ' + v.strokes.length
+          : '') +
       (v.kind === 'stroke' ? ' · ' + round(v.width) + ' px' : '') +
       '</span><small>' +
       Math.round(v.opacity * 100) +
@@ -575,19 +613,23 @@ function appearanceDialog(initial = '', adjust = false) {
         )
       : ''
   }
-  function maskPanel(v) {
+  function maskPanel(v, local = false) {
     return (
-      row(
-        b(
-          'maskPreview',
-          maskPreview ? 'image' : 'scan',
-          maskPreview ? 'Show artwork' : 'Show combined mask',
-        ),
-      ) +
-      (combine(v) ||
-        help(
-          'The bottom visible mask defines the starting area. Add another mask to cut away or reveal more.',
-        )) +
+      area.controls(v, local) +
+      (local
+        ? f('v.name', 'Mask name', v.name || '', 'text', { maxlength: 80, placeholder: A.masks[v.kind] }) +
+          range('v.opacity', 'Mask strength (%)', round(v.opacity * 100))
+        : row(
+            b(
+              'maskPreview',
+              maskPreview ? 'image' : 'scan',
+              maskPreview ? 'Show artwork' : 'Show combined mask',
+            ),
+          ) +
+          (combine(v) ||
+            help(
+              'The bottom visible mask defines the starting area. Add another mask to cut away or reveal more.',
+            ))) +
       (v.kind === 'image'
         ? b('replaceMask', 'image', 'Replace image') +
           check('v.alpha', 'Use transparency only', v.alpha) +
@@ -608,13 +650,16 @@ function appearanceDialog(initial = '', adjust = false) {
             num('v.h', 'Height (%)', round(v.h * 100), 0.01, 100000),
           ) +
           (v.kind === 'rect' ? range('v.radius', 'Corners (%)', round(v.radius * 100), 0, 50) : '') +
-          range('v.angle', 'Rotation (°)', v.angle, -180, 180))
+          range('v.angle', 'Rotation (°)', ((v.angle + 540) % 360) - 180, -180, 180)) +
+      area.transferActions(v, local) +
+      (local ? row(b('area:remove', 'trash-2', 'Remove mask')) : '')
     )
   }
   function panelUI(reset = false) {
     const v = entry()
     const old = panel.scrollTop
-    q('#apTitle').textContent = v ? heading(v) : titles[mode]
+    const nested = mode === 'effects' && (activeBrush() || localArea())
+    q('#apTitle').textContent = v ? heading(v) + (nested ? ' · Mask' : '') : titles[mode]
     if (!v) {
       const corrections = adjust && mode === 'effects'
       if (corrections) q('#apTitle').textContent = 'Color adjustments'
@@ -640,35 +685,42 @@ function appearanceDialog(initial = '', adjust = false) {
         '</div>'
     } else {
       panel.innerHTML =
-        row(
-          btn('raise', 'arrow-up', 'Move up') +
-            btn('lower', 'arrow-down', 'Move down') +
-            btn('duplicate', 'copy-plus', 'Duplicate') +
-            btn('remove', 'trash-2', 'Remove') +
-            '<div class="spacer"></div>' +
-            b('reset', 'rotate-ccw', 'Reset'),
-        ) +
-        (activeBrush()
-          ? brush.panel(activeBrush(), mode === 'effects', mode === 'masks' ? combine(v) : '')
-          : f('v.name', 'Name', v.name || '', 'text', { maxlength: 80, placeholder: titles2[v.kind] }) +
-            range(
-              'v.opacity',
-              mode === 'masks' ? 'Mask strength (%)' : v.lightOpacity != null ? 'Shade (%)' : 'Opacity (%)',
-              round(v.opacity * 100),
-            ) +
-            (mode === 'paints'
-              ? paintPanel(v)
-              : mode === 'masks'
-                ? maskPanel(v)
-                : brush.effectPanel(v) + reach.panel(v, effectPanel)))
-      go('raise').disabled = at === list().length - 1
-      go('lower').disabled = at === 0
-      go('duplicate').disabled = list().length >= limit(mode)
-      if (
-        mode === 'effects' &&
-        !activeBrush() &&
-        (v.channels || v.kind === 'gradientMap' || reach.active(v))
-      ) {
+        (nested
+          ? ''
+          : row(
+              btn('raise', 'arrow-up', 'Move up') +
+                btn('lower', 'arrow-down', 'Move down') +
+                btn('duplicate', 'copy-plus', 'Duplicate') +
+                btn('remove', 'trash-2', 'Remove') +
+                '<div class="spacer"></div>' +
+                b('reset', 'rotate-ccw', 'Reset'),
+            )) +
+        (localArea()
+          ? maskPanel(localArea(), true)
+          : activeBrush()
+            ? brush.panel(activeBrush(), mode === 'effects', mode === 'masks' ? combine(v) : '') +
+              area.transferActions(activeBrush(), mode === 'effects')
+            : f('v.name', 'Name', v.name || '', 'text', { maxlength: 80, placeholder: titles2[v.kind] }) +
+              range(
+                'v.opacity',
+                mode === 'masks'
+                  ? 'Mask strength (%)'
+                  : v.lightOpacity != null
+                    ? 'Shade (%)'
+                    : 'Opacity (%)',
+                round(v.opacity * 100),
+              ) +
+              (mode === 'paints'
+                ? paintPanel(v)
+                : mode === 'masks'
+                  ? maskPanel(v)
+                  : area.menu(v) + reach.panel(v, effectPanel)))
+      if (!nested) {
+        go('raise').disabled = at === list().length - 1
+        go('lower').disabled = at === 0
+        go('duplicate').disabled = list().length >= limit(mode)
+      }
+      if (mode === 'effects' && !nested && (v.channels || v.kind === 'gradientMap' || reach.active(v))) {
         const slot = reach.active(v) && v.range.source === 'original' ? 0 : at
         if (reach.active(v)) reach.update(v)
         tones.load(
@@ -688,6 +740,7 @@ function appearanceDialog(initial = '', adjust = false) {
 
   const initialData = toData()
   function pickEntry(k, i) {
+    area.leave()
     reach.leave()
     brush.leave(k === 'masks' ? stacks.masks[i] : null)
     fieldEditor.reset()
@@ -714,7 +767,7 @@ function appearanceDialog(initial = '', adjust = false) {
       const bg = full
         ? '<rect width="' + doc.w + '" height="' + doc.h + '" fill="' + (doc.paper || '#ffffff') + '"/>'
         : ''
-      const v = entry()
+      const v = subject()
       const m = activeBrush()
       let handles = '',
         message = compared
@@ -727,7 +780,7 @@ function appearanceDialog(initial = '', adjust = false) {
         !m &&
         base.w &&
         base.h &&
-        (v.start || v.nodes || v.sources || v.type === 'tile' || mode === 'masks')
+        (v.start || v.nodes || v.sources || v.type === 'tile' || editingMask())
       ) {
         const z = Math.max(w / Math.max(1, svg.clientWidth), h / Math.max(1, svg.clientHeight))
         const guide = (d) =>
@@ -769,19 +822,12 @@ function appearanceDialog(initial = '', adjust = false) {
           1.5 * z +
           '"/>'
         const point = ([x, y]) => [x * base.w, y * base.h]
-        handles =
-          '<g transform="translate(' +
-          base.x +
-          ' ' +
-          base.y +
-          ') rotate(' +
-          base.rot +
-          ' ' +
-          base.w / 2 +
-          ' ' +
-          base.h / 2 +
-          ')" id="apHandleSpace">'
-        if (v.type === 'tile') {
+        handles = '<g transform="' + brush.transform() + '" id="apHandleSpace">'
+        if (editingMask()) {
+          const drawing = area.overlay(v, handle, guide, z)
+          handles += drawing.html
+          message = drawing.message
+        } else if (v.type === 'tile') {
           handles += tileEditor.overlay(v, handle, guide)
           message = 'Drag purple to move the pattern, white to resize, and gold to rotate.'
         } else if (v.nodes || v.sources) {
@@ -801,24 +847,6 @@ function appearanceDialog(initial = '', adjust = false) {
                 handles += handle([a[0] + x * (b[0] - a[0]), a[1] + x * (b[1] - a[1])], 'ramp-' + index, c)
             })
           message = 'Drag the two handles to position the ' + (mode === 'paints' ? 'gradient.' : 'fade.')
-        } else {
-          const x = v.x * base.w,
-            y = v.y * base.h,
-            w = v.w * base.w,
-            h = v.h * base.h
-          handles +=
-            '<g transform="rotate(' +
-            v.angle +
-            ' ' +
-            (x + w / 2) +
-            ' ' +
-            (y + h / 2) +
-            ')">' +
-            guide('M' + x + ' ' + y + 'h' + w + 'v' + h + 'h' + -w + 'Z') +
-            handle([x + w * 0.5, y + h * 0.5], 'center', '#5534bf') +
-            handle([x + w, y + h], 'size', '#ffffff') +
-            '</g>'
-          message = 'Drag the center to move the mask or its corner to scale from the center.'
         }
         handles += '</g>'
       }
@@ -828,15 +856,26 @@ function appearanceDialog(initial = '', adjust = false) {
       }
       if (items.length > 1 && handles) message += ' Handles are shown on the first layer.'
       q('#apHelp').textContent = compared || m ? message : reach.message(v) || tones.helpText(v) || message
-      const coverage = !compared && (m ? brush.view() === 'mask' : maskPreview) && mode === 'masks' && v
+      const maskOnly = !compared && localArea() && area.view() === 'area'
+      const combined = !compared && localArea() && area.view() === 'combined' && !v.hidden
+      const coverage =
+        maskOnly || (!compared && (m ? brush.view() === 'mask' : maskPreview) && mode === 'masks' && v)
       if (coverage)
         q('#apHelp').textContent = 'White reveals the layer. Black hides it. Gray keeps partial coverage.'
+      if (maskOnly)
+        q('#apHelp').textContent =
+          'White selects the effect area. This preview shows only the mask, even when it is off.'
+      if (combined)
+        q('#apHelp').textContent =
+          'White selects where the mask and tone range overlap. Black leaves the artwork unchanged.'
       const showRange =
-        !compared &&
-        (reach.showing(v) || (mode === 'effects' && v?.mask && !v.mask.hidden && brush.view() === 'mask'))
+        combined ||
+        (!compared &&
+          (reach.showing(v) ||
+            (mode === 'effects' && v?.mask && !v.mask.hidden && brush.view() === 'mask')))
       const render = () =>
         coverage
-          ? `<g id="apCoverage" transform="${brush.transform()}">${A.maskView(base, stacks.masks, 'ap-coverage')}</g>`
+          ? `<g id="apCoverage" transform="${brush.transform()}">${A.maskView(base, maskOnly ? [{ ...v, hidden: false }] : stacks.masks, 'ap-coverage')}</g>`
           : showRange
             ? svgThing({ ...changed.get(base), blend: undefined, opacity: 1, hidden: false }, false, {
                 rangePreview: at,
@@ -897,6 +936,7 @@ function appearanceDialog(initial = '', adjust = false) {
     }
     const idx = v ? at + 1 : stacks[k].length
     stacks[k].splice(idx, 0, a)
+    area.leave()
     brush.leave(k === 'masks' ? a : null)
     reach.leave()
     mode = k
@@ -910,6 +950,8 @@ function appearanceDialog(initial = '', adjust = false) {
     const l = stacks[k]
     if (from === to || to < 0 || to >= l.length) return
     l.splice(to, 0, l.splice(from, 1)[0])
+    area.leave()
+    reach.leave()
     brush.leave(k === 'masks' ? l[to] : null)
     mode = k
     at = to
@@ -965,8 +1007,14 @@ function appearanceDialog(initial = '', adjust = false) {
       else blend = val
       return edited(key, key, eventName)
     }
-    const v = entry()
+    const v = subject()
     if (!v) return
+    if (key === 'area.kind') {
+      const next = A.changeMask(v, { kind: val })
+      if (localArea()) entry().mask = next
+      else list()[at] = next
+      return edited(mode, key, eventName, true)
+    }
     const [scope, name, axis] = key.split('.')
     let rebuild = false
     if (scope === 'dab') {
@@ -1054,7 +1102,7 @@ function appearanceDialog(initial = '', adjust = false) {
         if (
           name === 'opacity' ||
           name === 'lightOpacity' ||
-          (mode === 'masks' && ['x', 'y', 'w', 'h', 'radius'].includes(name))
+          (editingMask() && ['x', 'y', 'w', 'h', 'radius'].includes(name))
         )
           val /= 100
         if (name === 'color' && v.primary) {
@@ -1064,7 +1112,7 @@ function appearanceDialog(initial = '', adjust = false) {
         if (name === 'width' && v.primary) widthChanged = true
         v[name] = val
         if (name === 'interpolation') rebuild = true
-        if (name === 'name') q('#apTitle').textContent = heading(v)
+        if (name === 'name' && !localArea()) q('#apTitle').textContent = heading(v)
       }
     } else return
     edited(mode, key, eventName, rebuild)
@@ -1139,6 +1187,9 @@ function appearanceDialog(initial = '', adjust = false) {
             s.paints.filter((p) => p.source?.kind === 'icon').map((p) => loadIcon(p.source.key)),
           )
         if (!ui.alive()) return
+        area.leave()
+        reach.leave()
+        brush.leave()
         stacks.effects = clone(s.effects || [])
         stacks.masks = clone(s.masks || [])
         if (shapes && s.paints) {
@@ -1159,8 +1210,19 @@ function appearanceDialog(initial = '', adjust = false) {
   }
   ui.action = (cmd) => {
     const [key, k, i] = cmd.split(':')
-    const v = entry()
+    const v = subject()
     activeField = ''
+    if (key === 'area' && entry()) {
+      if (k === 'edit') {
+        brush.leave()
+        reach.leave()
+      }
+      const result = area.action(entry(), k)
+      if (!result) return
+      if (result === 'changed') record(mode)
+      compared = false
+      return redraw(k === 'edit' || k === 'back' || k === 'remove')
+    }
     if (key === 'dab' && v) {
       if (k === 'open') reach.leave()
       const change = brush.action(v, mode, k)
@@ -1203,6 +1265,9 @@ function appearanceDialog(initial = '', adjust = false) {
       return
     }
     if (key === 'clear') {
+      area.leave()
+      brush.leave()
+      reach.leave()
       stacks = { masks: [], effects: [], paints: [] }
       resetPaints = true
       dirty = new Set(
@@ -1282,8 +1347,8 @@ function appearanceDialog(initial = '', adjust = false) {
         l.splice(at + 1, 0, [u[0] + max * u[2], (u[1] + w[1]) / 2, 0.5])
         u[2] = 0.5
       } else if (key === 'removeLevel' && l.length > 2) l.splice(Number(k), 1)
-      record('masks')
-      redraw(true)
+      record(mode)
+      redraw()
       return
     }
     if (key === 'replaceMask') return chooseMask(v)
@@ -1340,7 +1405,7 @@ function appearanceDialog(initial = '', adjust = false) {
         })
         stopIndex = l.length - stopIndex - 1
         syncStops(v)
-      } else if (mode === 'masks') {
+      } else if (editingMask()) {
         const l = levels(v)
         v.levels = l
           .map(([t, a], i) => [1 - t, a, i === 0 ? 0.5 : Math.max(0.01, Math.min(0.99, 1 - l[i - 1][2]))])
@@ -1374,7 +1439,15 @@ function appearanceDialog(initial = '', adjust = false) {
       history(e.shiftKey || e.key.toLowerCase() === 'y')
     }
   }
-  function displace(key, v, old, dx, dy) {
+  function displace(key, v, old, dx, dy, e) {
+    if (editingMask()) {
+      const box = svg.viewBox.baseVal
+      const z = Math.max(
+        box.width / Math.max(1, svg.clientWidth),
+        box.height / Math.max(1, svg.clientHeight),
+      )
+      return area.move(key, v, old, dx, dy, e, z)
+    }
     if (v.type === 'tile') return tileEditor.move(v, key, old, dx, dy)
     if (v.sources || v.nodes) return fieldEditor.move(v, key, old, dx, dy)
     if (key.startsWith('ramp-')) {
@@ -1394,17 +1467,6 @@ function appearanceDialog(initial = '', adjust = false) {
         Math.min(10, Math.max(-10, old[key][0] + dx / base.w)),
         Math.min(10, Math.max(-10, old[key][1] + dy / base.h)),
       ]
-    } else if (key === 'center') {
-      v.x = Math.min(100, Math.max(-100, old.x + dx / base.w))
-      v.y = Math.min(100, Math.max(-100, old.y + dy / base.h))
-    } else {
-      const [u, t] = geo.rotate(dx, dy, -old.angle)
-      const w = Math.min(1000, Math.max(0.0001, old.w + (2 * u) / base.w)),
-        h = Math.min(1000, Math.max(0.0001, old.h + (2 * t) / base.h))
-      v.x = Math.min(100, Math.max(-100, old.x + (old.w - w) / 2))
-      v.y = Math.min(100, Math.max(-100, old.y + (old.h - h) / 2))
-      v.w = w
-      v.h = h
     }
   }
   panel.onpointerdown = (e) => {
@@ -1482,7 +1544,7 @@ function appearanceDialog(initial = '', adjust = false) {
     tones.hover(entry(), null)
   }
   svg.onpointerdown = (e) => {
-    const v = entry()
+    const v = subject()
     if (activeBrush() && !compared) {
       const m = activeBrush()
       if (drag || v.hidden || m.hidden || ![0, 5].includes(e.button) || !q('#apBrushSpace')) return
@@ -1556,7 +1618,7 @@ function appearanceDialog(initial = '', adjust = false) {
       return
     }
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(drag.inv)
-    displace(drag.key, entry(), drag.old, p.x - drag.p.x, p.y - drag.p.y)
+    displace(drag.key, subject(), drag.old, p.x - drag.p.x, p.y - drag.p.y, e)
     dirty.add(mode)
     preview()
   }
@@ -1581,10 +1643,11 @@ function appearanceDialog(initial = '', adjust = false) {
     const d = e.shiftKey ? 10 : 1
     displace(
       key,
-      entry(),
-      clone(entry()),
+      subject(),
+      clone(subject()),
       d * ((e.key === 'ArrowRight') - (e.key === 'ArrowLeft')),
       d * ((e.key === 'ArrowDown') - (e.key === 'ArrowUp')),
+      e,
     )
     record(mode)
     redraw()

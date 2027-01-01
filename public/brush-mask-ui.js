@@ -40,23 +40,6 @@ function createBrushMaskEditor({ q, base, b, btn, row, pick, range, check, help,
       'ap-brush-fold',
       'aria-expanded="' + on + '"',
     )
-  function effectPanel(v) {
-    return actions(
-      !v.mask || v.mask.kind === 'brush'
-        ? command('open', 'paintbrush', v.mask ? 'Edit brush mask' : 'Paint mask')
-        : command('view', 'scan', A.masks[v.mask.kind], view === 'mask'),
-      ...(v.mask
-        ? [
-            btn(
-              'dab:toggle',
-              v.mask.hidden ? 'eye-off' : 'eye',
-              v.mask.hidden ? 'Enable effect mask' : 'Disable effect mask',
-            ),
-            btn('dab:clear', 'trash-2', 'Remove effect mask'),
-          ]
-        : []),
-    )
-  }
   function panel(m, effect, combine) {
     if (!m.strokes[index]) index = -1
     const s = pen(m)
@@ -171,10 +154,6 @@ function createBrushMaskEditor({ q, base, b, btn, row, pick, range, check, help,
     if (key === 'toggle') {
       v.mask.hidden = !v.mask.hidden
       return true
-    }
-    if (key === 'view') {
-      view = view === 'mask' ? 'result' : 'mask'
-      return false
     }
     const m = current(v, mode)
     if (!m) return false
@@ -348,7 +327,6 @@ function createBrushMaskEditor({ q, base, b, btn, row, pick, range, check, help,
     active,
     current,
     panel,
-    effectPanel,
     action,
     update,
     transform,

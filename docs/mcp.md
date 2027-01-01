@@ -723,6 +723,21 @@ The correction affects the displayed layer. To measure the original image, use t
 
 Add `"range": {"channel":"luminance","low":0,"high":0.25,"soft":0.25}` inside an effect’s `values` to limit it to shadows. Use `range: null` in an update to clear the limit. The appearance guide also lists hue, chroma, alpha, local detail and RGB channel controls. A separate layer mask can use `combine` with `intersect`, `add`, `subtract`, `xor` or `replace`. Mask index 0 is the bottom of the stack.
 
+## Adjust or reuse an effect mask
+
+Use `editor_guide` with `command: "appearance"` and read `maskEdits`. In `edit_figure`, the following commands copy the first layer mask to the second effect, then change only the strength and feather of the copy.
+
+```json
+[
+  {"op":"appearance","ids":["signal"],"options":{"action":"copyMask","section":"masks","index":0,"toSection":"effects","to":1}},
+  {"op":"appearance","ids":["signal"],"options":{"action":"updateMask","section":"effects","index":1,"values":{"opacity":0.8,"feather":6}}}
+]
+```
+
+Indices start at zero. Use `moveMask` to remove the source after transfer. Omit `to` to append a layer mask. Use `replace: true` only when replacing an occupied destination effect. A layer combination stays with the layer and image masks cannot transfer. Use `action: "shapeMask"` with `section: "effects"`, `index` and `from` to copy a separate outline to an effect.
+
+On an existing mask, `updateMask` can switch between `rect` and `ellipse`, or between `linear` and `radial`. Rectangle and ellipse positions and sizes are fractions of the layer. The angle is in degrees. Fade endpoints are relative coordinate pairs. Each stop in `levels` has a position, visibility and optional midpoint on a 0–1 scale. Use `invert` to swap visible and hidden areas, or `hidden` to disable the mask while keeping its settings.
+
 ## Paint a mask on a layer or effect
 
 Use `editor_guide` with `command: "appearance"` and read `brushMask`. In `edit_figure`, add a layer mask with `{"op":"appearance","ids":["signal"],"options":{"action":"add","section":"masks","values":{"kind":"brush","base":"show"}}}`. To hide an area, use `addStroke` on that mask with `mode: "hide"`.

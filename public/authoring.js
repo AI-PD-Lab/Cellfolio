@@ -132,8 +132,8 @@ function createAuthoring(engine, library) {
       'Link editable mask layers, including vector outlines, image, luminance and channel masks. Use source with a layer ID or @alias. Inspect the clip guide for settings.',
     ],
     appearance: [
-      'action section index stroke to from values hideSource',
-      'Edit, reorder or remove vector paints, non-destructive effects or masks. Use shapeMask with from to clip to the exact outline of a separate curve, rectangle or ellipse.',
+      'action section index stroke to from values hideSource toSection replace',
+      'Edit, reorder or remove vector paints, non-destructive effects or masks. Use shapeMask with from to clip to a separate outline. Use updateMask, copyMask or moveMask for layer and effect masks.',
     ],
     symbol: [
       'action id name instance x y scale group local channels',

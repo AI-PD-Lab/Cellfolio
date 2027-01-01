@@ -127,6 +127,21 @@
 #apPreview [data-handle='size'] {
   cursor: nwse-resize;
 }
+#apPreview [data-handle='top-left'] {
+  cursor: nwse-resize;
+}
+#apPreview [data-handle='bottom-left'],
+#apPreview [data-handle='top-right'] {
+  cursor: nesw-resize;
+}
+#apPreview [data-handle='left'],
+#apPreview [data-handle='right'] {
+  cursor: ew-resize;
+}
+#apPreview [data-handle='top'],
+#apPreview [data-handle='bottom'] {
+  cursor: ns-resize;
+}
 #lab.ap #apHelp {
   flex: none;
   padding: 0 18px 16px;
@@ -414,6 +429,18 @@
   background: #eeebff;
   color: #5337ba;
   border-color: #baa9ed;
+}
+#lab.ap .range-actions.ap-area-open button:not(:first-child) {
+  flex: 0 0 32px;
+}
+#lab.ap .ap-mask-transfer {
+  margin-top: 12px;
+}
+#lab.ap .ap-item .ap-choice span {
+  overflow: hidden;
+}
+#lab.ap #apTitle {
+  overflow-wrap: anywhere;
 }
 #lab.ap #reachPlot {
   border: 1px solid var(--rule);

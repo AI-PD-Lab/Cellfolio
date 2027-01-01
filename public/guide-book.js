@@ -353,7 +353,7 @@ const GuideBook = (() => {
         'appearance',
       ],
     ],
-    'A live mask follows its source. Keep a copy before permanently combining or cutting shapes.',
+    'Choose Shape or fade on one effect to limit where it applies. Copied masks and outlines can be edited independently.',
     ['pen', 'shapeBuilder', 'liveMask', 'plane'],
   )
   add(

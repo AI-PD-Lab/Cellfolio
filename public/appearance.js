@@ -992,21 +992,23 @@ const Appearance = (() => {
       dest.w > 0 && dest.h > 0 && source.w > 0 && source.h > 0,
       'Choose objects with a nonzero width and height.',
     )
-    const rotate = (point, o, ang) => {
-      const x = o.x + o.w / 2,
-        y = o.y + o.h / 2,
-        t = (ang * Math.PI) / 180,
-        c = Math.cos(t),
-        s = Math.sin(t)
-      return [x + (point[0] - x) * c - (point[1] - y) * s, y + (point[0] - x) * s + (point[1] - y) * c]
-    }
     const [a, b, c, d, e, f] =
       source.kind === 'path' ? source.matrix : [1 / source.w, 0, 0, 1 / source.h, 0, 0]
-    const map = (x, y) => {
-      const st = [source.x + (x * a + y * c + e) * source.w, source.y + (x * b + y * d + f) * source.h]
-      const [u, v] = rotate(rotate(st, source, source.rot || 0), dest, -(dest.rot || 0))
-      return [(u - dest.x) / dest.w, (v - dest.y) / dest.h]
+    const flipped = (o) => o.flipY && ['text', 'equation', 'rect', 'ellipse'].includes(o.kind)
+    const local = (fx, fy) => {
+      const [px, py] = PlaneStudio.projected(
+        source,
+        fx * source.w,
+        (flipped(source) ? 1 - fy : fy) * source.h,
+      )
+      const [u, v] = PlaneStudio.centerOffset(
+        dest,
+        [px - dest.x - dest.w / 2, py - dest.y - dest.h / 2],
+        true,
+      )
+      return [u / dest.w + 0.5, (flipped(dest) ? -v : v) / dest.h + 0.5]
     }
+    const map = (x, y) => local(x * a + y * c + e, x * b + y * d + f)
     const [x, y] = map(0, 0),
       [u, v] = map(1, 0),
       [p, q] = map(0, 1)
@@ -1061,11 +1063,32 @@ const Appearance = (() => {
         ' 0 1 1 0 ' +
         h / 2 +
         'Z'
+    // Center the handles on the copied outline, even when the target is
+    // much larger than the source. Keep a safe fallback for extreme scales.
+    const center = local(0.5, 0.5),
+      right = local(1, 0.5),
+      bottom = local(0.5, 1)
+    const span = center.map((k, i) => {
+      const a = right[i] - k,
+        b = bottom[i] - k
+      return 2 * (source.kind === 'ellipse' ? Math.hypot(a, b) : Math.abs(a) + Math.abs(b))
+    })
+    let [mw, mh] = span,
+      left = center[0] - mw / 2,
+      top = center[1] - mh / 2
+    const fitted = [(u - x) / mw, (v - y) / mh, (p - x) / mw, (q - y) / mh, (x - left) / mw, (y - top) / mh]
+    const fit =
+      Math.abs(left) <= 100 &&
+      Math.abs(top) <= 100 &&
+      span.every((n) => n >= 0.00001 && n <= 1000) &&
+      fitted.every((n) => Math.abs(n) <= 1e9)
     return mask({
       kind: 'path',
       name: (source.layerName || 'Vector mask').slice(0, 80),
       d: line,
-      matrix: [u - x, v - y, p - x, q - y, x, y],
+      ...(fit
+        ? { x: left, y: top, w: mw, h: mh, matrix: fitted }
+        : { matrix: [u - x, v - y, p - x, q - y, x, y] }),
       evenOdd: !!source.evenOdd,
     })
   }
@@ -1090,6 +1113,80 @@ const Appearance = (() => {
     check(entry, 'Choose an available appearance item.')
     return entry
   }
+  // Geometry is relative to the object. Keep a copied mask independent of its
+  // source, including its fade stops and every pressure sample in a brush.
+  function changeMask(current, patch) {
+    check(
+      current && patch && typeof patch === 'object' && !Array.isArray(patch),
+      'Choose a mask and its new settings.',
+    )
+    const kind = patch.kind ?? current.kind
+    const base = { ...current }
+    if (kind !== current.kind) {
+      const pair = (a, b) => [a, b].includes(current.kind) && [a, b].includes(kind)
+      check(
+        pair('linear', 'radial') || pair('rect', 'ellipse'),
+        'Switch between two fades or between rectangle and ellipse. For a different mask, set the full replacement.',
+      )
+      delete base.radius
+      if (kind === 'radial') base.start = base.start.map((v, i) => (v + base.end[i]) / 2)
+      if (kind === 'linear')
+        base.start = base.start.map((v, i) => Math.min(10, Math.max(-10, 2 * v - base.end[i])))
+    }
+    const names = ['name', 'hidden', 'kind', 'opacity', 'invert', 'feather', 'combine']
+    if (kind === 'brush') names.push('base', 'strokes')
+    else if (['linear', 'radial'].includes(kind)) names.push('start', 'end', 'levels')
+    else {
+      names.push('x', 'y', 'w', 'h', 'angle')
+      if (kind === 'image') names.push('src', 'matrix', 'alpha')
+      if (kind === 'path') names.push('d', 'matrix', 'evenOdd')
+    }
+    if (kind === 'radial' || kind === 'rect') names.push('radius')
+    obj(patch, names.join(' '))
+    return mask({ ...base, ...patch })
+  }
+  function placeMask(stack, i, m, replace) {
+    const list = stack.effects || []
+    const destination = list[index(i, list)]
+    check(
+      !destination.mask || replace === true,
+      'The destination already has a mask. Choose another effect or set replace to true.',
+    )
+    check(m.kind !== 'image', 'Choose a shape, brush or fade to mask an effect.')
+    const copy = structuredClone(m)
+    delete copy.combine
+    destination.mask = copy
+  }
+  function maskEdit(stack, a) {
+    const { action, section, index: i, toSection, to, values } = a
+    pick(section, ['effects', 'masks'])
+    const list = stack[section] || []
+    const source = list[index(i, list)]
+    const local = section === 'effects'
+    const m = local ? source.mask : source
+    check(m, 'Choose an existing layer or effect mask.')
+    if (action === 'updateMask') {
+      const next = changeMask(m, values)
+      if (local) source.mask = next
+      else list[i] = next
+      return
+    }
+    pick(toSection, ['effects', 'masks'])
+    const moved = action === 'moveMask'
+    const next = values == null ? structuredClone(m) : changeMask(m, values)
+    if (toSection === 'effects') {
+      check(!local || to !== i, 'Choose a different effect for this mask.')
+      placeMask(stack, to, next, a.replace)
+    } else {
+      check(local, 'Use duplicate or move to arrange masks on the same layer.')
+      const masks = (stack.masks ||= [])
+      masks.splice(index(to ?? masks.length, masks, true), 0, next)
+    }
+    if (moved) {
+      if (local) delete source.mask
+      else list.splice(i, 1)
+    }
+  }
   function edit(o, a, source) {
     const { action, section, values, index: i, to } = a
     const stack = structuredClone(o.appearance || {})
@@ -1110,8 +1207,15 @@ const Appearance = (() => {
     }
     if (BrushMask.actions.includes(action)) {
       BrushMask.edit(stack[section] || [], a, { check, index })
+    } else if (['updateMask', 'moveMask', 'copyMask'].includes(action)) {
+      maskEdit(stack, a)
     } else if (action === 'shapeMask') {
-      ;(stack.masks ||= []).push({ ...pathMask(source, o), ...values })
+      const m = mask({ ...pathMask(source, o), ...values })
+      if (section === 'effects') placeMask(stack, i, m, a.replace)
+      else {
+        check(section == null || section === 'masks', 'Choose a layer or effect mask.')
+        ;(stack.masks ||= []).push(m)
+      }
     } else {
       pick(section, parts)
       if (action === 'clear') delete stack[section]
@@ -1174,6 +1278,14 @@ const Appearance = (() => {
       brushMask: BrushMask.guide,
       effectMask:
         'Set mask on a single effect to a shape, brush or fade (no image, no combine). Hidden masks leave the effect unrestricted. Use mask null to clear.',
+      maskEdits: {
+        updateMask:
+          'On section masks or effects, choose index and provide values for only the mask properties to change. You can switch kind between ellipse and rect or between linear and radial. Fade values use start and end pairs in fractions of the object. Strength is opacity. Feather is in document pixels.',
+        transfer:
+          'copyMask and moveMask take a source section and index, a toSection (masks or effects) and a zero-based to index. Omit to to append a new layer mask. Use replace true to replace an occupied effect mask. Image masks cannot transfer. Layer combination is removed when transferring to an effect. Add values for optional changes to the copy.',
+        shapeMask:
+          'Use shapeMask with from and section effects plus index to fit a separate curve to one effect. The original source is unchanged unless hideSource is true.',
+      },
       combineMasks:
         'The first visible mask establishes coverage. Later masks use combine: intersect (default), add, subtract, xor to exclude overlap, or replace. Each strength mixes the result with the previous coverage. For example, a rectangle and an ellipse with combine subtract on the ellipse cut a round hole. Hidden masks are skipped.',
       paints: starter.paints(),
@@ -1226,6 +1338,7 @@ const Appearance = (() => {
     maskView,
     overlayMask,
     pathMask,
+    changeMask,
     draw,
     padding,
     legacy,
