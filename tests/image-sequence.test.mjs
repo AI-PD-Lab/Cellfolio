@@ -54,7 +54,7 @@ test('All image actions can be chosen by their catalog ID for a subsequent step'
     ...catalog.commands.map((t) => 'image:' + t.id),
     ...catalog.layers.effects.map((t) => 'effect:' + t.id),
   ]
-  assert.equal(ids.length, 535)
+  assert.equal(ids.length, 537)
   for (const id of ids) {
     const action = C.follow(previous, id)
     assert.equal(action?.step.id, id, id)
@@ -172,4 +172,156 @@ test('A proposal can be extended and revised before insertion. It targets one sa
       /separately/,
     )
   }
+})
+
+test('Saved region chat interprets order, direction, labels and table revisions', () => {
+  const read = (values) => C.step('image:regions.readout', values)
+  const edit = (action, indices, values = {}) =>
+    C.step('image:regions.manage', { action, indices, ...values })
+  const request = read({ planes: 'All planes', indices: '3,1', append: false })
+  for (const [text, step] of [
+    ['Measure regions 3 and 1 on every plane', request],
+    [
+      'Measure regions 1, 3-5 across all time points with one row per plane',
+      read({ planes: 'Time points', layout: 'One row per plane', indices: '1,3-5', append: false }),
+    ],
+    ['Measure all regions and append to measurements', read({ append: true, indices: '' })],
+    ['Show region names', edit('Show names', '')],
+    ['Show numbers for regions 1 and 3', edit('Show numbers', '1,3')],
+    ['Move region 2 up 3px', edit('Move', '2', { dy: -3 })],
+    ['Rotate regions 1 and 2 by 25 degrees counterclockwise', edit('Rotate', '1-2', { angle: -25 })],
+    ['Scale region 3 to 90%', edit('Scale', '3', { sx: 0.9, sy: 0.9 })],
+    ['Group regions 1, 2 as group 5', edit('Set group', '1-2', { group: 5 })],
+    ['Rename region 2 to “Left Cell”', edit('Rename', '2', { label: 'Left Cell' })],
+    ['Keep only regions 3 and 2', edit('Keep only', '3,2')],
+  ]) {
+    assert.equal(E.author.StudioAssistant.route({ question: text }).skill, 'image', text)
+    assert.deepEqual(C.follow(request, text), { step }, text)
+  }
+  assert.deepEqual(C.follow(request, 'Use one row per plane'), {
+    step: read({ ...request.values, layout: 'One row per plane' }),
+    replace: true,
+  })
+  assert.deepEqual(C.follow(request, 'Use one row per region'), {
+    step: read({ ...request.values, layout: 'One row per region' }),
+    replace: true,
+  })
+  for (const s of [
+    'Show names',
+    'Delete all regions',
+    'Rotate region 1',
+    'Do not measure my regions',
+    'Rename region 2 to A and move it',
+    'Measure regions 3-1',
+    'Measure regions 2 and 2',
+    'How can I measure my regions?',
+    'Make an icon of two regions',
+  ])
+    assert.equal(C.follow(request, s), null, s)
+})
+
+test('Recording, preview, group labels and a reordered series share one reversible image recipe', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the science worker')
+  t.after(() => sc.close())
+  const records = new Map()
+  const run = service(
+    E,
+    {
+      write: (r) => records.set(r.id, structuredClone(r)),
+      read: (key) => structuredClone(records.get(key)),
+    },
+    'cellfolio://studio',
+    sc,
+  ).execute
+  const sources = [{ sample: 'stack' }]
+  const recording = {
+    source:
+      'roiManager("Reset");for(i=0;i<3;i++){makeRectangle(10+i*80,50,45,75);roiManager("Add");}RoiManager.setPosition(0,0,0);roiManager("Multi-measure one");run("Select None");',
+  }
+  const { id, object } = await run('edit_image', { name: 'Windows', sources, recording })
+  const before = JSON.stringify(records.get(id))
+  let previousImage
+  const ask = async (question, size) => {
+    const r = await run('assist_figure', {
+      ...(previousImage ? { previousImage } : { id, ids: [object] }),
+      question,
+      preview: true,
+      useModel: false,
+    })
+    previousImage = r.imagePlan
+    assert.equal(previousImage.steps.length, size)
+    assert.doesNotMatch(JSON.stringify(previousImage), /recipe|data:image|sources|bytes/)
+    assert.equal(r.tools[0].edit.arguments.dryRun, true)
+    assert.equal(JSON.stringify(records.get(id)), before)
+    return r
+  }
+  const rename = await ask('Rename region 2 to "Left Cell"', 1)
+  assert.equal(rename.imagePlan.steps[0].values.label, 'Left Cell')
+  const labels = await ask('Show region names', 2)
+  assert.notEqual(labels.preview === rename.preview, true)
+  const tall = await ask('Measure regions 3 and 1 on every plane', 3)
+  assert.equal(tall.image.table.rows, 36)
+  const wide = await ask('Use one row per plane', 3)
+  assert.equal(wide.image.table.rows, 18)
+  const trial = await run('read_image', { id, object, imageSteps: previousImage.steps, maxSide: 960 })
+  assert.equal(trial.preview === wide.preview, true)
+  assert.deepEqual(trial.tables[0].rows.slice(0, 6), wide.image.table.values)
+  assert.equal(trial.regions[1].name, 'Left Cell')
+  const opts = wide.tools[0].edit.arguments
+  const done = await run('edit_image', { ...opts, dryRun: false })
+  assert.notEqual(done.object, object)
+  const stored = await run('read_image', { id: done.id, object: done.object })
+  assert.deepEqual(stored.tables, trial.tables)
+  assert.equal(stored.regions[1].name, 'Left Cell')
+  const original = await run('read_image', { id, object })
+  assert.equal(original.tables[0].rows.length, 54)
+  assert.notEqual(original.regions[1].name, 'Left Cell')
+})
+
+test('The sampling example updates all 45 playback frames and only the moved signal', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the science worker')
+  t.after(() => sc.close())
+  const records = new Map()
+  const run = service(
+    E,
+    {
+      write: (r) => records.set(r.id, structuredClone(r)),
+      read: (key) => structuredClone(records.get(key)),
+    },
+    'cellfolio://studio',
+    sc,
+  ).execute
+  const { id } = await run('open_example', { example: 'sampling-windows', dryRun: false })
+  const project = records.get(id).doc
+  const image = project.things.find((o) => o.imageLab)
+  const input = structuredClone(image.imageLab.recipe)
+  assert.equal(input.steps[2].roi.name, 'Window 2')
+  input.steps[2].roi.x += 12
+  const adjusted = await run('edit_image', { id, object: image.id, recipe: input })
+  const result = records.get(adjusted.id).doc
+  const series = (d) => d.things.find((o) => o.chart).chart.plot.series
+  const frameList = (d) => d.things.find((o) => o.imageLab).imageLab.movie.frames
+  const data = (d) => d.sheets[0].rows
+  assert.equal(frameList(result).length, 45)
+  assert.equal(
+    frameList(result).every((v, i) => v !== frameList(project)[i]),
+    true,
+  )
+  assert.deepEqual(series(result)[0], series(project)[0])
+  assert.deepEqual(series(result)[2], series(project)[2])
+  assert.notDeepEqual(series(result)[1], series(project)[1])
+  for (const doc of [result, project]) {
+    assert.equal(data(doc).length, 45)
+    assert.equal(doc.storyboard[0].movie.link, 'index')
+    for (const [k, s] of series(doc).entries()) {
+      const col = doc.sheets[0].headers.indexOf('Mean' + (k + 1))
+      assert.deepEqual(
+        s.points,
+        data(doc).map((r, i) => [i + 1, r[col]]),
+      )
+    }
+  }
+  assert.equal(records.get(id).doc.things.find((o) => o.imageLab).imageLab.recipe.steps[2].roi.x, 108)
 })

@@ -1,0 +1,44 @@
+#ilSettings .il-series-pick {
+  margin: 0 0 12px;
+  min-width: 0;
+}
+#ilSettings .il-series-pick > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 6px 0;
+}
+#ilSettings .il-series-pick .il-series-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: 142px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#ilSettings .il-series-pick button {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 5px 8px;
+  min-height: 28px;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  font-size: 12px;
+}
+#ilSettings .il-series-pick button:hover {
+  border-color: #a798ec;
+}
+#ilSettings .il-series-pick button[aria-pressed='true'] {
+  color: #4b32b1;
+  border-color: #c5bafa;
+  background: #f1eeff;
+}
+#ilSettings .il-series-pick button:focus-visible {
+  outline: 2px solid #6c51d2;
+  outline-offset: -2px;
+}

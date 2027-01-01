@@ -812,6 +812,40 @@ With `image_macro`, pass `image.region` for the active vector selection and `ima
 
 Review the resolved selection after changing the source or a saved region. A composite mask can supply bounds, but a single outline cannot represent its holes or separate areas. When a command derives a new selection from the image, start a second recording on that result before reading its coordinates.
 
+### Follow saved regions across a stack
+
+Try this `process_image` request with the simulated two-channel stack. It creates two named windows, shows their outlines and measures the right window first. The same recipe works with `edit_image`. On an existing layer use `read_image` with `append` to preview steps before saving.
+
+```json
+{
+  "sources": [{ "sample": "stack" }],
+  "recipe": {
+    "steps": [
+      {
+        "op": "regions.manage",
+        "rois": [
+          { "type": "rect", "name": "Left", "x": 20, "y": 45, "w": 120, "h": 180, "axes": "" },
+          { "type": "rect", "name": "Right", "x": 260, "y": 45, "w": 120, "h": 180, "axes": "" }
+        ],
+        "params": { "action": "Show names" }
+      },
+      {
+        "op": "regions.readout",
+        "params": { "indices": "2,1", "planes": "All planes", "layout": "One row per plane", "append": false }
+      }
+    ]
+  }
+}
+```
+
+The 18 rows identify **Ch**, **Slice** and **Frame** starting at one. **Mean1** is Right, **Mean2** is Left. For one name and list number per row, set `layout` to `One row per region`. The plane choices are `Saved positions`, `Displayed plane`, `All planes`, `Channels`, `Z slices` and `Time points`. Saved positions require separate rows. A scan along one axis keeps the other two at the displayed position. Check the table headers before linking a plot.
+
+List numbers in `indices` are one-based. Use `"3,1-2"` for a custom order or leave blank for all. **Delete** requires explicit numbers. **Keep only** reorders in pick order. **Update** replaces one entry with the active selection. **Set position** uses one-based `c`, `z`, `t` and zero for any plane. The `position` object on a region itself is zero-based, with `axes` indicating the bound coordinates. Move a mask by whole pixels. Vector regions can also be resized and rotated. Tilting an oval produces a 128-point contour. A displayed outline is a snapshot, so repeat **Show names** after the last edit.
+
+Recorded `roiManager("Select", newArray(1,0))` uses zero-based indices for the next command. Use `roiManager("Measure")` for saved positions, `roiManager("Multi Measure")` for one row per plane or `roiManager("Multi-measure one")` for individual rows. Show and hide commands affect only the recorded outlines. Supply `sources` for lists generated from pixels. To keep custom names on overlays, arbitrary subsets or specific color settings when the recording cannot represent them, save the resolved recipe.
+
+With `assist_figure`, select one placed image in `ids` and ask “Measure regions 3 and 1 on every plane”. Pass `imagePlan` as `previousImage` and ask “Use one row per plane”. Previewing leaves the saved version unchanged.
+
 ### Calculate a setting from the pixels
 
 For `image_macro`, send `sources` in place of `image`. A metadata-only review that reaches a pixel query returns `needsPixels: true` without a recipe. An optional `baseRecipe` supplies existing processing steps, table rows, active region and position for an appended recording. Only the new steps are returned.

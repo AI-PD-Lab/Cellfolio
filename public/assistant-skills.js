@@ -230,6 +230,7 @@ const AssistantSkills = (() => {
       )
     )
       return ''
+    if (RegionSeries.request(q)) return 'image'
     const method = s.match(/^data:[a-z0-9_]+(?=\s|$)/)?.[0]
     if (method) return graphIds.has(method) ? 'plot' : 'stats'
     if (

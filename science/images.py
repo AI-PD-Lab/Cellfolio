@@ -54,6 +54,7 @@ SAFE_FIELDS = {
 }
 LOCAL = (
     "pixel_ops",
+    "region_series",
     "restoration",
     "unmix",
     "light_stack",
@@ -81,6 +82,7 @@ def runtime():
         import lumen
         import lumen.core.ops  # noqa: F401
         import pixel_ops  # noqa: F401
+        import region_series  # noqa: F401
         import scanlines  # noqa: F401
         import restoration  # noqa: F401
         import unmix  # noqa: F401
@@ -652,8 +654,18 @@ def draw(img, session, settings, notes):
             return result
     if img.overlay and settings.get("overlays", True):
         result = blend_images(result, img, session, notes)
+        def display_item(item):
+            if not item.get("cellfolio_manager"):
+                return True
+            c = item.get("position",{}).get("c")
+            if c is None:
+                return True
+            if d.mode == "composite":
+                return 0 <= c < len(d.channels) and d.channels[c].visible
+            return c == d.c
+
         rgb = burn_overlay(
-            np.asarray(result.convert("RGB")).copy(), img.overlay, img, d.t, d.z, session.settings
+            np.asarray(result.convert("RGB")).copy(), [r for r in img.overlay if display_item(r)], img, d.t, d.z, session.settings
         )
         rendered = Image.fromarray(np.ascontiguousarray(rgb))
         if "A" in result.getbands():

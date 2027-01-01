@@ -1529,6 +1529,8 @@ async function openImageLab({
       '</div>' +
       (rois.length
         ? '<div class="lab-row lab-wrap">' +
+          b('op:regions.manage', 'list-checks', 'Manage', 'Edit the list or label saved regions') +
+          b('op:regions.readout', 'table-2', 'Measure series', 'Measure chosen regions across a stack') +
           b('op:regions.stats', 'ruler', 'Measure all') +
           b('op:regions.trace', 'chart-spline', 'Trace') +
           (rois.length > 1
@@ -1587,6 +1589,7 @@ async function openImageLab({
         '</div>'
       )
     function control(p) {
+      if (!RegionSeries.show(trial, p.name)) return ''
       if (op.id === 'scan.kinetics' && p.name === 'traces') {
         const count = LineScan.readTraces(trial.params.traces).length
         return help(
@@ -1725,7 +1728,7 @@ async function openImageLab({
         ? f('seed', 'Random seed', trial.seed ?? 42, 'number', { step: 1, min: 0, max: 2147483647 }) +
           help('Use the same seed to reproduce this step.')
         : '') +
-      normal.map(control).join('') +
+      normal.map((p) => control(p) + (p.name === 'indices' ? RegionSeries.list(trial, baseResult) : '')).join('') +
       '</div>' +
       (advanced.length ? section('Advanced', advanced.map(control).join(''), false, 'advanced') : '') +
       '<div class="lab-pad il-run">' +
@@ -1827,7 +1830,7 @@ async function openImageLab({
   }
   function primaryTable(data) {
     const i = data.tables.findIndex((t) => t.name === 'Measurements')
-    if (data.history.at(-1)?.op === 'analyze.particles' && i >= 0) return i
+    if (['analyze.particles', 'regions.readout'].includes(data.history.at(-1)?.op) && i >= 0) return i
     return Math.max(0, data.tables.length - 1)
   }
   async function process(next, opts = {}) {
@@ -1946,6 +1949,7 @@ async function openImageLab({
             'analyze.skeleton',
             'analyze.directionality',
             'regions.stats',
+            'regions.readout',
             'volume.measure',
             'regions.bands',
             'regions.overlap',
@@ -2036,6 +2040,12 @@ async function openImageLab({
       baseResult.classifiers?.length === 1
     )
       trial.params.model = baseResult.classifiers[0].dimensions === 3 ? 'Voxel (3D)' : 'Pixel (2D)'
+    if (RegionSeries.applies(key) && at < 0) {
+      if (recipe.regionIndex != null) trial.params.indices = String(recipe.regionIndex + 1)
+      if (key === 'regions.readout' && stored().shape.t * stored().shape.c * stored().shape.z > 1)
+        trial.params.planes = 'All planes'
+      RegionSeries.normalize(trial, op)
+    }
     if (key === 'regions.trace' && at < 0)
       trial.params.axis = stored().shape.t > 1 ? 'Time' : stored().shape.z > 1 ? 'Z slices' : 'Channels'
     if (key === 'image.canvas_size' && at < 0)
@@ -2060,6 +2070,7 @@ async function openImageLab({
       !key.startsWith('tracking.') &&
       !key.startsWith('measure.') &&
       !key.startsWith('morpho.') &&
+      key !== 'regions.readout' &&
       !['stacks.to_images', 'filters.nlmeans', 'edit.paint_stroke', 'analyze.particles'].includes(key)
     side = 'adjust'
     view = 'image'
@@ -2491,6 +2502,10 @@ async function openImageLab({
       } else if (p.type === 'multichoice') {
         trial.params[key] = all('[data-bind="' + bind + '"]:checked').map((node) => node.value)
       } else trial.params[key] = value
+      if (RegionSeries.applies(trial.op) && ['action','planes','layout','pivot','indices'].includes(key)) {
+        RegionSeries.normalize(trial, command())
+        rightPanel()
+      }
       trialApplied = false
       if (autoPreview) preview()
       else message('Preview to see the changed settings.')
@@ -3989,6 +4004,17 @@ async function openImageLab({
     }
     if (action === 'saveRegion' || action === 'renameRegion')
       return addRegion(action === 'saveRegion' ? null : +arg)
+    if (action === 'seriesPick' && trial && RegionSeries.applies(trial.op)) {
+      const area = q('.il-series-rows')?.scrollTop || 0
+      RegionSeries.toggle(trial,baseResult,arg)
+      trialApplied = false
+      rightPanel()
+      const list = q('.il-series-rows')
+      if (list) list.scrollTop = area
+      if (autoPreview) preview()
+      else message('Preview to see the changed settings.')
+      return
+    }
     if (action === 'selectRegion')
       return adjust((s) => {
         delete s.roi

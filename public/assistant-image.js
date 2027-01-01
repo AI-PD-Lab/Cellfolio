@@ -38,6 +38,8 @@ const AssistantImage = (() => {
         field.step = p.step ?? (type === 'int' ? 1 : 'any')
       } else if (type === 'choice' && p.choices?.every((c) => typeof c === 'string'))
         field.choices = p.choices
+      else if (type === 'string' && RegionSeries.applies(code) && ['indices', 'label'].includes(key))
+        field.maxLength = key === 'indices' ? 720 : 110
       else if (!['bool', 'color'].includes(type)) continue
       fields.push(field)
     }
@@ -59,6 +61,10 @@ const AssistantImage = (() => {
       .slice(0, 1600)
       .toLowerCase()
       .replace(/−/g, '-')
+    if (id.startsWith('image:regions.')) {
+      const action = RegionSeries.request(text)
+      if (action?.step.id === id) return action.step.values
+    }
     const values = {}
     const number = (field, word, suffix = '') => {
       const hit = new RegExp(
@@ -120,6 +126,11 @@ const AssistantImage = (() => {
         if (!f.choices.includes(value)) issue = 'Choose an available option.'
       } else if (f.type === 'bool') {
         if (typeof value !== 'boolean') issue = 'Use true or false.'
+      } else if (f.type === 'string') {
+        if (typeof value !== 'string' || value.length > f.maxLength || /[\u0000-\u001f]/.test(value))
+          issue = 'Enter short plain text.'
+        else if (key === 'indices' && RegionSeries.parse(value, 5000) == null)
+          issue = 'Choose region numbers such as 1,3-5.'
       } else if (f.type === 'color') {
         if (typeof value !== 'string' || !/^#[a-f0-9]{6}$/i.test(value))
           issue = 'Use a six-digit hex color.'
@@ -160,7 +171,7 @@ const AssistantImage = (() => {
     const list = recipe?.steps || []
     let i = list.length
     const lastMeasurement =
-      /^(?:analyze\.(?:particles|histogram|stack_histogram|measure|plot_profile)|stacks\.z_profile|regions\.(?:stats|trace)|scan\.(?:profile|compare|kinetics))$/
+      /^(?:analyze\.(?:particles|histogram|stack_histogram|measure|plot_profile)|stacks\.z_profile|regions\.(?:stats|trace|readout)|scan\.(?:profile|compare|kinetics))$/
     while (i && lastMeasurement.test(list[i - 1].op) && list[i - 1].enabled !== false) i--
     if (i === list.length) return -1
     if (list[i].op === 'analyze.particles')

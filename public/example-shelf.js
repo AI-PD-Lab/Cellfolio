@@ -29,6 +29,7 @@ const ExampleShelf = (() => {
     'paired-refits': 'bootstrap uncertainty paired rows regression curves refit confidence bands intervals joint sampling histogram distribution rates',
     'fit-results': 'compare candidate curves regression models selection AICc diagnostics prediction fits plots arrange results tables',
     'follow-motion': 'play movie image stack playback animated video time lapse timelapse calibration graph synchronization timestamp caption position cursor microscopy',
+    'sampling-windows': 'measure region stack z time frames analysis intensity roi manager movie xy trace series channels saved areas masks playback timeline',
     'motion-along-a-path':
       'line profiles speeds velocity signed kymograph kinetics scan tracking motion time',
     'signal-panels': 'compare graphs linked worksheet panels animated series grouped XY distribution different views',

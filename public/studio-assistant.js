@@ -400,13 +400,15 @@ const StudioAssistant = (() => {
           [/\b(?:dot plot|strip plot)\b/, 'dotplot color_strip'],
           [/\bforest plot\b/, 'forest intervals'],
         ]
-    if (image && literal) offer(literal.id)
+    const regionAction = image && RegionSeries.request(task.raw)
+    if (regionAction) offer(regionAction.step.id)
+    else if (image && literal) offer(literal.id)
     else if (image && /\b(?:3d gaussian blur|gaussian blur 3d)\b/.test(q)) offer('image:filters.gaussian3d')
     else if (image && /\bgaussian blur\b/.test(q)) offer('image:filters.gaussian')
     else if (image && /\bmedian filter\b/.test(q)) offer('image:filters.median')
     else if (image && /\b(?:binary mask|make binary|convert to mask)\b/.test(q)) offer('image:binary.make')
     else if (image && /\botsu threshold\b/.test(q)) offer('image:threshold.compute')
-    if (image && !exact && /\b(?:brightness|contrast)\b/.test(q) && !q.includes('local contrast'))
+    if (image && !regionAction && !exact && /\b(?:brightness|contrast)\b/.test(q) && !q.includes('local contrast'))
       offer('effect:light')
     if (image && !suggestions.length && /^blur(?:\s|$)/.test(q)) offer('image:filters.gaussian')
     if (image && /^(?:a |an )?(?:kymograph|line (?:profile|scan)|intensity profile)$/.test(q))

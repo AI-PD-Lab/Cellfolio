@@ -533,7 +533,8 @@ const ChatImage = (() => {
       d.after = frame.preview
       d.outcome = B.summary(frame)
       const i = frame.tables.findIndex((t) => t.name === 'Measurements')
-      const table = item.code === 'analyze.particles' && i >= 0 ? i : frame.tables.length - 1
+      const table =
+        ['analyze.particles', 'regions.readout'].includes(item.code) && i >= 0 ? i : frame.tables.length - 1
       d.tables = frame.tables.map((t) => ({ ...AssistantData.excerpt(t, 12, 10), title: t.name }))
       d.charts = frame.plots.map((plot, i) => {
         if (i > 2 && i !== frame.plots.length - 1) return
@@ -645,6 +646,7 @@ const ChatImage = (() => {
       }
     }
     for (const f of tool.fields) {
+      if (!RegionSeries.show({ op: tool.code, params: current }, f.key)) continue
       const v = current[f.key] ?? f.default
       if (v == null || typeof v === 'object') continue
       const label = el('label', 'ci-value')
@@ -661,6 +663,10 @@ const ChatImage = (() => {
           input.type = 'checkbox'
           input.checked = v
           label.classList.add('ci-check-row')
+        } else if (f.type === 'string') {
+          input.type = 'text'
+          input.maxLength = f.maxLength
+          if (f.key === 'indices') input.placeholder = 'All or 1,3-5'
         } else if (f.type === 'color') input.type = 'color'
         else {
           input.type = 'number'
@@ -679,7 +685,15 @@ const ChatImage = (() => {
             : input.type === 'number'
               ? input.valueAsNumber
               : input.value
+        if (RegionSeries.applies(tool.code)) {
+          for (const k of Object.keys(d.values))
+            if (!RegionSeries.show({ op: tool.code, params: { ...current, ...d.values } }, k))
+              delete d.values[k]
+          if (f.key === 'planes' && d.values.planes === 'Saved positions' && selected?.params?.layout)
+            d.values.layout = 'One row per region'
+        }
         dirty()
+        if (RegionSeries.applies(tool.code) && ['action','planes','pivot'].includes(f.key)) paint(m)
       }
       input.onkeydown = (e) => {
         if (e.key === 'Enter' && input.type === 'number') {
@@ -1064,7 +1078,10 @@ const ChatImage = (() => {
         '',
       )
       const image = LabUI.placeImage(next, data, { ...input, iconName: name, target: update ? t : null })
-      if(update)await FigureMovie.refresh(t,image.imageLab,payload=>LabUI.request('image',payload,job.signal))
+      if (update)
+        await FigureMovie.refresh(t, image.imageLab, (payload) =>
+          LabUI.request('image', payload, job.signal),
+        )
       check()
       const ids = [image.id]
       if (update && Worksheets.dependents(next, image.id).length) {

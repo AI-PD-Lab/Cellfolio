@@ -14,6 +14,13 @@ from core import require
 READ_ONLY = {
     "analyze.measure",
     "analyze.clear_results",
+    "regions.manage",
+    "regions.readout",
+    "overlay.add",
+    "overlay.from_manager",
+    "overlay.remove",
+    "overlay.to_roi_manager",
+    "analyze.particles",
     "selection.none",
     "selection.all",
     "selection.bounding_box",
@@ -141,6 +148,21 @@ class Preview:
             self.spend(count)
             if not img.data.flags.writeable:
                 img.data = img.data.copy()
+        if key == "regions.readout":
+            from region_series import limits
+
+            _, _, work = limits(img, self.session.roi_manager.rois, params)
+            self.spend(work)
+        if key == "analyze.particles":
+            require(
+                params.get("show", "Nothing") == "Nothing"
+                and not params.get("in_situ_show")
+                and not params.get("intensity_image"),
+                "For recorder readings use Analyze Particles without creating a result image.",
+            )
+            size = img.data.size if params.get("all_planes") else img.width * img.height
+            require(size <= 2_097_152, "Choose a smaller plane to read a list of particles.")
+            self.spend(size)
         if key == "analyze.measure":
             require(img.width * img.height <= 4_194_304, "Use a smaller plane to read a Results row.")
             self.spend(img.width * img.height)

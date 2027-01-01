@@ -179,6 +179,61 @@ run("Select None");""",
     ),
 ]
 
+REGION_EXAMPLES = [
+    dict(name="Follow named regions",text="""// Save named windows and follow the same image coordinates through the stack.
+Dialog.create("Measure a region series");
+Dialog.addSlider("Windows", 1, 8, 3);
+Dialog.addCheckbox("One row per plane", false);
+Dialog.show();
+count = round(Dialog.getNumber());
+wide = Dialog.getCheckbox();
+
+roiManager("Reset");
+getSelectionBounds(left,top,w,h);
+stride = floor(w/count);
+gap = floor(minOf(stride,h)/8);
+for (i=0;i<count;i++) {
+    makeRectangle(left+stride*i+gap,top+gap,stride-2*gap,h-2*gap);
+    Roi.setName("Window "+(i+1));
+    roiManager("Add");
+}
+RoiManager.setPosition(0,0,0);
+roiManager("Show All with labels");
+if (wide) {
+    roiManager("Multi Measure");
+} else {
+    roiManager("Multi-measure one");
+}
+run("Select None");"""),
+    dict(name="Review detected objects",text="""// Find bright objects and identify the first few in scan order.
+Dialog.create("Review detected objects");
+Dialog.addSlider("First objects", 1, 8, 3);
+Dialog.addSlider("Minimum area", 0, 100, 20);
+Dialog.show();
+count = round(Dialog.getNumber());
+area = Dialog.getNumber();
+
+roiManager("Reset");
+getRawStatistics(pixels, mean, low, high);
+if (high>low) {
+    setAutoThreshold("Otsu dark");
+    run("Analyze Particles...", "size="+area+"-Infinity show=Nothing add clear");
+    n = roiManager("Count");
+    if (n>0) {
+        limit = minOf(n,count);
+        for (i=0;i<limit;i++) {
+            roiManager("Select",i);
+            roiManager("Rename","Spot "+(i+1));
+            RoiManager.setGroup(1);
+        }
+        roiManager("Deselect");
+        roiManager("Show All with labels");
+        first = getResult("Mean",0);
+        run("Select None");
+    }
+}""")
+]
+
 SNIPPETS = [
     'Stack.setDisplayMode("grayscale");',
     "Stack.setChannel(1); setMinAndMax(0, 250);",
@@ -263,7 +318,7 @@ def describe(q):
         commands=sorted(commands, key=lambda v: v["command"].strip().rstrip(".").lower()),
         count=len(commands),
         operations=len({v["op"] for v in commands}),
-        examples=EXAMPLES + BOUND_EXAMPLES + PIXEL_EXAMPLES,
+        examples=EXAMPLES + BOUND_EXAMPLES + PIXEL_EXAMPLES + REGION_EXAMPLES,
         metadata=[
             "getDimensions(w, h, c, z, t);",
             "getRawStatistics(n, mean, min, max, sd);",
@@ -295,6 +350,23 @@ def describe(q):
             'n = roiManager("count");',
             'Roi.setName("Area 1");',
             "Roi.translate(10, 0);",
+            'roiManager("Reset");',
+            'roiManager("Rename", "Window");',
+            'roiManager("Update");',
+            'roiManager("Select", newArray(0, 2));',
+            'RoiManager.setGroup(3);',
+            'RoiManager.selectGroup(3);',
+            'RoiManager.setPosition(0, 2, 0);',
+            'RoiManager.selectPosition(0, 2, 0);',
+            'RoiManager.translate(8, 2);',
+            'RoiManager.scale(1.2, 0.9, true);',
+            'RoiManager.rotate(20);',
+            'roiManager("Deselect");',
+            'roiManager("Measure");',
+            'roiManager("Multi Measure");',
+            'roiManager("Show All with labels");',
+            'roiManager("Delete");',
+            'roiManager("Sort");',
             "Roi.move(20, 20);",
         ],
         snippets=SNIPPETS,
@@ -347,6 +419,18 @@ def convert(name, args, ops, records, pending, notes, prefer):
         step, warnings = translate(records, ops, args[0], args[1] if len(args) == 2 else "", prefer)
         notes.extend(warnings)
         return step
+    if name == "@managerStep":
+        key, params = args
+        return dict(op=key, params=checks(ops[key], params), scope="stack")
+    if name == "@list":
+        return None
+    if name == "@selected":
+        cfg = args[0]
+        pending.pop("roi", None)
+        pending.pop("regionIndex", None)
+        pending.setdefault("position", {}).update(cfg["position"])
+        pending.update({k: v for k, v in cfg.items() if k != "position"})
+        return None
     if name.startswith("@"):
         apply_setting(pending, name, args)
     elif name in SHAPES:
@@ -439,7 +523,7 @@ def translate_recording(reader, frame, records, ops, prefer):
         try:
             if (
                 name in SHAPES
-                or name == "@region"
+                or name in ("@region", "@selected")
                 or name == "roiManager"
                 and args
                 and str(args[0]).lower() == "select"
@@ -600,6 +684,8 @@ def state_lines(step, prior=0):
         out.append(write_roi(roi) if roi is not None else 'run("Select None");')
         if roi and roi.get("name"):
             out.append("Roi.setName(" + quoted(roi["name"]) + ");")
+        if roi and "group" in roi:
+            out.append("Roi.setGroup(" + str(integer(roi["group"],"group",0,255)) + ");")
         if roi and roi.get("type") == "polyline" and roi.get("width", 1) != 1:
             out.append("Roi.setStrokeWidth(" + stringify(roi["width"]) + ");")
     return out
@@ -616,6 +702,10 @@ def write_step(step, ops, records):
         line = "setAutoThreshold(" + quoted(p["method"] + (" dark" if p["dark_background"] else "")) + ");"
     elif key == "threshold.set":
         line = "setThreshold(" + stringify(p["lower"]) + ", " + stringify(p["upper"]) + ");"
+    elif key in ("regions.manage", "regions.readout"):
+        from ijm_manager import recording
+
+        line = recording(key, p)
     elif key == "selection.add_to_manager":
         line = 'roiManager("Add");'
     elif key.startswith("fiji."):

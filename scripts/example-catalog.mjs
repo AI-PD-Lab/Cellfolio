@@ -22,6 +22,7 @@ const sections = [
       ['paired-refits', 'Paired curve refits', 'Compare two simulated signals, inspect their shared fit and repeat 800 paired refits.'],
       ['fit-results', 'Compare fitted curves', 'Inspect predictions, residuals and tests linked to one simulated time course.'],
       ['follow-motion', 'Follow moving signals', 'Play 45 time points alongside two position graphs with a shared marker.'],
+      ['sampling-windows', 'Three sampling windows', 'Move a region and follow its average intensity through 45 simulated frames. Play the figure to follow the graph.'],
       ['motion-along-a-path', 'Motion along a path', 'Follow two signals moving in opposite directions.'],
       ['cell-pair', 'Fluorescence in paired cells', 'Move a measurement region to update its trace.'],
       ['paired-tasks', 'Paired scores', 'Change a score to update the paired differences and intervals.'],

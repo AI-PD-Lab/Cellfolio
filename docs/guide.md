@@ -10,7 +10,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Find a worked example
 
-Open **Home → Templates**. Filter by subject or search across all 61 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+Open **Home → Templates**. Filter by subject or search across all 62 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
 
 <p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
 
@@ -156,7 +156,7 @@ To [compare images in chat](mcp.md#compare-an-image-in-chat), paste or attach an
 
 <p align="center"><img src="images/image-example.png" width="1000" alt="Long shadow on a simulated image with editable layer controls"></p>
 
-The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 431 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 71 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
+The [image catalog](reference/images.md) lists each operation and the implementation it uses. All 433 operations run in Cellfolio. The app includes 360 operations from the Lumen library and 71 Cellfolio operations. The **Layers** editor has its own set of adjustment and filter layers.
 
 | To do this | In Image Lab |
 | --- | --- |
@@ -188,6 +188,21 @@ The green rows show the values used in the calculation. Click a row to jump to i
 ![Threshold calculated from the selected plane after smoothing](images/recorded-pixels.png)
 
 **Read measurements already made.** Choose **Compare two strips** to measure the left and right quarters of the current bounds. The two means set a new display range. To reuse an earlier measurement in your own recording, choose **After my steps** and read its column with `getResult("Mean", nResults-1)`. The first Results row has index 0. **Replace my steps** starts a fresh table.
+
+**Follow a set of regions.** Choose **Steps → Recordings → Examples → Follow named regions**. Set **Windows** to three and apply the recording. Cellfolio places equal-width sampling windows inside the current selection bounds or across the whole image. On the two-channel example with nine slices this gives 54 measurements.
+
+1. In **Regions → Manage**, choose **Set group**, click windows 1 and 3, enter a group number and apply. Use the group button on your next edit to pick both. **Update** replaces a saved shape with a new drawing and keeps the original name and position.
+2. Choose **Show names** to add the labels to the image preview. The outlines and names are a snapshot. Repeat this step after moving or renaming regions. **Hide outlines** removes that snapshot and keeps other annotations. The interactive guides in the Regions panel are separate.
+3. In **Measure series**, choose window 3, then window 1. Set **Measure** to **All planes**, **Results** to **One row per plane** and clear **Append to measurements**. You now have 18 rows. `Mean1` follows window 3 and `Mean2` follows window 1. Use **One row per region** to include the name and saved list number on every row.
+4. Choose **Results → Data & graphs** to plot the measurements. Keep channels and slices separate when comparing a time series. To repeat the measurement on new sources, start a batch from the original recording.
+
+![Selecting two saved windows by group and previewing their names](images/region-series.png)
+
+**Play the measurements.** Open [Three sampling windows](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/sampling-windows.cfpack) and start playback. Watch the line cross the graph as the moving spot passes each window. Double-click the image and edit a rectangle under **Steps**. After you apply the change, the measurements, graph and movie update together. If you change the number, order or sizes of the windows, review the legend, axis range and dimension labels.
+
+**Work with detected objects.** Try **Review detected objects** on the simulated spots. The recording measures the objects, names the first few in scan order and assigns them to group 1. A uniform image yields no objects. The numbers follow detection order. They do not rank size or brightness.
+
+**Ask in chat.** Select the image on the figure. Try “Measure regions 3 and 1 on every plane”, then “Use one row per plane”. The preview starts a fresh measurement table unless you ask to append. Review the table before applying the change or placing a copy.
 
 **Fit one recording to several images.** Choose **Fit to batch** and add files or open sources. **Check steps** reads the first input in each set and calculates the steps for that set. It starts from the original inputs, even when your open image already has edits. Use **Review steps for** to check the window size and coordinates for each file before you choose **Run batch**. Each successful result has its own recipe in the ZIP’s **Steps** folder. **Open tables** adds the measurements to your figure.
 

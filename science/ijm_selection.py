@@ -7,6 +7,7 @@ A command that needs pixel analysis invalidates its dependent selection reads.
 from __future__ import annotations
 
 from types import SimpleNamespace
+import ijm_manager as manager
 import numpy as np
 from core import finite, integer, require
 
@@ -35,6 +36,7 @@ READS = {
     "Roi.size",
     "Roi.getType",
     "Roi.getName",
+    "Roi.getGroup",
     "Roi.contains",
     "selectionContains",
     "roiManager",
@@ -43,7 +45,14 @@ READS = {
     "RoiManager.getIndex",
     "RoiManager.selected",
 }
-MUTATIONS = {"Roi.move", "Roi.translate", "Roi.setName", "setSelectionName", "Roi.setStrokeWidth"}
+MUTATIONS = {
+    "Roi.setGroup",
+    "Roi.move",
+    "Roi.translate",
+    "Roi.setName",
+    "setSelectionName",
+    "Roi.setStrokeWidth",
+}
 UNKNOWN = object()
 LIMIT = 5000
 
@@ -64,7 +73,7 @@ class Selection:
         self.existing = self.total
         self.initialized = description is not None
         self.manager_stale = False
-        self.selected = -1
+        manager.clear(self)
         self.budget = 0
         self.checked = None
         self.pixel_mask = None
@@ -116,10 +125,7 @@ class Selection:
 
     def manager(self):
         self.frame.check("saved regions")
-        require(
-            self.initialized and not self.manager_stale,
-            "Supply current saved regions or start a new recording after changing the region list.",
-        )
+        manager.ensure(self)
 
     def coordinates(self, r):
         from lumen.core.roi import polygon_points, line_points
@@ -188,7 +194,7 @@ class Selection:
             self.manager()
             if name == "RoiManager.selected":
                 require(not args, "Read the number of selected regions without arguments.")
-                return int(self.selected >= 0)
+                return len(self.multiple) if self.multiple is not None else int(self.selected >= 0)
             if name == "RoiManager.getIndex":
                 require(
                     len(args) == 1 and isinstance(args[0], str) and 0 < len(args[0]) <= 120,
@@ -213,10 +219,10 @@ class Selection:
                 require(not args, "Read the number of saved regions without arguments.")
                 return self.total
             require(
-                len(args) == 1 and isinstance(args[0], str) and args[0].lower() in ("index", "count"),
+                len(args) == 1 and isinstance(args[0], str) and args[0].lower() in ("index", "count", "size"),
                 "Read the saved region count or the index selected in this recording.",
             )
-            return self.total if args[0].lower() == "count" else self.selected
+            return self.total if args[0].lower() in ("count", "size") else self.selected
         r = self.current(optional=name == "selectionType")
         if name in ("selectionContains", "Roi.contains"):
             require(len(args) == 2, "Give pixel coordinates X and Y.")
@@ -226,6 +232,8 @@ class Selection:
         require(not args, "Read a selection property without arguments.")
         if not r:
             return -1
+        if name == "Roi.getGroup":
+            return r.get("group", 0)
         if name == "Roi.size":
             return len(self.coordinates(r))
         if name in ("selectionName", "Roi.getName"):
@@ -237,7 +245,10 @@ class Selection:
 
         r = self.current().copy()
         require(r["type"] != "mask", "Draw a vector region to change the selection.")
-        if name in ("Roi.setName", "setSelectionName"):
+        if name == "Roi.setGroup":
+            require(len(args) == 1, "Give a group number.")
+            r["group"] = integer(args[0], "group", 0, 255)
+        elif name in ("Roi.setName", "setSelectionName"):
             require(
                 len(args) == 1
                 and isinstance(args[0], str)
@@ -259,7 +270,9 @@ class Selection:
             r = translate(r, x, y)
         self.change(self.validate(r))
         return (
-            "@property" if name in ("Roi.setName", "setSelectionName", "Roi.setStrokeWidth") else "@region"
+            "@property"
+            if name in ("Roi.setName", "setSelectionName", "Roi.setStrokeWidth", "Roi.setGroup")
+            else "@region"
         ), [self.active]
 
     def observe(self, name, args, op):
@@ -270,6 +283,14 @@ class Selection:
             selected = args[0] if name == "RoiManager.select" else self.value("RoiManager.getIndex", args)
             require(selected != -1, "No saved region has that name.")
             name, args = "roiManager", ["Select", selected]
+        if (
+            name in manager.ALIASES
+            or name == "roiManager"
+            and args
+            and isinstance(args[0], str)
+            and (args[0].lower() not in ("select", "add") or len(args) == 2 and isinstance(args[1], list))
+        ):
+            return manager.statement(self, name, args)
         if name in self.create[0]:
             self.change(self.create[1](name, args))
         elif name == "roiManager" and args and isinstance(args[0], str):
@@ -279,12 +300,32 @@ class Selection:
                     # Store a snapshot. Later moves always create a fresh region.
                     from lumen.core.roi import RoiManager
 
-                    self.saved[self.total] = RoiManager().add(self.validate(self.active))
+                    self.saved[self.total] = RoiManager().add(
+                        self.validate(self.active), position=dict(self.frame.position)
+                    )
                 self.total += 1
-                self.selected = -1
+                manager.clear(self)
             if which == "select" and len(args) == 2:
+                if self.manager_stale and self.frame.readings and self.frame.readings.context is not None:
+                    self.manager()
+                manager.clear(self)
                 self.selected = integer(args[1], "region index", 0, 4999)
+                if self.initialized and not self.manager_stale:
+                    require(self.selected < self.total, "Choose an existing saved region.")
                 self.change(self.saved.get(self.selected, UNKNOWN) if not self.manager_stale else UNKNOWN)
+                position = {}
+                if isinstance(self.active, dict):
+                    coords = self.active.get("position", {})
+                    axes = self.active.get("axes", "czt")
+                    require(
+                        isinstance(coords, dict) and isinstance(axes, str), "Check the saved region position."
+                    )
+                    position = {
+                        k: integer(coords[k], k, 0, self.frame.shape.get(k, 100000) - 1)
+                        for k in "czt"
+                        if k in coords and k in axes and self.frame.shape.get(k, 1) > 1
+                    }
+                    self.frame.position.update(position)
                 if (
                     self.selected < self.existing
                     and isinstance(self.active, dict)
@@ -292,9 +333,15 @@ class Selection:
                 ):
                     self.manager()
                     # Keep self-contained vector geometry when importing metadata.
-                    return "@region", [self.current()]
+                    return (
+                        ("@selected", [dict(roi=self.current(), position=position)])
+                        if position
+                        else ("@region", [self.current()])
+                    )
+                if position:
+                    return "@selected", [dict(regionIndex=self.selected, position=position)]
         elif op:
-            if op == "selection.none":
+            if op in ("selection.none", "overlay.add"):
                 self.change(None)
             elif op == "selection.all" and self.frame.shape:
                 self.change(dict(type="rect", x=0, y=0, w=self.frame.shape["x"], h=self.frame.shape["y"]))
@@ -307,4 +354,5 @@ class Selection:
                 self.change(UNKNOWN)
             if op in ("overlay.to_roi_manager", "analyze.particles") or self.frame.stale:
                 self.manager_stale = True
+                manager.clear(self)
         return name, args

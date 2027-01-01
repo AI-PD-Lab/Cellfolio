@@ -10,9 +10,9 @@ const open = (params) => shelf.open(E, params, E.readExample)
 
 test('Gallery coverage includes each project and template exactly once, with a working method index', async () => {
   const results = all()
-  assert.equal(results.total, 61)
-  assert.equal(new Set(results.items.map((i) => i.id)).size, 61)
-  assert.equal(shelf.files().length, 104)
+  assert.equal(results.total, 62)
+  assert.equal(new Set(results.items.map((i) => i.id)).size, 62)
+  assert.equal(shelf.files().length, 106)
   const ids = new Set(results.items.map((i) => i.id.replace(/^ml\//, '')))
   for (const t of E.templates) assert.ok(ids.has(t.id), t.id)
   const seen = new Set()
@@ -51,7 +51,7 @@ test('Gallery coverage includes each project and template exactly once, with a w
       assert.equal(assistant.examples?.[0]?.matches?.[0]?.method, method)
     }
   }
-  assert.equal(seen.size, 833)
+  assert.equal(seen.size, 835)
 })
 
 test('Common names, ambiguous terms, collections, pagination and independently opened copies', async () => {

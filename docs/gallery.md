@@ -4,7 +4,7 @@
 
 Open **Home → Templates** in Cellfolio to browse these projects offline. Search by name or method, then click a preview to open a new copy. You can also choose any preview below to download a **.cfpack** and use **Home → Open file**. Save a **.cellfolio** copy to keep your changes.
 
-Each of these 52 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
+Each of these 53 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
 
 [Start with measurements](#start-with-measurements) · [Biological illustration](#biological-illustration) · [Pages and panels](#pages-and-panels) · [Model diagrams](#model-diagrams) · [Data and graphs](#data-and-graphs) · [Images and layers](#images-and-layers)
 
@@ -28,10 +28,11 @@ Each of these 52 projects includes the artwork and its source data. The measurem
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/follow-motion.cfpack"><img width="430" src="images/gallery/follow-motion.png" alt="Download Follow moving signals"><br><b>Follow moving signals</b></a> · 3.6 MB<br>Play 45 time points alongside two position graphs with a shared marker.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/sampling-windows.cfpack"><img width="430" src="images/gallery/sampling-windows.png" alt="Download Three sampling windows"><br><b>Three sampling windows</b></a> · 1.7 MB<br>Move a region and follow its average intensity through 45 simulated frames. Play the figure to follow the graph.</td>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack"><img width="430" src="images/gallery/motion-along-a-path.png" alt="Download Motion along a path"><br><b>Motion along a path</b></a> · 577 KB<br>Follow two signals moving in opposite directions.</td>
-    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack"><img width="430" src="images/gallery/cell-pair.png" alt="Download Fluorescence in paired cells"><br><b>Fluorescence in paired cells</b></a> · 1.8 MB<br>Move a measurement region to update its trace.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack"><img width="430" src="images/gallery/cell-pair.png" alt="Download Fluorescence in paired cells"><br><b>Fluorescence in paired cells</b></a> · 1.8 MB<br>Move a measurement region to update its trace.</td>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack"><img width="430" src="images/gallery/paired-tasks.png" alt="Download Paired scores"><br><b>Paired scores</b></a> · 9 KB<br>Change a score to update the paired differences and intervals.</td>
   </tr>
 </table>
@@ -136,7 +137,7 @@ Each of these 52 projects includes the artwork and its source data. The measurem
 <table>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/light-and-color.cfpack"><img width="430" src="images/gallery/workbooks/light-and-color.png" alt="Download Light and color"><br><b>Light and color</b></a> · 15 pages · 5.4 MB<br>Page 3 · Change contrast, color channels and filters.</td>
-    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack"><img width="430" src="images/gallery/workbooks/geometry-and-measurements.png" alt="Download Geometry and measurements"><br><b>Geometry and measurements</b></a> · 15 pages · 4.8 MB<br>Page 14 · Move a line scan or change a region.</td>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack"><img width="430" src="images/gallery/workbooks/geometry-and-measurements.png" alt="Download Geometry and measurements"><br><b>Geometry and measurements</b></a> · 15 pages · 4.9 MB<br>Page 14 · Move a line scan or change a region.</td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/labels-and-trajectories.cfpack"><img width="430" src="images/gallery/workbooks/labels-and-trajectories.png" alt="Download Labels and trajectories"><br><b>Labels and trajectories</b></a> · 18 pages · 5.5 MB<br>Page 16 · Explore segmentation, alignment and tracking.</td>

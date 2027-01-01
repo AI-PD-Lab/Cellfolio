@@ -254,7 +254,9 @@ process.smooth
 process.subtract_background
 regions.bands
 regions.combine
+regions.manage
 regions.overlap
+regions.readout
 regions.stats
 regions.trace
 registration.align_channels

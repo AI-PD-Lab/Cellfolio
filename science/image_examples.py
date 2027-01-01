@@ -421,6 +421,8 @@ def _catalog():
         before=[_step("overlay.add", roi={"type": "rect", "x": 10, "y": 12, "w": 72, "h": 48})],
     )
     add("spots", "overlay.from_manager regions.overlap regions.stats", rois=regions)
+    add("spots", "regions.manage", {"action":"Show names","width":2}, rois=regions)
+    add("spots", "regions.readout", {"planes":"Displayed plane"}, rois=regions)
     add("spots", "overlay.text", {"text": "Region A", "color": "#F0F697", "font_size": 28})
     add("timelapse", "overlay.time_stamp", {"font_size": 24})
 
