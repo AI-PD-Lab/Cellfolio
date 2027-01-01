@@ -307,3 +307,13 @@ test('The same chat selects tones and detail, revises a curve and transfers it w
     assert.equal(ask(text, doc).review, null, text)
   }
 })
+
+test('A request to extend a fade updates only its frame boundary', () => {
+  const fade = ask('Add a radial fade to effect 1').review.doc
+  const q = ask('Extend the mask on effect 1 beyond the frame', fade)
+  assert.equal(q.after?.effects[0].mask.extend, true)
+  const limited = execute('Clip effect 1 mask to the frame', q.review.doc)
+  assert.equal(limited.effects[0].mask.extend, false)
+  assert.deepEqual(limited.effects[0].mask.start, fade.things[0].appearance.effects[0].mask.start)
+  assert.equal(ask('Extend mask 1 over the stroke').review, null)
+})

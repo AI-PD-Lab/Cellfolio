@@ -1110,6 +1110,7 @@ const AffinityDocuments = (() => {
         end: v.end,
         radius: v.radius,
         levels: v.stops.map(([x, , a, m]) => [x, a, m]),
+        extend: true,
         name: 'Transparency',
       }
     }

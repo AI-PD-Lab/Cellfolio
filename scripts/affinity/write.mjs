@@ -1,6 +1,6 @@
 // Convert validated project content into editable Affinity layers. Objects
 // requiring unsupported effects are rendered one at a time by Cellfolio.
-import { canOverlay, placeOverlays, paintStack } from './overlays.mjs'
+import { canOverlay, placeOverlays, paintStack, fadePaint, attachFade } from './overlays.mjs'
 import { partFolders } from './part-sets.mjs'
 import { encodeDocument } from './drawing.mjs'
 import { blend, PixelLayer, readVector, rgba, frameText, vectorMask, pressureGeometry } from './vector.mjs'
@@ -129,7 +129,17 @@ async function pixels(box, ctx, transparent = true) {
     'Reduce pixel scale or select fewer pages for this document.',
   )
   const data = await ctx.renderer.pixels(d, width, transparent)
-  return { type: 'image', ...data, matrix: [w / data.width, 0, x, 0, h / data.height, y] }
+  // The renderer samples premultiplied RGBA. The file stores straight
+  // color channels and an independent coverage plane. Convert exactly
+  // once, before computing the lower-resolution tiles.
+  const pixels = Buffer.from(data.pixels)
+  for (let i = 0; i < pixels.length; i += 4) {
+    const alpha = pixels[i + 3]
+    if (alpha === 255) continue
+    for (let k = i; k < i + 3; k++)
+      pixels[k] = alpha ? Math.min(255, Math.round((pixels[k] * 255) / alpha)) : 0
+  }
+  return { type: 'image', ...data, pixels, matrix: [w / data.width, 0, x, 0, h / data.height, y] }
 }
 function note(ctx, s) {
   if (ctx.notes.size < 120) ctx.notes.add(s)
@@ -308,19 +318,41 @@ async function object(page, o, ctx) {
   if (o.blur) layer.blur = o.blur
   if (o.shadow) layer.shadow = { ...o.shadow, color: rgba(o.shadow.color) }
   extractEffects(copy, layer, ctx)
-  let data, clip
+  let data, clip, fade, frameClip
   const masks = copy.appearance?.masks?.filter((m) => !m.hidden)
   if (
-    masks?.length === 1 &&
+    masks?.length &&
+    masks.length <= 2 &&
+    masks.every((m, i) => !i || !m.combine || m.combine === 'intersect') &&
     !copy.appearance.effects?.length &&
     (!copy.src || (sourceImage({ ...copy, appearance: undefined }, ctx) && !copy.appearance.paints?.length))
   ) {
+    const ramp = masks.find((m) => ['linear', 'radial'].includes(m.kind))
+    const path = masks.find((m) => m !== ramp)
+    const outline = copy.appearance.paints
+      ? copy.appearance.paints.some((p) => !p.hidden && p.kind === 'stroke' && p.side !== 'inside')
+      : copy.stroke || ['line', 'arrow', 'leader', 'strand'].includes(copy.kind)
+    const limited = ramp && !ramp.extend && (outline || copy.kind === 'text')
     try {
-      clip = vectorMask(copy, masks[0], editor.PathStudio.scope())
+      if (path) clip = vectorMask(copy, path, editor.PathStudio.scope())
+      if (limited && !ramp.invert && ramp.opacity === 1)
+        frameClip = vectorMask(
+          copy,
+          editor.Appearance.mask({ kind: 'rect', x: 0, y: 0, w: 1, h: 1, radius: 0 }),
+          editor.PathStudio.scope(),
+        )
+      if (ramp && (!path || clip) && (!limited || frameClip))
+        fade = fadePaint(copy, ramp, (message) => note(ctx, message))
+      if (limited && !frameClip)
+        note(
+          ctx,
+          'A fade with a partial or inverted edge uses pixels. Use Extend beyond frame to keep the fade editable over a stroke.',
+        )
     } catch (e) {
       if (!(e instanceof PixelLayer)) throw e
     }
-    if (clip) {
+    if (Number(!!clip) + Number(!!fade) !== masks.length) clip = fade = frameClip = undefined
+    if (clip || fade) {
       const { masks, ...remaining } = copy.appearance
       if (Object.keys(remaining).length) copy.appearance = remaining
       else delete copy.appearance
@@ -435,6 +467,7 @@ async function object(page, o, ctx) {
   if (!data) return
   partFolders(data, o, (message) => note(ctx, message))
   if (clip) data = { type: 'group', children: [data], mask: clip }
+  if (frameClip) data = { type: 'group', children: [data], mask: frameClip }
   placeOverlays(layer.liveEffects, data, o, (message) => note(ctx, message))
   if (layer.adjustments?.length) {
     const filters = layer.adjustments.filter((v) => v.kind === 'blur').length
@@ -456,6 +489,11 @@ async function object(page, o, ctx) {
     )
   }
   if (data.blend && layer.blend) data = { type: 'group', children: [data] }
+  if (fade) {
+    data = attachFade(data, fade)
+    ctx.transparencies++
+    ctx.transparencyStops += fade.stops.length
+  }
   return {
     ...data,
     ...layer,
@@ -552,6 +590,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       liveEffects: 0,
       liveAdjustments: 0,
       liveFilters: 0,
+      transparencies: 0,
+      transparencyStops: 0,
       pressureCurves: 0,
       pressureHandles: 0,
       paintStacks: 0,
@@ -589,6 +629,11 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         ctx,
         'Centered strokes retain width handles on an editable centerline. Widths greater than the base are expressed relative to the thickest point. Check stroke ends and very tight bends.',
       )
+    if (ctx.transparencies)
+      note(
+        ctx,
+        'Linear and radial transparencies remain editable. Removing a fade can reveal artwork underneath.',
+      )
     if (ctx.paintStacks)
       note(
         ctx,
@@ -623,6 +668,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         liveEffects: ctx.liveEffects,
         liveAdjustments: ctx.liveAdjustments,
         liveFilters: ctx.liveFilters,
+        transparencies: ctx.transparencies,
+        transparencyStops: ctx.transparencyStops,
         pressureCurves: ctx.pressureCurves,
         pressureHandles: ctx.pressureHandles,
         paintStacks: ctx.paintStacks,

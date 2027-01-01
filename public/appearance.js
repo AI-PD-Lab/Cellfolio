@@ -253,9 +253,13 @@ const Appearance = (() => {
         ? 'kind name hidden opacity invert feather range combine'
         : v?.kind === 'brush'
           ? 'kind name hidden opacity invert feather base strokes combine'
-          : 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine',
+          : 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine extend',
     )
     const kind = pick(v.kind, Object.keys(masks))
+    check(
+      v.extend == null || ['linear', 'radial'].includes(kind),
+      'Only fades can extend beyond the object frame.',
+    )
     const result = {
       kind,
       ...shared(v),
@@ -279,6 +283,7 @@ const Appearance = (() => {
     }
     if (kind === 'brush') return Object.assign(result, BrushMask.read(v, { check, n, pick, obj, bool }))
     if (['linear', 'radial'].includes(kind)) {
+      if (v.extend != null) result.extend = bool(v.extend)
       Object.assign(result, coords(v))
       if (kind === 'radial' && !v.start) result.start = [0.5, 0.5]
       if (kind === 'radial' && v.radius != null) result.radius = n(v.radius, 0.01, 10)
@@ -376,18 +381,30 @@ const Appearance = (() => {
   function ax(p) {
     return { x1: p.start[0], y1: p.start[1], x2: p.end[0], y2: p.end[1] }
   }
-  function grad(type, id, p, body) {
+  function grad(type, id, p, body, frame) {
+    const scale = frame ? 'scale(' + frame.w + ' ' + frame.h + ') ' : ''
     const { x1, y1, x2, y2 } = ax(p)
     const coords =
       type === 'linear'
-        ? 'x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '"'
+        ? (scale ? 'gradientTransform="' + scale + '" ' : '') +
+          'x1="' +
+          x1 +
+          '" y1="' +
+          y1 +
+          '" x2="' +
+          x2 +
+          '" y2="' +
+          y2 +
+          '"'
         : 'cx="' +
           x1 +
           '" cy="' +
           y1 +
           '" r="' +
           Math.max(0.0001, Math.hypot(x2 - x1, y2 - y1)) +
-          '" gradientTransform="translate(' +
+          '" gradientTransform="' +
+          scale +
+          'translate(' +
           x1 +
           ' ' +
           y1 +
@@ -406,6 +423,7 @@ const Appearance = (() => {
       'Gradient id="' +
       id +
       '" ' +
+      (scale ? 'gradientUnits="userSpaceOnUse" ' : '') +
       coords +
       ' spreadMethod="' +
       (p.spread || 'pad') +
@@ -620,8 +638,9 @@ const Appearance = (() => {
             .map(([x, , alpha]) => stop(x, b, alpha))
             .join('')
         : stop(0, b, 1) + stop(1, a, 1)
-      def = grad(m.kind, id + '-gradient', m, ramp)
-      inner = '<rect width="' + o.w + '" height="' + o.h + '" fill="url(#' + id + '-gradient)"/>'
+      def = grad(m.kind, id + '-gradient', m, ramp, m.extend ? o : null)
+      const rectangle = m.extend ? bounds : 'width="' + o.w + '" height="' + o.h + '"'
+      inner = '<rect ' + rectangle + ' fill="url(#' + id + '-gradient)"/>'
     } else {
       const w = m.w * o.w,
         h = m.h * o.h,
@@ -1182,7 +1201,7 @@ const Appearance = (() => {
     const names = ['name', 'hidden', 'kind', 'opacity', 'invert', 'feather', 'combine']
     if (kind === 'live') names.push('range')
     else if (kind === 'brush') names.push('base', 'strokes')
-    else if (['linear', 'radial'].includes(kind)) names.push('start', 'end', 'levels')
+    else if (['linear', 'radial'].includes(kind)) names.push('start', 'end', 'levels', 'extend')
     else {
       names.push('x', 'y', 'w', 'h', 'angle')
       if (kind === 'image') names.push('src', 'matrix', 'alpha')
@@ -1372,7 +1391,7 @@ const Appearance = (() => {
         shift:
           'Use shiftMask or shiftStroke with values {dx,dy} in page pixels. Choose section masks or effects, index, and a zero-based stroke number for shiftStroke. The layer itself stays in place. Positive y moves down.',
         updateMask:
-          'On section masks or effects, choose index and provide values for only the mask properties to change. You can switch kind between ellipse and rect or between linear and radial. Fade values use start and end pairs in fractions of the object. Strength is opacity. Feather is in document pixels.',
+          'On section masks or effects, choose index and provide values for only the mask properties to change. You can switch kind between ellipse and rect or between linear and radial. Fade values use start and end pairs in fractions of the object. Set extend true to continue a fade across strokes beyond the frame. Levels hold [position,visibility,midpoint] from 0 to 1. Strength is opacity. Feather is in document pixels.',
         transfer:
           'copyMask and moveMask take a source section and index, a toSection (masks or effects) and a zero-based to index. Omit to to append a new layer mask. Use replace true to replace an occupied effect mask. Image masks cannot transfer. Layer combination is removed when transferring to an effect. Add values for optional changes to the copy.',
         shapeMask:

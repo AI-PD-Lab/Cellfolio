@@ -521,6 +521,9 @@ export function vectorMask(o, m, scope) {
       ' ' +
       o.h / 2 +
       ') ' +
+      (o.flipY && ['text', 'equation', 'rect', 'ellipse'].includes(o.kind)
+        ? 'translate(0 ' + o.h + ') scale(1 -1) '
+        : '') +
       'translate(' +
       m.x * o.w +
       ' ' +

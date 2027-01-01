@@ -14,7 +14,7 @@ const AssistantMasks = (() => {
   ]
   const accepts = (o) => keys.includes(o.action)
   const shapes = ['rect', 'ellipse', 'linear', 'radial', 'live']
-  const properties = 'kind opacity invert feather x y w h radius start end angle levels range'
+  const properties = 'kind opacity invert feather x y w h radius start end angle levels extend range'
   const pen = 'size hardness flow opacity aspect angle spacing pressure mode'
   const strokeActions = ['shiftStroke', 'updateStroke', 'duplicateStroke', 'moveStroke']
   const fields = {
@@ -45,6 +45,7 @@ const AssistantMasks = (() => {
     opacity: m.opacity,
     feather: m.feather,
     invert: m.invert,
+    ...(m.start ? { extend: !!m.extend } : {}),
     ...(m.strokes ? { strokeCount: m.strokes.length } : {}),
     ...(m.kind === 'live'
       ? { range: { ...m.range, ...(m.range.curve ? { curve: m.range.curve.map((v) => v.slice()) } : {}) } }
@@ -156,7 +157,7 @@ const AssistantMasks = (() => {
   function intent(value) {
     const s = clean(value)
     if (
-      !/^(?:add|give|use|apply|set|change|make|limit|restrict|mask|invert|feather|rotate|turn|move|shift|nudge|copy|duplicate|soften|resize|paint|fade|reverse|reorder)\b/.test(
+      !/^(?:add|give|use|apply|set|change|make|limit|restrict|mask|invert|feather|rotate|turn|move|shift|nudge|copy|duplicate|soften|resize|paint|fade|reverse|reorder|extend|clip|confine)\b/.test(
         s,
       )
     )
@@ -380,6 +381,16 @@ const AssistantMasks = (() => {
       action: stroke === null ? 'updateMask' : 'updateStroke',
       values,
     })
+    if (m.start && stroke === null) {
+      if (
+        /^(?:extend target (?:beyond|outside|past) (?:frame|shape|bounds|edge)|extend target (?:over|across) (?:stroke|outline))$/.test(
+          text,
+        )
+      )
+        return update({ extend: true })
+      if (/^(?:clip|confine|limit) target (?:to|inside) (?:frame|shape|bounds)$/.test(text))
+        return update({ extend: false })
+    }
     if (m.kind === 'live' && stroke === null) {
       const patch = revise(m.range, text)
       if (patch) return update(patch)
@@ -516,6 +527,7 @@ const AssistantMasks = (() => {
               if (k === 'range') return [describeRange(n)]
               if (k === 'angle') return [n + '°']
               if (k === 'size') return [Math.round(n * BrushMask.short(o) * 100) / 100 + ' px diameter']
+              if (k === 'extend') return [n ? 'extended beyond frame' : 'limited to frame']
               if (k === 'invert') return [n ? 'inverted' : 'normal']
               if (k === 'feather') return [n + ' px feather']
               if (['opacity', 'flow', 'hardness', 'spacing', 'w', 'h', 'aspect'].includes(k))

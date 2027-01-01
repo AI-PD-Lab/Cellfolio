@@ -189,3 +189,156 @@ test('The command server reports native paints, opt-in hidden content and render
   assert.equal(report.gradientPaints, 0)
   assert.equal(report.totals.rendered, 1)
 })
+
+test('The independent transparency sample keeps editable ramps and exactly the same colors on repeated saves', async () => {
+  const name = readdirSync(dir).find((x) => x.startsWith('07') && x.endsWith('.af'))
+  const sample = await open(readFileSync(new URL(name, dir)))
+  sample.things = sample.things.filter((v) => v.appearance?.masks?.length)
+  assert.equal(sample.things.length, 2)
+  let d = sample
+  for (let i = 0; i < 3; i++) {
+    const { report, data } = await E.writeAffinity(d)
+    assert.equal(report.transparencies, 2)
+    assert.equal(report.transparencyStops, 4)
+    assert.equal(report.totals.images, 0)
+    d = await open(data)
+    for (const o of d.things) {
+      const m = o.appearance.masks[0]
+      assert.equal(m.kind, 'radial')
+      assert.equal(m.extend, true)
+      assert.deepEqual(m.levels, [
+        [0, 1, 0.5],
+        [1, 0, 0.5],
+      ])
+    }
+    assert.equal(await error(sample, d), 0)
+  }
+})
+
+test('Fades follow rotation, flips, strength, bias, paint stacks, external strokes and intersecting paths', async () => {
+  const things = ['rect', 'ellipse', 'path'].flatMap((kind, i) =>
+    [0, 1, 2, 3].map((j) => {
+      const v = shape(kind, i, j, 'linear')
+      const m = {
+        kind: j % 2 ? 'radial' : 'linear',
+        start: [0.13, 0.28],
+        end: [0.73, 0.79],
+        levels: [
+          [0, 0.96, 0.29],
+          [0.3, 0.52, 0.62],
+          [1, 0],
+        ],
+        opacity: j === 0 ? 1 : 0.76,
+        invert: j >= 2,
+        extend: true,
+      }
+      if (j % 2) m.radius = 0.82
+      const clip = { kind: 'ellipse', x: 0.04, y: 0.05, w: 0.7, h: 0.86, angle: 18 }
+      v.appearance.masks = j === 2 ? [clip, m] : j === 3 ? [m, clip] : [m]
+      return v
+    }),
+  )
+  const d = E.validate({ name: 'Visibility', w: 900, h: 548, things })
+  const original = JSON.stringify(d)
+  const { data, report } = await E.writeAffinity(d)
+  assert.equal(JSON.stringify(d), original)
+  assert.equal(report.transparencies, 12)
+  assert.equal(report.transparencyStops, 36)
+  assert.equal(report.totals.masks, 6)
+  assert.equal(report.paintStacks, 12)
+  assert.equal(report.totals.rendered, 0)
+  const a = await open(data)
+  assert.ok((await error(d, a, 900)) < 0.45)
+  for (const [i, o] of a.things.entries()) {
+    const real = o.appearance.masks.find((m) => m.levels)
+    const source = things[i].appearance.masks.find((m) => m.levels)
+    assert.equal(real.kind, source.kind)
+    assert.equal(real.extend, true)
+    for (const [j, [pos, visible, bias]] of real.levels.entries()) {
+      const [x, y, t = 0.5] = source.levels[j]
+      assert.ok(
+        Math.abs(pos - x) < 1e-6 &&
+          Math.abs(visible - (1 - source.opacity + source.opacity * (source.invert ? 1 - y : y))) < 1e-5,
+      )
+      assert.ok(Math.abs(bias - t) < 1e-5)
+    }
+  }
+  const b = await E.writeAffinity(a)
+  assert.equal(b.report.transparencies, 12)
+  assert.equal(b.report.totals.rendered, 0)
+  assert.ok((await error(a, await open(b.data), 900)) < 0.01)
+})
+
+test('MCP distinguishes bounded fades and layered contours from compositing fallbacks', async () => {
+  const saved = new Map()
+  const run = service(
+    E,
+    {
+      write(r) {
+        saved.set(r.id, structuredClone(r))
+      },
+      read(k) {
+        return structuredClone(saved.get(k))
+      },
+    },
+    'cellfolio://studio',
+  ).execute
+  const o = shape('rect', 0, 0, 'linear')
+  const write = async (masks) => {
+    const item = structuredClone(o)
+    item.appearance.masks = masks
+    const { id } = await run('import_figure', {
+      project: { w: 360, h: 270, name: 'Visibility', things: [item] },
+    })
+    return run('export_figure', { id, format: 'af' })
+  }
+  const fade = { kind: 'linear' }
+  const a = await write([fade])
+  assert.equal(a.transparencies, 1)
+  assert.equal(a.transparencyStops, 2)
+  assert.equal(a.totals.rendered, 0)
+  assert.equal(a.totals.masks, 1)
+  const b = await write([{ ...fade, extend: true, opacity: 0.6, invert: true }])
+  assert.equal(b.transparencies, 1)
+  assert.equal(b.totals.masks, 0)
+  for (const masks of [
+    [{ ...fade, opacity: 0.8 }],
+    [{ ...fade, feather: 4 }],
+    [fade, fade],
+    [fade, { kind: 'ellipse', combine: 'subtract' }],
+  ]) {
+    const c = await write(masks)
+    assert.equal(c.transparencies, 0)
+    assert.equal(c.totals.rendered, 1)
+  }
+})
+
+test('Straight alpha in rendered tiles prevents darkening when a layered file is reopened', async () => {
+  const opacity = [0.1, 0.3, 0.5, 0.75, 1]
+  const d = E.validate({
+    name: 'Coverage',
+    w: 640,
+    h: 480,
+    things: opacity.map((value, i) => ({
+      id: 'fill' + i,
+      kind: 'rect',
+      x: 10 + i * 120,
+      y: 20,
+      w: 104,
+      h: 270,
+      color: '#ee8800',
+      opacity: value,
+    })),
+  })
+  const sample = async (doc) => {
+    const { pixels: p } = await G.pixels(doc, 640, true)
+    return opacity.map((_, i) => [...p.slice((20 + i * 120 + 640 * 60) * 4, (21 + i * 120 + 640 * 60) * 4)])
+  }
+  const original = await sample(d)
+  let current = d
+  for (let i = 0; i < 3; i++) {
+    const { data } = await E.writeAffinity(current, { flatten: true, transparent: true, ratio: 1 })
+    current = await open(data)
+    assert.deepEqual(await sample(current), original)
+  }
+})

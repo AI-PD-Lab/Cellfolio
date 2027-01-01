@@ -86,16 +86,13 @@ export function canOverlay(v) {
   )
 }
 
-export function placeOverlays(list, item, o, note) {
-  const effects = list?.filter((v) => v.kind === 'gradientOverlay')
-  if (!effects?.length) return
-  const space = bounds(item)
+function boxToPage(o) {
   const a = ((o.rot || 0) * Math.PI) / 180,
     u = Math.cos(a),
     v = Math.sin(a)
   const w = o.w,
     h = o.h * (o.flipY && ['text', 'equation', 'rect', 'ellipse'].includes(o.kind) ? -1 : 1)
-  const from = [
+  return [
     u * w,
     -v * h,
     o.x + o.w / 2 - (u * w - v * h) / 2,
@@ -103,7 +100,13 @@ export function placeOverlays(list, item, o, note) {
     u * h,
     o.y + o.h / 2 - (v * w + u * h) / 2,
   ]
-  const to = space ? compose(space, from) : [2, 0, -1, 0, 2, -1]
+}
+
+export function placeOverlays(list, item, o, note) {
+  const effects = list?.filter((v) => v.kind === 'gradientOverlay')
+  if (!effects?.length) return
+  const space = bounds(item)
+  const to = space ? compose(space, boxToPage(o)) : [2, 0, -1, 0, 2, -1]
   if (!space) note('A gradient uses the artwork bounds. Check placement on very thin layers.')
   for (const e of effects) e.paint = nativeRamp(e, to, note)
 }
@@ -125,6 +128,57 @@ function nativeRamp(p, to, note, alpha = 1) {
   if (p.stops.some((s) => s[3] != null && Math.abs(s[3] - 0.5) > 0.5 ** 0.2 - 0.5))
     note('Extreme gradient midpoints use the nearest available bias. Check the transition colors.')
   return paint
+}
+
+// A layer transparency is an FDsc in layer coordinates. Store effective
+// visibility as the alpha of white stops. Folding density and inversion into
+// the stops preserves the gradient without a second masking layer.
+export function fadePaint(o, m, note) {
+  if (
+    !['linear', 'radial'].includes(m.kind) ||
+    m.feather ||
+    o.skew ||
+    o.plane ||
+    o.scaleBar ||
+    !(o.w > 0 && o.h > 0) ||
+    Math.hypot(m.end[0] - m.start[0], m.end[1] - m.start[1]) < 1e-6
+  )
+    return
+  const p = {
+    type: m.kind,
+    start: m.start,
+    end: m.end,
+    radius: m.radius ?? 1,
+    stops: (
+      m.levels || [
+        [0, 1],
+        [1, 0],
+      ]
+    ).map(([at, value, mid]) => [
+      at,
+      '#FFFFFF',
+      1 - m.opacity + m.opacity * (m.invert ? 1 - value : value),
+      mid,
+    ]),
+  }
+  const fade = nativeRamp(p, boxToPage(o), note)
+  if (m.opacity !== 1 || m.invert)
+    note('Mask strength and inversion are included in the opacity of each transparency stop.')
+  return fade
+}
+
+export function attachFade(item, fade) {
+  // Logical groups can carry a transparency descriptor around a text or
+  // image node. The image data and the frame stay on the original node.
+  if (!['rect', 'ellipse', 'path', 'group'].includes(item.type)) item = { type: 'group', children: [item] }
+  const [a, b, x, c, d, y] = item.matrix || identity
+  const det = a * d - b * c
+  if (!(Math.abs(det) > 1e-12)) return { type: 'group', children: [item], transparency: fade }
+  const inverse = [d / det, -b / det, (b * y - d * x) / det, -c / det, a / det, (c * x - a * y) / det]
+  const matrix = compose(inverse, fade.matrix)
+  if (!matrix.every((v) => Number.isFinite(v) && Math.abs(v) < 1e10))
+    return { type: 'group', children: [item], transparency: fade }
+  return { ...item, transparency: { ...fade, matrix } }
 }
 
 export function paintStack(o, ctx, note) {

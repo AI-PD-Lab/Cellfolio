@@ -617,6 +617,7 @@ function appearanceDialog(initial = '', adjust = false) {
       (v.kind === 'radial'
         ? num('v.radius', 'Height to width (%)', round((v.radius ?? 1) * 100), 1, 1000)
         : '') +
+      check('v.extend', 'Extend beyond frame', !!v.extend) +
       '<h4>Visibility along fade</h4>' +
       l
         .map(

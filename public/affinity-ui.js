@@ -770,6 +770,7 @@ function affinitySaveDialog(figure, initial = {}) {
           (data.report.pressureCurves ? ' · ' + count(data.report.pressureCurves, 'pressure stroke') : '') +
           (data.report.paintStacks ? ' · ' + count(data.report.paintStacks, 'layered shape') : '') +
           (data.report.gradientPaints ? ' · ' + count(data.report.gradientPaints, 'gradient') : '') +
+          (data.report.transparencies ? ' · ' + count(data.report.transparencies, 'editable fade') : '') +
           (data.report.liveEffects ? ' · ' + count(data.report.liveEffects, 'live effect') : '') +
           (data.report.liveAdjustments ? ' · ' + count(data.report.liveAdjustments, 'adjustment') : '') +
           (data.report.liveFilters ? ' · ' + count(data.report.liveFilters, 'live filter') : '')

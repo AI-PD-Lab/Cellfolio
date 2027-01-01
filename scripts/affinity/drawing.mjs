@@ -112,6 +112,7 @@ function line({
 }
 function paint(layer = {}) {
   const stack = layer.paintStack
+  const fade = layer.transparency && ref('Trns', fill(layer.transparency))
   if (stack)
     return [
       uint('BFCr', stack.fill),
@@ -119,6 +120,7 @@ function paint(layer = {}) {
         'BFFl',
         stack.fills.map((p) => fill(p)),
       ),
+      fade,
       uint('LICr', stack.line),
       refs(
         'LILn',
@@ -132,6 +134,7 @@ function paint(layer = {}) {
   return [
     uint('BFCr'),
     refs('BFFl', [fill(layer.fill)]),
+    fade,
     uint('LICr'),
     refs('LILn', [line(layer)]),
     refs('LIFl', [fill(layer.stroke || black)]),
@@ -522,7 +525,7 @@ function makeLayer(layer, ctx) {
           layer,
           layer.children.map((child) => makeLayer(child, ctx)),
         ),
-        ...paint(),
+        ...paint({ transparency: layer.transparency }),
         en('ComO'),
       ],
       logic,
