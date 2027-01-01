@@ -173,7 +173,8 @@ def comparisons(a, rows, settings, criterion, metric):
 
 
 def diagnostics(a, rows, ordered):
-    if a.opt("fitChecks", "basic") == "basic" and a.opt("curveBootstrap", "none") == "none":
+    single = a.opt("curveRefitScope", "model") == "model" and a.opt("curveBootstrap", "none") != "none"
+    if a.opt("fitChecks", "basic") == "basic" and not single:
         return
     index = a.int("reviewCurve", 0, 0, 10)
     require(index <= len(rows), "Choose an existing model number for diagnostics.")
@@ -197,6 +198,7 @@ def diagnostics(a, rows, ordered):
     )
     first_plot = len(a.out["plots"])
     curve_checks(a, f)
-    bootstrap(a, f)
+    if single:
+        bootstrap(a, f)
     for plot in a.out["plots"][first_plot:]:
         plot["subtitle"] = r.name + (" · " + plot["subtitle"] if plot.get("subtitle") else "")

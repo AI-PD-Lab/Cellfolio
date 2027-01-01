@@ -204,3 +204,23 @@
     gap: 7px;
   }
 }
+#rfEditor .rf-pair.rf-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+#rfEditor .rf-models label {
+  margin-bottom: 10px;
+}
+#rfEditor [hidden] {
+  display: none;
+}
+#rfEditor .rf-switch button {
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+#rfEditor #rfPreview th {
+  overflow-wrap: anywhere;
+  min-width: 54px;
+}
+#rfEditor #rfPreview th:first-child {
+  min-width: 100px;
+}

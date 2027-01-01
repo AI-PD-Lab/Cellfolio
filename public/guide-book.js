@@ -617,7 +617,7 @@ const GuideBook = (() => {
       ],
       [
         'Read the fits',
-        'Review convergence, residuals, fit statistics and validation results. Compare derived values only where the fitted range supports the calculation.',
+        'Review convergence, residuals and validation. In Compare candidate curves, open Bootstrap refits and choose All candidate models to see how often the leading equation changes.',
         'data:nonlinear',
       ],
     ],

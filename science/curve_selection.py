@@ -10,6 +10,7 @@ from fit import Problem, Trace, traces, PARAMS
 from regression import REG, EQUATIONS, equation
 from curve_library import MODELS, expression
 from curve_comparisons import comparisons, diagnostics
+from curve_stability import stability
 
 DEFAULT = ["line", "quadratic", "exp_decay"]
 META = {}
@@ -99,7 +100,7 @@ def register(c, a, select, number, check):
         reviewCurve=number("Model to check", 0, 0, 10, 1),
     )
     a["curve_set"] = (
-        "compare multiple nonlinear models AICc AIC BIC equation selection Akaike weights prediction K fold validation fit by X custom regression average nested F test evidence ratio residual diagnostics leverage PRESS"
+        "compare multiple nonlinear models AICc AIC BIC equation selection Akaike weights prediction K fold validation fit by X custom regression average nested F test evidence ratio residual diagnostics leverage PRESS model stability bootstrap model averaging resampling out of bag"
     )
     titles = dict(c["equation"]["choices"])
     for family, items in FAMILIES.items():
@@ -501,7 +502,7 @@ def compare(a):
         paths.append(mean)
         labels.append("Weighted mean")
         a.note(
-            "Dashed line is the full-sample average of predicted responses using information-criterion weights. It has no separate confidence band."
+            "Dashed line is the full-sample average of predicted responses using information-criterion weights."
         )
     a.table("Curves on a common grid", ["X", *labels], np.column_stack([x, *paths]))
     a.plot("Candidate curves", *a.names[:2], curves)
@@ -531,3 +532,4 @@ def compare(a):
         )
     comparisons(a, rows, candidates, criterion, metric)
     diagnostics(a, rows, ordered)
+    stability(a, rows, ordered, candidates, criterion, metric, x)

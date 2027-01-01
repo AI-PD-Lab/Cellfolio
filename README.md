@@ -15,7 +15,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [51 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [52 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -141,6 +141,8 @@ Paste a table, import a `.pzfx` table or [rebuild a figure from a workbook](docs
 
 <p align="center"><img src="docs/images/curve-ranking.png" width="930" alt="Comparison of five candidate curves fitted to synthetic observations, with validation settings"></p>
 
+[Check model stability](docs/graphs.md#check-model-stability) to see how often the leading equation changes, how the weighted curve varies and how accurately each model predicts omitted observations.
+
 Use **Arrange results** to combine fitted curves, predictions and tables from one analysis. Each panel stays linked to the worksheet. [Try the three-page project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/fit-results.cfpack) · [Layout controls](docs/graphs.md#arrange-results)
 
 <details>
@@ -209,7 +211,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 51 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 52 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
 **[Browse nine editable workbooks](docs/workbooks.md)** to try all 298 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
@@ -219,6 +221,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | [Paired cells](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack) | Follow an image measurement through the worksheet to a line graph. |
 | [Motion along a path](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) | Adjust two traces independently and compare signed velocities in a simulated two-channel movie. |
 | [Paired tasks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) | Edit the simulated scores to update paired changes, confidence intervals, site counts and common axes. |
+| [Model stability](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-stability.cfpack) | Compare four equations on the same 1,000 samples and check prediction errors. |
 | [Linked report](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/linked-report.cfpack) | Follow the contents to an editable drawing. Move a page and watch the references update. |
 | [Editable panel grid](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) | Reflow three panels or export each panel separately while keeping the measurements linked. |
 | [Multi-panel figure](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack) | Change a panel, label and chart without flattening the figure. |

@@ -155,6 +155,29 @@ The example compares a line, a quadratic and an exponential decay. Setting the q
 
 An extra sum of squares F test estimates residual variance from the larger model. With known independent measurement SDs and absolute uncertainty enabled, Cellfolio compares the change in weighted sum of squares to a chi-squared distribution. Nonlinear reference distributions are approximate. Check independence, measurement errors, identifiable parameters and convergence before reporting a test. [Try the same comparison through MCP](mcp.md#compare-candidate-curves).
 
+## Check model stability
+
+Open [Model stability](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-stability.cfpack) from **Home → Open file**. Four equations describe the same 24 simulated readings. The exponential fit has the largest AICc weight on the original data. It ranks first in 456 of 1,000 resamples. A straight line leads in 344. A high weight for one dataset can coexist with frequent changes in the ranking.
+
+1. Double-click panel **b** and open **Setup → Edit bootstrap**. On a new comparison, choose **Bootstrap refits → All candidate models**. Choose AICc, AIC or BIC for the ranking.
+2. Select **Observations** to draw whole rows or **Within X** to preserve the replicate count at each X. Keep **Observations** for this example. Select **Preview refits**.
+3. Look at **First place** and **Weights**. Every candidate sees the same rows within a draw. Tied leaders share first place equally. **Weight** in the summary uses the original observations. **Mean weight** averages the new weights across complete draws.
+4. Choose **Curve** to see how much the combined estimate moves. Choose **Errors** to check predictions on rows left out of each draw. Open **Fit status** before interpreting either graph.
+5. Choose **Apply refits**. Use **Arrange results → Model stability** to place a linked set on a new artboard. Editing the measurement table updates the panels together.
+
+<p align="center"><img src="images/model-stability.png" width="1000" alt="Four candidate models on 1,000 resamples with the percentage of first-place finishes and controls for the sampling design"></p>
+
+For fixed X, **Residuals**, **Wild** and **Gaussian** generate new responses from a single reference curve. Choose it under **Simulate from**. These options answer a different question. They show how rankings change under the specified model and error assumptions. With absolute measurement SD, choose **Gaussian**. Out-of-bag errors require omitted observations, so they are available with **Observations** and **Within X** only.
+
+**Reading the panels**
+
+- **a** The central curve averages fitted responses with the original information weights. Each draw produces new coefficients and new weights. Pointwise limits use the two empirical percentiles at each X. Simultaneous limits use the maximum standardized deviation across 241 positions. Check the number of draws with a narrower X range. They extrapolate near the endpoints.
+- **b** First-place frequency describes sensitivity to resampling these data. It cannot tell you the probability that a model is true or will win in another study. [Background on selection frequencies](https://pmc.ncbi.nlm.nih.gov/articles/PMC5482523/).
+- **c** The weights sum to one within the chosen candidate set. Adding or removing an equation changes that set. A curve can carry substantial weight even when it rarely ranks first.
+- **d** Each model starts from its training rows or the starting values you supplied. The error calculation uses only omitted rows. Cellfolio averages squared losses within each row, then averages over rows and takes the square root. **First per draw** uses the leading fit, averaging tied predictions. **Weighted mean** uses each draw’s own weights. Errors depend on independent rows and may be pessimistic because resamples include fewer distinct observations. [Background on out-of-bag prediction error](https://sites.stat.washington.edu/courses/stat527/s14/readings/EfronTibshirani_JASA_1997.pdf).
+
+Cellfolio drops a whole comparison if any model fails, reaches a bound or loses an identifiable coefficient or finite score. Below 90% complete draws it withholds stability estimates and shows the failure counts. With enough complete draws, limits still describe empirical variation for this model set. Model selection and convergence failures can affect coverage. [Use the same settings through MCP](mcp.md#check-model-stability).
+
 ## Refit curves and inspect uncertainty
 
 Open [Paired curve refits](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-refits.cfpack) from **Home → Open file** or find the same project in **Home → Templates**. The two simulated signals share a starting value and a plateau. Their decay rates can differ. The worksheet pairs the measurements at each time point.
@@ -212,7 +235,7 @@ Specify the time origin, units, censoring code, outcome and follow-up window. Us
 
 Enter named profiles with predictor values in their original units and exact category labels. The first profile serves as the reference. Choose times within the observed follow-up and inspect the estimates alongside their intervals. A fixed predictor profile represents those values through follow-up. Changing the profile creates a different conditional prediction. A cause-specific hazard ratio, a subdistribution hazard ratio and a cumulative probability require separate labels. See the [survival curve reference](https://stat.ethz.ch/R-manual/R-devel/library/survival/html/survfit.coxph.html), [proportional hazards diagnostics](https://stat.ethz.ch/R-manual/R-devel/library/survival/html/cox.zph.html) and [competing risks reference](https://cran.r-project.org/web/packages/cmprsk/cmprsk.pdf).
 
-The numerical tests use synthetic examples. Additional development checks compared the tied and stratified Gray statistics with [SAS Example 74.4](https://support.sas.com/documentation/onlinedoc/stat/151/lifetest.pdf#page=107) and the Fine–Gray estimates and standard errors with [SAS Example 71.15](https://support.sas.com/documentation/cdl/en/statug/66859/HTML/default/statug_phreg_examples15.htm). These checks cover specific cases. Inspect model diagnostics for each dataset.
+The numerical tests use synthetic examples. Separate checks cover tied and stratified Gray statistics, Fine–Gray estimates and their standard errors. Inspect the diagnostics for each dataset.
 
 ## Align graphs
 

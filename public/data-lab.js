@@ -2502,7 +2502,7 @@ async function openDataLab({
       span: () => settings.smoother === 'lowess',
       iterations: () => key !== 'goodness' || settings.gofSimulation,
       curveFolds: () => settings.curveSplit !== 'none',
-      reviewCurve: () => (settings.fitChecks ?? 'basic') !== 'basic' || (settings.curveBootstrap ?? 'none') !== 'none',
+      reviewCurve: () => (settings.fitChecks ?? 'basic') !== 'basic' || ((settings.curveBootstrap ?? 'none') !== 'none' && (settings.curveRefitScope !== 'stability' || !['pairs', 'replicates'].includes(settings.curveBootstrap))),
       curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
       seed: () =>
         joint ||
@@ -3178,7 +3178,7 @@ async function openDataLab({
         }
       }
       if (sameResult && !prepared && !workflow && options.curveBootstrap &&
-        /^(Bootstrap |Individual refits)/.test(previousOutput)) {
+        CurveRefits.conditional(previousOutput)) {
         const names = result[kind + 's'].map(v => kind === 'table' ? v.name : v.title)
         ordinal = names.indexOf(previousOutput)
         if (ordinal < 0 || names.lastIndexOf(previousOutput) !== ordinal) {
@@ -3916,7 +3916,7 @@ async function openDataLab({
       const current = value && result?.method === key ? result : null
       return CurveRefits.open(ui, lookup(), inputOptions(), meta, source(), current, value?.plot?.title || value?.table?.name, (options, prepared) => {
         Object.assign(settings, options)
-        if (!prepared && /^(Bootstrap |Individual refits)/.test(value?.plot?.title || value?.table?.name || '')) {
+        if (!prepared && CurveRefits.conditional(value?.plot?.title || value?.table?.name || '')) {
           kind = workflow ? 'table' : 'plot'
           ordinal = 0
           style = {}

@@ -104,9 +104,11 @@ const ChatResults = (() => {
     const hint = document.createElement('small')
     hint.textContent = !valid
       ? stale
-      : state.refits
-        ? 'Try “Use 1,000 refits”, “Use simultaneous bands” or “Keep panels 1 and 3”.'
-        : 'Try “Keep panels 1 and 3” or “Use two columns”.'
+      : state.refits?.curveRefitScope === 'stability'
+        ? 'Try “Keep the curve and the weights”, “Use simultaneous bands” or “Add the fit status”.'
+        : state.refits
+          ? 'Try “Use 1,000 refits”, “Use simultaneous bands” or “Keep panels 1 and 3”.'
+          : 'Try “Keep panels 1 and 3” or “Use two columns”.'
     box.append(hint)
     bubble.append(box)
   }

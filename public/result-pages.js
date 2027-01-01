@@ -54,6 +54,21 @@ const ResultPages = (() => {
         ...(!tables.some((v) => v.name === 'Nested curve tests') ? match(tables, /^Model ranking$/) : []),
       ])
     }
+    if (tables.some((t) => t.name === 'Candidate resampling')) {
+      const stability = [
+        ...match(
+          plots,
+          /^Reweighted curve$/,
+          /^First-place frequency$/,
+          /^Model weights$/,
+          /^Out-of-bag error$/,
+        ),
+        ...match(tables, /^Model stability$/),
+      ].filter(Boolean)
+      if (stability.length < 2)
+        stability.push(...match(tables, /^Candidate refit status$/, /^Candidate resampling$/))
+      add('stability', 'Model stability', stability.slice(0, 4))
+    }
     if (tables.some((t) => t.name === 'Bootstrap refits')) {
       const refits = [
         ...match(

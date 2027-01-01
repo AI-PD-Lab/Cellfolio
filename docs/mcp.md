@@ -665,9 +665,38 @@ The methods `constrained`, `formula_fit`, `global_fit`, `fit_groups`, `formula_g
 }
 ```
 
-Choose `residual`, `wild`, `normal`, `pairs` or `replicates`. The default is `none`. For `global_fit`, use `curveUnits: "rows"` with wild, pairs or replicates to keep observations matched across columns. With `curve_set`, set `reviewCurve` to the one-based input number, or use zero for the unique leader. Model selection uncertainty is excluded.
+Choose `residual`, `wild`, `normal`, `pairs` or `replicates`. The default is `none`. For `global_fit`, use `curveUnits: "rows"` with wild, pairs or replicates to keep observations matched across columns. With `curve_set`, set `reviewCurve` to the one-based input number, or use zero for the unique leader. Those refits condition on one model. Choose [model stability](#check-model-stability) to rerank all candidates on each draw.
 
 Use 200 to 5,000 draws. `curveCoefficient` and `curveJoint` select one-based free coefficients in the **Bootstrap parameters** table. Zero for `curveJoint` selects the next free coefficient. Set `curveSamples: true` to include individual estimates and failure reasons in `analyze_data`. Choose `pointwise`, `simultaneous` or `none` for the fitted mean band. Check **Bootstrap refits**, per-reading counts and notes before placing the panels. The [uncertainty guide](graphs.md#refit-curves-and-inspect-uncertainty) describes the assumptions and limits.
+
+## Check model stability
+
+Use `analyze_figure` with the following settings. For your own data replace `example` with a worksheet ID and project ID or a table.
+
+```json
+{
+  "method": "curve_set",
+  "example": true,
+  "options": {
+    "curveModels": ["line", "quadratic", "exp_decay"],
+    "curveScore": "aicc",
+    "curveRefitScope": "stability",
+    "curveBootstrap": "pairs",
+    "curveDraws": 1000,
+    "curveEnvelope": "simultaneous",
+    "seed": 52
+  },
+  "layout": { "collection": "stability", "frames": true, "slices": true },
+  "preview": true,
+  "dryRun": true
+}
+```
+
+All candidates are refitted on each shared sample. Choose `aicc`, `aic` or `bic`. Set `curveSamples` and `includeResults` to true inside and outside `options`, respectively, to retrieve the individual scores, weights and first-place shares. `pairs` and `replicates` also return out-of-bag errors. With `normal`, `residual` or `wild`, supply a one-based `reviewCurve` for the generating model or use zero for a unique leader. Model numbers follow input order. The default `curveRefitScope` of `model` refits one chosen model.
+
+Read **Candidate resampling** and **Candidate refit status** before reporting [the four panels](graphs.md#check-model-stability). The editable gallery project `model-stability` uses its own synthetic readings. Use `open_example` to inspect that dataset.
+
+With a comparison graph selected, ask “Show model stability with 300 refits”. Pass the returned `resultPlan` as `previousResults` to `assist_figure` with “Use simultaneous bands”, “Keep the curve and the weights” or “Add the fit status”. The proposal saves only when you apply the reviewed edit.
 
 ## Arrange results
 
@@ -707,7 +736,7 @@ For a linked global fit, try “Show 400 paired wild refits for this graph”. T
 - “Keep the curves and the intervals” selects two panels by name. “Add the joint plot” restores a panel. Rearranging a local preview reuses its simulation.
 - “Include all draws” keeps individual estimates in **Results**. “Use independent curves” changes the sampling unit. Choose the unit according to the study design.
 
-For candidate curves, ask for a bootstrap page and then “Check model 2”. The refits assume that candidate. An example in **Home → Templates → Paired curve refits** includes two simulated signals. [Review the sampling assumptions](graphs.md#refit-curves-and-inspect-uncertainty).
+For candidate curves, ask for a bootstrap page and then “Check model 2”. The refits assume that candidate. Ask “Show model stability” to compare the whole set. An example in **Home → Templates → Paired curve refits** includes two simulated signals. [Review the sampling assumptions](graphs.md#refit-curves-and-inspect-uncertainty).
 
 With `assist_figure`, supply the project ID, one layer in `ids` and the question. Use `preview: true` for the picture. Pass the returned `resultPlan` as `previousResults` with the next question. The proposal keeps the original worksheet revision and source layer. Use the returned `analyze_figure` arguments with `dryRun: false` to save a new linked page.
 

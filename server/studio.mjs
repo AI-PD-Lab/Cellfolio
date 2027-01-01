@@ -273,6 +273,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             refits: record({
               curveBootstrap: oneOf('residual', 'wild', 'normal', 'pairs', 'replicates'),
               curveUnits: oneOf('rows', 'independent'),
+              curveRefitScope: oneOf('model', 'stability'),
               curveEnvelope: oneOf('pointwise', 'simultaneous', 'none'),
               curveCoefficient: { type:'integer', minimum:1, maximum:40 },
               curveJoint: { type:'integer', minimum:0, maximum:40 },

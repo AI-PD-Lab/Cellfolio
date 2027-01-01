@@ -256,7 +256,7 @@ class Problem:
 
     def information(self):
         # The likelihood uses a common fitted error multiplier unless SD is known.
-        if self.loss != "linear" or self.rss <= 0:
+        if self.loss != "linear" or (self.rss <= 0 and not self.known):
             return None, None, None
         k = self.p + int(not self.known)
         logscale = 2 * sum(np.log(t.scale).sum() for t in self.data)

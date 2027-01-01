@@ -3,6 +3,7 @@
 const CurveRefits = (() => {
   const keys = [
     'curveBootstrap',
+    'curveRefitScope',
     'curveUnits',
     'curveDraws',
     'curveEnvelope',
@@ -25,7 +26,14 @@ const CurveRefits = (() => {
   const records = (r, name) => r?.tables?.find((t) => t.name === name)?.rows || []
   function summary(settings) {
     const row = choices.find(([id]) => id === settings.curveBootstrap)
-    const detail = row ? '<p>' + esc(row[1]) + ' · ' + (settings.curveDraws || 1000) + ' refits</p>' : ''
+    const detail = row
+      ? '<p>' +
+        (settings.curveRefitScope === 'stability' ? 'All candidates · ' : '') +
+        esc(row[1]) +
+        ' · ' +
+        (settings.curveDraws || 1000) +
+        ' refits</p>'
+      : ''
     return (
       '<div class="eqStart">' +
       LabUI.button(
@@ -44,7 +52,17 @@ const CurveRefits = (() => {
     distribution: 'Bootstrap distribution',
     joint: 'Bootstrap joint estimates',
     estimates: 'Bootstrap intervals',
+    weighted: 'Reweighted curve',
+    first: 'First-place frequency',
+    weights: 'Model weights',
+    errors: 'Out-of-bag error',
+    stability: 'Model stability',
+    failures: 'Candidate refit status',
   }
+  const conditional = (title) =>
+    /^(?:Bootstrap |Individual refits$|Individual comparisons$|Out-of-bag |Weight variation$|Candidate resampling$|Reweighted estimates$)/.test(
+      title,
+    ) || Object.values(outputs).includes(title)
   function candidates(settings, meta) {
     return [
       [0, 'Top-ranked model'],
@@ -67,6 +85,7 @@ const CurveRefits = (() => {
     )
     const wasOn = cfg.curveBootstrap !== 'none'
     if (!wasOn) cfg.curveBootstrap = fixed ? 'normal' : 'residual'
+    let pickedScheme = wasOn || fixed
     const t = Worksheets.contents(source)
     const canPair = () => supportsRows && ['pairs', 'wild', 'replicates'].includes(cfg.curveBootstrap)
     const number = (k, title, n, lo, hi, step = 1) =>
@@ -85,13 +104,18 @@ const CurveRefits = (() => {
       job = null,
       epoch = 0
     const models = m.id === 'curve_set' ? candidates(settings, meta) : null
+    const all = () => cfg.curveRefitScope === 'stability'
+    const observations = () => ['pairs', 'replicates'].includes(cfg.curveBootstrap)
+    const rank = { aic: 'AIC', aicc: 'AICc', bic: 'BIC' }[settings.curveScore || 'aicc']
     const model = () =>
-      models
-        ? models[cfg.reviewCurve]?.[1] || 'Choose a model'
-        : settings.formula || meta.curveGallery[settings.equation]?.title || m.title
+      all()
+        ? models.length - 1 + ' candidate models · ' + (rank || 'Choose a criterion')
+        : models
+          ? models[cfg.reviewCurve]?.[1] || 'Choose a model'
+          : settings.formula || meta.curveGallery[settings.equation]?.title || m.title
     const form = `<section id="rfEditor"><div class="rf-grid">
       <div class="rf-settings lab-scroll">
-        ${models ? '<div style="margin-bottom:13px">' + pick('reviewCurve', 'Model to refit', models) + '</div>' : ''}
+        ${models ? '<div class="rf-models">' + pick('curveRefitScope', 'Refit', meta.controls.curveRefitScope.choices) + '<div id="rfReference"></div><p id="rfScope"></p></div>' : ''}
         <h4>Sampling method</h4>
         <div class="rf-methods" role="group" aria-label="Sampling method">${choices.map(([id, label]) => `<button type="button" data-scheme="${id}" ${fixed && id !== 'normal' ? 'disabled' : ''}>${label}</button>`).join('')}</div>
         <p id="rfHint"></p>
@@ -105,13 +129,13 @@ const CurveRefits = (() => {
         ${pick('curveEnvelope', 'Mean curve bands', meta.controls.curveEnvelope.choices)}
         <p id="rfBands"></p>
         ${tick('curveSamples', 'Include a table of individual refits', cfg.curveSamples)}
-        ${m.id === 'curve_set' ? '<p>Intervals assume the chosen model. The same seed controls any random validation split.</p>' : ''}
+        ${m.id === 'curve_set' ? '<p>The same seed controls any random validation split.</p>' : ''}
         <div class="rf-footer">${btn('try', 'Preview refits', 'play')}${wasOn ? btn('off', 'Turn off') : ''}</div>
       </div>
       <div class="rf-view lab-scroll">
         <div class="rf-context"><b>${esc(model())}</b><span>${esc(source.name)}</span></div>
         <div id="rfStats" aria-live="polite"></div>
-        <div class="rf-switch" role="group" aria-label="Preview results">${btn('curves', 'Curves') + btn('distribution', 'Distribution') + btn('joint', 'Joint plot') + btn('estimates', 'Intervals')}</div>
+        <div class="rf-switch" role="group" aria-label="Preview results"></div>
         <div id="rfPreview"></div>
         <p id="rfExplain"></p>
       </div></div></section>`
@@ -174,6 +198,46 @@ const CurveRefits = (() => {
         ? pick('curveCoefficient', 'Histogram', names)
         : number('curveCoefficient', 'Coefficient no.', cfg.curveCoefficient, 1, 40)
     }
+    function scope() {
+      const tabs = all()
+        ? {
+            first: 'First place',
+            weights: 'Weights',
+            weighted: 'Curve',
+            errors: 'Errors',
+            stability: 'Summary',
+            failures: 'Fit status',
+          }
+        : { curves: 'Curves', distribution: 'Distribution', joint: 'Joint plot', estimates: 'Intervals' }
+      if (!Object.hasOwn(tabs, chosen)) chosen = Object.keys(tabs)[0]
+      q('.rf-switch').innerHTML = Object.entries(tabs)
+        .map(([k, title]) => btn(k, title))
+        .join('')
+      if (!models) return
+      const ref = q('#rfReference')
+      ref.innerHTML =
+        all() && observations()
+          ? ''
+          : pick('reviewCurve', all() ? 'Simulate from' : 'Model to refit', models)
+      set(
+        q('#rfScope'),
+        all()
+          ? !rank
+            ? 'Choose AICc, AIC or BIC in Setup before comparing refits.'
+            : observations()
+              ? 'Refit every model to the same sampled rows. Check the errors on rows left out.'
+              : 'Generate one sample from the selected model, then fit every candidate to it.'
+          : 'Intervals assume the chosen model.',
+      )
+      for (const id of ['#rfCoefficient', '#rfJoint']) {
+        const node = q(id)
+        node.hidden = all()
+        node.querySelectorAll('input,select').forEach((el) => {
+          el.disabled = all()
+        })
+      }
+      q('#rfCoefficient').parentElement.classList.toggle('rf-wide', all())
+    }
     function scheme() {
       set(q('.rf-context b'), model())
       const key = cfg.curveBootstrap
@@ -185,8 +249,12 @@ const CurveRefits = (() => {
         q('#rfBands'),
         {
           pointwise: 'Separate limits at each X.',
-          simultaneous: 'One band across all curves and all 241 positions per curve.',
-          none: 'Keep parameter intervals without plotting a band.',
+          simultaneous: all()
+            ? 'One band across 241 points on the weighted curve.'
+            : 'One band across all curves and all 241 positions per curve.',
+          none: all()
+            ? 'Show model rankings and weights without a band.'
+            : 'Keep parameter intervals without plotting a band.',
         }[cfg.curveEnvelope],
       )
       if (supportsRows) {
@@ -215,7 +283,87 @@ const CurveRefits = (() => {
       else view.replaceChildren()
       scheme()
     }
+    function stabilityReview() {
+      const ref = records(result, 'Candidate resampling')[0]
+      if (!ref) throw Error('Run candidate resampling to assess stability.')
+      const [, source, score, , total, n, ties, outside, state] = ref
+      const available = new Map()
+      for (const b of buttons()) {
+        const k = b.dataset.refit
+        const title = outputs[k]
+        const data =
+          result.plots.find((t) => t.title === title) || result.tables.find((t) => t.name === title)
+        if (data) available.set(k, data)
+        b.disabled = !data
+      }
+      if (!available.has(chosen)) chosen = available.keys().next().value
+      for (const b of buttons()) b.setAttribute('aria-pressed', String(b.dataset.refit === chosen))
+      const data = available.get(chosen)
+      status.innerHTML =
+        '<strong>' +
+        n +
+        ' of ' +
+        total +
+        ' complete</strong><span>' +
+        (total - n) +
+        ' omitted · ' +
+        ties +
+        ' tied · ' +
+        outside +
+        ' with narrower X ranges</span>'
+      if (data.series) display(data)
+      else
+        view.innerHTML =
+          '<table><thead><tr>' +
+          data.headers.map((h) => '<th>' + esc(h) + '</th>').join('') +
+          '</tr></thead><tbody>' +
+          data.rows
+            .map(
+              (r) =>
+                '<tr><th>' +
+                esc(r[0]) +
+                '</th>' +
+                r
+                  .slice(1)
+                  .map((v) => '<td>' + short(v) + '</td>')
+                  .join('') +
+                '</tr>',
+            )
+            .join('') +
+          '</tbody></table>'
+      const hint = {
+        first:
+          'Each bar shows how often a model came first by ' + score + '. Tied models split first place.',
+        weights: 'Compare original support with the mean weight across complete refits.',
+        weighted:
+          'Each refit recalculates the weights. The band describes variation in the weighted mean on this grid.',
+        errors: 'Root mean square errors use omitted rows. Losses are averaged within each row first.',
+        stability:
+          'First (%) shares ties equally. Weight uses the original observations. Median Δ measures the gap from the best score within each draw.',
+        failures: 'Only draws with an eligible score for every candidate count as complete.',
+      }[chosen]
+      set(
+        explain,
+        [
+          hint,
+          observations() ? '' : 'Simulated from ' + source + '.',
+          n < 0.9 * total
+            ? 'Results withheld below 90% complete comparisons.'
+            : state === 'Withheld'
+              ? 'Band withheld. Inspect the refits.'
+              : '',
+          n < total ? 'Check fit status for omissions.' : '',
+          chosen === 'first' ? 'These frequencies depend on your sample.' : '',
+          chosen === 'weighted' && n * (1 - cfg.confidence) < 20
+            ? 'Few draws per tail. Increase refits for more stable limits.'
+            : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
+    }
     function review() {
+      if (all()) return stabilityReview()
       const ref = records(result, 'Bootstrap refits')[0]
       if (!ref)
         throw Error(
@@ -272,6 +420,10 @@ const CurveRefits = (() => {
     }
     async function calculate() {
       if (!pop.reportValidity()) return false
+      if (all() && !rank) {
+        set(error, 'Choose AICc, AIC or BIC in Setup for candidate resampling.')
+        return false
+      }
       stop()
       set(error, '')
       setBusy(true)
@@ -283,7 +435,7 @@ const CurveRefits = (() => {
         const answer = await LabUI.request('analyze', { method: m.id, table: t, options: opts }, job.signal)
         if (token !== epoch || !root.isConnected) return false
         result = answer
-        coefficient(result)
+        if (!all()) coefficient(result)
         review()
         if (innerWidth <= 750) q('.rf-view').scrollIntoView({ block: 'nearest' })
         return true
@@ -305,7 +457,9 @@ const CurveRefits = (() => {
       const b = e.target.closest('button')
       if (!b || b.disabled) return
       if (b.dataset.scheme) {
+        pickedScheme = true
         cfg.curveBootstrap = b.dataset.scheme
+        scope()
         reset()
         return
       }
@@ -341,6 +495,11 @@ const CurveRefits = (() => {
         cfg[k] = ['curveCoefficient', 'curveJoint', 'reviewCurve'].includes(k)
           ? Number(field.value)
           : field.value
+      if (k === 'curveRefitScope') {
+        if (!pickedScheme) cfg.curveBootstrap = all() ? 'pairs' : 'residual'
+        if (!all()) coefficient(null)
+        scope()
+      }
       if (k === 'reviewCurve') {
         cfg.curveCoefficient = 1
         cfg.curveJoint = 0
@@ -355,13 +514,14 @@ const CurveRefits = (() => {
       reset()
     }
     coefficient(previous)
+    scope()
     reset()
-    if (wasOn && records(previous, 'Bootstrap refits').length) {
+    if (wasOn && records(previous, all() ? 'Candidate resampling' : 'Bootstrap refits').length) {
       result = previous
       opts = { ...settings, ...cfg }
       review()
     }
     lucide.createIcons({ root })
   }
-  return { keys, open, summary, candidates }
+  return { keys, open, summary, candidates, conditional }
 })()

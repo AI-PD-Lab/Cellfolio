@@ -293,3 +293,67 @@ test('Refitting a candidate preserves the review and rejects a different samplin
     /curve fit/,
   )
 })
+test('Reranking every candidate uses linked panels, reviewable chat revisions and no observation data in plans', async (t) => {
+  const ctx = session(t)
+  if (!ctx) return
+  const { run, records } = ctx
+  const catalog = await run('science_catalog', { area: 'analysis', id: 'curve_set' })
+  assert.equal(catalog.controls.curveRefitScope.choices[1][0], 'stability')
+  const options = { curveModels: ['line', 'quadratic'], curveDraws: 200 }
+  const start = await run('analyze_figure', { method: 'curve_set', example: true, options })
+  const query = { id: start.id, ids: [start.outputs[0].object] }
+  const proposal = await run('assist_figure', {
+    ...query,
+    question: 'Show model stability with 300 refits for this graph',
+    preview: true,
+  })
+  const ask = (prior, question) => run('assist_figure', { previousResults: prior.resultPlan, question })
+  const names = (r) => r.resultPlan.items.map((x) => x.name)
+  const expected = ['Reweighted curve', 'First-place frequency', 'Model weights', 'Out-of-bag error']
+  assert.deepEqual(names(proposal), expected)
+  assert.match(proposal.preview, /^data:image\/png/)
+  assert.match(proposal.text, /AICc · 300 of 300 complete/)
+  assert.equal(proposal.resultPlan.refits.curveRefitScope, 'stability')
+  assert.equal(proposal.resultPlan.refits.curveBootstrap, 'pairs')
+  assert.ok(!JSON.stringify(proposal.resultPlan).includes('rows":['))
+  assert.equal(proposal.edit.arguments.dryRun, true)
+  const revise = await ask(proposal, 'Use simultaneous bands')
+  assert.match(revise.text, /simultaneous band for the reweighted mean/)
+  const wild = await ask(revise, 'Use wild')
+  assert.deepEqual(names(wild), expected.slice(0, 3))
+  const simulate = await ask(wild, 'Use model 2')
+  assert.match(simulate.text, /Wild · Quadratic/)
+  assert.equal(simulate.edit.arguments.options.reviewCurve, 2)
+  const two = await ask(revise, 'Keep the curve and the weights')
+  const three = await ask(two, 'Add the fit status')
+  assert.deepEqual(names(three), [expected[0], expected[2], 'Candidate refit status'])
+  const none = await ask(three, 'Remove the mean band')
+  const samples = await ask(none, 'Include all draws')
+  assert.deepEqual(names(samples), [expected[2], 'Candidate refit status'])
+  await assert.rejects(ask(samples, 'Compare parameters 1 and 2'), /coefficient/)
+  const committed = await run('analyze_figure', { ...revise.edit.arguments, dryRun: false })
+  assert.equal(committed.analysis.collections.find((g) => g.id === 'stability').outputs.length, 4)
+  const data = records.get(committed.id).doc
+  const added = charts(data).slice(-4)
+  assert.deepEqual(
+    added.map((c) => c.link.outputName),
+    expected,
+  )
+  assert.ok(added.every((c) => c.link.options.curveRefitScope === 'stability'))
+  const refresh = await run('edit_worksheet', {
+    id: committed.id,
+    sheet: start.sheet,
+    action: 'paste',
+    values: [[5]],
+    at: { row: 2, column: 1 },
+  })
+  assert.equal(refresh.updated.length, 5)
+  const copy = E.validate(JSON.parse(JSON.stringify(records.get(refresh.id).doc)))
+  assert.deepEqual(
+    charts(copy)
+      .slice(-4)
+      .map((c) => c.link.outputName),
+    expected,
+  )
+  assert.notDeepEqual(charts(copy).at(-1).plot.series, added.at(-1).plot.series)
+})

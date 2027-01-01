@@ -38,7 +38,8 @@ GUIDE = {
     "schemes": NAMES,
     "units": "Resample independently per curve by default. On global_fit set curveUnits to rows to preserve paired worksheet rows for wild, pairs or replicates.",
     "options": "Use curveDraws from 200 to 5000 and seed for repeatability. curveEnvelope is pointwise, simultaneous or none. curveCoefficient is a one-based free coefficient number for the histogram. curveJoint chooses the second free coefficient for a paired plot, or zero to choose the next. curveSamples includes the individual draws.",
-    "scope": "Refit one ordinary least-squares model per sample, holding fixed coefficients, equality constraints, and weights for each observation. For curve_set select reviewCurve first. Inference is conditional on the selected model.",
+    "scope": "By default refit one ordinary least-squares model per sample, holding fixed coefficients, equality constraints and observation scales. On curve_set use reviewCurve to choose that model.",
+    "stability": "On curve_set set curveRefitScope to stability to refit all models on each shared sample using AICc, AIC or BIC. Pairs and within-X sampling also assess held-out rows. Other schemes simulate from reviewCurve (0 for a unique leader). Recompute weights for every draw. Limits describe empirical variation of the weighted mean, without a post-selection coverage guarantee.",
     "targets": "Requested curveReadings, differences or ratios are recalculated within each draw. Intervals are pointwise, without multiplicity adjustment. Bands describe fitted means on 241 X positions per curve.",
 }
 
@@ -46,6 +47,7 @@ GUIDE = {
 def register(c, aliases, methods, select, number, check):
     c.update(
         curveBootstrap=select("Bootstrap refits", "|".join(f"{k}={v}" for k, v in SCHEMES.items())),
+        curveRefitScope=select("Refit", "model=One model|stability=All candidate models"),
         curveDraws=number("Refits", 1000, 200, 5000, 1),
         curveUnits=select("Sampling units", "independent=Independent curves|rows=Keep worksheet rows together"),
         curveEnvelope=select(
@@ -60,6 +62,8 @@ def register(c, aliases, methods, select, number, check):
     for key in METHODS:
         controls = methods[key]["controls"]
         controls.append("curveBootstrap")
+        if key == "curve_set":
+            controls.append("curveRefitScope")
         if key == "global_fit":
             controls.append("curveUnits")
         controls.extend(["curveDraws", "curveEnvelope", "curveCoefficient", "curveJoint", "curveSamples"])
@@ -287,6 +291,15 @@ def bands(a, p, params, total, mode):
     if not valid_count(a, n, total):
         a.note(f"Bootstrap band unavailable. {n} of {total} draws were finite on every curve's X grid.")
         return
+    limits = envelope(a, means, samples, mode)
+    if limits is None:
+        return
+    sd, low, high, name = limits
+    band_output(a, p, x, means, sd, low, high, name, n, width)
+
+
+def envelope(a, means, samples, mode):
+    """Use the same finite grid for pointwise and joint deviations."""
     sd = samples.std(axis=0, ddof=1)
     if mode == "simultaneous":
         delta = np.abs(samples - means)
@@ -311,6 +324,10 @@ def bands(a, p, params, total, mode):
     if not np.all(np.isfinite([low, high, sd])):
         a.note("The bootstrap band is numerically unstable. Rescale the response.")
         return
+    return sd, low, high, name
+
+
+def band_output(a, p, x, means, sd, low, high, name, n, width):
     rows = []
     series_list = []
     for i, (t, xx, yy, err, l, h) in enumerate(zip(p.data, x, means, sd, low, high)):
