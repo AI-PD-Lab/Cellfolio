@@ -526,6 +526,7 @@ stage.oncontextmenu = (e) => {
           : []),
         ...(sel.length===1&&PathStudio.shape(one())?[['bioPath','paintbrush','Brush along curve…']]:[]),
         ...(sel.length===1&&PatternUI.isPattern(one())?[['patternStudio','sliders-horizontal','Pattern studio…']]:[]),
+        ...(sel.length===1&&one().duplex?[['strandStudio','dna','Edit strand details…']]:[]),
         ...(sel.length===1&&one().kind==='strand'&&!one().duplex?[['bioBrush','sliders-horizontal','Brush studio…']]:[]),
         ...(sel.length === 1 && one().kind === 'strand' ? [['editBrush', 'paintbrush', 'Edit brush'],['cutBrush','scissors','Cut & trim brush…']] : []),
         ...(sel.length===1 ? one().contents ? [['pageContents','list-ordered','Edit contents…']] :

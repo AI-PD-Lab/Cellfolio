@@ -19,6 +19,7 @@ const {
   [
     read('public/data.js'),
     read('public/art.js'),
+    read('public/strand-details.js'),
     read('public/brush-structures.js'),
     read('public/brush-contours.js'),
     read('public/biobrush.js'),

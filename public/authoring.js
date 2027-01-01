@@ -353,7 +353,7 @@ function createAuthoring(engine, library) {
       'edits ranges remove reset',
       'Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices.',
     ],
-    dnaStyle: ['values', 'Adjust the duplex settings on selected DNA brushes. For custom letters set sequence and sites together. Set sequence to null to use a schematic. Twist supports turns and phase in turns.'],
+    dnaStyle: ['action strand from to amount values', 'Style a DNA drawing, paint individual positions or separate the strands over part of the curve. Use one-based positions in drawing order. For custom letters set sequence and sites together. Set sequence to null to use a schematic. Twist supports turns and phase in turns.'],
     patternBrush: [BrushPattern.args, 'Repeat selected artwork or library icons along a curve. Edit the placement, variation, scale or angle of each repeat, then extract the motif or release individual layers.'],
     brushEdit: [
       'action at to index side delta link',
@@ -557,6 +557,7 @@ function createAuthoring(engine, library) {
         ...(command === 'illustration' ? { illustration: BioDesign.guide() } : {}),
         ...(command === 'patternBrush' ? BrushPattern.guide() : {}),
         ...(command === 'brushEdit' ? BrushPath.guide() : {}),
+        ...(command === 'dnaStyle' ? StrandDetails.guide() : {}),
         ...(command === 'bioBrush' ? BioBrush.guide() : {}),
         ...(['drafting', 'snap', 'guides', 'dimension'].includes(command) ? Drafting.guide() : {}),
         ...(['group', 'ungroup', 'layers'].includes(command) ? LayerTree.guide() : {}),
@@ -1173,6 +1174,8 @@ function createAuthoring(engine, library) {
       }
     }
     if (o.duplex?.bases) o.duplex.bases = o.duplex.bases.map(change)
+    for (const range of o.duplex?.details || [])
+      for (const k of StrandDetails.inks) if (range.values[k]) range.values[k] = change(range.values[k])
     for (const t of o.chart?.style?.tones || []) paint(t)
     for (const v of o.trace?.segments || []) v[0] = change(v[0])
     for (const p of o.vector?.paths || []) {
@@ -2139,8 +2142,23 @@ function createAuthoring(engine, library) {
             Object.assign(o, structuredClone(a))
           } else if (op === 'dnaStyle') {
             check(o.kind === 'strand' && o.key === 'unit_dna', 'Choose a DNA brush.')
-            only(a.values, 'look sites bases ends first second weight labels colors single sequence turns phase', 'duplex')
-            o.duplex = engine.duplexData({ ...o.duplex, ...a.values })
+            if (a.action == null || a.action === 'style') {
+              only(a, 'action values', 'style')
+              only(a.values, 'look sites bases ends first second weight labels colors single sequence turns phase details', 'duplex')
+              const current = o.duplex || engine.duplexData()
+              o.duplex = engine.duplexData({
+                ...StrandDetails.resize(current, a.values.sites ?? current.sites),
+                ...(Object.hasOwn(a.values, 'sequence') ? { schematic: false } : {}),
+                ...a.values,
+              })
+            } else if (a.action === 'fit') {
+              only(a, 'action', 'fit')
+              check(o.duplex, 'Choose a drawing with editable positions.')
+              Object.assign(o, StrandDetails.fit(o))
+            } else {
+              check(o.duplex, 'Choose a DNA drawing with editable positions.')
+              o.duplex = engine.duplexData(StrandDetails.revise(o.duplex, a))
+            }
           } else if (op === 'textRange' || op === 'replaceText') richText(o, a, op === 'replaceText')
           else if (op === 'detach') {
             if (o.chart) {
@@ -2400,6 +2418,7 @@ function createAuthoring(engine, library) {
     GuideBook,
     TypeStyles,
     BioBrush,
+    StrandDetails,
     inspectBrush:(o,a)=>BrushPath.inspect(o,a,libraryIndex),
     BioDesign,
     LayerDocuments,

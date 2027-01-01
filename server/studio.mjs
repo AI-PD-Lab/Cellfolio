@@ -800,7 +800,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'inspect_brush',
-      'Read any brush stroke, anchor and handle coordinates, centerline length, biological layers, DNA or repeated motif positions in local pixels. For a biological brush pass motif {section, index, optional copy} for individually named paths, control points and editable paint roles in brush units.',
+      'Read any brush stroke, anchor and handle coordinates, centerline length, biological layers, DNA or repeated motif positions in local pixels. For paired strands read positions in path order from one and use dnaStyle for local edits. When schematic is true the letters are example content. For a biological brush pass motif {section, index, optional copy} for individually named paths, control points and editable paint roles in brush units.',
       {
         id, board, object: layerId, offset: index, limit: index,
         motif: record({ section: oneOf('tracks', 'pins'), index, copy: index }, ['index']),

@@ -447,44 +447,11 @@ function layerStyle(o) {
 // A continuous schematic follows the same arc length parameterization as the
 // motif brush. Indices always refer to the untrimmed drawing, even on bends.
 function duplexGeometry(o, geometry = strandGeometry(o)) {
-  const { samples, length } = geometry,
-    d = o.duplex,
-    n = d.sites
-  const width = o.unit * (d.single ? 0.54 : 1),
-    half = width * 0.32
-  const axis = (t) => {
-    const distance = Math.min(1, Math.max(0, t)) * length
-    let lo = 1,
-      hi = samples.length - 1
-    while (lo < hi) {
-      const j = (lo + hi) >> 1
-      if (samples[j].d < distance) lo = j + 1
-      else hi = j
-    }
-    const a = samples[lo - 1],
-      b = samples[lo],
-      f = (distance - a.d) / (b.d - a.d || 1)
-    const angle = Math.atan2(b.y - a.y, b.x - a.x)
-    return { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y), angle }
-  }
-  const side = (s, t) => {
-    const a = axis(t),
-      sign = (s === 0 ? -1 : 1) * (o.flipY ? -1 : 1)
-    const twist = d.look === 'twist' ? Math.cos(2 * Math.PI * ((d.phase || 0) + t * (d.turns ?? Math.max(1, Math.round(n / 10))))) : 1
-    const off = sign * half * twist
-    return [a.x - Math.sin(a.angle) * off, a.y + Math.cos(a.angle) * off]
-  }
-  const ends = o.closed ? [0, 0, 0, 0] : d.ends
-  const spans = [
-    [ends[0], n - ends[1]],
-    [ends[2], n - ends[3]],
-  ]
-  const pins = spans.flatMap(([l, r], s) => [side(s, l / n), side(s, r / n)])
-  return { spans, axis, side, pins, length, half, n }
+  return StrandDetails.geometry(o,geometry)
 }
 function drawDuplex(o, edit) {
   const g = strandGeometry(o),
-    { spans, axis, side, length, half, n } = duplexGeometry(o, g),
+    { spans, axis, side, length, half, n, details } = duplexGeometry(o, g),
     d = o.duplex
   const ink = [d.first, d.second],
     step = length / n,
@@ -528,33 +495,47 @@ function drawDuplex(o, edit) {
       if (!present[s]) continue
       const base = s ? mate[letter] : letter,
         sign = (s ? 1 : -1) * (o.flipY ? -1 : 1)
-      const col = d.colors ? palette[base] : ink[s]
+      const v = details?.[s][i] || {}
+      if (v.mark === 'none') continue
+      const col = v.color || (d.colors ? palette[base] : ink[s])
       const uv = s ? q : p
-      if (d.look === 'twist') {
-        const end = [a.x + (uv[0] - a.x) * 0.08, a.y + (uv[1] - a.y) * 0.08]
-        marks.push(line(uv, end, col, Math.min(step * 0.44, half * 0.25)))
+      const lift = v.lift || 0
+      if (d.look === 'twist' && !v.mark) {
+        const fraction = 1 - (0.92 * (v.span ?? 1)) / (1 + lift)
+        const end = [a.x + (uv[0] - a.x) * fraction, a.y + (uv[1] - a.y) * fraction]
+        marks.push(line(uv, end, col, Math.min(step * 0.44, half * 0.25) * (v.width ?? 1)))
       } else {
         let ang = (a.angle * 180) / Math.PI
         if (ang > 90 || ang < -90) ang += 180
-        const dir = sign * (Math.cos(a.angle) < 0 ? -1 : 1)
-        const wide = d.look === 'rungs' ? Math.min(weight * 0.8, bw) : bw
-        const h = half - (paired ? gap : gap * 2)
-        const radius = d.look === 'tiles' ? 0 : Math.min(wide * 0.24, h * 0.35)
+        const twist =
+          d.look === 'twist'
+            ? Math.cos(2 * Math.PI * ((d.phase || 0) + t * (d.turns ?? Math.max(1, Math.round(n / 10)))))
+            : 1
+        const dir = sign * (Math.cos(a.angle) < 0 ? -1 : 1) * (twist < 0 ? -1 : 1)
+        const distance = half * (1 + lift) * Math.abs(twist)
+        const wide =
+          (v.mark === 'rung' || (!v.mark && d.look === 'rungs') ? Math.min(weight * 0.8, bw) : bw) *
+          (v.width ?? 1)
+        const h = (half - (paired ? gap : gap * 2)) * (v.span ?? 1) * Math.abs(twist)
+        if (h < 0.001) continue
+        const radius =
+          v.mark === 'block' || (!v.mark && d.look === 'tiles') ? 0 : Math.min(wide * 0.24, h * 0.35)
         let shape =
+          (v.mark && StrandDetails.symbol(v.mark, 0, dir * distance, dir, wide, h, col, fmt)) ||
           '<rect x="' +
-          fmt(-wide / 2) +
-          '" y="' +
-          fmt(dir < 0 ? -half : half - h) +
-          '" width="' +
-          fmt(wide) +
-          '" height="' +
-          fmt(h) +
-          '" rx="' +
-          fmt(radius) +
-          '" fill="' +
-          col +
-          '"/>'
-        if (d.look === 'letters' && wide > 1) {
+            fmt(-wide / 2) +
+            '" y="' +
+            fmt(dir < 0 ? -distance : distance - h) +
+            '" width="' +
+            fmt(wide) +
+            '" height="' +
+            fmt(h) +
+            '" rx="' +
+            fmt(radius) +
+            '" fill="' +
+            col +
+            '"/>'
+        if ((v.mark === 'letter' || (!v.mark && d.look === 'letters')) && wide > 1 && h > 0.6) {
           const [red, green, blue] = col
             .slice(1)
             .match(/../g)
@@ -562,19 +543,20 @@ function drawDuplex(o, edit) {
           const contrast = red * 0.299 + green * 0.587 + blue * 0.114 > 155 ? '#1e2b40' : '#ffffff'
           shape += text(
             0,
-            dir * (half - h / 2) + wide * 0.24,
+            dir * (distance - h / 2) +
+              (v.mark || v.width || v.span ? Math.min(wide * 0.24, h * 0.26) : wide * 0.24),
             base,
-            contrast,
+            v.ink || contrast,
             Math.min(wide * 0.74, h * 0.78),
           )
         }
-        if (d.look === 'beads')
+        if (!v.mark && d.look === 'beads' && v.showRail !== false)
           beads.push(
             cir(
               uv[0],
               uv[1],
               Math.min(step * 0.35, half * 0.23),
-              ink[s],
+              v.rail || ink[s],
               '#ffffff',
               Math.min(1, step * 0.04),
             ),
@@ -587,38 +569,56 @@ function drawDuplex(o, edit) {
     const [l, end] = spans[s]
     const r = Math.min(end, to)
     if (r <= l) continue
-    const turns = d.turns ?? Math.max(1, Math.round(n / 10))
-    const samples = d.look === 'twist' ? Math.max(8, (turns * 24) / n) : 4
-    const steps = Math.max(16, Math.ceil((r - l) * samples))
-    for (let j = 0; j <= steps; j++) {
-      const t = (l + ((r - l) * j) / steps) / n,
-        p = side(s, t)
-      rails[s].push((j ? 'L' : 'M') + p.map(fmt).join(' '))
-    }
-    bottom.push(
-      '<g data-name="Strand ' +
-        (s + 1) +
-        '">' +
-        path(rails[s].join('') + (o.closed && to === n ? 'Z' : ''), 'none', ink[s], weight) +
-        '</g>',
-    )
-    if (d.look === 'twist') {
-      // Crossings move with the chosen helix origin, including fractional turns.
-      const offset = (d.phase ?? 0) * 2
-      for (let j = Math.floor(offset); j < turns * 2 + offset; j++) {
-        if (j % 2 !== s) continue
-        const a = Math.max(l / n, (j + 0.23 - offset) / (turns * 2)),
-          b = Math.min(r / n, (j + 0.77 - offset) / (turns * 2))
-        if (a >= b) continue
-        const segment = Array.from(
-          { length: 25 },
-          (_, k) =>
-            (k ? 'L' : 'M') +
-            side(s, a + ((b - a) * k) / 24)
-              .map(fmt)
-              .join(' '),
-        ).join('')
-        top.push(path(segment, 'none', '#ffffff', weight * 1.52) + path(segment, 'none', ink[s], weight))
+    if (details?.[s].some((v) => v.rail || v.weight || v.lift || v.showRail === false)) {
+      StrandDetails.paintRails({
+        o,
+        s,
+        l,
+        r,
+        to,
+        n,
+        side,
+        row: details[s],
+        ink: ink[s],
+        weight,
+        fmt,
+        top,
+        bottom,
+      })
+    } else {
+      const turns = d.turns ?? Math.max(1, Math.round(n / 10))
+      const samples = d.look === 'twist' ? Math.max(8, (turns * 24) / n) : 4
+      const steps = Math.max(16, Math.ceil((r - l) * samples))
+      for (let j = 0; j <= steps; j++) {
+        const t = (l + ((r - l) * j) / steps) / n,
+          p = side(s, t)
+        rails[s].push((j ? 'L' : 'M') + p.map(fmt).join(' '))
+      }
+      bottom.push(
+        '<g data-name="Strand ' +
+          (s + 1) +
+          '">' +
+          path(rails[s].join('') + (o.closed && to === n ? 'Z' : ''), 'none', ink[s], weight) +
+          '</g>',
+      )
+      if (d.look === 'twist') {
+        // Crossings move with the chosen helix origin, including fractional turns.
+        const offset = (d.phase ?? 0) * 2
+        for (let j = Math.floor(offset); j < turns * 2 + offset; j++) {
+          if (j % 2 !== s) continue
+          const a = Math.max(l / n, (j + 0.23 - offset) / (turns * 2)),
+            b = Math.min(r / n, (j + 0.77 - offset) / (turns * 2))
+          if (a >= b) continue
+          const segment = Array.from(
+            { length: 25 },
+            (_, k) =>
+              (k ? 'L' : 'M') +
+              side(s, a + ((b - a) * k) / 24)
+                .map(fmt)
+                .join(' '),
+          ).join('')
+          top.push(path(segment, 'none', '#ffffff', weight * 1.52) + path(segment, 'none', ink[s], weight))
+        }
       }
     }
     if (!o.closed && d.labels)
@@ -633,7 +633,7 @@ function drawDuplex(o, edit) {
             p[0] + Math.cos(a.angle) * dir * fs * 0.91,
             p[1] + Math.sin(a.angle) * dir * fs * 0.91 + fs * 0.34,
             s === i ? '5′' : '3′',
-            ink[s],
+            details?.[s][i ? end - 1 : l]?.rail || ink[s],
             fs,
           ),
         )
@@ -651,7 +651,6 @@ function drawDuplex(o, edit) {
     '</g>'
   )
 }
-
 function drawStrand(o, edit, view) {
   if(o.ribbon)return BioBrush.draw(o,edit)
   if (o.duplex) return drawDuplex(o, edit)

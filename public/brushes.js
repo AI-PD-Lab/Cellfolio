@@ -102,6 +102,7 @@ function brushPanel() {
         prefs.ribbon.pins.length +
         ' markers</p>'
       : '') +
+    (target?.duplex ? btn('strandStudio','dna','Edit strand details','Style individual positions and either strand','primary labPanelButton') : '') +
     PatternUI.panelBlock(prefs, button) +
     BrushPathUI.prefix(target, button) +
     (target ? '' : SymmetryUI.controls()) +

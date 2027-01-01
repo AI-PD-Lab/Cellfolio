@@ -158,13 +158,14 @@ function changeDuplex(input, prefs, modify) {
   const d = clone(prefs.duplex)
   if (!d) return
   if (input.dataset.dna === 'sequence') {
+    delete d.schematic
     const value = input.value.toUpperCase().replace(/\s/g, '')
     if (value) {
       d.sequence = value
       d.sites = value.length
     } else delete d.sequence
     try {
-      const data = engine.duplexData(d)
+      const data = engine.duplexData(StrandDetails.resize({ ...d, sites: prefs.duplex.sites }, d.sites))
       modify((o) => {
         o.duplex = data
       })
@@ -187,7 +188,7 @@ function changeDuplex(input, prefs, modify) {
           ? input.valueAsNumber
           : input.value
   try {
-    const fresh = engine.duplexData(d)
+    const fresh = engine.duplexData(StrandDetails.resize({ ...d, sites: prefs.duplex.sites }, d.sites))
     modify((o) => (o.duplex = fresh))
   } catch (e) {
     toast(e.message)

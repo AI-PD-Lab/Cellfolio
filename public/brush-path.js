@@ -259,6 +259,12 @@ const BrushPath = (() => {
       l = Math.round(n * lo),
       r = Math.round(n * hi)
     const text = letters(d)
+    if (d.details) {
+      const section = StrandDetails.piece(d, l, r)
+      delete d.details
+      Object.assign(d, section)
+    }
+    if (!d.sequence) d.schematic = true
     d.sequence = (text + text).slice(l, r)
     d.sites = r - l
     check(d.sites >= 3, 'Leave at least three positions on each piece.')
@@ -380,7 +386,12 @@ const BrushPath = (() => {
       length: g.length,
     }
     if (o.ribbon) return { ...info, ...BioBrush.inspect(o, a) }
-    if (o.duplex) return { ...info, duplex: { ...o.duplex, sequence: letters(o.duplex) } }
+    if (o.duplex)
+      return {
+        ...info,
+        duplex: { ...o.duplex, sequence: letters(o.duplex) },
+        ...StrandDetails.inspect(o, a, g),
+      }
     return { ...info, ...BrushPattern.inspect(o, a, index, g) }
   }
   const guide = () => ({

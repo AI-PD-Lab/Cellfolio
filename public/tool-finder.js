@@ -179,6 +179,8 @@ const ToolFinder = (() => {
           return item && item.key
         case 'picture':
           return item && (item.src || item.key)
+        case 'duplex':
+          return activeBrush()?.duplex
         case 'brush':
           return activeBrush()
         case 'block':

@@ -28,6 +28,7 @@ const AssistantEdits = (() => {
     'group',
     'textRange',
     'typeset',
+    'dnaStyle',
     'replaceText',
     'blockStyle',
     'chartStyle',
@@ -128,6 +129,16 @@ const AssistantEdits = (() => {
         if (o.text?.length > layer.text.length) layer.truncated = true
       } else if (o.layerName || o.key || o.parametric || o.ribbon || o.chemical || o.trace?.illustration)
         layer.name = display(o, lookup)
+      if (o.duplex && picked.size === 1) {
+        const { look, sites, ends, single } = o.duplex
+        layer.strands = {
+          look,
+          sites,
+          ends: o.closed ? [0, 0, 0, 0] : ends,
+          single,
+          positions: 'One-based from the beginning of the drawing',
+        }
+      }
       if (o.ribbon && picked.size === 1) {
         const entry = (t, index) =>
           t.hidden
@@ -250,6 +261,12 @@ const AssistantEdits = (() => {
           'Insert without ids. Edit a single repeat using action editCopy or resetCopy and one selected layer.'
         item.details =
           'Find brushes by preset. Use zero-based index (track) and copy to override one motif with values such as color, size or turn. For contour changes, use action reshape with section tracks or pins, index, zero-based part from details, optional copy, and values {fill, stroke, width, transform:{scale:[sx,sy],rotate,pivot}}. Use pivot first for tails, center for heads. Use resetShape on a part to restore defaults.'
+      }
+      if (op === 'dnaStyle') {
+        item.details =
+          'Use paint, arch or reset for local display settings on one selected DNA drawing. Set strand to A, B or both and from, to to one-based inclusive path positions. Use values with paint, amount with arch. Do not change letters or request a new drawing.'
+        const { marks, ranges, paint, arch, examples } = StrandDetails.guide()
+        Object.assign(item, { marks, ranges, paint, arch, example: examples[0] })
       }
       if (op === 'typeset') {
         item.details =
@@ -421,6 +438,15 @@ const AssistantEdits = (() => {
         )
         check(!Object.hasOwn(options.values, 'mask'), 'Specify the mask change separately.')
         Appearance.effect(options.values)
+      }
+      if (op === 'dnaStyle') {
+        check(Array.isArray(ids) && ids.length === 1, 'Select one DNA drawing to edit.')
+        check(
+          ['paint', 'arch', 'reset'].includes(options.action),
+          'Use Strand studio for whole-brush changes.',
+        )
+        check(['A', 'B', 'both'].includes(options.strand), 'Name the strand to edit.')
+        StrandDetails.revise({ sites: 180 }, options)
       }
       const artwork = op === 'illustration' || op === 'bioBrush'
       if (artwork) {

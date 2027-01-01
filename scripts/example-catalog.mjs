@@ -33,6 +33,7 @@ const sections = [
     [
       ['cell-detail', 'From cell to molecule', 'Play six steps from a cell to its membrane and DNA.'],
       ['circulating-cells', 'Circulating cells', 'Adjust a cell on a path or cut the vessel wall.'],
+      ['strand-details', 'Strand details', 'Edit the color, spacing and shape of individual positions on one or both strands.'],
       ['dna-brushes', 'DNA brushes', 'Change one strand and leave the other intact.'],
       ['antibody-parts', 'Antibody formats', 'Recolor a single domain across eight designs.'],
       ['icon-parts', 'T cell and antibody', 'Select an illustration and edit its parts.'],

@@ -228,6 +228,7 @@ const ToolIndex = (() => {
         'dna',
       ],
       ['bioPath', 'Brush along curve', 'path spine biology', 'bioBrush', 'path'],
+      ['strandStudio', 'Edit strand details', 'DNA positions symbol backbone bases letters color spacing separation', 'dnaStyle', 'duplex'],
       ['editBrush', 'Edit strand or brush', 'base pairs shorter DNA overhangs', 'brushPath', 'brush'],
       [
         'cutBrush',
@@ -412,6 +413,7 @@ const ToolIndex = (() => {
     expandArtwork: 'Select a vector drawing',
     line: 'Select a line',
     brush: 'Select a brush stroke',
+    duplex: 'Select a DNA drawing',
     icon: 'Select a library icon',
     parts: 'Select editable artwork',
     style: 'Copy a style first',

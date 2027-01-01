@@ -1,0 +1,268 @@
+#lab.ds-studio:not(.hide-left) {
+  --left: min(267px, 23vw);
+}
+#lab.ds-studio:not(.hide-right) {
+  --right: min(308px, 26vw);
+}
+#lab.ds-studio h3,
+#lab.ds-studio h4 {
+  margin: 0;
+}
+#lab #dsDrawing > h3 {
+  margin-bottom: 13px;
+}
+#lab.ds-studio .lab-box {
+  margin-top: 12px;
+}
+#lab #dsTop,
+#lab #dsBottom {
+  flex: 0 0 auto;
+  background: white;
+  padding: 12px 16px;
+  min-width: 0;
+}
+#lab #dsTop {
+  border-bottom: 1px solid var(--rule);
+}
+#lab #dsBottom {
+  border-top: 1px solid var(--rule);
+}
+#lab #dsName {
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#dsCanvas {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  background: white;
+  margin: 18px;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+#dsCanvas:focus-visible,
+#dsGrid:focus-visible {
+  outline: 2px solid #6c51ca;
+  outline-offset: 3px;
+}
+#dsCanvas svg {
+  position: absolute;
+  inset: 16px;
+  width: calc(100% - 32px);
+  height: calc(100% - 32px);
+  display: block;
+  pointer-events: none;
+}
+#dsCanvas.ds-page {
+  background: none;
+  border: none;
+  cursor: default;
+}
+#dsCanvas.ds-page > svg {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#dsCanvas.ds-page > svg > rect:first-child {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.ds-guides .ds-ring {
+  vector-effect: non-scaling-stroke;
+  stroke: #8864dc;
+  stroke-width: 1.75;
+  fill: none;
+  stroke-dasharray: 4 4;
+}
+.ds-guides .ds-handle {
+  vector-effect: non-scaling-stroke;
+  stroke: #6545c5;
+  stroke-width: 2;
+  fill: white;
+}
+#dsGrid {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  overflow: auto;
+  padding: 5px 0 7px;
+  margin: 6px 0;
+  align-content: center;
+  user-select: none;
+  touch-action: none;
+  scrollbar-width: thin;
+}
+#lab #dsSource {
+  font-size: 12px;
+  color: var(--subtle);
+}
+.ds-position,
+.ds-sign {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  min-width: 0;
+  padding: 8px 0;
+  margin: 2px 1.5px;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  background: #f0f3f8;
+  border: 1px solid transparent;
+}
+.ds-sign {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: white;
+  font-size: 13px;
+}
+.ds-sign:hover,
+.ds-position:hover {
+  border-color: #8164ca;
+}
+.ds-position[aria-pressed='true'] {
+  background: #ede7ff;
+  color: #452b9d;
+  border-color: #8868d9;
+}
+.ds-position.ds-trim {
+  color: #83869b;
+  text-decoration: line-through;
+  border-style: dashed;
+}
+.ds-position i {
+  height: 3px;
+  border-radius: 2px;
+  position: absolute;
+  background: var(--ink);
+  bottom: 2px;
+  inset-inline: 4px;
+  pointer-events: none;
+}
+#lab #dsBottom p {
+  margin: 3px 0 0;
+}
+#lab #dsDetail > .lab-switch {
+  width: 100%;
+  margin: 10px 0;
+}
+#lab #dsDetail > .lab-switch button {
+  flex: 1;
+  padding: 0 6px;
+  min-width: 0;
+}
+#lab #dsDetail > .lab-switch button:last-child {
+  flex: 2.6;
+}
+#lab .ds-symbols {
+  margin: 9px 0;
+}
+#lab .ds-symbols button {
+  height: 25px;
+  font-size: 11.5px;
+}
+#lab .ds-ends {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 6px;
+}
+#lab .ds-ends strong {
+  padding-bottom: 16px;
+}
+#lab .ds-wide {
+  width: 100%;
+  justify-content: center;
+  color: #5033a2;
+  background: #f2effe;
+}
+#lab .ds-wide:hover {
+  background: #e9e2ff;
+}
+.ds-marks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+#lab .ds-marks button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  min-width: 0;
+  padding: 4px 1px;
+  height: 56px;
+  gap: 4px;
+  border-radius: 7px;
+  border: 1px solid var(--rule);
+  color: #3d4968;
+  background: #fff;
+  font-size: 10px;
+}
+#lab .ds-marks button:is(:hover, .is-on) {
+  color: #5f38b9;
+  border-color: #9c85d9;
+  background: #f5f2ff;
+}
+#lab .ds-marks button svg {
+  width: 23px;
+  height: 23px;
+  flex: none;
+}
+#lab .ds-paint,
+#lab .ds-percent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+#lab .ds-default {
+  width: 28px;
+  padding: 0;
+}
+#lab .ds-percent .ds-default {
+  align-self: end;
+  margin-bottom: 7px;
+}
+#lab .ds-paint .lab-field {
+  margin: 4px 0;
+}
+#lab .ds-auto input[type='color'] {
+  outline: 1px dashed #9d9db3;
+  outline-offset: 1px;
+}
+.ds-palette {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4px 17px;
+}
+@media (min-width: 890px) and (max-width: 1130px) {
+  #lab.ds-studio:not(.hide-right) {
+    --right: 273px;
+  }
+  #lab.ds-studio:not(.hide-left) {
+    --left: 217px;
+  }
+  #lab #dsName {
+    font-size: 12px;
+  }
+  #lab #dsTop {
+    padding: 9px 8px;
+  }
+  #lab #dsTop button {
+    padding-inline: 5px;
+  }
+  #dsCanvas {
+    margin: 10px;
+  }
+}

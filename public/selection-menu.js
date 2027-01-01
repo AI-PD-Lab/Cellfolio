@@ -20,7 +20,7 @@ const SelectionMenu = (() => {
     [
       'spline',
       'Curves & brushes',
-      'editShape nodes pathStudio pathCorners vectorWarp vectorFill shapeBuilder unite subtract intersect exclude bioPath repeatIcon cutBrush bioBrush patternStudio editBrush inkWidth branches connect route releaseBranches',
+      'editShape nodes pathStudio pathCorners vectorWarp vectorFill shapeBuilder unite subtract intersect exclude bioPath repeatIcon cutBrush bioBrush patternStudio strandStudio editBrush inkWidth branches connect route releaseBranches',
     ],
     [
       'type',

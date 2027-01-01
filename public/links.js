@@ -484,6 +484,7 @@ const FigureLinks = (() => {
       record(entry.source, ['stroke'])
     }
     record(o.duplex, ['first', 'second'])
+    for (const region of o.duplex?.details || []) record(region.values, ['color', 'rail', 'ink'])
     record(o.typeset, ['background', 'highlight', 'border', 'outline'])
     for (const entry of o.typeset?.marks || []) record(entry.style, ['color', 'highlight'])
     record(o.ribbon, ['fill'])

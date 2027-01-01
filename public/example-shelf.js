@@ -39,6 +39,7 @@ const ExampleShelf = (() => {
     'protein-cutaways': 'ubiquitin pdb 1ubq protein envelope illustration cutaway molecular surface ligands groups view 3d ribbon markers',
     'antibody-parts': 'immunoglobulin bispecific IgG Fab nanobody fragments domains',
     'icon-parts': 'layers editable parts lymphocyte T cell IgG',
+    'strand-details': 'strand studio arch position highlights separation drawing styles base pair blocks symbols capsules discs pins helix',
     'dna-brushes': 'strands duplex bases base pairs double helix ladder',
     'cell-cycle': 'biology cell cycle lettering arc text studio curved labels path phases growth mitosis division editable cells chromatin G1 S G2 M',
     'membrane-motifs': 'bilayer brush studio reshape lipid head tail phospholipid leaflet membrane protein marker gated channel bend copy contour motif repeat',

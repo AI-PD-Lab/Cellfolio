@@ -88,6 +88,21 @@ Double-click a drawing to edit it. Drag a colored square to shorten one strand, 
 <img src="images/dna-trim.png" width="960" alt="Strand A trimmed by three bases at the start and strand B by four bases at the end">
 </details>
 
+### Style individual positions
+
+Select a DNA drawing, then choose **Positions** in the toolbar or **Edit strand details** in the right-click menu. The [Strand details example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/strand-details.cfpack) includes straight, twisted and circular drawings.
+
+![A section of strand A raised above the centerline, with selected positions numbered below](images/strand-details.png)
+
+1. Drag over the drawing or across the numbered strip. Shift-click to extend. With the strip focused, use Left and Right to move, Shift with an arrow to extend, or Up and Down to switch strands. **From** and **To** include both ends. Position 1 on B sits opposite position 1 on A.
+2. Select **A**, **B** or **Both strands**. Choose a symbol, such as a capsule, pin or diamond. **Line** leaves only the backbone. **From brush** restores the original symbol. Under **Color**, you can style the symbol, backbone and lettering independently.
+3. Choose **Shape an arch** to raise the middle of the range, or use **Distance added** to move the entire section away from the center. A value of 100% adds the original distance to the centerline. Adjust symbol width, length and line weight under **Size and visibility**.
+4. Choose **Selection** for a close-up. Turn off **Guides** to check the artwork and choose **In figure** to check the page. **Fit box** expands the drawing's bounds without moving it. Choose **Apply drawing**.
+
+Short colored lines below the numbers mark local edits. A crossed-out position is trimmed. Its style returns if you extend that end. **Reset** clears local styles on the selected range. Changing the number of positions removes edits beyond the new end. **Undo** restores them.
+
+These settings affect the illustration only. The strip follows the drawing order, including trimmed ends. **Schematic** identifies illustrative letters. In chat, try “Color positions 4 to 7 on strand B gold”, “Use pins at positions 5 to 9 on both strands” or “Arch positions 6 to 13 on strand A by 80%”.
+
 ## Edit icon parts
 
 Open the [T cell and IgG example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack) with **File → Open project**. Double-click the T cell, or select it and choose **Edit parts**. Pick **Nucleus** in Layers. Drag a corner to resize it, then use a color overlay to change its tint while keeping the texture. **Apply changes** updates the figure. Undo restores the previous version.

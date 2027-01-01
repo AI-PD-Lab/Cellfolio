@@ -4,7 +4,7 @@
 
 Open **Home → Templates** in Cellfolio to browse these projects offline. Search by name or method, then click a preview to open a new copy. You can also choose any preview below to download a **.cfpack** and use **Home → Open file**. Save a **.cellfolio** copy to keep your changes.
 
-Each of these 54 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
+Each of these 55 projects includes the artwork and its source data. The measurements are simulated. Check **File → Artwork credits** before reusing a drawing.
 
 [Start with measurements](#start-with-measurements) · [Biological illustration](#biological-illustration) · [Pages and panels](#pages-and-panels) · [Model diagrams](#model-diagrams) · [Data and graphs](#data-and-graphs) · [Images and layers](#images-and-layers)
 
@@ -45,22 +45,23 @@ Each of these 54 projects includes the artwork and its source data. The measurem
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack"><img width="430" src="images/gallery/circulating-cells.png" alt="Download Circulating cells"><br><b>Circulating cells</b></a> · 4 KB<br>Adjust a cell on a path or cut the vessel wall.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/strand-details.cfpack"><img width="430" src="images/gallery/strand-details.png" alt="Download Strand details"><br><b>Strand details</b></a> · 4 KB<br>Edit the color, spacing and shape of individual positions on one or both strands.</td>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack"><img width="430" src="images/gallery/dna-brushes.png" alt="Download DNA brushes"><br><b>DNA brushes</b></a> · 3 KB<br>Change one strand and leave the other intact.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/antibody-parts.cfpack"><img width="430" src="images/gallery/antibody-parts.png" alt="Download Antibody formats"><br><b>Antibody formats</b></a> · 3 KB<br>Recolor a single domain across eight designs.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack"><img width="430" src="images/gallery/icon-parts.png" alt="Download T cell and antibody"><br><b>T cell and antibody</b></a> · 3 KB<br>Select an illustration and edit its parts.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-cycle.cfpack"><img width="430" src="images/gallery/cell-cycle.png" alt="Download The cell cycle"><br><b>The cell cycle</b></a> · 8 KB<br>Reshape the four curved labels or recolor the nucleus, membrane and chromatin in each cell.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/membrane-motifs.cfpack"><img width="430" src="images/gallery/membrane-motifs.png" alt="Download Membrane motifs"><br><b>Membrane motifs</b></a> · 4 KB<br>Bend a lipid tail, resize a whole row of heads or reshape the walls of one channel.</td>
+  </tr>
+  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/vesicle.cfpack"><img width="430" src="images/gallery/vesicle.png" alt="Download Lipid vesicle"><br><b>Lipid vesicle</b></a> · 3 KB<br>Move a path node to reshape a membrane.</td>
-  </tr>
-  <tr>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack"><img width="430" src="images/gallery/figure-assembly.png" alt="Download Combining artwork and graphs"><br><b>Combining artwork and graphs</b></a> · 3 KB<br>Reposition a label or edit a graph in place.</td>
-    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/volume-views.cfpack"><img width="430" src="images/gallery/volume-views.png" alt="Download Volume views"><br><b>Volume views</b></a> · 102 KB<br>Rotate a simulated map. Change the contour level, move a slice or shade a surface.</td>
   </tr>
   <tr>
+    <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/volume-views.cfpack"><img width="430" src="images/gallery/volume-views.png" alt="Download Volume views"><br><b>Volume views</b></a> · 102 KB<br>Rotate a simulated map. Change the contour level, move a slice or shade a surface.</td>
     <td width="50%" valign="top"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/protein-cutaways.cfpack"><img width="430" src="images/gallery/protein-cutaways.png" alt="Download Protein cutaways"><br><b>Protein cutaways</b></a> · 2 pages · 30 KB<br>Move the envelope divider, rotate a ribbon or restyle individual markers.</td>
   </tr>
 </table>

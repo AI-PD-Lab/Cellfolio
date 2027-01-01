@@ -359,6 +359,7 @@ function paint() {
       (BrushPattern.canRepeat(current())
         ? btn('repeatIcon', 'paintbrush', 'Brush', 'Make a pattern brush from this artwork', 'toolCaption')
         : '') +
+      (sel.length===1&&o.duplex?btn('strandStudio','dna','Positions','Edit individual positions on strand A or B','toolCaption'):'')+
       (sel.length===1&&o.ribbon?btn('bioBrush','sliders-horizontal','Layers','Edit layers and individual markers','toolCaption'):'')+
       (sel.length === 1 && o.kind === 'strand'
         ? btn('editBrush', 'paintbrush', 'Edit brush', 'Edit points and pattern', 'toolCaption')
