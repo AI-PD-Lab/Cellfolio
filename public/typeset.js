@@ -2,6 +2,12 @@
 // portable renderer and the assistant. Keep the original text at all times.
 const TypeLayout = (() => {
   const fonts = { inter: 'Inter', sans: 'DejaVu Sans', serif: 'DejaVu Serif', mono: 'DejaVu Sans Mono' }
+  const baseFont = (o) =>
+    ['Georgia', 'Times New Roman'].includes(o.family)
+      ? 'serif'
+      : o.family === 'Courier New'
+        ? 'mono'
+        : 'sans'
   const modes = ['frame', 'bend', 'arc', 'wave', 'path']
   const choices = {
     mode: modes,
@@ -1147,7 +1153,7 @@ const TypeLayout = (() => {
       a.values?.warp != null
         ? { ...a.values, warp: LetterWarp.edit(o.typeset?.warp, a.values.warp) }
         : a.values
-    o.typeset = validate({ ...o.typeset, ...values }, o.text.length)
+    o.typeset = validate({ ...(o.typeset || { font: baseFont(o) }), ...values }, o.text.length)
     if (o.flow)
       check(o.typeset.mode === 'frame', 'Unlink this text frame before placing its words along a path.')
     delete o.wraps
@@ -1495,6 +1501,7 @@ const TypeLayout = (() => {
   }
   return {
     fonts,
+    baseFont,
     modes,
     choices,
     sizes,

@@ -27,6 +27,7 @@ const AssistantEdits = (() => {
     'style',
     'group',
     'textRange',
+    'typeset',
     'replaceText',
     'blockStyle',
     'chartStyle',
@@ -51,6 +52,7 @@ const AssistantEdits = (() => {
     path: 'd x y w h color stroke weight noFill cap join layerName',
     group: 'name tag',
     set: 'values',
+    typeset: 'action start end text style',
     style: 'values',
     appearance: 'action section index values',
     chartStyle: 'values preset keepBox',
@@ -210,6 +212,12 @@ const AssistantEdits = (() => {
         item.details =
           'Find brushes by preset. Use zero-based index (track) and copy to override one motif with values such as color, size or turn.'
       }
+      if (op === 'typeset') {
+        item.details =
+          'Insert letters or units with action insert and text. Omit start to append, or replace [start,end). To format existing characters use action range, start, end and style. Indices count UTF-16 code units. Use textRange for bold, italic, underline or script. Never guess offsets in omitted text.'
+        item.fields = [...TypeLayout.markKeys]
+        item.example = { action: 'insert', text: 'µm²', start: 8, end: 12 }
+      }
       if (op === 'appearance') {
         item.details =
           'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display. Set values.range to limit this effect to one range or null to remove the restriction.'
@@ -306,6 +314,31 @@ const AssistantEdits = (() => {
         )
         if (options.action && options.action !== 'insert')
           check(Array.isArray(ids) && ids.length === 1, 'Select one diagram to edit.')
+      }
+      if (op === 'typeset') {
+        check(
+          ['insert', 'range'].includes(options.action),
+          'Only insert text or format a range in a review.',
+        )
+        if (options.action === 'insert') {
+          only(options, 'action start end text')
+          check(
+            typeof options.text === 'string' &&
+              options.text.length &&
+              options.text.length <= 120 &&
+              !/[\r\n\t]/.test(options.text),
+            'Insert up to 120 characters on one line.',
+          )
+        } else {
+          only(options, 'action start end style')
+          only(options.style, TypeLayout.markKeys.join(' '))
+          check(
+            Object.keys(options.style).length &&
+              Number.isInteger(options.start) &&
+              Number.isInteger(options.end),
+            'Supply the style and the exact range of letters.',
+          )
+        }
       }
       if (op === 'appearance') {
         check(

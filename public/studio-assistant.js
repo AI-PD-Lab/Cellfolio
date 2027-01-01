@@ -490,6 +490,15 @@ const StudioAssistant = (() => {
   }
   function help(E, question, rows) {
     const q = basic(question)
+    if (
+      /\b(?:insert(?:ing)? symbols?|symbols? (?:browser|picker)|unicode|greek letters?|subscript|superscript|small caps|insert (?:a |an |the )?(?:symbol|unit))\b/.test(
+        q,
+      )
+    )
+      return reply(
+        'In a label, select the letters to replace and choose Ω. In Text studio, choose Insert symbol → All symbols & units. In chat, select the label and try “Replace ‘unit’ with square micrometre” or “Subscript ‘2’ in ‘H2O’”.',
+        ['typeStudio'],
+      )
     const keywords = q
       .split(' ')
       .filter(
@@ -1204,6 +1213,8 @@ const StudioAssistant = (() => {
     if (task.catalog) return labReply(E, task, env.rows)
     if (task.skill === 'check') return feedbackFor(E, c, env)
     if (mode !== 'draft' && (!task.skill || task.skill === 'edit')) {
+      const lettering = AssistantLettering.suggest(c, task.raw, env, ink)
+      if (lettering) return lettering
       const tone = AssistantTones.suggest(c, q, env, ink)
       if (tone) return tone
       const artwork = AssistantArtwork.suggest(E, c, q, env, ink, Object.keys(colors))

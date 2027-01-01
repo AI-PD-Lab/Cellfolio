@@ -483,6 +483,8 @@ Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Ente
 
 The browser lists 5,219 printable characters and 40 unit combinations. A substitute font is identified in the preview when needed. The unit combinations are editable text. Inserting a unit does not convert values or change calibration. Character names come from the bundled [Unicode data](../public/unicode-license.txt).
 
+To edit a label in chat, select it and ask “Replace ‘unit’ with square micrometre”, “Insert uppercase sigma before ‘signal’” or “Make ‘p’ italic”. Match capitalization exactly. If a digit occurs more than once, give the surrounding text as in “Subscript ‘2’ in ‘H2O’”. Choose **Review** to check the change before applying it.
+
 ### Bend letters while keeping the text editable
 
 Right-click a label and choose **Text & references → Warp letters**, or open **Text studio → Warp**. This changes the shapes of the letters. To keep their shapes and rotate them along a line, choose a path in **Layout**.

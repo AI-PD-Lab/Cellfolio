@@ -101,14 +101,7 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
       ...(!start.typeset
         ? {
             mode: initial,
-            font:
-              target && ['Georgia', 'Times New Roman'].includes(start.family)
-                ? 'serif'
-                : start.family === 'Courier New'
-                  ? 'mono'
-                  : target
-                    ? 'sans'
-                    : 'inter',
+            font: target ? T.baseFont(start) : 'inter',
           }
         : {}),
     },

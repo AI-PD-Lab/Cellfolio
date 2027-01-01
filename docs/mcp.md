@@ -436,6 +436,8 @@ Use `find_characters` with `query: "square micrometre"`, `"U+03B1"`, `"lambda"` 
 
 For a label containing `Area (unit)`, send `{"op":"typeset","ids":["label"],"options":{"action":"insert","start":6,"end":10,"text":"µm²"}}` in `edit_figure`. The selection uses zero-based UTF-16 offsets with an exclusive end. The inserted text inherits the style at the selection. Supply just `start` to insert at a caret or omit both offsets to append. Select only one frame of a linked story.
 
+Use `assist_figure` with the selected label IDs, `preview: true` and a request such as “Make ‘p’ italic”, “Append ±”, “Replace ‘unit’ with µm²” or “Use small caps for ‘signal’”. Searches match exact capitalization. Qualify repeated text with a phrase such as “Superscript ‘2+’ in ‘Ca2+’”, or request all occurrences. Chat leaves linked stories to Text studio. Inspect the returned commands, then use `edit_figure` to apply them.
+
 ## Adjust stroke widths
 
 Select an ordinary line or curve. Use the `curve` operation with `{"action":"profile","width":20,"profile":"uniform","widthEdits":[{"at":0.4,"left":22}]}` to widen its left edge 40% of the way along the path. Pass `pressure: true` to `inspect_curve` to see the handle positions, normals and edge distances in page pixels. Use `action: "revise"` and `widthEdits: [{"index":1,"right":8}]` to set just the other edge.

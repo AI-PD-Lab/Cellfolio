@@ -748,3 +748,139 @@ test('assist_figure shares the same correction controls and cannot replace masks
       A.AssistantEdits.plan(E, page, [{ op: 'appearance', ids: ['L1'], options: o }], refs),
     )
 })
+
+const scientificLabels = E.validate({
+  ...page,
+  things: [
+    text('legend', 'Area (unit) · signal · H2O · Ca2+ · p', 30, 20, 22, '#224259', {
+      w: 670,
+      h: 126,
+      family: 'Georgia',
+    }),
+    text('panel', 'Area (unit) / Area (unit)', 30, 160, 20, '#303155', {
+      w: 650,
+      h: 180,
+      typeset: { font: 'inter', marks: [{ start: 6, end: 10, style: { color: '#bb2244' } }] },
+    }),
+    ...page.things.slice(-2),
+  ],
+})
+const legend = (q) => ask(q, 'chat', ['legend'], scientificLabels)
+test('Label edits keep quoted case, inherited styles and Unicode offsets and resolve unit names offline', () => {
+  const original = structuredClone(scientificLabels)
+  for (const [name, value] of [
+    ['the plus minus symbol', '±'],
+    ['the Greek letter alpha', 'α'],
+    ['lowercase sigma', 'σ'],
+    ['uppercase sigma', 'Σ'],
+    ['U+03B1', 'α'],
+    ['µm', 'µm'],
+    ['uM', 'µM'],
+    ['um2', 'µm²'],
+    ['Greek letter lambda', 'λ'],
+    ['thin space', ' '],
+    ['“ (µg)”', ' (µg)'],
+  ]) {
+    const s = legend('Append ' + name)
+    assert.equal(s.after?.[0].text, original.things[0].text + value, name + ' ' + s.text)
+    assert.equal(s.after[0].typeset, undefined)
+  }
+  assert.equal(legend('Prepend Δ').after[0].text, 'Δ' + original.things[0].text)
+  assert.ok(legend('Insert U+03B1 before “signal”').after[0].text.includes('αsignal'))
+  assert.ok(legend('Add plus minus after "signal"').after[0].text.includes('signal±'))
+  const unit = ask(
+    'Replace all “unit” with square micrometre',
+    'chat',
+    ['legend', 'panel'],
+    scientificLabels,
+  )
+  assert.equal(unit.commands.length, 3)
+  assert.equal(unit.after[1].text, 'Area (µm²) / Area (µm²)')
+  assert.deepEqual(unit.after[1].typeset.marks, [{ start: 6, end: 9, style: { color: '#bb2244' } }])
+  assert.deepEqual(scientificLabels, original)
+  for (const q of [
+    'Append an arrow',
+    'Insert sigma before “Signal”',
+    'Subscript “2”',
+    'Subscript “2” in “h2o”',
+    'Replace “unit” with U+110000',
+    'Do not append "7"',
+    'Make “Signal” bold',
+    'Append ' + 'x'.repeat(122),
+  ])
+    assert.ok(!legend(q).commands?.length, q)
+  assert.match(legend('Append an arrow').text, /Unicode/)
+  assert.match(legend('How can I insert a symbol?').text, /Text studio/)
+  for (const ids of [[], ['legend', 'fixed'], ['fixed'], ['private']])
+    assert.ok(!ask('Append µm', 'chat', ids, scientificLabels).commands?.length)
+})
+test('Formatting a quoted substring leaves nearby digits and the base text unchanged', () => {
+  const check = (q, what, flag, at = 0) => {
+    const source = scientificLabels.things[0].text
+    const v = legend(q).after?.[0]
+    assert.equal(v?.text, source, q)
+    const start = source.indexOf(what, at)
+    assert.deepEqual(
+      v.runs.filter((r) => r[2]),
+      [[start, start + what.length, flag]],
+    )
+  }
+  check('Subscript “2” in “H2O”', '2', 16)
+  check('Subscript 2 in H2O', '2', 16)
+  check('Superscript the “2+” in “Ca2+”', '2+', 8)
+  check('Make “p” italic', 'p', 2)
+  check('Underline ‘Area’', 'Area', 4)
+  check('Bold “p”', 'p', 1)
+  const both = legend('Make all “2” superscript')
+  assert.equal(both.commands.length, 2)
+  assert.equal(both.after[0].runs.filter((r) => r[2] === 8).length, 2)
+  for (const [q, style] of [
+    ['Use small caps for “signal”', { case: 'smallCaps' }],
+    ['Make “signal” blue', { color: '#3069d2' }],
+    ['Highlight “signal” in yellow', { highlight: '#f3c64a' }],
+    ['Make “signal” italic and dark blue', { color: '#143779' }],
+  ]) {
+    const o = legend(q).after?.[0]
+    assert.equal(o?.typeset.font, 'serif', q)
+    const start = o.text.indexOf('signal')
+    assert.deepEqual(o.typeset.marks, [{ start, end: start + 6, style }])
+    assert.equal(o.text, scientificLabels.things[0].text)
+    assert.equal(o.color, scientificLabels.things[0].color)
+  }
+})
+test('Reviewed symbol edits and range marks share the MCP preview and leave the project unchanged', async () => {
+  const { records, api } = connected()
+  const { id } = await api.execute('import_figure', { project: scientificLabels })
+  const original = structuredClone(records.get(id))
+  for (const question of [
+    'Use small caps for “signal”',
+    'Replace “unit” with square micrometre',
+    'Subscript 2 in H2O',
+  ]) {
+    const result = await api.execute('assist_figure', { id, ids: ['legend'], question, preview: true })
+    assert.equal(result.saved, false)
+    assert.equal(result.commands.length, 1)
+    assert.deepEqual(result.commands[0].ids, ['legend'])
+    assert.ok(result.preview.startsWith('data:image/png;base64,'))
+    assert.deepEqual(records.get(id), original)
+  }
+  const doc = E.validate({ ...page, things: [text('icon', '🧪 + µg', 40, 45)] })
+  const { refs } = A.AssistantEdits.context(doc, ['icon'])
+  const plan = (options, op = 'typeset') =>
+    A.AssistantEdits.plan(E, doc, [{ op, ids: ['L1'], options }], refs)
+  for (const options of [
+    { action: 'plain' },
+    { action: 'outlines' },
+    { action: 'insert', text: 'Hi', start: 1 },
+    { action: 'insert', text: 'A', from: 'L1' },
+    { action: 'insert', text: 'data:abc' },
+    { action: 'insert', text: 'hello\nworld' },
+    { action: 'range', start: 0, end: 2, style: { font: 'sans', scriptSrc: 'no' } },
+    { action: 'range', start: 0, end: 2, style: { bold: true } },
+    { action: 'range', start: 0, end: 2, style: { font: 'mono' }, clear: true },
+    { action: 'range', style: { color: '#006666' } },
+  ])
+    assert.throws(() => plan(options), undefined, JSON.stringify(options))
+  assert.throws(() => plan({ start: 0, end: 1, script: 'sub' }, 'textRange'), /whole Unicode/)
+  assert.equal(plan({ action: 'insert', text: '°', start: 2 }).doc.things[0].text, '🧪° + µg')
+})

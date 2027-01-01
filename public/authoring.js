@@ -1012,48 +1012,31 @@ function createAuthoring(engine, library) {
   }
   function richText(o, a, replace) {
     check(o.kind === 'text', 'Select text frames.')
-    if (o.typeset) return replace ? TypeLayout.replace(o, a) : TypeLayout.range(o, a)
+    if (!replace) return TypeLayout.range(o, a)
+    if (o.typeset) return TypeLayout.replace(o, a)
     const flags = getFlags(o)
-    if (replace) {
-      const key = title(a.find, 4000),
-        insert = a.replace ?? ''
-      check(
-        typeof insert === 'string' && insert.length <= 4000,
-        'Use replacement text up to 4,000 characters.',
-      )
-      const phrase = a.caseSensitive ? o.text : o.text.toLowerCase(),
-        needle = a.caseSensitive ? key : key.toLowerCase()
-      const made = []
-      let content = '',
-        cursor = 0
-      for (let i = phrase.indexOf(needle); i >= 0; i = phrase.indexOf(needle, cursor)) {
-        content += o.text.slice(cursor, i) + insert
-        check(content.length <= 4000, 'The replacement is too long.')
-        made.push(...flags.slice(cursor, i), ...Array(insert.length).fill(flags[i]))
-        cursor = i + needle.length
-      }
-      if (!cursor) return
-      made.push(...flags.slice(cursor))
-      o.text = title(content + o.text.slice(cursor), 4000)
-      delete o.wraps
-      setFlags(o, made)
-    } else {
-      const start = whole(a.start ?? 0, 0, o.text.length - 1, 'range start'),
-        end = whole(a.end ?? o.text.length, start + 1, o.text.length, 'range end')
-      for (let i = start; i < end; i++) {
-        for (const [k, v] of [
-          ['bold', 1],
-          ['italic', 2],
-          ['underline', 4],
-        ])
-          if (k in a) flags[i] = a[k] ? flags[i] | v : flags[i] & ~v
-        if (a.script != null) {
-          check(['normal', 'super', 'sub'].includes(a.script), 'Choose normal, super or sub.')
-          flags[i] = (flags[i] & 7) | (a.script === 'super' ? 8 : a.script === 'sub' ? 16 : 0)
-        }
-      }
-      setFlags(o, flags)
+    const key = title(a.find, 4000),
+      insert = a.replace ?? ''
+    check(
+      typeof insert === 'string' && insert.length <= 4000,
+      'Use replacement text up to 4,000 characters.',
+    )
+    const phrase = a.caseSensitive ? o.text : o.text.toLowerCase(),
+      needle = a.caseSensitive ? key : key.toLowerCase()
+    const made = []
+    let content = '',
+      cursor = 0
+    for (let i = phrase.indexOf(needle); i >= 0; i = phrase.indexOf(needle, cursor)) {
+      content += o.text.slice(cursor, i) + insert
+      check(content.length <= 4000, 'The replacement is too long.')
+      made.push(...flags.slice(cursor, i), ...Array(insert.length).fill(flags[i]))
+      cursor = i + needle.length
     }
+    if (!cursor) return
+    made.push(...flags.slice(cursor))
+    o.text = title(content + o.text.slice(cursor), 4000)
+    delete o.wraps
+    setFlags(o, made)
   }
   function editFields(destination, fields, erase = [], allowed, where) {
     only(fields || {}, allowed, where)
