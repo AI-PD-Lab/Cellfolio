@@ -598,6 +598,41 @@ Request `science_catalog` with `area: "analysis"` and `id: "curve_set"` to inspe
 
 The example checks the third input model even if its rank changes. Use zero for a unique leader. Check **Diagnostic model**, **Nested curve tests** and **Curve test details** before interpreting the plots. Skipped tests return blank statistics and p values. The [comparison guide](graphs.md#compare-candidate-curves) explains the test conditions.
 
+## Refit curves and inspect uncertainty
+
+The methods `constrained`, `formula_fit`, `global_fit`, `fit_groups`, `formula_groups`, `fit_standard` and `curve_set` support bootstrap refits with ordinary or weighted least squares. Inspect `controls.curveBootstrap.guide` in `science_catalog` for the sampling methods. Start with `analyze_figure` and a preview.
+
+```json
+{
+  "method": "global_fit",
+  "example": true,
+  "options": {
+    "equation": "exp_decay",
+    "shared": ["Start", "Plateau"],
+    "curveBootstrap": "wild",
+    "curveUnits": "rows",
+    "curveDraws": 800,
+    "seed": 42,
+    "confidence": 0.95,
+    "curveCoefficient": 3,
+    "curveJoint": 4,
+    "curveEnvelope": "simultaneous",
+    "curveReadings": {
+      "targets": [{ "kind": "level", "value": 50 }],
+      "compare": "first",
+      "contrast": "ratio"
+    }
+  },
+  "layout": { "collection": "uncertainty", "frames": true },
+  "preview": true,
+  "dryRun": true
+}
+```
+
+Choose `residual`, `wild`, `normal`, `pairs` or `replicates`. The default is `none`. For `global_fit`, use `curveUnits: "rows"` with wild, pairs or replicates to keep observations matched across columns. With `curve_set`, set `reviewCurve` to the one-based input number, or use zero for the unique leader. Model selection uncertainty is excluded.
+
+Use 200 to 5,000 draws. `curveCoefficient` and `curveJoint` select one-based free coefficients in the **Bootstrap parameters** table. Zero for `curveJoint` selects the next free coefficient. Set `curveSamples: true` to include individual estimates and failure reasons in `analyze_data`. Choose `pointwise`, `simultaneous` or `none` for the fitted mean band. Check **Bootstrap refits**, per-reading counts and notes before placing the panels. The [uncertainty guide](graphs.md#refit-curves-and-inspect-uncertainty) describes the assumptions and limits.
+
 ## Arrange results
 
 Use `analyze_figure` with `dryRun: true` to see the available sets under `analysis.collections`. The available sets depend on the analysis and its settings. This example makes a page with four residual plots on simulated data.

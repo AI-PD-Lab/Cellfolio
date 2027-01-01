@@ -54,6 +54,25 @@ const ResultPages = (() => {
         ...(!tables.some((v) => v.name === 'Nested curve tests') ? match(tables, /^Model ranking$/) : []),
       ])
     }
+    if (tables.some((t) => t.name === 'Bootstrap refits')) {
+      add(
+        'uncertainty',
+        'Bootstrap uncertainty',
+        [
+          ...match(plots, /^Bootstrap mean curves$/, /^Bootstrap distribution$/),
+          ...match(plots, /^Bootstrap joint estimates$/),
+          ...match(
+            tables,
+            /^Bootstrap intervals$/,
+            /^Bootstrap contrasts$/,
+            /^Bootstrap readings$/,
+            /^Bootstrap refits$/,
+          ),
+        ]
+          .filter(Boolean)
+          .slice(0, 4),
+      )
+    }
     const diag = match(
       plots,
       /^Observed and fitted$/,
@@ -172,6 +191,13 @@ const ResultPages = (() => {
           'Check the ' + kind + ' index for panel ' + (i + 1) + '.',
         )
         const defaults = { fill: 'solid' }
+        if (
+          kind === 'plot' &&
+          entry.title === 'Bootstrap joint estimates' &&
+          target.style?.dot == null &&
+          !target.style?.tones
+        )
+          defaults.tones = entry.series.map((s) => ({ dot: s.pointRadius ?? 4.1 }))
         if (!i && kind === 'plot' && !entry.facets) {
           if (arrangement === 'banner' && outputs.length > 1) defaults.ratio = spanX >= 2 ? 'strip' : 'wide'
           if (arrangement === 'feature' && spanY === 3) defaults.ratio = 'square'

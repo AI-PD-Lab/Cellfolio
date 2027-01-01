@@ -5,6 +5,7 @@ import numpy as np
 from scipy import stats, special
 from core import adjust, require
 from model_checks import curve_checks
+from curve_bootstrap import bootstrap
 
 # Only identities with interior null values and identifiable remaining
 # coefficients. A disappearing component in a mixture is not such a case.
@@ -172,7 +173,7 @@ def comparisons(a, rows, settings, criterion, metric):
 
 
 def diagnostics(a, rows, ordered):
-    if a.opt("fitChecks", "basic") == "basic":
+    if a.opt("fitChecks", "basic") == "basic" and a.opt("curveBootstrap", "none") == "none":
         return
     index = a.int("reviewCurve", 0, 0, 10)
     require(index <= len(rows), "Choose an existing model number for diagnostics.")
@@ -196,5 +197,6 @@ def diagnostics(a, rows, ordered):
     )
     first_plot = len(a.out["plots"])
     curve_checks(a, f)
+    bootstrap(a, f)
     for plot in a.out["plots"][first_plot:]:
-        plot["subtitle"] = r.name
+        plot["subtitle"] = r.name + (" · " + plot["subtitle"] if plot.get("subtitle") else "")

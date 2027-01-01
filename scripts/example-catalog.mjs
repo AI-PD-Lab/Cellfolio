@@ -17,6 +17,7 @@ const sections = [
       ],
       ['signal-panels', 'Compare signal traces', 'Explore four linked views of the same simulated worksheet.'],
       ['rebuilt-signals', 'Rebuilt signals', 'Change the measurements and compare a live summary with a saved curve.'],
+      ['paired-refits', 'Paired curve refits', 'Compare two simulated signals, inspect their shared fit and repeat 800 paired refits.'],
       ['fit-results', 'Compare fitted curves', 'Inspect predictions, residuals and tests linked to one simulated time course.'],
       ['follow-motion', 'Follow moving signals', 'Play 45 time points alongside two position graphs with a shared marker.'],
       ['motion-along-a-path', 'Motion along a path', 'Follow two signals moving in opposite directions.'],

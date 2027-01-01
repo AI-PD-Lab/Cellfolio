@@ -4,7 +4,7 @@
 
 Open **Graphs → Data & graphs** to work on a worksheet and its linked plots. All calculations, graph rendering and export run in the full desktop app.
 
-[Edit the example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Compare candidate curves](#compare-candidate-curves) · [Arrange results](#arrange-results) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
+[Edit the example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Compare candidate curves](#compare-candidate-curves) · [Refit curves](#refit-curves-and-inspect-uncertainty) · [Arrange results](#arrange-results) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
 
 <p align="center"><img src="images/paired-tasks.png" width="1030" alt="Three paired plots with a shared vertical range. Each panel includes a linked sample size and a confidence interval."></p>
 
@@ -122,6 +122,31 @@ Open **Analyze → Compare candidate curves** and load the example. Choose two t
 The example compares a line, a quadratic and an exponential decay. Setting the quadratic coefficient to zero gives the line. The exponential cannot be compared to either polynomial by that restriction. The two skipped tests still count toward the Holm adjustment, with p set to one for adjustment only. **Pairwise model support** compares scores within each pair for AIC, AICc and BIC. Its relative weights depend on the pair and criterion.
 
 An extra sum of squares F test estimates residual variance from the larger model. With known independent measurement SDs and absolute uncertainty enabled, Cellfolio compares the change in weighted sum of squares to a chi-squared distribution. Nonlinear reference distributions are approximate. Check independence, measurement errors, identifiable parameters and convergence before reporting a test. [Try the same comparison through MCP](mcp.md#compare-candidate-curves).
+
+## Refit curves and inspect uncertainty
+
+Open [Paired curve refits](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-refits.cfpack) from **Home → Open file** or find the same project in **Home → Templates**. The two simulated signals share a starting value and a plateau. Their decay rates can differ. The worksheet pairs the measurements at each time point.
+
+1. Double-click the first graph. Choose **Setup → Edit bootstrap**. For a new fit, choose **Bootstrap refits** after setting up the model. In a model comparison, choose the candidate to refit.
+2. Choose a sampling method and a confidence level. Set a seed to repeat the same simulation. In the example, **Wild** and **Keep worksheet rows together** give both residuals on a row the same random sign.
+3. Choose **Preview refits**. Check how many fits succeeded and how many reached a bound. **Distribution** shows one coefficient. **Joint plot** pairs two estimates from each refit. Select a different coefficient from **Histogram** or **Compare with** and preview again. **Intervals** shows the original estimates and the percentile limits.
+4. Choose **Apply refits**. **Arrange results → Bootstrap uncertainty** places the available plots and a compact interval table on one page. The full **Bootstrap parameters** table includes the median, bias, bootstrap standard error and usable count. Turn on **Include a table of individual refits** to retain each draw and its status in the results.
+
+<p align="center"><img src="images/curve-refits.png" width="1000" alt="Previewing simultaneous mean bands for two simulated decays with 800 paired refits"></p>
+
+| Sampling method | What stays together | When to use it |
+| --- | --- | --- |
+| Residuals | X stays fixed. The fit pools centered, scaled residuals and draws replacements. | Errors are exchangeable after scaling. |
+| Wild | X stays fixed. Each residual gets a random sign and a correction for leverage. | The residual spread varies with X. |
+| Gaussian | X stays fixed. Each new observation uses its estimated or supplied error scale. | Independent Gaussian errors are appropriate. Use this method for known absolute measurement SD. |
+| Observations | Each draw includes X, the response and its weight. | X is sampled along with Y. |
+| Within X | Each X keeps its original replicate count. | Each X has at least two observations per curve. Paired replicates require complete rows. |
+
+Choose **Keep worksheet rows together** only when each row represents an independent unit with related measurements across curves. This option is available for wild, observation and within-X sampling in a global fit. It does not account for dependence between successive rows. The example uses simulated pairs with independent errors between time points.
+
+**Pointwise** limits describe the fitted mean at one X. **Simultaneous** uses the largest absolute deviation divided by its bootstrap standard error over all 241 displayed positions of every fitted curve. Both exclude noise in a future observation. A contrast uses the two readings from the same draw. Ratios require two positive readings. Parameter and contrast intervals are pointwise, without correction for model selection or multiple comparisons.
+
+Cellfolio withholds limits when fewer than 90% of draws are usable or when the expected count in either tail is below one. Check each derived value separately. Constant results have no estimated interval. A small tail count, frequent failures or estimates at a bound call for caution. Review the model and sampling design before increasing the number of draws. [Set up the same refits through MCP](mcp.md#refit-curves-and-inspect-uncertainty).
 
 ## Arrange results
 

@@ -1582,6 +1582,7 @@ async function openDataLab({
     result = null,
     kind = chart?.table ? 'table' : 'plot',
     ordinal = link?.index || 0,
+    previousOutput = link?.outputName || '',
     tableIndex = 0,
     tablePage = 0
   let runNumber = 0,
@@ -1814,7 +1815,14 @@ async function openDataLab({
       delete out.seed
       delete out.contrastDraws
     }
-    if (m.id === 'curve_set' && colIndices.length !== 3) out.absolute = false
+    if (m.controls.includes('curveBootstrap')) {
+      if (colIndices.length !== 3 && m.controls.includes('absolute')) out.absolute = false
+      if (out.curveLoss && out.curveLoss !== 'linear') out.curveBootstrap = 'none'
+      if (out.curveBootstrap === 'none') {
+        for (const k of CurveRefits.keys) delete out[k]
+        if (m.id !== 'curve_set') delete out.seed
+      }
+    }
     if (m.facets && settings.facet) out.facet = clone(settings.facet)
     out.columns = colIndices.slice()
     return out
@@ -2494,7 +2502,7 @@ async function openDataLab({
       span: () => settings.smoother === 'lowess',
       iterations: () => key !== 'goodness' || settings.gofSimulation,
       curveFolds: () => settings.curveSplit !== 'none',
-      reviewCurve: () => (settings.fitChecks ?? 'basic') !== 'basic',
+      reviewCurve: () => (settings.fitChecks ?? 'basic') !== 'basic' || (settings.curveBootstrap ?? 'none') !== 'none',
       curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
       seed: () =>
         joint ||
@@ -2585,6 +2593,8 @@ async function openDataLab({
       '</div>'
     const fields = m.controls
       .map((k) => {
+        if (CurveRefits.keys.includes(k)) return k === 'curveBootstrap' && (!settings.curveLoss || settings.curveLoss === 'linear') ? CurveRefits.summary(settings) : ''
+        if (k === 'seed' && m.controls.includes('curveBootstrap') && m.id !== 'curve_set') return ''
         if (rules[k] && !rules[k]()) return ''
         if (
           m.lawControls &&
@@ -2618,14 +2628,7 @@ async function openDataLab({
         if (k === 'curveReadings') return CurveReadingsUI.summary(v)
         if (k === 'curveModels') return EquationGallery.entry(k, v, meta)
         if (k === 'reviewCurve') {
-          const candidates = settings.curveModels || meta.controls.curveModels.default
-          const choices = [
-            ['0', 'Top-ranked model'],
-            ...candidates.map((model, i) => {
-              const equation = typeof model === 'string' ? model : model.equation
-              return [String(i + 1), (i + 1) + ' · ' + (model.name || meta.curveGallery[equation]?.title || 'Custom equation')]
-            }),
-          ]
+          const choices = CurveRefits.candidates(settings, meta)
           return f('option.' + k, ctl.label, String(v), 'select', { choices })
         }
         if (ctl.type === 'study') return SimulationUI.title(m, meta, settings)
@@ -2886,6 +2889,7 @@ async function openDataLab({
     q('#dlPlotBar').innerHTML =
       ico(kind === 'table' ? 'table-2' : 'chart-no-axes-combined') +
       '<select aria-label="Preview output" data-bind="output">' +
+      (ordinal < 0 ? '<option disabled selected>Choose a replacement</option>' : '') +
       options(choices, kind + ':' + ordinal) +
       '</select><div class="spacer"></div>' +
       (kind === 'table'
@@ -2992,6 +2996,7 @@ async function openDataLab({
       else {
         if (!result) return
         value = ScienceData.linked(source(), result, ordinal, kind, inputOptions(), style)
+        previousOutput = value.link?.outputName || ''
       }
       if (value.plot?.dual && style.secondAxis == null) style.secondAxis = 'series'
       if (style.secondAxis === 'series' && value.plot) AxisUI.assign(style, value.plot)
@@ -3090,7 +3095,7 @@ async function openDataLab({
     if (focusStyle) drawInspector()
   }
 
-  function schedule(delay = 320) {
+  function schedule(delay = 320, prepared) {
     const stamp = ++runNumber
     clearTimeout(timer)
     if (frozen) return
@@ -3101,7 +3106,7 @@ async function openDataLab({
     q('#dlDesign').hidden = true
     q('#dlPreview').classList.add('is-pending')
     function compute() {
-      task = calculate(stamp).finally(() => {
+      task = calculate(stamp, prepared).finally(() => {
         if (stamp === runNumber) task = null
       })
       return task
@@ -3109,7 +3114,7 @@ async function openDataLab({
     if (!delay) return compute()
     timer = setTimeout(compute, delay)
   }
-  async function calculate(stamp) {
+  async function calculate(stamp, prepared) {
     if (!ui.alive() || stamp !== runNumber) return
     let t = source()
     try {
@@ -3128,13 +3133,45 @@ async function openDataLab({
       const independent = lookup()?.settingsOnly || ['simulate', 'power', 'simulate_counts'].includes(key)
       if (!data.rows.length && independent) data.rows = [data.headers.map(() => null)]
       if (!data.rows.length) throw Error('Enter observations below, paste a table or try the example.')
-      const answer = await request(
+      const options = inputOptions()
+      const reuse = prepared && prepared.method === key &&
+        Object.keys(prepared.options).length === Object.keys(options).length &&
+        Object.keys(options).every(k => Object.hasOwn(prepared.options, k) && JSON.stringify(prepared.options[k]) === JSON.stringify(options[k])) &&
+        JSON.stringify(prepared.table) === JSON.stringify(data)
+      const answer = reuse ? prepared.result : await request(
         'analyze',
-        { method: key, table: data, options: inputOptions() },
+        { method: key, table: data, options },
         ui.events.signal,
       )
       if (!valid() || stamp !== runNumber) return
+      const sameResult = result?.method === key || (!result && link?.method === key)
       result = answer
+      if (prepared && !workflow) {
+        const plot = answer.plots.findIndex(p => p.title === prepared.output)
+        const table = answer.tables.findIndex(t => t.name === prepared.output)
+        if (plot >= 0 || table >= 0) {
+          kind = plot >= 0 ? 'plot' : 'table'
+          ordinal = plot >= 0 ? plot : table
+          if (table >= 0) tableIndex = table
+          if (previousOutput !== prepared.output) style = Object.fromEntries(Object.entries(style).filter(([k]) =>
+            ['ink', 'background', 'palette', 'theme', 'font', 'transparent', 'ratio', 'size'].includes(k)))
+        }
+      }
+      if (sameResult && !prepared && !workflow && options.curveBootstrap &&
+        /^(Bootstrap |Individual refits)/.test(previousOutput)) {
+        const names = result[kind + 's'].map(v => kind === 'table' ? v.name : v.title)
+        ordinal = names.indexOf(previousOutput)
+        if (ordinal < 0 || names.lastIndexOf(previousOutput) !== ordinal) {
+          ordinal = -1
+          ui.wait(true)
+          q('#dlPreview').innerHTML = '<div class="lab-placeholder"><h3>Choose another result</h3>' +
+            help('“' + previousOutput + '” is unavailable. Check your refit settings or choose another output above.') + '</div>'
+          drawOutputBar()
+          drawViews()
+          drawInspector()
+          return
+        }
+      }
       if (workflow && !result.tables.length) throw Error('Choose a method that produces a table.')
       if (workflow || !result.plots.length) kind = 'table'
       if (!result.tables.length) kind = 'plot'
@@ -3575,7 +3612,11 @@ async function openDataLab({
       if (k === 'curveSplit' && v === 'none' && ['mae', 'rmse'].includes(settings.curveScore)) {
         settings.curveScore = 'aicc'
       }
+      if (k === 'absolute' && v && settings.curveBootstrap && settings.curveBootstrap !== 'none')
+        settings.curveBootstrap = 'normal'
+      if (['equation', 'formula', 'reviewCurve', 'fitShare', 'shared', 'fixed'].includes(k) && lookup()?.controls.includes('curveCoefficient')) Object.assign(settings, { curveCoefficient: 1, curveJoint: 0 })
       if (k === 'curveLoss' && v !== 'linear') {
+        if (settings.curveBootstrap) settings.curveBootstrap = 'none'
         settings.profile = false
         settings.absolute = false
       }
@@ -3851,6 +3892,20 @@ async function openDataLab({
         schedule(0)
       })
     }
+    if (action === 'curveRefits' && lookup()?.controls.includes('curveBootstrap')) {
+      const current = value && result?.method === key ? result : null
+      return CurveRefits.open(ui, lookup(), inputOptions(), meta, source(), current, value?.plot?.title || value?.table?.name, (options, prepared) => {
+        Object.assign(settings, options)
+        if (!prepared && /^(Bootstrap |Individual refits)/.test(value?.plot?.title || value?.table?.name || '')) {
+          kind = workflow ? 'table' : 'plot'
+          ordinal = 0
+          style = {}
+        }
+        changed = true
+        drawInspector()
+        schedule(0, prepared)
+      })
+    }
     if (action === 'curveSummary') {
       return CurveReadingsUI.open(ui, lookup(), inputOptions(), meta, source(), (values) => {
         settings.curveReadings = values
@@ -3862,6 +3917,7 @@ async function openDataLab({
     if (action === 'equations') {
       const field = arg
       return EquationGallery.open(ui, field, inputOptions(), meta, (value) => {
+        if (lookup()?.controls.includes('curveCoefficient')) Object.assign(settings, { curveCoefficient: 1, curveJoint: 0 })
         if (field === 'equation' && value !== settings.equation) {
           for (const k of CurveUI.fields) delete settings[k]
           delete settings.curveReadings
@@ -3882,6 +3938,9 @@ async function openDataLab({
     }
     if (action === 'fitEdit')
       return CurveUI.edit(ui, lookup(), inputOptions(), meta, (next) => {
+        if (lookup()?.controls.includes('curveCoefficient') && ['fixed','shared'].some(k =>
+          Object.hasOwn(next, k) && JSON.stringify(next[k]) !== JSON.stringify(settings[k])))
+          Object.assign(settings, { curveCoefficient: 1, curveJoint: 0 })
         Object.assign(settings, next)
         changed = true
         drawInspector()

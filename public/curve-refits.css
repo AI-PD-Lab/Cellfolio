@@ -1,0 +1,206 @@
+#lab .rf-pop {
+  width: min(1010px, 96vw);
+}
+#rfEditor .rf-grid {
+  display: grid;
+  grid-template-columns: minmax(270px, 0.76fr) minmax(320px, 1.24fr);
+  border-block: 1px solid var(--rule);
+  min-height: 0;
+  height: clamp(396px, 62dvh, 640px);
+}
+#rfEditor .rf-grid > div {
+  padding: 18px 22px;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#rfEditor .rf-grid .rf-settings {
+  padding-left: 1px;
+}
+#rfEditor .rf-grid .rf-view {
+  border-left: 1px solid var(--rule);
+  padding-right: 1px;
+}
+#rfEditor h4 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 13px;
+}
+#rfEditor label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  min-width: 0;
+}
+#rfEditor input[type='number'],
+#rfEditor select {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}
+#rfJoint:not(:empty) {
+  margin: 0 0 12px;
+}
+#rfEditor .rf-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 13px 0;
+}
+#rfEditor label.rf-tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#rfEditor [type='checkbox'] {
+  margin: 0;
+}
+#rfEditor p {
+  color: var(--subtle);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 6px 0 13px;
+}
+#rfEditor .rf-methods {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+#rfEditor .rf-methods button {
+  border: 1px solid var(--rule);
+  grid-column: span 2;
+  min-height: 32px;
+  min-width: 0;
+  padding: 5px 3px;
+  font-size: 12px;
+  justify-content: center;
+}
+#rfEditor .rf-methods button:nth-child(n + 4) {
+  grid-column: span 3;
+}
+#rfEditor .rf-methods button[aria-pressed='true'],
+#rfEditor .rf-switch button[aria-pressed='true'] {
+  background: #eeeaff;
+  border-color: #c3b9f4;
+  color: #5136bd;
+}
+#rfEditor .rf-footer,
+#rfEditor .rf-switch,
+#rfEditor .rf-context,
+#rfStats {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+#rfEditor .rf-footer {
+  margin-top: 17px;
+}
+#rfEditor .rf-footer [data-refit='try'] {
+  color: white;
+  background: #593ace;
+  border-color: #593ace;
+}
+#rfEditor .rf-footer [data-refit='try']:hover {
+  background: #492cae;
+}
+#rfEditor .rf-footer button {
+  justify-content: center;
+  flex: 1 1 auto;
+  font-size: 12px;
+}
+#rfEditor .rf-footer svg {
+  width: 15px;
+  height: 15px;
+}
+#rfEditor .rf-context {
+  align-items: baseline;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+  min-height: 24px;
+  font-size: 13px;
+}
+#rfEditor .rf-context span {
+  font-size: 12px;
+  color: var(--subtle);
+}
+#rfStats {
+  margin: 5px 0 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  background: #f4f4fa;
+  padding: 10px 12px;
+  border-radius: 8px;
+  justify-content: space-between;
+  color: #4a4b64;
+}
+#rfStats strong {
+  color: #423091;
+}
+#rfEditor .rf-switch {
+  gap: 6px;
+  margin-bottom: 8px;
+}
+#rfEditor .rf-switch button {
+  font-size: 12px;
+  padding: 5px 7px;
+  min-height: 28px;
+  flex: 1 1 0;
+  justify-content: center;
+}
+#rfPreview {
+  overflow: auto;
+  max-height: 380px;
+  min-height: 160px;
+}
+#rfPreview svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(37dvh, 375px);
+}
+#rfPreview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+#rfPreview th,
+#rfPreview td {
+  text-align: right;
+  padding: 10px 6px;
+  border-bottom: 1px solid var(--rule);
+  overflow-wrap: anywhere;
+}
+#rfPreview th:first-child {
+  text-align: left;
+}
+#rfPreview thead th {
+  position: sticky;
+  top: 0;
+  background: #f4f4fa;
+}
+@media (max-width: 750px) {
+  #rfEditor .rf-grid {
+    display: block;
+    height: auto;
+    overflow-y: auto;
+    max-height: 58dvh;
+  }
+  #rfEditor .rf-grid .rf-settings,
+  #rfEditor .rf-grid .rf-view {
+    padding: 12px 0;
+    border-left: none;
+    overflow: visible;
+  }
+  #rfEditor .rf-grid .rf-view {
+    border-top: 1px solid var(--rule);
+  }
+  #rfEditor .rf-pair {
+    gap: 7px;
+  }
+}

@@ -14,6 +14,7 @@ from regression import REG, EQUATIONS, equation, vector
 from curve_library import expression
 from model_checks import curve_checks
 from curve_readings import readings
+from curve_bootstrap import bootstrap
 
 
 @dataclass
@@ -171,19 +172,35 @@ class Problem:
         local[self.active] = beta[self.indices[self.active]]
         return local
 
+    def linear_design(self):
+        """Exact weighted design for linear-in-coefficient models."""
+        powers = {"line": [0, 1], "proportional": [1], "quadratic": [0, 1, 2]}
+        if self.formula is not None or self.mode not in powers:
+            return None
+        design = np.zeros((self.n, self.p))
+        pos = 0
+        for i, t in enumerate(self.data):
+            end = pos + len(t.x)
+            for j, k in enumerate(self.indices[i]):
+                if k >= 0:
+                    design[pos:end, k] = t.x ** powers[self.mode][j] / t.scale
+            pos = end
+        return design
+
     def residual(self, beta):
         with np.errstate(all="ignore"):
             return np.concatenate(
                 [(t.y - self.fn(t.x, *b)) / t.scale for t, b in zip(self.data, self.unpack(beta))]
             )
 
-    def solve(self, start=None):
+    def solve(self, start=None, *, max_evaluations=1400):
         beta = self.starts if start is None else start
         require(
             np.isfinite(self.residual(beta)).all(),
             "Check model domain and initial values. Parameter order is " + ", ".join(self.names) + ".",
         )
         try:
+            design = self.linear_design()
             fit = optimize.least_squares(
                 self.residual,
                 beta,
@@ -191,13 +208,13 @@ class Problem:
                 loss=self.loss,
                 f_scale=self.scale,
                 x_scale="jac",
-                jac="3-point",
+                jac="3-point" if design is None else lambda beta: -design,
                 # A relative perturbation keeps small rate coefficients accurate.
                 diff_step=1e-5,
                 ftol=1e-11,
                 xtol=1e-11,
                 gtol=1e-11,
-                max_nfev=1400,
+                max_nfev=max_evaluations,
             )
         except (ValueError, RuntimeError, ZeroDivisionError, OverflowError, np.linalg.LinAlgError):
             raise ValueError(
@@ -223,7 +240,8 @@ class Problem:
         self.condition = np.inf
         self.regular = False
         if np.all(np.isfinite(fit.jac)):
-            _, s, vt = np.linalg.svd(fit.jac, full_matrices=False)
+            u, s, vt = np.linalg.svd(fit.jac, full_matrices=False)
+            self.leverage = np.sum(u**2, axis=1)
             self.rank = int(np.sum(s > np.finfo(float).eps * max(fit.jac.shape) * s[0]))
             if s[-1] > 0:
                 self.condition = s[0] / s[-1]
@@ -577,6 +595,7 @@ def advanced(a):
     ).solve()
     report(a, p)
     readings(a, p)
+    bootstrap(a, p)
 
 
 @method(
@@ -654,6 +673,7 @@ def fit_collection(a, data, share, formula=None):
         if not any(p.names[j] in p.shared for _, j in p.free):
             a.note("No free coefficients are shared, so the two models are equivalent.")
             readings(a, p)
+            bootstrap(a, p)
             return
         try:
             full = Problem(a, data, model, formula=formula)
@@ -695,6 +715,7 @@ def fit_collection(a, data, share, formula=None):
         except ValueError as exc:
             a.note("Separate fit unavailable. " + str(exc))
     readings(a, p)
+    bootstrap(a, p)
 
 
 @method(
@@ -778,6 +799,7 @@ def standard(a):
 
     invert(a, p, xs, values)
     readings(a, p)
+    bootstrap(a, p)
 
 
 @method(

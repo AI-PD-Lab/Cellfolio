@@ -111,7 +111,15 @@ const CurveReadingsUI = (() => {
       calculating = new AbortController()
       const answer = await LabUI.request(
         'analyze',
-        { method: m.id, table: t, options: { ...settings, curveReadings: cfg } },
+        {
+          method: m.id,
+          table: t,
+          options: {
+            ...settings,
+            ...(settings.curveBootstrap ? { curveBootstrap: 'none' } : {}),
+            curveReadings: cfg,
+          },
+        },
         calculating.signal,
       )
       if (seq !== pending || !el.isConnected) return

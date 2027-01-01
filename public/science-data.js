@@ -1606,10 +1606,15 @@ const ScienceData = (() => {
     }
     if (kind === 'plot' && ['threshold', 'confusion'].includes(result.method))
       s = { heat: 'sequential', heatValues: true, ratio: 'square', colorKey: false, ...s }
+    const key = kind === 'plot' ? 'title' : 'name'
+    const title = value[key]
+    const pin = options.curveBootstrap && options.curveBootstrap !== 'none' && title &&
+      title.length <= 160 && result[kind+'s'].filter(entry => entry[key] === title).length === 1
     return chart({
       [kind]: value,
       style: s,
       link: {
+        ...(pin ? {outputName:title}:{}),
         method: result.method,
         options,
         index,
