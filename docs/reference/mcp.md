@@ -2,13 +2,13 @@
 
 # Connected tools
 
-The full desktop server lists 104 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
+The full desktop server lists 105 tools and 95 editor operations. The full desktop app includes the science engine. Only optional transfers to other running apps need those programs. In source builds, available tools depend on the packaged engine and project store. For live argument types, use `tools/list`.
 
 Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts/reference.mjs).
 
 [Artwork](artwork.md) · [Data methods](data.md) · [Image tools](images.md) · [MCP tools](mcp.md)
 
-## Core tools (75)
+## Core tools (76)
 
 | Name | Purpose |
 | --- | --- |
@@ -32,6 +32,7 @@ Generated from the Cellfolio 3.9.0-dev catalogs by [reference.mjs](../../scripts
 | `export_chemical` | Export an editable chemical layer as a structure file or a standalone SVG drawing. No other application is needed. |
 | `export_figure` | Use af for a layered version 3 document. Omit boards for all pages. Charts and brushes are editable artwork. Sheets and underlying data stay in Cellfolio. Read notes and totals for pixel conversions. For presentation steps use storyboard:true on PDF, PPTX or ZIP. Render a single SVG or PNG at step (one-based) or timeMs. Desktop animation formats gif, apng, webp and mp4 use one artboard. MP4 is silent H.264 with even pixel dimensions and an opaque background. Omit repeat and transparent. Choose videoQuality compact, standard or high. Set videoFrame to wide, classic, square or portrait for a new aspect. Use videoFit fit (all artwork) or crop (fill). Set videoPosition 0–100 from left or top to right or bottom. For a complete .cfpack package including hidden artwork, worksheets, comments and original images, use format package with includeSources true and no page filters. For CSV pass sheet, or object for a figure table. For XLSX or PZFX export pass sheet, sheets or omit both to export all. Return a project, rendered figure, credits, worksheet, image, recipe or vector plot. No files are read by path. Original image sources are excluded unless includeSources is explicitly true. PDF, PPTX and ZIP default to all artboards in order. Select board or boards, slices (only or also) or a single slice. Use flatten for exact appearance. For PPTX set editableCharts true to include editable native charts and an XLSX workbook of plotted values where supported. Complex plots use images. The response includes chart counts and notes. PSD and OpenRaster (ora) export one area with named pixel layers for visible objects. Use layerMode objects, groups or auto (default). Covered objects remain accessible in the file. |
 | `figure_history` | Read saved ancestor revisions and direct children of an exact project ID. Does not read private device drafts, local snapshots or the undo stack. Pass nextCursor as cursor to continue through the library. Use compare_figures to inspect changes. |
+| `find_characters` | Find printable characters or units in the local fonts by name, shorthand, symbol or U+ number. Returns exact text and regular and bold coverage. Insert with edit_figure, op typeset, action insert. |
 | `get_figure` | Read the editable objects in one saved project. Uploaded image bytes are omitted. |
 | `illustration_guide` | Find adjustable cells, antibodies, microbes, particles, organelles and laboratory artwork. Choose a preset to inspect its fields, groups, colors and handles. Use edit_figure with op illustration. |
 | `import_af` | Read a local .af, .afdesign, .afphoto or .afpub drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_af for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project. |
@@ -226,5 +227,5 @@ Use `editor_guide` with a command name for the exact options and an example. Pas
 | `textStyle` | Create and apply linked paragraph or character styles across all artboards. Use install for a preset pack. Create with capture=true or sample a selected layer. Update a style by ID or duplicate with inherit=true. Use apply, clear, reset or detach on text, optionally on a range. Delete retains formatting. Use select to find usages on the active page and inspect_text_styles for the full book. |
 | `textWrap` | Flow text around selected artwork or set a shaped text frame. Use inspect_text_wrap for active exclusions and line positions. |
 | `transform` | Rotate and scale the selection around a fractional anchor. Positive angles turn clockwise. |
-| `typeset` | Style a frame, range of letters, or curved text. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options. |
+| `typeset` | Style a frame, range of letters, or curved text. Insert text or symbols into a styled range. Fit type, attach to a path or convert letters to editable outlines. See the recipes for all options. |
 | `ungroup` | Dissolve one level or all levels of the selected groups. |

@@ -473,6 +473,16 @@ For mixed-case abbreviations, small capitals and inline scripts, keep the text e
 
 Press **Enter** for a new line. Click outside the box or press **Ctrl/⌘ + Enter** to finish. **Escape** cancels the edit. Drag a side handle to wrap text at a different width without changing the font size. An edit counts as one undo step.
 
+### Insert a symbol or unit
+
+1. Place the caret or select the letters to replace. Choose **Ω** above the canvas. In **Text studio**, open **Insert symbol → All symbols & units**.
+2. Enter a name, a symbol or a code such as `U+03B1`. Try `lambda`, `standard deviation`, `equilibrium` or `um2`. Choose **Units** for strings such as µm² and mg mL⁻¹. Use the typeface and bold filters to check coverage. These filters change the preview only.
+3. Double-click a result, or select it and press **Enter**. In the search box, press the down arrow to move into the grid. **Escape** restores the selection without inserting. **Favorite** and **Recent** keep shortcuts on this device.
+
+![The symbol browser with square micrometres selected in the unit list](images/symbols-and-units.png)
+
+The browser lists 5,219 printable characters and 40 unit combinations. A substitute font is identified in the preview when needed. The unit combinations are editable text. Inserting a unit does not convert values or change calibration. Character names come from the bundled [Unicode data](../public/unicode-license.txt).
+
 ### Bend letters while keeping the text editable
 
 Right-click a label and choose **Text & references → Warp letters**, or open **Text studio → Warp**. This changes the shapes of the letters. To keep their shapes and rotate them along a line, choose a path in **Layout**.

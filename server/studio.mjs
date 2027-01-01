@@ -818,6 +818,18 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ['id'],
     ),
     make(
+      'find_characters',
+      'Find printable characters or units in the local fonts by name, shorthand, symbol or U+ number. Returns exact text and regular and bold coverage. Insert with edit_figure, op typeset, action insert.',
+      {
+        query: text('Try alpha, 0x03B1, micro, arrow, plus minus or micrometre.'),
+        category: oneOf(...Object.keys(editor.CharacterCatalog.groups)),
+        font: oneOf('any', ...editor.CharacterCatalog.fonts),
+        bold: bool,
+        offset: index,
+        limit: index,
+      },
+    ),
+    make(
       'inspect_text',
       'Check text layout, stories across artboards, overflowing lines and missing glyphs. Pass glyphs for local letter positions. Ordinary text estimates use the advanced layout.',
       { id, board, object: layerId, offset: index, limit: index, glyphs: bool },
@@ -4893,6 +4905,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       const d = B.choose(engine.validate((await read(a.id)).doc), a.board)
       return editor.TextWrap.inspect(d, a)
     }
+    if (name === 'find_characters') return editor.CharacterCatalog.find(a)
     if (name === 'inspect_text') {
       const d = B.choose((await read(a.id)).doc, a.board)
       return editor.TypeLayout.inspect(d, resolve(d, a.object), a)

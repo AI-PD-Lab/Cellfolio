@@ -121,7 +121,8 @@ function positionEditor() {
   Object.assign(box.style, {
     left: parseFloat(page.style.left) + o.x * scale + 'px',
     top: parseFloat(page.style.top) + o.y * scale + 'px',
-    transform: 'scale(' + scale + ') rotate(' + o.rot + 'deg)' + (o.plane ? PlaneStudio.css({...o,h}) : ''),
+    transform:
+      'scale(' + scale + ') rotate(' + o.rot + 'deg)' + (o.plane ? PlaneStudio.css({ ...o, h }) : ''),
     transformOrigin: '0 0',
     outlineWidth: 1.75 / scale + 'px',
   })
@@ -294,11 +295,7 @@ function editText(original, x = doc.w / 2, y = doc.h / 2, fs = 28, frame) {
       .join('') +
     choice('leading', 'Line spacing', [1, 1.15, 1.25, 1.5, 2], o.leading || 1.25) +
     sep +
-    '<select aria-label="Insert symbol" title="Insert symbol" id="typeSymbol"><option value="">Ω</option>' +
-    Array.from('±×÷−≈≠≤≥∞∑√°′″µαβγδεζηθκλμνπρστφχψωΔΘΣΩ←→↔↑↓•·')
-      .map((s) => '<option>' + s + '</option>')
-      .join('') +
-    '</select>' +
+    '<button type="button" aria-label="Insert symbol" title="Insert symbol or unit" id="typeSymbol">Ω</button>' +
     button('cancel', 'x', 'Cancel editing (Esc)') +
     button('done', 'check', 'Done (⌘ or Ctrl + Enter)', 'primary')
   box.append(body)
@@ -382,25 +379,41 @@ function editText(original, x = doc.w / 2, y = doc.h / 2, fs = 28, frame) {
     positionEditor()
     refresh()
   }
-  let savedRange
-  const symbols = $('#typeSymbol')
-  symbols.onpointerdown = () => {
+  bar.onchange = () => body.focus()
+  $('#typeSymbol').onclick = () => {
     const s = window.getSelection()
-    savedRange = s.rangeCount && body.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null
-  }
-  bar.onchange = (e) => {
-    body.focus()
-    if (e.target === symbols && symbols.value) {
-      const s = window.getSelection()
-      if (savedRange) {
-        s.removeAllRanges()
-        s.addRange(savedRange)
+    const saved =
+      s.rangeCount && body.contains(s.anchorNode) && body.contains(s.focusNode)
+        ? s.getRangeAt(0).cloneRange()
+        : null
+    const restore = () => {
+      if (typeSession?.body !== body || !body.isConnected) return false
+      body.focus({ preventScroll: true })
+      const selection = window.getSelection()
+      const where = saved || document.createRange()
+      if (!saved) {
+        where.selectNodeContents(body)
+        where.collapse(false)
       }
-      if (body.innerText.length - s.toString().length < 4000)
-        document.execCommand('insertText', false, symbols.value)
-      symbols.value = ''
-      savedRange = null
+      selection.removeAllRanges()
+      selection.addRange(where)
+      return true
     }
+    const font = /courier|mono/i.test(o.family)
+      ? 'mono'
+      : /times|georgia/i.test(o.family)
+        ? 'serif'
+        : 'sans'
+    CharacterPicker.open({
+      font,
+      bold: document.queryCommandState('bold'),
+      remaining: 4000 - body.innerText.length + (saved?.toString().length || 0),
+      onCancel: restore,
+      onInsert(text) {
+        if (!restore()) return false
+        return document.execCommand('insertText', false, text)
+      },
+    })
   }
   body.focus({ preventScroll: true })
   const range = document.createRange()
@@ -413,7 +426,7 @@ function editText(original, x = doc.w / 2, y = doc.h / 2, fs = 28, frame) {
 document.addEventListener(
   'pointerdown',
   (e) => {
-    if (!typeSession || e.target.closest('#typeBox,#typeRibbon')) return
+    if (!typeSession || e.target.closest('#typeBox,#typeRibbon,#charPicker')) return
     if (!endType()) {
       e.preventDefault()
       e.stopPropagation()
@@ -424,7 +437,7 @@ document.addEventListener(
 document.addEventListener(
   'keydown',
   (e) => {
-    if (!typeSession || e.isComposing) return
+    if (!typeSession || e.isComposing || $('#charPicker')?.open) return
     if (
       e.key === 'Escape' ||
       (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ||

@@ -333,7 +333,15 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
         glyphs
           .map((v, i) => b('insert:' + i, null, v, 'Insert ' + v, '', 'data-glyph="' + v + '"'))
           .join('') +
-        '</div>',
+        '</div>' +
+        b(
+          'symbols',
+          'search',
+          'All symbols & units',
+          'Search characters by name or number',
+          '',
+          'id="tySymbol"',
+        ),
       true,
     )
     icons()
@@ -730,6 +738,21 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
     rangeControls()
     preview()
   }
+  function insertCharacters(text) {
+    const start = input.selectionStart,
+      end = input.selectionEnd
+    let ok = false
+    edit((o) => {
+      T.apply(doc, [o], { action: 'insert', start, end, text })
+      ok = true
+    })
+    if (ok) {
+      input.focus({ preventScroll: true })
+      input.setSelectionRange(start + text.length, start + text.length)
+      rangeControls()
+    }
+    return ok
+  }
   function setRange(args) {
     if (!state.o.text) return
     edit((o) => T.range(o, { ...span(), ...args }))
@@ -804,17 +827,31 @@ function openTypeStudio(target = null, initial = 'frame', initialGuide = null, f
     if (key === 'clear') return setRange({ clear: true })
     if (key === 'clearMark')
       return setRange({ style: Object.fromEntries(T.markKeys.map((k) => [k, null])) })
-    if (key === 'insert') {
-      if (
-        input.value.length - (input.selectionEnd - input.selectionStart) + btn.dataset.glyph.length >
-        4000
-      )
-        throw Error('Keep the story under 4,000 characters.')
-      input.setRangeText(btn.dataset.glyph, input.selectionStart, input.selectionEnd, 'end')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-      input.focus()
-      return
+    if (key === 'symbols') {
+      const begin = input.selectionStart,
+        end = input.selectionEnd
+      const value = input.value
+      const origin = state.o
+      const position = Math.min(begin, value.length - 1)
+      const ranges = T.info(origin)
+      const restore = () => {
+        if (!input.isConnected || value !== input.value || state.o !== origin) return false
+        input.focus({ preventScroll: true })
+        input.setSelectionRange(begin, end)
+        return true
+      }
+      return CharacterPicker.open({
+        font: ranges.styles[position]?.font || origin.typeset.font,
+        bold: !!(ranges.flags[position] & 1),
+        remaining: 4000 - value.length + end - begin,
+        onCancel: restore,
+        onInsert(text) {
+          if (!restore()) return false
+          return insertCharacters(text)
+        },
+      })
     }
+    if (key === 'insert') return insertCharacters(btn.dataset.glyph)
     if (key === 'align') return edit((o) => T.settings(o, { format: { align: v } }))
     if (key === 'attach') return attach()
     if (key === 'fitSize' || key === 'fitHeight')

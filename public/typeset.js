@@ -343,7 +343,7 @@ const TypeLayout = (() => {
         let font = m.font || t.font
         let faceData = face(font, g & 1)
         if (!faceData.body[c]) {
-          font = 'sans'
+          font = CharacterCatalog.faceOf(c, font, !!(g & 1)) || 'sans'
           faceData = face(font, g & 1)
         }
         const glyph = faceData.body[c]
@@ -1185,9 +1185,39 @@ const TypeLayout = (() => {
     o.fs = Math.floor(low * 100) / 100
   }
   function apply(doc, objects, a, guide) {
-    const action = one(a.action || 'set', ['set', 'range', 'fit', 'attach', 'plain', 'outlines'])
+    const action = one(a.action || 'set', ['set', 'range', 'insert', 'fit', 'attach', 'plain', 'outlines'])
     const text = objects.filter((o) => o !== guide)
     check(text.length && text.every((o) => o.kind === 'text' && !o.locked), 'Select unlocked text boxes.')
+    if (action === 'insert') {
+      const value = a.text
+      check(
+        Object.keys(a).every((k) => ['action', 'text', 'start', 'end'].includes(k)),
+        'Pass text with optional start and end for insertion.',
+      )
+      check(
+        typeof value === 'string' &&
+          value.length > 0 &&
+          value.length <= 4000 &&
+          !/[\u0000-\u0008\u000b-\u001f\u007f\ud800-\udfff]/u.test(value),
+        'Choose valid text up to 4,000 characters.',
+      )
+      check(a.end == null || a.start != null, 'Supply a start position for this range.')
+      const visited = new Set()
+      for (const o of text) {
+        if (o.flow) {
+          check(!visited.has(o.flow.id), 'Choose one frame per linked story.')
+          visited.add(o.flow.id)
+        }
+        const start = int(a.start ?? o.text.length, 0, o.text.length)
+        const end = int(a.end ?? start, start, o.text.length)
+        check(
+          safeRange(o.text, start) && safeRange(o.text, end),
+          'Keep a whole Unicode character in the range.',
+        )
+        splice(o, start, end, value, doc.typeStyles)
+      }
+      return text
+    }
     if (action === 'outlines') {
       const result = []
       for (const o of text) {
@@ -1422,7 +1452,7 @@ const TypeLayout = (() => {
   }
   function guide() {
     return {
-      actions: ['set', 'range', 'fit', 'attach', 'outlines', 'plain'],
+      actions: ['set', 'range', 'insert', 'fit', 'attach', 'outlines', 'plain'],
       lettering:
         'Set values.warp to an object with type, amount, flip or mesh to warp the actual letters without losing editable text. Use null to clear it. Types and control grids follow the curve warp guide. Glyph x/y refer to layout before warping. warpedOrigin is the transformed local baseline point.',
       warps: PathStudio.modes,
@@ -1437,6 +1467,7 @@ const TypeLayout = (() => {
       units:
         'Local pixels. Tracking and baseline use em units. Rotation and rightward slant in degrees. glyphWidth is horizontal scale as a percentage (100 is normal). Baseline start/end are fractions. Range offsets are UTF-16, end exclusive.',
       notes: [
+        'Find a symbol or unit with find_characters. Use action insert with text and optional start and end to replace a selection while preserving formatting. Omit both to append. Choose only one frame of a linked story.',
         'Add typeset to a new text command, or pass values on a typeset command. Null clears an optional color.',
         'The attach action samples a path, line, rectangle or ellipse in from. index selects a subpath. keepBox fits the curve into the text frame instead of moving the frame.',
         'Use action fit with fit size or height, or set values.fit to control lettering along a curve.',

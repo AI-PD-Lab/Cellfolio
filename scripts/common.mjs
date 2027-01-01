@@ -79,6 +79,8 @@ export const extensions = [
   'public/ink.js',
   'public/parametric.js',
   'public/letters.js',
+  'public/character-names.js',
+  'public/characters.js',
   'public/text-wrap.js',
   'public/text-pins.js',
   'public/letter-warp.js',

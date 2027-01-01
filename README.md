@@ -13,7 +13,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
-[![MCP](https://img.shields.io/badge/desktop%20MCP-104%20tools-5144aa)](docs/mcp.md)
+[![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
 [Download](#quick-start) · [Gallery](#gallery) · [47 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
@@ -240,6 +240,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | Edit a slide deck | Import selected slides from a `.pptx` file. Export presentations with native tables and optional editable charts for compatible series. |
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
 | Exchange data | CSV, TSV, XLSX and PZFX tables. Inspect the imported values and exclusions. |
+| Write scientific labels | [Find symbols and units](docs/illustration.md#insert-a-symbol-or-unit) by name or number. Keep small capitals, subscripts and superscripts editable. |
 | Exchange artwork | [Open and save layered drawings](docs/illustration.md#layered-drawings) directly. Write `.af` pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
 | Draw molecules | [Sketch atoms and bonds](docs/illustration.md#draw-a-chemical-structure) or open SMILES, MOL, SDF, CDX and CDXML files. Keep chemical layers editable and reuse them as icons. |
 | Illustrate proteins | Rotate [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). [Open saved molecular sessions](docs/illustration.md#open-a-saved-molecular-session). [Draw a cutaway](docs/illustration.md#make-a-protein-cutaway) or [style individual ligands, ions and water markers](docs/illustration.md#choose-components-in-a-structure). |
@@ -256,7 +257,7 @@ File formats preserve different information. Keep the original projects and revi
 
 [Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, [plot the area of each object](docs/mcp.md#plot-measurements-from-a-preview) and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
 
-**The project MCP server** works with saved copies. The development build exposes 104 tools. One of them, `edit_figure`, supports 95 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
+**The project MCP server** works with saved copies. The development build exposes 105 tools. One of them, `edit_figure`, supports 95 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 
 [Setup, example requests and privacy](docs/mcp.md) · [Full tool reference](docs/reference/mcp.md)
 

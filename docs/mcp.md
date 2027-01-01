@@ -409,7 +409,7 @@ Use `edit_figure` with `op: "pictureFrame"` for picture placement. `action: "new
 
 Use `editor_guide` with `command: "equation"` to browse the supported math syntax and examples. The local MCP server accepts `edit_figure` commands with `op: "equation"`, for example `{"op":"equation","options":{"tex":"\\frac{a}{b}","size":28,"alt":"Ratio of a to b"}}`. Select a layer by ID and send `action: "replace"` with the full revised expression, or `action: "curves"` to turn it into path geometry. The summary in `inspect_figure` includes the source, layout style, type size and baseline. The hosted renderer can display stored equations.
 
-Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 75 tools, the local science engine adds 28 and the packaged desktop science server adds `desktop_exchange`.
+Ask the client to list the available tools. Use `editor_guide` to check the available editor commands, exports and local science support. The [full reference](reference/mcp.md) is generated from the desktop registration. The standard disk server provides 76 tools, the local science engine adds 28 and the packaged desktop science server adds `desktop_exchange`.
 
 | Goal | Start with | Continue with |
 | --- | --- | --- |
@@ -431,6 +431,10 @@ Choose `editor_guide` with `command: "curve"` for the available distortions. In 
 To add a smooth mesh and raise one of its columns, send `{"action":"revise","gridSize":[5,7],"handles":[{"row":2,"column":3,"dy":-0.08,"move":"column"}]}` on the same IDs. Grid positions start at zero. The displacement is a proportion of the frame height. `reset: true` restores a control to its regular position. [Try the editable membrane](illustration.md#warp-several-layers-together).
 
 For [editable lettering](illustration.md#bend-letters-while-keeping-the-text-editable), use `typeset` on a text layer. Try `{"action":"set","values":{"warp":{"type":"wave","amount":-0.31}}}`, then `{"action":"set","values":{"warp":{"gridSize":[3,7],"handles":[{"row":2,"column":3,"dy":0.1}]}}}` to refine the wave. Use `inspect_text` with `glyphs: true` to read each letter's original baseline and its transformed `warpedOrigin`. Setting `values.warp` to `null` clears the distortion and retains the text and formatting.
+
+Use `find_characters` with `query: "square micrometre"`, `"U+03B1"`, `"lambda"` or a symbol. Results include exact text, code points, category and available regular and bold typefaces. Choose a `category` such as `"units"`, `"greek"` or `"math"`, or filter by `font` and `bold`. Use `offset` and `limit` to page through up to 120 results at a time.
+
+For a label containing `Area (unit)`, send `{"op":"typeset","ids":["label"],"options":{"action":"insert","start":6,"end":10,"text":"µm²"}}` in `edit_figure`. The selection uses zero-based UTF-16 offsets with an exclusive end. The inserted text inherits the style at the selection. Supply just `start` to insert at a caret or omit both offsets to append. Select only one frame of a linked story.
 
 ## Adjust stroke widths
 
