@@ -78,7 +78,7 @@ def canvas(name, settings):
     return img, {"canvas": True}
 
 
-def window_info(window, shape):
+def window_info(window, shape, dtype):
     """Validate a self-contained subset independently of the range reader."""
     from images import fields
     from lumen.core.image import Calibration
@@ -98,6 +98,8 @@ def window_info(window, shape):
             "level",
             "fullSize",
             "codecs",
+            "sampleBits",
+            "palette16",
         },
     )
     fmt = window.get("format")
@@ -117,6 +119,27 @@ def window_info(window, shape):
         require(1 + (last - first) // step == n, "The selected range does not match the stored pixels.")
         ranges[axis] = [first, last, step]
     report = dict(format=fmt, series=series, shape=sizes, ranges=ranges)
+    if "sampleBits" in window:
+        bits = integer(window["sampleBits"], "Sample precision", 1, 15)
+        require(
+            fmt != "MRC" and dtype.kind in "ui" and bits != 8 and (bits + 7) // 8 == dtype.itemsize,
+            "Check the packed TIFF precision and sample type.",
+        )
+        report["sampleBits"] = bits
+    if "palette16" in window:
+        palette = window["palette16"]
+        bits = report.get("sampleBits", 8)
+        require(
+            fmt != "MRC"
+            and dtype.name == "uint8"
+            and not window.get("inverted")
+            and bits <= 8
+            and isinstance(palette, str)
+            and len(palette) == 12 * (1 << bits)
+            and re.fullmatch(r"[a-fA-F0-9]+", palette),
+            "Check the indexed TIFF color table.",
+        )
+        report["paletteSize"] = 1 << bits
     if "codecs" in window:
         allowed = (
             "Uncompressed",
@@ -230,11 +253,19 @@ def binary(name, raw, p, notes):
             not (gap or offset or interleaved or p.get("flip")) and order == "CZT" and size == len(raw),
             "The range must contain the selected pixels in channel, Z, then time order.",
         )
-        selection, cal, names = window_info(p["window"], shape)
+        selection, cal, names = window_info(p["window"], shape, dtype)
         info["window"] = selection
         notes.append(
             "The embedded range contains selected samples only. It does not include the full source file."
         )
+        if "sampleBits" in selection:
+            bits = selection["sampleBits"]
+            limit = 1 << (bits - (dtype.kind == "i"))
+            require(
+                data.min() >= (-limit if dtype.kind == "i" else 0) and data.max() < limit,
+                "Some samples exceed the stored TIFF precision.",
+            )
+            notes.append(f"Packed {bits}-bit samples were unpacked without rescaling.")
         if selection.get("magnitude"):
             notes.append("Only magnitudes were retained from the complex map.")
         if any(s[2] > 1 for s in selection["ranges"].values()):
@@ -242,6 +273,24 @@ def binary(name, raw, p, notes):
                 "The range samples at regular intervals without averaging. Check sampling and calibration before measuring."
             )
     img = LumenImage(data, name=name, axes="TZCYX", rgb=rgb, calibration=cal, channel_names=names)
+    if "window" in info:
+        bits = info["window"].get("sampleBits", 8)
+        if bits < 8:
+            low = 0 if dtype.kind == "u" else -(1 << (bits - 1))
+            for channel in img.display.channels:
+                channel.min = low
+                channel.max = low + (1 << bits) - 1
+        if "paletteSize" in info["window"]:
+            import display_luts
+
+            require(not rgb, "Use a color table on indexed values.")
+            colors = np.frombuffer(bytes.fromhex(p["window"]["palette16"]), dtype=">u2").reshape(-1, 3)
+            display = np.rint(colors / 257).astype("uint8")
+            for channel in img.display.channels:
+                channel.lut = display_luts.register(
+                    dict(name="TIFF palette", colors=display_luts.hex_colors(display), mode="steps")
+                )
+            notes.append("The display uses the TIFF palette. Measurements use pixel indices.")
     if info.get("window", {}).get("inverted"):
         for channel in img.display.channels:
             channel.inverted = True

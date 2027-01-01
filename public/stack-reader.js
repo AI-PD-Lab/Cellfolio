@@ -232,7 +232,7 @@ const StackReader = (() => {
   // Reuse decoded tiles only while previewing one immutable local File.
   // Import always rereads the source. Never cache desktop access tickets.
   const navigating = Symbol(),
-    compressionLog = Symbol()
+    sourceLog = Symbol()
   function previewTiles() {
     const cache = new Map()
     let bytes = 0
@@ -278,8 +278,9 @@ const StackReader = (() => {
       }
       const p = plan(current, selection)
       try {
-        const bytes = await current.extract(p, { ...options, [navigating]: true })
-        return { source: current, plan: p, step, bytes }
+        const log = {}
+        const bytes = await current.extract(p, { ...options, [navigating]: true, [sourceLog]: log })
+        return { source: current, plan: p, step, bytes, palette16: log.palette16 }
       } catch (e) {
         if (current === stack || e.name === 'AbortError' || options.signal?.aborted) throw e
       }
@@ -307,7 +308,7 @@ const StackReader = (() => {
       decodeTiles: options.decodeTiles,
       base64,
     })
-    const { read, levelNotes, ...meta } = response
+    const { read, levelInfo, ...meta } = response
     check(
       axes.every((k) => integers(meta.shape[k]) && meta.shape[k] > 0 && meta.shape[k] <= 0x7fffffff) &&
         types[meta.type],
@@ -343,14 +344,14 @@ const StackReader = (() => {
         series,
         shape,
         calibration,
-        ...(levelNotes ? { notes: levelNotes(level) } : {}),
+        ...(levelInfo ? levelInfo(level) : {}),
         ...(descriptor ? { level, compression: descriptor.compression, tiled: descriptor.tiled } : {}),
         async extract(p, options = {}) {
           check(p.fits, p.issues.join(' '))
           const data = new Uint8Array(p.bytes)
           const block = rangeReader(source, options)
           if (options[navigating]) block.tiles = tiles
-          if (options[compressionLog]) block.codecs = options[compressionLog]
+          block.log = options[sourceLog] || {}
           block.progress(0, p.shape.z * p.shape.t * p.shape.c)
           await read(block, p, data, level)
           await source.verify?.()
@@ -364,7 +365,7 @@ const StackReader = (() => {
     return resolve(options.level ?? 0)
   }
   function info(stack) {
-    const { extract, ...details } = stack
+    const { extract, palette16, ...details } = stack
     return details
   }
   function metadata(stack, p) {
@@ -384,6 +385,8 @@ const StackReader = (() => {
         shape: stack.shape,
         ranges: p.ranges,
         series: stack.series,
+        ...(stack.palette16 ? { palette16: stack.palette16 } : {}),
+        ...(stack.sampleBits ? { sampleBits: stack.sampleBits } : {}),
         ...(stack.level
           ? { level: stack.level, fullSize: { x: stack.levels[0].x, y: stack.levels[0].y } }
           : {}),
@@ -403,10 +406,11 @@ const StackReader = (() => {
   }
   async function read(stack, selection = {}, options = {}) {
     const p = plan(stack, selection, options.limit)
-    const codecs = new Set()
-    const pixels = await stack.extract(p, { ...options, [compressionLog]: codecs })
+    const log = { codecs: new Set() }
+    const pixels = await stack.extract(p, { ...options, [sourceLog]: log })
     const raw = metadata(stack, p)
-    if (codecs.size) raw.window.codecs = [...codecs]
+    if (log.codecs.size) raw.window.codecs = [...log.codecs]
+    if (log.palette16) raw.window.palette16 = log.palette16
     return {
       name: stack.name.replace(/\.[^.]*$/, '').slice(0, 159) + ' · range.raw',
       bytes: base64(pixels),

@@ -16,8 +16,8 @@ const StackTiff = (() => {
   }
   const widths = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 16: 8 }
   const known = new Set([
-    254, 256, 257, 258, 259, 262, 266, 270, 273, 274, 277, 278, 279, 282, 283, 284, 296, 317, 322, 323, 324,
-    325, 338, 339, 347, 32997, 32998,
+    254, 256, 257, 258, 259, 262, 266, 270, 273, 274, 277, 278, 279, 282, 283, 284, 296, 317, 320, 322, 323,
+    324, 325, 338, 339, 347, 32997, 32998,
   ])
   async function index(io, head, { check, view, mb }) {
     const header = view(head),
@@ -190,12 +190,14 @@ const StackTiff = (() => {
         }
         const bits = await same(258, 1),
           format = await same(339, 1),
-          size = bits / 8
-        const type = (format === 3 ? 'float' : format === 2 ? 'int' : 'uint') + bits
+          size = Math.ceil(bits / 8),
+          packed = bits !== size * 8,
+          fill = await scalar(266, 1)
+        const type = (format === 3 ? 'float' : format === 2 ? 'int' : 'uint') + size * 8
         check(
           (format === 3 && [32, 64].includes(bits)) ||
-            ([1, 2, 4].includes(format) && [8, 16, 32].includes(bits)),
-          'Open a byte-aligned 8, 16 or 32-bit integer or 32 or 64-bit float TIFF.',
+            ([1, 2, 4].includes(format) && ((bits >= 1 && bits <= 16) || bits === 32)),
+          'Open a 1–16 or 32-bit integer or 32 or 64-bit float TIFF.',
         )
         const compression = await scalar(259, 1),
           photo = await scalar(262, 1)
@@ -208,11 +210,16 @@ const StackTiff = (() => {
         )
         check(
           ([0, 1, 2].includes(photo) && (photo !== 2 || samples >= 3)) ||
+            (photo === 3 && bits <= 8 && samples === 1 && format === 1) ||
+            (photo === 4 && bits === 1 && samples === 1 && format === 1) ||
             (photo === 6 && compression === 7 && samples === 3 && planar === 1),
-          'Choose a grayscale or RGB TIFF for range import.',
+          'Choose grayscale, RGB, a one-bit mask or a palette TIFF with up to 256 colors.',
         )
         check(
-          [1, 2].includes(planar) && orientation >= 1 && orientation <= 8 && (await scalar(266, 1)) === 1,
+          [1, 2].includes(planar) &&
+            orientation >= 1 &&
+            orientation <= 8 &&
+            (fill === 1 || (fill === 2 && bits === 1 && compression === 1)),
           'Unsupported TIFF orientation, fill order or layout.',
         )
         check(
@@ -224,6 +231,30 @@ const StackTiff = (() => {
             (compression !== 1 && ((predictor === 2 && format !== 3) || (predictor === 3 && format === 3))),
           'Unsupported TIFF predictor.',
         )
+        // Keep every 16-bit colormap entry, even when two colors look
+        // identical in the 8-bit display. Never substitute colors for data.
+        let palette
+        if (photo === 3) {
+          const tag = tags.get(320),
+            count = 2 ** bits
+          check(
+            tag?.kind === 3 && tag.count === 3 * count && ![7, 34712, 50001].includes(compression),
+            'Check the indexed TIFF palette, sample precision and compression.',
+          )
+          const entries = view(await tag.bytes(1536))
+          palette = ''
+          for (let i = 0; i < count; i++)
+            for (let k = 0; k < 3; k++)
+              palette += entries
+                .getUint16(2 * (i + k * count), le)
+                .toString(16)
+                .padStart(4, '0')
+        }
+        if (packed)
+          check(
+            predictor === 1 && ![7, 34712, 50001].includes(compression),
+            'Choose packed samples without a predictor or image compression.',
+          )
         const colors = planar === 2 ? 1 : samples
         if ([7, 34712, 50001].includes(compression))
           check(predictor === 1, 'Image-compressed tiles cannot use a separate TIFF predictor.')
@@ -270,6 +301,10 @@ const StackTiff = (() => {
           samples,
           type,
           size,
+          bits,
+          packed,
+          palette,
+          fill,
           compression,
           tables,
           cacheKey: offset,
@@ -319,6 +354,50 @@ const StackTiff = (() => {
       i += length
     }
   }
+  // Pixels narrower than a byte or crossing a byte boundary are stored
+  // high bit first, with padding at the end of each scanline. Unpack only
+  // requested samples. Large uncompressed rows stay on disk outside the crop.
+  async function packedRows(io, plane, bx, by, u, v, out, channels, offset, row, decoded, mb) {
+    const { bits, size, le, planar, samples, type, fill } = plane
+    const pixel = bits * (planar === 1 ? samples : 1)
+    const delta = u.step * pixel
+    const group = decoded ? bx.length : Math.max(1, Math.floor((4 * mb * 8) / delta))
+    const sign = type.startsWith('int') ? 1 << (bits - 1) : 0
+    const mask = (1 << bits) - 1
+    const skip = v.step * row
+    for (let j = 0; j < bx.length; j += group) {
+      const n = Math.min(group, bx.length - j)
+      const first = (bx.first + j * u.step) * pixel
+      const start = Math.floor(first / 8)
+      const span = Math.ceil((first + (n - 1) * delta + pixel) / 8) - start
+      const local = by.first * row + start
+      function copy(k, data, position) {
+        const index = (by.i + k) * v.stride + v.offset + (bx.i + j) * u.stride + u.offset
+        for (const { sample, dest } of channels) {
+          let at = (first % 8) + (planar === 1 ? sample * bits : 0)
+          let to = dest + index * size
+          for (let i = 0; i < n; i++, at += delta, to += u.stride * size) {
+            const b = position + Math.floor(at / 8),
+              bit = at % 8
+            const stop = bit + bits
+            let code = data[b]
+            if (fill === 2) code = (code >> bit) & 1
+            else if (stop <= 8) code = (code >> (8 - stop)) & mask
+            else if (stop <= 16) code = (((code << 8) | data[b + 1]) >> (16 - stop)) & mask
+            else code = (((code << 16) | (data[b + 1] << 8) | data[b + 2]) >> (24 - stop)) & mask
+            const value = (code ^ sign) - sign
+            if (size === 1) out[to] = value
+            else {
+              out[to + (le ? 0 : 1)] = value
+              out[to + (le ? 1 : 0)] = value >> 8
+            }
+          }
+        }
+      }
+      if (decoded) for (let k = 0; k < by.length; k++) copy(k, decoded, local + k * skip)
+      else await io.rows(offset + local, by.length, skip, span, copy)
+    }
+  }
   async function pixels(io, p, out, plane, channels, shift, utils) {
     const { check, mb } = utils
     const { x, y, size, w, h, samples, planar, columns, chunks, tiled, offsets, lengths, compression } =
@@ -326,22 +405,28 @@ const StackTiff = (() => {
     const stride = planar === 1 ? samples : 1,
       pixelSize = stride * size
     const [u, v] = direction(plane, p)
-    const queue = StackCompression.batch(io, plane, stride, utils)
+    const row = Math.ceil((w * plane.bits * stride) / 8)
+    // Lossless compression sees the packed bytes, including row padding.
+    const storage =
+      plane.packed || plane.palette ? { ...plane, type: 'uint8', w: row, size: 1, photo: 1 } : plane
+    const storedChannels = plane.packed ? 1 : stride
+    const queue = StackCompression.batch(io, storage, storedChannels, utils)
     for (const by of spans(v, h))
       for (const bx of spans(u, w)) {
         const block = by.block * columns + bx.block + (planar === 2 ? channels[0].sample * chunks : 0)
         const start = await offsets.get(block),
           length = await lengths.get(block)
         const height = tiled ? h : Math.min(y - by.block * h, h)
-        const expected = height * w * pixelSize
+        const expected = height * row
         check(Number.isSafeInteger(expected) && expected > 0, 'A TIFF block is too large to address.')
         const offset = start + shift
         if (!start && !length && shift === 0) continue // TIFF sparse block, implicit zeros
         check(start > 0 && length > 0, 'The selected strip or tile is missing.')
         io.bounds(offset, length)
-        const row = w * pixelSize
         async function write(decoded) {
           if (!decoded) check(length >= expected, 'The requested block ends before its last pixel.')
+          if (plane.packed)
+            return packedRows(io, plane, bx, by, u, v, out, channels, offset, row, decoded, mb)
           const delta = u.step * pixelSize
           const group = decoded ? bx.length : Math.max(1, Math.floor((4 * mb) / delta))
           for (let j = 0; j < bx.length; j += group) {
@@ -372,7 +457,15 @@ const StackTiff = (() => {
           await write(
             compression === 1
               ? null
-              : await StackCompression.block(io, plane, offset, length, stride, w, height),
+              : await StackCompression.block(
+                  io,
+                  storage,
+                  offset,
+                  length,
+                  storedChannels,
+                  storage.w,
+                  height,
+                ),
           )
       }
     await queue?.flush()
@@ -410,13 +503,14 @@ const StackTiff = (() => {
         base.compression === 1 && base.planar === 1 && !base.tiled,
         'A single-directory stack requires contiguous, uncompressed image planes.',
       )
-      planeBytes = base.x * base.y * size * samples
+      const bytesPerRow = Math.ceil((base.x * samples * base.bits) / 8)
+      planeBytes = bytesPerRow * base.y
       const first = await base.offsets.get()
       check(first > 0 && base.chunks <= 262144, 'Check the first stack offset and number of strips.')
       for (let i = 0; i < base.chunks; i++) {
-        const span = Math.min(base.h, base.y - i * base.h) * base.x * size * samples
+        const span = Math.min(base.h, base.y - i * base.h) * bytesPerRow
         check(
-          (await base.offsets.get(i)) === first + base.h * base.x * size * samples * i &&
+          (await base.offsets.get(i)) === first + base.h * bytesPerRow * i &&
             (await base.lengths.get(i)) === span,
           'This single-directory stack has gaps between strips.',
         )
@@ -432,13 +526,21 @@ const StackTiff = (() => {
           calibration.pixel_width,
         ]
     }
+    if (base.packed)
+      notes.push(
+        'Packed ' + base.bits + '-bit samples open as ' + type + ' without rescaling their values.',
+      )
+    if (photo === 3)
+      notes.push('The palette controls display colors. Measurements use the original index values.')
+    if (photo === 4) notes.push('This is a transparency mask. Zero means transparent and one means opaque.')
     if (orientation !== 1) notes.push('The preview and ranges follow the TIFF display orientation.')
     if (photo === 2 && shape.c === 4) notes.push('The fourth sample is retained as a separate channel.')
     if (photo === 0) notes.push('White is zero. Display colors are inverted. Pixel values are unchanged.')
     if (['int8', 'int16', 'int32', 'uint32', 'float64'].includes(type))
       notes.push('The selected source keeps the original values. Processing uses 32-bit floating point.')
     const levels = [],
-      extra = new Map()
+      extra = new Map(),
+      palettes = new Map()
     function addLevel(index, plane) {
       const cautions = []
       if ([7, 34712, 50001].includes(plane.compression))
@@ -448,6 +550,7 @@ const StackTiff = (() => {
         )
       if (plane.photo === 6) cautions.push('JPEG color samples are decoded as red, green and blue.')
       extra.set(index, cautions)
+      if (plane.palette) palettes.set(index, plane.palette)
       const { x, y, compression, tiled } = plane
       levels.push({
         index,
@@ -459,7 +562,7 @@ const StackTiff = (() => {
     }
     function compatible(plane) {
       return (
-        ['type', 'samples', 'orientation'].every((k) => plane[k] === base[k]) &&
+        ['type', 'bits', 'samples', 'orientation'].every((k) => plane[k] === base[k]) &&
         (plane.photo === photo || ([2, 6].includes(photo) && [2, 6].includes(plane.photo)))
       )
     }
@@ -544,7 +647,14 @@ const StackTiff = (() => {
                 'The selected planes have inconsistent overview sizes. Choose the original resolution or a smaller plane range.',
               )
             }
-            io.codecs?.add(codecs[selected.compression])
+            if (selected.palette) {
+              check(
+                !io.log.palette16 || selected.palette === io.log.palette16,
+                'This range uses different TIFF palettes. Open matching planes together.',
+              )
+              io.log.palette16 = selected.palette
+            }
+            io.log.codecs?.add(codecs[selected.compression])
             if (selected.planar === 1) await pixels(io, p, out, selected, channels, id * planeBytes, utils)
             else
               for (const channel of channels)
@@ -558,11 +668,15 @@ const StackTiff = (() => {
       ...info,
       type,
       endian: dir.le ? 'little' : 'big',
-      rgb: [2, 6].includes(photo) && shape.c === 3 && type === 'uint8',
+      rgb: [2, 6].includes(photo) && shape.c === 3 && type === 'uint8' && !base.packed,
+      ...(base.packed ? { sampleBits: base.bits } : {}),
       inverted: photo === 0,
       big: dir.big,
       ...(levels.length > 1 ? { levels } : {}),
-      levelNotes: (level) => [...notes, ...extra.get(level)],
+      levelInfo: (level) => ({
+        notes: [...notes, ...extra.get(level)],
+        ...(palettes.has(level) ? { palette16: palettes.get(level), paletteSize: 2 ** base.bits } : {}),
+      }),
       compression: codecs[base.compression],
       tiled: base.tiled,
       read,

@@ -20,7 +20,7 @@ const StackWindow = (() => {
     ['z', 'c', 't']
       .map((k) => (s[k] > 1 ? ' · ' + s[k].toLocaleString() + ' ' + k.toUpperCase() : ''))
       .join('')
-  const detail = ({ format, shape, ranges, series, level, fullSize, codecs }) => {
+  const detail = ({ format, shape, ranges, series, level, fullSize, codecs, sampleBits, paletteSize }) => {
     const loc = S.axes
       .filter((k) => shape[k] > 1)
       .map((k) => {
@@ -32,6 +32,8 @@ const StackWindow = (() => {
     return (
       LabUI.help(
         format +
+          (paletteSize ? ' · ' + paletteSize + ' colors' : '') +
+          (sampleBits ? ' · ' + sampleBits + '-bit' : '') +
           (codecs?.length ? ' · ' + codecs.join(', ') : '') +
           ' · series ' +
           (series + 1) +
@@ -90,7 +92,8 @@ const StackWindow = (() => {
       format,
       s.big && format !== 'BigTIFF' ? '64-bit offsets' : '',
       s.compression,
-      type,
+      s.paletteSize ? s.paletteSize + ' colors' : '',
+      s.sampleBits ? s.sampleBits + '-bit → ' + type : type,
       dims(shape),
     ]
       .filter(Boolean)
@@ -140,7 +143,7 @@ const StackWindow = (() => {
       </div>`
   }
 
-  function paint(canvas, stack, p, bytes) {
+  function paint(canvas, stack, p, bytes, palette16) {
     const { x, y, c } = p.shape,
       n = x * y
     canvas.width = x
@@ -167,6 +170,21 @@ const StackWindow = (() => {
         low = Math.min(low, v)
         high = Math.max(high, v)
       }
+    }
+    if (palette16) {
+      const colors = palette16.match(/.{4}/g).map((v) => Math.round(parseInt(v, 16) / 257))
+      for (let i = 0; i < n; i++) {
+        const first = bytes[i] * 3
+        for (let j = 0; j < 3; j++) pic.data[4 * i + j] = colors[first + j]
+        pic.data[4 * i + 3] = 255
+      }
+      ctx.putImageData(pic, 0, 0)
+      return stack.paletteSize + ' colors · indices ' + low + ' to ' + high
+    }
+    if (stack.sampleBits < 8) {
+      const signed = stack.type === 'int8'
+      low = signed ? -(2 ** (stack.sampleBits - 1)) : 0
+      high = low + 2 ** stack.sampleBits - 1
     }
     for (let i = 0; i < n; i++) {
       const v = read(i * size, le)
@@ -437,6 +455,7 @@ const StackWindow = (() => {
           plan: p,
           step,
           bytes,
+          palette16,
         } = await S.preview(source, area, position, { signal: task.signal })
         if (!valid() || task.signal.aborted) return
         visible = { x, y }
@@ -444,7 +463,7 @@ const StackWindow = (() => {
           (current.level
             ? (current === source ? 'Level ' : 'Overview · level ') + current.level + ' · '
             : '') +
-          paint(el('#swPlane canvas'), current, p, bytes) +
+          paint(el('#swPlane canvas'), current, p, bytes, palette16) +
           (step > 1 ? ' · every ' + step + ' px' : '')
         el('#swViewMessage').textContent = ''
         el('#swPlane').hidden = false
