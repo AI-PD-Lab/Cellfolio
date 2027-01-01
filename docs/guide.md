@@ -169,6 +169,12 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 
 ![Recording inputs for four measurement regions and the list of translated steps](images/recording-inputs.png)
 
+**Measure inside a selection.** Draw a rectangular selection, then open **Steps → Recordings → Examples → Columns inside a selection**. Choose **After my steps** to divide the current selection’s bounding rectangle. Choose **Replace my steps** to start with the source image. With no selection, the example uses the full image. If you draw an oval or a freehand shape, its bounding rectangle includes pixels outside the shape.
+
+Move the **Columns** slider. The preview outlines each window on the current plane. Hover over a step or focus it with the keyboard to locate the corresponding region. Click a window to find its line. **Keep regions** adds a named copy of each window to **Regions**. Choose **Apply steps** and inspect the measurements. The preview is a guide to position. Check the processed image after applying the steps.
+
+![Three adjustable measurement windows over the center of the image with the second window highlighted](images/recorded-regions.png)
+
 **Fit one recording to several images.** Choose **Fit to batch** and add files or open sources. **Check steps** reads the first input in each set and calculates the steps for that set. It starts from the original inputs, even when your open image already has edits. Use **Review steps for** to check the window size and coordinates for each file before you choose **Run batch**. Each successful result has its own recipe in the ZIP’s **Steps** folder. **Open tables** adds the measurements to your figure.
 
 ![Different input sizes with a reviewed list of measurement windows](images/recording-batch.png)

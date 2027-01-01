@@ -118,6 +118,28 @@ for (i=1; i<=minOf(nSlices, 32); i+=2) {
   run("Measure");
 }""",
     ),
+    dict(
+        name="Columns inside a selection",
+        text="""// Split the active bounds into equal columns. Without a selection use the image.
+Dialog.create("Measure inside the selection");
+Dialog.addSlider("Columns", 1, 10, 3);
+Dialog.addCheckbox("Keep regions", true);
+Dialog.show();
+cols = round(Dialog.getNumber());
+keep = Dialog.getCheckbox();
+
+getSelectionBounds(left,top,w,h);
+gap = floor(0.06 * minOf(w/cols,h));
+step = floor(w/cols);
+makeRectangle(left+gap,top+gap,step-2*gap,h-2*gap);
+for (i=0;i<cols;i++) {
+    if (i>0) { Roi.translate(step,0); }
+    Roi.setName("Column "+(i+1));
+    if (keep) { roiManager("Add"); }
+    run("Measure");
+}
+run("Select None");""",
+    ),
 ]
 SNIPPETS = [
     'Stack.setDisplayMode("grayscale");',
@@ -214,6 +236,17 @@ def describe(q):
             "Stack.getDisplayMode(mode);",
             "count = nSlices;",
             "center = getWidth() / 2;",
+            "getSelectionBounds(x, y, w, h);",
+            "Roi.getFloatBounds(x, y, w, h);",
+            "getSelectionCoordinates(xs, ys);",
+            "getLine(x1, y1, x2, y2, width);",
+            "Roi.getContainedPoints(xs, ys);",
+            "kind = selectionType;",
+            "inside = selectionContains(10, 10);",
+            'n = roiManager("count");',
+            'Roi.setName("Area 1");',
+            "Roi.translate(10, 0);",
+            "Roi.move(20, 20);",
         ],
         snippets=SNIPPETS,
         syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one or more named macros, simple local inputs and braced if/else choices. Select one macro by zero-based entry and pass inputs by key. Use fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. Up to 80 steps. No scripts, files, plugin loading or code execution.",
@@ -322,7 +355,7 @@ def convert(name, args, ops, records, pending, notes, prefer):
 
 def read(source, prefer=False, image=None, entry=0, inputs=None, review=False):
     ops, records = tables()
-    frame = Frame(image, records)
+    frame = Frame(image, records, (SHAPES, roi_for))
     form = Inputs(inputs)
     reader = Reader(source, frame, form, entry)
     try:
@@ -340,8 +373,20 @@ def translate_recording(reader, frame, records, ops, prefer):
     pending = {}
     steps = []
     calls = []
-    for line, name, args in reader.read():
+    translated = reader.read()
+    if frame.selection.inherited is not None:
+        pending["roi"] = frame.selection.inherited
+    region_line = None
+    for line, name, args in translated:
         try:
+            if (
+                name in SHAPES
+                or name == "@region"
+                or name == "roiManager"
+                and args
+                and str(args[0]).lower() == "select"
+            ):
+                region_line = line
             step = convert(name, args, ops, records, pending, notes, prefer)
             if step:
                 require(len(steps) < 80, "Use up to 80 processing steps.")
@@ -352,12 +397,14 @@ def translate_recording(reader, frame, records, ops, prefer):
                 calls.append(
                     dict(
                         line=line,
+                        **({"regionLine": region_line} if region_line else {}),
                         op=op.id,
                         name=op.name,
                         scope=step["scope"],
                         engine="ImageJ tools" if op.id.startswith("fiji.") else "Image Lab",
                     )
                 )
+                region_line = None
         except (ValueError, TypeError, KeyError, OverflowError, IndexError) as e:
             raise ValueError(f"Line {line}. {str(e)[:280]}") from None
     if len(reader.entries) > 1:
@@ -373,6 +420,7 @@ def translate_recording(reader, frame, records, ops, prefer):
     require(steps or pending, "Include a supported command, region, calibration or stack position.")
     return dict(
         recipe=dict(steps=steps, **pending),
+        **({"regionLine": region_line} if region_line else {}),
         bindings=sorted(frame.bound),
         name=reader.title,
         steps=calls,
@@ -490,7 +538,12 @@ def state_lines(step, prior=0):
         require("roi" not in step, "Choose one selection.")
         out.append('roiManager("Select", ' + str(integer(step["regionIndex"], "index", 0, 4999)) + ");")
     elif "roi" in step:
-        out.append(write_roi(step["roi"]) if step["roi"] is not None else 'run("Select None");')
+        roi = step["roi"]
+        out.append(write_roi(roi) if roi is not None else 'run("Select None");')
+        if roi and roi.get("name"):
+            out.append("Roi.setName(" + quoted(roi["name"]) + ");")
+        if roi and roi.get("type") == "polyline" and roi.get("width", 1) != 1:
+            out.append("Roi.setStrokeWidth(" + stringify(roi["width"]) + ");")
     return out
 
 

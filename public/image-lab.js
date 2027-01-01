@@ -2839,7 +2839,15 @@ async function openImageLab({
       meta,
       recipe,
       batch,
-      imageAt: (append) => (append ? stored() : baseResult.sources[0]),
+      imageAt: (append) => ({
+        ...(append ? stored() : baseResult.sources[0]),
+        ...((append || !recipe.steps.length && !recipe.rois?.length) ? {
+          thumbnail: baseResult.preview,
+          region: append ? baseResult.region : null,
+          regions: baseResult.regions,
+          regionCount: baseResult.regionCount,
+        } : {})
+      }),
       name: name(),
       initial,
       apply: async (plan, append) => {

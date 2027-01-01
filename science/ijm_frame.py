@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 import re
 from core import finite, integer, require
+import ijm_selection
 
 CAL = ("pixel_width", "pixel_height", "pixel_depth", "unit")
 AXES = {
@@ -19,7 +20,7 @@ AXES = {
     "setSlice": "z",
 }
 SCALARS = {"getWidth", "getHeight", "nSlices", "getSliceNumber", "Stack.getFrameInterval", "Stack.getFrameRate"}
-QUERIES = {
+QUERIES = ijm_selection.QUERIES | {
     "getDimensions",
     "Stack.getDimensions",
     "getPixelSize",
@@ -61,7 +62,7 @@ def scale_text(x):
 
 
 class Frame:
-    def __init__(self, description, records):
+    def __init__(self, description, records, create):
         self.records = records
         self.notes = []
         self.bound = set()
@@ -72,6 +73,9 @@ class Frame:
         self.mode = None
         self.calibration = {}
         self.rgb = False
+        self.selection = ijm_selection.Selection(
+            self, fields(description) if description is not None else None, create
+        )
         if description is None:
             return
         fields(description)
@@ -147,6 +151,8 @@ class Frame:
         return 1 / dt
 
     def query(self, name):
+        if name in ijm_selection.QUERIES:
+            return self.selection.output(name)
         if name in ("getDimensions", "Stack.getDimensions"):
             return self.dimensions()
         if name == "Stack.getPosition":
@@ -172,6 +178,7 @@ class Frame:
         return [finite(c[k], k, -1e12, 1e12) for k in ("min", "max")]
 
     def observe(self, name, args):
+        k = None
         if name == "run" and args and isinstance(args[0], str):
             record = self.records.get(args[0])
             if record:
@@ -183,6 +190,7 @@ class Frame:
                     self.stale = args[0][:80]
                     self.position.clear()
                     self.shape.clear()
+        name, args = self.selection.observe(name, args, k)
         if name == "setSlice" and self.shape and len(args) == 1:
             w, h, nc, nz, nt = self.dimensions()
             i = integer(args[0], "plane", 1, nc * nz * nt) - 1
@@ -250,6 +258,10 @@ class Frame:
 
 
 def apply_setting(pending, name, args):
+    if name in ("@region", "@property"):
+        pending.pop("regionIndex", None)
+        pending["roi"] = args[0]
+        return
     if name == "@calibration":
         pending.setdefault("calibration", {}).update(args[0])
         return

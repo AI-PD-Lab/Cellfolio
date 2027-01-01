@@ -31,11 +31,88 @@ function recordedStepInfo({ roi: r, position, params, display, calibration, regi
   }
   return values.length ? '<em>' + esc(values.join(' · ')) + '</em>' : ''
 }
+// Compare resolved vector selections against the plane used by this preview.
+// This map never evaluates a recording or guesses a contour from a raster mask.
+function recorderRegions(container, preview, state, plan) {
+  const shape = state.shape
+  const w = shape.x,
+    h = shape.y
+  const groups = []
+  const steps = plan.recipe.steps
+  let active,
+    points = 0
+  for (const [index, entry] of [...steps, plan.recipe].entries()) {
+    if (entry.op && /^(?:image\.|stacks\.|type\.|color\.)/.test(entry.op)) break
+    if (entry.roi) {
+      if (entry.roi.type === 'mask') break
+      active = groups.length
+      groups.push({ roi: entry.roi, index })
+      points += entry.roi.points?.length || 1
+    } else if ('regionIndex' in entry || entry.roi === null) active = undefined
+    const row = preview.children[index]
+    if (row?.hasAttribute('data-line') && active != null) row.dataset.map = active
+    if (entry.op?.startsWith('selection.') && entry.op !== 'selection.add_to_manager') active = undefined
+  }
+  if (!groups.length || points > 15000 || !w || !h || !state.thumbnail?.startsWith('data:image/')) return
+  const fmt = (n) => String(Number(n) || 0)
+  const d = Math.min(w, h)
+  const path = (r) => {
+    if (r.type === 'rect')
+      return `<rect x="${fmt(r.x)}" y="${fmt(r.y)}" width="${fmt(r.w)}" height="${fmt(r.h)}"/>`
+    if (r.type === 'oval')
+      return `<ellipse cx="${fmt(r.x + r.w / 2)}" cy="${fmt(r.y + r.h / 2)}" rx="${fmt(r.w / 2)}" ry="${fmt(r.h / 2)}"/>`
+    if (r.type === 'line') return `<path d="M${fmt(r.x1)},${fmt(r.y1)} L${fmt(r.x2)},${fmt(r.y2)}"/>`
+    if (!r.points) return ''
+    if (r.type === 'point')
+      return r.points.map(([x, y]) => `<circle cx="${fmt(x)}" cy="${fmt(y)}" r="${d * 0.014}"/>`).join('')
+    return (
+      '<path d="M' +
+      r.points.map(([x, y]) => fmt(x) + ',' + fmt(y)).join(' L') +
+      (r.type === 'polyline' ? '' : ' Z') +
+      '"/>'
+    )
+  }
+  const title = groups.length + ' region' + (groups.length === 1 ? '' : 's') + ' · preview'
+  container.innerHTML = `<svg role="img" aria-label="${esc(title)}" viewBox="0 0 ${fmt(w)} ${fmt(h)}">
+   <image width="${fmt(w)}" height="${fmt(h)}" preserveAspectRatio="none"/>
+   ${groups
+     .map(({ roi, index }, i) => {
+       const name = roi.name || 'Region ' + (i + 1)
+       const line = plan.steps[index]?.regionLine || plan.steps[index]?.line || plan.regionLine
+       return `<g data-map="${i}" ${line ? 'data-line="' + line + '"' : ''}><title>${esc(name)}${line ? ' · Line ' + line : ''}</title>${path(roi)}</g>`
+     })
+     .join('')}</svg><figcaption>${esc(title)}</figcaption>`
+  container.querySelector('image').setAttribute('href', state.thumbnail)
+  container.hidden = false
+  const caption=container.querySelector('figcaption')
+  const highlight = (id) => {
+    if(!caption.isConnected)return
+    for (const node of container.parentNode.querySelectorAll('[data-map]'))
+      node.classList.toggle('is-spot', node.dataset.map === id)
+    const group = groups[id]
+    caption.textContent = group
+      ? (group.roi.name || 'Region ' + (Number(id) + 1)) +
+        ' · ' +
+        (group.index < steps.length ? 'Step ' + (group.index + 1) : 'Final selection')
+      : title
+  }
+  const follow = (e) => highlight(e.target.closest('[data-map]')?.dataset.map)
+  const review = container.parentNode
+  const clear = () => highlight(document.activeElement?.closest?.('.ijm-preview [data-map]')?.dataset.map)
+  review.onpointerover = follow
+  review.onpointerleave = clear
+  for (const node of preview.querySelectorAll('button[data-map]')) {
+    node.onfocus = follow
+    node.onblur = () => highlight()
+  }
+}
+
 // ImageJ recordings are translated to the same reviewed steps as the tool list.
 // Code typed here is never forwarded to an interpreter or to Fiji.
 function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch }) {
   const send = (input) => LabUI.request('image_macro', input, ui.events.signal)
-  const current = recipe.steps.length > 0
+  const current =
+    recipe.steps.length > 0 || recipe.roi != null || recipe.regionIndex != null || !!recipe.rois?.length
   const btn = (id, icon, label, cls = '') =>
     '<button type="button" class="' +
     cls +
@@ -72,7 +149,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
     '<select data-ijm="mode" aria-label="Apply recording" ' +
     (current ? '' : 'hidden') +
     '><option value="append">After my steps</option><option value="replace">Replace my steps</option></select></div>' +
-    '<div class="ijm-preview lab-scroll" data-ijm="preview"></div>' +
+    '<div class="ijm-review"><figure hidden data-ijm="geometry"></figure><div class="ijm-preview lab-scroll" data-ijm="preview"></div></div>' +
     '<div class="lab-quiet">Check the translated steps and their scope before applying. Use Batch to fit a recording to multiple images.</div>' +
     '</section></div>'
   let guide,
@@ -103,6 +180,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
   const field = (k) => root.querySelector('[data-ijm="' + k + '"]')
   const area = field('source'),
     preview = field('preview'),
+    geometry = field('geometry'),
     form = root.closest('form'),
     error = form.querySelector('p.lab-error'),
     submit = form.querySelector('button[type=submit]')
@@ -234,6 +312,12 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
   submit.parentElement.prepend(batchAction)
   const alive = () => root.isConnected && ui.alive()
   const status = (msg, valid = false) => {
+    if (!valid) {
+      geometry.hidden = true
+      geometry.replaceChildren()
+      const review = geometry.parentNode
+      review.onpointerover = review.onpointerleave = null
+    }
     field('status').textContent = msg
     batchAction.disabled = !valid
     field('resolved').disabled = !valid
@@ -270,9 +354,18 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
     }
     try {
       const append = current && field('mode').value === 'append'
-      const { shape, calibration, display, rgb } = imageAt(append)
+      const state = imageAt(append)
+      const { shape, calibration, display, rgb, region, regions, regionCount } = state
+      const vector = (v) => {
+        if (!v) return null
+        const { id, outline, outlines, rle, ...geom } = v
+        return geom
+      }
       const image = {
         shape,
+        region: vector(region),
+        regions: regions?.map(vector),
+        regionCount,
         calibration,
         rgb,
         display: {
@@ -344,6 +437,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
           ...value.notes,
           ...(n ? [] : ['The recording changes the region, display, stack position or calibration.']),
         ])
+      recorderRegions(geometry, preview, state, value)
     } catch (e) {
       if (alive() && ticket === serial) failure(e.message)
     }

@@ -718,6 +718,37 @@ Use `image_macro` with `source` to translate recorded commands into a recipe. Fo
 
 Check `bindings`, `notes` and `recipe.steps` before passing the recipe to `process_image` or `edit_image`. The example measures a 200 × 150 rectangle centered on the current plane. Stack positions in the recording start at 1. In the recipe they start at 0. Arrays start at 0 in both. The translator supports explicit arrays, simple arithmetic and bounded loops with integer strides. Each translated recipe can contain up to 80 steps. Translate again when dimensions, channel positions, display settings or calibration change.
 
+### Use a selection in a recording
+
+With `image_macro`, pass `image.region` for the active vector selection and `image.regions` for saved regions. Use pixel coordinates. This example measures the reference, moves a copy ten pixels beyond the right edge, and measures the second region. The resolved recipe holds both rectangles.
+
+```json
+{
+  "image": {
+    "shape": {
+      "x": 400,
+      "y": 300
+    },
+    "region": {
+      "type": "rect",
+      "x": 40,
+      "y": 20,
+      "w": 60,
+      "h": 90,
+      "name": "Reference"
+    }
+  },
+  "source": "getSelectionBounds(x,y,w,h); run(\"Measure\"); Roi.translate(w+10,0); Roi.setName(\"Neighbor\"); run(\"Measure\");",
+  "review": true
+}
+```
+
+`getSelectionBounds` uses the image bounds when no selection exists. Read subpixel limits with `Roi.getFloatBounds`, vertices with `Roi.getCoordinates`, or up to 5,000 contained pixel coordinates with `Roi.getContainedPoints`. Use `getLine` to read both endpoints and the width. Check `selectionType`, `selectionName` or `selectionContains(x,y)` before choosing a branch. `Roi.move` places the top left of the bounds at a new position, and `Roi.translate` applies a relative offset. Use `roiManager("count")` and a zero-based `roiManager("Select",i)` to read a saved region. `RoiManager.getIndex(name)` returns the first matching index. `RoiManager.selectByName(name)` selects it. `steps[].regionLine` locates the geometry instruction.
+
+Review the resolved selection after changing the source or a saved region. A composite mask can supply bounds, but a single outline cannot represent its holes or separate areas. When a command derives a new selection from the image, start a second recording on that result before reading its coordinates.
+
+### Choose a recording and its inputs
+
 For a file containing several named recordings, pass `review: true` and inspect `entries`. Use the zero-based `entry` index to choose one. Review `fields`, then pass an `inputs` object keyed by each field’s `key`. The output includes the choices taken in braced conditionals. An `issue` leaves the recipe unavailable until you correct the settings or choose a supported recording.
 
 ```json

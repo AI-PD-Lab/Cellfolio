@@ -12,6 +12,7 @@ import math
 import re
 from core import require, integer
 from ijm_frame import QUERIES, SCALARS
+from ijm_selection import READS as SELECTION_READS
 from ijm_inputs import Inputs, PROMPTS, GETTERS
 
 MAX_TEXT = 65536
@@ -166,6 +167,9 @@ class Reader:
         self.take("(")
         outputs = []
         for i, v in enumerate(values):
+            if isinstance(v, list):
+                self.cost += len(v)
+                require(self.cost <= 75000, "Reduce the size of the selection arrays.")
             if i:
                 self.take(",")
             key = self.take(kind="name")
@@ -177,7 +181,10 @@ class Reader:
 
     def variable(self, name):
         require(
-            name not in self.names and name not in ("true", "false", "newArray", "PI") and name not in SCALARS,
+            name not in self.names
+            and name not in ("true", "false", "newArray", "PI")
+            and name not in SCALARS
+            and name not in SELECTION_READS,
             "Choose another variable.",
         )
         require(
@@ -238,7 +245,7 @@ class Reader:
             token = self.items[self.at][0]
             line = self.line
             key = self.take()
-            if key in ("Math", "Stack", "Array", "Dialog") and self.next == ".":
+            if key in ("Math", "Stack", "Array", "Dialog", "Roi", "RoiManager") and self.next == ".":
                 self.take(".")
                 key += "." + self.take(kind="name")
             if token == "string":
@@ -255,6 +262,10 @@ class Reader:
                 v = math.pi
             elif key in MATH or key in ("d2s", "lengthOf"):
                 v = constant(key, self.args(depth + 1))
+            elif key in SELECTION_READS:
+                require(self.frame is not None, "Provide an image selection.")
+                args = self.args(depth + 1) if self.next == "(" else []
+                v = self.frame.selection.value(key, args)
             elif key in SCALARS:
                 if key != "nSlices" or self.next == "(":
                     self.take("(")

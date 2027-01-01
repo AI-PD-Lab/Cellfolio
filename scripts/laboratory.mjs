@@ -698,12 +698,15 @@ export const laboratoryTools = [
       image: {
         type: 'object',
         description:
-          'For metadata reads use the active process_image images[image] description. The translator reads numeric metadata from shape {x,y,c,z,t}, display (zero-based c,z,t,mode and channels), calibration and rgb. No image bytes are needed. Re-translate if input dimensions change.',
+          'For metadata reads use the active process_image images[image] description. The translator reads numeric metadata from shape {x,y,c,z,t}, display (zero-based c,z,t,mode and channels), calibration and rgb. Supply region for active vector geometry and regions for saved selections in pixel coordinates. No image bytes are needed. Re-translate after image or region changes.',
         properties: {
           shape: obj({ x: index, y: index, c: index, z: index, t: index }),
           display: { type: 'object' },
           calibration: state.calibration,
           rgb: { type: 'boolean' },
+          region: state.roi,
+          regions: list(roi, 1000),
+          regionCount: index,
         },
       },
       preferFiji: {
