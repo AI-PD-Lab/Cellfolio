@@ -24,6 +24,20 @@ class BookProject(unittest.TestCase):
                 archive.writestr(path, json.dumps(obj) if path.endswith(".json") else obj)
         return import_table(dict(format="prism", bytes=base64.b64encode(raw.getvalue()).decode(), **kw))
 
+    def test_bad_optional_drawings_never_block_access_to_tables(self):
+        for payload in [
+            b"other",
+            b"PCFFGRA4" + b"\x01\x80" + b"\x00" * 4 + b"\x02\x40",
+            b"PCFFGRA4" + (b"\x01\x80" + b"\x00" * 4) * 300,
+            b"PCFFGRA4" + b"\x01\x80" + b"\xff" * 4 + b"\x01\x40",
+            b"x" * (4 * 1024**2 + 1),
+        ]:
+            self.data["graphs/first/data.bin"] = payload
+            doc = self.book(listOnly=True, includeResults=True)
+            self.assertEqual(len(doc["details"]), 6)
+            self.assertNotIn("drawing", doc["project"]["graphs"][0])
+            self.assertTrue(any("Skipped 1 unrecognized" in note for note in doc["notes"]))
+
     def test_graph_inputs_layout_and_views(self):
         doc = self.book(listOnly=True)
         self.assertEqual(len(doc["details"]), 5)

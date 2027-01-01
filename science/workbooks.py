@@ -400,7 +400,7 @@ def modern(raw, stack, payload):
     notes = ["Check exclusions, category codes and subcolumn order against the original before analysis."]
     if skipped:
         notes.append(f"Skipped {skipped} sheet(s) without embedded CSV data.")
-    links = project(document, paths, read, meta, tables, identifiers, payload.get("records"), notes)
+    links = project(document, paths, read, meta, tables, identifiers, payload.get("records"), notes, drawings=z)
 
     def get(i, params):
         tb, prefix = tables[i]

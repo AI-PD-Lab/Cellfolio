@@ -49,7 +49,19 @@ const FigurePanels = (() => {
       result[k] = value[k] ?? false
       check(typeof result[k] === 'boolean', 'Choose whether to use ' + k + '.')
     }
+    if (value.manual != null) {
+      check(typeof value.manual === 'boolean', 'Choose grid or custom positions.')
+      if (value.manual) result.manual = true
+    }
     return result
+  }
+  function slot(input) {
+    check(input && typeof input === 'object' && !Array.isArray(input), 'Give a panel position on the page.')
+    const { x, y, w, h } = input
+    for (const [k, v] of Object.entries({ x, y, w, h }))
+      number(v, k === 'w' || k === 'h' ? 0.004 : 0, 1, 'panel ' + k + ' as a fraction of the page')
+    check(x + w <= 1.0000001 && y + h <= 1.0000001, 'Keep the panel inside the page.')
+    return { x: Math.min(x, 1 - w), y: Math.min(y, 1 - h), w, h }
   }
   function spec(v) {
     const align = v.align ?? 'center'
@@ -61,6 +73,7 @@ const FigurePanels = (() => {
       spanY: number(v.spanY ?? 1, 1, 8, 'a panel row span', true),
       scale: number(v.scale ?? 1, 0.05, 1, 'an artwork scale'),
       align,
+      ...(v.slot != null ? { slot: slot(v.slot) } : {}),
     }
   }
   const decors = ['letter', 'heading', 'frame']
@@ -81,7 +94,13 @@ const FigurePanels = (() => {
       }
       return out
     })
-    return { settings: settings(layout.settings), panels }
+    const config = settings(layout.settings)
+    if (config.manual)
+      check(
+        panels.every((v) => v.slot),
+        'Set a position for each panel before using a custom layout.',
+      )
+    return { settings: config, panels }
   }
   function duplicate(source, destination) {
     const ids = new Map()
@@ -110,6 +129,26 @@ const FigurePanels = (() => {
     check(panels.length && panels.length <= 36, 'Select 1 to 36 panels.')
     const s = settings(options),
       cols = s.columns
+    if (s.manual) {
+      const pad = s.frames ? Math.min(14, s.size * 0.42) : 0
+      return panels.map((v, i) => {
+        const p = spec(v),
+          box = p.slot
+        check(box, 'Set a position for panel ' + (i + 1) + '.')
+        const x = doc.w * box.x,
+          y = doc.h * box.y,
+          w = doc.w * box.w,
+          h = doc.h * box.h
+        const mark = letter(s, p, i)
+        const header = mark || (s.titles && p.name) ? s.size * 1.52 : 0
+        const inner = { x: x + pad, y: y + pad + header, w: w - 2 * pad, h: h - 2 * pad - header }
+        check(
+          inner.w >= 19.999 && inner.h >= 19.999,
+          'Enlarge panel ' + (i + 1) + ' or reduce its label size.',
+        )
+        return { x, y, w, h, inner, pad, mark }
+      })
+    }
     const occupied = new Set()
     let rows = 1,
       cursor = 0

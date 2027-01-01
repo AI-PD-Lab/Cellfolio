@@ -1,4 +1,4 @@
-"""Read the public project descriptors. Only plain JSON fields and CSV data are used."""
+"""Read project descriptors and their relationships. Observations come from CSV only."""
 
 from __future__ import annotations
 
@@ -296,7 +296,7 @@ def native(kind, p, r):
             )
 
 
-def project(document, paths, read, meta, tables, sheet_ids, collect, notes):
+def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, drawings=None):
     """Inventory graph → data and layout → graph edges even when some inputs are missing."""
     sheets = obj(document.get("sheets"))
     attributes = obj(document.get("sheetAttributesMap"))
@@ -417,13 +417,17 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes):
         require(total <= 50000, "Choose a project with fewer cross-references.")
         entry["graphs"] = [graph_index.get(k) for k in links]
         output["layouts"].append(entry)
+    if drawings is not None and (graph_ids or layout_ids):
+        import workbook_drawing
+
+        workbook_drawing.recover(drawings, output, graph_ids, layout_ids, notes)
     if broken:
         notes.append(f"Skipped {broken} unreadable project descriptor(s).")
     if reported:
         notes.append(f"Limited {reported} large analysis record(s). Full records remain in the original file.")
     if graph_ids or layout_ids:
         notes.append(
-            "Graph titles, data links and layout membership are available. Rebuilt graphs use a new editable layout and style."
+            "Graph titles, data links and layout membership are available. Check rebuilt graphs against the original. Not all formatting carries over."
         )
     if analysis_ids:
         notes.append("Saved results are snapshots. Review methods and settings before calculating again.")

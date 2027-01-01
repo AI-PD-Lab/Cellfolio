@@ -279,6 +279,53 @@
   width: 100%;
   height: 100%;
 }
+#apStudio:not(.ap-custom) #apManualHint,
+#apStudio #apSlotFields[hidden],
+#apStudio #apSpans[hidden] {
+  display: none;
+}
+#apStudio #apSlotFields {
+  display: grid;
+  gap: 7px;
+}
+#apStudio.ap-custom #apPaper [data-panel] {
+  cursor: move;
+  touch-action: none;
+  outline-offset: 0;
+}
+#apStudio.ap-custom #apPaper [aria-pressed='true'] {
+  z-index: 2;
+}
+#apPaper [data-handle] {
+  position: absolute;
+  display: none;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  background: white;
+  border: 1.75px solid #6742dc;
+  border-radius: 3px;
+  box-shadow: 0 1px 3px #24165729;
+}
+#apPaper button[aria-pressed='true'] [data-handle] {
+  display: block;
+}
+#apPaper .ap-guide-x,
+#apPaper .ap-guide-y {
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: #008b88;
+  pointer-events: none;
+  z-index: 3;
+}
+#apPaper .ap-guide-x {
+  width: 1px;
+  height: 100%;
+}
+#apPaper .ap-guide-y {
+  height: 1px;
+  width: 100%;
+}
 #apStudio #apPaper button {
   position: absolute;
   border: 0;

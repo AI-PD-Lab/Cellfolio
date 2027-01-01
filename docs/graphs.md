@@ -49,12 +49,22 @@ A grouped mean with standard deviation is available when every observed group an
 
 Open a compressed data project in **Data & graphs → Import**. Choose **Rebuild figure** to see how its worksheets, calculations, graphs and layouts fit together. For a table on its own, keep the worksheet picker open. The project reader uses the embedded descriptors and values. It never runs file commands.
 
-1. Choose a recorded layout or individual **Graphs**. Each entry identifies its inputs. Entries without data links stay unavailable. Cellfolio uses its own drawing styles, panel sizes and positions.
+1. Choose a recorded layout or individual **Graphs**. Each entry identifies its inputs. Entries without data links stay unavailable. If every graph in a layout has a matching position, **Prefer saved positions** starts with that arrangement. Choose a grid to reflow the panels.
 2. Check which columns represent raw observations and which contain summaries. Graphs can use adjacent replicates, stored error bars, grouped observations and time series. A saved fitted curve appears as a separate trace. It stays fixed if the input values change.
 3. Choose **Recalculate** to run a supported method on the original observations. Review the input order, model assumptions and settings. Available choices depend on the recorded design. They include two-sided comparisons, one-way and two-way ANOVA, column normality tests, fixed-baseline trapezoid areas and time-to-event estimates.
 4. Open **Check values** to compare recognized statistics with the stored numbers. The check uses full precision and a relative tolerance of 10⁻⁸. Agreement applies only to the fields shown. Review the test family, exclusions, sample sizes, intervals and measurement units separately.
 5. Under **Saved results**, keep the settings and values as an independent worksheet. Use **Sheets** for any extra data. **Sources** previews the selections and import notes. Original equations remain plain text.
 6. Choose a drawing style, adjust the layout and place the selection. A blank page can resize to the panels. Existing artwork stays on its own page. Double-click a linked graph to change how it draws the data.
+
+### Check the original drawing
+
+Where the workbook stores a recognized drawing, **Original graph** can recover graph and axis titles. You can also apply approximate label sizes and the closest plot proportions. **Legend names in order** assigns names by position only when the counts match. Check the names against the data, especially after reordering series.
+
+**Fit to data** keeps all values in view. **Saved if all values fit** uses recognized linear limits and tick intervals on axes where the data fit. **Fixed saved limits** can hide values. Check the warning and review the plot before placing it. An entirely disjoint range falls back to automatic limits. Broken or unsupported drawings leave the embedded tables available. Colors, annotations, exact font styling and non-linear axes may need manual work.
+
+<p align="center"><img src="images/workbook-drawing.png" width="930" alt="Recovered titles and saved axis ranges on one large and two small graphs with simulated values"></p>
+
+[Try the three-panel layout](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/recovered-panels.cfpack). Reopen **Layout → Assemble figure** to [move and resize the panels](guide.md#assemble-a-figure). The example uses simulated measurements.
 
 <p align="center"><img src="images/rebuild-project.png" width="930" alt="Three panels recovered from simulated data. The first includes a saved reference curve, means and individual observations."></p>
 

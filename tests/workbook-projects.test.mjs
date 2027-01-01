@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { workbookArtwork } from './workbook-artwork.mjs'
 import assert from 'node:assert/strict'
 import { engine as E } from '../scripts/common.mjs'
 import { service } from '../server/api.mjs'
@@ -201,4 +202,118 @@ test('Group and survival calculations share linked long sheets and preserve prio
   assert.ok(updated.updated.length >= 4)
   assert.equal(read(updated.id).sheets.find((v) => v.id === result.project[0].sheet).rows[2][2], 9)
   assert.equal(graphs(read(old.id)).length, 1)
+})
+test('Saved drawings bind by graph identity, preserve labels and positions and remain editable in MCP', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, read } = env
+  const source = { format: 'prism', bytes: workbookArtwork().toString('base64') }
+  const inv = await run('read_worksheet', { ...source, includeResults: true, listOnly: true })
+  const { graphs: links, layouts } = inv.project
+  assert.equal(links[0].drawing.labels.x.text, 'Time (h)')
+  assert.equal(links[1].drawing.labels.x, undefined)
+  assert.equal(links[2].drawing.labels.y.text, 'Rate (µm/h)')
+  assert.equal(links[0].drawing.labels.title.points, 15)
+  assert.deepEqual(links[0].drawing.axes.y, { min: 0, max: 12, step: 3 })
+  assert.deepEqual(
+    layouts[0].drawing.panels.map((b) => b.graph),
+    [2, 0, 1],
+  )
+  for (const opt of [
+    { layout: 0, sourceRanges: 'all' },
+    { layout: 0, sourceLabels: 1 },
+    { layout: 0, graphs: [4], sourceLayout: true },
+    { graphs: [0], sourceLayout: true },
+  ]) {
+    assert.throws(() => P.plan(inv, opt))
+  }
+  const project = {
+    layout: 0,
+    sourceType: true,
+    sourceLegend: true,
+    sourceRanges: 'safe',
+    arrange: { destination: 'fit', frames: true, slices: true },
+  }
+  const live = await importBook(project, { file: source, dryRun: false })
+  const d = E.validate(JSON.parse(JSON.stringify(read(live.id)))),
+    charts = graphs(d)
+  assert.equal(d.panelLayout.settings.manual, true)
+  assert.equal(d.slices.length, 3)
+  assert.deepEqual([d.w, d.h], [1440, 1800])
+  assert.deepEqual(
+    charts.map((c) => c.title),
+    ['Relative signal', 'Final intensity', 'Change in signal'],
+  )
+  assert.equal(charts[0].style.y, 'Response (a.u.)')
+  assert.equal(charts[0].style.titleSize, 20)
+  assert.equal(charts[0].style.xMax, 6)
+  assert.equal(charts[2].style.yStep, 3)
+  assert.equal(charts[2].style.tones[0].name, 'Rate')
+  assert.equal(charts[1].style.x, undefined)
+  assert.ok(charts.every((c) => c.link || c.composition))
+  const [a, b, c] = live.positions
+  assert.ok(a.y < b.y && b.y === c.y && b.x < c.x && a.w > 2 * b.w)
+  const saved = d.panelLayout.panels.map((p) => ({ id: p.id, slot: { ...p.slot } }))
+  const moved = structuredClone(saved)
+  moved[2].slot.x -= 0.01
+  const reflow = await run('assemble_panels', {
+    id: live.id,
+    panels: moved,
+    manual: true,
+    labels: 'upper',
+    slices: true,
+  })
+  assert.notEqual(live.id, reflow.id)
+  assert.equal(read(live.id).slices[2].x, c.x)
+  const movedDoc = read(reflow.id)
+  assert.ok(Math.abs(reflow.panels[2].box.x - (c.x - 14.4)) < 1e-8)
+  assert.equal(movedDoc.slices[2].x, reflow.panels[2].box.x)
+  assert.equal(graphs(movedDoc)[2].style.y, 'Rate (µm/h)')
+  await assert.rejects(
+    run('assemble_panels', {
+      id: live.id,
+      manual: true,
+      panels: saved.map((v) => ({ ...v, slot: { x: 0.5, y: 0, w: 0.9, h: 0.8 } })),
+    }),
+    /inside the page/,
+  )
+  const grid = await run('assemble_panels', { id: reflow.id, manual: false, columns: 3 })
+  assert.equal(read(grid.id).panelLayout.settings.manual, undefined)
+  assert.equal(read(reflow.id).panelLayout.settings.manual, true)
+  const reset = await importBook(
+    { layout: 0, sourceLabels: false, sourceLayout: false },
+    { file: source, dryRun: false },
+  )
+  const original = graphs(read(reset.id))
+  assert.equal(reset.positions, undefined)
+  assert.equal(original[0].title, 'Signal trajectory')
+  assert.equal(original[0].style.xMax, undefined)
+})
+test('Unsafe clipping is opt-in. Unsupported or incomplete drawings keep the worksheet links.', async (t) => {
+  const env = api(t)
+  if (!env) return
+  const { run, importBook, read } = env
+  const source = { format: 'prism', bytes: workbookArtwork({ limit: 3 }).toString('base64') }
+  for (const mode of ['safe', 'saved']) {
+    const live = await importBook({ graphs: [0], sourceRanges: mode }, { file: source, dryRun: false })
+    assert.equal(graphs(read(live.id))[0].style.yMax, mode === 'saved' ? 3 : undefined)
+    assert.ok(live.project[0].drawing.outside.includes('y'))
+    assert.match(live.notes.join(' '), mode === 'saved' ? /can hide values/ : /Automatic limits/)
+  }
+  const broken = workbookArtwork({
+    change(files) {
+      files['graphs/first/data.bin'] = files['graphs/first/data.bin'].subarray(0, 125)
+      files['graphs/third/data.bin'].writeUInt32LE(0xffffffff, 10)
+      files['layouts/page/data.bin'] = Buffer.from('PCFFGRA4invalid')
+    },
+  })
+  const file = { format: 'prism', bytes: broken.toString('base64') }
+  const list = await run('read_worksheet', { ...file, includeResults: true, listOnly: true })
+  assert.equal(list.project.graphs[0].drawing, undefined)
+  assert.equal(list.project.graphs[2].drawing, undefined)
+  assert.equal(list.project.layouts[0].drawing, undefined)
+  assert.match(list.notes.join(' '), /Skipped 2/)
+  const fallback = await importBook({ layout: 0 }, { file, dryRun: false })
+  assert.equal(graphs(read(fallback.id)).length, 3)
+  assert.equal(read(fallback.id).panelLayout.settings.manual, undefined)
 })

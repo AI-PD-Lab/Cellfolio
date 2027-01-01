@@ -243,3 +243,45 @@ test('MCP remeasures the assembled image and refreshes only the corresponding tr
   assert.deepEqual(series(d), series(first))
   assert.deepEqual(P.read(second), P.read(first))
 })
+
+test('Custom slots resize with the page, keep group and slice IDs and reject ambiguous bounds', () => {
+  const slots = [
+    { x: 0.05, y: 0.04, w: 0.9, h: 0.51 },
+    { x: 0.05, y: 0.59, w: 0.42, h: 0.37 },
+    { x: 0.5, y: 0.59, w: 0.45, h: 0.37 },
+  ]
+  const sources = data().map((p, i) => ({ ...p, slot: slots[i] }))
+  const { doc, panels } = P.build(E, { ...settings, manual: true, fitHeight: true }, sources)
+  for (const [i, p] of panels.entries()) {
+    const s = slots[i],
+      { x, y, w, h } = p.box
+    assert.deepEqual([x, y, w, h], [s.x * doc.w, s.y * doc.h, s.w * doc.w, s.h * doc.h])
+    inside(p.box, box(doc, p))
+  }
+  assert.equal(doc.h, 1200)
+  const revised = P.build(
+    E,
+    { width: 2440, height: 1500 },
+    undefined,
+    E.validate(JSON.parse(JSON.stringify(doc))),
+  )
+  for (const [i, p] of revised.panels.entries()) {
+    const s = slots[i]
+    assert.equal(p.id, panels[i].id)
+    assert.equal(p.slice, panels[i].slice)
+    assert.equal(p.box.x, s.x * 2440)
+    assert.equal(p.box.h, s.h * 1500)
+    inside(p.box, box(revised.doc, p))
+  }
+  for (const slot of [
+    null,
+    { x: 0, y: 0, w: 1 },
+    { x: 0, y: 0, w: 1, h: -1 },
+    { x: '1', y: 0, w: 0.2, h: 0.2 },
+    { x: 0.91, y: 0, w: 0.12, h: 1 },
+    { x: 0, y: 0, w: 0.005, h: 0.005 },
+  ])
+    assert.throws(() => P.build(E, { manual: true }, [{ ...sources[0], slot }]))
+  assert.throws(() => P.build(E, { manual: 'true' }, sources))
+  assert.throws(() => P.build(E, { manual: true }, data()))
+})

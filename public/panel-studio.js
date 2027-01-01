@@ -137,7 +137,9 @@ const PanelStudio = (() => {
               ${editing ? '' : action('remove', 'trash-2', 'Remove panel', '', true)}
             </div>
             <div class="ap-pair ap-titled"><label>Letter<input id="apLabel" maxlength="12" placeholder="Auto"></label><label>Title<input id="apCaption" maxlength="80"></label></div>
-            <div class="ap-pair">${num('SpanX', 'Cols wide', 1, 8)}${num('SpanY', 'Rows tall', 1, 8)}</div>
+            <div id="apSlotFields" hidden><div class="ap-pair">${num('SlotX', 'X (%)', 0, 100, 0.1)}${num('SlotY', 'Y (%)', 0, 100, 0.1)}</div>
+             <div class="ap-pair">${num('SlotW', 'Width (%)', 0.4, 100, 0.1)}${num('SlotH', 'Height (%)', 0.4, 100, 0.1)}</div></div>
+            <div class="ap-pair" id="apSpans">${num('SpanX', 'Cols wide', 1, 8)}${num('SpanY', 'Rows tall', 1, 8)}</div>
             <div class="ap-pair">${select(
               'Align',
               'Position',
@@ -173,6 +175,8 @@ const PanelStudio = (() => {
             ]
               .map(([k, ic, t]) => action(k, ic, t, 'border', true))
               .join('')}</div>
+            ${check('Manual', 'Custom positions')}
+            <p id="apManualHint">Drag or resize panels. Margin and gap set the snap guides. Alt or Option skips snapping. Shift constrains the drag. Use arrow keys to nudge.</p>
             ${num('Columns', 'Columns', 1, 8)}
             <div class="ap-pair">${num('Margin', 'Margin', 0, 1800)}${num('Gap', 'Gap', 0, 1200)}</div>
             ${check('SameScale', 'Keep a common scale')}
@@ -220,6 +224,7 @@ const PanelStudio = (() => {
     }
     const val = (k) => Number(f(k).value)
     const optionKeys = [
+      'manual',
       'columns',
       'margin',
       'gap',
@@ -239,7 +244,7 @@ const PanelStudio = (() => {
         width: val('Width'),
         height: val('Height'),
         printWidth: val('PrintWidth'),
-        fitHeight: f('FitHeight').checked,
+        fitHeight: !manual() && f('FitHeight').checked,
         shareData: f('Share').checked,
       }
       for (const k of optionKeys) {
@@ -249,6 +254,228 @@ const PanelStudio = (() => {
       }
       return settings
     }
+    const manual = () => f('Manual').checked
+    const paper = f('Paper')
+    const fields = ['X', 'Y', 'W', 'H']
+    let activeMove, restoreFocus
+    function positionFields() {
+      const b = inputs[current]?.slot
+      if (!manual() || !b) return
+      for (const field of fields)
+        f('Slot' + field).value = Number((b[field.toLowerCase()] * 100).toFixed(4))
+    }
+    function slotMode() {
+      const on = manual()
+      root.classList.toggle('ap-custom', on)
+      f('SlotFields').hidden = !on
+      f('Spans').hidden = on
+      for (const key of ['Columns', 'FitHeight']) f(key).disabled = on
+      if (on) {
+        if (inputs.some((p) => !p.slot)) {
+          let grid
+          if (result?.panels?.length === inputs.length) {
+            const { w, h } = result.doc
+            grid = result.panels.map(({ box: b }) => ({ x: b.x / w, y: b.y / h, w: b.w / w, h: b.h / h }))
+          }
+          inputs.forEach((v, i) => {
+            v.slot ??= grid?.[i] || starter(i)
+          })
+        }
+        positionFields()
+      }
+    }
+    function starter(i) {
+      // Keep new artwork inside the page without moving any existing panel.
+      const k = i % 6
+      return { x: 0.08 + k * 0.065, y: 0.08 + k * 0.065, w: 0.48, h: 0.42 }
+    }
+    function limits(move) {
+      const pad = f('Frames').checked ? Math.min(14, val('Size') * 0.42) : 0
+      const top = f('Labels').value !== 'none' || f('Titles').checked ? val('Size') * 1.52 : 0
+      return { w: (20 + 2 * pad) / move.w, h: (20 + 2 * pad + top) / move.h }
+    }
+    function constrain(first, delta, bounds, low, high) {
+      return Math.max(low, Math.min(high, first + delta / bounds))
+    }
+    function snapSlot(next, move, off) {
+      if (off) return []
+      const guides = []
+      for (const [axis, len] of [
+        ['x', 'w'],
+        ['y', 'h'],
+      ]) {
+        const left = move.handle.includes(axis === 'x' ? 'w' : 'n')
+        const right = move.handle.includes(axis === 'x' ? 'e' : 's')
+        if (move.handle && !left && !right) continue
+        const margin = val('Margin') / move[len]
+        const marks = [0, 0.5, 1, margin, 1 - margin]
+        for (const [i, v] of inputs.entries()) {
+          if (i === move.index || !v.slot) continue
+          const b = v.slot
+          marks.push(
+            b[axis],
+            b[axis] + b[len] / 2,
+            b[axis] + b[len],
+            b[axis] - val('Gap') / move[len],
+            b[axis] + b[len] + val('Gap') / move[len],
+          )
+        }
+        let target,
+          best = 6 / move.rect[len === 'w' ? 'width' : 'height']
+        const offsets = left ? [0] : right ? [next[len]] : [0, next[len] / 2, next[len]]
+        const min = limits(move)[len]
+        for (const offset of offsets)
+          for (const mark of marks) {
+            const delta = mark - offset - next[axis]
+            const value = right ? next[axis] : mark - offset,
+              size = next[len] + (left ? -delta : right ? delta : 0),
+              diff = Math.abs(delta)
+            if (value >= 0 && size >= min && value + size <= 1.00000001 && diff < best) {
+              best = diff
+              target = { value, size, mark, axis }
+            }
+          }
+        if (target) {
+          next[axis] = target.value
+          next[len] = target.size
+          guides.push(target)
+        }
+      }
+      return guides
+    }
+    function reshape(move, e) {
+      const { slot, handle, rect } = move
+      let dx = e.clientX - move.x,
+        dy = e.clientY - move.y
+      const next = { ...slot }
+      if (!handle) {
+        if (e.shiftKey) Math.abs(dx) > Math.abs(dy) ? (dy = 0) : (dx = 0)
+        next.x = constrain(slot.x, dx, rect.width, 0, 1 - slot.w)
+        next.y = constrain(slot.y, dy, rect.height, 0, 1 - slot.h)
+      } else {
+        const { w, h } = limits(move)
+        const left = handle.includes('w'),
+          top = handle.includes('n')
+        const width = left ? slot.x + slot.w : 1 - slot.x
+        const height = top ? slot.y + slot.h : 1 - slot.y
+        if (/[ew]/.test(handle)) next.w = constrain(slot.w, left ? -dx : dx, rect.width, w, width)
+        if (/[ns]/.test(handle)) next.h = constrain(slot.h, top ? -dy : dy, rect.height, h, height)
+        if (e.shiftKey && handle.length === 2) {
+          const ratio = Math.max(
+            w / slot.w,
+            h / slot.h,
+            Math.min(
+              width / slot.w,
+              height / slot.h,
+              Math.abs(dx) > Math.abs(dy) ? next.w / slot.w : next.h / slot.h,
+            ),
+          )
+          next.w = slot.w * ratio
+          next.h = slot.h * ratio
+        }
+        if (left) next.x = Math.max(0, slot.x + slot.w - next.w)
+        if (top) next.y = Math.max(0, slot.y + slot.h - next.h)
+      }
+      move.guides = snapSlot(next, move, e.altKey || e.shiftKey)
+      inputs[move.index].slot = next
+      positionFields()
+      refresh()
+    }
+    paper.onpointerdown = (e) => {
+      const button = e.target.closest('button[data-panel]')
+      if (!manual() || !button || !result || e.button !== 0 || activeMove) return
+      e.preventDefault()
+      selected(+button.dataset.panel)
+      button.focus({ preventScroll: true })
+      const { w, h } = result.doc
+      activeMove = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        index: current,
+        w,
+        h,
+        slot: { ...inputs[current].slot },
+        handle: e.target.dataset.handle || '',
+        rect: paper.getBoundingClientRect(),
+      }
+      paper.setPointerCapture(e.pointerId)
+    }
+    paper.onpointermove = (e) => {
+      if (activeMove?.id !== e.pointerId) return
+      if (!activeMove.changed && Math.hypot(e.clientX - activeMove.x, e.clientY - activeMove.y) < 2) return
+      activeMove.changed = true
+      reshape(activeMove, e)
+    }
+    function finishMove(cancel) {
+      const prev = activeMove
+      activeMove = null
+      if (!prev) return
+      if (paper.hasPointerCapture(prev.id)) paper.releasePointerCapture(prev.id)
+      if (!prev.changed) return
+      if (cancel) inputs[prev.index].slot = prev.slot
+      restoreFocus = prev.index
+      positionFields()
+      refresh()
+    }
+    paper.onpointerup = (e) => {
+      if (activeMove?.id === e.pointerId) finishMove(false)
+    }
+    paper.onlostpointercapture = paper.onpointercancel = (e) => {
+      if (activeMove?.id === e.pointerId) finishMove(true)
+    }
+    root.addEventListener('cancel', (e) => {
+      if (!activeMove) return
+      e.preventDefault()
+      finishMove(true)
+    })
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activeMove) {
+        e.preventDefault()
+        e.stopPropagation()
+        finishMove(true)
+        return
+      }
+      if (!manual() || !e.target.closest('#apPaper [data-panel]') || !/^Arrow/.test(e.key)) return
+      e.preventDefault()
+      e.stopPropagation()
+      const index = +e.target.closest('[data-panel]').dataset.panel
+      if (index !== current) selected(index)
+      const b = inputs[current].slot
+      const vertical = ['ArrowUp', 'ArrowDown'].includes(e.key)
+      const axis = vertical ? 'y' : 'x',
+        extent = vertical ? 'h' : 'w'
+      const delta = (e.shiftKey ? 10 : 1) * (['ArrowLeft', 'ArrowUp'].includes(e.key) ? -1 : 1)
+      b[axis] = constrain(b[axis], delta, val(vertical ? 'Height' : 'Width'), 0, 1 - b[extent])
+      restoreFocus = index
+      positionFields()
+      refresh()
+    })
+    function showSlots() {
+      if (!manual()) return
+      for (const button of paper.querySelectorAll('button[data-panel]')) {
+        for (const side of ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']) {
+          const handle = document.createElement('span')
+          handle.dataset.handle = side
+          handle.style.left = side.includes('w') ? '0' : side.includes('e') ? '100%' : '50%'
+          handle.style.top = side.includes('n') ? '0' : side.includes('s') ? '100%' : '50%'
+          handle.style.cursor = side + '-resize'
+          handle.setAttribute('aria-hidden', 'true')
+          button.append(handle)
+        }
+      }
+      for (const { mark, axis } of activeMove?.guides || []) {
+        const el = document.createElement('i')
+        el.className = 'ap-guide-' + axis
+        el.style[axis === 'x' ? 'left' : 'top'] = mark * 100 + '%'
+        paper.append(el)
+      }
+      const focus = activeMove?.index ?? restoreFocus
+      if (focus != null) {
+        paper.querySelector('[data-panel="' + focus + '"]')?.focus({ preventScroll: true })
+        restoreFocus = null
+      }
+    }
     function selected(index) {
       current = Math.max(0, Math.min(index, inputs.length - 1))
       const p = inputs[current]
@@ -256,6 +483,7 @@ const PanelStudio = (() => {
       if (!editing) cmd('replace').disabled = !p || !source || sourceLoading
       if (!p) return
       f('Pick').textContent = 'Panel ' + (current + 1)
+      positionFields()
       f('Caption').value = p.name
       f('Label').value = p.label || ''
       f('Align').value = p.align || 'center'
@@ -279,7 +507,7 @@ const PanelStudio = (() => {
             ) => `<button draggable="true" data-panel="${i}" aria-pressed="${i === current}" title="${esc(p.name || 'Panel ' + (i + 1))}">
         ${ico('grip-vertical')}<span class="ap-thumb" aria-hidden="true"></span>
         <span class="ap-list-name"><span class="clip">${esc(p.name || 'Untitled')}</span>
-        <small>Panel ${i + 1} · ${p.spanX || 1} × ${p.spanY || 1}</small></span></button>`,
+        <small>Panel ${i + 1} · ${manual() ? 'Custom' : (p.spanX || 1) + ' × ' + (p.spanY || 1)}</small></span></button>`,
           )
           .join('') || '<p>Add an artboard or selection to begin.</p>'
       lucide.createIcons({ root: f('List') })
@@ -330,6 +558,7 @@ const PanelStudio = (() => {
             })
             .join('')
           f('Paper').innerHTML = svg + hits
+          showSlots()
           // The thumbnails use the live SVG geometry, without a second copy
           // of any embedded images, proteins or raw data.
           const drawing = q('#apPaper > svg')
@@ -384,6 +613,8 @@ const PanelStudio = (() => {
       if (dims) [f('Width').value, f('Height').value, f('PrintWidth').value] = dims
     }
     function pattern(k) {
+      f('Manual').checked = false
+      slotMode()
       let columns =
         k === 'stack'
           ? 1
@@ -419,6 +650,7 @@ const PanelStudio = (() => {
           const old = inputs[current]
           inputs[current] = { ...old, artwork: p.artwork, name: p.name, orig: p.orig }
         } else {
+          if (manual()) p.slot = starter(inputs.length)
           inputs.push(p)
           if (inputs.length === 2 && val('Columns') === 1 && !root.dataset.custom) f('Columns').value = 2
         }
@@ -607,6 +839,10 @@ const PanelStudio = (() => {
       const key = e.target.id.slice(2)
       if (key === 'Source') return choose(+f('Source').value)
       if (key === 'Board' || key === 'File') return
+      if (key === 'Manual') {
+        slotMode()
+        drawList()
+      }
       if (key === 'Page') pageSize()
       if (['Width', 'Height', 'PrintWidth'].includes(key)) f('Page').value = 'custom'
       if (key === 'Columns') root.dataset.custom = 'yes'
@@ -631,6 +867,10 @@ const PanelStudio = (() => {
           spanY: val('SpanY'),
           align: f('Align').value,
         })
+        if (key.startsWith('Slot') && manual()) {
+          const prop = key.slice(-1).toLowerCase()
+          p.slot = { ...p.slot, [prop]: val(key) / 100 }
+        }
         if (key === 'Caption') f('Titles').checked = true
         drawList()
       }
@@ -662,6 +902,7 @@ const PanelStudio = (() => {
       f('PrintWidth').value = base.printWidth ?? 180
     } else pageSize()
     f('Paper').hidden = true
+    slotMode()
     drawList()
     root.showModal()
     selected(0)

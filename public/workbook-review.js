@@ -24,6 +24,7 @@ const WorkbookReview = (() => {
   function open(ui, { initial, get, file, recovery, excluded, back }) {
     const { project: p, details } = initial
     const canUse = DataExplorer.canUsePage(recovery.original)
+    const hasDrawing = p.graphs.some((g) => g.drawing?.labels || g.drawing?.axes)
     const hasGraphs = p.graphs.some((v) => !P.available(initial, v))
     const accepted = (l) =>
       l.graphs.length > 0 &&
@@ -53,7 +54,10 @@ const WorkbookReview = (() => {
     const marked = new Map()
     const pages = [
       ['', 'Custom selection'],
-      ...p.layouts.map((l, i) => [String(i), l.title + (accepted(l) ? '' : ' · incomplete')]),
+      ...p.layouts.map((l, i) => [
+        String(i),
+        l.title + (accepted(l) ? (l.drawing ? ' · positions' : '') : ' · incomplete'),
+      ]),
     ]
     ui.overlay(
       'Rebuild figure',
@@ -91,7 +95,7 @@ const WorkbookReview = (() => {
          'arrangement',
          'Arrange',
          [
-           ['auto', 'Automatic'],
+           ['auto', p.layouts.some((l) => l.drawing) ? 'Prefer saved positions' : 'Automatic'],
            ['grid', 'Grid'],
            ['feature', 'Focus'],
            ['banner', 'Wide top'],
@@ -119,6 +123,26 @@ const WorkbookReview = (() => {
        )}
        ${toggle('frames', 'Panel frames', false)}
        ${toggle('slices', 'Export areas', false)}
+       ${
+         hasDrawing
+           ? `<strong>Original graph</strong>
+       ${toggle('sourceLabels', 'Graph and axis titles', true)}
+       ${toggle('sourceLegend', 'Legend names in order', false)}
+       ${toggle('sourceType', 'Label sizes', false)}
+       ${toggle('sourceRatio', 'Match plot proportions', false)}
+       ${select(
+         'sourceRanges',
+         'Axis limits',
+         [
+           ['auto', 'Fit to data'],
+           ['safe', 'Saved if all values fit'],
+           ['saved', 'Fixed saved limits'],
+         ],
+         'auto',
+       )}
+       <small id="wpLimitInfo" hidden></small>`
+           : ''
+       }
        <strong>Measurements</strong>
        ${select(
          'mark',
@@ -193,11 +217,22 @@ const WorkbookReview = (() => {
         .filter(
           ([v]) =>
             (active !== 'records' || v.records) &&
-            [v.title, v.name, v.kind, v.model, v.view].join(' ').toLowerCase().includes(filter),
+            [
+              v.title,
+              v.name,
+              v.kind,
+              v.model,
+              v.view,
+              ...Object.values(v.drawing?.labels || {}).map((a) => a.text),
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(filter),
         )
       q('#wpHint').textContent = {
-        graphs:
-          'Choose data-linked graphs. Titles and links carry over. Layout and drawing styles are rebuilt.',
+        graphs: hasDrawing
+          ? 'Select graphs. Check recovered labels and limits under Original graph.'
+          : 'Choose data-linked graphs. Titles and links carry over. Layout and drawing styles are rebuilt.',
         analyses:
           'Select a method to run it here. Check its assumptions and compare the results before placing.',
         records: 'Keep saved settings and values as independent worksheets. These values stay fixed.',
@@ -217,6 +252,19 @@ const WorkbookReview = (() => {
               detail = sources
                 .map((t) => (t?.result ? 'Saved · ' + (t.view || t.name) : t?.name))
                 .join(' + ')
+              if (v.drawing) {
+                const summary = ['x', 'y']
+                  .flatMap((axis) => {
+                    const name = v.drawing.labels?.[axis]?.text,
+                      range = v.drawing.axes?.[axis]
+                    if (!name && !range) return []
+                    return [
+                      (name || axis.toUpperCase()) + (range ? ' ' + range.min + ' to ' + range.max : ''),
+                    ]
+                  })
+                  .join(' · ')
+                if (summary) detail = [detail, summary].filter(Boolean).join(' · ')
+              }
             } else if (active === 'analyses') {
               why = P.available(initial, v, true)
               detail = methods(v)
@@ -303,9 +351,25 @@ const WorkbookReview = (() => {
         records: [...sets.records],
         sheets: [...sets.sheets],
         output: field('output') || 'both',
+        sourceLayout: !!(
+          field('arrangement') === 'auto' &&
+          layout !== '' &&
+          layout != null &&
+          p.layouts[+layout]?.drawing &&
+          !sets.analyses.size &&
+          sets.graphs.size === p.layouts[+layout].graphs.length
+        ),
         mark: field('mark'),
         points: field('points'),
         error: field('error'),
+        ...(hasDrawing
+          ? Object.fromEntries(
+              ['sourceLabels', 'sourceRanges', 'sourceType', 'sourceLegend', 'sourceRatio'].map((key) => [
+                key,
+                field(key),
+              ]),
+            )
+          : {}),
         arrange: {
           arrangement:
             field('arrangement') === 'auto' ? (count === 3 ? 'feature' : 'grid') : field('arrangement'),
@@ -320,6 +384,20 @@ const WorkbookReview = (() => {
       }
     }
     function schedule() {
+      if (hasDrawing) {
+        const note = q('#wpLimitInfo')
+        note.hidden = field('sourceRanges') === 'auto' && !field('sourceLegend')
+        note.textContent = [
+          field('sourceRanges') === 'saved'
+            ? 'Fixed limits may hide values. Check both axes.'
+            : field('sourceRanges') === 'safe'
+              ? 'Automatic limits are used if values fall outside the saved range.'
+              : '',
+          field('sourceLegend') ? 'Check the legend order against the source.' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+      }
       const now = ++number,
         valid = () => now === number && root.isConnected && ui.alive()
       clearTimeout(timer)
@@ -381,9 +459,15 @@ const WorkbookReview = (() => {
             : v.outputs.length
               ? 'Linked panels update with their source sheets.'
               : 'Saved records and tables remain separate from any new calculations.'
-          const first = out.warnings[0] || v.warnings.find((s) => /excluded|marked|shortened/.test(s))
-          info.classList.toggle('warn', !!diff.length)
-          info.innerHTML = `<span>${ico(diff.length ? 'triangle-alert' : 'info')}</span><span>${esc([message, note, first].filter(Boolean).join(' '))} <button type="button" class="wp-link" data-wp-view="sources">See sources</button></span>`
+          const first =
+            v.warnings.find((s) => /fixed range can hide values/i.test(s)) ||
+            out.warnings[0] ||
+            v.warnings.find((s) =>
+              /fixed range|kept the worksheet names|automatic limits|excluded|marked|shortened/i.test(s),
+            )
+          const alertVisible = !!diff.length || /fixed range can hide values/i.test(first || '')
+          info.classList.toggle('warn', alertVisible)
+          info.innerHTML = `<span>${ico(alertVisible ? 'triangle-alert' : 'info')}</span><span>${esc([message, note, first].filter(Boolean).join(' '))} <button type="button" class="wp-link" data-wp-view="sources">See sources</button></span>`
           refreshIcons(info)
           q('#wpTotal').textContent = [
             v.outputs.length ? num(v.outputs.length, 'panel') : '',

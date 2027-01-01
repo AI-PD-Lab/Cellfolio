@@ -97,7 +97,7 @@ const ResultPages = (() => {
     add('tables', 'Tables', tables.slice(0, 4))
     return out
   }
-  function shape(layout, n) {
+  function shape(layout, n, placement) {
     check(
       layout &&
         typeof layout === 'object' &&
@@ -145,6 +145,20 @@ const ResultPages = (() => {
     const width = Math.min(5000, settings.margin * 2 + columns * 640 + (columns - 1) * settings.gap)
     const cell = 400 + (settings.labels === 'none' ? 0 : settings.size * 1.52) + (settings.frames ? 24 : 0)
     const height = Math.min(5000, Math.ceil(settings.margin * 2 + rows * cell + (rows - 1) * settings.gap))
+    if (placement) {
+      check(
+        Array.isArray(placement.slots) && placement.slots.length === n,
+        'The saved layout must match every panel.',
+      )
+      return {
+        arrangement: 'manual',
+        settings: { ...settings, manual: true },
+        spanX: 1,
+        spanY: 1,
+        width: placement.width,
+        height: placement.height,
+      }
+    }
     return { arrangement, settings, spanX, spanY, width, height }
   }
   function pin(chart, result, kind, index) {
@@ -212,9 +226,9 @@ const ResultPages = (() => {
     )
   }
   // Recovered project pages can draw from several independent worksheets.
-  function place(engine, original, title, outputs, layout, preview, draw) {
+  function place(engine, original, title, outputs, layout, preview, draw, placement) {
     check(Array.isArray(outputs), 'Choose result panels.')
-    const { settings, arrangement, spanX, spanY, width, height } = shape(layout, outputs.length)
+    const { settings, arrangement, spanX, spanY, width, height } = shape(layout, outputs.length, placement)
     const destination = layout.destination ?? (DataExplorer.canUsePage(original) ? 'page' : 'board')
     check(destination === 'board' || destination === 'page', 'Choose a new artboard or the empty page.')
     check(
@@ -274,7 +288,12 @@ const ResultPages = (() => {
       const id = crypto.randomUUID()
       LayerTree.wrap([item], { id, name })
       doc.things.push(item)
-      panels.push({ id, name, ...(i ? {} : { spanX, spanY }) })
+      panels.push({
+        id,
+        name,
+        ...(i ? {} : { spanX, spanY }),
+        ...(placement ? { slot: placement.slots[i] } : {}),
+      })
       placed.push({ kind, index, object: item.id })
     }
     doc.panelLayout = { settings, panels }

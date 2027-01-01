@@ -306,6 +306,13 @@
   gap: 8px;
   font-size: 12px;
 }
+#wpLimitInfo {
+  line-height: 1.45;
+  color: #65517e;
+  background: #f4f1ff;
+  border-radius: 8px;
+  padding: 8px;
+}
 #wpOptions input {
   accent-color: #6244dc;
 }

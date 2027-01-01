@@ -54,6 +54,12 @@ Try the [editable panel example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs
 4. **Include source data** copies original images and complete linked worksheets into the project. **Share worksheets across panels** keeps selections from the same source project linked. When exactly one copy of the measured image is present, its results can refresh graphs in other panels. Different source projects keep separate worksheets even if their names match.
 5. **Create export slices** makes one named export area per panel. Create the figure and double-click a panel to work on its layers. Reopen **Assemble figure** to update the arrangement. Keep the top-level panel groups intact for layout edits. Use **Figure presets** in a new layout for the original graph and strand starters.
 
+For an uneven arrangement, select **Custom positions**. Drag a panel by its center, drag an edge or corner to resize it, or enter its left edge, top edge, width and height as percentages of the page. The artwork keeps its proportions inside the frame. The guides use the page margin, gap and neighboring panels. Hold Option or Alt to ignore them. Hold Shift to move along one axis or to keep the frame proportions as you drag a corner. Press Escape to cancel a drag. Use the arrow keys to nudge the focused panel by one pixel or Shift and an arrow to move ten pixels.
+
+**Apply layout** keeps each panel, its lettering and its export area together. Changing the page size scales the positions with it. Clear **Custom positions** to return to the grid.
+
+<p align="center"><img src="images/custom-layout.png" width="930" alt="Panel editor with eight handles around a wide graph and two smaller panels below it"></p>
+
 ## Present a figure in steps
 
 Choose **File → Figure steps** to reveal a diagram or graph. To bring in selected objects together, right-click and choose **Animate selection**. For motion along a curve, select the artwork and the curve, then choose **Follow path**. [Try the step editor and export an animation, pages or slides](steps.md).
@@ -247,7 +253,7 @@ Keep the original file and check the returned figure visually.
 | SVG | Layered drawing exchange. Editable import supports a subset of paths, shapes, text and styling. Complex gradients, filters, masks and text can change or rasterize. |
 | PDF | Export vector pages. The local science import can preview, crop and import selected pages with different balances of editability and appearance. Missing fonts, transparency groups and complex vector content can require an image fallback. The optional complete project attachment is for trusted recipients. |
 | Slide decks | Import and export PPTX. Basic shapes, text, lines and compatible tables remain editable. Optional native charts include an embedded workbook of plotted values. Complex charts can use a picture. Check substitutions, slide size, effects and chart notes. |
-| Worksheets | Read `.xls`, `.xlsx` and `.pzfx` tables. [Rebuild linked graphs and selected analyses](graphs.md#rebuild-a-figure-from-a-workbook) from compressed data projects. Check exclusions, replicates and cached values. Saved results are independent worksheets. Cellfolio supplies editable styling and panel positions. Write `.xlsx` and `.pzfx` tables. |
+| Worksheets | Read `.xls`, `.xlsx` and `.pzfx` tables. [Rebuild linked graphs and selected analyses](graphs.md#rebuild-a-figure-from-a-workbook) from compressed data projects. Check exclusions, replicates and cached values. Saved results are independent worksheets. Review saved axis settings and panel positions, then edit the layout. Write `.xlsx` and `.pzfx` tables. |
 | PSD and OpenRaster | Exchange independently positioned pixel layers. Masks may be applied to pixels, and unsupported text, adjustments or groups may be rendered. Layers can reveal material obscured by other layers. |
 | Layered drawings | [Open and save layered `.af` files](illustration.md#layered-drawings) locally. Check pages and layer counts before saving. |
 | Chemical drawings | Open [Chemical structure](illustration.md#draw-a-chemical-structure) to sketch atoms and bonds or read SMILES, MOL, SDF, CDX or CDXML files. |

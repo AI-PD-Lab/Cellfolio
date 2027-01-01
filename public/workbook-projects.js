@@ -79,6 +79,12 @@ const WorkbookProjects = (() => {
             'points',
             'mark',
             'arrange',
+            'sourceLayout',
+            'sourceLabels',
+            'sourceType',
+            'sourceRanges',
+            'sourceLegend',
+            'sourceRatio',
           ].includes(k),
         ),
       'Check the project recovery options.',
@@ -94,6 +100,12 @@ const WorkbookProjects = (() => {
       points = true,
       mark = 'linepoints',
       arrange = {},
+      sourceLayout,
+      sourceLabels = true,
+      sourceType = false,
+      sourceRanges = 'auto',
+      sourceLegend = false,
+      sourceRatio = false,
     } = choice
     check(
       ['both', 'graph', 'table'].includes(output),
@@ -107,6 +119,11 @@ const WorkbookProjects = (() => {
       ['points', 'linepoints', 'line', 'step', 'smooth'].includes(mark),
       'Choose a drawing style for XY observations.',
     )
+    check(
+      [sourceLabels, sourceType, sourceLegend, sourceRatio].every((b) => typeof b === 'boolean'),
+      'Choose which drawing settings to recover.',
+    )
+    check(['auto', 'safe', 'saved'].includes(sourceRanges), 'Choose automatic, safe or saved limits.')
     listed(p.graphs, graphs, 'graphs', 12)
     listed(p.analyses, analyses, 'analyses', 12)
     listed(p.analyses, records, 'records')
@@ -142,7 +159,37 @@ const WorkbookProjects = (() => {
     check(keep.length + records.length, 'Choose at least one graph, analysis, saved record or sheet.')
     const indices = unique(keep)
     check(indices.length + records.length <= 120, 'Select fewer worksheets and records.')
-    if (count) ResultPages.shape(arrange, count)
+    const saved = layout != null ? p.layouts[layout].drawing : null
+    const exact =
+      saved &&
+      count === ids.length &&
+      count === saved.panels?.length &&
+      ids.every((i) => saved.panels.some((v) => v.graph === i))
+    check(arrange && typeof arrange === 'object' && !Array.isArray(arrange), 'Choose a page layout.')
+    const preferLayout = sourceLayout ?? (exact && !arrange.arrangement && arrange.columns == null)
+    check(
+      sourceLayout === undefined || typeof sourceLayout === 'boolean',
+      'Choose whether to use the original panel positions.',
+    )
+    check(!preferLayout || exact, 'Select just the linked graphs from a layout with saved positions.')
+    let placement
+    if (preferLayout) {
+      const scale = 1800 / Math.max(saved.width, saved.height)
+      placement = {
+        width: Math.max(200, Math.round(saved.width * scale)),
+        height: Math.max(200, Math.round(saved.height * scale)),
+        slots: ids.map((i) => {
+          const b = saved.panels.find((v) => v.graph === i)
+          return {
+            x: b.x / saved.width,
+            y: b.y / saved.height,
+            w: b.w / saved.width,
+            h: b.h / saved.height,
+          }
+        }),
+      }
+    }
+    if (count) ResultPages.shape(arrange, count, placement)
     const collect = unique([...records, ...analyses])
     check(collect.length <= 24, 'Choose up to 24 different records and analyses.')
     const request = {
@@ -154,6 +201,12 @@ const WorkbookProjects = (() => {
     return {
       name,
       graphs: ids,
+      placement,
+      sourceLabels,
+      sourceType,
+      sourceLegend,
+      sourceRanges,
+      sourceRatio,
       analyses,
       records,
       sheets: indices,
@@ -276,6 +329,114 @@ const WorkbookProjects = (() => {
     return ScienceData.styleChange({}, { preset: preset ?? 'paper', values: { fill: 'solid', ...values } })
   }
 
+  // Style recovery never supplies data values. Choose the widest displayed
+  // extent including error bars before deciding whether fixed limits would clip.
+  function recoverDrawing(chart, drawing, choice, item, warnings) {
+    if (!drawing || !chart.plot?.series?.length) return
+    const values = {},
+      changes = [],
+      labels = drawing.labels || {},
+      p = chart.plot
+    if (choice.sourceLabels) {
+      for (const field of ['title', 'x', 'y']) {
+        const name = labels[field]?.text
+        if (name) {
+          values[field] = clean(name)
+          changes.push(field)
+        }
+      }
+    }
+    if (choice.sourceType) {
+      const resize = (n, lo, hi) => Math.max(lo, Math.min(hi, Number(((n * 4) / 3).toFixed(2))))
+      const points = labels.x?.points || labels.y?.points
+      if (points) values.size = resize(points, 7, 32)
+      if (labels.title?.points) values.titleSize = resize(labels.title.points, 9, 46)
+      if (points || labels.title?.points) changes.push('sizes')
+    }
+    if (choice.sourceLegend && drawing.legend?.length) {
+      const original = drawing.legend.map((v) => clean(v.text, 100))
+      const names = p.series.map((s) => s.name || '')
+      const groups = unique(names)
+      if (
+        groups.length === original.length &&
+        groups.every(Boolean) &&
+        unique(original).length === groups.length &&
+        names.length <= 64
+      ) {
+        const index = new Map(groups.map((s, i) => [s, original[i]]))
+        values.tones = names.map((s, i) => ({ ...chart.style?.tones?.[i], name: index.get(s) }))
+        changes.push('legend')
+      } else if (!groups.every((name) => original.includes(name)))
+        warnings.push(
+          item.title +
+            ' · Kept the worksheet names because the number of plotted series differs from the saved legend.',
+        )
+    }
+    const limited = []
+    if (choice.sourceRanges !== 'auto')
+      for (const axis of ['x', 'y']) {
+        const range = drawing.axes?.[axis]
+        if (!range || (p.categories && axis === 'x')) continue
+        const { min, max, step } = range
+        let lo = Infinity,
+          hi = -Infinity
+        const add = (v) => {
+          if (!Number.isFinite(v)) return
+          lo = Math.min(lo, v)
+          hi = Math.max(hi, v)
+        }
+        for (const s of p.series)
+          for (const point of s.points || []) {
+            if (!Array.isArray(point)) continue
+            if (axis === 'x') add(point[0])
+            else {
+              add(point[1])
+              if (['error', 'lineerror', 'band', 'ribbon'].includes(s.shape)) {
+                add(point[2])
+                add(point[3])
+              }
+            }
+          }
+        if (!Number.isFinite(lo)) continue
+        const tol = (max - min) * 1e-10
+        const clips = lo < min - tol || hi > max + tol
+        const skip = hi < min || lo > max || (choice.sourceRanges === 'safe' && clips)
+        if (clips) {
+          const msg = skip
+            ? 'Automatic limits keep all plotted values visible.'
+            : 'The fixed range can hide values. Check the original or choose Fit to data.'
+          const warning = item.title + ' · ' + axis.toUpperCase() + ' ' + min + ' to ' + max + ' · ' + msg
+          warnings.push(warning)
+          limited.push(axis)
+        }
+        if (skip) continue
+        values[axis + 'Min'] = min
+        values[axis + 'Max'] = max
+        if (step != null) values[axis + 'Step'] = step
+        changes.push(axis + 'Range')
+      }
+    const aspect = drawing.width / drawing.height
+    if (choice.sourceRatio && drawing.traces) {
+      values.ratio =
+        aspect < 0.9
+          ? 'portrait'
+          : aspect < 1.17
+            ? 'square'
+            : aspect < 1.44
+              ? 'classic'
+              : aspect < 1.79
+                ? 'landscape'
+                : aspect < 2.34
+                  ? 'wide'
+                  : 'strip'
+      changes.push('ratio')
+    }
+    item.drawing = { applied: changes, outside: limited }
+    if (Object.keys(values).length) {
+      chart.style = ScienceData.styleChange(chart.style, { values })
+      if (values.title) chart.title = values.title
+    }
+  }
   async function prepare(report, choice, calculate, origin = 'Imported project') {
     const q = plan(report, choice),
       p = report.project,
@@ -592,8 +753,20 @@ const WorkbookProjects = (() => {
       )
     }
     check(q.count === outputs.length, 'Review the panel count.')
+    for (const [slot, index] of q.graphs.entries()) {
+      const detail = items.find((r) => r.graph === index)
+      recoverDrawing(outputs[slot].chart, p.graphs[index].drawing, q, detail, warnings)
+    }
     ScienceData.sheets(added)
-    return { sheets: added, outputs, items, warnings: unique(warnings), name: q.name, arrange: q.arrange }
+    return {
+      sheets: added,
+      outputs,
+      items,
+      warnings: unique(warnings),
+      name: q.name,
+      arrange: q.arrange,
+      placement: q.placement,
+    }
   }
   function preferred(r) {
     if (
@@ -625,7 +798,7 @@ const WorkbookProjects = (() => {
         DataExplorer.canUsePage(doc),
         'Use a new artboard to preserve existing artwork and export areas.',
       )
-      const { width, height } = ResultPages.shape(layout, view.outputs.length)
+      const { width, height } = ResultPages.shape(layout, view.outputs.length, view.placement)
       layout.destination = 'page'
       page = engine.author.edit(doc, [{ op: 'canvas', options: { width, height, scale: false } }]).doc
     }
@@ -644,6 +817,7 @@ const WorkbookProjects = (() => {
         }
         return { ...target, chart }
       },
+      view.placement,
     )
   }
   return Object.freeze({ available, plan, compare, prepare, place })
