@@ -496,6 +496,7 @@ stage.oncontextmenu = (e) => {
         ['appearance', 'blend', 'Appearance…'],
         ['colorAdjustments','sliders-horizontal','Color adjustments…'],
         ['liveMask', 'scan', 'Live masks…'],
+        ['paintMask', 'paintbrush', 'Paint mask…'],
         ['textWrap','wrap-text','Text wrap…'],
         ...(doc.things.some(PinUI.frames)&&doc.things.some(PinUI.art)?[['textPin','pin','Pin artwork to text…']]:[]),
         ...(sel.length===1 ? [['dataField','braces',one()?.field?'Edit linked field…':'Link data field…']]:[]),

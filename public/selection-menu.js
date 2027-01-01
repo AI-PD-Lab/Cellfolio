@@ -15,7 +15,7 @@ const SelectionMenu = (() => {
     [
       'palette',
       'Color & appearance',
-      'appearance colorAdjustments colorStudio blockStyle links copyStyle pasteStyle parts liveMask shapeMask',
+      'appearance colorAdjustments colorStudio blockStyle links copyStyle pasteStyle parts liveMask paintMask shapeMask',
     ],
     [
       'spline',
@@ -68,6 +68,7 @@ const SelectionMenu = (() => {
     inkWidth: 'edit brush stroke pressure',
     same: 'select similar',
     liveMask: 'mask cutout clipping',
+    paintMask: 'brush hide reveal pressure feather erase local adjustments',
     transformSelection: 'scale resize rotate mirror flip shear angle stretch',
     selectionExport: 'svg image png pdf',
     repeatIcon: 'stamp brushes',

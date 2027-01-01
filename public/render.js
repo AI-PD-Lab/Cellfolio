@@ -651,14 +651,14 @@ function drawDuplex(o, edit) {
   )
 }
 
-function drawStrand(o, edit) {
+function drawStrand(o, edit, view) {
   if(o.ribbon)return BioBrush.draw(o,edit)
   if (o.duplex) return drawDuplex(o, edit)
   const { stamps, w, h, trace, choices } = strandGeometry(o),
     token = 'stamp' + ++shapeSerial
   const img = o.motif ? choices.map((box,i)=>{
     const factor=o.unit/Math.max(box.w,box.h)
-    const draw=box.things.map(v=>svgThing(v,false)).join('')
+    const draw=box.things.map(v=>svgThing(v,false,view)).join('')
     return '<g id="'+token+'-'+i+'">'+group('scale('+factor+') translate('+(-box.x-box.w/2)+' '+(-box.y-box.h/2)+')',draw)+'</g>'
   }).join('') :
     '<image id="' +
@@ -1019,10 +1019,10 @@ function svgThing(o, edit, view) {
   if (o.flip && (o.key || o.src || o.trace || o.vector)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src || o.trace || o.vector)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.crop) b = cropDrawing(b, o)
-  if (o.table) b = FigureTables.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
-  if (o.diagram) b = Diagrams.layout(o,byId).things.map((z)=>svgThing(z,false)).join('')
-  if (o.inset) b = Insets.draw(o, svgThing, cropContour, 'cf-zoom-' + ++shapeSerial)
-  if (o.kind === 'strand') b = drawStrand(o, edit)
+  if (o.table) b = FigureTables.layout(o,byId).things.map((z)=>svgThing(z,false,view)).join('')
+  if (o.diagram) b = Diagrams.layout(o,byId).things.map((z)=>svgThing(z,false,view)).join('')
+  if (o.inset) b = Insets.draw(o, (z,e)=>svgThing(z,e,view), cropContour, 'cf-zoom-' + ++shapeSerial)
+  if (o.kind === 'strand') b = drawStrand(o, edit, view)
   if (o.skew)
     b = group('translate(' + (-Math.tan((o.skew * Math.PI) / 180) * h) / 2 + ' 0) skewX(' + o.skew + ')', b)
   if (o.kind === 'chart') {
@@ -1117,6 +1117,7 @@ function svgThing(o, edit, view) {
   if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
   if(o.appearance) b=Appearance.draw(o,b,'cf-fx-'+ ++shapeSerial,{
     rangePreview:view?.rangePreview,
+    localFilter:view?.localFilter,
     uri:partURI,
     size:key=>[byId[key]?.w||1,byId[key]?.h||1],
   })
@@ -1150,9 +1151,9 @@ function svgThing(o, edit, view) {
     front +
     '</g>'
   )
-  return o.clipDrawing ? LayerClips.draw(o, rendered, svgThing, 'cf-clip-' + ++shapeSerial) : rendered
+  return o.clipDrawing ? LayerClips.draw(o, rendered, (z,e)=>svgThing(z,e,view), 'cf-clip-' + ++shapeSerial) : rendered
 }
-function svgDoc(d, edit = false, transparent = false) {
+function svgDoc(d, edit = false, transparent = false, view) {
   if (d.things.some((o) => o.inset || o.clips)) d = { ...d, things: Insets.bind(d.things) }
   const gesture = edit && typeof strokeGesture !== 'undefined' ? strokeGesture : null
   return (
@@ -1167,7 +1168,7 @@ function svgDoc(d, edit = false, transparent = false) {
     '">' +
     (!transparent && (!edit || d.paper) ? '<rect width="100%" height="100%" fill="'+(d.paper || 'white')+'"/>' : '') +
     d.things
-      .map((o) => svgThing(gesture?.target === o && gesture.preview ? gesture.preview : o, edit))
+      .map((o) => svgThing(gesture?.target === o && gesture.preview ? gesture.preview : o, edit, view))
       .join('') +
     (gesture?.preview && !gesture.target ? SymmetryUI.preview(svgThing(gesture.preview, false)) : '') +
     (edit ? handles() : '') +
@@ -1248,8 +1249,8 @@ function credits(figure = doc) {
   )
 }
 
-function exportSvg(figure, transparent = false) {
-  return svgDoc(figure, false, transparent).replace(
+function exportSvg(figure, transparent = false, view) {
+  return svgDoc(figure, false, transparent, view).replace(
     /<\/svg>$/,
     () => '<desc>' + esc(credits(figure)) + '</desc></svg>',
   )

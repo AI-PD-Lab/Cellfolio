@@ -43,6 +43,7 @@ const Appearance = (() => {
     ellipse: 'Ellipse',
     path: 'Curve',
     image: 'Image mask',
+    brush: 'Brush mask',
   }
   const combinations = {
     intersect: 'Intersect',
@@ -171,9 +172,22 @@ const Appearance = (() => {
     return result
   }
   function effect(v) {
-    if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.hasOwn(v, 'range')) return rawEffect(v)
-    const { range, ...props } = v
+    if (
+      !v ||
+      typeof v !== 'object' ||
+      Array.isArray(v) ||
+      (!Object.hasOwn(v, 'range') && !Object.hasOwn(v, 'mask'))
+    )
+      return rawEffect(v)
+    const { range, mask: local, ...props } = v
     const result = rawEffect(props)
+    if (local != null) {
+      check(
+        local.kind !== 'image' && local.combine == null,
+        'Use a single shape, fade or brush mask on an effect.',
+      )
+      result.mask = mask(local)
+    }
     if (range != null) result.range = EffectRange.read(range, { pick, obj, check, n, bool })
     return result
   }
@@ -224,7 +238,9 @@ const Appearance = (() => {
   function mask(v) {
     obj(
       v,
-      'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine',
+      v?.kind === 'brush'
+        ? 'kind name hidden opacity invert feather base strokes combine'
+        : 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine',
     )
     const kind = pick(v.kind, Object.keys(masks))
     const result = {
@@ -234,6 +250,7 @@ const Appearance = (() => {
       feather: n(v.feather ?? 0, 0, 150),
     }
     if (v.combine != null) result.combine = pick(v.combine, Object.keys(combinations))
+    if (kind === 'brush') return Object.assign(result, BrushMask.read(v, { check, n, pick, obj, bool }))
     if (['linear', 'radial'].includes(kind)) {
       Object.assign(result, coords(v))
       if (kind === 'radial' && !v.start) result.start = [0.5, 0.5]
@@ -318,6 +335,13 @@ const Appearance = (() => {
         }
       }
     }
+    const brushes = [...(out.masks || []), ...(out.effects || []).map((e) => e.mask)].filter(
+      (m) => m?.kind === 'brush',
+    )
+    check(
+      brushes.reduce((n, m) => n + m.strokes.reduce((t, s) => t + s.points.length, 0), 0) <= 32768,
+      'Use up to 32,768 brush points per layer.',
+    )
     return out
   }
   const css = (blend) => (blend && blend !== 'normal' ? ' style="mix-blend-mode:' + blend + '"' : '')
@@ -553,11 +577,16 @@ const Appearance = (() => {
   }
   function maskDefinition(o, m, id, pad) {
     const bounds = box(o, pad)
-    const a = m.invert ? 'white' : 'black',
-      b = m.invert ? 'black' : 'white'
+    const positive = m.invert !== (m.kind === 'brush' && m.base === 'show')
+    const a = positive ? 'white' : 'black',
+      b = positive ? 'black' : 'white'
     let def = '',
       inner
-    if (['linear', 'radial'].includes(m.kind)) {
+    if (m.kind === 'brush') {
+      const brush = BrushMask.draw(o, m, id)
+      def = brush.defs
+      inner = brush.body
+    } else if (['linear', 'radial'].includes(m.kind)) {
       const ramp = m.levels
         ? FieldPaint.gradientStops({ stops: m.levels.map(([x, alpha, mid]) => [x, '#FFFFFF', alpha, mid]) })
             .map(([x, , alpha]) => stop(x, b, alpha))
@@ -696,6 +725,15 @@ const Appearance = (() => {
     }
     return `<defs>${defs}</defs><g mask="url(#${prev})">${body}</g>`
   }
+  function overlayMask(o, value, id, ink) {
+    return masked(
+      o,
+      [mask(value)],
+      id,
+      `<rect width="${o.w}" height="${o.h}" fill="${color(ink)}"/>`,
+      Math.max(12, (value.feather || 0) * 3),
+    )
+  }
   function maskView(o, values, id) {
     const list = validate({ masks: values }, o).masks || []
     const rect = `<rect width="${o.w}" height="${o.h}"`
@@ -722,7 +760,11 @@ const Appearance = (() => {
     return Math.ceil(v)
   }
   function filterStack(o, effects, id, body, pad, preview) {
-    const target = Number.isInteger(preview) && effects[preview]?.range ? effects[preview] : null
+    const spatial = (e) => e?.mask && !e.mask.hidden
+    const target =
+      Number.isInteger(preview) && (effects[preview]?.range || spatial(effects[preview]))
+        ? effects[preview]
+        : null
     const chain = effects.filter(
       (v) => v === target || (!v.hidden && (v.opacity > 0 || v.lightOpacity > 0)),
     )
@@ -776,12 +818,24 @@ const Appearance = (() => {
               (1 - opacity) +
               '"',
           )
+    let defs = ''
+    function coverage(e, previous) {
+      const range = e.range ? EffectRange.coverage(e.range, previous, emit) : null
+      if (!spatial(e)) return range
+      const token = id + '-spatial' + effects.indexOf(e)
+      const area = box(o, pad)
+      defs +=
+        maskDefinition(o, e.mask, token, pad) +
+        `<g id="${token}-input" transform="translate(${pad} ${pad})"><rect ${area} fill="white" mask="url(#${token})"/></g>`
+      const mask = emit('feImage', `${area} preserveAspectRatio="none" href="#${token}-input"`)
+      return range ? comp(range, mask, 'in') : mask
+    }
     const inner = (a, x, y, r, width = 0) => comp(a, offset(smooth(morph(a, -width), r), x, y), 'out')
     for (const e of chain) {
       const k = e.kind
       const previous = input
       if (target === e) {
-        const mask = EffectRange.coverage(e.range, previous, emit)
+        const mask = coverage(e, previous)
         const white = tint(mask, 'white', 1)
         const ink = comp(white, emit('feFlood', 'flood-color="black"'))
         comp(ink, previous, 'in')
@@ -876,8 +930,8 @@ const Appearance = (() => {
           input = comp(input, tint(v, e.color, e.opacity))
         }
       }
-      if (e.range) {
-        const mask = EffectRange.coverage(e.range, previous, emit)
+      if (e.range || spatial(e)) {
+        const mask = coverage(e, previous)
         input = emit(
           'feComposite',
           'in="' +
@@ -898,7 +952,9 @@ const Appearance = (() => {
         stages.replaceAll('"SourceGraphic"', '"surface"')
     }
     return (
-      '<defs><filter id="' +
+      '<defs>' +
+      defs +
+      '<filter id="' +
       id +
       '" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB" ' +
       box(o, pad) +
@@ -923,7 +979,11 @@ const Appearance = (() => {
       ['strand', 'line', 'leader', 'arrow'].includes(o.kind) ? Math.max(o.h, o.w) : 0,
     )
     if (a.masks) target = masked(o, a.masks, id, target, pad)
-    if (a.effects) target = filterStack(o, a.effects, id + '-fx', target, pad, artwork?.rangePreview)
+    if (a.effects) {
+      target = filterStack(o, a.effects, id + '-fx', target, pad, artwork?.rangePreview)
+      if (artwork?.localFilter && a.effects.some((e) => !e.hidden && e.mask && !e.mask.hidden))
+        target = artwork.localFilter(target, o, pad)
+    }
     return target
   }
   function pathMask(source, dest) {
@@ -1023,7 +1083,7 @@ const Appearance = (() => {
             : 1,
         }),
       ),
-    masks: () => ['linear', 'radial', 'ellipse', 'rect'].map((kind) => mask({ kind })),
+    masks: () => ['linear', 'radial', 'ellipse', 'rect', 'brush'].map((kind) => mask({ kind })),
   }
   function defaults(section, kind) {
     const entry = starter[section]().find((v) => v.kind === kind)
@@ -1048,7 +1108,9 @@ const Appearance = (() => {
       const spec = { kind: 'fill', ...values, type: 'tile', source: TilePaint.snapshot(source) }
       return edit(o, { action: 'add', section: 'paints', values: spec, index: i })
     }
-    if (action === 'shapeMask') {
+    if (BrushMask.actions.includes(action)) {
+      BrushMask.edit(stack[section] || [], a, { check, index })
+    } else if (action === 'shapeMask') {
       ;(stack.masks ||= []).push({ ...pathMask(source, o), ...values })
     } else {
       pick(section, parts)
@@ -1109,6 +1171,9 @@ const Appearance = (() => {
       masks: starter.masks(),
       combinations,
       effectRange: EffectRange.guide,
+      brushMask: BrushMask.guide,
+      effectMask:
+        'Set mask on a single effect to a shape, brush or fade (no image, no combine). Hidden masks leave the effect unrestricted. Use mask null to clear.',
       combineMasks:
         'The first visible mask establishes coverage. Later masks use combine: intersect (default), add, subtract, xor to exclude overlap, or replace. Each strength mixes the result with the previous coverage. For example, a rectangle and an ellipse with combine subtract on the ellipse cut a round hole. Hidden masks are skipped.',
       paints: starter.paints(),
@@ -1155,9 +1220,11 @@ const Appearance = (() => {
     effects,
     adjustments: TonalAdjustments,
     range: EffectRange,
+    brushMask: BrushMask,
     masks,
     combinations,
     maskView,
+    overlayMask,
     pathMask,
     draw,
     padding,

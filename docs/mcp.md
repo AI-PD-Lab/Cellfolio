@@ -697,6 +697,34 @@ The correction affects the displayed layer. To measure the original image, use t
 
 Add `"range": {"channel":"luminance","low":0,"high":0.25,"soft":0.25}` inside an effect’s `values` to limit it to shadows. Use `range: null` in an update to clear the limit. The appearance guide also lists hue, chroma, alpha, local detail and RGB channel controls. A separate layer mask can use `combine` with `intersect`, `add`, `subtract`, `xor` or `replace`. Mask index 0 is the bottom of the stack.
 
+## Paint a mask on a layer or effect
+
+Use `editor_guide` with `command: "appearance"` and read `brushMask`. In `edit_figure`, add a layer mask with `{"op":"appearance","ids":["signal"],"options":{"action":"add","section":"masks","values":{"kind":"brush","base":"show"}}}`. To hide an area, use `addStroke` on that mask with `mode: "hide"`.
+
+To reveal just part of the first **effect**, use the following command. An effect without a mask starts with a hidden base. Coordinates are fractions of the unrotated layer width and height. The third number is optional pressure. Size is the diameter as a fraction of the shorter edge.
+
+```json
+{
+  "op": "appearance",
+  "ids": ["signal"],
+  "options": {
+    "action": "addStroke",
+    "section": "effects",
+    "index": 0,
+    "values": {
+      "mode": "show",
+      "points": [[0.2, 0.4, 0.8], [0.35, 0.3, 1], [0.5, 0.4, 0.6]],
+      "size": 0.12,
+      "hardness": 0.7,
+      "opacity": 0.9,
+      "flow": 0.35
+    }
+  }
+}
+```
+
+Use `inspect_figure` with `detail: "objects"` to check `appearance.effects[0].mask.strokes` or `appearance.masks[0].strokes`. To adjust the first stroke, use `action: "updateStroke"`, `stroke: 0` and `values: {"angle": 35, "aspect": 0.6}`. The same indices work for `moveStroke` with `to`, `duplicateStroke` and `removeStroke`. The brush combines with any existing tone range. To remove an effect mask, update the effect with `values: {"mask": null}`.
+
 ## Open a drawing without another editor
 
 The local project server and desktop app can read `.af`, `.afdesign`, `.afphoto` and `.afpub` files. Supply `file` as a name and base64-encoded bytes. The file stays local to the server.

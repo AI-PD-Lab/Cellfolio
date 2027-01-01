@@ -1,6 +1,8 @@
 // Appearance is edited on a private copy. Apply makes a single undo entry.
 // A section that wasn't touched retains the individual values on each object.
 function appearanceDialog(initial = '', adjust = false) {
+  const quickBrush = initial === 'brush'
+  if (quickBrush) initial = 'masks'
   const A = Appearance
   const items = current().filter((o) => !o.locked && !o.hidden),
     base = items[0]
@@ -18,6 +20,7 @@ function appearanceDialog(initial = '', adjust = false) {
     rect: 'square',
     path: 'spline',
     image: 'image',
+    brush: 'paintbrush',
     shadow: 'layers',
     glow: 'sun',
     outline: 'scan',
@@ -44,6 +47,7 @@ function appearanceDialog(initial = '', adjust = false) {
   let stacks = first(base),
     mode = initial || (shapes ? 'paints' : 'effects'),
     at = adjust ? stacks.effects.findLastIndex((v) => TonalAdjustments.is(v.kind)) : stacks[mode].length - 1
+  if (quickBrush) at = stacks.masks.findLastIndex((m) => m.kind === 'brush' && !m.hidden)
   let dirty = new Set(),
     opacity = base.opacity ?? 1,
     blend = base.blend || 'normal',
@@ -151,6 +155,8 @@ function appearanceDialog(initial = '', adjust = false) {
   const tones = createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round })
   const reach = createEffectRangeEditor({ q, b, pick, both, help, range, check, round, tones })
   const fieldEditor = createPaintEditor({ q, b, btn, row, pick, both, hex, num, range, help, base })
+  const brush = createBrushMaskEditor({ q, base, b, btn, row, pick, range, check, help, round })
+  const activeBrush = () => brush.current(entry(), mode)
   const selected = items.map((o) => o.id)
   const label = items.length > 1 ? items.length + ' layers' : layerCaption(base)
   q('.ap-target').textContent = label
@@ -186,6 +192,8 @@ function appearanceDialog(initial = '', adjust = false) {
     activeField = ''
     last = value
     tones.restore(entry())
+    if (!activeBrush()) brush.leave()
+    brush.resetSelection()
     redraw(true)
   }
   function history(forward) {
@@ -298,6 +306,7 @@ function appearanceDialog(initial = '', adjust = false) {
         : '') +
       esc(heading(v)) +
       (v.range ? ' · ' + esc(EffectRange.names[v.range.channel]) : '') +
+      (v.mask ? ' · Mask' : v.kind === 'brush' ? ' · ' + v.strokes.length : '') +
       (v.kind === 'stroke' ? ' · ' + round(v.width) + ' px' : '') +
       '</span><small>' +
       Math.round(v.opacity * 100) +
@@ -556,6 +565,16 @@ function appearanceDialog(initial = '', adjust = false) {
       (l.length < 20 ? b('addLevel', 'plus', 'Add stop') : '')
     )
   }
+  function combine(v) {
+    return stacks.masks.slice(0, at).some((m) => !m.hidden)
+      ? pick(
+          'v.combine',
+          'Combine with masks below',
+          v.combine || 'intersect',
+          Object.entries(A.combinations),
+        )
+      : ''
+  }
   function maskPanel(v) {
     return (
       row(
@@ -565,16 +584,10 @@ function appearanceDialog(initial = '', adjust = false) {
           maskPreview ? 'Show artwork' : 'Show combined mask',
         ),
       ) +
-      (stacks.masks.slice(0, at).some((m) => !m.hidden)
-        ? pick(
-            'v.combine',
-            'Combine with masks below',
-            v.combine || 'intersect',
-            Object.entries(A.combinations),
-          )
-        : help(
-            'The bottom visible mask defines the starting area. Add another mask to cut away or reveal more.',
-          )) +
+      (combine(v) ||
+        help(
+          'The bottom visible mask defines the starting area. Add another mask to cut away or reveal more.',
+        )) +
       (v.kind === 'image'
         ? b('replaceMask', 'image', 'Replace image') +
           check('v.alpha', 'Use transparency only', v.alpha) +
@@ -635,17 +648,27 @@ function appearanceDialog(initial = '', adjust = false) {
             '<div class="spacer"></div>' +
             b('reset', 'rotate-ccw', 'Reset'),
         ) +
-        f('v.name', 'Name', v.name || '', 'text', { maxlength: 80, placeholder: titles2[v.kind] }) +
-        range(
-          'v.opacity',
-          mode === 'masks' ? 'Mask strength (%)' : v.lightOpacity != null ? 'Shade (%)' : 'Opacity (%)',
-          round(v.opacity * 100),
-        ) +
-        (mode === 'paints' ? paintPanel(v) : mode === 'masks' ? maskPanel(v) : reach.panel(v, effectPanel))
+        (activeBrush()
+          ? brush.panel(activeBrush(), mode === 'effects', mode === 'masks' ? combine(v) : '')
+          : f('v.name', 'Name', v.name || '', 'text', { maxlength: 80, placeholder: titles2[v.kind] }) +
+            range(
+              'v.opacity',
+              mode === 'masks' ? 'Mask strength (%)' : v.lightOpacity != null ? 'Shade (%)' : 'Opacity (%)',
+              round(v.opacity * 100),
+            ) +
+            (mode === 'paints'
+              ? paintPanel(v)
+              : mode === 'masks'
+                ? maskPanel(v)
+                : brush.effectPanel(v) + reach.panel(v, effectPanel)))
       go('raise').disabled = at === list().length - 1
       go('lower').disabled = at === 0
       go('duplicate').disabled = list().length >= limit(mode)
-      if (mode === 'effects' && (v.channels || v.kind === 'gradientMap' || reach.active(v))) {
+      if (
+        mode === 'effects' &&
+        !activeBrush() &&
+        (v.channels || v.kind === 'gradientMap' || reach.active(v))
+      ) {
         const slot = reach.active(v) && v.range.source === 'original' ? 0 : at
         if (reach.active(v)) reach.update(v)
         tones.load(
@@ -666,6 +689,7 @@ function appearanceDialog(initial = '', adjust = false) {
   const initialData = toData()
   function pickEntry(k, i) {
     reach.leave()
+    brush.leave(k === 'masks' ? stacks.masks[i] : null)
     fieldEditor.reset()
     tones.invalidate()
     mode = k
@@ -691,6 +715,7 @@ function appearanceDialog(initial = '', adjust = false) {
         ? '<rect width="' + doc.w + '" height="' + doc.h + '" fill="' + (doc.paper || '#ffffff') + '"/>'
         : ''
       const v = entry()
+      const m = activeBrush()
       let handles = '',
         message = compared
           ? 'Original artwork. Select Original to return to the edited preview.'
@@ -699,6 +724,7 @@ function appearanceDialog(initial = '', adjust = false) {
         v &&
         !compared &&
         !v.hidden &&
+        !m &&
         base.w &&
         base.h &&
         (v.start || v.nodes || v.sources || v.type === 'tile' || mode === 'masks')
@@ -796,23 +822,39 @@ function appearanceDialog(initial = '', adjust = false) {
         }
         handles += '</g>'
       }
+      if (m && !compared) {
+        handles = brush.overlay(m)
+        message = brush.message(m, mode)
+      }
       if (items.length > 1 && handles) message += ' Handles are shown on the first layer.'
-      q('#apHelp').textContent = compared ? message : reach.message(v) || tones.helpText(v) || message
-      const coverage = !compared && maskPreview && mode === 'masks' && v
+      q('#apHelp').textContent = compared || m ? message : reach.message(v) || tones.helpText(v) || message
+      const coverage = !compared && (m ? brush.view() === 'mask' : maskPreview) && mode === 'masks' && v
       if (coverage)
         q('#apHelp').textContent = 'White reveals the layer. Black hides it. Gray keeps partial coverage.'
-      const showRange = !compared && reach.showing(v)
+      const showRange =
+        !compared &&
+        (reach.showing(v) || (mode === 'effects' && v?.mask && !v.mask.hidden && brush.view() === 'mask'))
       const render = () =>
         coverage
-          ? `<g id="apCoverage" transform="translate(${base.x} ${base.y}) rotate(${base.rot} ${base.w / 2} ${base.h / 2})">${A.maskView(base, stacks.masks, 'ap-coverage')}</g>`
+          ? `<g id="apCoverage" transform="${brush.transform()}">${A.maskView(base, stacks.masks, 'ap-coverage')}</g>`
           : showRange
             ? svgThing({ ...changed.get(base), blend: undefined, opacity: 1, hidden: false }, false, {
                 rangePreview: at,
               })
             : shown.map((o) => svgThing(o, false)).join('')
       svg.style.cursor =
-        (v?.sources && fieldEditor.drawing()) || reach.picking(v) || tones.control(v) ? 'crosshair' : ''
-      svg.innerHTML = bg + (drag || activeField ? FieldPaint.draft(render) : render()) + handles
+        m && !compared
+          ? brush.editing()
+            ? 'move'
+            : 'crosshair'
+          : (v?.sources && fieldEditor.drawing()) || reach.picking(v) || tones.control(v)
+            ? 'crosshair'
+            : ''
+      svg.innerHTML =
+        bg +
+        (drag || activeField ? FieldPaint.draft(render) : render()) +
+        (m && !compared ? brush.front(m, mode) : '') +
+        handles
       ui.message(msg())
       valid = true
       ui.wait(false)
@@ -855,6 +897,8 @@ function appearanceDialog(initial = '', adjust = false) {
     }
     const idx = v ? at + 1 : stacks[k].length
     stacks[k].splice(idx, 0, a)
+    brush.leave(k === 'masks' ? a : null)
+    reach.leave()
     mode = k
     at = idx
     stopIndex = 0
@@ -866,6 +910,7 @@ function appearanceDialog(initial = '', adjust = false) {
     const l = stacks[k]
     if (from === to || to < 0 || to >= l.length) return
     l.splice(to, 0, l.splice(from, 1)[0])
+    brush.leave(k === 'masks' ? l[to] : null)
     mode = k
     at = to
     stopIndex = 0
@@ -924,6 +969,13 @@ function appearanceDialog(initial = '', adjust = false) {
     if (!v) return
     const [scope, name, axis] = key.split('.')
     let rebuild = false
+    if (scope === 'dab') {
+      const changed = brush.update(activeBrush(), name, val)
+      if (changed) return edited(mode, key, eventName, eventName === 'change')
+      if (eventName === 'change') panelUI()
+      preview()
+      return
+    }
     if (scope === 'reach') rebuild = reach.edit(v, name, val)
     else if (scope === 'tone') {
       rebuild = tones.edit(v, name, axis, val, eventName === 'change')
@@ -1109,6 +1161,13 @@ function appearanceDialog(initial = '', adjust = false) {
     const [key, k, i] = cmd.split(':')
     const v = entry()
     activeField = ''
+    if (key === 'dab' && v) {
+      if (k === 'open') reach.leave()
+      const change = brush.action(v, mode, k)
+      if (change) record(mode)
+      compared = false
+      return redraw(k === 'open' || k === 'back')
+    }
     if (key === 'range' && v?.range) {
       reach.action(k)
       compared = false
@@ -1230,6 +1289,7 @@ function appearanceDialog(initial = '', adjust = false) {
     if (key === 'replaceMask') return chooseMask(v)
     if (key === 'duplicate') return add(mode, v.kind, v)
     if (key === 'raise' || key === 'lower') return moveEntry(mode, at, at + (key === 'raise' ? 1 : -1))
+    if (key === 'reset' || key === 'remove') brush.leave()
     if (key === 'remove') {
       list().splice(at, 1)
       at = Math.min(at, list().length - 1)
@@ -1299,6 +1359,16 @@ function appearanceDialog(initial = '', adjust = false) {
     redraw()
   }
   ui.keys = (e) => {
+    if (drag) return
+    if (activeBrush()) {
+      const command = brush.shortcut(e, activeBrush())
+      if (command) {
+        e.preventDefault()
+        if (command === 'switch') brush.action(entry(), mode, command)
+        if (brush.editing()) record(mode)
+        return redraw()
+      }
+    }
     if ((e.metaKey || e.ctrlKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
       e.preventDefault()
       history(e.shiftKey || e.key.toLowerCase() === 'y')
@@ -1407,9 +1477,33 @@ function appearanceDialog(initial = '', adjust = false) {
   }
   const samplePosition = (e) =>
     new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse())
-  svg.onpointerleave = () => tones.hover(entry(), null)
+  svg.onpointerleave = () => {
+    brush.hover(null)
+    tones.hover(entry(), null)
+  }
   svg.onpointerdown = (e) => {
     const v = entry()
+    if (activeBrush() && !compared) {
+      const m = activeBrush()
+      if (drag || v.hidden || m.hidden || ![0, 5].includes(e.button) || !q('#apBrushSpace')) return
+      e.preventDefault()
+      if (!base.w || !base.h) {
+        q('#apHelp').textContent = 'Choose a layer with width and height.'
+        return
+      }
+      const state = toData()
+      try {
+        const stroke = brush.begin(m, e)
+        drag = { key: 'dab', id: e.pointerId, state, stroke }
+        svg.setPointerCapture(e.pointerId)
+        if (stroke.next) dirty.add(mode)
+        preview()
+        brush.hover(e)
+      } catch (err) {
+        ui.check(err)
+      }
+      return
+    }
     if (!drag && e.button === 0 && !compared && reach.picking(v)) {
       e.preventDefault()
       const result = reach.sample(v, samplePosition(e))
@@ -1444,6 +1538,15 @@ function appearanceDialog(initial = '', adjust = false) {
     }
   }
   svg.onpointermove = (e) => {
+    if (!drag && activeBrush() && !compared) return brush.hover(e)
+    if (drag?.key === 'dab' && drag.id === e.pointerId) {
+      const samples = e.getCoalescedEvents?.()
+      for (const sample of samples?.length ? samples : [e]) brush.move(drag.stroke, sample)
+      dirty.add(mode)
+      preview()
+      brush.hover(e)
+      return
+    }
     if (!drag && !compared && tones.control(entry())) return tones.hover(entry(), samplePosition(e))
     if (!drag || drag.id !== e.pointerId) return
     if (drag.key === 'toneSample') {
@@ -1459,6 +1562,7 @@ function appearanceDialog(initial = '', adjust = false) {
   }
   svg.onpointerup = (e) => {
     if (drag?.id !== e.pointerId) return
+    if (drag.key === 'dab') brush.move(drag.stroke, e, true)
     const moved = drag.state !== toData()
     drag = null
     if (moved) record(mode)
@@ -1519,8 +1623,13 @@ function appearanceDialog(initial = '', adjust = false) {
   })
   observer.observe(svg)
   ui.events.signal.addEventListener('abort', () => observer.disconnect())
-  redraw(true)
+  if (quickBrush && at === -1 && stacks.masks.length < limit('masks')) add('masks', 'brush')
+  else {
+    brush.leave(mode === 'masks' ? entry() : null)
+    redraw(true)
+  }
 }
+acts.paintMask = () => appearanceDialog('brush')
 acts.appearance = () => appearanceDialog()
 acts.colorAdjustments = () => appearanceDialog('effects', true)
 acts.effects = () => appearanceDialog('effects')

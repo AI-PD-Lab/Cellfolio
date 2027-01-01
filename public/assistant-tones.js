@@ -304,6 +304,7 @@ const AssistantTones = (() => {
         const current = i >= 0 ? list[i] : Appearance.defaults('effects', spec.kind)
         const v = spec.patch ? spec.patch(current) : { ...current }
         delete v.hidden
+        delete v.mask // Preserve the local mask via the update merge.
         const values = Appearance.effect({ ...v, ...spec.values })
         if (i >= 0 && JSON.stringify(current) === JSON.stringify(values)) continue
         labels.add(Appearance.effects[values.kind] + (spec.description ? ' · ' + spec.description : ''))

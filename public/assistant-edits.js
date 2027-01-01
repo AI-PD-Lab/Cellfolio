@@ -358,6 +358,7 @@ const AssistantEdits = (() => {
           typeof options.values.kind === 'string' && Object.hasOwn(Appearance.effects, options.values.kind),
           'Choose an effect kind.',
         )
+        check(!Object.hasOwn(options.values,'mask'),'Edit a mask in Appearance.')
         Appearance.effect(options.values)
       }
       const artwork = op === 'illustration' || op === 'bioBrush'

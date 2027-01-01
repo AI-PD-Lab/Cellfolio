@@ -139,6 +139,21 @@ Select a layer and open **Appearance → Masks**. Add a rectangle or ellipse, th
 
 Use **Show combined mask** while dragging. White reveals the artwork, gray makes it translucent and black hides it. Switch back to **Show artwork** before judging its appearance in the figure. You can mix shape masks with gradients and photos, hide individual masks or reorder them. The first visible mask at the bottom sets the starting area.
 
+### Paint an editable mask
+
+Right-click an unlocked layer and choose **Color & appearance → Paint mask**. Drag to hide artwork. Press **X** to switch between **Hide** and **Reveal**, or hold **Alt** or **Option** during one stroke. Use **[** and **]** to change size. **Overlay** marks the areas you painted. **Mask** shows the result in black and white.
+
+To paint just one adjustment, select it in **Appearance → Effects** and choose **Paint mask**. The first stroke reveals that effect. In this example, a hue shift follows the outer part of the cell and leaves the nucleus unchanged.
+
+![The outline of a selected stroke on a cell with a localized hue shift](images/paint-effect-mask.png)
+
+- **Edit** lists the individual strokes. Choose one to move it, change its shape, reorder, duplicate, hide or delete it. Choose **New stroke** to resume painting.
+- **Stroke opacity** sets the strongest contribution a single stroke can make. Lower **Flow** to build up the effect where dabs overlap. **Brush tip & pressure** controls roundness, angle, spacing and whether pressure changes size, flow or both.
+- **Layer mask settings** and **Effect mask settings** include feathering and strength. A separate color or brightness range still applies. Select **Effect settings** to return to the adjustment.
+- Apply the change to keep each stroke in the Cellfolio project. SVG uses vector shapes and filters. Some export formats render this layer as an image. Keep the project for later edits.
+
+For microscopy, keep a copy of the input and make measurements on the source. Local display edits can obscure or emphasize features and should be disclosed in the figure legend.
+
 ### Adjust displayed colors
 
 Right-click an unlocked layer and choose **Color & appearance → Color adjustments**. Click **Curves**, **Levels** or another adjustment. Changes appear in the Effects list. Use **Original** to compare, drag rows to change the order, then choose **Apply appearance**. Reopen a layer to revise the settings. **Save style** keeps a reusable copy.

@@ -212,7 +212,7 @@ function extractEffects(copy, layer, ctx) {
   while (split > 0 && active[split - 1].kind === 'blur' && active[split - 1].preserveAlpha == null) split--
   const effects = active.slice(split)
   if (
-    active.some((v) => v.range || (v.kind === 'exposure' && (v.gamma !== 1 || v.offset !== 0))) ||
+    active.some((v) => v.range || (v.mask && !v.mask.hidden) || (v.kind === 'exposure' && (v.gamma !== 1 || v.offset !== 0))) ||
     active.length + Number(!!layer.shadow) + Number(!!layer.blur) > 16 ||
     effects.some(
       (v) =>

@@ -38,7 +38,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 The Mac build has a local signature and has not been notarized. The Windows and Linux packages are unsigned. In version 3.7 and later, use **Help → Check for Updates** to look for a newer installer.
 
-The current source includes **Compare graphs**, synchronized image playback, live corner and stroke controls and [editable protein cutaways](docs/illustration.md#make-a-protein-cutaway). These features and their example projects require the development build. See the [3.8.0 guide](https://github.com/AI-PD-Lab/Cellfolio/blob/v3.8.0/docs/guide.md) for the installed edition.
+The current source includes **Compare graphs**, synchronized image playback, live corner and stroke controls, [painted layer and effect masks](docs/illustration.md#paint-an-editable-mask) and [editable protein cutaways](docs/illustration.md#make-a-protein-cutaway). These features and their example projects require the development build. See the [3.8.0 guide](https://github.com/AI-PD-Lab/Cellfolio/blob/v3.8.0/docs/guide.md) for the installed edition.
 
 **Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 

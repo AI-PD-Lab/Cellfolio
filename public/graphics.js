@@ -29,9 +29,32 @@ function createGraphics(loadPack, rasterize = null) {
       }),
     )
   }
-  async function svg(doc, transparent = false) {
+  // The native renderer interprets a filter's feImage in device axes.
+  // Composite a spatially restricted effect before the outer layer is turned
+  // or flipped. Only bitmap paths need this pass. SVG stays entirely live.
+  function sampleView(scale) {
+    let area = 0
+    function localFilter(body, o, pad) {
+      const w = o.w + pad * 2,
+        h = o.h + pad * 2
+      const ratio = Math.min(scale, 10000 / w, 10000 / h, Math.sqrt(36000000 / (w * h)))
+      const width = Math.max(1, Math.floor(w * ratio))
+      area += width * Math.ceil((width * h) / w)
+      if (!Number.isFinite(area) || area > 144000000)
+        throw Error('Use a smaller output size or fewer layers with painted effects.')
+      const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${-pad} ${-pad} ${w} ${h}">${body}</svg>`
+      const image = rasterize(source, width)
+      return `<image x="${-pad}" y="${-pad}" width="${w}" height="${h}" preserveAspectRatio="none" href="data:image/png;base64,${image.bytes}"/>`
+    }
+    return { localFilter }
+  }
+  async function svg(doc, transparent = false, outputWidth) {
     await ensureArtwork(doc.things)
-    return exportSvg(doc, transparent)
+    return exportSvg(
+      doc,
+      transparent,
+      outputWidth && rasterize ? sampleView(outputWidth / doc.w) : undefined,
+    )
   }
   async function png(doc, { width, transparent = false, proof = 'normal', samples } = {}) {
     if (!rasterize) throw Error('PNG rendering needs the local desktop runtime. SVG is available here.')
@@ -40,7 +63,7 @@ function createGraphics(loadPack, rasterize = null) {
     if (!Number.isInteger(w) || w < 32 || w > 10000 || h < 1 || h > 10000 || w * h > 36000000)
       throw Error('Choose a width of 32–10,000 px with up to 36 million total pixels.')
     const sample = samples ? (rgba, x, y) => Preflight.sample(rgba, x, y, doc, samples) : undefined
-    return rasterize(Preflight.proofSvg(await svg(doc, transparent), proof), w, sample)
+    return rasterize(Preflight.proofSvg(await svg(doc, transparent, w), proof), w, sample)
   }
   async function inspect(item, { offset = 0, limit = 40, paths = false } = {}) {
     if (!(item.key || item.vector || item.trace) || item.duplex || item.ribbon)
@@ -166,7 +189,7 @@ function createGraphics(loadPack, rasterize = null) {
   }
   async function wrapOutline(o, options) {
     const { scene, width } = TextWrap.sampleArtwork(o)
-    const { outline } = rasterize(await svg(scene, true), width, (pixels, w, h) => ({
+    const { outline } = rasterize(await svg(scene, true, width), width, (pixels, w, h) => ({
       outline: TextWrap.trace(pixels, w, h, options),
     }))
     return outline
@@ -174,7 +197,7 @@ function createGraphics(loadPack, rasterize = null) {
   async function sampleColors(doc, count) {
     if (!rasterize) throw Error('Pixel sampling needs the local desktop runtime.')
     const w = Math.min(480, Math.max(1, Math.floor((640 * doc.w) / doc.h)))
-    const { colors } = rasterize(await svg(doc, true), w, (rgba) => ({
+    const { colors } = rasterize(await svg(doc, true, w), w, (rgba) => ({
       colors: ColorBook.sample(rgba, count),
     }))
     return colors
@@ -197,7 +220,7 @@ function createGraphics(loadPack, rasterize = null) {
               rgba,
               width: w,
               height: h,
-            } = rasterize(await svg(doc, transparent), width, (pixels) => ({ rgba: pixels }))
+            } = rasterize(await svg(doc, transparent, width), width, (pixels) => ({ rgba: pixels }))
             return { width: w, height: h, pixels: rgba }
           },
         }

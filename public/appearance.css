@@ -429,3 +429,32 @@
 #lab.ap #reachPlot div {
   height: 8px;
 }
+#lab.ap .ap-mask-brush .lab-field {
+  margin-bottom: 10px;
+}
+#lab.ap .ap-mask-brush .range-tabs button:first-child[aria-pressed='true'][data-cmd='dab:show'] {
+  color: #06726b;
+}
+#lab.ap .ap-mask-brush .range-tabs [aria-pressed='true'][data-cmd='dab:hide'] {
+  color: #b31f54;
+}
+#lab.ap .ap-brush-fold {
+  width: 100%;
+  justify-content: flex-start;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 10px 0;
+  font-size: 12px;
+}
+#lab.ap .ap-brush-fold + .lab-field {
+  margin-top: 4px;
+}
+#lab.ap .ap-mask-brush .lab-help {
+  line-height: 1.5;
+  margin-top: 12px;
+}
+#lab.ap .ap-mask-brush .range-tabs span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

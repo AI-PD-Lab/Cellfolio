@@ -60,6 +60,7 @@ export const extensions = [
   'public/color-ranges.js',
   'public/adjustments.js',
   'public/effect-range.js',
+  'public/brush-mask.js',
   'public/appearance.js',
   'public/routes.js',
   'public/branches.js',
