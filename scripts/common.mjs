@@ -77,6 +77,7 @@ export const extensions = [
   'public/map-grid.js',
   'public/map-drawing.js',
   'public/protein-models.js',
+  'public/protein-labels.js',
   'public/protein-art.js',
   'public/turntable.js',
   'public/chemistry.js',

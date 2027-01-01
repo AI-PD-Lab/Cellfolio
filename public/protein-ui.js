@@ -172,6 +172,18 @@ const ProteinUI = (() => {
       frame = null,
       busy = false,
       gesture = null
+    const labels = ProteinLabelUI.create({
+      scene,
+      q,
+      read: () => ({ drawing, view, current }),
+      button,
+      select,
+      range,
+      color,
+      redraw,
+      populate,
+      schedule,
+    })
     const maps = ProteinMapsUI.create({
       form,
       q,
@@ -356,6 +368,7 @@ const ProteinUI = (() => {
           Array.from(ids),
           volume,
         )
+        labels.clean()
         if (view.components) view.components = view.components.filter((c) => ids.has(c.id))
         if (!view.components?.length) delete view.components
       } else if (cmd === 'showGroup') updateGroup(componentId, { hidden: !record(componentId).hidden })
@@ -387,7 +400,8 @@ const ProteinUI = (() => {
     let draftBand = null,
       bandIndex = -1,
       firstPoint = null
-    const hits = []
+    const hits = [],
+      groupHits = []
     const highlighted = (c) =>
       Array.from((c.secondary || '').matchAll(/H{2,}|E{2,}/g), (m) => ({
         start: m.index + 1,
@@ -565,14 +579,15 @@ const ProteinUI = (() => {
       else schedule()
     }
     function closestPosition(e) {
-      if (!['details', 'components'].includes(tab) || !hits.length) return null
+      if (!['details', 'components', 'labels'].includes(tab) || (!hits.length && !groupHits.length))
+        return null
       const box = scene.getBoundingClientRect()
       const extent = Math.min(box.width, box.height)
       const x = ((e.clientX - box.x - box.width / 2) * 256) / extent + 128,
         y = ((e.clientY - box.y - box.height / 2) * 256) / extent + 128
       let nearest = null,
         best = Math.max(7, 3800 / extent)
-      for (const point of hits) {
+      for (const point of tab === 'labels' ? [...hits, ...groupHits] : hits) {
         const dist = Math.max(0, Math.hypot(point.x - x, point.y - y) - (point.radius || 0))
         if (dist <= best) {
           nearest = point
@@ -623,6 +638,14 @@ const ProteinUI = (() => {
     function pick(e) {
       const pt = closestPosition(e)
       if (!pt) return
+      if (tab === 'labels') {
+        try {
+          labels.pick(pt)
+        } catch (err) {
+          q('error').textContent = err.message
+        }
+        return
+      }
       if (pt.component) {
         if (!filteredGroups().some((c) => c.id === pt.component)) componentFilter = 'included'
         componentId = pt.component
@@ -761,21 +784,24 @@ const ProteinUI = (() => {
       if (!form.isConnected) return
       try {
         hits.length = 0
+        groupHits.length = 0
         const draft = { quick: !!gesture?.moved }
         const t = P.project(
           drawing,
           previewBand(),
           true,
-          tab === 'details' ? hits : undefined,
-          tab === 'components' ? hits : undefined,
+          tab === 'details' || tab === 'labels' ? hits : undefined,
+          tab === 'components' ? hits : tab === 'labels' ? groupHits : undefined,
           draft,
         )
         divider = draft.span
         current = t
+        labels.sync(t)
         if (
           gesture?.moved &&
           t.segments.length > 400 &&
           !t.illustration.marks &&
+          !t.illustration.labels &&
           !t.illustration.skin &&
           !t.illustration.density &&
           !t.illustration.comparison
@@ -795,7 +821,11 @@ const ProteinUI = (() => {
           q('point').textContent = 'Drag the divider to reveal the inside · Drag elsewhere to turn'
         }
         focusGroup()
-        scene.classList.toggle('prSelect', tab === 'details' || tab === 'components')
+        if (tab === 'labels') {
+          labels.handles()
+          q('point').textContent = labels.hint()
+        }
+        scene.classList.toggle('prSelect', tab === 'details' || tab === 'components' || tab === 'labels')
         q('error').textContent = ''
       } catch (e) {
         scene.replaceChildren()
@@ -869,6 +899,7 @@ const ProteinUI = (() => {
               illustration: {
                 ...trace.illustration,
                 comparison: undefined,
+                labels: undefined,
                 density: undefined,
                 style: k,
                 marks: stride === 1 ? trace.illustration?.marks : undefined,
@@ -890,6 +921,7 @@ const ProteinUI = (() => {
         button('tab:turn', 'Camera', tab === 'turn') +
         button('tab:chains', 'Chains', tab === 'chains') +
         button('tab:details', 'Ranges', tab === 'details') +
+        button('tab:labels', 'Labels', tab === 'labels') +
         (sourceGroups().length ? button('tab:components', 'Ligands', tab === 'components') : '') +
         button('tab:map', 'Map', tab === 'map') +
         (models.many ? button('tab:models', 'Models', tab === 'models') : '')
@@ -972,6 +1004,8 @@ const ProteinUI = (() => {
         html = maps.fields()
       } else if (tab === 'components') {
         html = components()
+      } else if (tab === 'labels') {
+        html = labels.fields()
       } else if (tab === 'details') {
         html = details()
       } else {
@@ -1037,6 +1071,7 @@ const ProteinUI = (() => {
       const last = q('fields').scrollTop
       q('fields').innerHTML = html
       if (tab === 'models') models.update()
+      if (tab === 'labels') labels.status()
       if (tab === 'map') {
         maps.update()
         if (!drawing.density) icons()
@@ -1068,6 +1103,7 @@ const ProteinUI = (() => {
     function setIncluded(keys) {
       drawing = P.sketch(parsed, keys, Array.from(chosenGroups()), volume)
       view.chains = (view.chains || []).filter((t) => keys.includes(t.key))
+      labels.clean()
       if (view.bands) view.bands = view.bands.filter((b) => keys.includes(b.key))
       previewing = false
       startBand()
@@ -1079,6 +1115,8 @@ const ProteinUI = (() => {
         drawing = starting()
         view.chains = []
         delete view.components
+        delete view.labels
+        labels.clear()
         componentId = undefined
         componentFilter = 'all'
         delete view.bands
@@ -1100,6 +1138,7 @@ const ProteinUI = (() => {
       }
       try {
         const [key, i] = k.split(':')
+        if (key === 'label') return labels.input(i, el)
         if (key === 'models') return models.input(el)
         if (key === 'map') return i === 'frame' ? undefined : maps.inputField(i, el)
         if (groupInput(key, el)) return
@@ -1134,6 +1173,7 @@ const ProteinUI = (() => {
       if (!v) return
       const [cmd, arg] = v.split(':')
       try {
+        if (cmd === 'label') return labels.action(arg)
         if (cmd === 'models') return models.action(v)
         if (cmd === 'map') return maps.action(arg)
         if (cmd === 'svg') {
@@ -1158,6 +1198,7 @@ const ProteinUI = (() => {
           view.near = 1
         }
         if (cmd === 'reset') {
+          labels.clear()
           maps.reset()
           volume = null
           previewing = false
@@ -1216,6 +1257,7 @@ const ProteinUI = (() => {
         yaw: view.yaw,
         pitch: view.pitch,
         roll: view.roll,
+        caption: tab === 'labels' ? labels.begin(e) : null,
         startCut: view.cutaway || 0,
         cut: e.target.closest?.('[data-envelope-drag]') ? divider : null,
         rolling: e.shiftKey,
@@ -1226,6 +1268,10 @@ const ProteinUI = (() => {
     scene.onpointermove = (e) => {
       if (!gesture) {
         const h = closestPosition(e)
+        if (tab === 'labels') {
+          q('point').textContent = labels.hint(h)
+          return
+        }
         if (tab === 'components') {
           const g = h && sourceGroups().find((c) => c.id === h.component)
           q('point').textContent = g
@@ -1244,7 +1290,8 @@ const ProteinUI = (() => {
       if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 3) return
       p.moved = true
       firstPoint = null
-      if (p.cut) {
+      if (p.caption) labels.drag(p.caption, e.clientX - p.x, e.clientY - p.y)
+      else if (p.cut) {
         const r = scene.getBoundingClientRect()
         const shift =
           (256 * ((e.clientX - p.x) * p.cut[2] + (e.clientY - p.y) * p.cut[3])) /
@@ -1265,7 +1312,11 @@ const ProteinUI = (() => {
         (e) => {
           if (!gesture) return
           const selecting =
-            ['details', 'components'].includes(tab) && !gesture.moved && e.type === 'pointerup'
+            ['details', 'components', 'labels'].includes(tab) &&
+            !gesture.caption &&
+            !gesture.moved &&
+            e.type === 'pointerup'
+          if (gesture.caption && e.type === 'pointercancel') labels.drag(gesture.caption, 0, 0)
           gesture = null
           scene.classList.remove('spin')
           if (selecting) return pick(e)

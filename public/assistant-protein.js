@@ -26,6 +26,9 @@ const AssistantProtein = (() => {
     return {
       style: v.style,
       model: t.drawing.model,
+      ...(t.illustration.labels?.length
+        ? { labelNumbers: t.illustration.labels.map((z) => z.index + 1) }
+        : {}),
       mode: v.mode,
       yaw: v.yaw,
       pitch: v.pitch,
@@ -37,6 +40,26 @@ const AssistantProtein = (() => {
   }
   function validate(options) {
     const { action, model, values } = options
+    if (['addLabel', 'updateLabel', 'arrangeLabels'].includes(action)) {
+      check(model == null)
+      if (action === 'arrangeLabels') {
+        check(options.index == null && values == null)
+        return
+      }
+      if (action === 'addLabel') {
+        check(options.index == null)
+        ProteinLabels.read([values])
+      } else {
+        check(Number.isInteger(options.index) && options.index >= 0 && options.index < ProteinLabels.max)
+        keys(values, ['text', 'size', 'color', 'x', 'y', 'auto', 'leader', 'marker', 'paper'])
+        ProteinLabels.change({ labels: [{ key: 'A', position: 1, text: 'A', x: 0.5, y: 0.5 }] }, null, {
+          ...options,
+          index: 0,
+        })
+      }
+      return
+    }
+    check(options.index == null)
     check(['update', 'modelInk'].includes(action), 'Use a camera or style edit for a protein drawing.')
     if (model != null) M.list([model])
     if (action === 'modelInk') {
@@ -69,6 +92,17 @@ const AssistantProtein = (() => {
   function onLayer(o, options) {
     check(canEdit(o), 'Select one editable protein drawing without individual path overrides.')
     const { model, values, action } = options
+    if (ProteinLabels.actions.includes(action)) {
+      const rows = ProteinLabels.change(o.trace.view, o.trace.drawing, options)
+      const list = o.trace.illustration.labels || []
+      if (action === 'updateLabel')
+        check(
+          list.some((t) => t.index === options.index),
+          'Choose a visible label on this drawing.',
+        )
+      if (action === 'arrangeLabels') check(list.length, 'Choose a drawing with visible labels.')
+      return rows
+    }
     if (model != null) {
       const ids = M.ids(o.trace.drawing)
       check(
@@ -92,8 +126,54 @@ const AssistantProtein = (() => {
       .replace(/\s+/g, ' ')
       .replace(/^(?:(?:can|could|would) you )?(?:please )?/, '')
       .replace(/^(?:now |then |and )/, '')
+  const labelIntent = (s) =>
+    s.length < 225 &&
+    /^(?:label (?:protein )?(?:chain|component|ligand)|(?:rename|set|move|hide|show|arrange|space|colou?r|make|place) (?:all )?protein labels?\b)/.test(
+      s,
+    ) &&
+    !/[?;→]|->|\b(?:except|don['’]t|not|save|remove|delete|without)\b/.test(s)
+  function labelCommand(raw, ink, colors) {
+    const s = raw
+      .trim()
+      .replace(/^(?:(?:can|could|would) you )?(?:please )?/i, '')
+      .replace(/^(?:now |then |and )/i, '')
+      .replace(/[.!]+$/, '')
+    const m =
+      /^label (?:protein )?(?:chain ([a-z0-9._:+-]{1,24}) (?:at )?(?:position )?(\d+)|(?:ligand|component) #?(\d+)) (?:as |with )?["“'‘]([^"”“]{1,70})["”'’]$/i.exec(
+        s,
+      )
+    if (m)
+      return {
+        action: 'addLabel',
+        values: { ...(m[3] ? { component: +m[3] } : { key: m[1], position: +m[2] }), text: m[4] },
+      }
+    if (/^(?:arrange|space) (?:all )?protein labels(?: automatically)?$/i.test(s))
+      return { action: 'arrangeLabels' }
+    const update = (n, values) => ({ action: 'updateLabel', index: +n - 1, values })
+    let match
+    if ((match = /^rename protein label (\d+) (?:to )?["“'‘]([^"”“]{1,70})["”'’]$/i.exec(s)))
+      return update(match[1], { text: match[2] })
+    if ((match = /^place protein label (\d+) automatically$/i.exec(s)))
+      return update(match[1], { auto: true })
+    if ((match = /^set protein label (\d+) size to (\d+(?:\.\d+)?)$/i.exec(s)))
+      return update(match[1], { size: +match[2] })
+    if (
+      (match = /^(?:place|move) protein label (\d+) (?:at|to) (\d+(?:\.\d+)?)%,?\s*(\d+(?:\.\d+)?)%$/i.exec(
+        s,
+      ))
+    )
+      return update(match[1], { x: +match[2] / 100, y: +match[3] / 100 })
+    if (
+      (match = /^(?:make|colou?r|set) protein label (\d+) (?:to |in )?([a-z0-9# ]+)$/i.exec(
+        s.toLowerCase(),
+      )) &&
+      (colors.includes(match[2]) || /^#(?:[a-f0-9]{6}|[a-f0-9]{3})$/.test(match[2]))
+    )
+      return update(match[1], { color: ink(match[2]) })
+  }
   function intent(q) {
     const s = clean(q)
+    if (labelIntent(s)) return true
     return (
       s.length < 260 &&
       /^(?:switch|turn|rotate|show|view|display|highlight|use|make|change|set|colou?r|compare|overlay|draw|bring|put|hide|move|turn off)\b/.test(
@@ -240,12 +320,34 @@ const AssistantProtein = (() => {
         'Use 3D view to adjust this illustration. Name a model or a camera angle for a proposed change.',
       )
     if (!canEdit(o)) return note('Select one unlocked protein drawing without individual path overrides.')
-    const options = command(clean(q), o.trace.view, ink, colors)
+    const label = labelIntent(clean(q))
+    const options = label ? labelCommand(q, ink, colors) : command(clean(q), o.trace.view, ink, colors)
+    if (label && !options && /^(show|hide) protein label/.test(clean(q)))
+      return note('Open the Labels tab in 3D view, choose the label and use Show label or Hide label.')
+    if (label && !options)
+      return note(
+        'Try “Label chain A position 27 as "Loop"” or “Arrange protein labels”. Positions count from 1 on each chain.',
+      )
     if (!options)
       return note('Try “Show the protein as a ribbon”, “Switch to model 2” or “Show the map as a mesh”.')
     try {
       validate(options)
-      onLayer(o, options)
+      const rows = onLayer(o, options)
+      if (label) {
+        const next = ProteinArt.project(o.trace.drawing, { ...o.trace.view, labels: rows })
+        if (
+          options.action === 'addLabel' &&
+          !next.illustration.labels?.some((t) => t.index === rows.length - 1)
+        )
+          return note(
+            'That target is outside the visible drawing. Pick another position or change the view first.',
+          )
+        if (
+          JSON.stringify(ProteinLabels.read(next.illustration.labels || [], null, true)) ===
+          JSON.stringify(o.trace.illustration.labels || [])
+        )
+          return note('The visible labels already match this request.')
+      }
       const w = options.values
       if (w && options.action === 'update') {
         const v = o.trace.view
@@ -262,8 +364,13 @@ const AssistantProtein = (() => {
     } catch (e) {
       return note(e.message)
     }
-    const summary =
-      options.action === 'modelInk'
+    const summary = label
+      ? options.action === 'arrangeLabels'
+        ? 'the position of each protein label'
+        : options.action === 'addLabel'
+          ? 'the new protein label'
+          : 'protein label ' + (options.index + 1)
+      : options.action === 'modelInk'
         ? 'the new line color for model ' + options.model
         : options.model
           ? 'model ' + options.model + ' in the foreground'

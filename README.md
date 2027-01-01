@@ -15,7 +15,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 [![Image tools](https://img.shields.io/badge/image%20tools-437-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
 
-[Download](#quick-start) · [Gallery](#gallery) · [62 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
+[Download](#quick-start) · [Gallery](#gallery) · [63 editable projects](docs/gallery.md) · [File exchange](#file-exchange) · [Assistant](#connect-an-assistant) · [Credits](#artwork-and-credits)
 
 </div>
 
@@ -211,7 +211,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 ## Editable examples
 
-**[Browse all 62 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
+**[Browse all 63 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
 **[Browse nine editable workbooks](docs/workbooks.md)** to try all 299 data methods, 437 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
@@ -232,6 +232,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | [Directions and axes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/directions-and-axes.cfpack) | Choose a 180° or 360° period, follow an interval through zero and inspect the same 48 headings in both plots. [Analyze angles](docs/graphs.md#analyze-angles). |
 | [Motion fields](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-fields.cfpack) | Change the length, color and width profile of vectors linked to a simulated grid. [Edit these plots](docs/graphs.md#compare-displacement-vectors). |
 | [Signal retention](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-retention.cfpack) | Compare two simulated time courses. Trace the contribution of each event and [check five test weights](docs/graphs.md#compare-survival-test-weights). |
+| [Labels in motion](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/pinned-labels.cfpack) | [Pin labels to a drawing](docs/illustration.md#attach-a-label-to-a-structure) and keep them legible while the structure rotates. |
 | [3D turntable](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/turntable.cfpack) | [Rotate a 3D drawing](docs/illustration.md#rotate-a-drawing-in-figure-steps) and follow the current model and angle in a live caption. |
 | [Model comparison](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-comparison.cfpack) | Change the foreground and compare [five models in one frame](docs/illustration.md#compare-several-models-in-one-icon). |
 | [Live masks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/live-masks.cfpack) | Compare [brightness, hue and edge selections](docs/illustration.md#select-by-brightness-color-or-detail) on a cell. |

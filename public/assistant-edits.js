@@ -53,7 +53,7 @@ const AssistantEdits = (() => {
     illustration: 'action preset x y w h rot layerName look palette colors weight values wells',
     dna: 'x y w h layerName points unit spacing closed smooth follow duplex',
     path: 'd x y w h color stroke weight noFill cap join layerName',
-    protein: 'action model values',
+    protein: 'action model values index',
     group: 'name tag',
     set: 'values',
     typeset: 'action start end text style baseline',
@@ -267,7 +267,7 @@ const AssistantEdits = (() => {
       if (op === 'protein') {
         item.targets = 'One selected protein illustration with editable display settings.'
         item.details =
-          'Use action update with model to switch the foreground to an included number. Use values for camera, style and colors. values.compare accepts mode off/one/palette, width, color, match flag to color the foreground by model and stroke solid/dash/dot. action modelInk requires a visible model line number and values {color}. For an existing visible volume use values.density for mode, level, axis, slice, color or opacity.'
+          'Use action update with model to switch the foreground to an included number. Use values for camera, style and colors. values.compare accepts mode off/one/palette, width, color, match flag to color the foreground by model and stroke solid/dash/dot. action modelInk requires a visible model line number and values {color}. For an existing visible volume use values.density for mode, level, axis, slice, color or opacity. For protein labels use addLabel with text plus key and position (one-based within a chain) or component, updateLabel with a zero-based index and changed values (text, size, color, x/y fractions, paper, marker, leader, auto), or arrangeLabels. Use explicit targets supplied by the user.'
         item.fields = AssistantProtein.allowed
         item.example = { action: 'update', values: { style: 'ribbon', yaw: 25 } }
       }

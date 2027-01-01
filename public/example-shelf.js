@@ -39,6 +39,7 @@ const ExampleShelf = (() => {
     'directions-and-axes': 'circular statistics mean direction resultant length axes orientation wrapped bootstrap angle Rayleigh Kuiper rose angular bearings interval',
     'motion-fields': 'vector arrows quiver displacement motion field direction rotation length velocity flow angle width profile stroke',
     'signal-retention': 'survival time event group kaplan meier censoring log rank nelson aalen risk curves step score buffer signal statistics weighted holm',
+    'pinned-labels': '3D protein rotation model labels callouts pointers annotation ubiquitin PDB 1UBQ chain ligand playback',
     'turntable': '3d turntable protein spin turn angle rotation model camera caption storyboard figure steps playback animation video movie',
     'model-comparison': '3D protein models comparison session states overlay path lines drawing ribbon foreground angle turn color',
     'volume-views': 'maps volume grid MRC CCP4 illustration contour density 3D surface mesh slice section protein',

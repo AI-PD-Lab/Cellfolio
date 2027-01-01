@@ -667,6 +667,7 @@ const ProteinArt = (() => {
       'bands',
       'components',
       'componentLayer',
+      'labels',
       'compare',
       'density',
     ])
@@ -676,6 +677,7 @@ const ProteinArt = (() => {
         check(typeof v === 'string' && Object.hasOwn(choices[k], v), 'Choose an available ' + k + '.')
         settings[k] = v
       } else if (Object.hasOwn(ranges, k)) settings[k] = num(v, ...ranges[k])
+      else if (k === 'labels') settings.labels = ProteinLabels.read(v, d)
       else if (k === 'compare') settings.compare = M.style(v, d)
       else if (k === 'density') {
         check(!d || d.density, 'Attach a map before changing its view.')
@@ -952,6 +954,10 @@ const ProteinArt = (() => {
       g.paint = color
       g.width = round(clip(g.scale * width, 0.12, 32))
     }
+    if (v.labels?.length) {
+      hitList ??= []
+      componentHits ??= []
+    }
     lines.sort((u, v) => u.depth - v.depth)
     for (const g of lines) {
       if (!g.visible) continue
@@ -1013,6 +1019,7 @@ const ProteinArt = (() => {
           componentHits,
           cover?.above,
         ),
+        ...ProteinLabels.place(v, hitList, componentHits),
       },
       ...(retain ? { drawing: d, view: v } : {}),
     }
@@ -1033,6 +1040,7 @@ const ProteinArt = (() => {
         ...C.validateMarks(t.marks, widths.length),
       },
     }
+    if (t.labels != null) result.illustration.labels = ProteinLabels.read(t.labels, null, true)
     if (t.comparison != null) result.illustration.comparison = M.read(t.comparison)
     if (t.density != null) result.illustration.density = MapDrawing.validate(t.density)
     if (look === 'envelope') result.illustration.skin = F.validate(t.skin)
@@ -1135,7 +1143,8 @@ const ProteinArt = (() => {
       look === 'envelope' ||
       trace.illustration.marks?.length ||
       trace.illustration.density ||
-      trace.illustration.comparison
+      trace.illustration.comparison ||
+      trace.illustration.labels?.length
     return (
       '<g fill="none" stroke="none" stroke-linecap="round" stroke-linejoin="round">' +
       MapDrawing.markup(trace.illustration.density, 'back') +
@@ -1144,6 +1153,7 @@ const ProteinArt = (() => {
       (look === 'envelope' ? group('Envelope', F.markup(trace.illustration)) : '') +
       group('Foreground markers', marks[trace.segments.length]) +
       MapDrawing.markup(trace.illustration.density, 'front') +
+      ProteinLabels.markup(trace.illustration.labels) +
       '</g>'
     )
   }
@@ -1164,6 +1174,9 @@ const ProteinArt = (() => {
       chains,
       ...C.summary(t.drawing),
       ...MapGrid.summary(t.drawing.density),
+      ...(t.view.labels?.length
+        ? { visibleLabels: (t.illustration.labels || []).map((l) => ({ index: l.index, at: l.at })) }
+        : {}),
       values: t.view,
     }
   }
@@ -1198,6 +1211,7 @@ const ProteinArt = (() => {
       modes,
       palettes,
       defaults: design,
+      labels: ProteinLabels.guide(),
       envelopeModes: F.modes,
       density: MapDrawing.guide(),
       coreStyles: F.cores,
@@ -1303,6 +1317,7 @@ const ProteinArt = (() => {
     maxSites,
     maxChains,
     components: C,
+    labels: ProteinLabels,
     models: M,
     maps: MapGrid,
     mapDrawing: MapDrawing,

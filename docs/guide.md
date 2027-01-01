@@ -10,7 +10,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Find a worked example
 
-Open **Home → Templates**. Filter by subject or search across all 71 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+Open **Home → Templates**. Filter by subject or search across all 72 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
 
 <p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
 
@@ -25,6 +25,8 @@ You can do this in chat too. Ask “Show me an example of a paired t test” and
 **Plot a vector field.** In [Motion fields](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-fields.cfpack), the same worksheet drives two panels. Change the arrow shape or replace the displacement components. [Compare displacement vectors](graphs.md#compare-displacement-vectors).
 
 **Compare survival curves.** Open [Signal retention](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-retention.cfpack) to explore two simulated time courses. Mark a sample as censored and watch the curve, score, summary and [test comparison](graphs.md#compare-survival-test-weights) update.
+
+**Label a structure.** Open [Labels in motion](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/pinned-labels.cfpack) and double-click the drawing on the right. In **Labels**, drag a caption or click a chain to [add a pointer](illustration.md#attach-a-label-to-a-structure). Open **Figure steps** and press **Play** to check the moving view.
 
 **Rotate a drawing.** In [3D turntable](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/turntable.cfpack), select the large illustration and choose **3D turntable**. Drag the playback slider to compare the moving view with the five fixed references. [Change the order, camera or caption](illustration.md#rotate-a-drawing-in-figure-steps).
 

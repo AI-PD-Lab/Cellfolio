@@ -485,6 +485,22 @@ Choose 2–300 frames. Give every model at least one frame on each pass and allo
 
 For a reviewed proposal, call `assist_figure` with `id`, selected `ids` and a question such as “Spin this protein over 6 seconds”. Return `stepPlan` as `previousSteps` to ask “Reverse the turn” or “Only play models 1, 5, 3”. [Watch the example in Figure steps](steps.md#rotate-a-drawing-in-figure-steps).
 
+### Pin labels to a drawing
+
+Use `inspect_protein` to see the included chains, groups and saved `values.labels`. In `visibleLabels`, each `index` refers to the full label list from zero. The `at` pair gives the projected target in a 256 × 256 drawing. Chain positions start at 1 on each drawn chain. Component numbers refer to included groups.
+
+For `import_protein`, set `values.labels` to an array of up to 24 entries. Use `key` and `position` for a chain, or `component` for a group. Supply both `x` and `y` as fractions of the icon frame or omit them for automatic placement. In `edit_figure`, these commands attach two pointers and change the first one on a drawing that starts with no labels.
+
+```json
+[
+  {"op":"protein","ids":["protein"],"options":{"action":"addLabel","values":{"key":"A","position":27,"text":"A · 27","x":0.86,"y":0.53,"color":"#b82745"}}},
+  {"op":"protein","ids":["protein"],"options":{"action":"addLabel","values":{"key":"A","position":68,"text":"A · 68","marker":"ring","size":10}}},
+  {"op":"protein","ids":["protein"],"options":{"action":"updateLabel","index":0,"values":{"paper":"ink","leader":"straight"}}}
+]
+```
+
+With `updateLabel`, use `hidden: true` to hide the label or `auto: true` to place it again. Use `removeLabel` with an index to remove one or `arrangeLabels` to recalculate positions together. For supported styles, read `labels` from `editor_guide` with `command: "protein"`. In chat, use one-based label numbers and double quotes for new text, for example `Label chain A position 27 as "Helix"`.
+
 ### Include and revise structure components
 
 Read `components` from `inspect_protein` for the chosen file, model and session item. Each entry gives the short code, chain, group ID, kind and counts of points and links. A `componentLimit` flag means the source contains more groups than the reader can offer. For a lookup, call `import_protein` with `inspectOnly` first. The bundled drawings omit extra groups.

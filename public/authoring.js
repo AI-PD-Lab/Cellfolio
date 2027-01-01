@@ -246,8 +246,8 @@ function createAuthoring(engine, library) {
       'Insert or update a native molecular drawing. For SMILES, structure files, layout and calculated properties, use draw_chemical and inspect_chemical.',
     ],
     protein: [
-      'action id layerName x y w h name text pdbCode model models include components drawing map values retain resetParts',
-      'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Use inspect_protein for the optional components to include by ID. Attach a local volume with import_protein, adjust values.density and use action removeMap to clear it. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
+      'action id layerName x y w h name text pdbCode model models include components drawing map values retain resetParts index',
+      'Make a protein illustration from local PDB or mmCIF text, or pass pdbCode for a bundled drawing. Use drawing for an existing Cellfolio trace drawing, or import_protein for saved sessions and other accessions. Use inspect_protein for the optional components to include by ID. Attach labels to a chain position or group with addLabel. Use updateLabel, removeLabel or arrangeLabels to edit them. Attach a local volume with import_protein, adjust values.density and use action removeMap to clear it. Update an editable drawing or keep only its current fixed projection. The original source file is discarded.',
     ],
     branch: [
       'action id layerName start end root targets count route arms color weight values index',
@@ -1544,6 +1544,7 @@ function createAuthoring(engine, library) {
       }
       if (op === 'protein') {
         const action = a.action || 'insert'
+        if(a.index != null) check(['updateLabel', 'removeLabel'].includes(action), 'Specify an index only to edit or remove a label.')
         if (a.retain != null) check(typeof a.retain === 'boolean', 'Choose whether to retain a 3D drawing.')
         if (action === 'insert') {
           let art = a.drawing
@@ -1595,7 +1596,9 @@ function createAuthoring(engine, library) {
           o.trace = ProteinArt.fixed(o.trace)
           return items
         }
-        check((action === 'update' && (object(a.values) || (a.values == null && (a.model != null || a.models != null)))) || ['removeMap', 'replaceMap', 'modelInk'].includes(action), 'Use update with view settings or a model number, removeMap or fix.')
+        const labelEdit = ProteinArt.labels.actions.includes(action)
+        if (labelEdit) check(a.model == null && a.models == null && a.retain == null, 'Edit labels without replacing models or removing the editable view.')
+        check(labelEdit || (action === 'update' && (object(a.values) || (a.values == null && (a.model != null || a.models != null)))) || ['removeMap', 'replaceMap', 'modelInk'].includes(action), 'Use update with view settings or a model number, removeMap or fix.')
         check(
           (!o.parts && !o.partSets) || a.resetParts === true,
           'Reprojection changes individual paths. Use resetParts to discard per-path edits.',
@@ -1604,7 +1607,9 @@ function createAuthoring(engine, library) {
         if (tint) check(a.models == null, 'Change a model line without replacing the set.')
         const result = ProteinArt.models.change(o.trace.drawing, o.trace.view, tint ? undefined : a.model, a.models)
         const drawing = result.drawing
-        const values = tint ? { ...result.view, compare: ProteinArt.models.tint(o.trace, a.model, a.values) } : { ...result.view, ...a.values }
+        const values = labelEdit
+          ? { ...result.view, labels: ProteinArt.labels.change(result.view, drawing, a) }
+          : tint ? { ...result.view, compare: ProteinArt.models.tint(o.trace, a.model, a.values) } : { ...result.view, ...a.values }
         if (object(a.values?.compare)) values.compare = { ...result.view.compare, ...a.values.compare }
         if (action === 'replaceMap') {
           drawing.density = ProteinArt.maps.read(a.map)

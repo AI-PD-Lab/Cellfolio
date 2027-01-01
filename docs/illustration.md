@@ -548,6 +548,19 @@ Open **Icons → My icons → Protein structure** and search the [169 included d
 
 <p align="center"><img src="images/protein.png" width="960" alt="A cartoon of ubiquitin in Cellfolio with a helix highlighted in red and controls for marking a range"></p>
 
+### Attach a label to a structure
+
+Open [Labels in motion](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/pinned-labels.cfpack) and double-click the illustration on the right. The three pointers follow their positions on chain A. Open **Figure steps** and press **Play** to see how they move during rotation.
+
+<p align="center"><img src="images/protein-labels.png" width="960" alt="The Labels tab with a pointer attached to position 27 on chain A and two more labels at positions 68 and 76"></p>
+
+1. In **Labels**, click a chain to add a pointer. You can also pick a chain and type the position. Count from 1 at the start of each drawn chain. Check the numbering against your source before adding a residue name.
+2. Enter the text and drag the label into place. **Pick target** moves its pointer to a different position. To mark a ligand, first include it under **Ligands**. A group pointer follows the center of the visible markers.
+3. Choose a color, size, background, marker and leader. Use **Auto place** to move one label or **Arrange all** to lay out the labels together. Check the result at each angle, especially in a crowded drawing. Drag a label again for a precise adjustment.
+4. Choose **Apply changes**. The text stays in place during rotation or model changes. When the target leaves the visible depth range or its chain is hidden, the label disappears until its target returns. Removing an included chain or component removes its attached labels.
+
+Leave **Keep editable 3D view** on to revise up to 24 labels per drawing. The illustration uses local letter outlines for the captions in SVG, PDF and layered files. To keep an editable copy of the label text and attachments, save the Cellfolio project. In chat, try “Label chain A position 27 as ‘Helix’”, “Move protein label 2 to 85%, 40%” or “Arrange protein labels”.
+
 ### Compare several models in one icon
 
 Open [Model comparison](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-comparison.cfpack) and double-click the large ribbon. In **Models**, choose **Model 1**. The first path comes to the front and keeps its color. The four smaller drawings are independent copies. Their labels and the legend are separate text layers.
