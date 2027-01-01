@@ -485,3 +485,46 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+#lab.ap #apLiveCurve {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+  outline-offset: 2px;
+  margin: 2px 0 8px;
+  background: #fff;
+}
+#lab.ap #apLiveCurve:focus-visible {
+  outline: 2px solid #6c4adb;
+}
+#lab.ap #apLiveCurve svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+#lab.ap #apLiveCurve [data-live-point] {
+  cursor: grab;
+}
+#lab.ap #apLiveCurve > div {
+  height: 8px;
+  margin: 0 3% 6px;
+  border-radius: 2px;
+}
+#lab.ap .ap-curve-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32px 32px;
+  align-items: end;
+  margin-bottom: 9px;
+  gap: 5px;
+}
+#lab.ap .ap-curve-actions .lab-field {
+  margin: 0;
+}
+#lab.ap .ap-curve-actions button {
+  border: 1px solid var(--rule);
+  min-height: 32px;
+  justify-content: center;
+}

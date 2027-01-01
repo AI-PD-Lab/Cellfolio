@@ -65,8 +65,8 @@ function createAreaMaskEditor({
         b(
           'area:choose',
           'scan',
-          'Shape or fade',
-          'Limit this effect to a shape, a fade or an existing mask',
+          'Shape, fade or live',
+          'Limit this effect to a shape, a fade, a live range or an existing mask',
         ) +
         '</div>'
       )
@@ -97,9 +97,9 @@ function createAreaMaskEditor({
   }
   function choose() {
     const { at, stacks } = state()
-    const choices = [...shape, ...fade].map(choice)
+    const choices = [...shape, ...fade, 'live'].map(choice)
     const options = Object.fromEntries(
-      [...shape, ...fade].map((kind) => [
+      [...shape, ...fade, 'live'].map((kind) => [
         kind,
         {
           action: 'update',
@@ -135,9 +135,9 @@ function createAreaMaskEditor({
     })
     ui.overlay(
       'Mask this effect',
-      pick('area.source', 'Shape or fade', 'ellipse', choices) +
+      pick('area.source', 'Shape, fade or live', 'ellipse', choices) +
         help(
-          'Drag the handles to edit the mask. Existing outlines and masks are copied. The source stays in place.',
+          'Live masks follow the artwork’s colors and detail. Drag handles on shapes or fades. Existing outlines and masks are copied.',
         ),
       'Add mask',
       (layer) => {

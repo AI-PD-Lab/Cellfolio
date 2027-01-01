@@ -21,6 +21,7 @@ function appearanceDialog(initial = '', adjust = false) {
     path: 'spline',
     image: 'image',
     brush: 'paintbrush',
+    live: 'contrast',
     shadow: 'layers',
     glow: 'sun',
     outline: 'scan',
@@ -131,7 +132,11 @@ function appearanceDialog(initial = '', adjust = false) {
   const round = (v) => Math.round(v * 100) / 100
   const check = (k, t, v) => f(k, t, v, 'check')
   const limit = (k) => ({ paints: 16, effects: 16, masks: 8 })[k]
-  const heading = (v) => v.name || titles2[v.kind]
+  const heading = (v) =>
+    v.name ||
+    (v.kind === 'live'
+      ? (v.range.innerBlur > 0 ? 'Band-pass detail' : EffectRange.names[v.range.channel]) + ' mask'
+      : titles2[v.kind])
   const row = (body) => '<div class="lab-row ap-row">' + body + '</div>'
   const tileEditor = createTileEditor({
     q,
@@ -153,7 +158,8 @@ function appearanceDialog(initial = '', adjust = false) {
   })
   ui.files = (files) => tileEditor.file(entry(), files[0])
   const tones = createAdjustmentEditor({ q, b, both, help, pick, num, range, hex, round })
-  const reach = createEffectRangeEditor({ q, b, pick, both, help, range, check, round, tones })
+  const curves = createMaskCurveEditor({ q, b, num, both, help, pick, round, tones })
+  const reach = createEffectRangeEditor({ q, b, pick, both, help, range, check, round, tones, curves })
   const fieldEditor = createPaintEditor({ q, b, btn, row, pick, both, hex, num, range, help, base })
   const brush = createBrushMaskEditor({ q, base, b, btn, row, pick, range, check, help, round })
   const activeBrush = () => brush.current(entry(), mode)
@@ -339,7 +345,7 @@ function appearanceDialog(initial = '', adjust = false) {
         ? esc(A.combinations[v.combine || 'intersect']) + ' · '
         : '') +
       esc(heading(v)) +
-      (v.range ? ' · ' + esc(EffectRange.names[v.range.channel]) : '') +
+      (v.range && v.kind !== 'live' ? ' · ' + esc(EffectRange.names[v.range.channel]) : '') +
       (v.mask
         ? ' · ' + esc(A.masks[v.mask.kind]) + (v.mask.hidden ? ' (off)' : '')
         : v.kind === 'brush'
@@ -648,20 +654,23 @@ function appearanceDialog(initial = '', adjust = false) {
             v.alpha ? 'Opaque areas show the layer.' : 'White areas show the layer. Black areas hide it.',
           )
         : '') +
+      (v.kind === 'live' ? reach.panel(v, null, local) : '') +
       check('v.invert', 'Invert', v.invert) +
       range('v.feather', 'Feather (px)', v.feather, 0, 150, 0.25) +
-      (v.start
-        ? coords(v, true) + fadePanel(v)
-        : both(
-            num('v.x', 'Left (%)', round(v.x * 100), -10000, 10000),
-            num('v.y', 'Top (%)', round(v.y * 100), -10000, 10000),
-          ) +
-          both(
-            num('v.w', 'Width (%)', round(v.w * 100), 0.01, 100000),
-            num('v.h', 'Height (%)', round(v.h * 100), 0.01, 100000),
-          ) +
-          (v.kind === 'rect' ? range('v.radius', 'Corners (%)', round(v.radius * 100), 0, 50) : '') +
-          range('v.angle', 'Rotation (°)', ((v.angle + 540) % 360) - 180, -180, 180)) +
+      (v.kind === 'live'
+        ? ''
+        : v.start
+          ? coords(v, true) + fadePanel(v)
+          : both(
+              num('v.x', 'Left (%)', round(v.x * 100), -10000, 10000),
+              num('v.y', 'Top (%)', round(v.y * 100), -10000, 10000),
+            ) +
+            both(
+              num('v.w', 'Width (%)', round(v.w * 100), 0.01, 100000),
+              num('v.h', 'Height (%)', round(v.h * 100), 0.01, 100000),
+            ) +
+            (v.kind === 'rect' ? range('v.radius', 'Corners (%)', round(v.radius * 100), 0, 50) : '') +
+            range('v.angle', 'Rotation (°)', ((v.angle + 540) % 360) - 180, -180, 180)) +
       area.transferActions(v, local) +
       (local ? row(b('area:remove', 'trash-2', 'Remove mask')) : '')
     )
@@ -731,7 +740,26 @@ function appearanceDialog(initial = '', adjust = false) {
         go('lower').disabled = at === 0
         go('duplicate').disabled = list().length >= limit(mode)
       }
-      if (mode === 'effects' && !nested && (v.channels || v.kind === 'gradientMap' || reach.active(v))) {
+      if (subject()?.kind === 'live') {
+        const mask = subject()
+        reach.update(mask)
+        const slot = localArea() && mask.range.source !== 'original' ? at : 0
+        tones.load(
+          mask,
+          slot,
+          () => {
+            const source = update(base)
+            if (!localArea()) source.appearance = { ...source.appearance, masks: [] }
+            return TonalAdjustments.sampleFrame(source, geo.box([base]), slot)
+          },
+          () => ui.alive() && subject() === mask,
+          () => reach.update(mask),
+        )
+      } else if (
+        mode === 'effects' &&
+        !nested &&
+        (v.channels || v.kind === 'gradientMap' || reach.active(v))
+      ) {
         const slot = reach.active(v) && v.range.source === 'original' ? 0 : at
         if (reach.active(v)) reach.update(v)
         tones.load(
@@ -791,6 +819,7 @@ function appearanceDialog(initial = '', adjust = false) {
         !m &&
         base.w &&
         base.h &&
+        v.kind !== 'live' &&
         (v.start || v.nodes || v.sources || v.type === 'tile' || editingMask())
       ) {
         const z = Math.max(w / Math.max(1, svg.clientWidth), h / Math.max(1, svg.clientHeight))
@@ -884,14 +913,27 @@ function appearanceDialog(initial = '', adjust = false) {
         (!compared &&
           (reach.showing(v) ||
             (mode === 'effects' && v?.mask && !v.mask.hidden && brush.view() === 'mask')))
+      const liveView = () => {
+        const sample = clone(changed.get(base))
+        Object.assign(sample, { hidden: false, opacity: 1, blend: undefined })
+        if (maskOnly) {
+          const effect = sample.appearance.effects[at]
+          delete effect.range
+          effect.mask.hidden = false
+          return svgThing(sample, false, { rangePreview: at })
+        }
+        return svgThing(sample, false, { livePreview: true })
+      }
       const render = () =>
-        coverage
-          ? `<g id="apCoverage" transform="${brush.transform()}">${A.maskView(base, maskOnly ? [{ ...v, hidden: false }] : stacks.masks, 'ap-coverage')}</g>`
-          : showRange
-            ? svgThing({ ...changed.get(base), blend: undefined, opacity: 1, hidden: false }, false, {
-                rangePreview: at,
-              })
-            : shown.map((o) => svgThing(o, false)).join('')
+        coverage && (maskOnly ? v.kind === 'live' : LiveMasks.active(stacks.masks))
+          ? liveView()
+          : coverage
+            ? `<g id="apCoverage" transform="${brush.transform()}">${A.maskView(base, maskOnly ? [{ ...v, hidden: false }] : stacks.masks, 'ap-coverage')}</g>`
+            : showRange
+              ? svgThing({ ...changed.get(base), blend: undefined, opacity: 1, hidden: false }, false, {
+                  rangePreview: at,
+                })
+              : shown.map((o) => svgThing(o, false)).join('')
       svg.style.cursor =
         m && !compared
           ? brush.editing()
@@ -1035,6 +1077,11 @@ function appearanceDialog(initial = '', adjust = false) {
       preview()
       return
     }
+    if (scope === 'maskCurve') {
+      const change = curves.field(v, name, val)
+      if (change === 'view') return panelUI()
+      return edited(mode, key, eventName, eventName === 'change')
+    }
     if (scope === 'reach') rebuild = reach.edit(v, name, val)
     else if (scope === 'tone') {
       rebuild = tones.edit(v, name, axis, val, eventName === 'change')
@@ -1122,6 +1169,7 @@ function appearanceDialog(initial = '', adjust = false) {
         }
         if (name === 'width' && v.primary) widthChanged = true
         v[name] = val
+        if (v.kind === 'live' && name === 'invert') reach.update(v)
         if (name === 'interpolation') rebuild = true
         if (name === 'name' && !localArea()) q('#apTitle').textContent = heading(v)
       }
@@ -1224,7 +1272,7 @@ function appearanceDialog(initial = '', adjust = false) {
     const v = subject()
     activeField = ''
     if (key === 'area' && entry()) {
-      if (k === 'edit') {
+      if (['edit', 'back', 'remove'].includes(k)) {
         brush.leave()
         reach.leave()
       }
@@ -1240,6 +1288,11 @@ function appearanceDialog(initial = '', adjust = false) {
       if (change) record(mode)
       compared = false
       return redraw(k === 'open' || k === 'back')
+    }
+    if (key === 'reachCurve' && v?.range) {
+      reach.action('stop')
+      if (curves.action(v, k)) edited(mode, 'reachCurve', 'change', true)
+      return
     }
     if (key === 'range' && v?.range) {
       reach.action(k)
@@ -1484,6 +1537,19 @@ function appearanceDialog(initial = '', adjust = false) {
     const v = entry(),
       track = q('.ap-track'),
       target = e.target.closest('[data-stop]')
+    const curve = e.target.closest('#apLiveCurve svg')
+    if (curve && !drag && e.button === 0 && subject()?.range?.curve) {
+      const state = toData(),
+        box = curve.getBoundingClientRect()
+      if (!curves.begin(subject(), e, box)) return
+      e.preventDefault()
+      compared = false
+      drag = { key: 'coverage', box, state, id: e.pointerId }
+      panel.setPointerCapture(e.pointerId)
+      if (state !== toData()) dirty.add(mode)
+      preview()
+      return
+    }
     const chart = e.target.closest('#toneChart')
     if (v && chart && !drag && e.button === 0) {
       const state = toData(),
@@ -1519,7 +1585,29 @@ function appearanceDialog(initial = '', adjust = false) {
     drag = { key: 'strip', box, state, id: e.pointerId, x: e.clientX, from: v.stops[stopIndex][0] }
     panel.setPointerCapture(e.pointerId)
   }
+  panel.onkeydown = (e) => {
+    if (
+      e.target.id !== 'apLiveCurve' ||
+      !subject()?.range?.curve ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey ||
+      drag
+    )
+      return
+    if (!curves.key(subject(), e)) return
+    e.preventDefault()
+    e.stopPropagation()
+    edited(mode, 'reachCurve', 'change', true)
+    q('#apLiveCurve')?.focus({ preventScroll: true })
+  }
   panel.onpointermove = (e) => {
+    if (drag?.key === 'coverage' && drag.id === e.pointerId) {
+      curves.move(subject(), e, drag.box)
+      dirty.add(mode)
+      preview()
+      return
+    }
     if (drag?.key === 'tone' && drag.id === e.pointerId) {
       tones.move(entry(), e, drag.box)
       dirty.add(mode)
@@ -1536,14 +1624,16 @@ function appearanceDialog(initial = '', adjust = false) {
     preview()
   }
   panel.onpointerup = (e) => {
-    if (!['tone', 'strip'].includes(drag?.key) || drag.id !== e.pointerId) return
+    if (!['tone', 'strip', 'coverage'].includes(drag?.key) || drag.id !== e.pointerId) return
+    const focus = drag.key === 'coverage'
     const moved = drag.state !== toData()
     drag = null
     if (moved) record(mode)
     redraw()
+    if (focus) q('#apLiveCurve')?.focus({ preventScroll: true })
   }
   panel.onpointercancel = () => {
-    if (!['tone', 'strip'].includes(drag?.key)) return
+    if (!['tone', 'strip', 'coverage'].includes(drag?.key)) return
     const { state } = drag
     drag = null
     restore(state)

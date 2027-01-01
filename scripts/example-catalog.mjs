@@ -38,6 +38,7 @@ const sections = [
       ['dna-brushes', 'DNA brushes', 'Change one strand and leave the other intact.'],
       ['antibody-parts', 'Antibody formats', 'Recolor a single domain across eight designs.'],
       ['icon-parts', 'T cell and antibody', 'Select an illustration and edit its parts.'],
+      ['live-masks', 'Live masks', 'Select brightness, color or detail on a T cell. Reshape each mask and compare the highlighted area with the grayscale selection.'],
       ['cell-cycle', 'The cell cycle', 'Reshape the four curved labels or recolor the nucleus, membrane and chromatin in each cell.'],
       ['membrane-motifs', 'Membrane motifs', 'Bend a lipid tail, resize a whole row of heads or reshape the walls of one channel.'],
       ['vesicle', 'Lipid vesicle', 'Move a path node to reshape a membrane.'],

@@ -45,6 +45,7 @@ const Appearance = (() => {
     path: 'Curve',
     image: 'Image mask',
     brush: 'Brush mask',
+    live: 'Live mask',
   }
   const combinations = {
     intersect: 'Intersect',
@@ -185,7 +186,7 @@ const Appearance = (() => {
     if (local != null) {
       check(
         local.kind !== 'image' && local.combine == null,
-        'Use a single shape, fade or brush mask on an effect.',
+        'Use a single shape, fade, live mask or brush mask on an effect.',
       )
       result.mask = mask(local)
     }
@@ -248,9 +249,11 @@ const Appearance = (() => {
   function mask(v) {
     obj(
       v,
-      v?.kind === 'brush'
-        ? 'kind name hidden opacity invert feather base strokes combine'
-        : 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine',
+      v?.kind === 'live'
+        ? 'kind name hidden opacity invert feather range combine'
+        : v?.kind === 'brush'
+          ? 'kind name hidden opacity invert feather base strokes combine'
+          : 'kind name hidden opacity invert feather x y w h radius start end d matrix evenOdd angle src alpha levels combine',
     )
     const kind = pick(v.kind, Object.keys(masks))
     const result = {
@@ -260,6 +263,20 @@ const Appearance = (() => {
       feather: n(v.feather ?? 0, 0, 150),
     }
     if (v.combine != null) result.combine = pick(v.combine, Object.keys(combinations))
+    if (kind === 'live') {
+      result.range = EffectRange.read(v.range ?? EffectRange.presets.highlights, {
+        pick,
+        obj,
+        check,
+        n,
+        bool,
+      })
+      if (result.range.invert) {
+        result.invert = !result.invert
+        result.range.invert = false
+      }
+      return result
+    }
     if (kind === 'brush') return Object.assign(result, BrushMask.read(v, { check, n, pick, obj, bool }))
     if (['linear', 'radial'].includes(kind)) {
       Object.assign(result, coords(v))
@@ -586,6 +603,7 @@ const Appearance = (() => {
     )
   }
   function maskDefinition(o, m, id, pad) {
+    check(m.kind !== 'live', 'A live mask needs its source artwork.')
     const bounds = box(o, pad)
     const positive = m.invert !== (m.kind === 'brush' && m.base === 'show')
     const a = positive ? 'white' : 'black',
@@ -700,7 +718,9 @@ const Appearance = (() => {
   // Composite white-on-black coverage in sRGB. Strength interpolates between
   // the previous mask and the chosen operation. Keeping each original mask as
   // its own definition also keeps path and gradient edits independent.
-  function masked(o, list, id, body, pad) {
+  function masked(o, list, id, body, pad, preview = false) {
+    if (preview || LiveMasks.active(list))
+      return LiveMasks.layer(o, list, id, body, pad, box(o, pad), maskDefinition, preview)
     const visible = list.map((m, i) => [m, id + '-mask' + i]).filter(([m]) => !m.hidden)
     if (!visible.length) return body
     if (visible.every(([m], i) => !i || !m.combine || m.combine === 'intersect')) {
@@ -832,6 +852,10 @@ const Appearance = (() => {
     function coverage(e, previous) {
       const range = e.range ? EffectRange.coverage(e.range, previous, emit) : null
       if (!spatial(e)) return range
+      if (e.mask.kind === 'live') {
+        const gate = LiveMasks.response(e.mask, previous, emit)
+        return range ? comp(range, gate, 'in') : gate
+      }
       const token = id + '-spatial' + effects.indexOf(e)
       const area = box(o, pad)
       defs +=
@@ -995,15 +1019,17 @@ const Appearance = (() => {
       (o.fs || 0) * 0.6,
       ['strand', 'line', 'leader', 'arrow'].includes(o.kind) ? Math.max(o.h, o.w) : 0,
     )
-    if (a.masks) target = masked(o, a.masks, id, target, pad)
-    if (a.effects) {
+    const live = LiveMasks.active(a.masks)
+    const preview = !!artwork?.livePreview
+    if (a.masks) target = masked(o, a.masks, id, target, pad, preview)
+    if (!preview && a.effects) {
       target = filterStack(o, a.effects, id + '-fx', target, pad, artwork?.rangePreview)
-      if (
-        artwork?.localFilter &&
-        a.effects.some((e) => !e.hidden && (e.kind === 'gradientOverlay' || (e.mask && !e.mask.hidden)))
-      )
-        target = artwork.localFilter(target, o, pad)
     }
+    const localMasks = (live || preview) && a.masks.some((m) => !m.hidden && m.kind !== 'live')
+    const localEffects = a.effects?.some(
+      (e) => !e.hidden && (e.kind === 'gradientOverlay' || (e.mask && !e.mask.hidden)),
+    )
+    if (artwork?.localFilter && (localMasks || localEffects)) target = artwork.localFilter(target, o, pad)
     return target
   }
   function pathMask(source, dest) {
@@ -1126,7 +1152,7 @@ const Appearance = (() => {
             : 1,
         }),
       ),
-    masks: () => ['linear', 'radial', 'ellipse', 'rect', 'brush'].map((kind) => mask({ kind })),
+    masks: () => ['linear', 'radial', 'ellipse', 'rect', 'brush', 'live'].map((kind) => mask({ kind })),
   }
   function defaults(section, kind) {
     const entry = starter[section]().find((v) => v.kind === kind)
@@ -1154,7 +1180,8 @@ const Appearance = (() => {
         base.start = base.start.map((v, i) => Math.min(10, Math.max(-10, 2 * v - base.end[i])))
     }
     const names = ['name', 'hidden', 'kind', 'opacity', 'invert', 'feather', 'combine']
-    if (kind === 'brush') names.push('base', 'strokes')
+    if (kind === 'live') names.push('range')
+    else if (kind === 'brush') names.push('base', 'strokes')
     else if (['linear', 'radial'].includes(kind)) names.push('start', 'end', 'levels')
     else {
       names.push('x', 'y', 'w', 'h', 'angle')
@@ -1172,13 +1199,14 @@ const Appearance = (() => {
       !destination.mask || replace === true,
       'The destination already has a mask. Choose another effect or set replace to true.',
     )
-    check(m.kind !== 'image', 'Choose a shape, brush or fade to mask an effect.')
+    check(m.kind !== 'image', 'Choose a shape, brush, live mask or fade to mask an effect.')
     const copy = structuredClone(m)
     delete copy.combine
     destination.mask = copy
   }
   function offsetMask(o, m, a) {
     const stroke = a.action === 'shiftStroke'
+    check(m.kind !== 'live', 'A live mask follows the artwork. Edit its range to change the selection.')
     obj(a.values, 'dx dy')
     const { dx = 0, dy = 0 } = a.values
     n(dx, -100000, 100000)
@@ -1334,7 +1362,9 @@ const Appearance = (() => {
       effectRange: EffectRange.guide,
       brushMask: BrushMask.guide,
       effectMask:
-        'Set mask on a single effect to a shape, brush or fade (no image, no combine). Hidden masks leave the effect unrestricted. Use mask null to clear.',
+        'Set mask on a single effect to a shape, brush, live mask or fade (no image, no combine). Hidden masks leave the effect unrestricted. Use mask null to clear.',
+      liveMask:
+        'Use values {kind:"live",range:{channel:"luminance",low:0.6,high:1,soft:0.25}} to isolate highlights. Use a range from effectRange, with optional curve or innerBlur. Layer live masks all sample the unmasked artwork. A live mask on an effect additionally supports source input or original. Set invert, feather, combine and opacity on the mask itself.',
       maskEdits: {
         addMask:
           'Supply section masks to append a new layer mask or effects with index to add one to an unmasked effect. Supply the mask as values.',

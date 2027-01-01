@@ -2386,6 +2386,7 @@ function createAuthoring(engine, library) {
     browse,
     layerInfo,
     TonalAdjustments,
+    LiveMasks,
     check,
     validId,
     safeOptions,

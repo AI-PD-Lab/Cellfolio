@@ -28,8 +28,8 @@ const EffectRange = (() => {
     const hue = channel === 'hue'
     obj(
       v,
-      'channel source invert soft ' +
-        (hue ? 'center radius minimum' : channel === 'detail' ? 'low high blur' : 'low high'),
+      'channel source invert soft curve interpolation ' +
+        (hue ? 'center radius minimum' : channel === 'detail' ? 'low high blur innerBlur' : 'low high'),
     )
     const out = {
       channel,
@@ -45,8 +45,32 @@ const EffectRange = (() => {
       out.low = n(v.low ?? 0)
       out.high = n(v.high ?? 1)
       check(out.high >= out.low, 'Set the lower limit at or below the upper limit.')
-      if (channel === 'detail') out.blur = n(v.blur ?? 5, 0.1, 120)
+      if (channel === 'detail') {
+        out.blur = n(v.blur ?? 5, 0.1, 120)
+        if (v.innerBlur != null) {
+          out.innerBlur = n(v.innerBlur, 0, 119.9)
+          check(out.innerBlur < out.blur, 'Set the inner radius below the outer radius.')
+        }
+      }
     }
+    if (v.curve != null) {
+      check(
+        Array.isArray(v.curve) && v.curve.length >= 2 && v.curve.length <= 32,
+        'Use 2 to 32 mask curve points.',
+      )
+      out.curve = v.curve.map((p, i) => {
+        check(Array.isArray(p) && p.length === 2, 'Set each mask point as input and coverage.')
+        const x = n(p[0]),
+          y = n(p[1])
+        check(
+          i === 0 ? x === 0 : x - v.curve[i - 1][0] >= 0.0000999,
+          'Begin at zero and put the mask curve inputs in increasing order.',
+        )
+        return [x, y]
+      })
+      check(out.curve.at(-1)[0] === 1, 'End the mask curve at an input of one.')
+      out.interpolation = pick(v.interpolation ?? 'smooth', ['smooth', 'linear'])
+    } else check(v.interpolation == null, 'Set a mask curve before choosing interpolation.')
     return out
   }
   const clip = (x) => Math.min(1, Math.max(0, x))
@@ -57,12 +81,36 @@ const EffectRange = (() => {
     const t = d / soft
     return 1 - t * t * (3 - 2 * t)
   }
+  function response(v) {
+    if (v.curve) return TonalAdjustments.curve(v.curve, v.interpolation)
+    if (v.channel === 'hue') return (x) => amount(x * 180, 0, v.radius, v.soft)
+    return (x) => amount(x, v.low, v.high, v.soft)
+  }
+  function evaluator(v) {
+    const f = response(v)
+    return (x, chroma = 1) => {
+      const a = f(x) * (v.channel === 'hue' ? neutral(v, chroma) : 1)
+      return v.invert ? 1 - a : a
+    }
+  }
   function value(v, x, chroma = 1) {
-    const h = v.channel === 'hue'
-    const a = h
-      ? amount(x * 180, 0, v.radius, v.soft) * neutral(v, chroma)
-      : amount(x, v.low, v.high, v.soft)
-    return v.invert ? 1 - a : a
+    return evaluator(v)(x, chroma)
+  }
+  function points(v) {
+    const hue = v.channel === 'hue'
+    const low = hue ? 0 : v.low,
+      high = hue ? v.radius / 180 : v.high,
+      soft = hue ? v.soft / 180 : v.soft
+    const width = Math.max(soft, 1 / 255)
+    const knots = [0, clip(low - width), low, high, clip(high + width), 1].sort((a, b) => a - b)
+    const f = response(v)
+    const out = []
+    for (const x of knots) {
+      if (out.length && x - out.at(-1)[0] < 0.0001) continue
+      if (1 - x < 0.0001 && x !== 1) continue
+      out.push([x, f(x)])
+    }
+    return out
   }
   function neutral(v, x) {
     if (!x) return 0
@@ -108,7 +156,7 @@ const EffectRange = (() => {
     }
     if (v.channel === 'hue') {
       const { distance, chroma } = ColorRanges.render({ kind: 'hueDistance', hue: -v.center }, src, emit)
-      const angle = table(toAlpha(distance), (x) => amount(x * 180, 0, v.radius, v.soft))
+      const angle = table(toAlpha(distance), response(v))
       const weight = table(toAlpha(chroma), (x) => neutral(v, x))
       const gate = emit('feComposite', `in="${angle}" in2="${weight}" operator="in"`)
       return v.invert
@@ -120,11 +168,12 @@ const EffectRange = (() => {
       // Blur in the source space, then compare unassociated luminances. A
       // constant-colored edge stays flat even where coverage fades to zero.
       const gray = (s) => matrix(s, [luma, luma, luma, [0, 0, 0, 0, 1]])
+      const inner = v.innerBlur ? emit('feGaussianBlur', `in="${src}" stdDeviation="${v.innerBlur}"`) : src
       const blur = emit('feGaussianBlur', `in="${src}" stdDeviation="${v.blur}"`)
-      raw = toAlpha(emit('feBlend', `in="${gray(src)}" in2="${gray(blur)}" mode="difference"`))
+      raw = toAlpha(emit('feBlend', `in="${gray(inner)}" in2="${gray(blur)}" mode="difference"`))
     } else if (v.channel === 'chroma') raw = toAlpha(ColorRanges.render({ kind: 'chroma' }, src, emit))
     else raw = toAlpha(src, rows[v.channel])
-    return table(raw, (x) => value(v, x))
+    return table(raw, evaluator(v))
   }
   const guide = {
     usage:
@@ -133,6 +182,8 @@ const EffectRange = (() => {
     presets,
     values:
       'Use low, high and soft in 0–1 for all except hue. Outside the limits, strength falls to zero over soft. Local detail uses the absolute difference from a Gaussian average with blur in 0.1–120 document pixels. Hue uses center 0–360 degrees, radius 0–180 degrees, soft 0–180 degrees and minimum chroma 0–1. Neutral colors are excluded from hue.',
+    curve:
+      'Optional curve of 2–32 [input, coverage] points scaled 0–1 with strictly increasing inputs from 0 to 1. This replaces the limits and falloff. Use interpolation smooth or linear. For hue, input is distance from center divided by 180. Minimum chroma still applies. For detail, innerBlur 0 to less than blur selects the difference of two Gaussian averages. Zero compares with the original.',
     examples: [
       { kind: 'exposure', stopsEV: 0.7, range: presets.shadows },
       {
@@ -143,5 +194,5 @@ const EffectRange = (() => {
       { kind: 'blur', blur: 3, range: { channel: 'detail', low: 0, high: 0.05, soft: 0.1, blur: 5 } },
     ],
   }
-  return { names, presets, defaults, read, fromRGB, value, coverage, guide }
+  return { names, presets, defaults, read, fromRGB, points, evaluator, value, coverage, guide }
 })()

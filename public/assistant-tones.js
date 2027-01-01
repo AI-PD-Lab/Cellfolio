@@ -48,7 +48,7 @@ const AssistantTones = (() => {
     return n / max
   }
   const colors = (s) => s.match(/#[a-f0-9]{6}\b/g)
-  function targeted(s, ink) {
+  function targeted(s, ink, rangeOnly = false) {
     // Remove range values before parsing numeric effect settings. Unknown
     // targeting terms must not turn a local request into a global correction.
     const restriction = s.match(
@@ -95,6 +95,7 @@ const AssistantTones = (() => {
       description = phrase
       s = s.replace(restriction[0], ' ').trim().replace(/\s+/g, ' ')
     }
+    if (rangeOnly) return !s && target ? { ...target } : null
     if (
       /\b(?:only|limit(?:ed)? to|shadows|highlights|mid[- ]?tones|hues|selected (?:color|region|area))\b/.test(
         s,
@@ -407,5 +408,6 @@ const AssistantTones = (() => {
       return help(error.message)
     }
   }
-  return { suggest, intent }
+  const restriction = (phrase) => targeted('to ' + phrase, null, true)
+  return { suggest, intent, restriction }
 })()

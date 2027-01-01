@@ -926,6 +926,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         board,
         ids: array(layerId, 1500),
         drafting: bool,
+        coverage: {
+          ...record({
+            layer: layerId, section: oneOf('masks','effects'), index,
+            bins: bool, preview: bool, samples: array(array(number,2),128)
+          },['layer']),
+          description: 'Inspect the combined mask on an isolated layer. Supply index to inspect one layer mask, or section effects and index to inspect an effect mask and tone range together. Indices start at zero. Optional page points [x,y], 256 bins and a grayscale preview.'
+        },
         histogram: {
           ...record({
             layer: layerId,
@@ -2052,6 +2059,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     const doc = B.choose(r.doc, a.board),
       offset = a.offset ?? 0
     const info = { ...summary(r), ...view(doc) }
+    if(a.coverage){
+      const o=resolve(doc,a.coverage.layer)
+      info.coverage=await editor.LiveMasks.inspect(o,geometry.box([o]),a.coverage,engine.graphics())
+    }
     if(a.histogram){
       const o=resolve(doc,a.histogram.layer)
       info.histogram=await editor.TonalAdjustments.inspect(o,geometry.box([o]),a.histogram,engine.graphics())

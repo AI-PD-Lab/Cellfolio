@@ -13,8 +13,8 @@ const AssistantMasks = (() => {
     'moveStroke',
   ]
   const accepts = (o) => keys.includes(o.action)
-  const shapes = ['rect', 'ellipse', 'linear', 'radial']
-  const properties = 'kind opacity invert feather x y w h radius start end angle levels'
+  const shapes = ['rect', 'ellipse', 'linear', 'radial', 'live']
+  const properties = 'kind opacity invert feather x y w h radius start end angle levels range'
   const pen = 'size hardness flow opacity aspect angle spacing pressure mode'
   const strokeActions = ['shiftStroke', 'updateStroke', 'duplicateStroke', 'moveStroke']
   const fields = {
@@ -32,7 +32,7 @@ const AssistantMasks = (() => {
     usage:
       'Use section masks for a layer mask or effects for the mask on an effect. Use zero-based index and stroke. Number from one in replies. Do not send stroke paths, image bytes, hidden settings or mask replacements.',
     addMask:
-      'Use values.kind rect, ellipse, linear or radial. Append a layer mask without an index or choose one unmasked effect by index.',
+      'Use values.kind rect, ellipse, linear, radial or live. A live mask uses range with channel luminance, hue, red, green, blue, alpha, chroma or detail. Use low and high 0–1 with soft falloff. Detail may have innerBlur 0 to below blur in px. Hue uses center, radius and soft in degrees. Use curve of [input,coverage] 0–1 pairs and interpolation smooth or linear. Append a layer mask without an index or choose one unmasked effect by index.',
     updateMask: properties,
     updateStroke: pen,
     movement:
@@ -46,6 +46,9 @@ const AssistantMasks = (() => {
     feather: m.feather,
     invert: m.invert,
     ...(m.strokes ? { strokeCount: m.strokes.length } : {}),
+    ...(m.kind === 'live'
+      ? { range: { ...m.range, ...(m.range.curve ? { curve: m.range.curve.map((v) => v.slice()) } : {}) } }
+      : {}),
   })
   function check(condition, message = 'Choose an editable mask or stroke.') {
     if (!condition) throw Error(message)
@@ -74,7 +77,14 @@ const AssistantMasks = (() => {
     if (action === 'addMask' || action === 'updateMask') {
       only(values, properties)
       if (action === 'addMask' || Object.hasOwn(values, 'kind'))
-        check(shapes.includes(values.kind), 'Use an ellipse, rectangle or fade.')
+        check(shapes.includes(values.kind), 'Use an ellipse, rectangle, fade or live mask.')
+      if (Object.hasOwn(values, 'range')) {
+        check(
+          values.range && (values.kind == null || values.kind === 'live'),
+          'Choose a live mask to select a range.',
+        )
+        Appearance.mask({ kind: 'live', range: values.range })
+      }
       if (action === 'addMask') Appearance.changeMask(Appearance.mask({ kind: values.kind }), values)
     }
     if (action === 'shiftMask' || action === 'shiftStroke') {
@@ -206,6 +216,99 @@ const AssistantMasks = (() => {
       h = circle ? size / o.h : 0.7
     return { kind, x: (1 - w) / 2, y: (1 - h) / 2, w, h }
   }
+  function rangeFor(raw) {
+    let s = raw.replace(/^live /, '').replace(/^(?:luminosity|luma|luminance)\b/, 'brightness')
+    if (s === 'live') s = 'highlights'
+    if (s === 'highlight' || s === 'shadow' || s === 'midtone') s += 's'
+    if (/^(?:red|orange|yellow|green|cyan|teal|blue|purple|violet|magenta|pink)$/.test(s)) s += ' hues'
+    const channel = s.match(
+      /^(brightness|red channel|green channel|blue channel|chroma|alpha|opacity|hue)(?: range)?$/,
+    )
+    if (channel) {
+      const key = channel[1].split(' ')[0]
+      return EffectRange.defaults(key === 'brightness' ? 'luminance' : key === 'opacity' ? 'alpha' : key)
+    }
+    const band = s.match(
+      /^(band[ -]?pass(?: detail)?|detail|fine details?|edges?)(?: (?:between |from |at )?(\d+(?:\.\d+)?)\s*(?:px)?(?: to | and | *- *)(\d+(?:\.\d+)?)\s*px)?$/,
+    )
+    if (band) {
+      const pair = band[2] != null || band[1].startsWith('band')
+      return {
+        channel: 'detail',
+        low: pair ? 0.04 : 0.08,
+        high: 1,
+        soft: pair ? 0.04 : 0.07,
+        innerBlur: band[2] != null ? +band[2] : pair ? 1.5 : 0,
+        blur: band[3] != null ? +band[3] : pair ? 6 : 5,
+      }
+    }
+    return AssistantTones.restriction(s)
+  }
+  function describeRange(r) {
+    if (r.curve) return EffectRange.names[r.channel] + ' · ' + r.curve.length + ' curve points'
+    if (r.channel === 'hue') return 'hues within ' + r.radius + '° of ' + r.center + '°'
+    if (r.channel === 'detail') return 'detail between ' + (r.innerBlur || 0) + ' and ' + r.blur + ' px'
+    return EffectRange.names[r.channel] + ' ' + Math.round(r.low * 255) + '–' + Math.round(r.high * 255)
+  }
+  function liveProposal(s) {
+    const t = s
+      .replace(
+        /^(add|apply|use) (?:live )?(band[ -]?pass|detail) mask ((?:between |from |at )?[\d.]+\s*(?:px)?(?: to | and | *- *)[\d.]+\s*px)(.*)$/,
+        '$1 $2 $3 mask$4',
+      )
+      .replace(/^add live mask (?:for|of|using) (.+)$/, 'add $1 mask')
+      .replace(/^add (?:live )?mask (?:for|of|using) (.+)$/, 'add $1 mask')
+      .replace(/^mask (?:layer|selection) (?:to|by|for) (.+)$/, 'add $1 mask')
+    const m = /^(?:add|use|apply) (.+?) mask(?: (?:to|on|for) (layer|selection|effect \d+))?$/.exec(t)
+    if (!m) return null
+    const range = rangeFor(m[1])
+    if (!range) return null
+    const local = m[2]?.startsWith('effect ')
+    return {
+      action: 'addMask',
+      section: local ? 'effects' : 'masks',
+      ...(local ? { index: +m[2].split(' ')[1] - 1 } : {}),
+      values: { kind: 'live', range },
+    }
+  }
+  function revise(v, text) {
+    const transfer = /^(?:set|change) target (?:to|for) (.+)$/.exec(text)
+    if (transfer) {
+      const range = rangeFor(transfer[1])
+      if (range) return { range: { ...range, source: v.source } }
+    }
+    const band = /^(?:set|change) target (?:band|detail) (?:between |from |to )?(.+)$/.exec(text)
+    if (band) {
+      const range = rangeFor('band pass ' + band[1])
+      if (range && v.channel === 'detail')
+        return { range: { ...v, blur: range.blur, innerBlur: range.innerBlur } }
+    }
+    const pt =
+      /^(?:set|move) (?:point (\d+) (?:of |on |in )?target|target (?:curve )?point (\d+)) to (\d+(?:\.\d+)?)\s*%(?: (?:strength|coverage))?$/.exec(
+        text,
+      )
+    if (pt) {
+      const curve = structuredClone(v.curve || EffectRange.points(v))
+      const i = +(pt[1] || pt[2]) - 1
+      check(
+        curve[i] && +pt[3] <= 100,
+        'Choose a mask point from 1 to ' + curve.length + ' and coverage from 0 to 100%.',
+      )
+      curve[i][1] = +pt[3] / 100
+      return { range: { ...v, curve } }
+    }
+    const style =
+      /^(?:set|change|make) target (?:curve|interpolation)(?: to)? (linear|straight|smooth)$/.exec(text)
+    if (style)
+      return {
+        range: {
+          ...v,
+          curve: v.curve || EffectRange.points(v),
+          interpolation: style[1] === 'smooth' ? 'smooth' : 'linear',
+        },
+      }
+    return null
+  }
   function proposal(o, s) {
     const half = s.match(
       /^(?:limit|restrict|apply) effect (\d+) to (left|right|top|bottom|upper|lower) half$/,
@@ -238,6 +341,8 @@ const AssistantMasks = (() => {
       .replace(/^give (effect \d+|layer) (.+)$/, 'add $2 to $1')
       .replace(/^mask (effect \d+|layer) with (.+)$/, 'add $2 mask to $1')
       .replace(/^add (radial|linear) fade mask to /, 'add $1 fade to ')
+    const live = liveProposal(s)
+    if (live) return live
     const add = s.match(
       /^(?:add|use|apply) (rectangular|rectangle|ellipse|elliptical|circle|circular|linear|radial) (?:fade(?: mask)?|mask)(?: (?:to|on|for) (layer|selection|effect \d+))?$/,
     )
@@ -275,6 +380,10 @@ const AssistantMasks = (() => {
       action: stroke === null ? 'updateMask' : 'updateStroke',
       values,
     })
+    if (m.kind === 'live' && stroke === null) {
+      const patch = revise(m.range, text)
+      if (patch) return update(patch)
+    }
     const shift = text.match(
       /^(?:move|shift|nudge) target (?:(left|right|up|down)(?: by)? (\d+(?:\.\d+)?)\s*(?:px)?|(?:by )?(\d+(?:\.\d+)?)\s*(?:px)? (?:to )?(left|right|up|down))$/,
     )
@@ -382,7 +491,7 @@ const AssistantMasks = (() => {
         const options = proposal(o, s)
         if (!options)
           return hint(
-            'Try “Add a radial fade to effect 1”, “Move stroke 2 up 12 px” or “Copy mask 1 to effect 2”.',
+            'Try “Add a live mask for highlights”, “Move stroke 2 up 12 px” or “Copy mask 1 to effect 2”.',
           )
         validate(options)
         onLayer(o, options)
@@ -404,6 +513,7 @@ const AssistantMasks = (() => {
           Object.entries(options.values)
             .flatMap(([k, n]) => {
               if (k === 'kind') return [Appearance.masks[n].toLowerCase()]
+              if (k === 'range') return [describeRange(n)]
               if (k === 'angle') return [n + '°']
               if (k === 'size') return [Math.round(n * BrushMask.short(o) * 100) / 100 + ' px diameter']
               if (k === 'invert') return [n ? 'inverted' : 'normal']
@@ -422,7 +532,11 @@ const AssistantMasks = (() => {
         const destination =
           options.toSection === 'effects' ? 'effect ' + (options.to + 1) : 'a new layer mask'
         const summary = {
-          addMask: () => Appearance.masks[options.values.kind] + ' on ' + name,
+          addMask: () =>
+            Appearance.masks[options.values.kind] +
+            (options.values.range ? ' for ' + describeRange(options.values.range) : '') +
+            ' on ' +
+            name,
           updateMask: () => 'Set ' + mask + ' to ' + details(),
           shiftMask: () => 'Move ' + word + distance,
           shiftStroke: () => 'Move ' + word + distance,

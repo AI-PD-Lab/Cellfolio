@@ -48,12 +48,12 @@ function createGraphics(loadPack, rasterize = null) {
     }
     return { localFilter }
   }
-  async function svg(doc, transparent = false, outputWidth) {
+  async function svg(doc, transparent = false, outputWidth, maskView) {
     await ensureArtwork(doc.things)
     return exportSvg(
       doc,
       transparent,
-      outputWidth && rasterize ? sampleView(outputWidth / doc.w) : undefined,
+      outputWidth && rasterize ? { ...sampleView(outputWidth / doc.w), ...maskView } : undefined,
     )
   }
   async function png(doc, { width, transparent = false, proof = 'normal', samples } = {}) {
@@ -215,13 +215,16 @@ function createGraphics(loadPack, rasterize = null) {
       ? {
           png,
           wrapOutline,
-          async pixels(doc, width, transparent = true) {
+          async pixels(doc, width, transparent = true, maskView) {
             const {
               rgba,
+              bytes,
               width: w,
               height: h,
-            } = rasterize(await svg(doc, transparent, width), width, (pixels) => ({ rgba: pixels }))
-            return { width: w, height: h, pixels: rgba }
+            } = rasterize(await svg(doc, transparent, width, maskView), width, (pixels) => ({
+              rgba: pixels,
+            }))
+            return { width: w, height: h, pixels: rgba, ...(maskView ? { image: bytes } : {}) }
           },
         }
       : {}),

@@ -999,6 +999,34 @@ The correction affects the displayed layer. To measure the original image, use t
 
 Add `"range": {"channel":"luminance","low":0,"high":0.25,"soft":0.25}` inside an effect’s `values` to limit it to shadows. Use `range: null` in an update to clear the limit. The appearance guide also lists hue, chroma, alpha, local detail and RGB channel controls. A separate layer mask can use `combine` with `intersect`, `add`, `subtract`, `xor` or `replace`. Mask index 0 is the bottom of the stack.
 
+## Inspect a live selection
+
+To isolate blue tones, pass the following command in `edit_figure`. The selection follows changes to the layer. The center and the width on either side are in degrees. The minimum chroma excludes near-neutral tones.
+
+```json
+{"op":"appearance","ids":["signal"],"options":{"action":"addMask","section":"masks","values":{"kind":"live","range":{"channel":"hue","center":215,"radius":22,"soft":8,"minimum":0.08}}}}
+```
+
+For an effect, use `section: "effects"` and its zero-based `index`. Select `source: "input"` before that effect or `"original"` before all effects inside the range. On a layer all live masks read the unmasked artwork. A separate range on an effect multiplies the mask coverage.
+
+To select edges between two scales instead, replace the range with `{"channel":"detail","innerBlur":1.5,"blur":6,"low":0.04,"high":1,"soft":0.04}`. Both radii are in pixels. Use zero for the inner radius to compare directly with the original. For two separate brightness intervals try the following range.
+
+```json
+{"channel":"luminance","curve":[[0,0],[0.4,0],[0.6,1],[0.72,0],[0.84,0],[0.93,1],[1,1]],"interpolation":"smooth"}
+```
+
+A curve replaces the limits and falloff. Supply 2 to 32 pairs of input and coverage on a 0–1 scale. Start at input 0, end at 1 and keep the inputs strictly increasing. Use `linear` for straight segments. For hue, input is the angular distance from the center divided by 180. See `editor_guide` with `command: "appearance"` for `liveMask` and `effectRange`.
+
+Add the following option to `inspect_figure` for the combined selection on a visible layer.
+
+```json
+{"coverage":{"layer":"signal","section":"masks","preview":true,"bins":true,"samples":[[90,60],[230,88]]}}
+```
+
+Use `index: 0` for the first mask alone, or `section: "effects", index: 0` for the first effect’s mask and range together. The grayscale preview and mean describe approximate display coverage weighted by incoming opacity. The 256 bins sum the opacity in each shade. Up to 128 page points return values from 0 to 1, with `null` outside the layer or on transparent pixels. Use the image tools for source measurements.
+
+In chat, try “Add a live mask for blue hues”, “Set mask 1 curve to straight” or “Copy mask 1 to effect 1”. Chat counts masks and effects from one.
+
 ## Adjust or reuse an effect mask
 
 Use `editor_guide` with `command: "appearance"` and read `maskEdits`. In `edit_figure`, the following commands copy the first layer mask to the second effect, then change only the strength and feather of the copy.

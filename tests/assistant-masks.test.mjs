@@ -263,3 +263,47 @@ test('MCP chat previews a shift without disclosing its source points or saving o
   assert.notDeepEqual(inspected.objects[0].appearance.masks[1].strokes[1], original().masks[1].strokes[1])
   assert.deepEqual(saved.get(id).doc.things[0].appearance.masks[1], original().masks[1])
 })
+
+test('The same chat selects tones and detail, revises a curve and transfers it without sharing its shape', () => {
+  const steps = [
+    'Add a band-pass mask between 2 and 8px',
+    'Set mask 3 band to 1 and 4 px',
+    'Set mask 3 to blue hues',
+    'Set mask 3 curve to straight',
+    'Move point 2 of mask 3 to 35%',
+    'Copy mask 3 to effect 1',
+    'Invert effect 1 mask',
+    'Set effect 1 mask to midtones',
+    'Set mask 3 to brightness from 48 to 180',
+  ]
+  let doc = d
+  const all = steps.map((s) => {
+    const action = ask(s, doc)
+    assert.ok(action.review, action.text)
+    assert.doesNotMatch(JSON.stringify(action.commands), /Private name|strokes|points|bytes/)
+    doc = action.review.doc
+    return action.after
+  })
+  assert.equal(all[0].masks[2].range.innerBlur, 2)
+  assert.equal(all[0].masks[2].range.blur, 8)
+  assert.equal(all[1].masks[2].range.blur, 4)
+  assert.equal(all[2].masks[2].range.center, 230)
+  assert.equal(all[3].masks[2].range.curve.length, 4)
+  assert.equal(all[4].masks[2].range.curve[1][1], 0.35)
+  assert.equal(all[5].effects[0].mask.range.curve[1][1], 0.35)
+  assert.equal(all[6].effects[0].mask.invert, true)
+  assert.equal(all[7].effects[0].mask.range.low, 0.35)
+  assert.equal(all[8].masks[2].range.low, 48 / 255)
+  assert.equal(all[8].effects[0].mask.range.channel, 'luminance')
+  assert.equal(original().masks.length, 2)
+  for (const text of [
+    'Move point 29 of mask 3 to 20%',
+    'Add a band-pass mask between 15 and 2 px',
+    'Set mask 3 to nonsense',
+    'Change mask 3 to brightness from 7 to 999',
+    'Do not add a live mask for blue hues',
+    'Add a live mask for high contrast and apply blur',
+  ]) {
+    assert.equal(ask(text, doc).review, null, text)
+  }
+})

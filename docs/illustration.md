@@ -162,6 +162,23 @@ Use the **Pen tool** to place nodes. Drag as you place a node to draw a curve. E
 
 Keep a `.cellfolio` project to preserve part edits, geometry and effects. SVG viewers and other editors vary in how they handle filters and blends.
 
+### Select by brightness, color or detail
+
+Open [Live masks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/live-masks.cfpack). Each cell in the top row has a highlight effect. Its mask follows the artwork as you edit the colors. The bottom row contains independent copies that show the initial coverage for comparison.
+
+<p align="center"><img src="images/live-mask.png" width="960" alt="The highlight follows two peaks on a brightness curve. The nucleus and bright outlines turn orange."></p>
+
+1. Select the top left cell and choose **Appearance → Effects → Edit live mask**. Choose **Mask** to see how much of the effect reaches each area. White applies the effect fully, gray partially and black leaves the original color visible. **Combined** includes any separate range on that effect.
+2. Drag a peak down, then choose **Result**. Click the curve to add a point or select one and enter **Input** and **Coverage**. Use the arrow keys to make small changes, Shift for larger changes and Delete to remove an interior point. Choose **Limits** for a single interval with soft edges.
+3. On the middle cell try **Sample hue**. Click a colored area to center the selection on that hue. Raise **Minimum chroma** to leave neutral colors alone. The hue curve measures angular distance from the center, from 0° to 180°.
+4. On the right cell compare **Local detail** and **Band-pass detail**. Both compare brightness at two scales. Increase the inner radius to ignore small specks. Increase the outer radius to include broader edges. The radii are in artwork pixels.
+
+To mask a new effect, choose **Shape, fade or live → Live mask**. Under **Measure on**, choose **Before this effect** to follow earlier adjustments, or **Before all effects** to react to the original colors.
+
+To change the visibility of the entire layer, use **Appearance → Masks → Add mask → Live mask**. All live masks on a layer read the same unmasked artwork. Combine them with a painted stroke, a shape or a fade. Use **Show combined mask** to check the result. Masks control appearance. Use Image Lab for measurements of the original pixel values.
+
+Keep the project for later changes. An `.af` export renders layers with these masks as images and preserves the other supported layers.
+
 ### Combine editable masks
 
 Select a layer and open **Appearance → Masks**. Add a rectangle or ellipse, then drag its center and corner to place it. Add a second mask and choose **Combine with masks below**. **Add** reveals both areas, **Intersect** keeps their common area, **Subtract** cuts a hole and **Exclude overlap** hides the part they share. **Replace** starts again with the new area. Lower the top mask’s opacity to soften its effect.
@@ -179,13 +196,13 @@ Select a cell, label, curve or picture. In **Appearance → Effects**, add **Gra
 1. Choose **Radial** and drag the center to the lit side of the object. Drag the second handle to set the reach. For a stripe or a directional wash, try **Linear**.
 2. Select a stop to edit color and opacity. Click between two stops to add one. Adjust the midpoint to favor one color.
 3. Choose **Color** to retain the original shading, **Multiply** to darken it or **Normal** to use the gradient directly. Lower the strength to let more of the drawing show through.
-4. To keep the gradient off a cell’s nucleus, choose **Shape or fade** or **Paint mask** on the overlay. To recolor the nucleus itself, use **Edit parts**.
+4. To keep the gradient off a cell’s nucleus, choose **Shape, fade or live** or **Paint mask** on the overlay. To recolor the nucleus itself, use **Edit parts**.
 
 A **Gradient map** assigns colors by brightness. An **Overlay** positions colors on the layer. Both support masks and can be revised later.
 
 ### Limit an effect to a shape or fade
 
-Select a layer and choose **Appearance → Effects**. Select an effect such as **Hue shift** and choose **Shape or fade**. Start with an ellipse, rectangle, linear fade or radial fade. You can also use an existing mask or the outline of a separate shape. Cellfolio copies the outline into the selected layer’s coordinates, so moving the source later leaves this mask in place.
+Select a layer and choose **Appearance → Effects**. Select an effect such as **Hue shift** and choose **Shape, fade or live**. Start with an ellipse, rectangle, linear fade or radial fade. You can also use an existing mask or the outline of a separate shape. Cellfolio copies the outline into the selected layer’s coordinates, so moving the source later leaves this mask in place.
 
 ![A radial fade limits a hue shift to the upper part of a cell illustration](images/effect-area.png)
 

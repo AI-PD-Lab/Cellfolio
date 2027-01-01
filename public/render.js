@@ -1122,7 +1122,8 @@ function svgThing(o, edit, view) {
   if (o.dashed && !o.route) b = b.replace('<path ', '<path stroke-dasharray="' + sw * 3 + ' ' + sw * 2 + '" ')
   if (o.gradient) b = '<defs>' + paintRamp(o.gradient, rampID) + '</defs>' + b
   if(o.appearance) b=Appearance.draw(o,b,'cf-fx-'+ ++shapeSerial,{
-    rangePreview:view?.rangePreview,
+    rangePreview:view?.focusId && view.focusId!==o.id ? undefined : view?.rangePreview,
+    livePreview:(!view?.focusId || view.focusId===o.id) && view?.livePreview,
     localFilter:view?.localFilter,
     uri:partURI,
     size:key=>[byId[key]?.w||1,byId[key]?.h||1],
