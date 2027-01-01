@@ -48,6 +48,28 @@ await inStudio(async ({ page: p, run, click, wait }) => {
   assert.equal(await run('doc.things[1].appearance.effects[0].channels.blue[2]'), 1.4)
   assert.equal(await run('doc.things[1].appearance.effects[0].channels.red[1]'), 220 / 255)
   assert.equal(await run('doc.things[0].appearance.effects[0].channels.blue'), undefined)
+  await send('Add a radial fade to effect 1')
+  await send('Set the mask on effect 1 to 58% strength')
+  assert.equal(await run('doc.things[1].appearance.effects[0].mask.opacity'), 0.58)
+  assert.equal(await run('doc.things[1].appearance.effects[0].opacity'), 1)
+  await send('Copy the mask from effect 1 to the layer')
+  await send('Invert mask 1')
+  assert.equal(await run('doc.things[1].appearance.effects[0].mask.invert'), false)
+  assert.equal(await run('doc.things[1].appearance.masks[0].invert'), true)
+  await run(
+    'replaceDoc(engine.validate({name:"Retouch",w:580,h:420,things:[{kind:"rect",id:"focus",x:80,y:60,w:400,h:300,flipY:true,radius:25,color:"#0a869d",appearance:{masks:[{kind:"brush",strokes:[{points:[[.2,.3]]},{points:[[.52,.62,.7],[.46,.69,.8]]}]}]}}]}))',
+  )
+  await wait('doc.name==="Retouch"')
+  await run('setSelection(["focus"]);openPanel("assistant")')
+  await send('Move stroke 2 up 12px')
+  const point = await run('doc.things[0].appearance.masks[0].strokes[1].points[0]')
+  assert.ok(Math.abs(point[1] - 0.66) < 0.00001)
+  assert.equal(point[2], 0.7)
+  await send('Set the second stroke width to 56 px')
+  assert.equal(await run('doc.things[0].appearance.masks[0].strokes[1].size'), 56 / 300)
+  await run('acts.undo()')
+  assert.equal(await run('doc.things[0].appearance.masks[0].strokes[1].size'), 0.12)
+  assert.deepEqual(await run('doc.things[0].appearance.masks[0].strokes[1].points[0]'), point)
   await run(
     'replaceDoc(engine.validate({name:"Quantification", w:720,h:300,things:[{kind:"text",id:"legend",x:45,y:65,w:610,h:140,fs:30,align:"middle",color:"#152640",text:"Area (unit) and H2O / H2"}]}))',
   )

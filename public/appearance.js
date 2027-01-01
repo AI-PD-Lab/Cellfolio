@@ -1157,14 +1157,49 @@ const Appearance = (() => {
     delete copy.combine
     destination.mask = copy
   }
-  function maskEdit(stack, a) {
+  function offsetMask(o, m, a) {
+    const stroke = a.action === 'shiftStroke'
+    obj(a.values, 'dx dy')
+    const { dx = 0, dy = 0 } = a.values
+    n(dx, -100000, 100000)
+    n(dy, -100000, 100000)
+    check(dx || dy, 'Give a nonzero horizontal or vertical distance.')
+    check(o.w > 0 && o.h > 0, 'Choose a layer with width and height.')
+    const [u, v] = PlaneStudio.centerOffset(o, [dx, dy], true)
+    const x = u / o.w,
+      y = (v / o.h) * (o.flipY && ['text', 'equation', 'rect', 'ellipse'].includes(o.kind) ? -1 : 1)
+    const shift = ([a, b, ...rest]) => [a + x, b + y, ...rest]
+    if (stroke || m.kind === 'brush') {
+      check(m.kind === 'brush', 'Choose a brush mask.')
+      const rows = stroke ? [m.strokes[index(a.stroke, m.strokes)]] : m.strokes
+      check(rows.length, 'Paint at least one stroke before moving a brush mask.')
+      rows.forEach((s) => (s.points = s.points.map(shift)))
+    } else if (m.start) {
+      m.start = shift(m.start)
+      m.end = shift(m.end)
+    } else {
+      m.x += x
+      m.y += y
+    }
+  }
+  function maskEdit(stack, a, o) {
     const { action, section, index: i, toSection, to, values } = a
     pick(section, ['effects', 'masks'])
+    if (action === 'addMask') {
+      const m = mask(values)
+      if (section === 'effects') placeMask(stack, i, m, false)
+      else {
+        const list = (stack.masks ||= [])
+        list.splice(index(i ?? list.length, list, true), 0, m)
+      }
+      return
+    }
     const list = stack[section] || []
     const source = list[index(i, list)]
     const local = section === 'effects'
     const m = local ? source.mask : source
     check(m, 'Choose an existing layer or effect mask.')
+    if (action === 'shiftMask' || action === 'shiftStroke') return offsetMask(o, m, a)
     if (action === 'updateMask') {
       const next = changeMask(m, values)
       if (local) source.mask = next
@@ -1207,8 +1242,10 @@ const Appearance = (() => {
     }
     if (BrushMask.actions.includes(action)) {
       BrushMask.edit(stack[section] || [], a, { check, index })
-    } else if (['updateMask', 'moveMask', 'copyMask'].includes(action)) {
-      maskEdit(stack, a)
+    } else if (
+      ['addMask', 'updateMask', 'shiftMask', 'shiftStroke', 'moveMask', 'copyMask'].includes(action)
+    ) {
+      maskEdit(stack, a, o)
     } else if (action === 'shapeMask') {
       const m = mask({ ...pathMask(source, o), ...values })
       if (section === 'effects') placeMask(stack, i, m, a.replace)
@@ -1279,6 +1316,10 @@ const Appearance = (() => {
       effectMask:
         'Set mask on a single effect to a shape, brush or fade (no image, no combine). Hidden masks leave the effect unrestricted. Use mask null to clear.',
       maskEdits: {
+        addMask:
+          'Supply section masks to append a new layer mask or effects with index to add one to an unmasked effect. Supply the mask as values.',
+        shift:
+          'Use shiftMask or shiftStroke with values {dx,dy} in page pixels. Choose section masks or effects, index, and a zero-based stroke number for shiftStroke. The layer itself stays in place. Positive y moves down.',
         updateMask:
           'On section masks or effects, choose index and provide values for only the mask properties to change. You can switch kind between ellipse and rect or between linear and radial. Fade values use start and end pairs in fractions of the object. Strength is opacity. Feather is in document pixels.',
         transfer:

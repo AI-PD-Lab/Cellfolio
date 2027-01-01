@@ -54,7 +54,7 @@ const AssistantEdits = (() => {
     set: 'values',
     typeset: 'action start end text style',
     style: 'values',
-    appearance: 'action section index values',
+    appearance: 'action section index values stroke toSection to',
     chartStyle: 'values preset keepBox',
     matchGraphs: 'action x y align layout area columns gap margin',
   }
@@ -133,11 +133,23 @@ const AssistantEdits = (() => {
           steps: d.steps.slice(0, 20).map((u) => ({ step: u.id, title: take(u.title, 80) })),
         }
       }
+      if (o.appearance?.masks?.some((m) => !m.hidden))
+        layer.masks = o.appearance.masks.flatMap((m, index) =>
+          m.hidden ? [] : [{ index, ...AssistantMasks.summary(m) }],
+        )
       if (o.appearance?.effects?.length)
         layer.effects = o.appearance.effects.flatMap((e, index) =>
           e.hidden
             ? []
-            : [{ index, kind: e.kind, opacity: e.opacity, ...(e.range ? { range: e.range } : {}) }],
+            : [
+                {
+                  index,
+                  kind: e.kind,
+                  opacity: e.opacity,
+                  ...(e.range ? { range: e.range } : {}),
+                  ...(e.mask && !e.mask.hidden ? { mask: AssistantMasks.summary(e.mask) } : {}),
+                },
+              ],
         )
       if (o.kind === 'icon') layer.key = take(o.key, 100)
       if (o.kind === 'chart' && o.chart?.method) layer.method = take(o.chart.method, 90)
@@ -222,6 +234,7 @@ const AssistantEdits = (() => {
         item.details =
           'Add or update one live effect. Use section effects and an exact kind in values. For update supply a zero-based index. Values only affect display. Set values.range to limit this effect to one range or null to remove the restriction.'
         item.range = EffectRange.guide
+        item.masks = AssistantMasks.guide
         item.kinds = Object.keys(Appearance.effects)
         item.example = {
           action: 'add',
@@ -340,7 +353,9 @@ const AssistantEdits = (() => {
           )
         }
       }
-      if (op === 'appearance') {
+      if (op === 'appearance' && AssistantMasks.accepts(options)) AssistantMasks.validate(options)
+      else if (op === 'appearance') {
+        only(options, 'action section index values')
         check(
           options.section === 'effects' &&
             ['add', 'update'].includes(options.action) &&
@@ -358,7 +373,7 @@ const AssistantEdits = (() => {
           typeof options.values.kind === 'string' && Object.hasOwn(Appearance.effects, options.values.kind),
           'Choose an effect kind.',
         )
-        check(!Object.hasOwn(options.values,'mask'),'Edit a mask in Appearance.')
+        check(!Object.hasOwn(options.values, 'mask'), 'Specify the mask change separately.')
         Appearance.effect(options.values)
       }
       const artwork = op === 'illustration' || op === 'bioBrush'
@@ -471,8 +486,17 @@ const AssistantEdits = (() => {
     const editor = engine.author
     const steps = validate(editor, commands, refs)
     const source = engine.validate(doc)
+    const preview = new Map()
     for (const step of steps)
-      if (step.op === 'appearance' && step.options.action === 'update') {
+      if (step.op === 'appearance' && AssistantMasks.accepts(step.options)) {
+        for (const id of step.ids) {
+          const o = preview.get(id) || source.things.find((o) => o.id === id)
+          AssistantMasks.onLayer(o, step.options)
+          const next = { ...o }
+          Appearance.edit(next, step.options)
+          preview.set(id, next)
+        }
+      } else if (step.op === 'appearance' && step.options.action === 'update') {
         for (const id of step.ids) {
           const e = source.things.find((o) => o.id === id)?.appearance?.effects?.[step.options.index]
           check(

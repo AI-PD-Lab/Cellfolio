@@ -129,6 +129,7 @@ export const extensions = [
   'public/part-sets.js',
   'public/review.js',
   'public/versions.js',
+  'public/assistant-masks.js',
   'public/assistant-edits.js',
   'public/example-data.js',
   'public/example-shelf.js',

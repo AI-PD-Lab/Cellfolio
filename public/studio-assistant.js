@@ -1215,6 +1215,8 @@ const StudioAssistant = (() => {
     if (mode !== 'draft' && (!task.skill || task.skill === 'edit')) {
       const lettering = AssistantLettering.suggest(c, task.raw, env, ink)
       if (lettering) return lettering
+      const mask = AssistantMasks.suggest(c, task.raw, env)
+      if (mask) return mask
       const tone = AssistantTones.suggest(c, q, env, ink)
       if (tone) return tone
       const artwork = AssistantArtwork.suggest(E, c, q, env, ink, Object.keys(colors))

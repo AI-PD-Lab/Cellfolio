@@ -152,6 +152,8 @@ Select a layer and choose **Appearance → Effects**. Select an effect such as *
 
 Choose **Effect settings** to adjust the effect itself. **Apply appearance** saves the edits together as one undo step. The image data stays unchanged.
 
+Chat can also propose these edits on the selected layer. Try “Give effect 1 a radial fade with a 10 px feather”, “Set the mask on effect 1 to 58% strength” or “Move stroke 2 up 12 px”. Number masks and effects from one at the bottom of each list. Review the preview before applying.
+
 ### Paint an editable mask
 
 Right-click an unlocked layer and choose **Color & appearance → Paint mask**. Drag to hide artwork. Press **X** to switch between **Hide** and **Reveal**, or hold **Alt** or **Option** during one stroke. Use **[** and **]** to change size. **Overlay** marks the areas you painted. **Mask** shows the result in black and white.

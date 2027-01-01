@@ -59,6 +59,12 @@ For [brush copies](illustration.md#change-a-single-repeat), chat uses the number
 
 The local assistant and `assist_figure` can propose these changes. Include the project ID and the selected drawing in `ids` for an edit. Preview commands use zero-based track and copy numbers and leave saved projects untouched.
 
+### Adjust a mask in chat
+
+Select the artwork and ask “Add a radial fade to effect 1” or “Limit effect 1 to the left half”. Count effects and layer masks from the bottom of their lists, starting at one. Use “Feather mask 1 by 6 px” or “Copy layer mask 1 to effect 2”. An effect must have room for the mask. Ask “Move stroke 2 up 12 px” to shift the painted mark on the page, or “Move stroke 2 to position 1” to change the stroke order.
+
+Both chat and `assist_figure` return a proposal. A connected assistant receives short mask summaries and editable layer references. The brush path, individual pressure readings, image bytes, mask names and vector outlines stay local. Review the result before applying.
+
 ### Compare three designs
 
 Ask **“Build a teal frameless workflow showing Image → Patches → Transformer encoder → MLP → Class probabilities”**. Click a thumbnail to change the preview or choose **Compare** for a larger view. Ask **“Use option 2”** to keep a separate version in chat. Your page stays unchanged until you insert a design.
@@ -735,6 +741,8 @@ Use `editor_guide` with `command: "appearance"` and read `maskEdits`. In `edit_f
 ```
 
 Indices start at zero. Use `moveMask` to remove the source after transfer. Omit `to` to append a layer mask. Use `replace: true` only when replacing an occupied destination effect. A layer combination stays with the layer and image masks cannot transfer. Use `action: "shapeMask"` with `section: "effects"`, `index` and `from` to copy a separate outline to an effect.
+
+Use `addMask` with `section: "effects"`, a zero-based `index` and `values: {"kind":"radial"}` to add a mask to an effect that has none. For the entire layer, use `section: "masks"` without an index. Move the entire mask with `shiftMask` or one painted stroke with `shiftStroke` and a zero-based `stroke` index. Supply `values: {"dx":0,"dy":-12}` to move up 12 page pixels even on tilted artwork. The separate `moveStroke` action changes stroke order.
 
 On an existing mask, `updateMask` can switch between `rect` and `ellipse`, or between `linear` and `radial`. Rectangle and ellipse positions and sizes are fractions of the layer. The angle is in degrees. Fade endpoints are relative coordinate pairs. Each stop in `levels` has a position, visibility and optional midpoint on a 0–1 scale. Use `invert` to swap visible and hidden areas, or `hidden` to disable the mask while keeping its settings.
 
