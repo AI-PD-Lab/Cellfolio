@@ -69,6 +69,17 @@ const ResultPages = (() => {
         stability.push(...match(tables, /^Candidate refit status$/, /^Candidate resampling$/))
       add('stability', 'Model stability', stability.slice(0, 4))
     }
+    if (tables.some((t) => t.name === 'Omission summary')) {
+      const effects = match(
+        plots,
+        /^Omitted fit(?:$| · )/,
+        /^Refit influence(?:$| · )/,
+        /^Parameter change(?:$| · )/,
+        /^Left-out errors(?:$| · )/,
+      ).filter(Boolean)
+      if (effects.length < 2) effects.push(...match(tables, /^Omission summary$/, /^Omission cases$/))
+      add('omissions', 'Leave one out', effects, 'feature')
+    }
     if (tables.some((t) => t.name === 'Bootstrap refits')) {
       const refits = [
         ...match(

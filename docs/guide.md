@@ -10,7 +10,7 @@ Start on **Home**. Pick a template to open a new draft, choose **Open file** for
 
 ## Find a worked example
 
-Open **Home → Templates**. Filter by subject or search across all 64 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
+Open **Home → Templates**. Filter by subject or search across all 65 starting points. **Browse methods** opens a searchable list of the examples in a workbook. Try typing `raincloud`, then click the matching result. Cellfolio opens page 18 of *Choosing a graph* and selects the chart. Double-click it to inspect the simulated observations. Your original project stays open in its own tab.
 
 <p align="center"><img src="images/gallery-home.png" width="1040" alt="The Templates tab with six subject filters and editable examples"></p>
 
@@ -143,6 +143,8 @@ Open **Data & graphs** in the desktop app. The [graph walkthrough](graphs.md) sh
 5. Open an existing plot to change its inputs or style. Expanding it to ordinary layers creates artwork that no longer updates from the worksheet. Keep the linked graph when you need future recalculation.
 
 <p align="center"><img src="images/small-multiples.png" width="880" alt="Grouped XY plots with a small-multiples layout and shared axis options"></p>
+
+To see how one time point changes a curve, open [Leave one out](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/leave-one-out.cfpack). Double-click the first plot, choose **Setup → Edit omissions** and pick a case. [Read the four panels](graphs.md#leave-one-out).
 
 The [data catalog](reference/data.md) lists the available methods, equation gallery and worksheet functions. For model comparison, use the same observations and response definition across candidates. Check convergence, bounds and residuals. Use an appropriate validation split when observations share a group. A low prediction error on a supplied example is a software demonstration.
 

@@ -270,6 +270,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...record({
             project: id, board, object: layerId, sheet, revision: index, method:text('Method of the selected result.'),
             reviewCurve: {type:'integer', minimum:1, maximum:10}, diagnostics:bool, layout: resultLayout,
+            omissions: record({
+              curveOmit: oneOf('reading','row','level'),
+              omitCase: { type:'integer', minimum:0, maximum:600 },
+              omitParameter: { type:'integer', minimum:0, maximum:40 },
+              seriesReview: { type:'integer', minimum:1, maximum:16 }
+            }, ['curveOmit','omitCase','omitParameter']),
             refits: record({
               curveBootstrap: oneOf('residual', 'wild', 'normal', 'pairs', 'replicates'),
               curveUnits: oneOf('rows', 'independent'),
@@ -284,7 +290,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             }, ['curveBootstrap','curveEnvelope','curveCoefficient','curveJoint','curveDraws','curveSamples','confidence','seed']),
             items: array(record({id:text('Result reference.'),name:text('Result name.')},['id','name']),12),
           },['project','board','object','sheet','revision','method','diagnostics','layout','items']),
-          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, candidate or bootstrap sampling settings.',
+          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, candidate, omission or bootstrap sampling settings.',
         },
         previousExploration: {
           ...record(

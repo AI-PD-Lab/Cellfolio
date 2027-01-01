@@ -397,6 +397,10 @@ def linear_checks(a, features, X, y, pred, w, name):
 
 
 def curve_checks(a, p):
+    if a.opt("curveOmit", "none") != "none":
+        from curve_omission import omitted
+
+        omitted(a, p)
     if a.opt("fitChecks", "basic") == "basic":
         return
     if not p.regular:
@@ -413,5 +417,5 @@ def curve_checks(a, p):
     ordinals = [int(t.rows[j]) if t.rows is not None else j + 1 for t in p.data for j in range(len(t.x))]
     checks(a, groups, p.p, p.known, hat, ordinals)
     a.note(
-        "Nonlinear lack-of-fit and case-deletion results use a local linear approximation. Row numbers refer to input rows. Fit order follows the curves in the table."
+        "For nonlinear models, Lack of fit, Observation influence and Deletion summary use a local linear approximation. The optional omission tables use separate refits. Row numbers refer to input rows in curve order."
     )

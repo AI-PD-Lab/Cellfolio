@@ -129,7 +129,11 @@ def fit_independent(a):
     obs = a.opt("curveObservations", "values")
     checks = a.opt("fitChecks", "basic")
     selected = a.int("seriesReview", 1, 1, 16) - 1
-    require(checks == "basic" or selected < len(data), "Choose an existing curve for the diagnostic plots.")
+    omit = a.opt("curveOmit", "none") != "none"
+    require(
+        (checks == "basic" and not omit) or selected < len(data),
+        "Choose an existing curve for the diagnostic plots.",
+    )
     is_profile = a.opt("profile", False)
     a.note(
         "Each curve is fitted separately. Its residual variance and degrees of freedom use only that curve. A common response scale is not assumed."
@@ -146,6 +150,12 @@ def fit_independent(a):
             "Displayed summaries use original values at each X and do not change the fit. "
             + range_label(a)
             + ". Error bars requiring a variance are omitted for singletons."
+        )
+    if omit:
+        a.note(
+            "Omission refits use "
+            + data[selected].name
+            + " only. Each fitted observation counts once after any averaging."
         )
     if checks != "basic":
         a.note(
@@ -168,6 +178,8 @@ def fit_independent(a):
         local = copy(a)
         local.out = dict(notes=[], tables=[], plots=[])
         local.options = {**a.options, "showData": False}
+        if omit and i != selected:
+            local.options["curveOmit"] = "none"
         local.names = [a.names[0], t.name]
         try:
             p = Problem(local, [t], mode)

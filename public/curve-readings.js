@@ -117,6 +117,7 @@ const CurveReadingsUI = (() => {
           options: {
             ...settings,
             ...(settings.curveBootstrap ? { curveBootstrap: 'none' } : {}),
+            ...(settings.curveOmit ? { curveOmit: 'none' } : {}),
             curveReadings: cfg,
           },
         },

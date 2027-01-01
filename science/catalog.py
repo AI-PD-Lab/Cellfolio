@@ -47,6 +47,7 @@ import series_fit  # noqa: F401
 import curve_selection
 import curve_readings
 import curve_bootstrap
+import curve_omission
 from regression import EQUATIONS
 from curve_library import MODELS, FUNCTIONS
 
@@ -404,6 +405,7 @@ simulation.register(CONTROLS, ALIASES, select, number, check, vector)
 curve_selection.register(CONTROLS, ALIASES, select, number, check)
 curve_readings.register(CONTROLS, ALIASES, METHODS)
 curve_bootstrap.register(CONTROLS, ALIASES, METHODS, select, number, check)
+curve_omission.register(CONTROLS, ALIASES, METHODS, select, number)
 event_profiles.register(CONTROLS, METHODS, ALIASES, select, check, vector)
 roles.register(METHODS)
 category_order.register(CONTROLS, METHODS)

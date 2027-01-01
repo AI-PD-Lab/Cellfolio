@@ -91,6 +91,9 @@ def layout(trace, model, formula):
 
 class Problem:
     def __init__(self, a, data, model, *, formula=None, advanced=True, share=None):
+        # Reconstruct the model from retained observations, including any
+        # explicit candidate-specific starts, constraints and fixed values.
+        self.source = a
         self.data = data
         self.mode = model
         self.formula = formula

@@ -174,7 +174,7 @@ def comparisons(a, rows, settings, criterion, metric):
 
 def diagnostics(a, rows, ordered):
     single = a.opt("curveRefitScope", "model") == "model" and a.opt("curveBootstrap", "none") != "none"
-    if a.opt("fitChecks", "basic") == "basic" and not single:
+    if a.opt("fitChecks", "basic") == "basic" and not single and a.opt("curveOmit", "none") == "none":
         return
     index = a.int("reviewCurve", 0, 0, 10)
     require(index <= len(rows), "Choose an existing model number for diagnostics.")

@@ -651,6 +651,35 @@ Request `science_catalog` with `area: "analysis"` and `id: "curve_set"` to inspe
 
 The example checks the third input model even if its rank changes. Use zero for a unique leader. Check **Diagnostic model**, **Nested curve tests** and **Curve test details** before interpreting the plots. Skipped tests return blank statistics and p values. The [comparison guide](graphs.md#compare-candidate-curves) explains the test conditions.
 
+## Leave one out
+
+Call `analyze_figure` with an existing worksheet, a new table or the example below. The same options work with `constrained`, `formula_fit`, `global_fit`, `fit_groups`, `formula_groups`, `fit_standard`, `curve_set` and `fit_series`. Use ordinary or weighted least squares.
+
+```json
+{
+  "method": "global_fit",
+  "example": true,
+  "options": {
+    "equation": "exp_decay",
+    "shared": ["Start", "Plateau"],
+    "curveOmit": "row",
+    "omitCase": 6,
+    "omitParameter": 3
+  },
+  "layout": { "collection": "omissions", "frames": true, "slices": true },
+  "preview": true,
+  "dryRun": true
+}
+```
+
+Choose `reading` to leave out one fitted observation in fit order, `row` to omit whole worksheet rows or `level` to omit every reading with the same numeric X across responses. Rows and X values are numbered in increasing order. For independent curves choose `seriesReview`. For a candidate comparison set `reviewCurve` to the one-based input number, or zero to check a unique leader. The default `curveOmit` is `none`.
+
+`omitCase` and `omitParameter` are one-based. Zero selects the largest scaled prediction shift and the largest absolute parameter change in units of its full-fit standard error. When those errors are unavailable the first free parameter is shown. `Omission changes` lists refitted minus full estimates. Fixed terms stay fixed. All automatic starts use the retained readings. Specify starts independently of the left-out readings if evaluating prediction.
+
+`Left-out readings` records original row numbers, fitted values, predictions, errors and extrapolations. RMSE and MAE pool observations in response units. Scaled PRESS sums the squared left-out errors divided by the squared observation scales. `Omission cases` reports the root mean square change in fitted values divided by each observation scale, evaluated at all original X. Distance divides the sum of those squared changes by the number of free coefficients and the full residual variance, or one for known measurement SD. Check `Status` before interpreting results. Failed cases remain visible and prevent pooled scores. Limits are 600 omissions, 4,000 fitted readings and 2,400,000 readings × free coefficients × omissions.
+
+With `assist_figure`, select one linked chart and ask “Show leave-one-out checks by row”. Pass `resultPlan` as `previousResults` to ask “Use distinct X values”, “Inspect case 4”, “Show parameter 3” or “Keep the curves and the predictions”. Review the returned page before saving it.
+
 ## Refit curves and inspect uncertainty
 
 The methods `constrained`, `formula_fit`, `global_fit`, `fit_groups`, `formula_groups`, `fit_standard` and `curve_set` support bootstrap refits with ordinary or weighted least squares. Inspect `controls.curveBootstrap.guide` in `science_catalog` for the sampling methods. Start with `analyze_figure` and a preview.

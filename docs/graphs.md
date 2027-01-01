@@ -155,6 +155,24 @@ The example compares a line, a quadratic and an exponential decay. Setting the q
 
 An extra sum of squares F test estimates residual variance from the larger model. With known independent measurement SDs and absolute uncertainty enabled, Cellfolio compares the change in weighted sum of squares to a chi-squared distribution. Nonlinear reference distributions are approximate. Check independence, measurement errors, identifiable parameters and convergence before reporting a test. [Try the same comparison through MCP](mcp.md#compare-candidate-curves).
 
+## Leave one out
+
+One time point can change the slope of a curve or the rate of a decay. [Open this example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/leave-one-out.cfpack) to see how much the result depends on each of 11 simulated time points. There are two readings at every time.
+
+1. Double-click panel **a** and choose **Setup → Edit omissions**. For a new least-squares fit, choose **Leave one out**.
+2. Select the unit to leave out. **Reading** removes one fitted observation per refit. **Row** keeps paired responses together. **X value** leaves out every reading at the same X across responses. Keep dependent observations together. If the fit uses averages, each fitted mean counts once.
+3. Choose **Preview refits**. Sort by influence or prediction error. Select a case to compare the original curve with the refit. Choose **Estimates** for exact coefficient changes or **All cases** to check convergence.
+4. Choose **Apply checks**. Use **Arrange results → Leave one out** to add the four linked views together. Editing an observation recalculates the panels. The comparison leaves all source values in place.
+
+<p align="center"><img src="images/leave-one-out.png" width="1000" alt="The same simulated signal fitted with all readings and after omitting both observations at zero minutes"></p>
+
+- **a** In the example, the solid curve uses all 22 measurements. The dashed curve leaves out both measurements at time zero. Picking a case fixes its number. **Largest shift** instead chooses the most influential case after each worksheet change.
+- **b** Influence measures how much the predictions change at all original X values. A high value warrants checking the observations and the model. It does not justify discarding the measurements.
+- **c** The estimated decay rate falls from 0.714 to 0.482 per minute without the first time point. The change is the refitted value minus the original.
+- **d** Every point is an observed value minus its prediction from the remaining data. Omitting either endpoint puts that time outside the remaining range. Here four predictions require extrapolation.
+
+The check fits the same equation from scratch for every omission. For independent series it uses the selected curve. For candidate comparisons it checks a single chosen model. If the same data determined that choice or the starting values, treat the results as exploratory. The approximate influence table under **Fit diagnostics** uses the local slope of a nonlinear model and can give different results.
+
 ## Check model stability
 
 Open [Model stability](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/model-stability.cfpack) from **Home → Open file**. Four equations describe the same 24 simulated readings. The exponential fit has the largest AICc weight on the original data. It ranks first in 456 of 1,000 resamples. A straight line leads in 344. A high weight for one dataset can coexist with frequent changes in the ranking.

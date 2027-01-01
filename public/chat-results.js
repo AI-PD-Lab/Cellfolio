@@ -49,7 +49,7 @@ const ChatResults = (() => {
       text: d.text + (out.warnings.length ? '\n' + out.warnings.join(' ') : ''),
       resultPlan: { ...d.state, scope: key },
     }
-    if (d.state.refits)
+    if (d.state.refits || d.state.omissions)
       answers.set(msg.resultPlan, {
         method: d.state.method,
         options: JSON.stringify(d.options),
@@ -74,6 +74,7 @@ const ChatResults = (() => {
       if (state.diagnostics) options.fitChecks = 'all'
       if (state.reviewCurve) options.reviewCurve = state.reviewCurve
       if (state.refits) Object.assign(options, state.refits)
+      if (state.omissions) Object.assign(options, state.omissions)
       openDataLab({
         method: state.method,
         sheetId: sheet.id,
@@ -104,11 +105,13 @@ const ChatResults = (() => {
     const hint = document.createElement('small')
     hint.textContent = !valid
       ? stale
-      : state.refits?.curveRefitScope === 'stability'
-        ? 'Try “Keep the curve and the weights”, “Use simultaneous bands” or “Add the fit status”.'
-        : state.refits
-          ? 'Try “Use 1,000 refits”, “Use simultaneous bands” or “Keep panels 1 and 3”.'
-          : 'Try “Keep panels 1 and 3” or “Use two columns”.'
+      : state.omissions
+        ? 'Try “Show case 3”, “Use whole rows” or “Add the predictions”.'
+        : state.refits?.curveRefitScope === 'stability'
+          ? 'Try “Keep the curve and the weights”, “Use simultaneous bands” or “Add the fit status”.'
+          : state.refits
+            ? 'Try “Use 1,000 refits”, “Use simultaneous bands” or “Keep panels 1 and 3”.'
+            : 'Try “Keep panels 1 and 3” or “Use two columns”.'
     box.append(hint)
     bubble.append(box)
   }

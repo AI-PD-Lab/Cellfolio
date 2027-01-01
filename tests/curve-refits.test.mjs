@@ -357,3 +357,150 @@ test('Reranking every candidate uses linked panels, reviewable chat revisions an
   )
   assert.notDeepEqual(charts(copy).at(-1).plot.series, added.at(-1).plot.series)
 })
+
+test('The omission tool refits separately and pins each named chart across source edits', async (t) => {
+  const context = session(t)
+  if (!context) return
+  const { run, records } = context
+  const catalog = await run('science_catalog', { area: 'analysis', id: 'global_fit' })
+  assert.match(catalog.controls.curveOmit.guide.scope, /retained data/)
+  const args = {
+    method: sample.method,
+    table: sample.table,
+    options: {
+      equation: 'exp_decay',
+      shared: ['Start', 'Plateau'],
+      curveOmit: 'row',
+      omitCase: 3,
+      omitParameter: 4,
+    },
+    layout: { collection: 'omissions', frames: true, slices: true },
+    preview: true,
+  }
+  const page = await run('analyze_figure', args)
+  const before = charts(records.get(page.id).doc)
+  assert.deepEqual(
+    before.map((x) => x.link.outputName),
+    ['Omitted fit', 'Refit influence', 'Parameter change', 'Left-out errors'],
+  )
+  assert.match(before[0].plot.subtitle, /Case 3 · Row 3/)
+  assert.match(before[2].plot.y, /Slow · k/)
+  assert.equal(before[1].plot.series[0].points.length, 14)
+  assert.equal(before[1].plot.series[1].points[0][0], 3)
+  const updated = await run('edit_worksheet', {
+    id: page.id,
+    sheet: page.sheet,
+    action: 'paste',
+    values: [[5.2]],
+    at: { row: 4, column: 1 },
+  })
+  assert.equal(updated.updated.length, 4)
+  const after = charts(E.validate(JSON.parse(JSON.stringify(records.get(updated.id).doc))))
+  for (const [i, v] of after.entries()) {
+    assert.equal(v.link.revision, 2)
+    assert.equal(v.link.outputName, before[i].link.outputName)
+    assert.deepEqual(v.link.options, before[i].link.options)
+    assert.notDeepEqual(v.plot, before[i].plot)
+  }
+  assert.deepEqual(charts(records.get(page.id).doc), before)
+})
+test('Omission chat checks retain only choices and never propose a worksheet deletion', async (t) => {
+  const R = E.author.AssistantResults
+  for (const q of [
+    'Delete row 3',
+    'Remove an observation',
+    'Edit curve',
+    'Explain leave one out',
+    'Do not run leave-one-out',
+    'Refit without row 3',
+  ])
+    assert.equal(R.intent(q), null, q)
+  for (const q of [
+    'Show leave-one-out diagnostics by X',
+    'Refit without each X value',
+    'Leave out one level at a time',
+    'Run leave one out checks by level for this model',
+  ]) {
+    assert.deepEqual(R.intent(q)?.omissions, { curveOmit: 'level' }, q)
+  }
+  assert.equal(R.revision('Show case 3'), null)
+  const context = session(t)
+  if (!context) return
+  const { run, records } = context
+  const start = await run('analyze_figure', { method: 'curve_set', example: true })
+  const initial = structuredClone(records.get(start.id))
+  const first = await run('assist_figure', {
+    id: start.id,
+    ids: [start.outputs[0].object],
+    question: 'Show leave-one-out checks by row',
+    preview: true,
+  })
+  assert.match(first.preview, /^data:image\/png/)
+  assert.match(first.text, /34 of 34 refitted/)
+  assert.deepEqual(first.resultPlan.omissions, { curveOmit: 'row', omitCase: 0, omitParameter: 0 })
+  const ask = (prior, question) => run('assist_figure', { previousResults: prior.resultPlan, question })
+  const candidate = await ask(first, 'Review model 2')
+  assert.match(candidate.text, /Checked model · Quadratic/)
+  const levels = await ask(candidate, 'Use distinct X values')
+  assert.match(levels.text, /17 of 17 refitted/)
+  const change = await ask(levels, 'Inspect case 4')
+  const param = await ask(change, 'Show parameter 3')
+  const keep = await ask(param, 'Keep the curve and the parameter change')
+  const extra = await ask(keep, 'Add the predictions')
+  assert.deepEqual(extra.resultPlan.omissions, { curveOmit: 'level', omitCase: 4, omitParameter: 3 })
+  assert.deepEqual(
+    extra.resultPlan.items.map((r) => r.name),
+    ['Omitted fit', 'Parameter change', 'Left-out predictions'],
+  )
+  assert.equal(extra.edit.arguments.dryRun, true)
+  assert.equal(extra.resultPlan.reviewCurve, 2)
+  assert.equal(extra.resultPlan.diagnostics, false)
+  assert.ok(!JSON.stringify(extra.resultPlan).includes('rows":['))
+  assert.equal(records.size, 1)
+  await assert.rejects(ask(extra, 'Show case 99'), /omission number/)
+  await assert.rejects(ask(extra, 'Inspect parameter 4'), /free coefficient/)
+  for (const patch of [
+    { curveOmit: 'magic' },
+    { omitParameter: -3 },
+    { omitCase: 2.5 },
+    { seriesReview: 1 },
+    { columns: [1] },
+    { curveOmit: 'none' },
+  ]) {
+    await assert.rejects(
+      ask(
+        { resultPlan: { ...extra.resultPlan, omissions: { ...extra.resultPlan.omissions, ...patch } } },
+        'Use one column',
+      ),
+    )
+  }
+  const saved = await run('analyze_figure', { ...extra.edit.arguments, dryRun: false })
+  const plotted = charts(records.get(saved.id).doc)
+  assert.equal(plotted.length, 3)
+  assert.match(plotted[0].plot.subtitle, /Case 4/)
+  assert.equal(plotted[2].link.options.curveOmit, 'level')
+  assert.deepEqual(records.get(start.id), initial)
+})
+test('Omission checks on a second series follow its output titles and hold out only that series', async (t) => {
+  const context = session(t)
+  if (!context) return
+  const { run } = context
+  const start = await run('analyze_figure', { method: 'fit_series', example: true })
+  const first = await run('assist_figure', {
+    id: start.id,
+    ids: [start.outputs[0].object],
+    question: 'Leave one observation out at a time',
+  })
+  const next = await run('assist_figure', {
+    previousResults: first.resultPlan,
+    question: 'Inspect series 2',
+  })
+  const selected = await run('assist_figure', {
+    previousResults: next.resultPlan,
+    question: 'Keep the influence and the summary',
+  })
+  assert.equal(next.resultPlan.omissions.seriesReview, 2)
+  assert.notEqual(first.resultPlan.items[0].name, next.resultPlan.items[0].name)
+  assert.match(selected.resultPlan.items[0].name, /^Refit influence · /)
+  assert.equal(selected.resultPlan.items[1].name, 'Omission summary')
+})

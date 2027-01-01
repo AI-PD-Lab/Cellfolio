@@ -232,8 +232,135 @@ const AssistantResults = (() => {
     check(values.curveCoefficient !== values.curveJoint, 'Choose two different free coefficients.')
     return values
   }
+  function omissionRequest(q) {
+    const direct = q.match(
+      /^(?:(?:show|try|run|use|check|make|build|create|plot|compare|give me) (?:me )?(?:a |the )?)?(?:leave[- ]one[- ]out(?: (?:checks|diagnostics|refits|predictions|validation|page|plots|analysis))?|omission (?:checks|diagnostics|plots|page)|case deletion (?:plots|diagnostics|checks))(?: (?:by|per) (?:each )?(reading|observation|worksheet row|row|x value|x|level))?(?: (?:for|from|on) (?:the |this |my |selected )*(?:graph|chart|curve|fit|model))?$/,
+    )
+    const repeat = q.match(
+      /^(?:leave (?:out )?(?:one|each)|(?:refit|fit) (?:without|leaving out|omitting) (?:one|each)) (reading|observation|worksheet row|row|x value|x|level)(?: out)?(?: (?:at a time|in turn))?(?: (?:in|on|for) (?:the |this )?(?:graph|chart|curve|fit|model))?$/,
+    )
+    if (!direct && !repeat) return null
+    const unit = direct?.[1] || repeat?.[1] || 'reading'
+    return {
+      new: true,
+      collection: 'omissions',
+      omissions: {
+        curveOmit: unit.includes('row') ? 'row' : /^(x|level)/.test(unit) ? 'level' : 'reading',
+      },
+    }
+  }
+  function omissionRevision(q) {
+    const display = q.match(
+      /^(?:show|try|inspect|highlight|view|use|review|compare|switch to) (?:the )?(case|omission|parameter|coefficient|series) #?(\d{1,4})$/,
+    )
+    if (display) {
+      const field = {
+        case: 'omitCase',
+        omission: 'omitCase',
+        parameter: 'omitParameter',
+        coefficient: 'omitParameter',
+        series: 'seriesReview',
+      }[display[1]]
+      return { omissions: { [field]: Number(display[2]) } }
+    }
+    if (
+      /^(?:use|show|highlight|inspect) (?:the )?(?:largest shift|most influential case|automatic case)$/.test(
+        q,
+      )
+    )
+      return { omissions: { omitCase: 0 } }
+    if (/^(?:use|show|highlight) (?:the )?(?:automatic parameter|most affected coefficient)$/.test(q))
+      return { omissions: { omitParameter: 0 } }
+    const omit = omissionRequest(q)
+    if (omit) return { omissions: { ...omit.omissions, omitCase: 0 } }
+    const change = q.match(
+      /^(?:use|switch to|group by|check by|refit by) (?:whole |individual |each |distinct |worksheet )?(rows?|observations?|readings?|x values?|levels?)$/,
+    )
+    if (change)
+      return {
+        omissions: {
+          curveOmit: change[1].startsWith('row')
+            ? 'row'
+            : /^(x|level)/.test(change[1])
+              ? 'level'
+              : 'reading',
+          omitCase: 0,
+        },
+      }
+    const named = panelNames(q, {
+      fit: 'Omitted fit',
+      curve: 'Omitted fit',
+      curves: 'Omitted fit',
+      overlay: 'Omitted fit',
+      influence: 'Refit influence',
+      impact: 'Refit influence',
+      shifts: 'Refit influence',
+      parameter: 'Parameter change',
+      changes: 'Parameter change',
+      'parameter change': 'Parameter change',
+      errors: 'Left-out errors',
+      predictions: 'Left-out predictions',
+      summary: 'Omission summary',
+      cases: 'Omission cases',
+      'case table': 'Omission cases',
+      readings: 'Left-out readings',
+      coefficients: 'Omission coefficients',
+      estimates: 'Omission coefficients',
+      'change table': 'Omission changes',
+    })
+    if (named) return { named }
+    return null
+  }
+  function omissionSettings(options, controls, prior, changes, reset) {
+    check(controls.includes('curveOmit'), 'Choose a linked curve fit that supports leave-one-out checks.')
+    check(
+      !options.curveLoss || options.curveLoss === 'linear',
+      'Choose least squares to use omission diagnostics.',
+    )
+    const allowed = [
+      'curveOmit',
+      'omitCase',
+      'omitParameter',
+      ...(controls.includes('seriesReview') ? ['seriesReview'] : []),
+    ]
+    for (const entry of [prior, changes]) {
+      if (!entry) continue
+      check(
+        typeof entry === 'object' &&
+          !Array.isArray(entry) &&
+          Object.keys(entry).every((k) => allowed.includes(k)),
+        'Choose an omission unit, case and free coefficient for this fit.',
+      )
+      if (Object.hasOwn(entry, 'curveOmit'))
+        check(
+          ['reading', 'row', 'level'].includes(entry.curveOmit),
+          'Choose an observation, row or X value.',
+        )
+      for (const field of allowed.slice(1))
+        if (Object.hasOwn(entry, field)) {
+          const n = entry[field]
+          check(
+            Number.isInteger(n) &&
+              n >= (field === 'seriesReview' ? 1 : 0) &&
+              n <= { omitCase: 600, omitParameter: 40, seriesReview: 16 }[field],
+            'Check the case, free coefficient or series number.',
+          )
+        }
+    }
+    return {
+      curveOmit: 'reading',
+      omitCase: 0,
+      omitParameter: 0,
+      ...(controls.includes('seriesReview') ? { seriesReview: options.seriesReview || 1 } : {}),
+      ...prior,
+      ...(reset || changes?.seriesReview ? { omitCase: 0, omitParameter: 0 } : {}),
+      ...changes,
+    }
+  }
   function intent(value) {
     const q = clean(value)
+    const omit = omissionRequest(q)
+    if (omit) return omit
     const refits = refitIntent(q)
     if (refits) return refits
     if (
@@ -265,8 +392,6 @@ const AssistantResults = (() => {
     return null
   }
   function refitPanels(q, stability) {
-    const command = q.match(/^(show only|keep only|keep|only|add|include|remove|drop|hide) (.+)$/)
-    if (!command) return null
     const names = {
       intervals: 'Bootstrap intervals',
       'interval table': 'Bootstrap intervals',
@@ -308,9 +433,14 @@ const AssistantResults = (() => {
           }
         : {}),
     }
+    return panelNames(q, names, true)
+  }
+  function panelNames(q, names, bootstrap = false) {
+    const command = q.match(/^(show only|keep only|keep|only|add|include|remove|drop|hide) (.+)$/)
+    if (!command) return null
     const selected = command[2]
       .split(/, (?:and )?| and | & /)
-      .map((s) => s.replace(/^(?:the )?(?:bootstrap )?/, ''))
+      .map((s) => s.replace(bootstrap ? /^(?:the )?(?:bootstrap )?/ : /^the /, ''))
     if (!selected.length || selected.length > 12 || !selected.every((s) => Object.hasOwn(names, s)))
       return null
     return {
@@ -324,6 +454,8 @@ const AssistantResults = (() => {
   }
   function revision(value, prior) {
     const q = clean(value)
+    const omission = prior?.omissions && omissionRevision(q)
+    if (omission) return omission
     const changes = prior?.refits && refitRevision(q)
     if (changes?.curveRefitScope && changes.curveRefitScope !== prior.refits.curveRefitScope) return null
     if (changes) return { refits: changes }
@@ -402,8 +534,10 @@ const AssistantResults = (() => {
     const request = update ? {} : intent(question)
     check(update || request, 'Ask for a set of results, panel order or layout.')
     const sampling = update ? !!previous.refits : !!request.refits
+    const omitted = update ? !!previous.omissions : !!request.omissions
+    check(!(sampling && omitted), 'Review sampling and omission settings separately.')
     const diagnostics = update
-      ? previous.diagnostics === true || (!sampling && !!update.reviewCurve)
+      ? previous.diagnostics === true || (!sampling && !omitted && !!update.reviewCurve)
       : ['diagnostics', 'influence'].includes(request.collection)
     const reviewCurve = update?.reviewCurve ?? (update ? previous.reviewCurve : null)
     const options = { ...Worksheets.linkedOptions(sheet, link) }
@@ -428,6 +562,16 @@ const AssistantResults = (() => {
         )
       : null
     if (refits) Object.assign(options, refits)
+    const omissions = omitted
+      ? omissionSettings(
+          options,
+          controls,
+          update ? previous.omissions : null,
+          update?.omissions || request?.omissions,
+          !!update?.reviewCurve,
+        )
+      : null
+    if (omissions) Object.assign(options, omissions)
     const result = await calculate({ method: link.method, table: Worksheets.contents(sheet), options })
     const stable = refits?.curveRefitScope === 'stability'
     const counts =
@@ -439,11 +583,20 @@ const AssistantResults = (() => {
         result.notes?.find((t) => /diagnostics unavailable|unique leading/i.test(t)) ||
           'Choose an identified model to refit.',
       )
+    const omissionRow = (name) =>
+      result.tables.find((t) => t.name === name)?.rows[0]?.slice(link.method === 'fit_series' ? 1 : 0)
+    const cases = omissions && omissionRow('Omission summary')
+    if (omissions)
+      check(
+        cases,
+        result.notes?.find((t) => /diagnostics unavailable|unique leading|Omission diagnostics/.test(t)) ||
+          'Choose an identified model to refit.',
+      )
     const list = P.list(result)
     const sets = P.collections(result)
     const match = (row) => list.find((v) => v.id === row.id && v.name === row.name)
     let choices, layout
-    if (update && (!update.reviewCurve || previous.diagnostics || sampling)) {
+    if (update && (!update.reviewCurve || previous.diagnostics || sampling || omitted)) {
       check(
         Array.isArray(previous.items) && previous.items.length >= 1 && previous.items.length <= 12,
         'Use the last results proposal.',
@@ -456,7 +609,15 @@ const AssistantResults = (() => {
       )
       choices = keep.map((row) => {
         const item = match(row)
-        if (item || !sampling || (!update.refits && !update.reviewCurve)) return item
+        if (item) return item
+        if (omitted && (update.omissions || update.reviewCurve)) {
+          const key = link.method === 'fit_series' ? row.name.split(' · ')[0] : row.name
+          const named = list.filter(
+            (x) => (x.name === key || x.name.startsWith(key + ' · ')) && row.id.startsWith(x.kind + ':'),
+          )
+          return named.length === 1 ? named[0] : null
+        }
+        if (!sampling || (!update.refits && !update.reviewCurve)) return item
         // Optional per-draw tables can move a later output. Retain the same
         // unique name and kind when recalculating the reviewed proposal.
         const named = list.filter((x) => x.name === row.name && row.id.startsWith(x.kind + ':'))
@@ -474,10 +635,14 @@ const AssistantResults = (() => {
       layout = { ...previous.layout, ...update.layout }
       if (update.named) {
         const { selected, action } = update.named
-        const items = selected.map((name) => list.find((x) => x.name === name))
+        const items = selected.map((name) =>
+          list.find((x) => x.name === name || (omitted && x.name.startsWith(name + ' · '))),
+        )
         check(
           items.every(Boolean) && new Set(items).size === items.length,
-          'Choose distinct available bootstrap results. Check the fit and the derived readings.',
+          omitted
+            ? 'Choose distinct available omission results. Check the refit table.'
+            : 'Choose distinct available bootstrap results. Check the fit and the derived readings.',
         )
         if (action === 'add') choices = [...new Set([...choices, ...items])]
         else if (action === 'remove') {
@@ -542,12 +707,42 @@ const AssistantResults = (() => {
       diagnostics,
       ...(reviewCurve != null ? { reviewCurve } : {}),
       ...(refits ? { refits } : {}),
+      ...(omissions ? { omissions } : {}),
       items: choices.map(({ id, name }) => ({ id, name })),
     }
     const outputs = choices.map(({ kind, index }) => ({ kind, index }))
     const text = [result.title + ' · ' + sheet.name, ...choices.map((v, i) => i + 1 + '. ' + v.name)]
     const reviewed = result.tables.find((t) => t.name === 'Diagnostic model')?.rows[0]
     if (reviewed) text.push('Checked model · ' + reviewed[0])
+    if (omissions) {
+      const [unit, total, n, held, beyond, rmse] = cases
+      const chosen = omissionRow('Omission coefficients')?.[2]
+      text.push(
+        unit +
+          ' · ' +
+          n +
+          ' of ' +
+          total +
+          ' refitted · ' +
+          held +
+          ' predictions · ' +
+          beyond +
+          ' beyond the retained X range.',
+      )
+      if (chosen)
+        text.push(
+          'Case ' +
+            chosen +
+            (omissions.omitCase ? '' : ' · largest shift') +
+            (omissions.omitParameter ? ' · parameter ' + omissions.omitParameter : '') +
+            '.',
+        )
+      if (rmse != null) text.push('Left-out RMSE · ' + Number(rmse.toPrecision(5)))
+      else text.push('Scores withheld. Review the missing cases before interpreting the plots.')
+      text.push(
+        'Solid curves use all readings. Dashed curves leave out the marked observations. The worksheet stays unchanged.',
+      )
+    }
     if (stable) {
       const [, source, score, seed, total, n, ties, outside, state] = counts
       text.push(

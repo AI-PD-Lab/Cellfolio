@@ -224,3 +224,82 @@
 #rfEditor #rfPreview th:first-child {
   min-width: 100px;
 }
+
+#rfEditor.omEditor .rf-footer [data-om='run'] {
+  background: #593ace;
+  color: white;
+  border-color: #593ace;
+}
+#rfEditor.omEditor .rf-footer {
+  margin: 8px 0 15px;
+}
+.omEditor .om-order {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 6px;
+}
+#rfEditor .om-order h4 {
+  margin: 0;
+}
+#rfEditor .om-order select {
+  width: auto;
+  padding-block: 4px;
+  max-width: 55%;
+  font-size: 12px;
+}
+.omEditor #omList {
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  max-height: clamp(124px, 23dvh, 250px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#rfEditor #omList button {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  font: inherit;
+  font-size: 12px;
+  justify-content: space-between;
+  gap: 6px;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 9px;
+  line-height: 1.35;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#rfEditor #omList button + button {
+  border-top: 1px solid var(--rule);
+}
+#rfEditor #omList button[aria-pressed='true'] {
+  color: #492cae;
+  background: #eeeaff;
+  box-shadow: inset 3px 0 0 #6948dd;
+}
+#rfEditor #omList button b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#rfEditor #omList button:disabled {
+  color: #8d3c26;
+  opacity: 1;
+}
+#rfEditor #omList button:disabled b {
+  max-width: 65%;
+}
+#rfEditor.omEditor[aria-busy='true'] #rfPreview {
+  opacity: 0.55;
+}
+#rfEditor.omEditor #rfPreview th:first-child {
+  min-width: 60px;
+}
+#rfEditor.omEditor #rfPreview td {
+  max-width: 175px;
+}
+#rfEditor.omEditor #rfPreview td:first-child {
+  text-align: left;
+}

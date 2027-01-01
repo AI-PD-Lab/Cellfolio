@@ -1608,7 +1608,8 @@ const ScienceData = (() => {
       s = { heat: 'sequential', heatValues: true, ratio: 'square', colorKey: false, ...s }
     const key = kind === 'plot' ? 'title' : 'name'
     const title = value[key]
-    const pin = options.curveBootstrap && options.curveBootstrap !== 'none' && title &&
+    const pin = ((options.curveBootstrap && options.curveBootstrap !== 'none') ||
+      (options.curveOmit && options.curveOmit !== 'none')) && title &&
       title.length <= 160 && result[kind+'s'].filter(entry => entry[key] === title).length === 1
     return chart({
       [kind]: value,

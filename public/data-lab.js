@@ -1815,6 +1815,9 @@ async function openDataLab({
       delete out.seed
       delete out.contrastDraws
     }
+    if (m.controls.includes('curveOmit') && (out.curveOmit === 'none' || (out.curveLoss && out.curveLoss !== 'linear'))) {
+      for (const k of CurveOmission.keys) delete out[k]
+    }
     if (m.controls.includes('curveBootstrap')) {
       if (colIndices.length !== 3 && m.controls.includes('absolute')) out.absolute = false
       if (out.curveLoss && out.curveLoss !== 'linear') out.curveBootstrap = 'none'
@@ -2502,7 +2505,7 @@ async function openDataLab({
       span: () => settings.smoother === 'lowess',
       iterations: () => key !== 'goodness' || settings.gofSimulation,
       curveFolds: () => settings.curveSplit !== 'none',
-      reviewCurve: () => (settings.fitChecks ?? 'basic') !== 'basic' || ((settings.curveBootstrap ?? 'none') !== 'none' && (settings.curveRefitScope !== 'stability' || !['pairs', 'replicates'].includes(settings.curveBootstrap))),
+      reviewCurve: () => (settings.curveOmit ?? 'none') !== 'none' || (settings.fitChecks ?? 'basic') !== 'basic' || ((settings.curveBootstrap ?? 'none') !== 'none' && (settings.curveRefitScope !== 'stability' || !['pairs', 'replicates'].includes(settings.curveBootstrap))),
       curveAverage: () => !['mae', 'rmse'].includes(settings.curveScore),
       seed: () =>
         joint ||
@@ -2514,7 +2517,7 @@ async function openDataLab({
           (key === 'goodness' ? settings.gofSimulation : !m.controls.includes('posthoc'))),
       window: () => ['mean', 'median', 'savgol'].includes(settings.operation),
       order: () => settings.operation === 'savgol',
-      seriesReview: () => (settings.fitChecks ?? 'basic') !== 'basic',
+      seriesReview: () => (settings.curveOmit ?? 'none') !== 'none' || (settings.fitChecks ?? 'basic') !== 'basic',
       seriesWidth: () => key === 'reshape' ? settings.reshape === 'blocks' : (settings.seriesData ?? 'raw') === 'raw',
       seriesPoints: () => (settings.seriesData ?? 'raw') === 'raw',
       confidence: () => key !== 'replicates' || ((settings.seriesData ?? 'raw') === 'raw' && (settings.error ?? 'ci') === 'ci'),
@@ -2595,6 +2598,7 @@ async function openDataLab({
       '</div>'
     const fields = m.controls
       .map((k) => {
+        if (CurveOmission.keys.includes(k)) return k === 'curveOmit' && (!settings.curveLoss || settings.curveLoss === 'linear') ? CurveOmission.summary(settings) : ''
         if (CurveRefits.keys.includes(k)) return k === 'curveBootstrap' && (!settings.curveLoss || settings.curveLoss === 'linear') ? CurveRefits.summary(settings) : ''
         if (k === 'seed' && m.controls.includes('curveBootstrap') && m.id !== 'curve_set') return ''
         if (rules[k] && !rules[k]()) return ''
@@ -3177,8 +3181,9 @@ async function openDataLab({
             ['ink', 'background', 'palette', 'theme', 'font', 'transparent', 'ratio', 'size'].includes(k)))
         }
       }
-      if (sameResult && !prepared && !workflow && options.curveBootstrap &&
-        CurveRefits.conditional(previousOutput)) {
+      if (sameResult && !prepared && !workflow && (
+        (options.curveBootstrap && CurveRefits.conditional(previousOutput)) ||
+        (options.curveOmit && CurveOmission.conditional(previousOutput)))) {
         const names = result[kind + 's'].map(v => kind === 'table' ? v.name : v.title)
         ordinal = names.indexOf(previousOutput)
         if (ordinal < 0 || names.lastIndexOf(previousOutput) !== ordinal) {
@@ -3635,7 +3640,9 @@ async function openDataLab({
       if (k === 'absolute' && v && settings.curveBootstrap && settings.curveBootstrap !== 'none')
         settings.curveBootstrap = 'normal'
       if (['equation', 'formula', 'reviewCurve', 'fitShare', 'shared', 'fixed'].includes(k) && lookup()?.controls.includes('curveCoefficient')) Object.assign(settings, { curveCoefficient: 1, curveJoint: 0 })
+      if (['equation', 'formula', 'reviewCurve', 'seriesReview', 'curveObservations', 'curveWidth', 'fitShare', 'shared', 'fixed'].includes(k) && lookup()?.controls.includes('curveOmit')) Object.assign(settings, { omitCase: 0, omitParameter: 0 })
       if (k === 'curveLoss' && v !== 'linear') {
+        if (settings.curveOmit) settings.curveOmit = 'none'
         if (settings.curveBootstrap) settings.curveBootstrap = 'none'
         settings.profile = false
         settings.absolute = false
@@ -3912,11 +3919,13 @@ async function openDataLab({
         schedule(0)
       })
     }
-    if (action === 'curveRefits' && lookup()?.controls.includes('curveBootstrap')) {
+    if ((action === 'curveRefits' && lookup()?.controls.includes('curveBootstrap')) ||
+        (action === 'curveOmission' && lookup()?.controls.includes('curveOmit'))) {
+      const editor = action === 'curveOmission' ? CurveOmission : CurveRefits
       const current = value && result?.method === key ? result : null
-      return CurveRefits.open(ui, lookup(), inputOptions(), meta, source(), current, value?.plot?.title || value?.table?.name, (options, prepared) => {
+      return editor.open(ui, lookup(), inputOptions(), meta, source(), current, value?.plot?.title || value?.table?.name, (options, prepared) => {
         Object.assign(settings, options)
-        if (!prepared && CurveRefits.conditional(value?.plot?.title || value?.table?.name || '')) {
+        if (!prepared && editor.conditional(value?.plot?.title || value?.table?.name || '')) {
           kind = workflow ? 'table' : 'plot'
           ordinal = 0
           style = {}
@@ -3938,6 +3947,7 @@ async function openDataLab({
       const field = arg
       return EquationGallery.open(ui, field, inputOptions(), meta, (value) => {
         if (lookup()?.controls.includes('curveCoefficient')) Object.assign(settings, { curveCoefficient: 1, curveJoint: 0 })
+        if (lookup()?.controls.includes('curveOmit')) Object.assign(settings, { omitCase: 0, omitParameter: 0 })
         if (field === 'equation' && value !== settings.equation) {
           for (const k of CurveUI.fields) delete settings[k]
           delete settings.curveReadings
