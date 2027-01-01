@@ -163,7 +163,7 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 | Make a presentation copy | Use reversible layers and masks. Keep raw images and the processing record separately. Clearly distinguish illustrative editing from quantitative results. |
 | Replay a workflow | Review the steps, regions and scale. Batch processing applies a common recipe to compatible sources. Inspect individual failures and results. |
 
-**Fit a recording to an image.** In Image Lab open **Steps**, choose **Recordings → Examples → Fit regions to the image** and review the four measurement windows. **After my steps** reads the current result. **Replace my steps** reads the first input. The preview identifies the dimensions it used. Applying a recording creates editable steps with fixed coordinates. Translate again for another size or calibration. If you crop or change the axes in the recording, read dimensions before the change or start a new recording on the result.
+**Fit a recording to an image.** In Image Lab open **Steps**, choose **Recordings → Examples → Fit regions to the image** and review the four measurement windows. **After my steps** reads the current result. **Replace my steps** reads the first input. The preview identifies the dimensions it used. Applying a recording creates editable steps with fixed coordinates. Translate again for another size or calibration. The reader can check dimensions again after a crop. For a change it cannot preview, start a second recording on the result.
 
 **Choose inputs without editing text.** Open **Examples → Adjustable measurement rows**. On the **Inputs** tab, choose **Measure a row**, change the window count and select a shape. Clear **Keep regions** if you only need the results table. **Save chosen steps** writes the displayed choices as fixed commands. **Save .ijm** keeps the original text, including the other recording and the default settings.
 
@@ -174,6 +174,14 @@ The [image catalog](reference/images.md) lists each operation and the implementa
 Move the **Columns** slider. The preview outlines each window on the current plane. Hover over a step or focus it with the keyboard to locate the corresponding region. Click a window to find its line. **Keep regions** adds a named copy of each window to **Regions**. Choose **Apply steps** and inspect the measurements. The preview is a guide to position. Check the processed image after applying the steps.
 
 ![Three adjustable measurement windows over the center of the image with the second window highlighted](images/recorded-regions.png)
+
+**Choose a threshold from the image.** Open **Steps → Recordings → Examples → Highlight bright pixels**. Set **Above mean (SD)** and optionally choose **Smooth first**. The recording reads the active plane or selection, then sets the lower threshold to the mean plus the chosen number of sample standard deviations, capped at the observed maximum. It uses the maximum as the upper threshold. Check which plane supplied those limits before applying the mask to a stack.
+
+The green rows show the values used in the calculation. Click a row to jump to its line. For large inputs, choose **Read pixels**. Previews calculate on a private copy and leave the open image untouched. The resulting steps store the chosen numbers. Use **Fit to batch** to recalculate them independently for each input. **Include recorder readings as a table** adds those values to the ZIP and **Open tables**.
+
+![Threshold calculated from the selected plane after smoothing](images/recorded-pixels.png)
+
+**Read measurements already made.** Choose **Compare two strips** to measure the left and right quarters of the current bounds. The two means set a new display range. To reuse an earlier measurement in your own recording, choose **After my steps** and read its column with `getResult("Mean", nResults-1)`. The first Results row has index 0. **Replace my steps** starts a fresh table.
 
 **Fit one recording to several images.** Choose **Fit to batch** and add files or open sources. **Check steps** reads the first input in each set and calculates the steps for that set. It starts from the original inputs, even when your open image already has edits. Use **Review steps for** to check the window size and coordinates for each file before you choose **Run batch**. Each successful result has its own recipe in the ZIP’s **Steps** folder. **Open tables** adds the measurements to your figure.
 

@@ -78,6 +78,42 @@ const ImageBatch = (() => {
     for (const entry of files) archive.put(entry.filename, entry.bytes, 0)
     return archive.finish()
   }
+  // Keep the measurements that guided a choice separate from the final image.
+  // Stable columns let differently branched runs share one sheet per unit.
+  function readingsTable(records) {
+    const fields = {
+      line: 'Line',
+      call: 'Reading',
+      after: 'After step',
+      c: 'Channel',
+      z: 'Slice',
+      t: 'Frame',
+      pixels: 'Pixels',
+      area: 'Area',
+      areaUnit: 'Area unit',
+      mean: 'Mean',
+      sd: 'SD',
+      min: 'Min',
+      max: 'Max',
+      lower: 'Lower',
+      upper: 'Upper',
+      x: 'X',
+      y: 'Y',
+      value: 'Value',
+      column: 'Column',
+      row: 'Row (index)',
+      samples: 'Samples',
+      bins: 'Bins',
+      peak: 'Peak bin',
+    }
+    const keys = Object.keys(fields)
+    return {
+      name: 'Recorder readings',
+      compact: true,
+      headers: Object.values(fields),
+      rows: records.map((item) => keys.map((key) => item[key] ?? null)),
+    }
+  }
   async function run(spec, { load, process, codec, progress = () => {}, signal }) {
     const { jobs, recording, checkRecording = false, continueOnError = true } = spec
     const assets = checkRecording ? 'none' : (spec.assets ?? 'none')
@@ -93,6 +129,7 @@ const ImageBatch = (() => {
       check(spec.recipe == null, 'Choose a recording or a fixed recipe.')
     }
     check(!checkRecording || recording, 'Choose a recording to check.')
+    check(!spec.includeReadings || recording, 'Choose a recording to collect readings.')
     check(Array.isArray(jobs) && jobs.length && jobs.length <= 200, 'Choose between 1 and 200 input sets.')
     check(
       ['none', 'png', 'tiff', 'rois', 'frames'].includes(assets),
@@ -178,9 +215,13 @@ const ImageBatch = (() => {
           files.push({ filename: row.stepsFile, bytes: file })
         }
       }
-      row.tables = response.tables.map((t) => ({ name: t.name, rows: t.rows.length }))
+      const tables =
+        spec.includeReadings && !checkRecording && row.recording?.reads?.length
+          ? [...response.tables, readingsTable(row.recording.reads)]
+          : response.tables
+      row.tables = tables.map((t) => ({ name: t.name, rows: t.rows.length }))
       const seen = new Map()
-      for (const t of response.tables) {
+      for (const t of tables) {
         // Keep different units, column orders, and repeated tables separate.
         const unit = calibration?.unit || 'px'
         const signature = JSON.stringify([
@@ -205,7 +246,7 @@ const ImageBatch = (() => {
             headers.length <= 256 && merged.size < 100,
             'Choose fewer measurements or tables for a batch.',
           )
-          merged.set(key, { name: t.name, headers, rows: [] })
+          merged.set(key, { name: t.name, headers, rows: [], ...(t.compact ? { compact: true } : {}) })
         }
         const table = merged.get(key)
         cells += table.headers.length * t.rows.length
@@ -234,7 +275,16 @@ const ImageBatch = (() => {
       progress(row, number)
     }
     guard()
-    result.tables = [...merged.values()]
+    result.tables = [...merged.values()].map((table) => {
+      if (!table.compact) return table
+      const { name, headers, rows } = table
+      const indices = headers.map((_, i) => i).filter((i) => i < 4 || rows.some((row) => row[i] != null))
+      return {
+        name,
+        headers: indices.map((i) => headers[i]),
+        rows: rows.map((row) => indices.map((i) => row[i])),
+      }
+    })
     const names = Worksheets.unique(result.tables.map((t) => t.name))
     result.tables.forEach((t, i) => {
       t.name = names[i]

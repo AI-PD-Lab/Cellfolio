@@ -1,5 +1,5 @@
 function recordedStepInfo({ roi: r, position, params, display, calibration, regionIndex }) {
-  const f = (n) => Math.round(n * 100) / 100
+  const f = (n) => (Number.isFinite(n) ? Number(n.toPrecision(6)) : n)
   const values = []
   if (position)
     values.push(
@@ -22,14 +22,65 @@ function recordedStepInfo({ roi: r, position, params, display, calibration, regi
   else if (r?.type) values.push(r.type)
   if (regionIndex != null) values.push('Region ' + (regionIndex + 1))
   for (const [i, c] of (display?.channels || []).entries())
-    if (c.max != null && c.min != null) values.push('C ' + (i + 1) + ' · ' + c.min + '–' + c.max)
+    if (c.max != null && c.min != null) values.push('C ' + (i + 1) + ' · ' + f(c.min) + '–' + f(c.max))
   if (calibration?.pixel_width) values.push(f(calibration.pixel_width) + ' ' + calibration.unit + '/px')
   for (const [k, v] of Object.entries(params || {})) {
     if (values.length >= 3) break
     if (typeof v === 'number' || (typeof v === 'string' && v.length && v.length <= 40))
-      values.push(k.replaceAll('_', ' ') + ' ' + v)
+      values.push(k.replaceAll('_', ' ') + ' ' + f(v))
   }
   return values.length ? '<em>' + esc(values.join(' · ')) + '</em>' : ''
+}
+function recordedReading(r, jump = false) {
+  const { line, call, after, c, z, t, row, column, x, y, value, areaUnit, ...stats } = r
+  const label =
+    {
+      getStatistics: 'Statistics',
+      getRawStatistics: 'Raw pixels',
+      getHistogram: 'Histogram',
+      getValue: 'Value',
+      getResult: 'Result',
+      getResultString: 'Text',
+      getPixel: 'Pixel',
+      getThreshold: 'Threshold',
+      getProfile: 'Profile',
+      nResults: 'Rows',
+      bitDepth: 'Bit depth',
+    }[call] || call
+  const format = (n) => (Number.isFinite(n) ? Number(n.toPrecision(6)).toString() : String(n))
+  const detail = []
+  if (x != null) detail.push('(' + format(x) + ', ' + format(y) + ')')
+  if (column) detail.push(column + ' · Row ' + (row + 1))
+  if (value != null) detail.push(format(value))
+  for (const [key, n] of Object.entries(stats))
+    detail.push(
+      ({ sd: 'SD', min: 'Min', max: 'Max', mean: 'Mean', pixels: 'Pixels', peak: 'Peak bin' }[key] ||
+        key[0].toUpperCase() + key.slice(1)) +
+        ' ' +
+        format(n) +
+        (key === 'area' && areaUnit ? ' ' + areaUnit : ''),
+    )
+  const position = 'C ' + c + ' · Z ' + z + ' · T ' + t
+  const title = position + (after ? ' · After step ' + after : ' · Input')
+  const tag = jump ? 'button' : 'div'
+  return (
+    '<' +
+    tag +
+    ' class="ijm-reading" title="' +
+    esc(title) +
+    '"' +
+    (jump ? ' type="button" data-line="' + line + '"' : '') +
+    '><b>ƒ</b><span>' +
+    esc(label) +
+    (c + z + t > 3 ? ' · ' + esc(position) : '') +
+    '<em>' +
+    esc(detail.join(' · ')) +
+    '</em></span><small>Line ' +
+    line +
+    '</small></' +
+    tag +
+    '>'
+  )
 }
 // Compare resolved vector selections against the plane used by this preview.
 // This map never evaluates a recording or guesses a contour from a raster mask.
@@ -49,7 +100,7 @@ function recorderRegions(container, preview, state, plan) {
       groups.push({ roi: entry.roi, index })
       points += entry.roi.points?.length || 1
     } else if ('regionIndex' in entry || entry.roi === null) active = undefined
-    const row = preview.children[index]
+    const row = preview.querySelector('[data-step="' + index + '"]')
     if (row?.hasAttribute('data-line') && active != null) row.dataset.map = active
     if (entry.op?.startsWith('selection.') && entry.op !== 'selection.add_to_manager') active = undefined
   }
@@ -84,9 +135,9 @@ function recorderRegions(container, preview, state, plan) {
      .join('')}</svg><figcaption>${esc(title)}</figcaption>`
   container.querySelector('image').setAttribute('href', state.thumbnail)
   container.hidden = false
-  const caption=container.querySelector('figcaption')
+  const caption = container.querySelector('figcaption')
   const highlight = (id) => {
-    if(!caption.isConnected)return
+    if (!caption.isConnected) return
     for (const node of container.parentNode.querySelectorAll('[data-map]'))
       node.classList.toggle('is-spot', node.dataset.map === id)
     const group = groups[id]
@@ -109,10 +160,12 @@ function recorderRegions(container, preview, state, plan) {
 
 // ImageJ recordings are translated to the same reviewed steps as the tool list.
 // Code typed here is never forwarded to an interpreter or to Fiji.
-function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch }) {
+function imageRecorder(ui, { meta, sources, recipe, name, initial, apply, imageAt, batch }) {
   const send = (input) => LabUI.request('image_macro', input, ui.events.signal)
-  const current =
+  const hasCommands =
     recipe.steps.length > 0 || recipe.roi != null || recipe.regionIndex != null || !!recipe.rois?.length
+  const current =
+    hasCommands || !!recipe.calibration || !!recipe.position || !!recipe.display || recipe.image != null
   const btn = (id, icon, label, cls = '') =>
     '<button type="button" class="' +
     cls +
@@ -306,6 +359,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
     batch({
       recording: { source: area.value, entry, inputs: { ...inputs }, preferFiji: field('native').checked },
       sample: converted.recipe,
+      readings: !!converted.reads?.length,
       title: converted.name || 'Recorded steps',
     })
   }
@@ -344,7 +398,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
     field('lines').textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n')
     field('lines').scrollTop = area.scrollTop
   }
-  const check = async (ticket) => {
+  const check = async (ticket, permitLarge = false) => {
     if (!alive() || ticket !== serial) return
     if (!area.value.trim()) {
       status('No steps yet')
@@ -376,14 +430,28 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
           channels: display.channels.slice(0, 96).map(({ min, max, visible }) => ({ min, max, visible })),
         },
       }
-      const value = await send({
-        source: area.value,
-        preferFiji: field('native').checked,
-        image,
-        inputs,
-        entry,
-        review: true,
-      })
+      const spec = { source: area.value, preferFiji: field('native').checked, inputs, entry, review: true }
+      let value = await send({ ...spec, image })
+      if (!alive() || ticket !== serial) return
+      if (value.needsPixels && sources?.length) {
+        const size = sources.reduce((sum, s) => sum + (s.bytes?.length || 0), 0)
+        if (
+          !permitLarge &&
+          (size > 12000000 ||
+            (append && recipe.steps.length > 5) ||
+            shape.x * shape.y * shape.z * shape.t * shape.c > 10000000)
+        ) {
+          if (!configure(value)) return
+          status('Ready to read pixels')
+          preview.innerHTML =
+            '<div class="ijm-note"><span>Review this recording on a local copy. Large images or long recipes may take a moment.</span><button type="button" class="border" data-read-pixels>Read pixels</button></div>'
+          preview.querySelector('[data-read-pixels]').onclick = () => check(ticket, true)
+          return
+        }
+        status('Reading pixels…')
+        preview.replaceChildren()
+        value = await send({ ...spec, sources, ...(append ? { baseRecipe: recipe } : {}) })
+      }
       if (!alive() || ticket !== serial || !configure(value)) return
       if (value.issue) return failure(value.issue)
       if (value.steps.length + (current && field('mode').value === 'append' ? recipe.steps.length : 0) > 80)
@@ -395,11 +463,19 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
       converted = value
       const n = value.steps.length
       status(n ? n + ' editable step' + (n === 1 ? '' : 's') : 'Image settings', true)
+      const readings = (index) =>
+        (value.reads || [])
+          .filter((r) => r.after === index)
+          .map((r) => recordedReading(r, true))
+          .join('')
       preview.innerHTML =
+        readings(0) +
         value.steps
           .map(
             (s, i) =>
-              '<button type="button" data-line="' +
+              '<button type="button" data-step="' +
+              i +
+              '" data-line="' +
               s.line +
               '" title="Show recorded line ' +
               s.line +
@@ -413,7 +489,8 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
               (s.scope === 'plane' ? ' · Plane' : '') +
               ' · Line ' +
               s.line +
-              '</small></button>',
+              '</small></button>' +
+              readings(i + 1),
           )
           .join('') +
         notes([
@@ -620,7 +697,7 @@ function imageRecorder(ui, { meta, recipe, name, initial, apply, imageAt, batch 
       list()
       if (serial) return
       if (initial != null) set(initial)
-      else if (current) record()
+      else if (hasCommands) record()
       else set(guide.examples[0].text)
     })
     .catch((e) => {

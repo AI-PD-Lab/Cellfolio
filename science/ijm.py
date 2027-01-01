@@ -10,6 +10,7 @@ import images
 from ijm_reader import Reader, stringify
 from ijm_frame import Frame, apply_setting
 from ijm_inputs import Inputs
+from ijm_pixels import Pixels
 from ijm_map import entries, checks, quoted, native_record, translate, format_run, NOISE, native
 
 EXAMPLES = [
@@ -141,6 +142,43 @@ for (i=0;i<cols;i++) {
 run("Select None");""",
     ),
 ]
+PIXEL_EXAMPLES = [
+    dict(
+        name="Highlight bright pixels",
+        text="""// Choose a threshold from the selected pixels on each image.
+Dialog.create("Highlight bright pixels");
+Dialog.addSlider("Above mean (SD)", 0, 3, 1);
+Dialog.addCheckbox("Smooth first", false);
+Dialog.show();
+factor = Dialog.getNumber();
+smooth = Dialog.getCheckbox();
+
+if (smooth) { run("Gaussian Blur...", "sigma=1"); }
+getRawStatistics(n, mean, low, high, sd);
+cutoff = minOf(high, mean + factor * sd);
+setThreshold(cutoff, high);
+getThreshold(lower, upper);
+run("Convert to Mask");
+run("Measure");""",
+    ),
+    dict(
+        name="Compare two strips",
+        text="""// Measure two strips. Center the display range on their means.
+getSelectionBounds(left,top,w,h);
+width = floor(w/4);
+makeRectangle(left,top,width,h);
+run("Measure");
+Roi.translate(w-width,0);
+run("Measure");
+a = getResult("Mean", nResults-2);
+b = getResult("Mean", nResults-1);
+mid = (a+b)/2;
+span = maxOf(1,abs(b-a));
+setMinAndMax(mid-span,mid+span);
+run("Select None");""",
+    ),
+]
+
 SNIPPETS = [
     'Stack.setDisplayMode("grayscale");',
     "Stack.setChannel(1); setMinAndMax(0, 250);",
@@ -225,9 +263,20 @@ def describe(q):
         commands=sorted(commands, key=lambda v: v["command"].strip().rstrip(".").lower()),
         count=len(commands),
         operations=len({v["op"] for v in commands}),
-        examples=EXAMPLES + BOUND_EXAMPLES,
+        examples=EXAMPLES + BOUND_EXAMPLES + PIXEL_EXAMPLES,
         metadata=[
             "getDimensions(w, h, c, z, t);",
+            "getRawStatistics(n, mean, min, max, sd);",
+            "getStatistics(area, mean, min, max, sd, hist);",
+            "getHistogram(values, counts, 256);",
+            "getThreshold(low, high);",
+            "depth = bitDepth;",
+            "value = getPixel(0, 0);",
+            "value = getValue(0.5, 0.5);",
+            "line = getProfile();",
+            "rows = nResults;",
+            'mean = getResult("Mean", nResults - 1);',
+            'label = getResultString("Label", nResults - 1);',
             "getVoxelSize(sx, sy, sz, unit);",
             "Stack.getPosition(c, z, t);",
             "getMinAndMax(low, high);",
@@ -249,7 +298,7 @@ def describe(q):
             "Roi.move(20, 20);",
         ],
         snippets=SNIPPETS,
-        syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one or more named macros, simple local inputs and braced if/else choices. Select one macro by zero-based entry and pass inputs by key. Use fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. Up to 80 steps. No scripts, files, plugin loading or code execution.",
+        syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one or more named macros, simple local inputs and braced if/else choices. Select one macro by zero-based entry and pass inputs by key. Use fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. For pixel and Results reads use sources and optional baseRecipe instead. Check reads before using the resolved recipe. Up to 80 steps. No scripts, files, plugin loading or code execution.",
         limits="Commands translate to Cellfolio settings. Compare the results before reusing a recording on research data. Scope, display defaults and plugin versions can affect output.",
     )
 
@@ -353,17 +402,26 @@ def convert(name, args, ops, records, pending, notes, prefer):
         raise ValueError(f"“{name[:60]}” is outside the supported recorder format.")
 
 
-def read(source, prefer=False, image=None, entry=0, inputs=None, review=False):
+def read(source, prefer=False, image=None, entry=0, inputs=None, review=False, *, context=None):
     ops, records = tables()
     frame = Frame(image, records, (SHAPES, roi_for))
     form = Inputs(inputs)
     reader = Reader(source, frame, form, entry)
+    readings = frame.readings = Pixels(frame, context, reader.calls, prefer)
     try:
         result = translate_recording(reader, frame, records, ops, prefer)
     except ValueError as exc:
         if not review:
             raise
         result = {"issue": str(exc)[:350]}
+        if frame.readings.needed and context is None:
+            result["needsPixels"] = True
+    finally:
+        # The selection keeps a reference to its frame. Release the pixel
+        # context promptly between files in a batch, including failed previews.
+        frame.readings = None
+    if not result.get("issue") and readings.log:
+        result["reads"] = readings.log
     result.update(entry=reader.entry, entries=reader.entries, fields=form.fields, branches=form.branches)
     return result
 
@@ -651,8 +709,33 @@ def record(recipe):
     )
 
 
-def job(body):
-    images.fields(body, {"source", "recipe", "preferFiji", "query", "image", "entry", "inputs", "review"})
+def job(body, *, context=None):
+    images.fields(
+        body,
+        {
+            "source",
+            "recipe",
+            "preferFiji",
+            "query",
+            "image",
+            "entry",
+            "inputs",
+            "review",
+            "sources",
+            "baseRecipe",
+        },
+    )
+    if "sources" in body:
+        require(
+            "image" not in body and "source" in body and "recipe" not in body and "query" not in body,
+            "Supply the recording and its sources instead of an image description or recipe.",
+        )
+        spec = {k: v for k, v in body.items() if k not in ("sources", "baseRecipe")}
+        return images.image_job(
+            {"sources": body["sources"], "recipe": body.get("baseRecipe", {}), "returnPreview": False},
+            inspect_recording=spec,
+        )
+    require("baseRecipe" not in body, "Supply sources with a base recipe.")
     require(
         not set(body).intersection({"image", "entry", "inputs", "review"}) or "source" in body,
         "Read metadata and inputs with a recording.",
@@ -670,6 +753,7 @@ def job(body):
                 body.get("entry", 0),
                 body.get("inputs"),
                 images.bool_value(body.get("review", False), "review"),
+                context=context,
             )
         )
     if "recipe" in body:

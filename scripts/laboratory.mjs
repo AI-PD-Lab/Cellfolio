@@ -8,7 +8,7 @@ const index = { type: 'integer', minimum: 0 }
 const recording = {
   type: 'object',
   description:
-    'Translate a reviewed .ijm recording separately for the first image in each input set. Supply instead of recipe. Use image_macro to inspect entries and inputs. Set checkRecording true to preview the resolved steps without processing.',
+    'Translate a reviewed .ijm recording separately for the first image in each input set. Supply instead of recipe. Use image_macro to inspect entries and inputs. Set checkRecording true to preview the resolved steps on a private copy without producing outputs.',
   properties: {
     source: { type: 'string', minLength: 1, maxLength: 65536 },
     entry: { ...index, maximum: 63 },
@@ -26,7 +26,7 @@ const recording = {
 }
 const checkRecording = type(
   'boolean',
-  'Resolve recording using input metadata without applying its operations. Ignore file export settings during this check.',
+  'Resolve the recording against each input. Pixel queries may preview preceding steps on a private copy. No files are created.',
 )
 const obj = (properties, required = []) => ({
   type: 'object',
@@ -618,6 +618,10 @@ export const laboratoryTools = [
       recipe,
       recording,
       checkRecording,
+      includeReadings: type(
+        'boolean',
+        'With a recording, add a separate Recorder readings worksheet for the numeric queries that guided each run. Applies only when running the batch.',
+      ),
       measure: {
         type: 'boolean',
         description: 'Append a final measurement of the selection or current plane.',
@@ -668,7 +672,7 @@ export const laboratoryTools = [
   ),
   def(
     'image_macro',
-    'Translate .ijm recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). Translation only. No scripts or files run. Pass the resulting recipe to process_image, batch_images or edit_image.',
+    'Translate .ijm recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). For pixel queries, supply sources in place of image. The built-in reader may preview preceding steps on a private copy. No scripts run. Pass the resulting recipe to process_image, batch_images or edit_image.',
     {
       source: {
         type: 'string',
@@ -708,6 +712,17 @@ export const laboratoryTools = [
           regions: list(roi, 1000),
           regionCount: index,
         },
+      },
+      sources: {
+        ...list(sourceImage, 12),
+        minItems: 1,
+        description:
+          'Local input images for recorder queries such as getStatistics, getPixel, getHistogram, getProfile and getResult. Use instead of image. Review reads for one-based c,z,t, source lines and resolved values.',
+      },
+      baseRecipe: {
+        ...recipe,
+        description:
+          'Optional current Image Lab settings and steps to apply to sources before translating. The returned recipe contains the new steps only.',
       },
       preferFiji: {
         type: 'boolean',
@@ -1120,7 +1135,14 @@ export async function scienceCall(service, name, args) {
     return result
   }
   if (name === 'batch_images') {
-    for (const k of ['measure', 'includeArchive', 'includeTables', 'continueOnError','checkRecording'])
+    for (const k of [
+      'measure',
+      'includeArchive',
+      'includeTables',
+      'includeReadings',
+      'continueOnError',
+      'checkRecording',
+    ])
       if (args[k] !== undefined && typeof args[k] !== 'boolean')
         throw Error('Use true or false for ' + k + '.')
     const codec = args.includeArchive || (args.assets && args.assets !== 'none') ? engine.press() : null

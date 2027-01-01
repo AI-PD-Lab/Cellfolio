@@ -904,19 +904,22 @@ def run_step(session, step, index, ops, output, active_roi, *, scan_number=0):
     return roi
 
 
-def resolve_recording(recording, source, saved=()):
+def recording_plan(spec, session, roi=None):
     import ijm
 
+    source = brief(session.active)
+    saved=session.roi_manager.rois
+    desc={k:source[k] for k in ("shape","display","calibration","rgb")}
+    desc["display"]={**desc["display"],"channels":desc["display"]["channels"][:96]}
+    desc.update(region=roi, regions=list(saved[:1000]), regionCount=len(saved))
+    return ijm.job({**spec,"image":desc}, context=(session,roi))
+
+
+def resolve_recording(recording, session):
     fields(recording, {"source", "entry", "inputs", "preferFiji", "measure"})
     require("source" in recording, "Give the recording text.")
-    # Only the region coordinates and metadata needed by this input are
-    # available to the bounded reader. Never attach raw source bytes.
-    desc = {k: source[k] for k in ("shape", "display", "calibration", "rgb")}
-    desc["display"] = {**desc["display"], "channels": desc["display"]["channels"][:96]}
-    desc["regions"] = list(saved[:1000])
-    desc["regionCount"] = len(saved)
     spec = {k: recording[k] for k in ("source", "entry", "inputs", "preferFiji") if k in recording}
-    read = ijm.job({**spec, "image": desc})
+    read = recording_plan(spec, session)
     recipe = read["recipe"]
     if bool_value(recording.get("measure", False), "Measure"):
         extra = {k: v for k, v in recipe.items() if k != "steps"}
@@ -927,13 +930,15 @@ def resolve_recording(recording, source, saved=()):
         "The translated recording is too large.",
     )
     summary = {k: read[k] for k in ("name", "entry", "bindings")}
+    if "reads" in read:
+        summary["reads"] = read["reads"]
     summary["recipe"] = recipe
     summary["lines"] = [v["line"] for v in read["steps"]]
     return summary, read["notes"]
 
 
 @display_luts.scoped
-def image_job(body):
+def image_job(body, *, inspect_recording=None):
     fields(
         body,
         {
@@ -1095,7 +1100,7 @@ def image_job(body):
         )
         output["sources"].append({**brief(img), **meta})
     if "recording" in body:
-        details, notes = resolve_recording(body["recording"], output["sources"][0], session.roi_manager.rois)
+        details, notes = resolve_recording(body["recording"], session)
         output["recording"] = details
         output["notes"].extend(notes)
         if preview_steps:
@@ -1129,6 +1134,8 @@ def image_job(body):
     if camera_versions:
         output["engine"] += " · LibRaw " + ", ".join(sorted(camera_versions))
     active_roi = configure(session, recipe, active_roi)
+    if inspect_recording is not None:
+        return recording_plan(inspect_recording,session,active_roi)
     img = session.active
     if "tone" in recipe:
         import light_ops

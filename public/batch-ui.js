@@ -43,6 +43,9 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
         ],
       }) +
       f('batchMeasure', 'Measure the final selection or plane', !hasMeasurements, 'check') +
+      (adaptive?.readings
+        ? f('batchReadings', 'Include recorder readings as a table', true, 'check')
+        : '') +
       f('batchContinue', 'Continue if a file fails', true, 'check') +
       help(
         adaptive
@@ -186,6 +189,7 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
     const dims = size.x + ' × ' + size.y + ' px · ' + size.c + ' C × ' + size.z + ' Z × ' + size.t + ' T'
     list.innerHTML =
       help(dims) +
+      (row.recording.reads || []).map((r) => recordedReading(r)).join('') +
       '<ol>' +
       plan.steps
         .map((s) => {
@@ -210,7 +214,7 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
     q('[data-view-plan]').onchange = (e) => showPlan(e.target.value)
     showPlan(0)
     out.innerHTML = help(
-      'These steps were fitted to each input. Check the sizes and selected channels. No operations have run yet.',
+      'Check the steps, channels and readings for each input. Previews use local copies. No output files have been created.',
     )
     out.hidden = false
   }
@@ -226,6 +230,7 @@ function batchDialog(ui, { recipe, sources, meta, send, canPlace, needsPlacement
           ...(adaptive ? { recording: adaptive.recording, checkRecording } : { recipe }),
           assets: get('batchAsset').value,
           measure: get('batchMeasure').checked,
+          includeReadings: !!adaptive?.readings && get('batchReadings').checked,
           continueOnError: get('batchContinue').checked,
           includeArchive: true,
         },

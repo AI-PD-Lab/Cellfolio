@@ -10,6 +10,7 @@ import math
 import re
 from core import finite, integer, require
 import ijm_selection
+from ijm_pixels import OUTPUTS as PIXEL_OUTPUTS
 
 CAL = ("pixel_width", "pixel_height", "pixel_depth", "unit")
 AXES = {
@@ -20,17 +21,21 @@ AXES = {
     "setSlice": "z",
 }
 SCALARS = {"getWidth", "getHeight", "nSlices", "getSliceNumber", "Stack.getFrameInterval", "Stack.getFrameRate"}
-QUERIES = ijm_selection.QUERIES | {
-    "getDimensions",
-    "Stack.getDimensions",
-    "getPixelSize",
-    "getVoxelSize",
-    "Stack.getPosition",
-    "Stack.getDisplayMode",
-    "Stack.getActiveChannels",
-    "Stack.getUnits",
-    "getMinAndMax",
-}
+QUERIES = (
+    ijm_selection.QUERIES
+    | PIXEL_OUTPUTS
+    | {
+        "getDimensions",
+        "Stack.getDimensions",
+        "getPixelSize",
+        "getVoxelSize",
+        "Stack.getPosition",
+        "Stack.getDisplayMode",
+        "Stack.getActiveChannels",
+        "Stack.getUnits",
+        "getMinAndMax",
+    }
+)
 MODES = {"composite": "composite", "color": "single", "grayscale": "grayscale"}
 UNCHANGED = {
     "image.flip_h",
@@ -76,8 +81,13 @@ class Frame:
         self.selection = ijm_selection.Selection(
             self, fields(description) if description is not None else None, create
         )
-        if description is None:
-            return
+        self.readings = None
+        if description is not None:
+            self.restore(description)
+
+    def restore(self, description):
+        self.stale = None
+        self.display.clear()
         fields(description)
         raw = fields(description.get("shape", {}))
         if raw:
@@ -98,6 +108,8 @@ class Frame:
         self.calibration = dict(fields(description.get("calibration", {})))
 
     def check(self, category):
+        if self.stale and self.readings:
+            self.readings.sync()
         require(
             not self.stale, f"Read {category} before “{self.stale}” or start a second recording on its result."
         )

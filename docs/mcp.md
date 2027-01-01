@@ -747,6 +747,32 @@ With `image_macro`, pass `image.region` for the active vector selection and `ima
 
 Review the resolved selection after changing the source or a saved region. A composite mask can supply bounds, but a single outline cannot represent its holes or separate areas. When a command derives a new selection from the image, start a second recording on that result before reading its coordinates.
 
+### Calculate a setting from the pixels
+
+For `image_macro`, send `sources` in place of `image`. A metadata-only review that reaches a pixel query returns `needsPixels: true` without a recipe. An optional `baseRecipe` supplies existing processing steps, table rows, active region and position for an appended recording. Only the new steps are returned.
+
+```json
+{
+  "sources": [{"sample": "spots"}],
+  "source": "run(\"Gaussian Blur...\", \"sigma=1\");\ngetRawStatistics(n,mean,low,high,sd);\nsetThreshold(minOf(high,mean+sd),high);\ngetThreshold(lower,upper);\nrun(\"Convert to Mask\");\nrun(\"Measure\");",
+  "review": true
+}
+```
+
+Check `reads` for the source line, number of preceding steps (`after`), one-based channel, slice and frame, and the numbers used. The translator can calculate intermediate filters, crops and measurements in a private local preview. It stops before an unsupported dependency and never returns a partial recipe. A preview uses the active plane. A later operation may use a wider scope. Display layers do not change pixel values.
+
+| Query | Meaning |
+| --- | --- |
+| `getRawStatistics(n,mean,low,high,sd,hist)` | Number of finite pixels, intensity statistics with sample SD and histogram. A raw 16-bit histogram has one bin per value through the maximum. |
+| `getStatistics(area,mean,low,high,sd,hist)` | Calibrated area and 256 histogram bins. Both statistics calls allow trailing arguments to be omitted. |
+| `getHistogram(x,y,256)` | Bin coordinates and counts. Use `0` for unused coordinates. Supply optional low and high limits for 16-bit or float data. |
+| `getPixel(x,y)`, `getValue(x,y)`, `getPixel(index)` | Intensity from the selected channel at zero-based coordinates, with bilinear interpolation at fractional coordinates. Split RGB before reading. |
+| `getProfile()` | Line samples or column averages in a rectangle. |
+| `getThreshold(lo,hi)`, `bitDepth` | Active limits or −1 for an unset threshold, and the bit depth. |
+| `nResults`, `getResult("Mean",row)`, `getResultString("Label",row)` | Results row count, a number or a text value. Rows begin at 0. Omit the row to read the last measurement. |
+
+For a batch, set `includeReadings: true` on `batch_images` or `batch_figure` with `recording` to collect a separate **Recorder readings** table. Use `report[].recording.reads` during preflight. The reader accepts up to 240 queries, 65,536 histogram bins and a combined limit of 75,000 parser tokens and array entries. For intermediate filters use a working image up to 64 MiB. For larger sources open a smaller stack window.
+
 ### Choose a recording and its inputs
 
 For a file containing several named recordings, pass `review: true` and inspect `entries`. Use the zero-based `entry` index to choose one. Review `fields`, then pass an `inputs` object keyed by each field’s `key`. The output includes the choices taken in braced conditionals. An `issue` leaves the recipe unavailable until you correct the settings or choose a supported recording.
@@ -759,7 +785,7 @@ For a file containing several named recordings, pass `review: true` and inspect 
 }
 ```
 
-Use `recording` instead of `recipe` on `process_image`, `read_image`, `edit_image`, `batch_images` or `batch_figure` to fit those steps to the first original input of each set. On the read tools, pass `checkRecording: true` to translate without processing. In the following `batch_images` call, inspect each `report[].recording.recipe` and check for errors. Repeat with `checkRecording: false` and `includeArchive: true` to get tables, a report and a separate resolved recipe for each successful input. A saved image stores its resolved recipe. Unselected recordings and original script text are omitted.
+Use `recording` instead of `recipe` on `process_image`, `read_image`, `edit_image`, `batch_images` or `batch_figure` to fit those steps to the first original input of each set. On the read tools, pass `checkRecording: true` to preview without saving changes. In the following `batch_images` call, inspect each `report[].recording.recipe` and check for errors. Repeat with `checkRecording: false` and `includeArchive: true` to get tables, a report and a separate resolved recipe for each successful input. A saved image stores its resolved recipe. Unselected recordings and original script text are omitted.
 
 ```json
 {

@@ -2837,6 +2837,7 @@ async function openImageLab({
       throw Error('Apply tools and return to the processed view first.')
     imageRecorder(ui, {
       meta,
+      sources,
       recipe,
       batch,
       imageAt: (append) => ({

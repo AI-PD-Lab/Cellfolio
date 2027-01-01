@@ -12,6 +12,7 @@ import math
 import re
 from core import require, integer
 from ijm_frame import QUERIES, SCALARS
+import ijm_pixels
 from ijm_selection import READS as SELECTION_READS
 from ijm_inputs import Inputs, PROMPTS, GETTERS
 
@@ -163,6 +164,8 @@ class Reader:
 
     def output(self, name):
         require(self.frame is not None, "Provide image metadata.")
+        if name in ijm_pixels.OUTPUTS:
+            return self.pixel_output(name)
         values = self.frame.query(name)
         self.take("(")
         outputs = []
@@ -179,11 +182,49 @@ class Reader:
             self.vars[key] = v
         self.take(")")
 
+    def pixel_output(self, name):
+        line = self.line
+        outputs = []
+        args = []
+        self.take("(")
+        for i in range(6 if name in ijm_pixels.STATS else 2):
+            if i:
+                self.take(",")
+            if name == "getHistogram" and not i and self.next == "0":
+                self.take("0")
+                outputs.append(None)
+            else:
+                key = self.take(kind="name")
+                self.variable(key)
+                require(key not in outputs, "Supply distinct output variable names.")
+                outputs.append(key)
+            if name in ijm_pixels.STATS and self.next == ")":
+                break
+        if name == "getHistogram":
+            for _ in range(3):
+                if self.next != ",":
+                    break
+                self.take(",")
+                args.append(self.value())
+        self.take(")")
+        values = self.frame.readings.output(name, line, len(outputs), args)
+        for key, value in zip(outputs, values):
+            if key is not None:
+                if isinstance(value, list):
+                    self.charge(value)
+                self.variable(key)
+                self.vars[key] = value
+
+    def charge(self, values):
+        self.cost += len(values)
+        require(self.cost <= 75000, "Reduce the size of the arrays. Use 0 for unused histogram levels.")
+
     def variable(self, name):
         require(
             name not in self.names
             and name not in ("true", "false", "newArray", "PI")
             and name not in SCALARS
+            and name not in ijm_pixels.READS
             and name not in SELECTION_READS,
             "Choose another variable.",
         )
@@ -262,6 +303,12 @@ class Reader:
                 v = math.pi
             elif key in MATH or key in ("d2s", "lengthOf"):
                 v = constant(key, self.args(depth + 1))
+            elif key in ijm_pixels.READS:
+                require(self.frame is not None, "Provide image sources.")
+                args = [] if key in ("nResults", "bitDepth") and self.next != "(" else self.args(depth + 1)
+                v = self.frame.readings.value(key, line, args)
+                if isinstance(v, list):
+                    self.charge(v)
             elif key in SELECTION_READS:
                 require(self.frame is not None, "Provide an image selection.")
                 args = self.args(depth + 1) if self.next == "(" else []
