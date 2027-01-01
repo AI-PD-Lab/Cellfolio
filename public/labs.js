@@ -571,7 +571,13 @@ const LabUI = (() => {
       )
         delete object.scaleBar
       for (const k of ['imageLab', 'trace', 'vector', 'parts', 'pdbCode']) delete object[k]
-      const shape = (data.sources[0] || active).shape
+      // Compare with the last placed plane. A prior crop or projection can
+      // have a different aspect ratio from the original file.
+      const m = target.metric
+      const shape =
+        m?.source === 'lab' && m.columns && m.rows
+          ? { x: m.columns, y: m.rows }
+          : (data.sources[0] || active).shape
       if (w / h !== shape.x / shape.y || target?.imageLab?.recipe?.presentation) {
         if (!target.picture) {
           const fit = Math.min(object.w / w, object.h / h)

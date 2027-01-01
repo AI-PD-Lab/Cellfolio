@@ -63,9 +63,9 @@ const ChartLayers = (() => {
     })
     return marks
   }
-  function convert(source, marks, group) {
+  function convert(source, marks, group, dimensions, receive) {
     const { chart } = source
-    const [W, H] = ScienceData.sizes(chart)
+    const [W, H] = dimensions || ScienceData.sizes(chart)
     const sx = source.w / W,
       sy = source.h / H,
       strokeScale = Math.sqrt(sx * sy)
@@ -84,7 +84,7 @@ const ChartLayers = (() => {
         o.align = v.align
         o.text = v.text.replace(/[\n\r\t]/g, ' ')
         if (!o.text) continue
-        o.family = chart.style?.font || 'Arial'
+        o.family = chart?.style?.font || 'Arial'
         // Decompose non-uniform scale times rotation into a rotated text
         // frame plus horizontal stretch and shear, retaining its anchor.
         const theta = ((v.rotate || 0) * Math.PI) / 180
@@ -188,6 +188,7 @@ const ChartLayers = (() => {
                   ? 'Data curve'
                   : 'Graph path'
       }
+      receive?.(o, v)
       items.push(o)
     }
     return items
@@ -251,5 +252,5 @@ const ChartLayers = (() => {
     }
     return out
   }
-  return { preview, apply }
+  return { preview, apply, convert }
 })()

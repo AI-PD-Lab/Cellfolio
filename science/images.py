@@ -1012,6 +1012,7 @@ def image_job(body, *, inspect_recording=None):
             "includeScan",
             "includeMarks",
             "includeOverlays",
+            "separateAnnotations",
             "returnPreview",
             "includeRegions",
         },
@@ -1196,6 +1197,19 @@ def image_job(body, *, inspect_recording=None):
             "Tone mapping needs unsigned or floating-point gray or RGB. Remove tone mapping or select a suitable image.",
         )
         output["notes"].append(light_ops.HELP)
+    if body.get("separateAnnotations") is not None:
+        from image_artwork import separate
+
+        require(
+            not any(body.get(k) for k in ("sequence", "volume", "orbit", "showMask", "showFreeze")),
+            "Use the displayed 2D image to separate annotations.",
+        )
+        art = separate(img, recipe, body["separateAnnotations"])
+        active_roi = run_step(session, art["step"], len(recipe.get("steps", [])), ops, output, active_roi)
+        output["annotationLayers"] = art
+        output["notes"].append(
+            "Figure layers are a snapshot of this plane. The last Hide step keeps the measurement regions in Image Lab."
+        )
     output["images"] = [brief(im) for im in session.images.values()]
     output["image"] = list(session.images).index(img.id)
     output["histogram"] = histogram(img)
@@ -1266,7 +1280,7 @@ def image_job(body, *, inspect_recording=None):
         import image_overlays
 
         output["overlayItems"] = image_overlays.describe(img, True)
-        if len(img.overlay)>500:
+        if len(img.overlay) > 500:
             output["notes"].append("The annotation list contains the first 500 overlay items.")
     if bool_value(body.get("includeMarks", False), "Include marks"):
         output["marks"] = marks

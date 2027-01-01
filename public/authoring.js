@@ -2365,6 +2365,7 @@ function createAuthoring(engine, library) {
     ResultPages,
     AssistantImage,
     OverlayTools,
+    AnnotationLayers,
     ImageTables,
     AssistantStory,
     AssistantMovie,

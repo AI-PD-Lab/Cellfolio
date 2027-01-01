@@ -244,7 +244,7 @@ The green rows show the values used in the calculation. Click a row to jump to i
 
 The `.ijm` macro translator reads supported recorder statements and converts them into inspectable steps. It can write compatible recorder text for supported operations. It does not execute arbitrary scripts or load third-party plugins. The [compatibility notes](../tests/fixtures/README.md) describe numerical differences to check when you replay an earlier project.
 
-Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Select a smaller series, crop a working copy or use the original imaging software for larger data.
+Keep **Keep source** selected if you want to return to the original pixels and recipe. If you place a flattened copy, retain the input file separately. Some large scientific files exceed the in-memory limits. Use **Open range** to choose a smaller region, series or set of planes.
 
 ### Edit image annotations
 
@@ -261,6 +261,22 @@ Open **Image Lab → Regions → Draw**. For a worked example, open page 8 of [G
 Leave **Keep source** checked to revise the steps after placement. For a rendered view with visible annotations, export PNG. Flatten or burn into a copy only when the markings should become pixels.
 
 In chat, select the image and try “Draw an overlay ellipse at 20, 30 sized 70 by 54 in #02cebf”, “Add overlay text "Window A" at 115, 64” and “Make it bold”. You can also ask to “Move annotation 1 right 10 px” or “Pin annotation 1 to frame 3”.
+
+### Place annotations as editable layers
+
+Open an annotated image in **Image Lab**. Choose a channel, slice and frame, then **As layers…** below the preview. In **Regions**, the same action is called **Place as layers…**.
+
+<p align="center"><img src="images/annotation-layers.png" width="1000" alt="Selecting Field A and the scale bar for a grouped copy of a simulated field, with Field B left in the image"></p>
+
+1. Check the names and colors beside the preview. Hover over an outline or focus its checkbox to see its extent. Choose the visible annotations you want to edit. Unchecked marks stay on the image.
+2. **Group each annotation** keeps each label with its outline. **Group with the image** moves and scales the whole panel together. **Individual layers** lets you move each part separately. In the Layers panel you can still select a part within a group.
+3. Choose **Place a new copy** to keep the current figure image untouched. For a movie, an image with layer effects or a picture frame, use a still copy. Choose **Place layers** to confirm.
+
+The layers capture the current plane. You can edit outlines, point markers, masks with holes, arrows, scale bars, calibration colors, time stamps and labels. Text spacing and weight may change slightly. Raster overlays stay in the image. Items cut by the frame have an editable boundary mask.
+
+The original measurements stay in Image Lab. Moving a figure label or outline changes the artwork alone. To change a reading, edit its source region and refresh the linked graph. If you change the measured region or plane, check that the artwork still matches it. Keep a scale bar with its image when resizing. With **Keep source** on, the last **Hide** step conceals the source annotations. Disable that step to show them again. Remove the corresponding figure layers to avoid duplicates.
+
+Try “Place the annotations as editable layers” in chat, then “Only annotations 1 and 3”, “Group them with the image” and “As a copy”. **Review layers…** opens the same picker. No change reaches the page until you confirm.
 
 ### Open a range from a large stack
 

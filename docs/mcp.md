@@ -932,6 +932,34 @@ Positions in returned metadata count from zero. The editable controls `c`, `z`, 
 
 For chat, select one image in `assist_figure` and ask “Add overlay text "Window A" at 115, 64”. Pass the returned `imagePlan` as `previousImage` and ask “Tilt it by 12 degrees”. Use `read_image` with `imageSteps` from the last proposal’s `steps` to review the geometry before applying it with `edit_image`.
 
+## Place annotations as editable layers
+
+Pass `includeOverlays: true` to `read_image` or `process_image` to check `overlayItems`. Each item has a one-based `number`, `onPlane` for current visibility and `canSeparate` for supported geometry. Use `separateAnnotations: "1,3-5"`, `"last"` or `""` for all visible drawings to get a clean background and `annotationLayers` in original image pixels. This read leaves the stored image untouched. The result includes a replayable `overlay.edit` step, the current zero-based `pinned` plane and the ordered items with their parts.
+
+To place the artwork, use `edit_image`. This example creates a still copy with two labeled regions.
+
+```json
+{
+  "sources": [{"sample":"spots"}],
+  "recipe": {
+    "steps": [
+      {"op":"overlay.annotate","params":{"kind":"Ellipse","label":"Field A","x":44,"y":54,"w":95,"h":78,"color":"#26e1c8","stroke_width":3}},
+      {"op":"overlay.annotate","params":{"kind":"Ellipse","label":"Field B","x":158,"y":138,"w":95,"h":78,"color":"#ffba44","stroke_width":3}},
+      {"op":"overlay.edit","params":{"action":"Show labels","background":true,"color":"#ffffff","font_size":16}}
+    ]
+  },
+  "annotationLayers":{"indices":"1-2","group":"image"},
+  "preview":true,
+  "dryRun":true
+}
+```
+
+For a placed image, supply `id` and `object` instead of `sources` and `recipe`. Use `copy: true` for a new still. The default `group: "items"` groups each annotation separately. Use `"image"` for a common folder or `"none"` for individual layers. The response maps original item numbers to layer IDs and reports skipped items outside the crop. Obtain persistent IDs from the saved revision. A single placement can include up to 1,000 annotations, 60,000 contour points and the remaining space within the page’s 1,500-layer limit.
+
+With `keepSource` on, the image recipe gains a final **Hide** step for the selected items. The new artwork is a snapshot. Later changes to the measurements or displayed plane do not reposition it. See [annotation placement](guide.md#place-annotations-as-editable-layers) for grouping, masks and restoring the original markings.
+
+In `assist_figure`, select one placed image in `ids` or pass a prior `imagePlan` as `previousImage`. Ask “Place annotations as editable layers”. Pass `annotationPlan` as `previousAnnotations` and ask “Only annotation 1”, “Group them with the image” or “As a copy”. The returned `edit` uses `dryRun: true`. Save a reviewed revision by running `edit_image` with `dryRun: false`.
+
 ## Translate an image recording
 
 Use `image_macro` with `source` to translate recorded commands into a recipe. For image-dependent commands, pass the active description from `process_image` as `image`. You can provide only the relevant metadata. No pixels are needed for translation.

@@ -1048,6 +1048,99 @@ const ChatImage = (() => {
       effect: prefix === 'effect' ? code : null,
     })
   }
+  // Keep the source and draft pixels out of the conversation. Revalidate the
+  // selected image and page immediately before opening the placement dialog.
+  const artPlans = new WeakMap()
+  const artScope = () => JSON.stringify([activeDraft, Artboards.active(doc), saveIteration])
+  const artChanged = 'The page or selection changed. Select the image and ask for a new annotation preview.'
+  function artCurrent(m) {
+    const state = artPlans.get(m)
+    return (
+      state &&
+      messages.includes(m) &&
+      state.scope === artScope() &&
+      (state.object ? LabUI.selectedImage()?.id === state.object : true)
+    )
+  }
+  function annotationRequest(prompt, last, skill) {
+    if (skill && !['edit', 'image'].includes(skill)) return null
+    const plan = AnnotationLayers.request(prompt, last?.annotationPlan)
+    if (!plan) return null
+    if (plan.error) return plan
+    if (last?.annotationPlan) {
+      if (artCurrent(last)) return { ...artPlans.get(last), plan }
+      if (!AnnotationLayers.request(prompt)) return { error: artChanged }
+    }
+    const d = last?.image
+    const draft = d?.input && d.outcome && !d.receipt && !d.pending && matches(d, target(d)) && stable(d)
+    const t = draft ? target(d) : LabUI.selectedImage()
+    if (!draft && !t?.imageLab)
+      return {
+        error: 'Select an unlocked Image Lab image with annotations, or preview a drawing in chat first.',
+      }
+    return { plan, scope: artScope(), object: t?.id, input: draft ? d.input : t.imageLab, draft: !!draft }
+  }
+  async function annotationAnswer(task, signal) {
+    if (task.error) throw Error(task.error)
+    const { plan, scope, object, input, draft } = task
+    const t = object ? LabUI.selectedImage() : null
+    let reason = ''
+    if (!t) plan.copy = true
+    else if (!plan.copy)
+      try {
+        AnnotationLayers.eligible(t)
+      } catch (e) {
+        reason = ' ' + e.message
+        plan.copy = true
+      }
+    const { sources, recipe } = input
+    const data = await LabUI.request(
+      'image',
+      {
+        sources,
+        recipe,
+        separateAnnotations: plan.indices,
+        returnPreview: false,
+        includeRegions: false,
+        thresholdPreview: false,
+      },
+      signal,
+    )
+    if (signal.aborted) return
+    if (artScope() !== scope || (object && LabUI.selectedImage()?.id !== object)) throw Error(artChanged)
+    const art = data.annotationLayers
+    const rows = { ...doc }
+    const placed = LabUI.placeImage(rows, data, {
+      sources,
+      recipe: AnnotationLayers.recipe(recipe, art),
+      target: plan.copy ? null : t,
+      iconName: t?.iconName,
+    })
+    const parts = AnnotationLayers.apply(rows, placed.id, art, { group: plan.group, indices: plan.indices })
+    const m = {
+      skill: 'image',
+      source: 'On this device',
+      localOnly: true,
+      text: AnnotationLayers.summary(parts, plan) + reason,
+      annotationPlan: plan,
+    }
+    artPlans.set(m, { scope, object, input, draft })
+    return m
+  }
+  function annotationReview(m) {
+    if (!artCurrent(m)) return toast(artChanged)
+    const { input, object, draft } = artPlans.get(m)
+    return openImageLab({
+      target: object ? LabUI.selectedImage() : null,
+      input: { ...input, review: draft },
+      command: 'placeAnnotations',
+      annotationOptions: m.annotationPlan,
+    })
+  }
+  function forgetAnnotation(m) {
+    artPlans.delete(m)
+    delete m.annotationPlan
+  }
   function openReview(m) {
     const d = m.image
     if (!d.input || !messages.includes(m) || d.pending || !stable(d) || !matches(d, target(d)))
@@ -1187,6 +1280,10 @@ const ChatImage = (() => {
     sync,
     follow,
     continuePreview,
+    annotationRequest,
+    annotationAnswer,
+    annotationReview,
+    forgetAnnotation,
     measured,
     same,
   }

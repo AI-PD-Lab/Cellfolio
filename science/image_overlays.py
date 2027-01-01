@@ -107,7 +107,7 @@ def bind(img, r, p):
 
 
 def visible_on_channel(o, img):
-    if not (o.get("cf_planes") or o.get("cellfolio_manager")):
+    if not isinstance(o.get("position"), dict) or not (o.get("cf_planes") or o.get("cellfolio_manager")):
         return True
     c = o.get("position", {}).get("c")
     if c is None:
@@ -119,6 +119,10 @@ def visible_on_channel(o, img):
 
 
 def visible(r, img):
+    import image_marks
+
+    if r.get("type") == image_marks.KEY:
+        return not r.get("cf_hidden") and any(image_marks.on_plane(m, r, img) for m in r["records"])
     pos = r.get("position")
     if not isinstance(pos, dict):
         pos = {}
@@ -589,6 +593,22 @@ def paint_item(im, draw, r, index):
             paint._paint_area(im, r, rgba)
     else:
         paint._draw_roi(draw, dict(r, label=None, show_name=False), im, {}, index)
+    label = region_label(r, index, im.width, im.height)
+    if label:
+        paint._draw_label_text(
+            draw,
+            label["x"],
+            label["y"],
+            label["text"],
+            label["font"],
+            label["color"],
+            label["bold"],
+            label["background"],
+        )
+
+
+def region_label(r, index, width, height):
+    """Anchor a caption identically in an image tile and on the figure canvas."""
     style = r.get("cf_labels")
     if style:
         x, y, w, h = regions.bounding_box(r)
@@ -609,17 +629,16 @@ def paint_item(im, draw, r, index):
                 ypos = y + (h - d - b) / 2
             else:
                 ypos = y + 4 - b
-            xpos = max(2 - a, min(im.width - c - 3, xpos))
-            ypos = max(2 - b, min(im.height - d - 3, ypos))
-            paint._draw_label_text(
-                draw,
-                round(xpos),
-                round(ypos),
-                text,
-                font,
-                paint.parse_color(style["color"]),
-                style["bold"],
-                style["background"],
+            xpos = max(2 - a, min(width - c - 3, xpos))
+            ypos = max(2 - b, min(height - d - 3, ypos))
+            return dict(
+                text=text,
+                x=round(xpos),
+                y=round(ypos),
+                font=font,
+                color=paint.parse_color(style["color"]),
+                bold=style["bold"],
+                background=style["background"],
             )
 
 
@@ -639,10 +658,13 @@ def bounds(r):
 
 def describe(img, geometry):
     """Bound the inspector response, omitting masks, pixel data and runtime identifiers."""
+    from image_artwork import NAMES
+
     result = []
     budget = 60000
     for i, r in enumerate(img.overlay[:500]):
         out = dict(number=i + 1, type=r["type"], hidden=bool(r.get("cf_hidden")), onPlane=visible(r, img))
+        out["canSeparate"] = r["type"] in NAMES
         for k in (
             "name",
             "text",

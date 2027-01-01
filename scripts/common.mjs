@@ -147,6 +147,7 @@ export const extensions = [
   'public/workbook-projects.js',
   'public/region-series.js',
   'public/image-overlays.js',
+  'public/annotation-layers.js',
   'public/image-tables.js',
   'public/assistant-image.js',
   'public/image-sequence.js',

@@ -320,6 +320,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             canvas:record({name,width:number,height:number},['name','width','height']),step:{type:'integer',minimum:1,maximum:editor.Storyboard.maxSteps},commands:array(record({op:oneOf('storyboard'),ids:array(layerId,1500),options:obj},['op','ids','options']),editor.AssistantStory.limit)},['step','commands']),
           description:'Pass stepPlan from an earlier slide or animation preview to adjust timing, visibility or movement on the same page. For an animated draft, include the returned draft recipe and project or canvas. Only numbered storyboard edits are accepted.'
         },
+        previousAnnotations:{
+          ...record({sample:bool,project:id,board,object:layerId,steps:imageSteps,indices:{...text('One-based annotation numbers.'),maxLength:2048},group:oneOf('items','image','none'),copy:bool},['sample','indices','group','copy']),
+          description:'Pass back annotationPlan to change the grouping, selected annotations or copy choice for a previous layer preview.',
+        },
         previousImage:{
           ...record({sample:bool,project:id,board,object:layerId,steps:imageSteps},['sample','steps']),
           description:'Pass back imagePlan from a prior preview. Add an image operation, change the last setting or graph and analyze a measurement column. The plan holds tool names and settings, never pixel data.',
@@ -1481,6 +1485,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...base,
           object: layerId,
           sources: image.sources,
+          annotationLayers: {
+            ...record({
+              indices: { ...text('One-based annotation numbers such as 1,3-5 or last. Default all visible drawings.'), maxLength:2048 },
+              group:oneOf('items','image','none'),
+            }),
+            description:'Place annotations on the current plane as editable figure layers. The image retains its measurement regions behind an added Hide step. Default groups each item separately. Use copy for a still from a movie.',
+          },
           develop: image.sources.items.properties.develop,
           sourceIndex: index,
           recipe: image.recipe,
@@ -1544,6 +1555,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           includeScan: image.includeScan,
           includeMarks: image.includeMarks,
           includeOverlays: image.includeOverlays,
+          separateAnnotations: image.separateAnnotations,
           maxSide: image.maxSide,
           export: image.export,
           sequence: image.sequence,
@@ -2979,6 +2991,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         includeScan: a.includeScan,
         includeMarks: a.includeMarks,
         includeOverlays: a.includeOverlays,
+        separateAnnotations: a.separateAnnotations,
         sequence: a.sequence,
         volume: a.volume,
         orbit: a.orbit,
@@ -2987,6 +3000,11 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     }
     const update = target && !a.copy
     if (update) check(!target.locked, 'Unlock this image or create a copy.')
+    const split = a.annotationLayers != null ? editor.AnnotationLayers.options(a.annotationLayers) : null
+    if (split) {
+      check(!prepared, 'Separate annotations when placing the image.')
+      if (update) editor.AnnotationLayers.eligible(target)
+    }
     if (a.measurementAnalysis) {
       check(
         a.keepSource !== false && a.link !== false,
@@ -3005,8 +3023,10 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         export: 'png',
         probe: a.probe,
         includeRegions: false,
+        ...(split ? { separateAnnotations: split.indices } : {}),
       }))
     if (a.recording) recipe = result.recording.recipe
+    if (split) recipe=editor.AnnotationLayers.recipe(recipe,result.annotationLayers)
     const active = result.images[result.image],
       w = result.volume?.size?.[0] ?? result.sequence?.size?.[0] ?? active.shape.x,
       h = result.volume?.size?.[1] ?? result.sequence?.size?.[1] ?? active.shape.y
@@ -3030,7 +3050,9 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           editor.ScaleMarks.axisUnit(metric, base.scaleBar?.axis)
       )
         delete base.scaleBar
-      const source = result.sources[0].shape
+      const source = metric?.source === 'lab' && metric.columns && metric.rows
+        ? { x:metric.columns, y:metric.rows }
+        : result.sources[0].shape
       if (source.x / source.y !== w / h || target.imageLab?.recipe?.presentation) {
         if (!target.picture) {
           const ratio = Math.min(base.w / w, base.h / h)
@@ -3093,9 +3115,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           outputs,
         )
       : null
+    const annotationLayers = split
+      ? editor.AnnotationLayers.apply(d, object.id, result.annotationLayers, split)
+      : null
     const { preview, file, ...measurements } = result
     return finish(d, a, {
       object: object.id,
+      ...(annotationLayers ? {annotationLayers} : {}),
       ...(analysis ? { analysis } : {}),
       outputs,
       updated: logs,
@@ -4235,8 +4261,124 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     if (a.preview) result.preview = (await finish(page.doc, { preview: true, dryRun: true })).preview
     return result
   }
+  async function proposeAnnotations(a, pick) {
+    check(!pick?.error, pick?.error)
+    check(pick, 'Choose annotation numbers, grouping or whether to place a copy.')
+    check(
+      science &&
+        (!a.skill || ['image', 'edit'].includes(a.skill)) &&
+        (!a.mode || ['chat', 'edit'].includes(a.mode)) &&
+        !(a.previousAnnotations && a.previousImage) &&
+        !a.previousMovie &&
+        !a.previousResults &&
+        !a.previousFigure &&
+        !a.previousSteps &&
+        !a.previousExploration &&
+        !a.placement &&
+        !a.sheet &&
+        !a.compare &&
+        !a.inputColumns &&
+        !a.imageOptions &&
+        a.imageScope == null &&
+        a.imageBeforeMeasurements == null &&
+        a.imageTable == null &&
+        !a.fromMeasurements,
+      'Use one selected image, previousImage or previousAnnotations for a layer preview.',
+    )
+    const L = editor.AnnotationLayers,
+      prior = a.previousAnnotations || a.previousImage
+    const sample = prior ? prior.sample : !!a.imageSample
+    const project = prior ? prior.project : a.id,
+      board = prior ? prior.board : a.board
+    const object = prior ? prior.object : a.ids?.[0]
+    const chain = editor.ImageSequence
+    check(
+      !prior ||
+        (typeof sample === 'boolean' &&
+          (!a.previousAnnotations || typeof prior.copy === 'boolean') &&
+          ((!prior.steps && !sample && !a.previousImage) ||
+            (Array.isArray(prior.steps) && prior.steps.length && prior.steps.length <= chain.limit))),
+      'Return the original annotationPlan or imagePlan with its settings.',
+    )
+    if (a.previousAnnotations) L.options({ group: prior.group, indices: prior.indices })
+    check(
+      (sample ? !object : project && object) &&
+        (!board || project) &&
+        (!a.id || a.id === project) &&
+        (!a.board || a.board === board) &&
+        (a.imageSample == null || a.imageSample === sample) &&
+        (!a.ids?.length || (a.ids.length === 1 && a.ids[0] === object)),
+      'Select one image in a saved figure and keep the original page and image for revisions. Or try imageSample true.',
+    )
+    const doc = await root({ id: project, board })
+    const target = object ? resolve(doc, object) : null
+    check(
+      sample ||
+        (!target.hidden &&
+          (target.imageLab || (prior?.steps?.length && target.src)) &&
+          target.kind === 'image' &&
+          !target.chemical),
+      'Choose one visible image with editable annotations in Image Lab.',
+    )
+    const annotationLayers = L.options({ group: pick.group, indices: pick.indices })
+    let steps,
+      patch = {}
+    if (prior?.steps || sample) {
+      const catalog = await science.run('image_catalog')
+      steps = (prior?.steps || [{ id: 'image:overlay.edit' }]).map((s) => chain.clean(catalog, s))
+      if (sample) {
+        const initial = await science.run('image_example', { id: steps[0].id })
+        const { sources, recipe } = chain.assemble(catalog, initial, steps, true).input
+        patch = { sources, recipe }
+      } else patch = { imageSteps: steps }
+    }
+    let copy = sample || pick.copy,
+      reason
+    if (!copy)
+      try {
+        L.eligible(target)
+      } catch (e) {
+        copy = true
+        reason = e.message
+      }
+    const annotationPlan = {
+      sample,
+      ...(project ? { project, board: B.active(doc) } : {}),
+      ...(object ? { object } : {}),
+      ...(steps ? { steps } : {}),
+      ...annotationLayers,
+      copy,
+    }
+    const args = {
+      ...(project ? { id: project, board: B.active(doc) } : {}),
+      ...(object ? { object, copy } : {}),
+      ...patch,
+      annotationLayers,
+      dryRun: true,
+    }
+    const preview = await image({ ...args, preview: !!a.preview }, false)
+    const art = preview.annotationLayers
+    const edit = { name: 'edit_image', arguments: args }
+    return {
+      skill: 'image',
+      lab: 'image',
+      saved: false,
+      source: 'tools',
+      board: B.active(doc),
+      text: L.summary(art, annotationPlan) + (reason ? ' ' + reason : ''),
+      annotationPlan,
+      layers: art.ids.length,
+      annotations: art.items.map((row) => ({ number: row.number, type: row.type, layers: row.ids.length })),
+      tools: [{ id: 'image:overlay.edit', title: 'Place annotations as layers', edit }],
+      edit,
+      ...(preview.preview ? { preview: preview.preview } : {}),
+      next: 'Review the proposed layers. Pass annotationPlan as previousAnnotations to change numbers, grouping or placement. Use edit_image with dryRun false to save a revision.',
+    }
+  }
   async function assistFigure(a) {
     check(a.question.trim() && a.question.length <= 1600, 'Use a question between 1 and 1,600 characters.')
+    const annotationRequest=editor.AnnotationLayers.request(a.question,a.previousAnnotations)
+    if(a.previousAnnotations||annotationRequest&&(!a.skill||['image','edit'].includes(a.skill))&&(!a.mode||['chat','edit'].includes(a.mode)))return proposeAnnotations(a,annotationRequest)
     if (
       a.previousResults != null ||
       (a.ids?.length === 1 && (!a.mode || a.mode === 'chat') && (!a.skill || ['stats','plot'].includes(a.skill)) &&

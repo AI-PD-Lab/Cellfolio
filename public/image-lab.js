@@ -5,6 +5,7 @@ async function openImageLab({
   files = null,
   input = null,
   command: initialCommand = null,
+  annotationOptions = undefined,
   effect = null,
   example: initialExample = null,
 } = {}) {
@@ -56,6 +57,7 @@ async function openImageLab({
     right: '<div class="lab-side-head" id="ilTabs"></div><div id="ilSettings" class="lab-scroll"></div>',
     bottom:
       b('downloads', 'download', 'Export', 'Save pixels, a PNG view, results or a recipe') +
+      b('placeAnnotations','layers','As layers…','Place image annotations as editable figure layers','border','hidden') +
       (linkedResults.length
         ? b(
             'linkedResults',
@@ -165,6 +167,11 @@ async function openImageLab({
     disable('undo', !history.length && !trial)
     disable('redo', !future.length || !!trial)
     disable('copy', busy || !result || !!trial)
+    const release=q('#lab [data-cmd=placeAnnotations]')
+    if(release) {
+      release.hidden=!result?.overlayItems?.some(v=>v.onPlane&&v.canSeparate)||recipe.overlays===false||!!recipe.presentation||!!recipe.cutout
+      release.disabled=busy||!result||!!trial||!!lastError
+    }
     const apply = q('[data-cmd=apply]')
     if (apply) apply.disabled = busy || !trial
     ui.wait(!ready() || busy || !result || !!trial || !!lastError)
@@ -1437,7 +1444,7 @@ async function openImageLab({
           '</div>' +
           b('op:overlay.text', 'type', 'Text') +
           b('op:overlay.arrow', 'move-up-right', 'Arrow') +
-          b('op:overlay.scale_bar', 'ruler', 'Scale bar'),
+          b('op:overlay.scale_bar', 'ruler', 'Scale bar') + annotationLayerButton(),
         !!im.overlays,
         'overlays',
       ) +
@@ -1591,7 +1598,7 @@ async function openImageLab({
     body += section('Image annotations', '<div class="lab-row lab-wrap">' +
       b('op:overlay.annotate','pen-line','Draw','Outline a selection, label the image or draw a shape') +
       (result.overlayItems?.length ? b('op:overlay.edit','layers-2','Edit · ' + active().overlays,'Choose annotations to edit') : '') +
-      '</div>', true, 'drawOverlays')
+      '</div>' + annotationLayerButton(), true, 'drawOverlays')
     return body + section('Saved regions · ' + result.regionCount, manager, true, 'regionManager')
   }
   function pixelFormulaTools(op) {
@@ -2935,7 +2942,23 @@ async function openImageLab({
     requesting?.abort()
   })
 
-  async function figureImage(next, asCopy, asStack=false) {
+  function annotationLayerButton() {
+    if (
+      !result?.overlayItems?.some((v) => v.onPlane && v.canSeparate) ||
+      recipe.overlays === false ||
+      recipe.presentation ||
+      recipe.cutout
+    )
+      return ''
+    return b(
+      'separateArt',
+      'layers',
+      'Place as layers…',
+      'Keep captions and shapes editable on the figure',
+      'border',
+    )
+  }
+  async function figureImage(next, asCopy, asStack = false, split = null) {
     if (!ready() || !result || busy || trial)
       throw Error('Apply or cancel the current tool before placing the image.')
     busy = true
@@ -2944,19 +2967,28 @@ async function openImageLab({
     const expected = index,
       source = sources
     try {
-      const placedRecipe=asStack?{...recipe}:recipe
-      if(asStack)delete placedRecipe.presentation
+      let placedRecipe = asStack ? { ...recipe } : recipe
+      if (asStack) delete placedRecipe.presentation
       const data = await runtimeImage(placedRecipe, {
+        ...(split ? { separateAnnotations: split.indices } : {}),
         export: 'png',
         thresholdPreview: false,
         includeRegions: false,
       })
       if (!ready() || index !== expected || sources !== source)
         throw Error('The image changed. Check the preview and try again.')
+      if (split) placedRecipe = AnnotationLayers.recipe(placedRecipe, data.annotationLayers)
       const object = LabUI.placeImage(next, data, {
-        sources, recipe:placedRecipe, target: asCopy ? null : target, keep, iconName: name(),
+        sources,
+        recipe: placedRecipe,
+        target: asCopy ? null : target,
+        keep,
+        iconName: name(),
       })
-      if(!asCopy&&!asStack)await FigureMovie.refresh(target,object.imageLab,payload=>request('image',payload,ui.events.signal))
+      if (!asCopy && !asStack)
+        await FigureMovie.refresh(target, object.imageLab, (payload) =>
+          request('image', payload, ui.events.signal),
+        )
       if (!ready() || index !== expected || sources !== source)
         throw Error('The image changed. Check the preview and try again.')
       if (target && !asCopy && linkedResults.length) {
@@ -2972,6 +3004,10 @@ async function openImageLab({
           throw Error('The image changed. Check the preview and try again.')
         Object.assign(next, refreshed.doc)
       }
+      if (split) {
+        const art = AnnotationLayers.apply(next, object.id, data.annotationLayers, split)
+        return [object.id, ...art.ids]
+      }
       return object.id
     } finally {
       if (ui.alive()) {
@@ -2984,6 +3020,24 @@ async function openImageLab({
     const next = { ...doc }
     const inserted = await figureImage(next, asCopy)
     LabUI.accept(next, [inserted])
+  }
+  function placeAnnotations() {
+    if (busy || !result || trial || showOriginal)
+      throw Error('Apply the current tool and return to the processed view first.')
+    placeAnnotationLayers(
+      ui,
+      result,
+      target,
+      keep,
+      async (asCopy, split, open) => {
+        const next = { ...doc }
+        const selected = await figureImage(next, asCopy, false, split)
+        if (!open() || !ready()) return
+        LabUI.accept(next, selected)
+      },
+      annotationOptions,
+    )
+    annotationOptions = undefined
   }
   function imageRecorderPanel(initial) {
     if (!baseResult || busy || trial || showOriginal)
@@ -3699,6 +3753,7 @@ async function openImageLab({
     if (action === 'apply') return apply()
     if (action === 'discard') return discard()
     if (action === 'undo' || action === 'redo') return undo(action === 'redo')
+    if(action==='separateArt'||action==='placeAnnotations')return placeAnnotations()
     if (action === 'accept' || action === 'copy') return commit(action === 'copy')
     if (action === 'imageRecorder') return imageRecorderPanel()
     if (action === 'recipeSave') return saveRecipe()

@@ -188,22 +188,42 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   const chosen = messages[chatRevision]
   const recent = chosen || AssistantSkills.latest(messages)
   const attachment = chatAttachment
+  const annotations =
+    !attachment &&
+    !continueFrom &&
+    !measured &&
+    !chosen &&
+    ChatImage.annotationRequest(prompt, last, requested)
   const movie =
-    !attachment && !continueFrom && !measured && !chosen && ChatMovie.request(prompt, last, requested)
+    !annotations &&
+    !attachment &&
+    !continueFrom &&
+    !measured &&
+    !chosen &&
+    ChatMovie.request(prompt, last, requested)
   const results =
-    !attachment && !continueFrom && !measured && !chosen && !movie && ChatResults.request(prompt, last, requested)
+    !attachment &&
+    !continueFrom &&
+    !measured &&
+    !chosen &&
+    !annotations &&
+    !movie &&
+    ChatResults.request(prompt, last, requested)
   const exploration =
-    !movie && !results &&
+    !annotations &&
+    !movie &&
+    !results &&
     !continueFrom &&
     !measured &&
     !chosen &&
     ChatExplore.request(prompt, last, requested, attachment)
   const intent = StudioAssistant.route({
     question: prompt,
-    skill: movie ? 'present' : exploration || results ? 'plot' : requested,
+    skill: annotations ? 'image' : movie ? 'present' : exploration || results ? 'plot' : requested,
     previous: last?.skill,
   })
   const story =
+    !annotations &&
     !movie &&
     !results &&
     !exploration &&
@@ -227,18 +247,21 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   const origin = sel.length === 1 ? one() : null
   const sheetId = origin?.chart?.link?.sheet || origin?.table?.link?.sheet || origin?.field?.sheet
   const iconRequest =
+    !annotations &&
     !chosen &&
     (!requested || ['image', 'edit'].includes(requested)) &&
     ChatIcon.request(prompt, attachment, last, origin)
   if (measured && (measured.m !== last || attachment || chosen))
     return toast('Use the latest image preview without an attachment or draft.')
   const reading =
+    !annotations &&
     !exploration &&
     !chosen &&
     !attachment &&
     !iconRequest &&
     ChatMeasurements.request(last, intent, measured)
   const continuing =
+    !annotations &&
     !measured &&
     !chosen &&
     !attachment &&
@@ -246,6 +269,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
     (!requested || requested === 'image') &&
     ChatImage.follow(continueFrom || last, prompt)
   const graph =
+    !annotations &&
     !exploration &&
     !reading &&
     !continuing &&
@@ -276,6 +300,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
           : prompt,
     shortcut: requested,
     localOnly:
+      !!annotations ||
       !!movie ||
       !!results ||
       !!exploration ||
@@ -291,6 +316,14 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
   })
   refreshChat()
   try {
+    if (annotations) {
+      const answer = await ChatImage.annotationAnswer(annotations, task.signal)
+      if (answer && key === chatKey && !task.signal.aborted) {
+        for (const m of messages.filter((m) => m.annotationPlan)) ChatImage.forgetAnnotation(m)
+        messages.push(answer)
+      }
+      return
+    }
     if (movie) {
       const answer = await ChatMovie.answer(movie, task.signal)
       if (answer && key === chatKey && !task.signal.aborted) {
@@ -441,6 +474,7 @@ async function sendChat(prompt, skill = '', continueFrom = null, measured = null
       messages.push({
         text: err.message,
         localOnly:
+          !!annotations ||
           !!movie ||
           !!results ||
           !!exploration ||
@@ -685,6 +719,7 @@ function chatPanel(p) {
     if (m.iconDraft) ChatIcon.show(bubble, m)
     if (m.story) ChatStory.draw(bubble, m)
     if (m.movie) ChatMovie.draw(bubble, m)
+    if (m.annotationPlan)button('Review layers…',()=>ChatImage.annotationReview(m),'chatTool reviewAnnotations')
     if (m.exploration) ChatExplore.show(bubble, m)
     if (m.resultPlan) ChatResults.show(bubble, m)
     if (m.plan) {

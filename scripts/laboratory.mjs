@@ -842,6 +842,11 @@ export const laboratoryTools = [
       showFreeze: { ...index, description: 'Preview protected areas in a liquify layer (zero based).' },
       returnPreview: { type: 'boolean' },
       includeRegions: { type: 'boolean' },
+      separateAnnotations: {
+        type: 'string',
+        maxLength: 2048,
+        description: 'Preview an image with chosen annotations separated. Returns annotationLayers.items in pixel coordinates and a Hide step for the original drawing. Use an empty string for visible drawings, last, or one-based numbers such as 1,3-4. Use edit_image with annotationLayers to place them.',
+      },
       includeOverlays: type(
         'boolean',
         'Return overlayItems with names, visibility, coordinates and one-based numbers for overlay.edit. Up to 500 items and 60,000 contour points. See overlay.annotate overlayGuide.',

@@ -534,64 +534,72 @@ def export(session, img, kind):
     )
 
 
-def burn(image, img):
+def on_plane(m, layer, img):
+    d = img.display
+    return layer["all"] or (
+        m["t"] == d.t and m["z"] == d.z and (d.mode == "composite" or img.rgb or m["c"] == d.c)
+    )
+
+
+def draw_group(draw, layer, img, f):
+    """Share symbol geometry with the figure's editable vector output."""
     from lumen.core.overlay_render import _font
 
-    for layer in img.overlay:
-        if layer.get("type") != KEY:
+    w, h = img.width, img.height
+    width = max(1, round(layer["stroke"] * f))
+    r = layer["radius"] * f
+    font = _font(max(1, layer["text_size"] * f))
+    for m in layer["records"]:
+        if not on_plane(m, layer, img):
             continue
-        d = img.display
+        pts = [(x * f, y * f) for x, y in m["points"]]
+        x, y = pts[0]
+        color = m["color"]
+        if m["type"] == "point":
+            box = [x - r, y - r, x + r, y + r]
+            symbol = layer["symbol"]
+            if symbol == "Cross":
+                draw.line((x - r, y, x + r, y), fill=color, width=width)
+                draw.line((x, y - r, x, y + r), fill=color, width=width)
+            elif symbol == "Box":
+                draw.rectangle(box, outline=color, width=width)
+            elif symbol == "Dot":
+                draw.ellipse(box, fill=color)
+            else:
+                draw.ellipse(box, outline=color, width=width)
+            x += r + 2 * f
+            y -= r
+        elif m["type"] == "circle":
+            radius = math.dist(pts[0], pts[1])
+            draw.ellipse([x - radius, y - radius, x + radius, y + radius], outline=color, width=width)
+            y += radius + 3 * f
+        else:
+            draw.line(pts + ([pts[0]] if m["type"] == "area" else []), fill=color, width=width, joint="curve")
+            if m["type"] == "angle":
+                x, y = pts[1]
+            else:
+                x, y = np.mean(pts, axis=0)
+            y += 3 * f
+            k = max(1.5 * f, width)
+            for a, b in (pts[0], pts[-1]):
+                draw.ellipse([a - k, b - k, a + k, b + k], fill=color)
+        if m["text"]:
+            l, t, a, b = draw.textbbox((0, 0), m["text"], font=font)
+            x = max(2 * f - l, min(x, w * f - a - 2 * f))
+            y = max(2 * f - t, min(y, h * f - b - 2 * f))
+            draw.text((x, y), m["text"], fill=color, font=font, stroke_width=f, stroke_fill="#14192e")
+
+
+def burn(image, img):
+    for layer in img.overlay:
+        if layer.get("type") != KEY or layer.get("cf_hidden"):
+            continue
         # Supersample small views, but never allocate a full-resolution
         # temporary image larger than the original plane budget.
         f = 2 if image.width * image.height <= 4_000_000 else 1
         data = Image.new("RGBA", (image.width * f, image.height * f))
         draw = ImageDraw.Draw(data)
-        width = max(1, round(layer["stroke"] * f))
-        r = layer["radius"] * f
-        font = _font(max(1, layer["text_size"] * f))
-        for m in layer["records"]:
-            if not layer["all"] and (
-                m["t"] != d.t or m["z"] != d.z or (d.mode != "composite" and not img.rgb and m["c"] != d.c)
-            ):
-                continue
-            pts = [(x * f, y * f) for x, y in m["points"]]
-            x, y = pts[0]
-            color = m["color"]
-            if m["type"] == "point":
-                box = [x - r, y - r, x + r, y + r]
-                symbol = layer["symbol"]
-                if symbol == "Cross":
-                    draw.line((x - r, y, x + r, y), fill=color, width=width)
-                    draw.line((x, y - r, x, y + r), fill=color, width=width)
-                elif symbol == "Box":
-                    draw.rectangle(box, outline=color, width=width)
-                elif symbol == "Dot":
-                    draw.ellipse(box, fill=color)
-                else:
-                    draw.ellipse(box, outline=color, width=width)
-                x += r + 2 * f
-                y -= r
-            elif m["type"] == "circle":
-                radius = math.dist(pts[0], pts[1])
-                draw.ellipse([x - radius, y - radius, x + radius, y + radius], outline=color, width=width)
-                y += radius + 3 * f
-            else:
-                draw.line(
-                    pts + ([pts[0]] if m["type"] == "area" else []), fill=color, width=width, joint="curve"
-                )
-                if m["type"] == "angle":
-                    x, y = pts[1]
-                else:
-                    x, y = np.mean(pts, axis=0)
-                y += 3 * f
-                k = max(1.5 * f, width)
-                for a, b in (pts[0], pts[-1]):
-                    draw.ellipse([a - k, b - k, a + k, b + k], fill=color)
-            if m["text"]:
-                l, t, a, b = draw.textbbox((0, 0), m["text"], font=font)
-                x = max(2 * f - l, min(x, data.width - a - 2 * f))
-                y = max(2 * f - t, min(y, data.height - b - 2 * f))
-                draw.text((x, y), m["text"], fill=color, font=font, stroke_width=f, stroke_fill="#14192e")
+        draw_group(draw, layer, img, f)
         if f > 1:
             data = data.resize(image.size, Image.Resampling.LANCZOS)
         image = Image.alpha_composite(image.convert("RGBA"), data)
