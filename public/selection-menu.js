@@ -63,6 +63,7 @@ const SelectionMenu = (() => {
     colorAdjustments:'curves levels gamma contrast channel mixer histogram exposure color corrections invert gradient map',
     appearance: 'color colour shadows effects strokes transparency opacity',
     followPath: 'motion path move along curve track travel animate',
+    turntable:'spin rotate play angles protein model animation',
     animateSelection: 'steps move motion presentation reveal animation slides',
     crop: 'trim clipping clip',
     inkWidth: 'edit brush stroke pressure',
@@ -106,7 +107,7 @@ const SelectionMenu = (() => {
         })
     const clip = take(['copy', 'cut', 'paste', 'duplicate', 'delete'])
     const main = take(primary.filter((k) => unique.has(k)).slice(0, 2))
-    main.push(...take(['align', 'playImage', 'animateSelection', 'followPath']))
+    main.push(...take(['align', 'playImage','turntable', 'animateSelection', 'followPath']))
     const panels = groups
       .map(([icon, name, keys]) => ({ icon, name, rows: take(keys.split(' ')) }))
       .filter((p) => p.rows.length)

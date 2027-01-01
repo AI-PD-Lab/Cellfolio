@@ -131,6 +131,7 @@ const AssistantStory = (() => {
   function intent(value, context = false) {
     const s = plain(value)
     if (!s || protect.test(s) || inquiry.test(s) || s.length > 1600 || /→|⇒|⟶|--?>|=>/.test(s)) return false
+    if (AssistantTurntable.intent(clean(value), context)) return true
     if (selectionEffect(s) || following(s) || (context && pathRevision(s))) return true
     if (
       /^(?:animate|present)(?:[.!?]|$| (?:my |the |our |this |these |both |all )?(?:charts?|graphs?|plots?|curves?|data|ink|pen|paths?|outlines?|strokes?|lines?|arrows?|connectors?|brush(?:es)?|strands?|membranes?|dna|helix|helices|page|artboard|figure|draft|design|drawing|diagram|model|selection|selected|slides?|layers?|it|this|that|them|in|from|one|each|workflow|by|everything)\b)/.test(
@@ -303,7 +304,7 @@ const AssistantStory = (() => {
   }
 
   // Replay can change only step membership, timing and layer poses. It cannot
-  // invoke other operations, parameter aliases, models or image decoders.
+  // invoke other operations, parameter aliases, external files or image decoders.
   function replay(source, commands) {
     check(
       Array.isArray(commands) && commands.length <= limit,
@@ -328,7 +329,13 @@ const AssistantStory = (() => {
             'pose',
             'reorder',
             'remove',
+            'turntable',
+            'stopTurntable',
           ].includes(c.options?.action) &&
+          (c.options.action !== 'turntable' ||
+            (c.options.turntable &&
+              !('objects' in Object(c.options.turntable)) &&
+              !('captions' in Object(c.options.turntable)))) &&
           Array.isArray(c.ids) &&
           c.ids.length <= 1500 &&
           new Set(c.ids).size === c.ids.length &&
@@ -401,6 +408,11 @@ const AssistantStory = (() => {
     let index = previous?.step ?? 1
     if (n)
       check(Number.isInteger(index) && index > 0 && index <= n, 'Choose a step in the same presentation.')
+    const focusTurn = Boolean(previous && page.storyboard?.[index - 1]?.turntable)
+    if (!scopeDraft && AssistantTurntable.intent(q, focusTurn)) {
+      const answer = AssistantTurntable.prepare(q, page, ids, index, apply, focusTurn)
+      return { ...answer, page, commands, present: present.test(s), info: S.info(page) }
+    }
     const selectedIds = () => {
       check(ids?.length, 'Select the layers on the page first.')
       return ids

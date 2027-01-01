@@ -87,7 +87,15 @@ const ProteinArt = (() => {
     lamp: [-180, 180],
     coreSize: [0.2, 2.4],
   }
-  const choices = { style: styles, mode: modes, palette: palettes, envelopeMode: F.modes, core: F.cores }
+  const framing = { fit: 'Fit each angle', steady: 'Fixed distance' }
+  const choices = {
+    framing,
+    style: styles,
+    mode: modes,
+    palette: palettes,
+    envelopeMode: F.modes,
+    core: F.cores,
+  }
   const check = (v, m = 'Check the structure illustration.') => {
     if (!v) throw Error(m)
   }
@@ -760,6 +768,15 @@ const ProteinArt = (() => {
   function project(drawing, raw = {}, retain = true, hitList, componentHits, preview) {
     const d = validateDrawing(drawing),
       v = style(raw, d)
+    const steady = v.framing === 'steady'
+    let radius = 1
+    if (steady)
+      for (const state of [d, ...(d.frames || [])])
+        for (const part of [...state.chains, ...(state.components || [])]) {
+          const pts = part.xyz
+          for (let j = 0; j < pts.length; j += 3)
+            radius = Math.max(radius, Math.hypot(pts[j], pts[j + 1], pts[j + 2]))
+        }
     const envelope = v.style === 'envelope'
     const core = envelope ? { ...v, style: v.core || 'cartoon', size: v.coreSize ?? 0.72 } : v
     const ribbons = ProteinRibbon.look(core),
@@ -816,6 +833,9 @@ const ProteinArt = (() => {
             secondary,
             rail,
             scale,
+            ...(steady && v.style === 'band'
+              ? { maxScale: (opt.size || 1) * (bands[j]?.size || 1) * 1.35 }
+              : {}),
             ...(envelope ? { radiusScale: (opt.size || 1) * (bands[j]?.size || 1) } : {}),
             points: [p, left, right, q],
             depth,
@@ -834,13 +854,38 @@ const ProteinArt = (() => {
       extent: C.scene(t, v, rotate, grow).extent,
     }))
     const density = d.density
-      ? MapDrawing.scene(d.density, v, orient || rotation({ ...v, perspective: 0 }), (p) => {
-          for (let j = 0; j < 2; j++) {
-            a[j] = Math.min(a[j], p[j])
-            b[j] = Math.max(b[j], p[j])
-          }
-        })
+      ? MapDrawing.scene(
+          d.density,
+          v,
+          orient || rotation({ ...v, perspective: 0 }),
+          (p) => {
+            for (let j = 0; j < 2; j++) {
+              a[j] = Math.min(a[j], p[j])
+              b[j] = Math.max(b[j], p[j])
+            }
+          },
+          steady
+            ? (p) => {
+                radius = Math.max(radius, Math.hypot(...p))
+              }
+            : undefined,
+        )
       : undefined
+    if (steady) {
+      if (v.perspective) {
+        const perspective = (radius * v.perspective) / 4200
+        check(
+          perspective < 0.93,
+          'The fixed frame crosses the camera. Reduce perspective or map size, or fit each angle.',
+        )
+        radius /= Math.sqrt(1 - perspective * perspective)
+      }
+      // Enclose the drawing at every angle in a sphere about the saved
+      // center. A small allowance covers curvature between sample points.
+      radius *= 1.025
+      a[0] = a[1] = -radius
+      b[0] = b[1] = radius
+    }
     const xy = Math.max(1, b[0] - a[0], b[1] - a[1])
     const nominal = clip(
       100 / Math.sqrt(Math.max(lines.length, ...others.map((t) => t.lines.length))),
@@ -859,12 +904,13 @@ const ProteinArt = (() => {
     }[core.style]
     const width = round(clip(nominal * core.size * thickness, 0.15, 15))
     const details = (group) =>
-      group.reduce((m, s) => Math.max(m, round(clip(s.scale * width, 0.12, 32))), 0)
+      group.reduce((m, s) => Math.max(m, round(clip((s.maxScale ?? s.scale) * width, 0.12, 32))), 0)
     const maximum = Math.max(details(lines), ...others.map((t) => details(t.lines)))
     const extent = Math.max(
       detail.extent,
       ...others.map((t) => t.extent),
       others.length ? 5.4 : 0,
+      steady && envelope && v.perspective ? 46 : 0,
       ...(envelope
         ? [lines, ...others.map((t) => t.lines)].filter((g) => g.length).map((g) => F.radius(g, xy, v))
         : []),
@@ -872,7 +918,9 @@ const ProteinArt = (() => {
     )
     const mag = ((256 - 2 * extent) * v.fit) / xy
     const map = (point) => [0, 1].map((i) => round(128 + (point[i] - (a[i] + b[i]) / 2) * mag))
-    const modelColor=v.compare?.match?M.color({...v.compare,mode:'palette'},d.model,M.ids(d),palette):null
+    const modelColor = v.compare?.match
+      ? M.color({ ...v.compare, mode: 'palette' }, d.model, M.ids(d), palette)
+      : null
     const segments = [],
       widths = [],
       rails = []
@@ -1146,6 +1194,7 @@ const ProteinArt = (() => {
   function guide() {
     return {
       styles,
+      framing,
       modes,
       palettes,
       defaults: design,
@@ -1247,6 +1296,7 @@ const ProteinArt = (() => {
     validCode,
     limit,
     styles,
+    framing,
     modes,
     palettes,
     design,

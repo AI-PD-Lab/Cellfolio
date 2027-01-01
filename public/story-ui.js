@@ -90,7 +90,7 @@ const StoryUI = (() => {
     const state = () => ({ steps, at, things: d.things, picks: [...picks] })
     const list = () => steps || []
     const step = () => list()[at]
-    const animated = () => list().length > 1 || !!list()[0]?.movie
+    const animated = () => list().length > 1 || !!(list()[0]?.movie || list()[0]?.turntable)
     const page = () => ({ ...d, storyboard: steps })
     const getAuto = () => {
       const { mode, order, count } = auto
@@ -109,7 +109,22 @@ const StoryUI = (() => {
     }
     try {
       if (options.steps) steps = S.validate(options.steps, d.things)
-      else if (options.motion) {
+      else if (options.turntable) {
+        const selectedObjects = selected.filter(Turntable.source)
+        if (!selectedObjects.length) return toast('Select an editable 3D drawing first.')
+        const existing = steps?.findIndex(
+          (s) => s.turntable && selectedObjects.every((o) => s.turntable.objects.includes(o.id)),
+        )
+        if (existing >= 0) at = existing
+        else {
+          if (initial) back.push(state())
+          const draft = page()
+          S.edit(draft, [], { action: 'turntable', turntable: TurntableUI.defaultEntry(selected) })
+          steps = draft.storyboard
+          at = steps.length - 1
+        }
+        tab = 'turntable'
+      } else if (options.motion) {
         if (!selected.length || !guides.length)
           return toast('Select the artwork to move and an unlinked curve, line or brush stroke.')
         auto.mode = 'path'
@@ -138,7 +153,7 @@ const StoryUI = (() => {
     const out = {
       format: Object.hasOwn(formats, options.format)
         ? options.format
-        : list().some((s) => s.movie)
+        : list().some((s) => s.movie || s.turntable)
           ? 'mp4'
           : animated()
             ? 'gif'
@@ -180,12 +195,32 @@ const StoryUI = (() => {
       strip = q('#stStrip'),
       side = q('#stOptions'),
       seek = q('#stSeek')
+    const spin = TurntableUI.create({
+      line,
+      button,
+      number,
+      field,
+      check,
+      select,
+      tip,
+      label: name,
+      read: () => ({ step: step(), layers: objects, current: plan.steps[at] }),
+      accept: (t, holdMs) => {
+        const candidate = page()
+        S.edit(candidate, [], { action: 'turntable', step: at + 1, turntable: t, holdMs })
+        S.frame(candidate, at, 1, 0)
+        S.frame(candidate, at, 1, t.frames - 1)
+        set(candidate.storyboard)
+      },
+    })
     function status(text = '', problem = false) {
       q('#stStatus').textContent =
         text ||
-        (steps
-          ? 'Drag artwork to change its position in this step. Your drawing stays in place.'
-          : 'No steps. Add a step or use Auto steps.')
+        (tab === 'turntable' && step()?.turntable
+          ? 'Drag the playback slider to check each view. Your saved drawings stay in place.'
+          : steps
+            ? 'Drag artwork to change its position in this step. Your drawing stays in place.'
+            : 'No steps. Add a step or use Auto steps.')
       q('#stStatus').classList.toggle('stError', problem)
     }
     function fail(e) {
@@ -288,7 +323,14 @@ const StoryUI = (() => {
           }
           const i = +img.dataset.thumb
           if (!list()[i] || draws.has(img)) continue
-          const source = svgDoc(S.frame(page(), i))
+          let source
+          try {
+            source = svgDoc(S.frame(page(), i))
+          } catch (e) {
+            img.alt = 'Check step ' + (i + 1)
+            fail(e)
+            continue
+          }
           const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
           draws.set(img, url)
           img.src = url
@@ -330,13 +372,15 @@ const StoryUI = (() => {
         node.title = s.name
         node.setAttribute('aria-selected', i === at ? 'true' : 'false')
         node.querySelector('.clip').textContent = s.name
-        node.querySelector('small').textContent = (s.movie ? '▶ ' : '') + sec(s.holdMs)
+        node.querySelector('small').textContent = (s.movie || s.turntable ? '▶ ' : '') + sec(s.holdMs)
         const img = node.querySelector('img')
         const before = film.get(img)
         if (
           !before ||
           s.movie ||
+          s.turntable ||
           before.movie ||
+          before.turntable ||
           before.layers.length !== s.layers.length ||
           s.layers.some((id, j) => before.layers[j] !== id) ||
           JSON.stringify(before.poses) !== JSON.stringify(s.poses)
@@ -428,7 +472,12 @@ const StoryUI = (() => {
     }
     function renderStep() {
       time = plan.steps[at]?.atMs || 0
-      draw(step() ? S.frame(page(), at, 1, step().movie ? 0 : undefined) : d)
+      try {
+        draw(step() ? S.frame(page(), at, 1, step().movie || step().turntable ? 0 : undefined) : d)
+      } catch (e) {
+        draw(d)
+        fail(e)
+      }
       controls(at)
     }
     function playingIcon() {
@@ -455,7 +504,7 @@ const StoryUI = (() => {
       if (at === -1) at = list().length - 1
       const s = plan.steps[at]
       const plane = S.planeAt(s, time)
-      const key = s.movie ? s.id + ':' + plane : s.id
+      const key = s.movie || s.turntable ? s.id + ':' + plane : s.id
       if (time < s.atMs || previous !== at || lastFrame?.name !== s.name || range !== key) {
         draw(S.frame(page(), at, time < s.atMs ? (time - s.startMs) / (s.atMs - s.startMs) : 1, plane))
         range = time < s.atMs ? '' : key
@@ -474,7 +523,13 @@ const StoryUI = (() => {
       range = ''
       function next(now) {
         if (!playing || !root.open) return
-        seekTo(Math.min(Math.max(now - first, startTime), until))
+        try {
+          seekTo(Math.min(Math.max(now - first, startTime), until))
+        } catch (e) {
+          pause()
+          fail(e)
+          return
+        }
         if (time >= until) return pause()
         animationId = requestAnimationFrame(next)
       }
@@ -496,8 +551,12 @@ const StoryUI = (() => {
         for (const id of picks) if (!keep.has(id)) picks.delete(id)
       } else picks.clear()
       if (animate) {
-        seekTo(point.startMs)
-        play(point.atMs)
+        try {
+          seekTo(point.startMs)
+          play(point.atMs)
+        } catch (e) {
+          fail(e)
+        }
       } else {
         at = i
         renderStep()
@@ -538,19 +597,22 @@ const StoryUI = (() => {
       if (!steps) tab = 'auto'
       if (!step()?.layers.some((id) => picks.has(id))) picks.clear()
       drawStrip()
+      status(note)
       renderStep()
       strip.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
       if (!preserveInputs) form()
-      status(note)
     }
 
     function stepForm(s) {
-      const current = plan.steps[at]
+      const current = plan.steps[at],
+        playback = current.movie || current.turntable
       return `<div class="stSub">Step ${at + 1} of ${list().length}</div>
         ${field('name', 'Name', s.name)}
-        ${number('hold', s.movie ? 'Play for (s)' : 'Hold for (s)', s.holdMs / 1000, s.movie ? Math.max(0.05, current.movie.count * 0.02) : 0.05, 60, s.movie ? 0.001 : 0.05)}
+        ${number('hold', playback ? 'Play for (s)' : 'Hold for (s)', s.holdMs / 1000, playback ? Math.max(0.05, playback.count * 0.02) : 0.05, 60, playback ? 0.001 : 0.05)}
         ${!insert && d.things.some(MovieUI.canUse) ? line(button('movie', 'film', s.movie ? 'Edit playback' : 'Play image stack', 'border'), s.movie ? tool('stopMovie', 'square', 'Stop playback in this step') : '') : ''}
         ${s.movie ? tip(current.movie.count + ' frames · ' + current.movie.from + ' → ' + current.movie.to + ' · ' + current.movie.graphs.length + ' linked graphs') : ''}
+        ${objects.some(Turntable.source) ? line(button('turntable', 'rotate-3d', s.turntable ? 'Edit 3D turntable' : '3D turntable', 'border'), s.turntable ? tool('stopTurntable', 'square', 'Stop 3D playback') : '') : ''}
+        ${s.turntable ? tip(s.turntable.frames + ' frames · ' + current.turntable.from + ' → ' + current.turntable.to) : ''}
         <h3>Transition in</h3>
         <div class="stMoves">${Object.entries(anim)
           .map(([v, n], i) =>
@@ -778,9 +840,11 @@ const StoryUI = (() => {
     }
     function form() {
       if (!step()) tab = 'auto'
+      if (tab === 'turntable' && !step()?.turntable) tab = 'step'
       const old = side.scrollTop,
         top = q('#stLayers')?.scrollTop || 0
-      for (const k of ['step', 'layers', 'export', 'auto']) btn(k).classList.toggle('active', tab === k)
+      for (const k of ['step', 'layers', 'export', 'auto'])
+        btn(k).classList.toggle('active', tab === k || (k === 'step' && tab === 'turntable'))
       side.innerHTML =
         tab === 'auto'
           ? autoForm()
@@ -788,7 +852,9 @@ const StoryUI = (() => {
             ? layerForm(step())
             : tab === 'export'
               ? exportForm()
-              : stepForm(step())
+              : tab === 'turntable'
+                ? spin.fields()
+                : stepForm(step())
       if (tab === activeTab) side.scrollTop = old
       else side.scrollTop = 0
       if (tab === 'export' || activeTab === 'export') {
@@ -982,6 +1048,7 @@ const StoryUI = (() => {
       try {
         if (el.type === 'number' && (!Number.isFinite(v) || v < +el.min || v > +el.max))
           throw Error('Use a number from ' + el.min + ' to ' + el.max + '.')
+        if (tab === 'turntable' && k.startsWith('spin-')) return spin.change(k, v)
         if (tab === 'export') {
           if ((k === 'width' || k === 'fps') && !Number.isInteger(v)) throw Error('Use a whole number.')
           out[k] = v
@@ -1041,8 +1108,12 @@ const StoryUI = (() => {
     seek.oninput = () => {
       pause()
       range = ''
-      seekTo(+seek.value)
-      form()
+      try {
+        seekTo(+seek.value)
+        form()
+      } catch (e) {
+        fail(e)
+      }
     }
     async function publish() {
       if (work) return
@@ -1133,6 +1204,34 @@ const StoryUI = (() => {
         if (k === 'prev') go(at - 1)
         if (k === 'next') go(at + 1)
         if (k === 'stopMovie') return edit('stopMovie')
+        if (k === 'stopTurntable') {
+          tab = 'step'
+          return edit('stopTurntable')
+        }
+        if (k?.startsWith('spin-')) return spin.change(k)
+        if (k === 'turntable') {
+          if (step()?.turntable) {
+            tab = 'turntable'
+            form()
+            return
+          }
+          const pinned = picks.size ? objects.filter((o) => picks.has(o.id)) : selected
+          const targets = pinned.some(Turntable.source)
+            ? pinned
+            : [
+                objects.find((o) => step().layers.includes(o.id) && Turntable.source(o)) ||
+                  objects.find(Turntable.source),
+              ]
+          const turn = TurntableUI.defaultEntry(targets, plan.steps[at]?.movie?.count)
+          const candidate = page()
+          S.edit(candidate, [], { action: 'turntable', step: at + 1, turntable: turn })
+          S.frame(candidate, at, 1, 0)
+          S.frame(candidate, at, 1, turn.frames - 1)
+          out.format = 'mp4'
+          tab = 'turntable'
+          set(candidate.storyboard)
+          return
+        }
         if (k === 'movie') {
           return MovieUI.open({
             page: page(),
@@ -1155,12 +1254,12 @@ const StoryUI = (() => {
           })
         }
         if (k === 'preview') {
-          const i = at === 0 && !step()?.movie ? 1 : at
+          const i = at === 0 && !step()?.movie && !step()?.turntable ? 1 : at
           const s = plan.steps[i]
           if (!s) return
           time = Math.max(0, s.startMs - 350)
           range = ''
-          play(s.movie ? s.endMs : Math.min(plan.durationMs, s.atMs + 700))
+          play(s.movie || s.turntable ? s.endMs : Math.min(plan.durationMs, s.atMs + 700))
         }
         if (['auto', 'step', 'layers', 'export', 'layersOpen', 'stepBack'].includes(k)) {
           if (!step() && k !== 'auto') return
@@ -1320,5 +1419,6 @@ const StoryUI = (() => {
   return { open }
 })()
 acts.figureSteps = () => StoryUI.open()
+acts.turntable = () => StoryUI.open({ turntable: true })
 acts.animateSelection = () => StoryUI.open({ fromSelection: true })
 acts.followPath = () => StoryUI.open({ motion: true })

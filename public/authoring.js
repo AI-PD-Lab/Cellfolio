@@ -144,7 +144,7 @@ function createAuthoring(engine, library) {
       'Manage global colors with add, use, update, select, unlink or delete. A target can be color, stroke, end (gradient) or shadow. Add with apply=true to bind. Sample a palette with sample. To replace a color once use replace with from and color. Sample and replace use the selection, the current page if empty or all=true for every artboard.',
     ],
     storyboard: [
-      'action id step at all name holdMs transition transitionMs ease direction travel mode order count dim append dx dy scale angle opacity drawTo guide start end facing showGuide track movie fps',
+      'action id step at all name holdMs transition transitionMs ease direction travel mode order count dim append dx dy scale angle opacity drawTo guide start end facing showGuide track movie turntable fps',
       'Make a sequence of steps from page layers, adjust timing, visibility and movement or select the included layers. Use the storyboard guide for actions. The original drawing stays editable.',
     ],
     artboard: [
@@ -1637,6 +1637,12 @@ function createAuthoring(engine, library) {
         const options = { ...a }
         if (a.guide != null) options.guide = key(a.guide).id
         if (a.track?.guide != null) options.track = { ...a.track, guide: key(a.track.guide).id }
+        if (a.turntable!=null) {
+          check(object(a.turntable),'Use a 3D turntable settings object.')
+          options.turntable={...a.turntable}
+          for(const k of ['objects','captions'])
+            if(Array.isArray(a.turntable[k]))options.turntable[k]=a.turntable[k].map((id)=>key(id).id)
+        }
         if (a.movie) {
           options.movie = { ...a.movie }
           for (const k of ['images','graphs','captions'])

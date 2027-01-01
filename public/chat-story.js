@@ -181,7 +181,7 @@ const ChatStory = (() => {
         btn('next').disabled = plan.step === list.length
         card.querySelector('small').textContent =
           +(s.holdMs / 1000).toFixed(3) +
-          ' s hold' +
+          (s.turntable ? ' s · ' + s.turntable.frames + ' 3D frames' : ' s hold') +
           (j
             ? ' · ' +
               (s.transition === 'cut' || !s.transitionMs

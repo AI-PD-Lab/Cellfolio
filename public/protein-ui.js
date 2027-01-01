@@ -954,6 +954,7 @@ const ProteinUI = (() => {
           range('yaw', 'Turn', view.yaw, -180, 180, 1, '°') +
           range('pitch', 'Tilt', view.pitch, -180, 180, 1, '°') +
           range('roll', 'Roll', view.roll, -180, 180, 1, '°') +
+          select('framing', 'Framing', P.framing, view.framing || 'fit') +
           range('perspective', 'Perspective', view.perspective, 0, 1) +
           range('fit', 'Fit in frame', view.fit, 0.25, 1) +
           range('smooth', 'Curve smoothing', view.smooth, 0, 1) +

@@ -525,6 +525,10 @@ All models use the same camera and frame, including hidden lines. Cellfolio pres
 
 A set can hold up to 24 models and 48,000 points across all included paths and markers. Included chains must have matching names, order and position counts. Selected component drawings must also match. If they differ, include fewer chains or components, or open the drawings separately. Keep the project for 3D edits. SVG and `.af` exports show the current projection.
 
+### Rotate a drawing in Figure steps
+
+Select an editable drawing. Right-click and choose **3D turntable** to turn, tilt or roll the view. Choose **Play models** to cycle through saved drawings instead. [Set the camera, choose live captions and export a movie](steps.md#rotate-a-drawing-in-figure-steps).
+
 ### Make a protein cutaway
 
 Open **Home → Templates → Protein cutaways** or [download the two-page project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/protein-cutaways.cfpack). The first page shows three views of the same drawing. The second uses artificial shapes to demonstrate component styles.

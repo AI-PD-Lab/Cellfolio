@@ -51,6 +51,23 @@ Open [Gradient descent](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/ma
 
 Reshape the original guide to update the motion. Deleting the guide removes the path link. You can also use chat to ask “Move the selected marker along the selected path in two seconds”, then “Reverse the motion” or “Hide the guide”.
 
+## Rotate a drawing in Figure steps
+
+Open [3D turntable](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/turntable.cfpack) and choose **File → Figure steps**. Drag the playback slider. The large ribbon turns through 360° as the foreground switches between five saved models. The smaller drawings keep their starting view. These paths are illustrative.
+
+<p align="center"><img src="images/turntable.png" width="1040" alt="Five model references beside a rotating ribbon. The caption shows model 4 at 237 degrees. The controls set the turn, tilt, roll, playback, speed and framing."></p>
+
+1. Select an editable [3D drawing](illustration.md#turn-a-structure-into-a-protein-icon) and optionally a plain text box. Right-click and choose **3D turntable**. For an existing step, use **Step → 3D turntable**. Choose **Edit 3D turntable** to change it later.
+2. Choose **Turn**, **Tilt** or **Roll**, then enter signed angles in degrees. Combine axes for an oblique view. **Fixed distance** keeps the same camera scale. **Fit each angle** fills the available space at every angle and can make the drawing appear to change size.
+3. Set **Frames** and **Seconds**. For a full rotation, try 120 frames over six seconds. **Loop** leaves the last increment for the return to the start. **Play once** includes both endpoints. **Back and forth** reverses at the far end. These choices describe the frames within a step. Repeating the exported movie is a separate playback setting.
+4. To change only the foreground, choose **Play models** and enter a **Model order** such as `1, 5, 3`. To rotate as well, choose **Turn** after setting the model order. **Camera only** keeps the current model. Cellfolio switches between saved drawings without interpolating shapes. Smoothing affects only the angles.
+5. Check **Drawings** and **Follow with a caption**. Up to eight drawings and eight plain text boxes can follow the same sequence. A caption such as `Model {model} · {yaw}°` shows the foreground number and the turn from the saved view. Other fields are `{pitch}`, `{roll}`, `{index}`, `{total}` and `{label}`. Plain text without fields becomes a model or angle readout during playback.
+6. Click **Preview**, then **Apply steps**. A single turntable step can be exported as a movie or animated image. A static export of the step shows its last view. **Stop 3D playback** keeps the drawings and original text boxes.
+
+All drawings must contain the requested models. A fixed picture or a drawing with individual path overrides cannot be reprojected. Keep an editable copy before changing individual paths. If a step also plays an image stack, give both sequences the same frame count and separate captions.
+
+**In chat**, select the artwork and ask “Spin this protein through 360 degrees in 6 seconds” or “Play models 1, 5, 3”. Try “Reverse the turn”, “Tilt by 60 degrees instead” or “Use 36 frames”. Review the step before applying it. [MCP examples](mcp.md#animate-a-saved-3d-drawing)
+
 ## Play a stack and a graph together
 
 Open [Follow moving signals](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/follow-motion.cfpack) in Cellfolio. Choose **File → Figure steps → Play**. The frame, time label and vertical lines move together. The example uses simulated measurements every 0.5 seconds, played at six frames per second.
@@ -99,7 +116,7 @@ Select **MP4 video**. Choose **Match artboard** for the shape of the page, or se
 
 <p align="center"><img src="images/video-frame.png" width="1040" alt="The cell and its molecular details fit into a widescreen video frame. The right panel shows placement, resolution, speed and quality."></p>
 
-Cellfolio encodes animations locally. Each static hold uses a single frame. A long pause adds time without repeating an image. Set **Frames/s** to control how often the picture changes during movement. For fine labels and graphs in video, try **High detail** at 24 frames/s. MP4 uses an opaque background. When a dimension is odd, Cellfolio repeats the last row or column of pixels to make it even.
+Cellfolio encodes animations locally. Each static hold uses a single frame. A long pause adds time without repeating an image. Set **Frames/s** to control how often the picture changes during transitions. A turntable or image sequence keeps its own frames and timing. For fine labels and graphs in video, try **High detail** at 24 frames/s. MP4 uses an opaque background. When a dimension is odd, Cellfolio repeats the last row or column of pixels to make it even.
 
 Video supports up to 600 frames and 300 million pixels across the frames. Animated image files support up to 300 frames and 90 million pixels. Shorten transitions or lower the frame rate to reduce the frame count. A smaller width also reduces the number of pixels.
 

@@ -302,6 +302,7 @@ function paint() {
       (sel.length===1&&o.vector?btn('expandArtwork','ungroup','Expand','Expand artwork to curves','toolCaption'):'')+
       (sel.length===1&&o.chemical?btn('editChemical','flask-conical','Structure','Edit chemical structure','toolCaption'):'')+
       (sel.length===1&&(o.trace?.drawing||ProteinArt.fromIcon(o))?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
+      (current().some(Turntable.source)?btn('turntable','rotate-3d','Turntable','Play a 3D drawing or its saved models','toolCaption'):'')+
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
       (o.textPin||(sel.length===2&&current().some(PinUI.frames)&&current().some(PinUI.art))?btn('textPin','pin','Pin','Pin artwork to text','toolCaption'):'')+
       (o.wrapRule||current().some(v=>v.kind==='text')?btn('textWrap','wrap-text','Wrap','Flow text around artwork','toolCaption'):'')+

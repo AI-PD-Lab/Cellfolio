@@ -139,7 +139,7 @@ const Storyboard = (() => {
     const keys = new Set(),
       ids = new Set(things.map((o) => o.id))
     return steps.map((s) => {
-      object(s, ['id', 'layers', 'poses', 'movie', ...fields])
+      object(s, ['id', 'layers', 'poses', 'movie', 'turntable', ...fields])
       const id = key(s.id)
       valid(!keys.has(id), 'Each step needs a different ID.')
       keys.add(id)
@@ -162,6 +162,18 @@ const Storyboard = (() => {
       const kept = poses.filter((p) => ids.has(p.layer) && changed(p))
       const movie = s.movie == null ? null : FigureMovie.track(s.movie, things, layers)
       const clock = timing(s)
+      const turntable = s.turntable == null ? null : Turntable.track(s.turntable, things, layers)
+      if (turntable) {
+        valid(
+          clock.holdMs >= turntable.frames * 20,
+          'Give these ' +
+            turntable.frames +
+            ' 3D frames at least ' +
+            turntable.frames * 20 +
+            ' ms of playback time.',
+        )
+        if (movie) Turntable.join(FigureMovie.info(movie, things), turntable)
+      }
       if (movie) {
         const { count } = FigureMovie.details(movie, things)
         valid(
@@ -175,6 +187,7 @@ const Storyboard = (() => {
         ...clock,
         layers,
         ...(movie ? { movie } : {}),
+        ...(turntable ? { turntable } : {}),
         ...(kept.length ? { poses: kept } : {}),
       }
     })
@@ -187,6 +200,7 @@ const Storyboard = (() => {
       id: crypto.randomUUID(),
       layers: s.layers.map((id) => map.get(id)),
       ...(s.movie ? { movie: FigureMovie.remap(s.movie, map) } : {}),
+      ...(s.turntable ? { turntable: Turntable.remap(s.turntable, map) } : {}),
       ...(s.poses
         ? {
             poses: s.poses.map((p) => ({
@@ -498,6 +512,8 @@ const Storyboard = (() => {
     'capture',
     'movie',
     'stopMovie',
+    'turntable',
+    'stopTurntable',
     'pose',
     'reset',
     'reorder',
@@ -530,6 +546,8 @@ const Storyboard = (() => {
       capture: ['step'],
       movie: ['step', 'movie', 'fps', ...fields],
       stopMovie: ['step'],
+      turntable: ['step', 'turntable', 'fps', ...fields],
+      stopTurntable: ['step'],
     }
     object(a, ['action', ...options[action]])
     const steps = d.storyboard ? validate(d.storyboard, d.things) : []
@@ -540,7 +558,37 @@ const Storyboard = (() => {
     if (action === 'pose' && a.track != null) checkPath(available.find((o) => o.id === a.track.guide))
     if (action === 'clear') steps.length = 0
     else if (action === 'build') steps.splice(0, steps.length, ...auto(d, items, a))
-    else if (action === 'movie') {
+    else if (action === 'turntable') {
+      valid(
+        a.turntable == null || (typeof a.turntable === 'object' && !Array.isArray(a.turntable)),
+        'Use a settings object for this 3D turntable.',
+      )
+      const chosen = { ...a.turntable }
+      if (chosen.objects == null) chosen.objects = items.filter(Turntable.source).map((o) => o.id)
+      if (chosen.captions == null) chosen.captions = items.filter(Turntable.caption).map((o) => o.id)
+      const turn = Turntable.track(chosen, available, [...eligible], true)
+      const append = a.step == null
+      const step = append
+        ? {
+            id: crypto.randomUUID(),
+            layers: [...eligible],
+            name: turn.models ? 'Model sequence' : '3D turntable',
+            ...timing({ transition: 'cut' }),
+          }
+        : steps[stepIndex(steps, a.step)]
+      valid(a.fps == null || a.holdMs == null, 'Choose a frame rate or a duration in milliseconds.')
+      const fps = num(a.fps ?? (turn.yaw || turn.roll || turn.pitch ? 12 : 2), 0.1, 50, 'Frames per second')
+      for (const field of fields) if (a[field] !== undefined) step[field] = a[field]
+      if (a.holdMs == null && ((!step.turntable && !step.movie) || a.fps != null))
+        step.holdMs = Math.max(50, Math.round((turn.frames * 1000) / fps))
+      step.layers = [...new Set([...step.layers, ...turn.objects, ...turn.captions])]
+      step.turntable = turn
+      if (append) steps.push(step)
+    } else if (action === 'stopTurntable') {
+      const step = steps[stepIndex(steps, a.step)]
+      valid(step.turntable, 'Choose a step with a 3D turntable.')
+      delete step.turntable
+    } else if (action === 'movie') {
       const chosen = a.movie ?? {
         images: items.filter((o) => o.imageLab?.movie).map((o) => o.id),
         graphs: items.filter(FigureMovie.graph).map((o) => o.id),
@@ -560,7 +608,7 @@ const Storyboard = (() => {
       valid(a.fps == null || a.holdMs == null, 'Choose a frame rate or a duration in milliseconds.')
       const fps = num(a.fps ?? 6, 0.1, 50, 'Frames per second')
       for (const field of fields) if (a[field] !== undefined) step[field] = a[field]
-      if (a.holdMs == null && (!step.movie || a.fps != null))
+      if (a.holdMs == null && ((!step.movie && !step.turntable) || a.fps != null))
         step.holdMs = Math.max(50, Math.round((count * 1000) / fps))
       step.layers = [...new Set([...step.layers, ...movie.images, ...movie.graphs, ...movie.captions])]
       step.movie = movie
@@ -688,6 +736,7 @@ const Storyboard = (() => {
         endMs: time,
         shown: active.filter((id) => !empty.has(id)).length,
         ...(s.movie ? { movie: FigureMovie.info(s.movie, d.things) } : {}),
+        ...(s.turntable ? { turntable: Turntable.info(s.turntable) } : {}),
         omitted: s.layers.length - active.length,
         transition: s.transition,
         ease: s.ease,
@@ -747,8 +796,18 @@ const Storyboard = (() => {
         ? motion(steps[index - 1])
         : null
     const t = easing(s.ease, progress)
-    const paint = FigureMovie.painter(s.movie, d.things, plane ?? (from ? 0 : undefined))
-    const prior = from && FigureMovie.painter(steps[index - 1].movie, d.things)
+    const painter = (step, frame) => {
+      const movie = FigureMovie.painter(step.movie, d.things, frame)
+      const turn = Turntable.painter(step.turntable, d.things, frame)
+      return movie && turn
+        ? (o) => {
+            movie(o)
+            turn(o)
+          }
+        : movie || turn
+    }
+    const paint = painter(s, plane ?? (from ? 0 : undefined))
+    const prior = from && painter(steps[index - 1])
     let source
     const seen = new Set()
     let moved = false
@@ -795,8 +854,9 @@ const Storyboard = (() => {
   // Match the rounded boundaries used by the video encoder, including when
   // a hold does not divide into an exact number of milliseconds per plane.
   function planeAt(s, ms) {
-    if (!s.movie) return undefined
-    const n = s.movie.count,
+    const playback = s.movie || s.turntable
+    if (!playback) return undefined
+    const n = playback.count,
       span = s.endMs - s.atMs
     if (ms <= s.atMs) return 0
     return Math.max(0, Math.min(n - 1, Math.ceil(((Math.floor(ms - s.atMs) + 0.5) * n) / span) - 1))
@@ -830,8 +890,8 @@ const Storyboard = (() => {
         }
       }
       const hold = s.endMs - s.atMs
-      if (s.movie) {
-        const n = s.movie.count
+      if (s.movie || s.turntable) {
+        const n = (s.movie || s.turntable).count
         for (let j = 0; j < n; j++)
           list.push({
             index,
@@ -887,7 +947,10 @@ const Storyboard = (() => {
   }
   function limits(d, a = {}) {
     const list = samples(d, a.fps ?? 12)
-    valid(list.length >= 2, 'Add at least two steps or one image sequence for an animation.')
+    valid(
+      list.length >= 2,
+      'Add at least two steps, one image sequence or a 3D turntable for an animation.',
+    )
     const video = a.format === 'mp4'
     const mode = video ? choice(a.videoFrame ?? 'page', Object.keys(videoFrames)) : 'page'
     const ratio = videoFrames[mode] || d.w / d.h
@@ -1046,6 +1109,7 @@ const Storyboard = (() => {
         'Choose mode path with the IDs of one or more moving layers and guide set to a visible unlinked line, shape, single curve or brush stroke. Use start and end between 0 and 1, facing fixed, forward or reverse relative to the original path and showGuide false to hide the path in playback. Set end lower than start to travel backwards. Set transitionMs for duration.',
         'For a waypoint, duplicate a step then pose a layer with track {guide, at, facing, offsetX, offsetY}. At is the fraction of total path length. Offsets preserve spacing between grouped objects. Use track null to leave the path. Changing the original path updates playback.',
         'Choose mode draw for two steps that trace selected lines, unfilled outlines, ink and pattern brushes and graphs with X and Y axes. The draw transition traces new strokes and plots and fades in other artwork. Set drawTo (0–1) in pose to stop partway along a curve or the X axis. This is a display effect and leaves all underlying data intact.',
+        Turntable.help,
         'Prepare an editable stack with play_image. Action movie reuses the saved planes. Supply movie with images and optional graphs and captions, or select those layers. Omit step to append a step. Set fps or holdMs. Mode can be line, reveal or both. Link chooses value, index or relative. Scale and offset convert recorded positions into X values. Use reverse or trim the cached planes with one-based startFrame and endFrame.',
         'Action stopMovie stops image playback in one step and keeps its layers. Captions play the source label, or replace {label}, {index}, {value} and {unit} in a text box. Single-step movies export directly. A static export of that step shows the final plane.',
         'Add records the selected layers or the current visible artwork. Duplicate copies a step. Include, exclude and only change membership. Capture uses the page visibility again. Hidden and newly added layers stay out of playback until included and visible.',
@@ -1058,6 +1122,9 @@ const Storyboard = (() => {
     }
   }
   return {
+    get turntable() {
+      return Turntable
+    },
     actions,
     orders,
     modes,

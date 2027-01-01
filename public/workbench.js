@@ -485,6 +485,7 @@ stage.oncontextmenu = (e) => {
         ...(sel.length===1 && InkStudio.shape(one()) ? [['inkWidth','pen-tool','Edit ink stroke…']] : []),
         ...(sel.length===1 && LabUI.selectedImage() ? [['editImageLab','scan-line','Edit in Image Lab…']] : []),
         ...(current().some(MovieUI.canUse)?[['playImage','film','Play in figure…']]:[]),
+        ...(current().some(Turntable.source)?[['turntable','rotate-3d','3D turntable…']]:[]),
         ['align', 'sliders-horizontal', 'More arrange options…'],
         ['animateSelection','clapperboard','Animate selection…'],
         ...(sel.length>1&&current().some(Storyboard.path.candidate)?[['followPath','route','Follow path…']]:[]),

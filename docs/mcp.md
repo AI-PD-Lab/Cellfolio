@@ -454,6 +454,34 @@ Use comparison mode `one` for one default `color`, `palette` for automatic color
 
 With one editable drawing selected, try “Switch to model 3”, “Color model 2 purple”, “Use dashed comparison lines”, “Turn the protein left by 25 degrees” or “Set the map slice to 54%”. Chat proposes display changes for review. It does not need the session file or the sampled map.
 
+### Animate a saved 3D drawing
+
+In `edit_figure`, supply a `storyboard` command with IDs for the editable drawing and any plain text captions. This example appends a six-second step. It turns through 360 degrees and switches between the three saved models in the order shown. Use model numbers returned by `inspect_protein`.
+
+```json
+{
+  "op": "storyboard",
+  "ids": ["drawing", "caption"],
+  "options": {
+    "action": "turntable",
+    "fps": 20,
+    "turntable": {
+      "yaw": 360,
+      "frames": 120,
+      "cycle": "loop",
+      "framing": "steady",
+      "models": [1, 5, 3]
+    }
+  }
+}
+```
+
+Pass `step` by number from one or by ID to replace the turntable in an existing step. To specify layers separately, use `turntable.objects` and `turntable.captions`. Set `yaw`, `pitch` and `roll` relative to the original view in degrees from −1440 to 1440. Each frame projects the saved drawing at that angle. Choose `steady` or `fit` framing, `loop`, `once` or `swing` playback, and `linear` or `smooth` easing. Omit the angles to play the selected models without rotating. Omit `models` for a camera move alone. Captions support `{label}`, `{model}`, `{index}`, `{total}`, `{yaw}`, `{pitch}` and `{roll}`.
+
+Choose 2–300 frames. Give every model at least one frame on each pass and allow at least 20 ms per frame. Specify `fps` or `holdMs`. The maximum step duration is 60 seconds. If an image sequence shares this step, match its frame count and use a separate text box. Inspect `storyboard.selected.turntable` with `inspect_figure`, `storyboard: true` and `step`. Export with `export_figure` and `format: "mp4"`, `"apng"`, `"webp"` or `"gif"`. To keep the layers and remove the sequence, use `action: "stopTurntable"` with the step number.
+
+For a reviewed proposal, call `assist_figure` with `id`, selected `ids` and a question such as “Spin this protein over 6 seconds”. Return `stepPlan` as `previousSteps` to ask “Reverse the turn” or “Only play models 1, 5, 3”. [Watch the example in Figure steps](steps.md#rotate-a-drawing-in-figure-steps).
+
 ### Include and revise structure components
 
 Read `components` from `inspect_protein` for the chosen file, model and session item. Each entry gives the short code, chain, group ID, kind and counts of points and links. A `componentLimit` flag means the source contains more groups than the reader can offer. For a lookup, call `import_protein` with `inspectOnly` first. The bundled drawings omit extra groups.

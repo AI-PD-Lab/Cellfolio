@@ -84,7 +84,7 @@ const MapDrawing = (() => {
   const add = (a, b) => a.map((n, j) => n + b[j])
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n))
-  function scene(d, v, rotate, grow) {
+  function scene(d, v, rotate, grow, include) {
     if (!d) return
     const cfg = style(v.density)
     if (cfg.hidden || !cfg.opacity) return
@@ -126,7 +126,11 @@ const MapDrawing = (() => {
     }
     // Frame the complete map once. Scrubbing through cuts leaves the
     // model stationary and does not change the trace's depth colors.
-    for (let i = 0; i < 8; i++) grow(project(size.map((n, j) => (i & (1 << j) ? n - 1 : 0))))
+    for (let i = 0; i < 8; i++) {
+      const corner = size.map((n, j) => (i & (1 << j) ? n - 1 : 0))
+      grow(project(corner))
+      include?.(world(corner))
+    }
     const bytes = MapGrid.decode(d),
       level = clamp(cfg.level * 255, 0.001, 254.999)
     const u = { size, mid, bytes, center, basis, axis, start, end, k, cfg, project, level }

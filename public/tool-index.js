@@ -84,6 +84,7 @@ const ToolIndex = (() => {
       ['playImage','Play in figure','movie timestamp stack time lapse animation Z slice channels graph marker synchronized video', 'play_image'],
       ['figureSteps','Figure steps','storyboard animation slides play reveal present timing GIF APNG WebP MP4 video','storyboard'],
       ['followPath','Follow path','motion guide travel animate move curve stroke','storyboard','any'],
+      ['turntable','3D turntable','rotate turn spin yaw pitch protein compare saved models angles animation movie','storyboard'],
       ['animateSelection','Animate selection','reveal draw strokes graphs ink slide fade entrance exit preview','storyboard','any'],
       ['presentFigure','Present figure','presentation full screen reader slides','inspect_figure'],
       ['artboards', 'Artboards and export slices', 'pages boards resize bleeds print layout', 'artboard'],

@@ -3,7 +3,7 @@
 const AssistantProtein = (() => {
   const M = ProteinArt.models
   const allowed =
-    'style mode palette base helix loop sheet ink yaw pitch roll twist depth light edge fit perspective smooth size helixWidth sheetWidth ribbonWidth coilWidth cutaway cutAngle softness lamp core coreSize envelopeMode far near compare density'.split(
+    'style mode palette framing base helix loop sheet ink yaw pitch roll twist depth light edge fit perspective smooth size helixWidth sheetWidth ribbonWidth coilWidth cutaway cutAngle softness lamp core coreSize envelopeMode far near compare density'.split(
       ' ',
     )
   const check = (v, m = 'Choose a display setting for the selected protein drawing.') => {
