@@ -206,6 +206,7 @@ const AffinityDocuments = (() => {
       if (
         line &&
         paints.length === 1 &&
+        n.strokes.length === 1 &&
         line.type === 'solid' &&
         !line.dashes &&
         line.width >= 0.1 &&
@@ -213,7 +214,14 @@ const AffinityDocuments = (() => {
       ) {
         // Affinity can store a vertical pressure segment right at x=0. Use the
         // width on the side of the discontinuity that contains the stroke.
-        const points = new Map(n.strokes[0].profile.map(([x, y]) => [clamp(x), clamp(y, 0, 8)]))
+        const stroke = n.strokes[0],
+          nominal = stroke.width * view.s
+        const width = clamp(nominal, 0.1, 1000)
+        if (nominal > 8000)
+          notes.add('A pressure line exceeded the maximum width. Check its thickest points.')
+        const points = new Map(
+          stroke.profile.map(([x, y]) => [clamp(x), clamp(y * (nominal / width), 0, 8)]),
+        )
         let profile = [...points].sort((a, b) => a[0] - b[0])
         if (profile.length >= 2) {
           if (profile[0][0] > 0) profile.unshift([0, profile[0][1]])
@@ -226,7 +234,8 @@ const AffinityDocuments = (() => {
           try {
             const [live] = PathStudio.create([o], {
               action: 'profile',
-              width: line.width,
+              width,
+              smooth: stroke.profileSmooth ?? true,
               profile,
               live: true,
             })

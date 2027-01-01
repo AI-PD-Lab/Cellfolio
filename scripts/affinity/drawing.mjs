@@ -58,7 +58,19 @@ function fill(value, scaled = true) {
     ),
   ])
 }
+// CrvD holds a single, open cubic graph. Space the x controls evenly so
+// that x is linear in t. Horizontal tangents produce a smoothstep in y.
+function pressureData({ knots, smooth }) {
+  const curves = knots.slice(1).map(([x, y], i) => {
+    const [a, b] = knots[i]
+    const dx = (x - a) / 3,
+      dy = smooth ? 0 : (y - b) / 3
+    return [a + dx, b + dy, x - dx, y - dy, x, y]
+  })
+  return inline('LDeP', 'CrvD', [['Data', 0x30, curveData([{ start: knots[0], curves }], true)]])
+}
 function line({
+  pressure,
   weight = 0,
   stroke,
   cap = 0,
@@ -90,7 +102,7 @@ function line({
       ref('LDeL', pen),
       bool('LDBe', behind),
       bool('LDSc', !nonScaling),
-      inline('LDeP'),
+      pressure ? pressureData(pressure) : inline('LDeP'),
       int('LDSa', align),
       bool('LIAh', true),
     ],
@@ -440,11 +452,9 @@ function appearance(layer, curves) {
     ref('phrp', null),
   ]
 }
-function curveData(paths) {
-  const data = [
-    [null, 1, 0],
-    [null, 3, paths.length],
-  ]
+function curveData(paths, pressure = false) {
+  const data = [[null, 1, 0]]
+  if (!pressure) data.push([null, 3, paths.length])
   for (const path of paths) {
     const records = []
     const point = (x, y, role = 0) => {
@@ -452,7 +462,7 @@ function curveData(paths) {
       const p = Buffer.alloc(18)
       p.writeDoubleLE(x)
       p.writeDoubleLE(y, 8)
-      p[16] = role ? 0 : 1
+      p[16] = role ? 0 : pressure ? 4 : 1
       p[17] = role
       records.push(p)
     }

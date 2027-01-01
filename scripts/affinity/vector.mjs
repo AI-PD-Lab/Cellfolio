@@ -577,6 +577,101 @@ export function paintGeometry(o, scope) {
   return { ...geometry, matrix, evenOdd: !!o.evenOdd }
 }
 
+// A live variable stroke stores the centerline beside its expanded outline.
+// Only exchange the centerline when its reconstructed outline matches what
+// is visible. Nonuniform transforms, offset nibs and compound paths use the
+// existing outline export instead of replacing their geometry.
+function matchesOutline(o, part, settings, paths, scale) {
+  const base = { ...part, x: 0, y: 0, w: 1, h: 1, rot: 0, matrix: [1, 0, 0, 1, 0, 0] }
+  const [next] = paths.create([base], {
+    action: 'profile',
+    width: settings.width,
+    profile: settings.profile,
+    smooth: settings.smooth,
+    reverse: settings.reverse,
+    live: false,
+  })
+  if (next.d === o.d) return true
+  const a = paths.parse(o.d),
+    b = paths.parse(next.d)
+  if (
+    !a.closed ||
+    !b.closed ||
+    a.children ||
+    b.children ||
+    a.segments.length > 4000 ||
+    b.segments.length > 4000
+  )
+    return false
+  // A rounded source point can give the contour simplifier a different
+  // sequence of knots. Compare distances along the outlines, not indices.
+  const close = (x, y) => Math.abs(x - y) * scale <= 0.65
+  if (
+    !close(a.length, b.length) ||
+    !['left', 'right', 'top', 'bottom'].every((k) => close(a.bounds[k], b.bounds[k]))
+  )
+    return false
+  if (Math.abs(a.area - b.area) > Math.max(0.5 / (scale * scale), 0.006 * Math.abs(a.area))) return false
+  for (let i = 0; i < 64; i++) {
+    const left = a.getPointAt((a.length * i) / 64),
+      right = b.getPointAt((b.length * i) / 64)
+    if (!left || !right || left.getDistance(right) * scale > 0.65) return false
+  }
+  return true
+}
+export function pressureGeometry(o, paths) {
+  const settings = o.construction?.settings
+  if (
+    o.kind !== 'path' ||
+    settings?.action !== 'profile' ||
+    settings.nib ||
+    o.construction.parts.length !== 1 ||
+    o.noFill ||
+    !o.color ||
+    o.stroke ||
+    o.gradient ||
+    o.appearance?.paints ||
+    o.appearance?.effects?.length ||
+    o.appearance?.masks?.some((m) => !m.hidden) ||
+    o.d.length > 120000 ||
+    settings.profile.some(([, , bias]) => bias)
+  )
+    return
+  const part = paths.inputs(o)[0]
+  if (!part || part.hidden || part.d.length > 80000 || part.matrix.some((x, i) => x !== o.matrix[i])) return
+  const geometry = paintGeometry(part, paths.scope())
+  if (
+    !geometry ||
+    geometry.paths.length !== 1 ||
+    geometry.paths[0].closed ||
+    geometry.paths[0].curves.length > 1200
+  )
+    return
+  const [a, b, , c, d] = geometry.matrix
+  const scale = Math.hypot(a, c)
+  if (
+    scale <= 1e-8 ||
+    Math.abs(scale - Math.hypot(b, d)) > 1e-6 * scale ||
+    Math.abs(a * b + c * d) > 1e-6 * scale * scale
+  )
+    return
+  const multiple = Math.max(1, ...settings.profile.map((v) => v[1]))
+  const weight = settings.width * multiple
+  if (weight * scale < 0.1 || weight * scale > 8000 || !matchesOutline(o, part, settings, paths, scale))
+    return
+  const knots = settings.profile.map(([x, v]) => [settings.reverse ? 1 - x : x, v / multiple])
+  if (settings.reverse) knots.reverse()
+  if (knots.some(([x], i) => i && x <= knots[i - 1][0])) return
+  return {
+    ...geometry,
+    weight,
+    cap: 0,
+    join: 2,
+    stroke: rgba(o.color),
+    pressure: { knots, smooth: settings.smooth },
+  }
+}
+
 function group(layers) {
   return !layers.length ? null : layers.length === 1 ? layers[0] : { type: 'group', children: layers }
 }

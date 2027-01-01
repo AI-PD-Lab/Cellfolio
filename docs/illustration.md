@@ -295,7 +295,7 @@ Select a line or curve, open **Curve studio** and choose **Stroke pressure**. Fo
 - Click the centerline to add a handle. Drag the middle dot along the curve to place it. Option-click or Alt-click an interior dot to remove it.
 - Drag an outside handle to change the stroke width. Hold Shift to move just that edge. Left and right follow the direction you drew the path.
 - In **Stroke pressure**, enter the two distances in pixels. **Center** distributes the width evenly. **Swap sides** flips the balance at this point. The purple line in the graph shows the full width. Teal shows the left distance when you have edited one edge.
-- Keep the sources to come back to this curve. The current outline travels with the artwork on export.
+- Keep the sources to come back to this curve. When you write a layered `.af` drawing, a supported stroke keeps its editable centerline and pressure points. Use a single open curve with balanced edges and a solid color. To check a reopened line, select it and return to **Stroke pressure**.
 
 ### Warp several layers together
 
@@ -425,6 +425,7 @@ Choose **Export** and select the `.af` format. Select the artboards you want to 
 - **Separate lines** keeps each line editable at its current position. This also happens automatically for some lists, linked frames and special spacing. **Outlines** turns advanced text into curves to preserve glyph shapes. Tilted or upright letters, offsets from the path, overflow, dense sampled curves, warps and special decorations can also become outlines. Simple labels stay editable.
 ![The layered drawing export with a two-column legend and its frame count](images/advanced-text-export.png)
 
+- **Pressure strokes** retain their centerline, handle positions and smooth or straight transitions on supported open curves. Widths above 100% use the widest point as the new base. The original drawing direction determines the order of the handles on reopening. Check sharp bends and the ends of the line. An angled pen, independent edges, unequal horizontal and vertical scaling, or a complex contour can require an expanded outline.
 - **Fills and strokes** on a single curve can share one editable outline. Supported paints retain their order, line widths, dash spacing, individual colors and opacity. Linear, radial and conical gradients retain their stops with sRGB blending and extended edges. Check the midpoints and which paint follows the toolbar. Some combinations of masks, patterns or blend modes require separate objects or rendered pixels.
 - **Editable adjustments** retain supported color corrections at the start of the effect stack. Keep corrections below shadows and outlines in the list. Smooth curves become natural cubic splines through the same points. Check the report for any rendered layers.
 - **Live filters** include Gaussian blur before or between color adjustments and blur with **Preserve transparency**. The report lists them separately from layer effects. Exposure stays editable with an offset of 0 and output gamma of 1. Check soft edges and tonal values against the saved preview.

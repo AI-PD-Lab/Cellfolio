@@ -3,7 +3,7 @@
 import { canOverlay, placeOverlays, paintStack } from './overlays.mjs'
 import { partFolders } from './part-sets.mjs'
 import { encodeDocument } from './drawing.mjs'
-import { blend, PixelLayer, readVector, rgba, frameText, vectorMask } from './vector.mjs'
+import { blend, PixelLayer, readVector, rgba, frameText, vectorMask, pressureGeometry } from './vector.mjs'
 const check = (condition, why) => {
   if (!condition) throw Error(why)
 }
@@ -329,6 +329,21 @@ async function object(page, o, ctx) {
   try {
     const picture = sourceImage(copy, ctx)
     if (o.src && !o.vector && !o.trace && !picture) throw new PixelLayer('image')
+    if (copy.construction?.settings?.action === 'profile') {
+      try {
+        data = pressureGeometry(copy, editor.PathStudio)
+      } catch {
+        /* Keep the expanded curve if its source cannot be rebuilt. */
+      }
+      if (data) {
+        ctx.pressureCurves++
+        ctx.pressureHandles += data.pressure.knots.length
+      } else
+        note(
+          ctx,
+          'Some variable-width lines keep their visible outlines. A slanted nib, uneven sides, stretching or a complex contour can require expansion.',
+        )
+    }
     if (copy.appearance?.paints) {
       data = paintStack(copy, ctx, (message) => note(ctx, message))
     }
@@ -362,7 +377,7 @@ async function object(page, o, ctx) {
       if (data.frame.inset)
         note(ctx, 'Inset and vertically aligned text uses the inner writing area as the frame.')
     } else if (data) {
-      if (!data.paintStack) {
+      if (!data.paintStack && !data.pressure) {
         ctx.lineFrames++
         note(
           ctx,
@@ -537,6 +552,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       liveEffects: 0,
       liveAdjustments: 0,
       liveFilters: 0,
+      pressureCurves: 0,
+      pressureHandles: 0,
       paintStacks: 0,
       paintEntries: 0,
       gradientPaints: 0,
@@ -567,6 +584,11 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
       transparent: !!options.transparent,
     })
     tick(ctx)
+    if (ctx.pressureCurves)
+      note(
+        ctx,
+        'Centered strokes retain width handles on an editable centerline. Widths greater than the base are expressed relative to the thickest point. Check stroke ends and very tight bends.',
+      )
     if (ctx.paintStacks)
       note(
         ctx,
@@ -601,6 +623,8 @@ export async function writeAffinity({ engine, DOMParser, names }, project, setti
         liveEffects: ctx.liveEffects,
         liveAdjustments: ctx.liveAdjustments,
         liveFilters: ctx.liveFilters,
+        pressureCurves: ctx.pressureCurves,
+        pressureHandles: ctx.pressureHandles,
         paintStacks: ctx.paintStacks,
         paintEntries: ctx.paintEntries,
         gradientPaints: ctx.gradientPaints,

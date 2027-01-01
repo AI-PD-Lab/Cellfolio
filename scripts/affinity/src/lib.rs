@@ -79,7 +79,8 @@ fn stroke(v: &style::Stroke) -> V {
     json!({
         "slot":v.slot,"width":v.width,"paint":paint(&v.paint),"cap":format!("{:?}",v.cap),
         "join":format!("{:?}",v.join),"align":format!("{:?}",v.align),
-        "limit":v.miter_limit,"dash":v.dash,"behind":v.behind,"profile":v.profile
+        "limit":v.miter_limit,"dash":v.dash,"behind":v.behind,"profile":v.profile,
+        "profileSmooth":v.profile_smooth
     })
 }
 fn effects(e: &af::Effect) -> V {

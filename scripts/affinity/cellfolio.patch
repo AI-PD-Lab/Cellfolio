@@ -5,12 +5,17 @@
 +    /// Index in the stored list, before skipping unpainted pens.
 +    pub slot: usize,
      pub paint: Paint,
-@@ -262,3 +264,3 @@
+@@ -126,2 +128,4 @@
+     pub profile: Option<Vec<(f64, f64)>>,
++    /// Some(true) for a native smoothstep graph, Some(false) for linear.
++    pub profile_smooth: Option<bool>,
+ }
+@@ -262,3 +266,3 @@
          b"FilB" => {
 -            r.warn("bitmap and pattern fills (left empty)");
 +            // Bitmap paint is carried separately from color ramps.
              Some(Paint::None)
-@@ -295,25 +297,37 @@
+@@ -295,25 +299,37 @@
      let s = r.s;
 -    let (fills, fill_count) = fills_counted(r, id, local, b"BFFl");
 -    // The lists are scanned once each: a shared layer's are read again for every visit.
@@ -71,7 +76,7 @@
 +    }));
 +    (fills, lines)
  }
-@@ -340,11 +354,13 @@
+@@ -340,11 +356,13 @@
      let miter_limit = data.get(0..8).and_then(|b| b.try_into().ok()).map(f64::from_le_bytes).filter(|m| m.is_finite() && *m >= 1.0).unwrap_or(4.0);
 -    // Cap and join bytes are only partly understood: (0, 0) is butt/miter in every clean sample;
 -    // (2, 2) ends plain lines square and brush lines round; joins import round, which never
@@ -94,10 +99,22 @@
 +        Some(1) => Join::Bevel,
 +        _ => Join::Round,
      };
-@@ -404,3 +420,3 @@
+@@ -385,7 +403,9 @@
+     }
++    let mut profile_smooth = None;
+     let profile = match ldep.filter(|_| r.budget.pressure > 0).map(|p| crate::geometry::pressure(r, p)) {
+-        Some(Some(points)) => match r.budget.pressure.checked_sub(points.len()) {
++        Some(Some((points, exact))) => match r.budget.pressure.checked_sub(points.len()) {
+             Some(left) => {
+                 r.budget.pressure = left;
+-                (!points.iter().all(|(_, w)| (w - 1.0).abs() < 1e-9)).then_some(points)
++                profile_smooth = exact;
++                (exact.is_some() || !points.iter().all(|(_, w)| (w - 1.0).abs() < 1e-9)).then_some(points)
+             }
+@@ -404,3 +424,3 @@
      };
 -    Some(Stroke { paint, width, cap, join, miter_limit, align, dash, behind, profile })
-+    Some(Stroke { slot: 0, paint, width, cap, join, miter_limit, align, dash, behind, profile })
++    Some(Stroke { slot: 0, profile_smooth, paint, width, cap, join, miter_limit, align, dash, behind, profile })
  }
 --- a/crates/affinity/src/model.rs
 +++ b/crates/affinity/src/model.rs
@@ -465,6 +482,49 @@
 +        b"PCrv" | b"TxtC" | b"PaFr" => {
 +            let crvs = s.obj(id, b"PCrv").or_else(||s.obj(id,b"Crvs")).or_else(|| s.obj(id, b"MCrM").and_then(|m| s.obj(m, b"Crvs")))?;
              let path = curves(r, crvs, budget)?;
+@@ -210,3 +210,3 @@
+ /// curve can't be read or has more than [`MAX_PRESSURE_SEGMENTS`] segments.
+-pub(crate) fn pressure(r: &Reader, crvd: ObjId) -> Option<Vec<(f64, f64)>> {
++pub(crate) fn pressure(r: &Reader, crvd: ObjId) -> Option<(Vec<(f64, f64)>, Option<bool>)> {
+     let s = r.s;
+@@ -221,2 +221,26 @@
+         return None;
++    }
++    // A pressure graph with evenly spaced cubic controls in x and either
++    // horizontal or linear tangent pairs is exactly one of our two profile
++    // interpolants. Keep its actual knots. Densifying these on every
++    // exchange would move extrema and eventually exhaust the handle limit.
++    if curve.start.x == 0.0 && (0.0..=1.0).contains(&curve.start.y)
++        && (1..=63).contains(&curve.segments.len()) {
++        let near = |x: f64, y: f64| (x-y).abs() <= 1e-10;
++        let mut points = vec![(curve.start.x, curve.start.y)];
++        let mut from = curve.start;
++        let (mut smooth, mut linear) = (true, true);
++        for [a,b,to] in &curve.segments {
++            let dx = (to.x-from.x)/3.0;
++            let dy = (to.y-from.y)/3.0;
++            if dx <= 0.0 || !(0.0..=1.0).contains(&to.y) ||
++                !near(a.x, from.x+dx) || !near(b.x, to.x-dx) { break; }
++            smooth &= near(a.y, from.y) && near(b.y, to.y);
++            linear &= near(a.y, from.y+dy) && near(b.y, to.y-dy);
++            points.push((to.x,to.y));
++            from = *to;
++        }
++        if from.x == 1.0 && points.len() == curve.segments.len()+1 && (smooth || linear) {
++            return Some((points, Some(smooth)));
++        }
+     }
+@@ -238,3 +262,3 @@
+     let mut last = 0.0f64;
+-    Some(
++    Some((
+         samples
+@@ -246,3 +270,4 @@
+             .collect(),
+-    )
++        None,
++    ))
+ }
 --- a/crates/affinity/src/shapes.rs
 +++ b/crates/affinity/src/shapes.rs
 @@ -142,3 +142,3 @@
