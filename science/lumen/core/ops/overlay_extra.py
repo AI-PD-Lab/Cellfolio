@@ -32,7 +32,8 @@ def measure_overlay(ctx, append=True, current_plane_only=False):
     s = ctx.session
     img = ctx.img
     d = img.display
-    items = [(i, o) for i, o in enumerate(img.overlay, 1) if o in _overlay_shaped(img)]
+    shapes = {id(o) for o in _overlay_shaped(img)}
+    items = [(i, o) for i, o in enumerate(img.overlay, 1) if id(o) in shapes]
     if not items:
         raise ValueError("The overlay has no ROI-shaped items – use Overlay ▸ Add Selection / From ROI Manager first")
     thr = current_threshold(ctx) if s.measure_options.get("limit_to_threshold") else None

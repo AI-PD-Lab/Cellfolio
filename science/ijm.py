@@ -271,6 +271,49 @@ Table.sort("Integrated");
 Table.update;"""),
 ]
 
+OVERLAY_EXAMPLES = [
+    dict(name="Label and measure two fields", text="""// Name two sampling windows. Only the displayed image gets labels.
+// Replace the annotation list and Measurements for this input.
+Overlay.clear;
+getDimensions(w,h,c,z,t);
+width=floor(w/4);
+height=floor(h/3);
+for (i=0;i<2;i++) {
+    makeRectangle(floor(w/8)+i*floor(w/2),floor(h/3),width,height);
+    Roi.setName("Field "+(i+1));
+    if (i==0) {
+        Overlay.addSelection("45dfcc",2);
+    } else {
+        Overlay.addSelection("ffd36b",2);
+    }
+}
+Overlay.drawLabels(true);
+Overlay.useNamesAsLabels(true);
+Overlay.setLabelColor("white");
+Overlay.setLabelFontSize(14,"bold back");
+Overlay.show;
+Overlay.measure;"""),
+    dict(name="Attach a caption to an outline", text="""// Position a leader and caption from the bounds of a drawing.
+// Replace the annotations without modifying the source pixels.
+Overlay.clear;
+getDimensions(w,h,c,z,t);
+setLineWidth(2);
+setColor("#80E7D7");
+Overlay.drawEllipse(0,0,floor(w*0.32),floor(h*0.4));
+Overlay.moveSelection(0,floor(w/9),floor(h/3));
+Overlay.getBounds(0,x,y,width,height);
+left=x+width;
+top=y+height/2;
+Overlay.moveTo(left,top);
+Overlay.lineTo(left+w/10,top);
+Overlay.lineTo(w*0.68,h*0.28);
+Overlay.add;
+setFont("SansSerif",maxOf(6,minOf(36,round(w/20))),"bold antialiased");
+setJustification("center");
+Overlay.drawString("Field 1",round(0.7*w),round(0.22*h));
+Overlay.show;"""),
+]
+
 SNIPPETS = [
     'Stack.setDisplayMode("grayscale");',
     "Stack.setChannel(1); setMinAndMax(0, 250);",
@@ -284,6 +327,10 @@ SNIPPETS = [
     "makePoint(20, 20);",
     "makePolygon(10, 10, 40, 50, 20, 50);",
     'makeSelection("polyline", newArray(10, 30, 60), newArray(10, 50, 15));',
+    'Overlay.addSelection("yellow", 2);',
+    "Overlay.drawRect(10, 12, 45, 50); Overlay.show;",
+    "Overlay.drawEllipse(12, 10, 35, 38); Overlay.show;",
+    'Overlay.drawString("Note", 28, 30); Overlay.show;',
     'roiManager("Add");',
     'roiManager("Select", 0);',
     "Stack.setPosition(1, 1, 1);",
@@ -355,7 +402,7 @@ def describe(q):
         commands=sorted(commands, key=lambda v: v["command"].strip().rstrip(".").lower()),
         count=len(commands),
         operations=len({v["op"] for v in commands}),
-        examples=EXAMPLES + BOUND_EXAMPLES + PIXEL_EXAMPLES + REGION_EXAMPLES + TABLE_EXAMPLES,
+        examples=EXAMPLES + BOUND_EXAMPLES + PIXEL_EXAMPLES + REGION_EXAMPLES + TABLE_EXAMPLES + OVERLAY_EXAMPLES,
         metadata=[
             "getDimensions(w, h, c, z, t);",
             "getRawStatistics(n, mean, min, max, sd);",
@@ -415,9 +462,22 @@ def describe(q):
             'roiManager("Delete");',
             'roiManager("Sort");',
             "Roi.move(20, 20);",
+            "count = Overlay.size;",
+            "Overlay.getBounds(0, x, y, w, h);",
+            "i = Overlay.indexAt(10, 20);",
+            "kind = Overlay.getType(0);",
+            "Overlay.moveSelection(0, 20, 30);",
+            "Overlay.activateSelection(0);",
+            'Overlay.addSelection("green", 2, "55aaddcc");',
+            "Overlay.setPosition(0, 1, 0);",
+            "Overlay.moveTo(20, 30); Overlay.lineTo(32, 46); Overlay.add;",
+            "Overlay.drawLabels(true); Overlay.useNamesAsLabels(true);",
+            'Overlay.setLabelFontSize(14, "bold back");',
+            "Overlay.show;",
+            "Overlay.measure;",
         ],
         snippets=SNIPPETS,
-        syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one or more named macros, simple local inputs and braced if/else choices. Select one macro by zero-based entry and pass inputs by key. Use fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. For pixel and Results reads use sources and optional baseRecipe instead. Check reads before using the resolved recipe. Up to 80 steps. No scripts, files, plugin loading or code execution.",
+        syntax="Recorder run statements, numeric and string variables, bounded arrays, arithmetic, comments, one or more named macros, simple local inputs and braced if/else choices. Select one macro by zero-based entry and pass inputs by key. Use fixed integer for loops with ++, --, += or -= and braces. Supply image to resolve dimensions, position, display and calibration at translation. For pixel, overlay and Results reads use sources and optional baseRecipe instead. Check reads before using the resolved recipe. Up to 80 steps. No scripts, files, plugin loading or code execution.",
         limits="Commands translate to Cellfolio settings. Compare the results before reusing a recording on research data. Scope, display defaults and plugin versions can affect output.",
     )
 
@@ -466,7 +526,7 @@ def convert(name, args, ops, records, pending, notes, prefer):
         step, warnings = translate(records, ops, args[0], args[1] if len(args) == 2 else "", prefer)
         notes.extend(warnings)
         return step
-    if name in ("@managerStep", "@tableStep"):
+    if name in ("@managerStep", "@tableStep", "@overlayStep"):
         key, params = args
         return dict(op=key, params=checks(ops[key], params), scope="stack")
     if name == "@list":
@@ -749,6 +809,10 @@ def write_step(step, ops, records):
         line = "setAutoThreshold(" + quoted(p["method"] + (" dark" if p["dark_background"] else "")) + ");"
     elif key == "threshold.set":
         line = "setThreshold(" + stringify(p["lower"]) + ", " + stringify(p["upper"]) + ");"
+    elif key in ("overlay.annotate", "overlay.edit", "overlay.measure"):
+        from ijm_overlay import recording
+
+        line = recording(key, p)
     elif key == "results.edit":
         from ijm_tables import recording
 
@@ -775,9 +839,13 @@ def write_step(step, ops, records):
             raise problem
     # Recorder text is returned only after it has passed the same parser as
     # imported recordings. Never silently omit a non-default setting.
-    expected = read(line, key.startswith("fiji."))["recipe"]["steps"][0]
+    expected, *following = read(line, key.startswith("fiji."))["recipe"]["steps"]
     require(expected["op"] == key, "The command would use a different operation.")
     actual = op.coerce_params(expected["params"])
+    if key in ("overlay.annotate", "overlay.edit"):
+        from ijm_overlay import equal_fields
+
+        equal_fields(p, actual, following)
     if key == "results.edit" and p["action"] == "Set column":
         from image_tables import unpack
 
@@ -819,15 +887,33 @@ def record(recipe):
             "The recording covers processing steps. Save a Cellfolio recipe to keep display layers, cutouts and presentation."
         )
     active_channel = 0
+    includes_clear = False
     for i, step in enumerate(steps, 1):
         try:
             images.fields(step, images.SAFE_FIELDS)
+            if includes_clear:
+                includes_clear = False
+                continue
             if not images.bool_value(step.get("enabled", True), "Enabled"):
                 notes.append(f"Disabled step {i} is omitted.")
                 continue
             command = write_step(step, ops, records)
             state = state_lines(step, active_channel)
             active_channel = step.get("position", {}).get("c", active_channel)
+            if step["op"] in ("overlay.annotate", "overlay.edit") and step.get("params", {}).get(
+                "fill_opacity"
+            ):
+                notes.append(
+                    "Recorded fill opacity is stored at the same 8-bit precision as the image preview."
+                )
+            if step["op"] == "overlay.measure":
+                require(
+                    i < len(steps)
+                    and steps[i]
+                    in (dict(op="selection.none", params={}, scope="stack"), dict(op="selection.none")),
+                    "Follow Measure Overlay with Select None to preserve the selection state.",
+                )
+                includes_clear = True
             lines.extend(state)
             if step["op"] == "threshold.apply":
                 lines.append('setOption("BlackBackground", true);')

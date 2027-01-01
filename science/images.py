@@ -837,6 +837,14 @@ def run_step(session, step, index, ops, output, active_roi, *, scan_number=0):
     old_shape = img.data.shape
     params = params_for(op, step.get("params", {}), session)
     item = {"op": key, "name": op.name}
+    if key == "overlay.measure":
+        from image_overlays import VECTORS
+
+        count = sum(r.get("type") in VECTORS for r in img.overlay)
+        require(
+            count <= 5000 and count * img.width * img.height <= 512_000_000,
+            "Use fewer annotations or smaller images to measure overlay regions.",
+        )
     if roi and not op.roi_aware and not op.requires_roi and op.kind == "plane":
         output["notes"].append(op.name + " runs on whole planes. The selection does not restrict it.")
 
@@ -854,6 +862,21 @@ def run_step(session, step, index, ops, output, active_roi, *, scan_number=0):
             result = fiji_ops.scoped(session, key, params, scope, roi)
             item["version"] = fiji_ops.ij.VERSION
             return result
+        if key == "overlay.flatten":
+            # Use exactly the displayed channels, colors and image annotations.
+            # Only the source keeps its editable annotation list.
+            result = draw(img, session, {"overlays": True}, output["notes"])
+            rgb = np.asarray(result.convert("RGB"), dtype=np.uint8)
+            copy = img.copy(
+                name=img.name + " (flat)", data=np.ascontiguousarray(rgb.transpose(2, 0, 1))[None, None]
+            )
+            copy.rgb = True
+            copy.overlay = []
+            copy.reset_display(["Red", "Green", "Blue"])
+            copy.display.mode = "composite"
+            copy.display.c = 0
+            session.add_image(copy)
+            return {"op": key, "new_images": [copy.id]}
         if key == "pixels.formula":
             # Lumen's plane operations preserve dtype and its whole-image
             # operations reset scope. This float calculation needs both.

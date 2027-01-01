@@ -945,6 +945,24 @@ Use `image_macro` with `source` to translate recorded commands into a recipe. Fo
 
 Check `bindings`, `notes` and `recipe.steps` before passing the recipe to `process_image` or `edit_image`. The example measures a 200 × 150 rectangle centered on the current plane. Stack positions in the recording start at 1. In the recipe they start at 0. Arrays start at 0 in both. The translator supports explicit arrays, simple arithmetic and bounded loops with integer strides. Each translated recipe can contain up to 80 steps. Translate again when dimensions, channel positions, display settings or calibration change.
 
+### Draw and measure recorded annotations
+
+Translate a recorded selection into an outline and table row with `image_macro`. A later bounds query and a table read position the caption and supply its value.
+
+```json
+{
+  "sources": [{"sample": "spots"}],
+  "review": true,
+  "source": "Overlay.clear; makeRectangle(40,40,86,60); Roi.setName(\"Left\"); Overlay.addSelection(\"cyan\",2); Overlay.measure; Overlay.getBounds(0,x,y,w,h); signal=getResult(\"Mean\",0); setColor(\"white\"); Overlay.drawString(\"Mean \"+d2s(signal,1),x,y+h+24); Overlay.show;"
+}
+```
+
+- Inspect `reads` for the index, dimensions, plane and measured mean. Use `baseRecipe` with `sources` to inspect existing annotations. In a batch, set `includeReadings: true` to keep these values with the source file and step number. Look for **Annotation index**, **Width (px)** and **Height (px)**. Supply `recording` for fresh calculations on every file.
+- Recorded indices start at zero. `Overlay.getType` uses selection type numbers. `Overlay.indexAt` uses pixel centers for area shapes, returning the last matching index or −1. Mixed lists with non-area targets can require an explicit index. Use `Overlay.activateSelection(i)` to measure a particular outline. `Overlay.moveSelection(i,x,y)` becomes `overlay.edit` with `action: "Move to"`, `indices: "1"` for the first item, `target_x` and `target_y`.
+- Use `Overlay.moveTo`, `Overlay.lineTo`, `Overlay.drawLine` and `Overlay.add` for a path. Shapes and text use `drawRect`, `drawEllipse` and `drawString`. Set line color, width, font size and justification before drawing. An eight-digit fill uses alpha first. Text uses the bundled font. Review label positions before export.
+- `Overlay.setPosition(c,z,t)` pins the last drawing. Positions start at one and zero follows all positions. `Overlay.update(i)` replaces the geometry and retains the original name and style. `Overlay.measure` replaces Measurements and clears the active selection. Text and disconnected strokes do not supply measurement regions. `Overlay.flatten` creates an RGB copy of the displayed plane.
+- File access and clipboard commands are unsupported. For a recording that references a missing layer, fix the index or restore the original inputs. When recording a recipe, check `complete` and `issues`. Keep the Cellfolio recipe for edits without a recording equivalent.
+
 ### Use a selection in a recording
 
 With `image_macro`, pass `image.region` for the active vector selection and `image.regions` for saved regions. Use pixel coordinates. This example measures the reference, moves a copy ten pixels beyond the right edge, and measures the second region. The resolved recipe holds both rectangles.

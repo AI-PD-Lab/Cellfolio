@@ -105,6 +105,11 @@ const ImageBatch = (() => {
       samples: 'Samples',
       bins: 'Bins',
       peak: 'Peak bin',
+      item: 'Annotation index',
+      width: 'Width (px)',
+      height: 'Height (px)',
+      label: 'Name',
+      count: 'Matches',
     }
     const keys = Object.keys(fields)
     return {

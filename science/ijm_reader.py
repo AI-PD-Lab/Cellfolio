@@ -14,6 +14,7 @@ from core import require, integer
 from ijm_frame import QUERIES, SCALARS
 import ijm_pixels
 import ijm_tables
+import ijm_overlay
 from ijm_selection import READS as SELECTION_READS
 from ijm_inputs import Inputs, PROMPTS, GETTERS
 
@@ -145,6 +146,7 @@ class Reader:
         self.cost = 0
         self.length = 0
         self.title = ""
+        self.overlays = ijm_overlay.Overlays(frame, self.emit)
 
     @property
     def next(self):
@@ -167,8 +169,14 @@ class Reader:
         require(self.frame is not None, "Provide image metadata.")
         if name in ijm_pixels.OUTPUTS:
             return self.pixel_output(name)
-        values = self.frame.query(name)
+        line = self.line
         self.take("(")
+        if name == "Overlay.getBounds":
+            which = self.value()
+            self.take(",")
+            values = self.overlays.value(name, line, [which])
+        else:
+            values = self.frame.query(name)
         outputs = []
         for i, v in enumerate(values):
             if isinstance(v, list):
@@ -223,7 +231,7 @@ class Reader:
     def variable(self, name):
         require(
             name not in self.names
-            and name not in ("true", "false", "newArray", "PI")
+            and name not in ("true", "false", "newArray", "PI", "Overlay")
             and name not in SCALARS
             and name not in ijm_pixels.READS
             and name not in ijm_tables.READS
@@ -288,7 +296,10 @@ class Reader:
             token = self.items[self.at][0]
             line = self.line
             key = self.take()
-            if key in ("Math", "Stack", "Array", "Dialog", "Roi", "RoiManager", "Table") and self.next == ".":
+            if (
+                key in ("Math", "Stack", "Array", "Dialog", "Roi", "RoiManager", "Table", "Overlay")
+                and self.next == "."
+            ):
                 self.take(".")
                 key += "." + self.take(kind="name")
             if token == "string":
@@ -305,6 +316,10 @@ class Reader:
                 v = math.pi
             elif key in MATH or key in ("d2s", "lengthOf"):
                 v = constant(key, self.args(depth + 1))
+            elif key in ijm_overlay.READS:
+                require(self.frame is not None, "Provide image sources.")
+                args = [] if key in ijm_overlay.PROPERTIES and self.next != "(" else self.args(depth + 1)
+                v = self.overlays.value(key, line, args)
             elif key in ijm_tables.READS:
                 require(self.frame is not None, "Provide table inputs.")
                 args = [] if key in ijm_tables.PROPERTIES and self.next != "(" else self.args(depth + 1)
@@ -471,6 +486,18 @@ class Reader:
         require(key in self.vars, f"Define &{key[:50]} before using it.")
         return stringify(self.vars[key])
 
+    def emit(self, line, name, args):
+        require(sum(len(x) if isinstance(x, list) else 1 for x in args) <= 12000, "Use fewer arguments.")
+        for arg in args:
+            if isinstance(arg, list):
+                require(
+                    sum(len(x) if isinstance(x, str) else 1 for x in arg) < 500000,
+                    "Shorten the array text.",
+                )
+        self.length += len(json.dumps(args, ensure_ascii=False))
+        require(len(self.calls) < 240 and self.length < 500000, "Reduce the expanded recording.")
+        self.calls.append((line, name, [x[:] if isinstance(x, list) else x for x in args]))
+
     def statements(self, depth):
         require(
             depth <= 6 and len(self.names) <= 3,
@@ -517,14 +544,15 @@ class Reader:
                     if self.next and self.next != "}":
                         self.take(";")
                     continue
-                if name in QUERIES:
+                if name in QUERIES or name == "Overlay.getBounds":
                     self.output(name)
                     if self.next and self.next != "}":
                         self.take(";")
                     continue
                 args = (
                     []
-                    if (name == "resetMinAndMax" or name in ijm_tables.UPDATES) and self.next != "("
+                    if (name == "resetMinAndMax" or name in ijm_tables.UPDATES or name in ijm_overlay.BARE)
+                    and self.next != "("
                     else self.args()
                 )
                 if name == "run" and len(args) == 2 and isinstance(args[1], str):
@@ -532,20 +560,10 @@ class Reader:
                     sub = re.compile(r"(?<==)&([A-Za-z_][A-Za-z0-9_]*)\b")
                     require(len(sub.findall(args[1])) <= 32, "Use fewer option references.")
                     args[1] = sub.sub(self.replace_var, args[1])
-                if self.frame is not None:
-                    name, args = self.frame.observe(name, args)
-                require(
-                    sum(len(x) if isinstance(x, list) else 1 for x in args) <= 12000, "Use fewer arguments."
-                )
-                for arg in args:
-                    if isinstance(arg, list):
-                        require(
-                            sum(len(x) if isinstance(x, str) else 1 for x in arg) < 500000,
-                            "Shorten the array text.",
-                        )
-                self.length += len(json.dumps(args, ensure_ascii=False))
-                require(len(self.calls) < 240 and self.length < 500000, "Reduce the expanded recording.")
-                self.calls.append((line, name, [x[:] if isinstance(x, list) else x for x in args]))
+                if self.frame is None or not self.overlays.statement(line, name, args):
+                    if self.frame is not None:
+                        name, args = self.frame.observe(name, args)
+                    self.emit(line, name, args)
             if self.next and self.next != "}":
                 self.take(";")
 
@@ -554,6 +572,8 @@ class Reader:
             self.choose()
             self.statements(0)
             require(self.next == "", "Check the closing braces.")
+            if self.frame is not None:
+                self.overlays.finish()
             self.form.finish()
             require(self.calls, "Paste one or more ImageJ commands.")
         except ValueError as exc:

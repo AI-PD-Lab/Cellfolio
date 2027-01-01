@@ -197,6 +197,12 @@ Move the **Columns** slider. The preview outlines each window on the current pla
 
 ![Three adjustable measurement windows over the center of the image with the second window highlighted](images/recorded-regions.png)
 
+**Record labels and measurements together.** In **Steps → Recordings**, choose **Label and measure two fields**. Set the destination before applying. This example replaces the annotation list and the Measurements table for the processed image. Check **Results** to see a mean for each field. Adjust the rectangles in the recording and apply it again to recalculate both rows.
+
+**Attach a caption to an outline** places an ellipse, reads its bounds and draws a leader to the caption. Click **Annotation bounds** to see the line that uses the coordinates. If **Read pixels** appears, choose it to review a local copy. To run the same recording on different image sizes, use **Batch** from the recorder. Each image gets its own coordinates.
+
+Finish a group of line segments with `Overlay.add` or `Overlay.show`. Overlay indices in a recording start at zero. Item numbers under **Regions → Edit** start at one. Use **Flatten** only when you want the visible plane, display colors and annotations combined in an RGB copy.
+
 **Choose a threshold from the image.** Open **Steps → Recordings → Examples → Highlight bright pixels**. Set **Above mean (SD)** and optionally choose **Smooth first**. The recording reads the active plane or selection, then sets the lower threshold to the mean plus the chosen number of sample standard deviations, capped at the observed maximum. It uses the maximum as the upper threshold. Check which plane supplied those limits before applying the mask to a stack.
 
 The green rows show the values used in the calculation. Click a row to jump to its line. For large inputs, choose **Read pixels**. Previews calculate on a private copy and leave the open image untouched. The resulting steps store the chosen numbers. Use **Fit to batch** to recalculate them independently for each input. **Include recorder readings as a table** adds those values to the ZIP and **Open tables**.
@@ -249,7 +255,7 @@ Open **Image Lab → Regions → Draw**. For a worked example, open page 8 of [G
 1. Choose **Selection** to outline the active region or **Rectangle**, **Ellipse** or **Line** to draw directly. Hold Shift to make a square or circle. With **Path**, draw one stroke and hold Shift to add another. A group of separate strokes is decorative. Use a single continuous path to measure along it.
 2. Choose **Text**, enter the caption and click to position its baseline. Set size, alignment, angle and the optional contrast background. Alt-drag to pan. After inspecting a pixel, click the pen above the preview to resume drawing.
 3. Set **Channel**, **Z slice** and **Time point** to the planes where the drawing belongs. Each starts at 1. Leave an axis at zero to include every plane along it. Choose **Apply**.
-4. Under **Regions → Edit**, choose an action and click one or more items. **Move** accepts a drag or signed offsets. **Show labels** places names or numbers around the regions. **Select** restores one outline as the active selection and goes to its saved plane. Use **Update** to replace its shape with the current selection.
+4. Under **Regions → Edit**, choose an action and click one or more items. **Move** accepts a drag or signed offsets. For an exact position, choose **Move to**, select one drawing and click its new upper left corner. Text moves by its anchor. **Show labels** places names or numbers around the regions. **Select** restores one outline as the active selection and goes to its saved plane. Use **Update** to replace its shape with the current selection.
 5. Under **Steps**, edit, reorder or disable a change. Check the target numbers after reordering. Hiding an outline leaves it available for measurement. **Measure Overlay** reads area, line and point annotations. **Line width** changes the drawing, leaving profile sampling width alone.
 
 Leave **Keep source** checked to revise the steps after placement. For a rendered view with visible annotations, export PNG. Flatten or burn into a copy only when the markings should become pixels.

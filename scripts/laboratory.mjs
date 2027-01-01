@@ -677,7 +677,7 @@ export const laboratoryTools = [
   ),
   def(
     'image_macro',
-    'Translate .ijm recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). For pixel queries, supply sources in place of image. The built-in reader may preview preceding steps on a private copy. No scripts run. Pass the resulting recipe to process_image, batch_images or edit_image.',
+    'Translate .ijm recorder statements to editable Image Lab steps (source), record a supported recipe as .ijm text (recipe), or search supported commands and examples (query). For pixels, results or Overlay queries supply sources and optional baseRecipe in place of image. Recorded Overlay indices start at zero. Check reads before applying the recipe. The built-in reader may preview preceding steps on a private copy. No scripts run. Pass the resulting recipe to process_image, batch_images or edit_image.',
     {
       source: {
         type: 'string',

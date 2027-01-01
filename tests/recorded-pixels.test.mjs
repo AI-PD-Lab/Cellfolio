@@ -79,3 +79,56 @@ test('Recordings calculate separate thresholds in previews, saved images and bat
   assert.deepEqual(check.recording.reads, first.reads)
   assert.equal(check.history.length, 0)
 })
+
+test('Recorded annotations keep bounds, plane coordinates, measured values and labels through batch runs', async (t) => {
+  const sc = scienceService()
+  if (!sc) return t.skip('Requires the desktop science worker')
+  t.after(() => sc.close())
+  const records = new Map()
+  const run = service(
+    E,
+    {
+      write(r) {
+        records.set(r.id, structuredClone(r))
+      },
+      read(k) {
+        return structuredClone(records.get(k))
+      },
+    },
+    'cellfolio://studio',
+    sc,
+  ).execute
+  const examples = (await run('image_macro', { limit: 1 })).examples
+  const source =
+    examples.find((ex) => ex.name === 'Label and measure two fields').text +
+    '\n' +
+    'Overlay.getBounds(1,x,y,w,h); a=getResult("Mean",1); Overlay.drawString("Mean "+d2s(a,1),x,y+h+16); Overlay.show;'
+  const jobs = ['spots', 'motion', 'stack'].map((sample) => ({ label: sample, sources: [{ sample }] }))
+  const recording = { source }
+  const out = await run('batch_images', { jobs, recording, includeReadings: true })
+  assert.equal(out.completed, 3)
+  const rows = out.tables.filter((t) => t.name.startsWith('Measurements')).flatMap((t) => t.rows)
+  assert.equal(rows.length, 6)
+  const values = (t, r) => Object.fromEntries(t.headers.map((h, i) => [h, r[i]]))
+  const tables = out.tables.filter((t) => t.name.startsWith('Recorder readings'))
+  const bounds = tables
+    .flatMap((t) => t.rows.map((row) => values(t, row)))
+    .filter((row) => row.Reading === 'Overlay.getBounds')
+  assert.equal(bounds.length, 3)
+  for (const a of bounds) {
+    assert.equal(a['Annotation index'], 1)
+    assert(a['Width (px)'] > 0)
+    assert(a['Height (px)'] > 0)
+  }
+  assert.notEqual(
+    bounds.find((a) => a['Source file'] === 'motion').X,
+    bounds.find((a) => a['Source file'] === 'spots').X,
+  )
+  const added = await run('edit_image', { sources: jobs[0].sources, recording })
+  const check = await run('read_image', { id: added.id, object: added.object, includeOverlays: true })
+  assert.equal(check.overlayItems.length, 3)
+  assert.deepEqual(check.overlayItems[1].bounds, [250, 100, 100, 100])
+  const mean = values(check.tables[0], check.tables[0].rows[1]).Mean
+  assert.equal(check.overlayItems[2].text, 'Mean ' + mean.toFixed(1))
+  assert(!JSON.stringify(records.get(added.id)).includes('Overlay.getBounds'))
+})

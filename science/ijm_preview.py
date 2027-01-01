@@ -19,6 +19,11 @@ READ_ONLY = {
     "results.edit",
     "results.calculate",
     "overlay.add",
+    "overlay.annotate",
+    "overlay.edit",
+    "overlay.measure",
+    "overlay.scale_bar",
+    "overlay.calibration_bar",
     "overlay.from_manager",
     "overlay.remove",
     "overlay.to_roi_manager",
@@ -35,6 +40,7 @@ READ_ONLY = {
     "color.invert_lut",
 }
 TRANSFORMS = {
+    "overlay.flatten",
     "image.crop",
     "image.flip_h",
     "image.flip_v",
@@ -152,6 +158,8 @@ class Preview:
             self.spend(count)
             if not img.data.flags.writeable:
                 img.data = img.data.copy()
+        if key == "overlay.measure":
+            self.spend(img.width * img.height * len(img.overlay))
         if key == "regions.readout":
             from region_series import limits
 

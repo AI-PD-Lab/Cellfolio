@@ -16,6 +16,7 @@ const OverlayTools = (() => {
     Rename: ['label'],
     'Show labels': ['labels', 'place', 'color', 'font_size', 'background', 'bold'],
     Move: ['dx', 'dy'],
+    'Move to': ['target_x', 'target_y'],
     Scale: ['sx', 'sy', 'pivot'],
     Rotate: ['angle', 'pivot'],
     'Set position': axes,
@@ -49,7 +50,7 @@ const OverlayTools = (() => {
   const selected = (s, d) =>
     s.params.indices?.trim() === 'last' ? [count(d)] : RegionSeries.parse(s.params.indices || '', count(d))
   const first = (s, d) => d?.overlayItems?.[(selected(s, d)?.[0] || 1) - 1]
-  const single = (s) => ['Select', 'Update'].includes(s.params.action)
+  const single = (s) => ['Select', 'Update', 'Move to'].includes(s.params.action)
   function show(s, k) {
     if (!applies(s.op)) return true
     const p = s.params || {}
@@ -94,6 +95,10 @@ const OverlayTools = (() => {
       const v = first(s, d)
       if (v && ['start', 'action', 'pick'].includes(why)) {
         if (why === 'start' && v.type === 'text') p.action = 'Change text'
+        if (p.action === 'Move to') {
+          const [x, y] = v.type === 'text' ? [v.x, v.y] : v.bounds || []
+          if (Number.isFinite(x) && Number.isFinite(y)) Object.assign(p, { target_x: x, target_y: y })
+        }
         const cur = p.action === 'Show labels' ? v.labels : v
         if (cur) {
           for (const k of [
@@ -143,8 +148,8 @@ const OverlayTools = (() => {
   const dragMode = (s) =>
     adding(s) && s.params.kind && s.params.kind !== 'Selection'
       ? s.params.kind
-      : editing(s) && s.params.action === 'Move'
-        ? 'Move'
+      : editing(s) && ['Move', 'Move to'].includes(s.params.action)
+        ? s.params.action
         : ''
   function help(s) {
     if (!applies(s.op)) return ''
@@ -159,6 +164,7 @@ const OverlayTools = (() => {
         }[s.params.kind || 'Selection']
       : {
           'Set position': 'Channel, Z slice and time point count from 1. Zero follows every plane.',
+          'Move to': 'Click a new upper left corner on the image. For text, click the anchor.',
           Move: 'Drag on the image to move the chosen items. Hold Alt to pan.',
           Rotate: 'Positive angles turn clockwise. Text turns around its anchor.',
           'Line width': 'Only the drawn outline changes. The measurement width stays the same.',
@@ -263,7 +269,7 @@ const OverlayTools = (() => {
   function drag(g, x, y, shift, scale) {
     const { x: x0, y: y0, kind } = g
     if (kind === 'Move') return { type: 'line', x1: x0, y1: y0, x2: x, y2: y, width: 1 }
-    if (kind === 'Text') return { type: 'point', points: [[x, y]] }
+    if (kind === 'Text' || kind === 'Move to') return { type: 'point', points: [[x, y]] }
     if (kind === 'Path') {
       const [a, b] = g.points.at(-1)
       if (Math.hypot(x - a, y - b) * scale > 1.3 && g.points.length < 4500) g.points.push([x, y])
@@ -287,6 +293,7 @@ const OverlayTools = (() => {
     const v = drag(g, x, y, shift, scale)
     if (g.kind === 'Move')
       return { dx: Math.round((g.dx + x - g.x) * 100) / 100, dy: Math.round((g.dy + y - g.y) * 100) / 100 }
+    if (g.kind === 'Move to') return { target_x: x, target_y: y }
     if (g.kind === 'Text') return { x, y }
     if (g.kind === 'Path') {
       if (g.points.length < 2) return
@@ -337,7 +344,7 @@ const OverlayTools = (() => {
       const indices = numbers(value)
       if (
         indices === null ||
-        (['Select', 'Update'].includes(action) &&
+        (['Select', 'Update', 'Move to'].includes(action) &&
           indices !== 'last' &&
           RegionSeries.parse(indices, 5000)?.length !== 1)
       )
@@ -451,6 +458,8 @@ const OverlayTools = (() => {
       return edit('Fill', m[1], { fill: m[2], fill_opacity: +(m[3] || 100) })
     if ((m = s.match(/^rename items (.+?) (?:to )?["“]([^"”]{1,110})["”]$/i)))
       return edit('Rename', m[1], { label: m[2] })
+    if ((m = s.match(/^move items (.+?) to \(?(\d+(?:\.\d+)?) *, *(\d+(?:\.\d+)?)\)?(?: ?px)?$/i)))
+      return edit('Move to', m[1], { target_x: +m[2], target_y: +m[3] })
     if ((m = s.match(/^move items (.+?) (?:by )?(\d+(?:\.\d+)?) ?(?:px|pixels?) (left|right|up|down)$/i))) {
       const dir = m[3].toLowerCase(),
         amount = +m[2] * (['left', 'up'].includes(dir) ? -1 : 1)

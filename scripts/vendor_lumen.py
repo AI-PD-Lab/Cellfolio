@@ -93,6 +93,12 @@ def files(read):
             source = option_readers(source)
         elif name == "overlay_render":
             source = overlay_painter(source)
+        elif name == "ops/overlay_extra":
+            source = source.replace(
+                "    items = [(i, o) for i, o in enumerate(img.overlay, 1) if o in _overlay_shaped(img)]",
+                "    shapes = {id(o) for o in _overlay_shaped(img)}\n"
+                "    items = [(i, o) for i, o in enumerate(img.overlay, 1) if id(o) in shapes]",
+            )
         elif name == "ops/extras":
             source = source[: source.index('@op("script.run_ij_macro"')].rstrip() + "\n"
         yield "core/" + name + ".py", "\n".join(line.rstrip() for line in source.splitlines()).rstrip() + "\n"

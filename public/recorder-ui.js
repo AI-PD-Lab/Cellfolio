@@ -46,6 +46,13 @@ function recordedReading(r, jump = false) {
       getProfile: 'Profile',
       nResults: 'Rows',
       bitDepth: 'Bit depth',
+      'Overlay.getBounds': 'Annotation bounds',
+      'Overlay.getType': 'Annotation type',
+      'Overlay.indexAt': 'Top annotation index',
+      'Overlay.hidden': 'Annotations hidden',
+      'Overlay.size': 'Annotation count',
+      'Overlay.getSize': 'Annotation count',
+      'Overlay.removeRois': 'Matching annotations',
     }[call] || call
   const format = (n) => (Number.isFinite(n) ? Number(n.toPrecision(6)).toString() : String(n))
   const detail = []
@@ -55,7 +62,7 @@ function recordedReading(r, jump = false) {
   for (const [key, n] of Object.entries(stats))
     detail.push(
       ({ sd: 'SD', min: 'Min', max: 'Max', mean: 'Mean', pixels: 'Pixels', peak: 'Peak bin' }[key] ||
-        key[0].toUpperCase() + key.slice(1)) +
+        (key === 'item' && call.startsWith('Overlay.') ? 'Index' : key[0].toUpperCase() + key.slice(1))) +
         ' ' +
         format(n) +
         (key === 'area' && areaUnit ? ' ' + areaUnit : ''),

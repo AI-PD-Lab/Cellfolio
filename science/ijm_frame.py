@@ -201,7 +201,8 @@ class Frame:
                 k = record.op.id
                 if k not in UNCHANGED and (
                     k.startswith(("stacks.", "image.", "type.", "color."))
-                    or k in ("adjust.coordinates", "process.enhance_contrast", "results.to_image")
+                    or k
+                    in ("adjust.coordinates", "process.enhance_contrast", "results.to_image", "overlay.flatten")
                 ):
                     self.stale = args[0][:80]
                     self.position.clear()

@@ -569,6 +569,13 @@ test('Keep ambiguous drawing requests out of local annotation edits', () => {
     fill: '#23aAbB',
     fill_opacity: 75,
   })
+  assert.deepEqual(O.request('Move annotation 2 to (46.5, 37)').step.values, {
+    action: 'Move to',
+    indices: '2',
+    target_x: 46.5,
+    target_y: 37,
+  })
+  assert.equal(O.request('Move annotations 1 and 2 to 24, 18'), null)
   assert.deepEqual(O.request('Pin overlay 2 to frame 3').step.values, {
     action: 'Set position',
     indices: '2',

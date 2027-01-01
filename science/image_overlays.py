@@ -24,6 +24,7 @@ ACTIONS = [
     "Show labels",
     "Hide labels",
     "Move",
+    "Move to",
     "Scale",
     "Rotate",
     "Set position",
@@ -44,6 +45,7 @@ GUIDE = (
     "Text anchors to its baseline. Positive text angles turn counterclockwise. "
     "Paths take a JSON list of [[x,y],[x,y],…] strokes. "
     "Manage by one-based list numbers, for example 3,1-2, blank for all or last for the top item. "
+    "Move to places a drawing’s upper left corner or a text anchor at target_x, target_y (px). "
     "Set position uses one-based C, Z and T, zero for all. A selection keeps its measurement width. "
     "Line width changes the visible outline only. Raw measurements ignore visibility. "
     "Use includeOverlays to inspect layer order, coordinates, names and pinning."
@@ -283,6 +285,11 @@ def revise(img, row, p, seq, total, selection=None):
     a = p["action"]
     r = dict(row)
     typ = r["type"]
+    if a == "Move to":
+        require(total == 1 and typ in DRAWINGS, "Choose one drawing or caption to position.")
+        x, y = (r["x"], r["y"]) if typ == "text" else bounds(r)[:2]
+        p = dict(p, action="Move", dx=p["target_x"] - x, dy=p["target_y"] - y)
+        a = "Move"
     if a == "Rename":
         name = short(p["label"], 110, "name").strip()
         r["name"] = name if total == 1 else f"{name} {seq}"
@@ -407,6 +414,8 @@ def revise(img, row, p, seq, total, selection=None):
         Param("label", "string", "", "Name"),
         choice("labels", "Use", LABELS),
         choice("place", "Place", ["Above", "Center", "Below", "Inside"]),
+        number("target_x", "X (px)", 0, 0, 1000000),
+        number("target_y", "Y (px)", 0, 0, 1000000),
         number("dx", "Right (px)", 0, -1000000, 1000000),
         number("dy", "Down (px)", 0, -1000000, 1000000),
         number("sx", "Width ×", 1, 0.001, 1000),
@@ -425,6 +434,10 @@ def edit(ctx, **p):
     items = img.overlay
     picked = ids(p["indices"], items)
     require(picked or a in ("Show", "Hide", "Show labels", "Hide labels"), "Add an annotation before editing.")
+    if a == "Line width" and not p["indices"].strip():
+        strokes = regions.AREA_TYPES | regions.LINE_TYPES | {"arrow", "strokes"}
+        picked = [i for i in picked if items[i]["type"] in strokes]
+        require(picked, "Add an outline before setting the line width.")
     at = set(picked)
     if a == "Select":
         require(len(picked) == 1, "Choose one outline to select.")
