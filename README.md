@@ -10,7 +10,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 [![Desktop](https://img.shields.io/badge/desktop-3.8.0-6947dc)](#quick-start)
 ![Source version](https://img.shields.io/badge/source%20version-3.9.0--dev-536785)
-[![Artwork](https://img.shields.io/badge/icons-6%2C546-008784)](#artwork-and-credits)
+[![Artwork](https://img.shields.io/badge/icons-6%2C586-008784)](#artwork-and-credits)
 [![Data methods](https://img.shields.io/badge/data%20methods-297-286ab1)](docs/reference/data.md)
 [![Image tools](https://img.shields.io/badge/image%20tools-431-b24a79)](docs/reference/images.md)
 [![MCP](https://img.shields.io/badge/desktop%20MCP-105%20tools-5144aa)](docs/mcp.md)
@@ -21,7 +21,7 @@ Cellfolio is a local scientific illustration and analysis workspace. Draw biolog
 
 <p align="center"><img src="docs/images/workspace.png" width="1060" alt="Cellfolio with the Bio icons drawer and a three-panel figure showing two cells, their measured fluorescence traces and six frames of a simulated image stack"></p>
 
-<p align="center"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack"><b>Download this editable figure</b></a> · <a href="docs/guide.md">Follow the measurements from the image to the graph</a></p>
+<p align="center"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack"><b>Download this editable figure</b></a> · <a href="docs/guide.md">Follow the measurements from the image to the graph</a></p>
 
 ## Quick start
 
@@ -42,7 +42,7 @@ The current source includes **Compare graphs**, synchronized image playback, liv
 
 **Looking for 3.6.0?** Get the [3.6.0 installers on AI-PD-Lab](https://github.com/AI-PD-Lab/Cellfolio/releases/tag/v3.6.0) or [on Jetzu](https://github.com/Jetzu/Cellfolio/releases/tag/v3.6.0).
 
-**Already have Cellfolio?** Choose **Home → Templates**, search for **paired cells** and open the [paired cells example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). Double-click a cell to adjust the illustration or double-click the plot to see the series. Open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
+**Already have Cellfolio?** Choose **Home → Templates**, search for **paired cells** and open the [paired cells example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack). Double-click a cell to adjust the illustration or double-click the plot to see the series. Open the image strip in **Image Lab** to inspect both measurement regions and all 26 frames.
 
 <details>
 <summary>Run the editor from source</summary>
@@ -65,7 +65,7 @@ Use **⌘ K** or **Ctrl K** to find a tool, pin a favorite or assign a shortcut.
 
 ### Build a figure from measurements
 
-Panel **c** in the [example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack) is a simulated time series. Two circular regions define the measurements. The worksheet contains one row per region per frame. The graph draws both traces from that worksheet. Change a measurement and the linked series updates.
+Panel **c** in the [example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack) is a simulated time series. Two circular regions define the measurements. The worksheet contains one row per region per frame. The graph draws both traces from that worksheet. Change a measurement and the linked series updates.
 
 <p align="center"><img src="docs/images/measure-stack.png" width="930" alt="Image Lab showing the two circular measurement regions, histogram, Magma color map and 26-frame time slider"></p>
 
@@ -79,7 +79,7 @@ Panel **c** in the [example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/m
 
 ### Trace a moving signal
 
-Open [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) and double-click the image strip. In **Image Lab → Plots**, select a kymograph and choose **Edit scan**. Move a trace anchor to see how it changes the measured velocity. Each channel has its own measurement table, graph and linked caption.
+Open [Motion along a path](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) and double-click the image strip. In **Image Lab → Plots**, select a kymograph and choose **Edit scan**. Move a trace anchor to see how it changes the measured velocity. Each channel has its own measurement table, graph and linked caption.
 
 <p align="center"><img src="docs/images/motion-map.png" width="930" alt="Three frames of a simulated movie and two distance–time plots showing signals moving in opposite directions along the same curve"></p>
 
@@ -87,7 +87,7 @@ In the development build, open [Follow moving signals](docs/steps.md#revise-play
 
 ### Assemble a publication figure
 
-Open the [editable panel example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) and choose **Layout → Assemble figure**. Drag panels into a new order, span rows and columns, and fit the page to the artwork. Change the measured region in panel **c** to update the graph in **b**.
+Open the [editable panel example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) and choose **Layout → Assemble figure**. Drag panels into a new order, span rows and columns, and fit the page to the artwork. Change the measured region in panel **c** to update the graph in **b**.
 
 Choose **Images → Picture frame** to give a photograph, micrograph or icon a fixed place on the page. Rotate the contents independently, swap one image for another or keep the frame empty while arranging the layout.
 
@@ -103,7 +103,7 @@ Choose **Bio icons** for 6,244 illustrations. Start with one of 154 adjustable d
 
 <p align="center"><img src="docs/images/pattern-studio.png" width="930" alt="Pattern Studio showing fourteen individual blood cells and a second editable brush for the vessel wall"></p>
 
-<p align="center"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack">Open the editable vessel example</a></p>
+<p align="center"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack">Open the editable vessel example</a></p>
 
 <p align="center"><img src="docs/images/dna-styles.png" width="860" alt="Six editable DNA drawings with paired and unpaired strands"></p>
 
@@ -121,7 +121,7 @@ Open **File → Figure steps** to reveal a mechanism, trace a graph or move a gr
 
 ### Keep a figure linked to its data
 
-Open [Paired tasks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) and edit one score in the Shape worksheet. The graph, estimate and confidence interval update together. The plots share their vertical range, even when a legend or longer axis labels take up more room. Choose **Match graphs** to change the link or arrange a row, column or grid.
+Open [Paired tasks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) and edit one score in the Shape worksheet. The graph, estimate and confidence interval update together. The plots share their vertical range, even when a legend or longer axis labels take up more room. Choose **Match graphs** to change the link or arrange a row, column or grid.
 
 <p align="center"><img src="docs/images/paired-tasks.png" width="930" alt="An editable three-panel figure of simulated paired scores, with sample sizes and intervals linked to the source data"></p>
 
@@ -131,9 +131,9 @@ Open [Paired tasks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/
 
 Open **Graphs → Compare graphs** to see how the same worksheet looks as a scatter plot, a distribution or a set of traces. Choose up to six panels and change their order, labels and style. Edit the source once to update the linked page. **Reveal in order** adds a presentation step for each panel.
 
-<p align="center"><a href="https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack"><img src="docs/images/compare-graphs.png" width="930" alt="Comparing grouped signals, separate panels, two overlaid measurements and a distribution in Cellfolio"></a></p>
+<p align="center"><a href="https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack"><img src="docs/images/compare-graphs.png" width="930" alt="Comparing grouped signals, separate panels, two overlaid measurements and a distribution in Cellfolio"></a></p>
 
-[Try these simulated signals](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack) · [Choose columns](docs/graphs.md#compare-graphs) · [Revise the page in chat](docs/mcp.md#compare-graphs-in-chat)
+[Try these simulated signals](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack) · [Choose columns](docs/graphs.md#compare-graphs) · [Revise the page in chat](docs/mcp.md#compare-graphs-in-chat)
 
 ### Compare models and report uncertainty
 
@@ -186,7 +186,7 @@ Switch to **ML icons** for 342 components and 16 starter figures. Build a model 
 
 ### Add an editable equation
 
-Choose **Text → Equation** and pick one of 24 examples. Insert a fraction, matrix or Greek letter, then edit the TeX in place. The [attention example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/attention-equation.cfpack) pairs an editable formula with solid blocks. Double-click the equation to change the expression, size, color or accessible label.
+Choose **Text → Equation** and pick one of 24 examples. Insert a fraction, matrix or Greek letter, then edit the TeX in place. The [attention example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/attention-equation.cfpack) pairs an editable formula with solid blocks. Double-click the equation to change the expression, size, color or accessible label.
 
 <p align="center"><img src="docs/images/equation-editor.png" width="930" alt="The equation editor shows the attention formula, its TeX source, a gallery of examples and buttons for fractions, integrals and matrices"></p>
 
@@ -211,22 +211,22 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 
 **[Browse all 47 projects by preview](docs/gallery.md)**. Download a `.cfpack` and choose **Home → Open file**. Save a `.cellfolio` copy to keep your changes. The example measurements are simulated.
 
-**[Browse nine editable workbooks](docs/workbooks.md)** to try all 297 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
+**[Browse nine editable workbooks](docs/workbooks.md)** to try all 297 data methods, 431 image operations and 104 layer effects. Start with [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack). Double-click the raincloud plot to edit the worksheet. To try it from a blank figure, type `/plot data:raincloud` in chat.
 
 | Example | What to try |
 | --- | --- |
 | [Measure simulated spots](docs/one-chat.md) | Build a diagram, resize layers and plot measurements in the same conversation. |
-| [Paired cells](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack) | Follow an image measurement through the worksheet to a line graph. |
-| [Motion along a path](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) | Adjust two traces independently and compare signed velocities in a simulated two-channel movie. |
-| [Paired tasks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) | Edit the simulated scores to update paired changes, confidence intervals, site counts and common axes. |
-| [Linked report](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/linked-report.cfpack) | Follow the contents to an editable drawing. Move a page and watch the references update. |
-| [Editable panel grid](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) | Reflow three panels or export each panel separately while keeping the measurements linked. |
-| [Multi-panel figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack) | Change a panel, label and chart without flattening the figure. |
-| [Circulating cells](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack) | Double-click a blood cell to edit its position, size or angle. Cut the vessel wall to expose a section. |
-| [DNA brushes](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) | Shorten one strand and move the path handles. |
-| [T cell and IgG](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack) · [Eight antibody formats](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/antibody-parts.cfpack) | Recolor a group or change a single domain. |
-| [Vesicle](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/vesicle.cfpack) | Edit the membrane shape. |
-| [Solid model blocks](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack) | Adjust dimensions, feature labels, links and colors. |
+| [Paired cells](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/cell-pair.cfpack) | Follow an image measurement through the worksheet to a line graph. |
+| [Motion along a path](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-along-a-path.cfpack) | Adjust two traces independently and compare signed velocities in a simulated two-channel movie. |
+| [Paired tasks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) | Edit the simulated scores to update paired changes, confidence intervals, site counts and common axes. |
+| [Linked report](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/linked-report.cfpack) | Follow the contents to an editable drawing. Move a page and watch the references update. |
+| [Editable panel grid](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-panels.cfpack) | Reflow three panels or export each panel separately while keeping the measurements linked. |
+| [Multi-panel figure](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack) | Change a panel, label and chart without flattening the figure. |
+| [Circulating cells](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack) | Double-click a blood cell to edit its position, size or angle. Cut the vessel wall to expose a section. |
+| [DNA brushes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) | Shorten one strand and move the path handles. |
+| [T cell and IgG](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack) · [Eight antibody formats](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/antibody-parts.cfpack) | Recolor a group or change a single domain. |
+| [Vesicle](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/vesicle.cfpack) | Edit the membrane shape. |
+| [Solid model blocks](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack) | Adjust dimensions, feature labels, links and colors. |
 
 ## File exchange
 
@@ -255,7 +255,7 @@ File formats preserve different information. Keep the original projects and revi
 
 [Paste cells or attach a worksheet](docs/mcp.md#paste-cells-or-attach-a-worksheet), [revise a plotted series](docs/mcp.md#revise-a-graph-in-chat), [compare filtered pixels](docs/mcp.md#compare-an-image-in-chat), [trace an editable icon](docs/mcp.md#turn-an-image-into-an-icon) or [place a draft beside an existing graph](docs/mcp.md#place-a-draft-on-the-current-page). Review the inputs and preview the page before inserting a result.
 
-[Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, [plot the area of each object](docs/mcp.md#plot-measurements-from-a-preview) and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
+[Make a complete figure in one chat](docs/one-chat.md). Measure 30 simulated spots, [plot the area of each object](docs/mcp.md#plot-measurements-from-a-preview) and draw the workflow above the results. Change the threshold to update the graph. [Download the editable figure](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack).
 
 **The project MCP server** works with saved copies. The development build exposes 105 tools. One of them, `edit_figure`, supports 95 editing operations. Ask a client to inspect the available methods, plan a multi-step edit, preview the result and save a new revision. Only connect trusted clients.
 

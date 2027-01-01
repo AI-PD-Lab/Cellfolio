@@ -12,11 +12,11 @@ For a short example that combines both collections, [measure simulated spots and
 
 | Download | Examples | Pages | What to explore |
 | --- | ---: | ---: | --- |
-| [Choosing a graph](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack) | 89 | 49 | Paired values, distributions, maps, intervals, flows and 3D views |
-| [Planning and preparing data](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/planning-and-data.cfpack) | 57 | 30 | Study size, simulation, reshaping and summaries |
-| [Comparing groups](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/group-comparisons.cfpack) | 55 | 30 | Differences, contrasts, counts and pooled estimates |
-| [Models and outcomes](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/models-and-outcomes.cfpack) | 54 | 29 | Regression, survival, agreement and model performance |
-| [Patterns and time series](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/patterns-and-series.cfpack) | 42 | 24 | Signals, clusters, predictions and dimension reduction |
+| [Choosing a graph](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/choosing-a-graph.cfpack) | 89 | 49 | Paired values, distributions, maps, intervals, flows and 3D views |
+| [Planning and preparing data](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/planning-and-data.cfpack) | 57 | 30 | Study size, simulation, reshaping and summaries |
+| [Comparing groups](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/group-comparisons.cfpack) | 55 | 30 | Differences, contrasts, counts and pooled estimates |
+| [Models and outcomes](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/models-and-outcomes.cfpack) | 54 | 29 | Regression, survival, agreement and model performance |
+| [Patterns and time series](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/patterns-and-series.cfpack) | 42 | 24 | Signals, clusters, predictions and dimension reduction |
 
 **Change a value.** In *Choosing a graph*, double-click the raincloud plot on page 1. Set the first value under Reference to 17 and apply the change. The plot in Distributions updates from the same worksheet. Choose **Undo** to restore both copies. Each other method uses a separate worksheet.
 
@@ -30,10 +30,10 @@ For a short example that combines both collections, [measure simulated spots and
 
 | Download | Examples | Pages | What to explore |
 | --- | ---: | ---: | --- |
-| [Light and color](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/light-and-color.cfpack) | 123 | 15 | Channels, contrast, restoration, filters and pixel calculations |
-| [Geometry and measurements](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack) | 130 | 15 | Regions, overlays, measurements and line scans |
-| [Labels and trajectories](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/labels-and-trajectories.cfpack) | 178 | 18 | Segmentation, stacks, alignment and tracking |
-| [Layer effects](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/layer-effects.cfpack) | 104 | 12 | Grading, optics, texture, shadows and relief |
+| [Light and color](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/light-and-color.cfpack) | 123 | 15 | Channels, contrast, restoration, filters and pixel calculations |
+| [Geometry and measurements](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/geometry-and-measurements.cfpack) | 130 | 15 | Regions, overlays, measurements and line scans |
+| [Labels and trajectories](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/labels-and-trajectories.cfpack) | 178 | 18 | Segmentation, stacks, alignment and tracking |
+| [Layer effects](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/workbooks/layer-effects.cfpack) | 104 | 12 | Grading, optics, texture, shadows and relief |
 
 **Follow a moving signal.** On page 14 of *Geometry and measurements*, double-click the kymograph image. Open **Steps**, edit the last step and open the line scan. Move an anchor, preview the map and update the step. Choose **Place copy** to keep both versions.
 

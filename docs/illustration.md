@@ -6,7 +6,7 @@ Use **Find** (⌘ K or Ctrl K) to jump to a tool by name. Some actions need a se
 
 ## Assemble a figure
 
-Choose **Layout → Assemble figure** or open the [editable example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack) with **File → Open project**. Try a DNA diagram above two plots, a grid of four graphs or your own selected artwork with two plots below. Give the figure a title and caption, choose a palette and preview the layout. Cellfolio creates a new project and keeps the original in Projects.
+Choose **Layout → Assemble figure** or open the [editable example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/figure-assembly.cfpack) with **File → Open project**. Try a DNA diagram above two plots, a grid of four graphs or your own selected artwork with two plots below. Give the figure a title and caption, choose a palette and preview the layout. Cellfolio creates a new project and keeps the original in Projects.
 
 <p align="center"><img src="images/figure-assembly.png" width="1060" alt="Editable three-panel figure with paired DNA strands, an interval band and a box plot"></p>
 
@@ -61,7 +61,7 @@ Copies inherit the layer settings until you change them. If you change spacing o
 
 ## DNA brushes
 
-Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and drag on the canvas. Try the [editable DNA style sheet](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) to compare letters, color blocks, beads, a helix, a ladder and a single strand.
+Open **Brushes → Base pairs**, choose a line, arc, ring or freehand path and drag on the canvas. Try the [editable DNA style sheet](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/dna-brushes.cfpack) to compare letters, color blocks, beads, a helix, a ladder and a single strand.
 
 <p align="center"><img src="images/dna-styles.png" width="960" alt="Six DNA brush styles on an editable page"></p>
 
@@ -74,7 +74,7 @@ Double-click a drawing to edit it. Drag a colored square to shorten one strand, 
 
 ## Edit icon parts
 
-Open the [T cell and IgG example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack) with **File → Open project**. Double-click the T cell, or select it and choose **Edit parts**. Pick **Nucleus** in Layers. Drag a corner to resize it, then use a color overlay to change its tint while keeping the texture. **Apply changes** updates the figure. Undo restores the previous version.
+Open the [T cell and IgG example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/icon-parts.cfpack) with **File → Open project**. Double-click the T cell, or select it and choose **Edit parts**. Pick **Nucleus** in Layers. Drag a corner to resize it, then use a color overlay to change its tint while keeping the texture. **Apply changes** updates the figure. Undo restores the previous version.
 
 <p align="center"><img src="images/icon-parts.png" width="1060" alt="T cell with its nucleus selected, named layers on the left and shade, border and size controls on the right"></p>
 
@@ -82,7 +82,7 @@ Open the [T cell and IgG example](https://github.com/Jetzu/Cellfolio/raw/refs/he
 - **Adjust the drawing.** Drag a part or use the arrow keys to move it. Use the top handle to rotate. Set the dimensions in the icon’s own coordinates. Adjust shade, saturation, opacity, gradients and borders. Select a single curve to edit its nodes.
 - **Reuse an edit.** Select matching icons before editing, or check **All matching icons**. **Save to My icons** stores an editable local variant. **Separate to canvas** moves the selected detail onto a separate layer. Use **Reset icon** to revert to the library drawing.
 
-Search **editable antibody** or open the [eight antibody schematics](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/antibody-parts.cfpack). Try selecting one Fab arm and then a single variable domain. The drawings are schematic and use different scales.
+Search **editable antibody** or open the [eight antibody schematics](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/antibody-parts.cfpack). Try selecting one Fab arm and then a single variable domain. The drawings are schematic and use different scales.
 
 <p align="center"><img src="images/antibody-parts.png" width="960" alt="One Fab arm selected in the editor with controls for its heavy and light chains"></p>
 
@@ -239,17 +239,17 @@ Select intersecting paths and open **Vector fill**. Click enclosed areas to pain
 
 ## Machine learning
 
-Open **Icons → ML icons → Templates** and choose [U-Net](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/unet.cfpack). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **342 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
+Open **Icons → ML icons → Templates** and choose [U-Net](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/unet.cfpack). Change the feature dimensions, move the stages or replace the labels. To start from individual pieces, drag from **342 ML icons** or search for a term like `KV cache`, `patch merging` or `graph readout`.
 
 <p align="center"><img src="images/ml-solid.png" width="1060" alt="Editable U-Net diagram with three skip paths between encoder and decoder blocks alongside the ML icon library"></p>
 
 | Tool | What you can build |
 | --- | --- |
 | **Block** | Choose from 297 layer and operation labels or type your own. Add dimensions, set the color and stack up to eight layers. |
-| **Block style** | Try the [solid U-Net](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack). Use the stage palette or pick one color. Labels switch to black or white for contrast. [Preview the controls](ml.md#choose-a-block-style). |
+| **Block style** | Try the [solid U-Net](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/solid-blocks.cfpack). Use the stage palette or pick one color. Labels switch to black or white for contrast. [Preview the controls](ml.md#choose-a-block-style). |
 | **Network** | Enter a sequence like `5, 8, 6, 2` to draw a connected network. Ungroup it to move neurons individually. |
 | **Chart** | Paste a spreadsheet range or import CSV or TSV. Choose from [ten graph types](#scientific-graphs). Double-click a plot to edit its data. |
-| **Templates** | Start with one of 16 editable figures, including [LoRA](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/lora.cfpack), [ViT](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/vit.cfpack), [image–text contrastive learning](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/clip.cfpack) and [model evaluation](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/ml/model-metrics.cfpack). |
+| **Templates** | Start with one of 16 editable figures, including [LoRA](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/lora.cfpack), [ViT](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/vit.cfpack), [image–text contrastive learning](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/clip.cfpack) and [model evaluation](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/ml/model-metrics.cfpack). |
 
 <p align="center"><img src="images/ml-charts.png" width="1060" alt="Four editable plots showing training loss, model comparison, a confusion matrix and predictions using synthetic values"></p>
 
@@ -356,7 +356,7 @@ Start with **Remove edge background** for a plain backdrop. Adjust tolerance unt
 
 ### Draw a membrane along a path
 
-Press **B** or open **Brushes**. Choose a line, arc, ring or freehand path and drag on the canvas. Start with a pattern or select a built-in icon and click **Brush**. The [example vesicle](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/vesicle.cfpack) opens as an editable figure.
+Press **B** or open **Brushes**. Choose a line, arc, ring or freehand path and drag on the canvas. Start with a pattern or select a built-in icon and click **Brush**. The [example vesicle](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/vesicle.cfpack) opens as an editable figure.
 
 <p align="center"><img src="images/brush.png" width="960" alt="Vesicle with a lipid bilayer ring, draggable anchors and controls for pattern, size, spacing and angle"></p>
 
@@ -380,7 +380,7 @@ DNA cuts snap between bases. Leave at least three positions and one base on each
 4. Click a single repeat in the preview. Drag it along the path or hold Shift to move it away from the centerline. You can also replace, flip, duplicate or remove it. Direct adjustments fix the repeat positions. **Redistribute** restores automatic placement.
 5. Apply the brush. Double-click it to return to Pattern Studio. **Place source layers** puts a fresh editable copy on the page. **Separate** converts all repeats to independent layers. **Save artwork** adds the stroke to the figure and opens the artwork library for reuse.
 
-Try [Circulating cells](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack). The wall and cell brush follow the same initial path and remain independently editable. A pattern accepts 1–40 layers, up to 8 MB of source artwork, and a fixed count of up to 240 repeats. Separating a pattern must fit the page limit of 1,500 layers.
+Try [Circulating cells](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/circulating-cells.cfpack). The wall and cell brush follow the same initial path and remain independently editable. A pattern accepts 1–40 layers, up to 8 MB of source artwork, and a fixed count of up to 240 repeats. Separating a pattern must fit the page limit of 1,500 layers.
 
 ### Draw in symmetry
 

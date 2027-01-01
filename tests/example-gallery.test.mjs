@@ -12,7 +12,7 @@ const names = (folder, suffix) =>
     .filter((f) => f.endsWith(suffix))
     .map((f) => f.slice(0, -suffix.length).split(sep).join('/'))
     .sort()
-const base = 'https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/'
+const base = 'https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/'
 
 test('Every gallery entry downloads a native editable copy with the complete project', () => {
   const sources = names('examples', '.cellfolio')
@@ -47,8 +47,14 @@ test('Every gallery entry downloads a native editable copy with the complete pro
       .map((n) => 'docs/' + n),
   ]) {
     const text = readText(f)
+    for (const [url, repo, file] of text.matchAll(
+      /https:\/\/github\.com\/([^/]+)\/Cellfolio\/raw\/refs\/heads\/main\/docs\/((?:lessons|downloads)\/[\w./-]+)/g,
+    )) {
+      assert.equal(repo, 'AI-PD-Lab', f + ' → ' + url)
+      assert.ok(read('docs/' + file).length, f + ' → ' + file)
+    }
     for (const [, url] of text.matchAll(
-      /https:\/\/github\.com\/Jetzu\/Cellfolio\/raw\/refs\/heads\/main\/docs\/downloads\/([\w/-]+\.cfpack)/g,
+      /https:\/\/github\.com\/AI-PD-Lab\/Cellfolio\/raw\/refs\/heads\/main\/docs\/downloads\/([\w/-]+\.cfpack)/g,
     )) {
       assert.ok(links.includes(base + url), f + ' → ' + url)
     }

@@ -204,7 +204,7 @@ for (const [label, items] of sections) {
     const png = await renderer.png(page, { width: 660 })
     const path = 'images/gallery/' + name + '.png'
     save(path, Buffer.from(png.bytes, 'base64'))
-    const link = 'https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/' + name + '.cfpack'
+    const link = 'https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/' + name + '.cfpack'
     const pages = result.report.pages > 1 ? ' · ' + result.report.pages + ' pages' : ''
     const unit =
       data.length >= 1000000

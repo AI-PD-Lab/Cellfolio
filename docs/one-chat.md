@@ -4,7 +4,7 @@
 
 For an example with a pasted table, try [plotting accuracy and loss](ml.md#plot-accuracy-and-loss-in-one-chat).
 
-In chat, type `/example Measuring simulated spots` and choose **Open copy**. You can also [download the editable figure](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack) and open the `.cfpack` with **Home → Open file**. The image contains 30 simulated spots. Its analysis measures the area of each connected object in the mask. The histogram reads those measurements from a linked worksheet.
+In chat, type `/example Measuring simulated spots` and choose **Open copy**. You can also [download the editable figure](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/measuring-simulated-spots.cfpack) and open the `.cfpack` with **Home → Open file**. The image contains 30 simulated spots. Its analysis measures the area of each connected object in the mask. The histogram reads those measurements from a linked worksheet.
 
 <p align="center"><img src="images/one-chat.png" width="1040" alt="The assistant checks the layout of a four-step diagram above the binary mask and a histogram of the areas of 30 simulated spots."></p>
 

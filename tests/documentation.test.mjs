@@ -93,6 +93,8 @@ test('README, artwork sources and documented tool lists describe the checked-in 
     ),
   )
   assert.ok(main.includes(library.length.toLocaleString('en-US') + ' included icons'))
+  assert.ok(main.includes('icons-' + encodeURIComponent(library.length.toLocaleString('en-US')) + '-'))
+  assert.ok(main.includes('MCP-' + tools.length + '%20tools-'))
   const groups = Object.groupBy(catalog, (o) =>
     o.reactome
       ? 'Reactome'

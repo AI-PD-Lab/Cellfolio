@@ -4,13 +4,13 @@
 
 Open **Graphs → Data & graphs** to work on a worksheet and its linked plots. All calculations, graph rendering and export run in the full desktop app.
 
-[Edit the example](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Compare candidate curves](#compare-candidate-curves) · [Arrange results](#arrange-results) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
+[Edit the example](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) · [Compare graphs](#compare-graphs) · [Choose variables](#choose-variables) · [Plan comparisons](#plan-comparisons) · [Compare candidate curves](#compare-candidate-curves) · [Arrange results](#arrange-results) · [Study time to an event](#study-time-to-an-event) · [Align graphs](#align-graphs) · [MCP](mcp.md#match-graphs-and-check-their-data)
 
 <p align="center"><img src="images/paired-tasks.png" width="1030" alt="Three paired plots with a shared vertical range. Each panel includes a linked sample size and a confidence interval."></p>
 
 ## Try a worksheet edit
 
-Open the [three-task project](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) from Home. This example uses simulated site scores. Each panel represents a separate task.
+Open the [three-task project](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/paired-tasks.cfpack) from Home. This example uses simulated site scores. Each panel represents a separate task.
 
 1. Open **Data & graphs** and choose the **Shape scores** worksheet. Change the first Adapted score from 74 to 100. Apply the edit.
 2. Check the first panel. Its mean paired change increases from 5.1 to 7.3 percentage points. The underlying comparison uses Adapted minus Baseline. The other panels keep their own scores.
@@ -34,7 +34,7 @@ Open **Graphs → Compare graphs**. Try the simulated signals, choose a saved wo
 
 ### Read the signal example
 
-Open [Compare signal traces](https://github.com/Jetzu/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack) or find it in **Home → Templates**. The worksheet contains 12 time points for each of three groups. The values are simulated. Choose **File → Figure steps → Play** to reveal one view at a time.
+Open [Compare signal traces](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack) or find it in **Home → Templates**. The worksheet contains 12 time points for each of three groups. The values are simulated. Choose **File → Figure steps → Play** to reveal one view at a time.
 
 | Panel | View | What it shows |
 | --- | --- | --- |
