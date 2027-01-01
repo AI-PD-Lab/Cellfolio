@@ -110,6 +110,7 @@ export const extensions = [
   'public/resources.js',
   'public/project-package.js',
   'public/layer-tree.js',
+  'public/vector-artwork.js',
   'public/master-pages.js',
   'public/diagram-layout.js',
   'public/diagrams.js',

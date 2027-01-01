@@ -368,7 +368,7 @@ async function importLayeredSVG(raw, name) {
     if (g.length) LayerTree.put(o, g)
     if (title) o.layerName = title.slice(0, 100)
     things.push(o)
-    if (things.length > 1500) throw Error('This SVG exceeds 1,500 layers. Export one panel at a time.')
+    if (things.length > 40000) throw Error('This SVG is too large. Export one panel at a time.')
   }
   try {
     const fallback = async (el, title, g) => {
@@ -559,11 +559,14 @@ async function importLayeredSVG(raw, name) {
     }
     await walk(root)
     if (!things.length) throw Error('No visible artwork was found.')
+    const grouped=VectorArtwork.compact(things)
+    if(grouped.parts)notes.add(VectorArtwork.note(grouped))
+    if(grouped.things.length>1500)throw Error('This SVG exceeds 1,500 layers. Export one panel at a time.')
     const project = engine.validate({
       name: name.replace(/\.[^.]+$/, '').slice(0, 100) || 'Imported figure',
       w,
       h,
-      things,
+      things:grouped.things,
       importCredit: root.querySelector('desc')?.textContent,
     })
     return { project, notes: [...notes] }

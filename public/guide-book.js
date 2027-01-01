@@ -161,6 +161,11 @@ const GuideBook = (() => {
         'parts',
       ],
       [
+        'Assemble curves',
+        'Select adjacent curves in one folder and right-click Combine as artwork. To release curves later, choose Expand and use the range preview to select individual paths.',
+        'combineArtwork',
+      ],
+      [
         'Keep an editable copy',
         'Select a panel or group and save it to My icons. Give it a folder and tags. Choose explicitly whether to include linked sources.',
         'saveArtwork',

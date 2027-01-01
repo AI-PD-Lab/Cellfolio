@@ -628,6 +628,7 @@ function createEngine(library) {
         requireValue(
           a.chemical ||
           (o.src == null && o.trace?.illustration && !o.imageLab && !o.vector) ||
+          (o.src == null && o.vector?.paths && !o.imageLab && !o.trace) ||
             (typeof o.src === 'string' && /^data:image\/(?:png|webp|jpeg);base64,[A-Za-z0-9+/=]+$/.test(o.src)),
           'Invalid image',
         )
@@ -639,7 +640,10 @@ function createEngine(library) {
           a.scaleBar = ScaleMarks.settings(o.scaleBar)
         }
         if (typeof o.pdbCode === 'string' && /^(?:[0-9][A-Z0-9]{3}|PDB_[A-Z0-9]{8})$/i.test(o.pdbCode)) a.pdbCode = o.pdbCode.toUpperCase()
-        if (o.vector) {
+        if (o.vector?.paths) {
+          requireValue(!o.trace && !o.imageLab && !o.src && !o.vector.layers, 'Use a single vector drawing.')
+          a.vector = VectorArtwork.validate(o.vector)
+        } else if (o.vector) {
           const { w, h, ink, layers, outline } = o.vector
           requireValue(
             number(w, 1, 4096) &&

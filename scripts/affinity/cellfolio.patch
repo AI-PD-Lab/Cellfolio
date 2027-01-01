@@ -59,6 +59,29 @@
 +    lines.extend(pens.filter_map(|(pen, style)| stroke(r, pen, style, local, false)));
 +    (fills, lines)
  }
+@@ -340,11 +345,13 @@
+     let miter_limit = data.get(0..8).and_then(|b| b.try_into().ok()).map(f64::from_le_bytes).filter(|m| m.is_finite() && *m >= 1.0).unwrap_or(4.0);
+-    // Cap and join bytes are only partly understood: (0, 0) is butt/miter in every clean sample;
+-    // (2, 2) ends plain lines square and brush lines round; joins import round, which never
+-    // looks wrong.
+-    let (cap, join) = match (data.get(8).copied(), data.get(9).copied(), data.get(10).copied()) {
+-        (Some(0), Some(0), _) => (Cap::Butt, Join::Miter),
+-        (Some(0), Some(_), _) => (Cap::Butt, Join::Round),
+-        (Some(2), Some(2), Some(3)) => (Cap::Round, Join::Round),
+-        (Some(2), Some(2), _) => (Cap::Square, Join::Round),
+-        _ => (Cap::Round, Join::Round),
++    // Cap and join are independent, including for solid and dashed strokes.
++    // Preserve all nine combinations emitted by the vector writer.
++    let cap = match data.get(8) {
++        Some(0) => Cap::Butt,
++        Some(1) => Cap::Square,
++        _ => Cap::Round,
++    };
++    let join = match data.get(9) {
++        Some(0) => Join::Miter,
++        Some(1) => Join::Bevel,
++        _ => Join::Round,
+     };
 --- a/crates/affinity/src/model.rs
 +++ b/crates/affinity/src/model.rs
 @@ -382,2 +382,4 @@

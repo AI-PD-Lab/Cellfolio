@@ -1259,8 +1259,8 @@ const AffinityDocuments = (() => {
         if (x + dx <= 0 || x - dx >= w || y + dy <= 0 || y - dy >= h) return
       }
       check(
-        things.length < 1500,
-        'This page exceeds 1,500 layers. Choose another page or the embedded preview.',
+        things.length < 40000,
+        'This page has too many source objects. Choose another page or the embedded preview.',
       )
       o.id = uid()
       o.layerName = label(
@@ -1449,8 +1449,16 @@ const AffinityDocuments = (() => {
     siblings(item.nodes, root)
     if (counts.hidden) notes.add('Hidden layers were omitted. Enable Include hidden layers to keep them.')
     if (!things.length) notes.add('At least one page has no supported visible artwork.')
+    const grouped=VectorArtwork.compact(things,options.curves)
+    if(grouped.parts){
+      notes.add(VectorArtwork.note(grouped))
+      counts.parts=grouped.parts
+      counts.artwork=grouped.layers
+      counts.path-=grouped.parts
+    }
+    check(grouped.things.length<=1500,'This page exceeds 1,500 layers. Try grouping curves as editable parts or choose another page.')
     return {
-      page: { id: uid(), name: item.name, w, h, things, ...(printWidth ? { printWidth } : {}) },
+      page: { id: uid(), name: item.name, w, h, things:grouped.things, ...(printWidth ? { printWidth } : {}) },
       counts,
     }
   }

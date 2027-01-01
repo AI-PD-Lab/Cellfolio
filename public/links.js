@@ -490,6 +490,7 @@ const FigureLinks = (() => {
     for (const entry of [...(o.ribbon?.pins || []), ...(o.ribbon?.tracks || [])])
       record(entry, ['color', 'edge', 'detail'])
     for (const p of Object.values(o.parts || {})) record(p, ['fill', 'stroke', 'end', 'tint'])
+    for (const p of o.vector?.paths || []) record(p, ['fill', 'stroke'])
     for (const p of o.vector?.layers || []) record(p, ['fill', 'stroke', 'color'])
     for (const s of o.trace?.segments || []) record(s, [0])
     if (o.table) {

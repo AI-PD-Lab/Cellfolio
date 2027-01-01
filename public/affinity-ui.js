@@ -120,6 +120,7 @@ async function importAffinityFile(file) {
       tick('hidden', 'Include hidden layers') +
       tick('split', 'Split facing pages') +
       tick('boards', 'Separate artboards', true) +
+      '<label>Curves<select id="af-curves"><option value="auto">Automatic</option><option value="parts">Group as editable parts</option><option value="layers">Separate layers</option></select></label>' +
       '<label>Master content<select id="af-masters"><option value="locked">Locked groups</option><option value="editable">Editable groups</option><option value="omit">Omit</option></select></label>' +
       tick('masterPages', 'Add separate masters') +
       button('links', 'Relink images', 'link') +
@@ -164,6 +165,7 @@ async function importAffinityFile(file) {
     splitSpreads: $a('split').checked,
     splitBoards: $a('boards').checked,
     masters: $a('masters').value,
+    curves: $a('curves').value,
     masterPages: $a('masterPages').checked,
   })
   const close = () => {
@@ -289,6 +291,8 @@ async function importAffinityFile(file) {
       if (!alive() || ticket !== seq) return
       const {
         path = 0,
+        parts = 0,
+        artwork = 0,
         image = 0,
         missing = 0,
         text = 0,
@@ -299,6 +303,8 @@ async function importAffinityFile(file) {
       $a('count').textContent =
         [
           [path, 'curve'],
+          [artwork, 'vector layer'],
+          [parts, 'part'],
           [text, 'text frame'],
           [image, 'image'],
           [missing, 'empty frame'],
@@ -395,7 +401,8 @@ async function importAffinityFile(file) {
   function pages() {
     info = AffinityDocuments.overview(data, opts())
     $a('pages').textContent = info.pages.length === 1 ? '1 page' : info.pages.length + ' pages'
-    $a('about').textContent = [info.savedBy, info.dpi ? Math.round(info.dpi) + ' dpi' : null]
+    const writer = info.savedBy?.replace(/^Cellfolio (\d+\.\d+\.\d+)$/, 'Cellfolio · file version $1')
+    $a('about').textContent = [writer, info.dpi ? Math.round(info.dpi) + ' dpi' : null]
       .filter(Boolean)
       .join(' · ')
     $a('list').innerHTML = info.pages
@@ -500,7 +507,7 @@ async function importAffinityFile(file) {
   })
   click('replace', () => pickVector('.af,.afdesign,.afphoto,.afpub', (next) => importAffinityFile(next)))
   for (const key of ['split', 'boards', 'masterPages']) $a(key).onchange = pages
-  for (const key of ['masters', 'hidden']) $a(key).onchange = schedule
+  for (const key of ['masters', 'hidden', 'curves']) $a(key).onchange = schedule
   $a('target').onchange = update
   root.onsubmit = async (e) => {
     e.preventDefault()

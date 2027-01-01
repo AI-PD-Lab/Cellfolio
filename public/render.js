@@ -79,6 +79,7 @@ function brushPath(o, stroke, color) {
   return result
 }
 function vectorDrawing(v) {
+  if (v.paths) return VectorArtwork.markup(v)
   const line = v.boundary ? 0 : v.outline
   const contour = v.boundary
     ? '<path d="' +
@@ -351,7 +352,7 @@ function partStyle(p, id) {
     )
   return css
 }
-function partMarkup(source, edits, inspect = false) {
+function partMarkup(source, edits, inspect = false, prefix = 'cf-paint-') {
   let slot = 0,
     skip = 0,
     defs = ''
@@ -371,7 +372,7 @@ function partMarkup(source, edits, inspect = false) {
       if (!p && !inspect) return tag
       let attrs = inspect ? ' data-slot="' + index + '"' : ''
       if (p) {
-        const id = 'cf-paint-' + index
+        const id = prefix + index
         if (p.ramp) defs += paintRamp(p, id)
         if (p.tint) defs += tintFilter(p, id)
         if (p.d && name === 'path')
@@ -396,7 +397,7 @@ function partMarkup(source, edits, inspect = false) {
 }
 function partURI(o) {
   if (o.chemical) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partSource(o))
-  if ((!o.parts && !o.inkMap && !o.illustration && !o.trace?.illustration) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
+  if ((!o.parts && !o.inkMap && !o.illustration && !o.trace?.illustration && !o.vector?.paths) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partMarkup(partSource(o), o.parts))
 }
 const layerBlends = [
@@ -988,7 +989,7 @@ function svgThing(o, edit, view) {
   if (o.hidden || o.maskLayer || o.folioHidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   let b = ''
-  if ((o.kind === 'icon' || o.kind === 'image') && !o.chemical && (!o.trace || o.parts)) {
+  if ((o.kind === 'icon' || o.kind === 'image') && !o.chemical && ((!o.trace && !o.vector) || (o.parts && !o.vector?.paths))) {
     // Stretch the whole SVG viewport, including artwork with its own viewBox ratio.
     const intrinsic = o.key && typeof byId !== 'undefined' ? byId[o.key] : null
     const iw = intrinsic?.w || (o.parts ? o.vector?.w || 256 : w),
@@ -1013,8 +1014,12 @@ function svgThing(o, edit, view) {
     const picture = Chemistry.draw(graph)
     b = group('scale(' + w / picture.w + ' ' + h / picture.h + ')', picture.markup)
   }
-  if (o.vector && !o.parts)
-    b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', vectorDrawing(o.vector))
+  if (o.vector && (!o.parts || o.vector.paths)) {
+    const source = o.parts
+      ? partMarkup(partSource(o), o.parts, false, 'cf-vector-' + ++shapeSerial + '-').replace(/^<svg[^>]*>|<\/svg>$/g, '')
+      : vectorDrawing(o.vector)
+    b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', source)
+  }
   if (o.trace && !o.parts) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
   if (o.flip && (o.key || o.src || o.trace || o.vector)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src || o.trace || o.vector)) b = group('translate(0 ' + h + ') scale(1 -1)', b)

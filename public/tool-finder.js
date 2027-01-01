@@ -163,6 +163,10 @@ const ToolFinder = (() => {
           return group.some(PathStudio.shape)
         case 'paths':
           return length && group.every(PathStudio.shape)
+        case 'combineArtwork':
+          return length >= 2 && group.every(Appearance.shape)
+        case 'expandArtwork':
+          return item?.vector
         case 'manyPaths':
           return length >= 2 && group.every(PathStudio.shape)
         case 'parts':

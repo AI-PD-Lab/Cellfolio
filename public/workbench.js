@@ -493,6 +493,8 @@ stage.oncontextmenu = (e) => {
         ...(current().some(o=>o.kind==='text')?[['textStyles','book-type','Project text styles…']]:[]),
         ...(current().some(o=>o.kind==='text')?[['typeFlow','link','Link text frames…']]:[]),
         ...(sel.length===1&&one().parametric ? [['editShape','shapes','Edit shape…']] : []),
+        ...(sel.length===1 && one()?.vector ? [['expandArtwork','ungroup','Expand to curves…']] : []),
+        ...(sel.length>1&&current().every(Appearance.shape)?[['combineArtwork','group','Combine as artwork…']]:[]),
         ['appearance', 'blend', 'Appearance…'],
         ['colorAdjustments','sliders-horizontal','Color adjustments…'],
         ['liveMask', 'scan', 'Live masks…'],

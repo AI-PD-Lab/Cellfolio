@@ -313,7 +313,19 @@ Cellfolio stores the chosen pictures inside the new figure. It never follows a l
 
 Select **Color adjustments** to revise an imported curve, levels, exposure, brightness and contrast, hue and saturation, six-color black and white, inversion, recoloring or selective color. A correction above several layers becomes a separate control on each affected layer. Check overlaps and colors against **Original**. Live Gaussian filters appear under **Effects**. Content clipped to a correction can be recovered in a hidden group by choosing **Include hidden layers**. Masked adjustments and unsupported blend modes are skipped and listed in **Details**.
 
-Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Pictures without names or placement information, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. For dense documents, import fewer pages or use a saved preview.
+Keep the original file. The reader recovers supported curves, multiple fills and strokes, gradients, embedded images, type, tables and some adjustable shapes. It substitutes bundled fonts and approximates spacing, special contours, blends and lighting. Pictures without names or placement information, some master text, adjustment layers and live filters may be missing. Each artboard supports up to 1,500 layers. On complex pages, check how the importer grouped the curves.
+
+### Edit dense vector artwork
+
+In **Open a layered drawing**, leave **Curves** on **Automatic** to keep ordinary pages as separate layers. If a page would exceed the layer limit, Cellfolio collects adjacent, simply painted curves into vector layers. You can also choose **Group as editable parts** on smaller pages, or **Separate layers** for a page that fits. The report lists the number of parts and vector layers.
+
+- **Edit parts** changes individual shapes inside the layer. Select by color, move a path, edit its nodes or save a named selection. Automatic grouping preserves drawing order and folder boundaries. Text, masked layers, filters and complex paints stay separate. Large SVGs use automatic grouping too.
+- To make your own vector layer, select adjacent curves, rectangles or ellipses in one folder. Right-click and choose **Combine as artwork**. Name the layer and choose **Combine**. Rectangles and ellipses become paths. Choose **Keep original layers** to add the new layer as a copy.
+- To edit some curves directly on the canvas, select the vector artwork and choose **Expand**. Pick all parts, a saved set or a range. The preview highlights the chosen paths. The other parts stay together on either side of the new curves in the layer stack. You can also expand traced images.
+
+<p align="center"><img src="images/expand-curves.png" width="960" alt="Fourteen selected paths highlighted in a larger drawing, with a preview of the layer count after expanding"></p>
+
+Use a copy to preserve named sets. If a crop, mask, adjustment, special stroke or other styling prevents expansion, leave the layer intact and use **Edit parts**. If an imported page still exceeds 1,500 layers after grouping, open a smaller selection or use the saved preview.
 
 ### Save a native drawing
 

@@ -346,7 +346,7 @@ function createAuthoring(engine, library) {
       'Crop icons and images to rect, oval, round, hex, diamond or polygon using normalized coordinates.',
     ],
     partSet: [
-      'action name newName slots group values dx dy',
+      'action name newName slots group values dx dy keep',
       'Store and reuse named selections within an icon, edit their parts, or extract them as canvas layers.',
     ],
     parts: [
@@ -1168,6 +1168,7 @@ function createAuthoring(engine, library) {
     if (o.duplex?.bases) o.duplex.bases = o.duplex.bases.map(change)
     for (const t of o.chart?.style?.tones || []) paint(t)
     for (const v of o.trace?.segments || []) v[0] = change(v[0])
+    for (const p of o.vector?.paths || []) paint(p)
     for (const v of o.vector?.layers || [])
       if (Array.isArray(v)) v[0] = change(v[0])
       else paint(v)
@@ -1655,6 +1656,7 @@ function createAuthoring(engine, library) {
       if (op === 'symbol') return FigureLinks.symbol(d, a, resolve(ids ?? selected), geometry)
       if (op === 'partSet') {
         const layers = resolve(ids ?? selected)
+        if (a.action === 'combine' || a.action === 'expand') return VectorArtwork.edit(d, layers, a, uuid)
         check(layers.length && layers.length <= 120, 'Choose 1–120 editable icons.')
         const source =
           paletteSource || (typeof partSource === 'function' ? (key) => partSource({ key }) : null)
@@ -2277,6 +2279,7 @@ function createAuthoring(engine, library) {
       ...(o.stroke ? { stroke: o.stroke } : {}),
       ...(o.from || o.to ? { from: o.from, to: o.to } : {}),
       ...(o.chemical ? { chemical: {atoms:o.chemical.atoms.length,bonds:o.chemical.bonds.length,style:o.chemical.style.look} } : {}),
+      ...(o.vector?.paths ? { vectorParts: o.vector.paths.length } : {}),
       ...(o.trace?.illustration ? { protein: {editable: !!o.trace.drawing,style:o.trace.illustration.style,segments:o.trace.segments.length,...ProteinArt.maps.summary(o.trace.drawing?.density)} } : {}),
       ...(o.route ? { route: o.route } : {}),
       ...(o.construction ? { construction: o.construction.settings.action } : {}),
@@ -2329,6 +2332,7 @@ function createAuthoring(engine, library) {
     Storyboard,
     FigureMovie,
     StackReader,
+    VectorArtwork,
     DraftPlacement,
     DraftStory,
     PlotRevision,

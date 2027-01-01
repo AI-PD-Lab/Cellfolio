@@ -1094,11 +1094,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'import_af',
-        'Read a local .af, .afdesign, .afphoto or .afpub drawing into editable Cellfolio layers and artboards. Review notes for unsupported effects, fonts and other differences. Use inspect_af for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project.',
+        'Read a local .af, .afdesign, .afphoto or .afpub drawing into editable Cellfolio layers and artboards. Use curves auto, parts or layers to group compatible paths. Review notes for unsupported effects, fonts and other differences. Use inspect_af for page numbers. Omit id to create a new project or set id to add artboards. For a single page use target group with optional x, y and width. A dryRun does not write a project.',
         {
           ...afSource,
           resources: array({type:'object',additionalProperties:false,required:['name','src'],properties:{name:text('Filename from inspect_af, without a path.'),src:text('PNG, JPEG or WebP data URI.')}},48),
           relink: oneOf('missing','linked','all'),
+          curves: oneOf('auto','parts','layers'),
           pages: array({ type: 'integer', minimum: 1 }, 64),
           mode: oneOf('editable', 'preview'),
           includeHidden: bool,
@@ -5004,7 +5005,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           'Placement coordinates apply to group only.',
         )
         check(
-          a.mode !== 'preview' || (!a.pages && !a.masterPages && !a.includeHidden && !a.masters && !a.resources && !a.relink),
+          a.mode !== 'preview' || (!a.pages && !a.masterPages && !a.includeHidden && !a.masters && !a.resources && !a.relink && !a.curves),
           'Preview mode places the saved thumbnail only. Omit pages, masters and layer settings.',
         )
       }

@@ -299,6 +299,7 @@ function paint() {
       (partTargets().length
         ? btn('parts', 'layers', 'Edit parts', 'Edit individual parts', 'toolCaption')
         : '') +
+      (sel.length===1&&o.vector?btn('expandArtwork','ungroup','Expand','Expand artwork to curves','toolCaption'):'')+
       (sel.length===1&&o.chemical?btn('editChemical','flask-conical','Structure','Edit chemical structure','toolCaption'):'')+
       (sel.length===1&&(o.trace?.drawing||ProteinArt.fromIcon(o))?btn('editProtein','rotate-3d','3D view','Turn and restyle this protein','toolCaption'):'')+
       (sel.length===1&&o.kind==='text'?btn('typeStudio','type','Text','Open Text studio','toolCaption'):'')+
@@ -1286,7 +1287,7 @@ function valid(d) {
         o.h >= 0 &&
         (!o.key || Object.hasOwn(byId, o.key)) &&
         (o.kind !== 'icon' || !!o.key) &&
-        (o.kind !== 'image' || (o.src==null && (!!o.trace?.illustration || !!o.chemical)) || /^data:image\/(?:png|webp|jpeg);base64,/.test(o.src)) &&
+        (o.kind !== 'image' || (o.src==null && (!!o.trace?.illustration || !!o.chemical || !!o.vector?.paths)) || /^data:image\/(?:png|webp|jpeg);base64,/.test(o.src)) &&
         (o.kind !== 'text' || (num(o.fs) && typeof o.text === 'string')) &&
         (o.hue === undefined || num(o.hue)) &&
         (o.weight === undefined || num(o.weight)) &&

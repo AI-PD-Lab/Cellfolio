@@ -241,7 +241,7 @@ Use **Pages & references** to number a supplement, mark headings, build a conten
 | Reuse a PDF | Select pages, crop and preview editable objects or preserve the appearance as an image. An optional PDF attachment can carry a complete Cellfolio project. |
 | Exchange data | CSV, TSV, XLSX and PZFX tables. Inspect the imported values and exclusions. |
 | Write scientific labels | [Find symbols and units](docs/illustration.md#insert-a-symbol-or-unit) by name or number. Keep small capitals, subscripts and superscripts editable. |
-| Exchange artwork | [Open and save layered drawings](docs/illustration.md#layered-drawings) directly. Write `.af` pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
+| Exchange artwork | [Open and save layered drawings](docs/illustration.md#layered-drawings) directly. [Expand individual curves](docs/illustration.md#edit-dense-vector-artwork) from dense artwork. Write `.af` pages with editable curves, labels and images, or share layered SVG, PSD and OpenRaster. |
 | Draw molecules | [Sketch atoms and bonds](docs/illustration.md#draw-a-chemical-structure) or open SMILES, MOL, SDF, CDX and CDXML files. Keep chemical layers editable and reuse them as icons. |
 | Illustrate proteins | Rotate [169 included protein drawings](docs/structure-sources.md) or style a [local PDB or mmCIF structure](docs/illustration.md#turn-a-structure-into-a-protein-icon). [Open saved molecular sessions](docs/illustration.md#open-a-saved-molecular-session). [Show a volume map](docs/illustration.md#show-a-volume-map), [draw a cutaway](docs/illustration.md#make-a-protein-cutaway) or [style individual ligands, ions and water markers](docs/illustration.md#choose-components-in-a-structure). |
 

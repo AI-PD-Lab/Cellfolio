@@ -95,6 +95,7 @@ const PartSets = (() => {
       (o.key || o.trace || o.vector) && !o.ribbon && !o.duplex,
       'Choose an editable library icon or vector drawing.',
     )
+    if (o.vector?.paths) return { count: o.vector.paths.length, groups: [] }
     if (o.vector) return IconTrace.inventory(o.vector)
     if (o.trace && !o.trace.illustration) return { count: o.trace.segments.length, groups: [] }
     const svg = o.trace
@@ -225,12 +226,12 @@ const PartSets = (() => {
     return copy
   }
   const guide = () => ({
-    actions: ['save', 'replace', 'rename', 'remove', 'edit', 'separate', 'copy'],
+    actions: ['save', 'replace', 'rename', 'remove', 'edit', 'separate', 'copy', 'combine', 'expand'],
     selector:
       'Use name for a saved set, group for an original named group, or slots for zero-based drawing indices from inspect_artwork. Sets may overlap.',
     guide:
-      'Save or replace stores slots or a group under name. Rename uses newName. Remove forgets a set without changing its parts. Edit applies values as for parts. Separate moves visible parts to a new layer. Copy leaves the original intact. Both retain the original coordinate frame. Optional dx and dy are page pixels.',
+      'Combine turns adjacent curves or simple shapes into a single editable vector layer. Expand releases its parts or the paths of a converted image to native curves. Use slots, a named set or a group to expand only specific paths. Set keep true to add a copy. Save or replace stores slots or a group under name. Rename uses newName. Remove forgets a set without changing its parts. Edit applies values as for parts. Separate moves visible parts to a new layer. Copy leaves the original intact. Both retain the original coordinate frame. Optional dx and dy are page pixels.',
     example: { action: 'save', name: 'Nuclear shading', slots: [4, 5, 6] },
   })
-  return { validate, restrict, modify, assign, remap, inventory, scan, extract, edit, guide }
+  return { validate, restrict, modify, assign, remap, inventory, scan, extract, edit, guide, choose }
 })()

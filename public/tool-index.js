@@ -208,6 +208,8 @@ const ToolIndex = (() => {
       ['pathCorners', 'Edit corners', 'round smooth fillet chamfer bevel notch concave radius corner', 'curve', 'paths'],
       ['vectorWarp','Warp selection','distort vector grid mesh perspective curved envelope bend pinch fish eye arc','curve','paths'],
       ['vectorFill', 'Vector fill', 'bucket flood gaps region color closed open paint drag', 'flood', 'paths'],
+      ['combineArtwork','Combine as artwork','combine merge vector group curves parts shapes','partSet','combineArtwork'],
+      ['expandArtwork','Expand to curves','separate paths vector layers parts converted image','partSet','expandArtwork'],
       ['shapeBuilder', 'Shape builder', 'boolean union subtract zones compound', 'curve', 'manyPaths'],
       ['knife', 'Knife', 'slice cut through vector', 'curve', 'paths'],
       [
@@ -406,6 +408,8 @@ const ToolIndex = (() => {
     path: 'Select a curve',
     paths: 'Select vector artwork',
     manyPaths: 'Select overlapping shapes',
+    combineArtwork: 'Select adjacent curves or simple shapes',
+    expandArtwork: 'Select a vector drawing',
     line: 'Select a line',
     brush: 'Select a brush stroke',
     icon: 'Select a library icon',
