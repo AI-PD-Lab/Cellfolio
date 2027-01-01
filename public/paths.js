@@ -358,163 +358,7 @@ const PathStudio = (() => {
     })
     return side === 'outside' ? q.subtract(p, { insert: false }) : p.subtract(q, { insert: false })
   }
-  const profiles = {
-    taper: [
-      [0, 1],
-      [1, 0.04],
-    ],
-    brush: [
-      [0, 0.08],
-      [0.2, 0.9],
-      [0.5, 1.35],
-      [0.85, 0.61],
-      [1, 0],
-    ],
-    pressure: [
-      [0, 0.04],
-      [0.15, 0.88],
-      [0.4, 1],
-      [0.64, 0.52],
-      [0.8, 1.15],
-      [1, 0.15],
-    ],
-    ends: [
-      [0, 1],
-      [0.5, 0.15],
-      [1, 1],
-    ],
-    pulse: [
-      [0, 0.35],
-      [0.25, 1.5],
-      [0.5, 0.35],
-      [0.75, 1.5],
-      [1, 0.35],
-    ],
-    // Centerline widths use symmetric edges unless a third position marks
-    // an intentional bias toward one side of the path.
-    arrow: [
-      [0, 0.32],
-      [0.696, 0.32],
-      [0.7, 1.35],
-      [1, 0],
-    ],
-    twoWay: [
-      [0, 0],
-      [0.19, 1.26],
-      [0.194, 0.31],
-      [0.806, 0.31],
-      [0.81, 1.26],
-      [1, 0],
-    ],
-    halfArrow: [
-      [0, 0.3],
-      [0.696, 0.3],
-      [0.7, 0.96, 0.6875],
-      [1, 0],
-    ],
-    flare: [
-      [0, 0.07],
-      [0.28, 0.15],
-      [0.58, 0.36],
-      [0.81, 0.68],
-      [1, 1.22],
-    ],
-    spindle: [
-      [0, 0],
-      [0.18, 0.53],
-      [0.5, 1.24],
-      [0.82, 0.53],
-      [1, 0],
-    ],
-    comet: [
-      [0, 0],
-      [0.23, 0.07],
-      [0.57, 0.21],
-      [0.83, 0.48],
-      [0.89, 0.94],
-      [0.94, 1.03],
-      [0.98, 0.75],
-      [1, 0],
-    ],
-    stalk: [
-      [0, 1.25],
-      [0.045, 1.13],
-      [0.13, 0.53],
-      [0.4, 0.35],
-      [0.7, 0.29],
-      [0.86, 0.34],
-      [1, 0.54],
-    ],
-    branch: [
-      [0, 1.43],
-      [0.075, 1],
-      [0.21, 0.7],
-      [0.46, 0.63],
-      [0.51, 0.44],
-      [0.8, 0.28],
-      [1, 0.08],
-    ],
-    bead: [
-      [0, 0.25],
-      [0.36, 0.25],
-      [0.41, 0.84],
-      [0.455, 1.08],
-      [0.5, 1.16],
-      [0.545, 1.08],
-      [0.59, 0.84],
-      [0.64, 0.25],
-      [1, 0.25],
-    ],
-    thread: [
-      [0, 0.33],
-      [0.12, 0.33],
-      [0.16, 1.08],
-      [0.2, 0.33],
-      [0.46, 0.33],
-      [0.5, 1.08],
-      [0.54, 0.33],
-      [0.8, 0.33],
-      [0.84, 1.08],
-      [0.88, 0.33],
-      [1, 0.33],
-    ],
-    ribbon: [
-      [0, 0.15],
-      [0.18, 1, 0.5],
-      [0.4, 0.3],
-      [0.64, 1, -0.5],
-      [0.88, 0.3],
-      [1, 0.86, 0.37],
-    ],
-    scallop: [
-      [0, 0.2],
-      [0.125, 1, 0.8],
-      [0.25, 0.2],
-      [0.375, 1, 0.8],
-      [0.5, 0.2],
-      [0.625, 1, 0.8],
-      [0.75, 0.2],
-      [0.875, 1, 0.8],
-      [1, 0.2],
-    ],
-    crescent: [
-      [0, 0],
-      [0.22, 0.72, 0.68],
-      [0.5, 1.18, 0.8],
-      [0.78, 0.72, 0.68],
-      [1, 0],
-    ],
-    lance: [
-      [0, 0.03],
-      [0.28, 0.52],
-      [0.71, 1.1],
-      [1, 0],
-    ],
-    uniform: [
-      [0, 1],
-      [1, 1],
-    ],
-  }
+  const { profiles, profileName, linearProfile } = WidthPresets
   function profile(a) {
     const l =
       typeof a.profile === 'string'
@@ -532,8 +376,24 @@ const PathStudio = (() => {
       return [num(x, 0, 1), num(y, 0, 8), ...(v.length === 3 ? [num(v[2], -1, 1)] : [])]
     })
   }
+  function straightSegment(path) {
+    if (path.children || path.closed || path.segments.length !== 2 || path.length < 1e-6) return false
+    if (path.curves[0].isStraight()) return true
+    // A straight connector is saved as a cubic with controls at thirds.
+    // Rounding its coordinates to six places can break strict collinearity.
+    const [start, end] = path.segments
+    const third = end.point.subtract(start.point).divide(3)
+    return (
+      start.handleOut.getDistance(third) < 0.000002 && end.handleIn.getDistance(third.negate()) < 0.000002
+    )
+  }
   function variable(path, a) {
     const width = num(a.width ?? 12, 0.1, 1000)
+    if (a.samples == null && straightSegment(path) && a.profile.some((v) => v[1] > 0)) {
+      const first = pair(path.firstSegment.point)
+      const last = pair(path.lastSegment.point)
+      return parse(StrokeProfile.straight(a, first, last))
+    }
     const outlines = []
     let count = 0
     for (const p of paths(path)) {
@@ -1198,9 +1058,6 @@ const PathStudio = (() => {
   }
   // Updating multiple strokes must keep each original centerline, ink nib,
   // color, local angle and masks. Never apply a profile to an expanded copy.
-  const profileName = (k) =>
-    ({ twoWay: 'Two-way arrow', halfArrow: 'Half arrow' })[k] || k.charAt(0).toUpperCase() + k.slice(1)
-  const linearProfile = (k) => ['arrow', 'twoWay', 'halfArrow', 'lance'].includes(k)
   const profileSource = (o) =>
     o?.construction?.settings?.action === 'profile' &&
     o.construction.parts.length === 1 &&

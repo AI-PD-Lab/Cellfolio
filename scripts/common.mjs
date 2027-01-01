@@ -35,6 +35,8 @@ export const extensions = [
   'public/graph-labels.js',
   'public/facet-plots.js',
   'public/forest-plots.js',
+  'public/width-presets.js',
+  'public/vector-field.js',
   'public/science-data.js',
   'public/plot.js',
   'public/plot-groups.js',

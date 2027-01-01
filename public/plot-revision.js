@@ -32,6 +32,8 @@ const PlotRevision = (() => {
     const q = raw
       .toLowerCase()
       .replace(/^(?:for|on|in) (?:the |this |that |my )?(?:selected )?(?:graph|chart|plot)[, ]+/, '')
+    const vector = VectorField.revision(q)
+    if (vector) return vector
     let m
     if (
       /^(?:swap|switch|reverse|exchange|flip) (?:the )?(?:(?:x (?:and|&) y |x[/-]y |y[/-]x )?axes|x (?:and|with|&) y|y (?:and|with|&) x|x[/-]y|y[/-]x)$/.test(
@@ -307,7 +309,7 @@ const PlotRevision = (() => {
     let cursor = 0
     // Keep literal labels, numeric ranges and “lines and points” intact.
     for (const m of safe.matchAll(
-      /\s*(?:;|\n+|(?:, ?|\. +|,? (?:and |then |and then ))(?=(?:set|move|make|use|switch|change|show|add|remove|hide|put|label|rename|swap|display|invert|reset|reverse|recolou?r|call|title)\s))\s*/gi,
+      /\s*(?:;|\n+|(?:, ?|\. +|,? (?:and |then |and then ))(?=(?:set|move|make|use|switch|change|show|add|remove|hide|put|label|rename|swap|display|invert|reset|reverse|(?:re)?colou?r|cent(?:er|re)|normali[sz]e|call|title)\s))\s*/gi,
     )) {
       const before = s.slice(cursor, m.index).trim().replace(/,$/, '')
       if (!before || /^(?:please|then|also|now|can you|could you|would you)(?: please)?$/i.test(before))
@@ -378,6 +380,8 @@ const PlotRevision = (() => {
     let s = { ...chart.style }
     const notes = []
     for (const a of steps) {
+      if (a.vector)
+        check(chart.plot.series.some((v) => v.shape === 'vectors'), 'Choose a vector field to edit the arrows.')
       let note = a.note
       if (a.swap) {
         check(

@@ -886,21 +886,34 @@ def bump(a):
 def vectors(a):
     x, y, u, v = a.complete()
     k = a.number("vectorScale", 1)
+    length = np.hypot(u, v)
+    angle = np.where(length > 0, np.degrees(np.arctan2(v, u)), np.nan)
     a.table(
         "Vectors",
         [*a.names, "Length", "Angle (degrees)"],
-        zip(x, y, u, v, np.hypot(u, v), np.degrees(np.arctan2(v, u))),
+        zip(x, y, u, v, length, angle),
     )
     a.plot(
         "Vector field",
         a.names[0],
         a.names[1],
-        [series("Direction", "vectors", x, y, x + k * u, y + k * v)],
+        [
+            series(
+                "Direction",
+                "vectors",
+                x,
+                y,
+                x + k * u,
+                y + k * v,
+                vectorScale=k,
+                components=np.column_stack((u, v)).tolist(),
+            )
+        ],
         legend=False,
         equal=True,
     )
     a.note(
-        "Lengths are expressed in axis units. Use equal units per screen pixel on both axes to preserve visual angles."
+        "Lengths and angles use the original components. Angles run counterclockwise from positive X. Zero vectors have no direction. Use equal axis units to preserve visual angles."
     )
 
 

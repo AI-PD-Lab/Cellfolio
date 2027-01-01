@@ -155,7 +155,8 @@ const FacetPlots = (() => {
     const common = s.facetLegend !== 'each'
     const seen = new Set(),
       entries = []
-    let maxSymbol = 0
+    let maxSymbol = 0,
+      vectorMax = 0
     for (const [i, v] of items.entries()) {
       const [row, col] = pos[i]
       const style = { ...s, showTitle: false, subtitle: '', footnote: '', transparent: true }
@@ -179,6 +180,7 @@ const FacetPlots = (() => {
       ctx.measure = (stats) => {
         Object.assign(v, { row, col, chart, stats })
         maxSymbol = Math.max(maxSymbol, stats.largest)
+        vectorMax = Math.max(vectorMax, stats.vectorMax || 0)
         for (const entry of stats.legend) {
           if (seen.has(entry.name)) continue
           entries.push(entry)
@@ -209,6 +211,7 @@ const FacetPlots = (() => {
       const child = context(v.chart, null, [width, height - strip])
       child.shared = scale[i]
       child.maxSymbol = maxSymbol
+      child.vectorMax = vectorMax
       child.measureFrame = (l, t, r, b, hSig, vSig) => {
         frame[0] = Math.max(frame[0], l)
         frame[1] = Math.max(frame[1], t)
@@ -282,6 +285,7 @@ const FacetPlots = (() => {
       }
       child.shared = scale[i]
       child.maxSymbol = maxSymbol
+      child.vectorMax = vectorMax
       try {
         cartesian(chart, child)
       } catch (err) {

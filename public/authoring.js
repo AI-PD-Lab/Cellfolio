@@ -2421,6 +2421,7 @@ function createAuthoring(engine, library) {
     changeResource: (d, targets, options) => FigureResources.change(d, targets, options, libraryIndex),
     FigureLinks,
     PathStudio,
+    VectorField,
     InkStudio,
     Symmetry,
     PlaneStudio,

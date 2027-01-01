@@ -15,6 +15,35 @@ const StrokeProfile = (() => {
     const r = (row[1] * p.width) / 2
     return { left: r * (1 + bias), right: r * (1 - bias), balance: bias }
   }
+  // On a straight centerline, the editor's eased width on each interval is
+  // a cubic. Its two controls have the same normal distances as their ends.
+  function straight(p, start, end, xy = (x, y) => x + ' ' + y) {
+    const [x, y] = start,
+      dx = end[0] - x,
+      dy = end[1] - y,
+      len = Math.hypot(dx, dy)
+    const at = (f, w) => xy(x + dx * f + (dy / len) * w, y + dy * f - (dx / len) * w)
+    const rows = p.profile.map((row) => [p.reverse ? 1 - row[0] : row[0], edges(p, row)])
+    if (p.reverse) rows.reverse()
+    function edge(values, left) {
+      const offset = ([, v]) => (left ? v.left : -v.right)
+      const first = values[0]
+      let d =
+        left || first[1].left + first[1].right > 0 ? (left ? 'M' : 'L') + at(first[0], offset(first)) : ''
+      for (let j = 1; j < values.length; j++) {
+        const a = values[j - 1],
+          b = values[j]
+        const span = (b[0] - a[0]) / 3
+        d +=
+          p.smooth === false
+            ? 'L'
+            : 'C' + at(a[0] + span, offset(a)) + ' ' + at(b[0] - span, offset(b)) + ' '
+        d += at(b[0], offset(b))
+      }
+      return d
+    }
+    return edge(rows, true) + edge(rows.reverse(), false) + 'Z'
+  }
   function at(p, t) {
     const list = p.profile
     const f = Math.min(1, Math.max(0, t))
@@ -191,6 +220,7 @@ const StrokeProfile = (() => {
     at,
     row,
     edges,
+    straight,
     edit,
     edits,
     sides,

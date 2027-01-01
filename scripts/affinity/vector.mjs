@@ -582,6 +582,23 @@ export function paintGeometry(o, scope) {
 // is visible. Nonuniform transforms, offset nibs and compound paths use the
 // existing outline export instead of replacing their geometry.
 function matchesOutline(o, part, settings, paths, scale) {
+  if (checkProfileOutline(o, part, settings, paths, scale)) return true
+  // Older straight strokes used the same sampled contour as bent strokes.
+  // Validate those files against their original outline before exporting.
+  if (!/[CcSsQqTtAa]/.test(o.d)) {
+    const source = paths.parse(part.d)
+    if (!source.children && source.segments.length === 2) {
+      const samples = settings.samples ?? Math.min(1400, Math.max(64, Math.ceil(source.length / 1.6)))
+      try {
+        return checkProfileOutline(o, part, settings, paths, scale, samples)
+      } catch {
+        return false
+      }
+    }
+  }
+  return false
+}
+function checkProfileOutline(o, part, settings, paths, scale, samples) {
   const base = { ...part, x: 0, y: 0, w: 1, h: 1, rot: 0, matrix: [1, 0, 0, 1, 0, 0] }
   const [next] = paths.create([base], {
     action: 'profile',
@@ -589,6 +606,7 @@ function matchesOutline(o, part, settings, paths, scale) {
     profile: settings.profile,
     smooth: settings.smooth,
     reverse: settings.reverse,
+    samples,
     live: false,
   })
   if (next.d === o.d) return true

@@ -248,9 +248,9 @@ const ScientificDrawing = (() => {
           '"/>',
       )
     }
-    function path(d, stroke, sw = 1, fill = 'none', pattern = 'solid') {
+    function path(d, stroke, sw = 1, fill = 'none', pattern = 'solid', vector) {
       if (!d) return
-      trace?.({ kind: 'path', d, stroke, sw, fill, pattern, clip: clipBox })
+      trace?.({ kind: 'path', d, stroke, sw, fill, pattern, clip: clipBox, ...(vector ? { vector } : {}) })
       const dash =
         pattern === 'dash' ? ' stroke-dasharray="6 5"' : pattern === 'dot' ? ' stroke-dasharray="1 4"' : ''
       add(
@@ -949,6 +949,7 @@ const ScientificDrawing = (() => {
       }))
       .filter((a) => a.shape === 'raster' || !a.hidden)
     if (!groups.length) throw Error('Leave at least one series visible.')
+    const vectors = VectorField.prepare(groups, g, { clamp, mix, format })
     const legendItems = [],
       seen = new Set()
     const layers = [],
@@ -1058,6 +1059,7 @@ const ScientificDrawing = (() => {
         y: [ymin, ymax],
         right: minMax(Y2),
         legend: legendItems,
+        vectorMax: vectors?.largest,
         largest,
       })
     if (g.shared?.x) [xmin, xmax] = g.shared.x
@@ -1127,6 +1129,7 @@ const ScientificDrawing = (() => {
       horizontal,
     )
     const chartLeg = legend(c, g, legendItems)
+    vectors?.key(chartLeg, p)
     const mapped = groups.filter((v) => ['heatPoints', 'heatBubble'].includes(v.shape))
     const colorValues = mapped.flatMap((group) => group.points.map((p) => p.at(-1)))
     const ramp = p.raster ? MatrixPlots.scale(g, { clamp, mix, format }, p.domain, p.raster.ramp) : mapped.length
@@ -1310,6 +1313,7 @@ const ScientificDrawing = (() => {
     const coord = (x, y) => (horizontal ? [Ypos(y), Xpos(x)] : [Xpos(x), Ypos(y)])
     const swap = (a, b) => (horizontal ? [b, a] : [a, b])
     const xLength = horizontal ? h : w
+    vectors?.reference(xLength / (xa.max - xa.min))
     const groupWidth = xLength / Math.max(1, cats.length) * (p.slotWidth || 1)
     const barWidth = groupWidth * (s.barWidth ?? 0.66)
     const along = (x, y, x2, y2, stroke, sw, pattern) =>
@@ -1737,13 +1741,14 @@ const ScientificDrawing = (() => {
             u = Xpos(x),
             v = Ypos(y)
           const tint =
-            shape === 'heatPoints'
+            a.vectorInfo?.[j]?.color ??
+            (shape === 'heatPoints'
               ? ramp.color(l)
               : shape === 'heatBubble'
                 ? ramp.color(m)
                 : s.colorByPoint
                   ? tone(cats.length ? Math.round(x) : j).color
-                  : col
+                  : col)
           const edge = mix(tint, ink, 0.28)
           let at = u
           const groupedBar = shape === 'bar' || (c.composition && shape === 'barerror')
@@ -1806,27 +1811,10 @@ const ScientificDrawing = (() => {
           if (shape === 'segments' || shape === 'vectors') {
             const [x1, y1] = point,
               [x2, y2] = coord(l, m)
-            const len = Math.hypot(x2 - x1, y2 - y1)
-            if (len < 0.1) marker(x1, y1, Math.min(2, dot), a.marker, tint)
-            else if (shape === 'segments') line(x1, y1, x2, y2, mix(tint, bg, 0.53), weight, pattern)
-            else {
-              const r = Math.min(len * 0.53, Math.max(dot * 2, weight * 3.4)),
-                dx = (x2 - x1) / len,
-                dy = (y2 - y1) / len
-              line(x1, y1, x2 - dx * r * 0.65, y2 - dy * r * 0.65, tint, weight, pattern)
-              path(
-                'M' +
-                  xy(x2, y2) +
-                  'L' +
-                  xy(x2 - dx * r + dy * r * 0.42, y2 - dy * r - dx * r * 0.42) +
-                  'L' +
-                  xy(x2 - dx * r - dy * r * 0.42, y2 - dy * r + dx * r * 0.42) +
-                  'Z',
-                'none',
-                0,
-                tint,
-              )
-            }
+            if (shape === 'vectors') VectorField.draw(g, point, [x2, y2], a, j, tint, pattern)
+            else if (Math.hypot(x2 - x1, y2 - y1) < 0.1)
+              marker(x1, y1, Math.min(2, dot), a.marker, tint)
+            else line(x1, y1, x2, y2, mix(tint, bg, 0.53), weight, pattern)
           }
           if (['bar', 'barerror', 'stack', 'hist'].includes(shape)) {
             const from = shape === 'stack' ? Ypos(l) : atBase
@@ -1902,7 +1890,7 @@ const ScientificDrawing = (() => {
           if (shape === 'vectors' && (dataLabel || showValue)) {
             const [px, py] = coord(l, m)
             if (clipped(px, py)) continue
-            const text = dataLabel || format(Math.hypot(l - x, m - y), s),
+            const text = dataLabel || VectorField.value(a.vectorInfo[j], s, format),
               size = fs * 0.88
             const tw = Math.min(estimate(text, size) + 6, 132, w * 0.73),
               th = size * 1.35

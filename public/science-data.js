@@ -359,6 +359,7 @@ const ScienceData = (() => {
         points: s.points.map((p) => p.slice()),
         paint: whole(s.paint, 0, 1000) ? s.paint : i,
       }
+      if (s.shape === 'vectors') VectorField.read(s, out, valid, numeric)
       if (numeric(s.pointRadius, 0.25, 18)) out.pointRadius = s.pointRadius
       if (s.labels?.length) {
         valid(s.labels.length === s.points.length, 'Check point labels.')
@@ -535,6 +536,7 @@ const ScienceData = (() => {
   const mapFields = typeof PositionMaps === 'undefined' ? {colors:[], flags:[], visual:[]} : PositionMaps
   const styleChoices = {
     ...mapFields.choices,
+    ...VectorField.choices,
     facetScales: ['fixed', 'freeX', 'freeY', 'free', 'grid'],
     facetLegend: ['shared', 'each'],
     facetHeader: ['plain', 'rule', 'band'],
@@ -627,6 +629,7 @@ const ScienceData = (() => {
   ]
   const styleBools = [
     ...mapFields.flags,
+    ...VectorField.flags,
     'facetCount',
     'facetTranspose',
     'facetOuter',
@@ -693,6 +696,7 @@ const ScienceData = (() => {
   ]
   const styleRanges = {
     ...mapFields.ranges,
+    ...VectorField.ranges,
     facetZoom: [65, 180],
     facetColumns: [1, 12, 1],
     facetGap: [0, 120],
@@ -900,6 +904,7 @@ const ScienceData = (() => {
   }
   const visualKeys = [
     ...mapFields.visual,
+    ...VectorField.visual,
     'valueSize',
     'valuePlacement',
     'valueOverlap',

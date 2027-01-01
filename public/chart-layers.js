@@ -188,6 +188,7 @@ const ChartLayers = (() => {
                   ? 'Data curve'
                   : 'Graph path'
       }
+      if (v.vector) VectorField.release(o, v)
       receive?.(o, v)
       items.push(o)
     }

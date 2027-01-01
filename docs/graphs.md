@@ -285,6 +285,22 @@ Open [Signal retention](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/ma
 
 Larger ρ emphasizes earlier events and larger γ emphasizes later events. In the example the median signal retention times are 10 and 13 minutes. The primary log-rank test gives p = 0.259. Choosing the smallest p value after inspecting all five tests would change the interpretation.
 
+## Compare displacement vectors
+
+Open [Motion fields](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/motion-fields.cfpack). Both simulated fields use the same positions. Change **Turn X** in the center row to 0.6. A rightward arrow replaces the dot in the rotation panel. The radial field stays the same.
+
+1. For a new field, choose **Data & graphs → Vector field**. Assign the position columns **X** and **Y**, followed by **dX** and **dY**. The last two columns give changes from the position. For instance, a change of (3, 4) from (1, 2) ends at (4, 6) and has length 5.
+2. Open **Style → Vectors**. Place the starting point, center or tip at each measurement. **Equal** makes nonzero arrows the same length. **Square root** and **log(1 + length)** compress the displayed range. Length multipliers apply after this choice.
+3. Set **Color by** to **Direction**, **Length**, **ΔX** or **ΔY**. Direction starts at +X and increases toward +Y. A dot at rest has no angle. For length and component colors, **Scale limit** sets the positive end. Components use the opposite negative limit. Values beyond either end use the nearest endpoint color. Panels within one faceted plot share the limit.
+4. Choose **Proportional** and equal axis units for a length reference. Enter a positive length in data units. For the (3, 4) example, the arrow is five times the length of a one-unit reference even if you change the multiplier. Clear the field to remove the reference.
+5. Turn on **Show values** to label arrows with their measured length, direction or either component. The worksheet and result table always retain the measurements. If a previously saved graph contains only endpoints, refresh it from the worksheet to recover the original components.
+
+![Direction colors and centered arrows in the graph editor](images/vector-direction.png)
+
+To reshape one arrow, choose a width profile such as **Arrow** or **Spindle**, add the graph, then choose **Layers → Individual marks**. Keep the hidden linked graph if you plan to change the data. Open a released stroke in **Curve Studio** to move its width handles. Cropped arrows and marks combined in compact mode retain their visible outlines. Released strokes are independent of later worksheet changes.
+
+In chat, select the plot and try “Color the arrows by direction and normalize the arrows” or “Use a spindle for each vector”. For MCP, search for `vector` in `chart_guide`. Apply settings through `edit_figure` with `chartStyle`. To keep the graph and separate its marks, use `releaseChart` with `detail` set to `separate` and `keepSource` set to `true`.
+
 ## Align graphs
 
 Select 2–24 unlocked, individual graphs with X and Y axes on one artboard. Right-click and choose **Match graphs**. You can also find it in **Graphs**. Check the order in the live preview.

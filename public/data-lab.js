@@ -1039,6 +1039,9 @@ function plotAppearance(c) {
         (!pie ? check('labels', 'Show point labels', true) : ''),
       true,
     ) +
+    (has('vectors')
+      ? section('Vectors', VectorField.controls(s, { select, both, num, check, help, field }), true)
+      : '') +
     (p.risk?.length
       ? section(
           'Risk table',
