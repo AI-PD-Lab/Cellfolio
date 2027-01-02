@@ -1,4 +1,4 @@
-"""Decode bounded TIFF tiles supplied by the built-in range reader.
+"""Decode bounded TIFF tiles and Zarr chunks supplied by the built-in range reader.
 
 Each request contains encoded bytes and a checked dimensions contract. No file
 paths, external resources, alternate decoders or per-format options are accepted.
@@ -153,7 +153,45 @@ def image(data, codec, tables, w, h, c, dtype, photo):
     return result.astype(dtype, copy=False).tobytes()
 
 
+def zarr_blocks(params):
+    """Expand a bounded batch of fixed-size chunks in the local image worker."""
+    import imagecodecs
+
+    codec = params.get("codec")
+    require(set(params) == {"codec", "size", "blocks"}, "Use the Zarr chunk layout.")
+    size = integer(params.get("size"), LIMIT)
+    blocks = params.get("blocks")
+    require(
+        isinstance(blocks, list) and 1 <= len(blocks) <= 64 and len(blocks) * size <= LIMIT,
+        "Choose a batch of up to 64 chunks and 32 MiB.",
+    )
+    out = []
+    remaining = LIMIT
+    for value in blocks:
+        data = binary(value, remaining)
+        remaining -= len(data)
+        message = "A compressed Zarr chunk is incomplete or has a different size."
+        try:
+            if codec == "blosc":
+                require(len(data) >= 16, message)
+                original, block, stored = struct.unpack_from("<3I", data, 4)
+                require(original == size and stored == len(data) and 0 < block <= size, message)
+                raw = imagecodecs.blosc_decode(data, numthreads=1, out=size)
+            elif codec == "lz4":
+                require(len(data) > 4 and int.from_bytes(data[:4], "little") == size, message)
+                raw = imagecodecs.lz4_decode(data[4:], header=False, out=size)
+            else:
+                raw = stream(data, 50000, size)
+            require(len(raw) == size, message)
+        except Exception:
+            raise ValueError(message) from None
+        out.append(base64.b64encode(raw).decode("ascii"))
+    return {"blocks": out}
+
+
 def decode(params):
+    if isinstance(params, dict) and params.get("codec") in ("blosc", "lz4", "zstd"):
+        return zarr_blocks(params)
     allowed = {"codec", "type", "photo", "width", "channels", "little", "blocks", "tables"}
     require(isinstance(params, dict) and set(params) <= allowed, "Provide only TIFF tile bytes and layout.")
     codec = params.get("codec")

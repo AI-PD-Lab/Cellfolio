@@ -1449,13 +1449,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ),
       make(
         'stack_window',
-        'Inspect a TIFF, BigTIFF or MRC stack before loading a region. Use file bytes, an original in a saved image (id + object), or chooseFile on desktop. The desktop picker returns a temporary ticket for the selected file. Omit ranges for inspection. If stack.levels lists stored resolutions, select level by its index (0 for original). Check stack.compression and stack.notes for the first plane at that level. Imported sources record the selected planes’ codecs in raw.window.codecs. Use zero-based inclusive ranges at the selected resolution to preview the subset. Each axis accepts one index, [first,last] or [first,last,step]. Set dryRun false with ranges to place only those samples as a new image. A selected range is limited to 64 MiB. Never send a file path.',
+        'Inspect a TIFF, BigTIFF, MRC or zipped OME-Zarr stack before loading a region. Use file bytes, an original in a saved image (id + object), or a desktop picker. Use chooseFile for one file, chooseFolder for an OME-Zarr directory. The desktop picker returns a temporary ticket for the selected source. Omit ranges for inspection. If stack.levels lists stored resolutions, select level by its index (0 for original). Check stack.compression and stack.notes for the first plane at that level. Imported sources record the selected planes’ codecs in raw.window.codecs. Use zero-based inclusive ranges at the selected resolution to preview the subset. Each axis accepts one index, [first,last] or [first,last,step]. Set dryRun false with ranges to place only those samples as a new image. A selected range is limited to 64 MiB. Never send a file path.',
         {
           ...base,
           file: record(
             {
               name: text('Filename with extension.'),
-              bytes: text('A local TIFF or MRC in base64, up to 64 MiB.'),
+              bytes: text('A local TIFF, MRC or zipped OME-Zarr in base64, up to 64 MiB.'),
             },
             ['name', 'bytes'],
           ),
@@ -1463,12 +1463,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             'boolean',
             'Ask the desktop user to choose one file for 10 minutes of range access. Inspect before placing.',
           ),
+          chooseFolder: simple('boolean','Ask the desktop user to choose one local .zarr folder for 10 minutes of range access. Inspect before placing.'),
           ticket: text('Selection ticket from a previous desktop call in this session.'),
           forget: simple('boolean', 'Use with ticket alone to release this file selection.'),
           object: text('Source image layer in id. The original stays unchanged.'),
           sourceIndex: index,
           series: index,
-          level: { ...index, description: 'Stored TIFF resolution from stack.levels. Defaults to the original (0). Set X and Y in pixels of this level.' },
+          level: { ...index, description: 'Stored resolution from stack.levels. Defaults to the original (0). Set X, Y and Z in samples of this level.' },
           ranges: record(
             Object.fromEntries(
               [...'xyztc'].map((k) => [k, { anyOf: [index, { ...array(index, 3), minItems: 2 }] }]),
@@ -1850,7 +1851,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     for (const [i, { tool, as, arguments: input }] of a.steps.entries()) {
       try {
         const args = workflowArguments(input, bindings)
-        if (tool === 'stack_window') check(!args.chooseFile && !args.forget && args.ranges, 'Inspect a stack first. Use ranges with the supplied bytes, saved image or previously selected ticket.')
+        if (tool === 'stack_window') check(!args.chooseFile && !args.chooseFolder && !args.forget && args.ranges, 'Inspect a stack first. Use ranges with the supplied bytes, saved image or previously selected ticket.')
         const result = await stage.execute(tool, {
           ...args,
           id: key,
@@ -2843,11 +2844,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       return { forgotten: stackFiles.clear(a.ticket) }
     }
     check(
-      [a.chooseFile, a.file, a.ticket, a.object].filter(Boolean).length === 1,
+      [a.chooseFile, a.chooseFolder, a.file, a.ticket, a.object].filter(Boolean).length === 1,
       'Choose a file, an existing image, or one desktop selection.',
     )
     check(a.sourceIndex == null || a.object, 'Use sourceIndex with a saved image.')
-    check(!a.chooseFile || a.ranges == null, 'Choose and inspect a file before specifying ranges.')
+    const selecting = a.chooseFile || a.chooseFolder
+    check(!selecting || a.ranges == null, 'Choose and inspect a source before specifying ranges.')
     check(
       a.ranges != null || a.dryRun !== false,
       'Choose ranges before saving. Use {} to select every available pixel.',
@@ -2859,11 +2861,12 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         level: a.level,
         decodeTiles: (query) => science.run('stack_tiles', query),
       })
-      const { names, seriesNames, ...meta } = reader.info(stack)
+      const { names, seriesNames, channelStyles,...meta } = reader.info(stack)
       const details = {
         ...meta,
         ...(names ? { names: names.slice(0, 96) } : {}),
         ...(seriesNames ? { seriesNames: seriesNames.slice(0, 64) } : {}),
+        ...(channelStyles ? {channelStyles:channelStyles.slice(0,96)}:{}),
       }
       const selected = reader.plan(stack, a.ranges)
       const description = { ...grant, stack: details, selected }
@@ -2900,13 +2903,13 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       )
       return { ...result, ...description }
     }
-    if (a.chooseFile || a.ticket) {
+    if (selecting || a.ticket) {
       check(stackFiles, 'Use the desktop MCP server for the system file picker or provide stack bytes.')
-      const ticket = a.chooseFile ? await stackFiles.pick() : a.ticket
+      const ticket = selecting ? await stackFiles.pick(!!a.chooseFolder) : a.ticket
       try {
         return await stackFiles.withFile(ticket, process)
       } catch (e) {
-        if (a.chooseFile) stackFiles.clear(ticket)
+        if (selecting) stackFiles.clear(ticket)
         throw e
       }
     }
@@ -2917,7 +2920,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       file = source.imageLab?.sources?.[a.sourceIndex ?? 0]
       check(
         file?.bytes && !file.raw && !file.matrix,
-        'This layer has no complete TIFF or MRC source at that index. Choose the original file to change an embedded range.',
+        'This layer has no complete TIFF, MRC or OME-Zarr source at that index. Choose the original file to change an embedded range.',
       )
     }
     const { name, bytes } = file
@@ -2927,7 +2930,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         name.length <= 180 &&
         !/[\\/]/.test(name) &&
         reader.supports(name),
-      'Use a TIFF or MRC filename without a path.',
+      'Use a TIFF, MRC or zipped OME-Zarr filename without a path.',
     )
     check(
       typeof bytes === 'string' &&

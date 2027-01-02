@@ -5,7 +5,8 @@ const StackReader = (() => {
     max = 64 * mb
   const axes = ['x', 'y', 'z', 'c', 't']
   const types = { uint8: 1, int8: 1, uint16: 2, int16: 2, uint32: 4, int32: 4, float32: 4, float64: 8 }
-  const extensions = ['tif', 'tiff', 'map', 'mrc', 'mrcs', 'rec', 'ccp4']
+  const extensions = ['tif', 'tiff', 'map', 'mrc', 'mrcs', 'rec', 'ccp4', 'zarr', 'zip']
+  const storeName = (name) => /(?:\.zarr(?:\.zip)?|\.ngff\.zip)$/i.test(name)
   const supports = (name) => extensions.includes(String(name).toLowerCase().split('.').at(-1))
   const check = (v, m) => {
     if (!v) throw Error(m)
@@ -165,6 +166,9 @@ const StackReader = (() => {
       fits: !issues.length,
       calibration,
       names,
+      ...(stack.channelStyles && c <= 96
+        ? { display: Array.from({ length: c }, (_, i) => stack.channelStyles[at(ranges.c, i)] || {}) }
+        : {}),
       rgb: !!stack.rgb && c === 3,
     }
   }
@@ -221,7 +225,8 @@ const StackReader = (() => {
     )
     const { ranges } = plan(stack, selection)
     if (stack === target) return ranges
-    for (const k of ['x', 'y']) {
+    for (const k of ['x', 'y', 'z']) {
+      if (k === 'z' && stack.shape.z === target.shape.z) continue
       const [a, b] = ranges[k],
         n = BigInt(stack.shape[k]),
         m = BigInt(target.shape[k])
@@ -263,11 +268,22 @@ const StackReader = (() => {
   // A low-resolution preview never changes the import selection. If a
   // requested Z, channel or frame lacks its overview, try a finer level.
   async function preview(stack, area, position, options = {}) {
-    const levels = stack.levels?.filter((l) => l.index >= stack.level).reverse() || [{ index: 0 }]
+    const levels = stack.levels
+      ?.filter(
+        (l) =>
+          l.index === stack.level ||
+          (l.index > stack.level && !l.separate && !stack.levels[stack.level]?.separate),
+      )
+      .reverse() || [{ index: 0 }]
     for (const { index } of levels) {
       const current = atLevel(stack, index)
       const ranges = remap(stack, area, current),
         selection = { ...position }
+      if (current.shape.z !== stack.shape.z && Number.isInteger(position.z))
+        selection.z = Math.min(
+          current.shape.z - 1,
+          Math.floor(((position.z + 0.5) * current.shape.z) / stack.shape.z),
+        )
       if (current.rgb) delete selection.c
       const extent = Math.max(...['x', 'y'].map((k) => ranges[k][1] - ranges[k][0] + 1))
       if (current !== stack && extent < 480) continue
@@ -292,11 +308,13 @@ const StackReader = (() => {
       .at(-1)
       .slice(-180)
     const io = rangeReader(source, options, true)
-    const head = await io.bytes(0, Math.min(io.size, 16))
+    const folder = source.directoryIndex
+    const head = folder ? new Uint8Array() : await io.bytes(0, Math.min(io.size, 16))
+    const zarr = !!folder || (head.length >= 4 && view(head).getUint32(0, true) === 0x04034b50)
     const tiff = head.length >= 8 && head[0] === head[1] && (head[0] === 73 || head[0] === 77)
     const series = options.series ?? 0
     check(Number.isSafeInteger(series) && series >= 0 && series <= 65535, 'Choose a valid series number.')
-    const parser = tiff ? StackTiff : StackMaps
+    const parser = zarr ? StackZarr : tiff ? StackTiff : StackMaps
     const response = await parser.open(io, head, series, {
       check,
       view,
@@ -304,6 +322,7 @@ const StackReader = (() => {
       at,
       count,
       mb,
+      folder,
       Parser: options.Parser || globalThis.DOMParser,
       decodeTiles: options.decodeTiles,
       base64,
@@ -317,7 +336,7 @@ const StackReader = (() => {
     io.live()
     await source.verify?.()
     const tiles =
-      tiff && typeof source.read !== 'function' && typeof source.slice === 'function'
+      zarr || (tiff && typeof source.read !== 'function' && typeof source.slice === 'function')
         ? previewTiles()
         : null
     function resolve(level) {
@@ -386,9 +405,17 @@ const StackReader = (() => {
         ranges: p.ranges,
         series: stack.series,
         ...(stack.palette16 ? { palette16: stack.palette16 } : {}),
+        ...(stack.store ? { store: { ...stack.store, ...(p.display ? { display: p.display } : {}) } } : {}),
         ...(stack.sampleBits ? { sampleBits: stack.sampleBits } : {}),
         ...(stack.level
-          ? { level: stack.level, fullSize: { x: stack.levels[0].x, y: stack.levels[0].y } }
+          ? {
+              level: stack.level,
+              fullSize: {
+                x: stack.levels[0].x,
+                y: stack.levels[0].y,
+                ...(stack.store ? { z: stack.levels[0].z } : {}),
+              },
+            }
           : {}),
         calibration: p.calibration,
         ...(p.names ? { names: p.names } : {}),
@@ -411,8 +438,13 @@ const StackReader = (() => {
     const raw = metadata(stack, p)
     if (log.codecs.size) raw.window.codecs = [...log.codecs]
     if (log.palette16) raw.window.palette16 = log.palette16
+    if (log.chunks && raw.window.store) Object.assign(raw.window.store, log.chunks)
     return {
-      name: stack.name.replace(/\.[^.]*$/, '').slice(0, 159) + ' · range.raw',
+      name:
+        (stack.store
+          ? stack.name.replace(/(?:\.(?:ome\.)?(?:zarr|ngff))?(?:\.zip)?$/i, '')
+          : stack.name.replace(/\.[^.]*$/, '')
+        ).slice(0, 159) + ' · range.raw',
       bytes: base64(pixels),
       raw,
     }
@@ -428,6 +460,8 @@ const StackReader = (() => {
     metadata,
     read,
     supports,
+    directory: ZarrStore.directory,
+    storeName,
     extensions,
     axes,
     types,

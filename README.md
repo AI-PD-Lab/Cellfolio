@@ -162,6 +162,8 @@ Use **Arrange results** to combine fitted curves, predictions and tables from on
 
 Try any image tool in **Image Lab → Examples**, or type “Analyze particles” in the assistant and choose **Sample**. You can change the threshold, check which objects were counted and add the result as a separate image.
 
+Open a [local OME-Zarr folder or ZIP](docs/guide.md#open-a-zarr-image), choose the resolution and preview several channels together. Save the processed stack with its calibration and channel settings.
+
 Review slices and channels, calibrate an image, segment objects, edit tracks and [follow named regions across a stack](docs/guide.md#image-lab). [Draw, move and label annotations](docs/guide.md#edit-image-annotations) on any plane. Double-click a measurement to edit it or add a calculated column that updates with each image. Image Lab includes the [Lumen processing library](science/lumen/UPSTREAM.md) and 30 [built-in filters and measurements](tests/fixtures/README.md). All 437 operations run inside Cellfolio without installing another imaging program. The separate layer editor supports masks, paint, retouching, mesh warps and 104 adjustments and filters.
 
 <p align="center"><img src="docs/images/volume.png" width="930" alt="Two-channel synthetic bead volume with rotation, density and clipping controls"></p>

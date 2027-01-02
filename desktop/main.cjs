@@ -120,16 +120,21 @@ async function rpc() {
       },
     )
   if (local) {
-    local.stackFiles = require('./stack-files.cjs').stackFiles(async () => {
-      const result = await dialog.showOpenDialog({
+    local.stackFiles = require('./stack-files.cjs').stackFiles(async (folder) => {
+      const result = await dialog.showOpenDialog(folder ? {
+        title: 'Cellfolio · Share one local OME-Zarr image for 10 minutes',
+        message: 'Select the .zarr folder. Your connected assistant can inspect its image metadata and load selected pixels for 10 minutes.',
+        buttonLabel: 'Share image folder',
+        properties: ['openDirectory'],
+      } : {
         title: 'Cellfolio · Share one stack with your connected assistant for 10 minutes',
         message: 'The assistant can read ranges from this stack for 10 minutes and place selected pixels in figures.',
         buttonLabel: 'Share stack',
         properties: ['openFile'],
-        filters: [{ name: 'TIFF and MRC stacks', extensions: engine.author.StackReader.extensions }],
+        filters: [{ name: 'TIFF, MRC and zipped OME-Zarr stacks', extensions: engine.author.StackReader.extensions }],
       })
       return result.canceled ? null : result.filePaths[0]
-    })
+    }, {directory: engine.author.StackReader.directory})
   }
   const api = service(engine, diskStore(data), base, local)
   for await (const line of createInterface({ input, crlfDelay: Infinity })) {

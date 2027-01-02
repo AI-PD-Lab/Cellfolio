@@ -1305,6 +1305,7 @@ $('#open').onchange = async (e) => {
 async function openProjectFile(file) {
   try {
     if (!file) return
+    if (StackReader.storeName(file.name)) return openImageLab({ files: [file] })
     if (ChemicalFiles.fileType(file.name)) return ChemicalUI.file(file)
     if (SessionUI.supports(file) || /\.(pdb|ent|mmcif|cif)(\.gz)?$/i.test(file.name)) return ProteinUI.file(file)
     if (WorkbookUI.dataFile(file)) return openDataLab({file,view:'data'})

@@ -286,7 +286,7 @@ Try “Place the annotations as editable layers” in chat, then “Only annotat
 
 ### Open a range from a large stack
 
-Choose **Image Lab → Open range** and select a TIFF, BigTIFF or [volume map](#volume-maps). A single supported file over 64 MiB opens this picker automatically when dropped on the figure or opened from Image Lab.
+Choose **Image Lab → Open range** and select a TIFF, BigTIFF, zipped [OME-Zarr image](#open-a-zarr-image) or [volume map](#volume-maps). A single supported file over 64 MiB opens this picker automatically when dropped on the figure or opened from Image Lab.
 
 <p align="center"><img src="images/stack-window.png" width="930" alt="The large stack picker with a crop drawn over a simulated shell image. Slice positions 5 through 30 at step 2 keep 13 slices."></p>
 
@@ -294,6 +294,19 @@ Choose **Image Lab → Open range** and select a TIFF, BigTIFF or [volume map](#
 2. Drag a rectangle, then use **Zoom to crop** to inspect the details. Enter precise X and Y limits beside the image. Positions start at 1. **Step** controls the interval between samples. First 5, last 30 and step 2 keep 5, 7, 9 and so on through 29.
 3. Check the sample count, size and spacing. **Full detail** uses every sample, shortening the range as needed. **Fit by sampling** increases the intervals to stay within the limit. Neither option averages adjacent pixels. Use full detail for quantitative analysis when possible.
 4. Choose **Open range**. With **Keep source** enabled, the figure stores the selected pixels, source dimensions, bounds, intervals and available calibration. Open **Steps → Originals** to review them later. Keep the original file separately to change the bounds.
+
+#### Open a Zarr image
+
+Choose **Image Lab → Zarr folder** for a local folder or **Open range** for a ZIP. Select the folder that contains the root metadata. If you have an archive, leave it zipped. [Try a simulated two-channel stack](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/core-and-edge.ome.zarr.zip) with five depth slices, two stored resolutions and calibrated pixel spacing.
+
+<p align="center"><img src="images/stack-zarr.png" width="930" alt="The range picker combines cyan and magenta channels and selects a rectangle across five slices."></p>
+
+1. Choose the **Series** and **Import size** if available. A smaller level can have fewer depth slices. Check Z along with X and Y when changing levels. The original level is the right choice for measurements at the finest sampling.
+2. With stored display settings, choose **Channel color**, **Grayscale** or **Combine selected**. The combined preview adds the visible channels in your selected range, up to eight. **This plane** keeps the displayed slice and time. In the combined preview it keeps the selected channels separate.
+3. Draw a crop and check its dimensions and spacing. Only the selected pixels and settings go into the figure. **Steps → Originals** records how many chunks were read and how many used the declared fill value. A filled chunk can look like a blank area. Verify coverage before interpreting it.
+4. Choose **Export → OME-Zarr** to save all processed channels, slices and frames in a ZIP. Choose 0.5 or 0.4. The preview option adds smaller XY images to 0.5. Each level averages the available finite values within 2 × 2 blocks. Integer ties round to even. Use the original level for labels or counts. Save the project separately to preserve masks, regions and layers.
+
+The reader handles named X and Y axes with optional Z, time and channel axes, plus plain two-dimensional arrays in Y, X order. It reads supported v2 and v3 stores, including regular chunk grids, standard sharding, numeric samples and axis-aligned scale and translation. Local ZIPs can contain stored or deflated members. For large shards, use a folder or store each member without extra ZIP compression. Supported chunk encodings include raw bytes, Gzip, Deflate, Blosc, LZ4 and Zstandard. Each decoded chunk can be up to 32 MiB. A selection can contain up to 262,144 chunks and 64 MiB of pixels. Calibration uses the selected level and step. Source offsets stay in the range details and the editable image starts at its own origin.
 
 #### Navigate the preview
 

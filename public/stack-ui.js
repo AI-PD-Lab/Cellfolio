@@ -20,7 +20,18 @@ const StackWindow = (() => {
     ['z', 'c', 't']
       .map((k) => (s[k] > 1 ? ' · ' + s[k].toLocaleString() + ' ' + k.toUpperCase() : ''))
       .join('')
-  const detail = ({ format, shape, ranges, series, level, fullSize, codecs, sampleBits, paletteSize }) => {
+  const detail = ({
+    format,
+    shape,
+    ranges,
+    series,
+    level,
+    fullSize,
+    codecs,
+    sampleBits,
+    paletteSize,
+    store,
+  }) => {
     const loc = S.axes
       .filter((k) => shape[k] > 1)
       .map((k) => {
@@ -42,6 +53,25 @@ const StackWindow = (() => {
           dims(shape),
       ) +
       LabUI.help(loc) +
+      (store
+        ? LabUI.help(
+            'Zarr v' +
+              store.version +
+              ' · ' +
+              store.axes.toUpperCase() +
+              ' · ' +
+              store.chunks.join(' × ') +
+              ' per chunk' +
+              (store.shard ? ' · ' + store.shard.join(' × ') + ' per shard' : '') +
+              (store.read != null ? ' · ' + store.read + ' read · ' + store.filled + ' filled' : '') +
+              (Object.values(store.origin || {}).some((v) => v !== 0)
+                ? ' · Original offsets ' +
+                  Object.entries(store.origin)
+                    .map(([k, v]) => k.toUpperCase() + ' ' + compact(v))
+                    .join(', ')
+                : ''),
+          )
+        : '') +
       (codecs?.some((k) => ['JPEG', 'JPEG 2000', 'WebP'].includes(k))
         ? LabUI.help(
             'Check the compression settings on the source before using pixel values for measurements.',
@@ -92,6 +122,9 @@ const StackWindow = (() => {
       format,
       s.big && format !== 'BigTIFF' ? '64-bit offsets' : '',
       s.compression,
+      s.store
+        ? 'v' + s.store.version + ' · ' + s.store.axes.toUpperCase() + (s.store.shard ? ' · Sharded' : '')
+        : '',
       s.paletteSize ? s.paletteSize + ' colors' : '',
       s.sampleBits ? s.sampleBits + '-bit → ' + type : type,
       dims(shape),
@@ -120,7 +153,7 @@ const StackWindow = (() => {
       </div>
       <div class="sw-work">
         <div class="sw-left">
-          <div class="sw-commands"><b>Preview</b>${action('one', 'This plane', 'scan', 'Use the displayed slice, channel and time')}${action('zoom', 'Zoom to crop', 'zoom-in')}</div>
+          <div class="sw-commands"><b>Preview</b>${s.channelStyles ? `<select id="swTint" aria-label="Channel display"><option value="color">Channel color</option><option value="gray">Grayscale</option>${shape.c > 1 ? '<option value="mix">Combine selected</option>' : ''}</select>` : ''}${action('one', 'This plane', 'scan', 'Use the displayed slice, channel and time')}${action('zoom', 'Zoom to crop', 'zoom-in')}</div>
           ${StackViewport.layout()}
           <div id="swValues"></div>
           <div class="sw-planes">${playback(s)}</div>
@@ -143,7 +176,7 @@ const StackWindow = (() => {
       </div>`
   }
 
-  function paint(canvas, stack, p, bytes, palette16) {
+  function paint(canvas, stack, p, bytes, palette16, tint) {
     const { x, y, c } = p.shape,
       n = x * y
     canvas.width = x
@@ -164,6 +197,44 @@ const StackWindow = (() => {
       le = stack.endian === 'little',
       data = S.view(bytes)
     const read = data['get' + stack.type[0].toUpperCase() + stack.type.slice(1)].bind(data)
+    if (p.display && tint !== 'gray') {
+      if (p.display.length > 1 && !p.display.some((v) => v.visible !== false))
+        return 'All selected channels are hidden'
+      let shown = 0
+      for (const [index, display] of p.display.entries()) {
+        if (c > 1 && display.visible === false) continue
+        const color = (display.color || 'ffffff').match(/../g).map((s) => parseInt(s, 16))
+        const sample = (i) => read((index * n + i) * size, le)
+        let a = display.low ?? Infinity,
+          b = display.high ?? -Infinity
+        if (display.low == null) {
+          for (let i = 0; i < n; i++) {
+            const v = sample(i)
+            if (Number.isFinite(v)) {
+              a = Math.min(a, v)
+              b = Math.max(b, v)
+            }
+          }
+        }
+        if (!Number.isFinite(a)) continue
+        low = Math.min(low, a)
+        high = Math.max(high, b)
+        shown++
+        for (let i = 0; i < n; i++) {
+          const v = sample(i)
+          if (!Number.isFinite(v)) continue
+          let intensity = a === b ? 0.5 : Math.max(0, Math.min(1, (v - a) / (b - a)))
+          if (display.inverted) intensity = 1 - intensity
+          for (let k = 0; k < 3; k++) pic.data[4 * i + k] += color[k] * intensity
+          pic.data[4 * i + 3] = 255
+        }
+      }
+      ctx.putImageData(pic, 0, 0)
+      if (!shown) return 'No finite values in this preview'
+      return c > 1
+        ? shown + ' of ' + c + ' channels · additive preview'
+        : 'Display range ' + compact(low) + ' to ' + compact(high)
+    }
     for (let i = 0; i < n; i++) {
       const v = read(i * size, le)
       if (Number.isFinite(v)) {
@@ -211,6 +282,7 @@ const StackWindow = (() => {
       loading = false,
       saving = false,
       committing = false
+    let tint = 'color'
     let preview, previewTimer, resize, scanning, visible, anchor
     const session = new AbortController()
     const previous = ui.dismiss
@@ -278,6 +350,7 @@ const StackWindow = (() => {
         if (!valid() || task.signal.aborted) return
         const plan = S.plan(stack, {}, limit)
         const ranges = plan.fits ? plan.ranges : S.fit(stack, {}, limit)
+        tint = 'color'
         position = { z: Math.floor((stack.shape.z - 1) / 2), c: 0, t: 0 }
         anchor = null
         display(stack, ranges)
@@ -335,15 +408,33 @@ const StackWindow = (() => {
       anchor ??= { source, ranges: choice.ranges }
       const next = level === anchor.source.level ? anchor.source : S.atLevel(source, level)
       const xy = S.remap(anchor.source, anchor.ranges, next)
+      if (source.shape.z !== next.shape.z)
+        position.z = Math.min(
+          next.shape.z - 1,
+          Math.floor(((position.z + 0.5) * next.shape.z) / source.shape.z),
+        )
       display(
         next,
-        { ...choice.ranges, x: xy.x, y: xy.y },
+        {
+          ...choice.ranges,
+          x: xy.x,
+          y: xy.y,
+          z:
+            anchor.source.shape.z !== next.shape.z || source.shape.z !== next.shape.z
+              ? xy.z
+              : choice.ranges.z,
+        },
         viewport.follow,
         S.remap(source, viewport.view, next),
       )
       status(
         level
-          ? 'The range uses level ' + level + ' pixels. X and Y spacing follows the original field of view.'
+          ? 'The range uses level ' +
+              level +
+              ' pixels. ' +
+              (next.store
+                ? 'Check the stored sampling and selection.'
+                : 'X and Y spacing follows the original field of view.')
           : 'Original resolution selected. Check the range and steps before opening.',
       )
       el('#swLevel').focus({ preventScroll: true })
@@ -417,7 +508,40 @@ const StackWindow = (() => {
         .filter(Boolean)
         .join(' · ')
       ok.disabled = !available || loading || saving
+      previewOptions()
       viewport.render()
+    }
+    function previewOptions() {
+      const picker = el('#swTint')
+      if (!picker) return
+      const canMix = choice?.shape.c >= 2 && choice.shape.c <= 8
+      const entry = picker.querySelector('[value=mix]')
+      if (entry) {
+        entry.disabled = !canMix
+        entry.textContent = canMix ? 'Combine selected' : 'Combine 2–8 channels'
+      }
+      if (!canMix && tint === 'mix') tint = 'color'
+      picker.value = tint
+      const mixing = tint === 'mix'
+      for (const field of all('[data-sw-plane="c"],[data-sw-position="c"]')) field.disabled = mixing
+      const label = el('#swChannelName')
+      if (!mixing) {
+        label.textContent = source.names?.[position.c] || ''
+        return
+      }
+      label.replaceChildren()
+      for (let j = 0; j < choice.shape.c; j++) {
+        const i = S.at(choice.ranges.c, j),
+          style = source.channelStyles[i]
+        const span = document.createElement('span')
+        span.className = 'sw-channel'
+        const chip = document.createElement('i')
+        chip.style.backgroundColor = '#' + (style.color || 'ffffff')
+        span.textContent =
+          (source.names?.[i] || 'Channel ' + (i + 1)) + (style.visible === false ? ' (off)' : '')
+        span.prepend(chip)
+        label.append(span)
+      }
     }
     function setPosition(p) {
       Object.assign(position, p)
@@ -426,6 +550,7 @@ const StackWindow = (() => {
         field.value = position[k] + 1
       }
       el('#swChannelName').textContent = (!source.rgb && source.names?.[position.c]) || ''
+      previewOptions()
     }
     function resizePlane() {
       if (!valid() || !visible) return
@@ -456,14 +581,19 @@ const StackWindow = (() => {
           step,
           bytes,
           palette16,
-        } = await S.preview(source, area, position, { signal: task.signal })
+        } = await S.preview(
+          source,
+          area,
+          tint === 'mix' && choice ? { ...position, c: choice.ranges.c } : position,
+          { signal: task.signal },
+        )
         if (!valid() || task.signal.aborted) return
         visible = { x, y }
         el('#swValues').textContent =
           (current.level
             ? (current === source ? 'Level ' : 'Overview · level ') + current.level + ' · '
             : '') +
-          paint(el('#swPlane canvas'), current, p, bytes, palette16) +
+          paint(el('#swPlane canvas'), current, p, bytes, palette16, tint) +
           (step > 1 ? ' · every ' + step + ' px' : '')
         el('#swViewMessage').textContent = ''
         el('#swPlane').hidden = false
@@ -487,6 +617,7 @@ const StackWindow = (() => {
       if (action === 'one') {
         const next = { ...r, ...position }
         if (source.rgb) delete next.c
+        if (tint === 'mix') next.c = r.c
         set(next, true)
       }
       if (action === 'first' || action === 'sample') {
@@ -495,6 +626,7 @@ const StackWindow = (() => {
       }
       viewport.magnet()
       sync()
+      if (source.channelStyles) schedule(70)
     }
     function sync() {
       if (!choice) return
@@ -524,7 +656,8 @@ const StackWindow = (() => {
       const { swAxis, swPlane, swPosition } = e.target.dataset
       const axis = swPlane || swPosition
       if (swAxis) {
-        if (swAxis === 'x' || swAxis === 'y') anchor = null
+        if (swAxis === 'x' || swAxis === 'y' || swAxis === 'z') anchor = null
+        if (swAxis === 'c' && tint === 'mix') schedule(150)
         status('')
         update()
         viewport.magnet(160)
@@ -535,8 +668,14 @@ const StackWindow = (() => {
     }
     root.onchange = (e) => {
       if (e.target.id === 'swSeries') inspect(+e.target.value)
+      if (e.target.id === 'swTint') {
+        tint = e.target.value
+        previewOptions()
+        schedule(0)
+      }
       if (e.target.id === 'swLevel') changeLevel(+e.target.value)
       if (e.target.dataset.swAxis) sync()
+      if (e.target.dataset.swAxis === 'c' && source.channelStyles) schedule(60)
       if (e.target.dataset.swPosition) setPosition(position)
     }
     async function submit() {

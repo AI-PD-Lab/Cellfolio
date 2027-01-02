@@ -1301,6 +1301,9 @@ def image_job(body, *, inspect_recording=None):
             "tiff",
             "mrc",
             "mrc_stack",
+            "zarr",
+            "zarr2",
+            "zarr_pyramid",
             "exr",
             "hdr",
             "imagej",
@@ -1454,6 +1457,10 @@ def image_job(body, *, inspect_recording=None):
         import map_files
 
         output["file"] = map_files.encode(img, kind, output["notes"])
+    if kind in ("zarr", "zarr2", "zarr_pyramid"):
+        import zarr_images
+
+        output["file"]=zarr_images.encode(img,kind,output["notes"])
     if kind == "tiff":
         output["file"] = {"type": "image/tiff", "bytes": encode_tiff(img)}
         output["notes"].append(

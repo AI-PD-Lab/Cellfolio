@@ -35,7 +35,8 @@ async function openImageLab({
     toolbar:
       b('newImage', 'file-plus', 'New', 'Create a blank image or stack') +
       b('file', 'folder-open', 'Open', 'Open one or more images') +
-      b('openRange', 'scan', 'Open range', 'Choose part of a TIFF or MRC stack before loading') +
+      b('openRange', 'scan', 'Open range', 'Choose part of a TIFF, MRC or zipped OME-Zarr image before loading') +
+      b('openStore', 'folder-open', 'Zarr folder', 'Read a local OME-Zarr folder one region at a time') +
       b('append', 'image-plus', 'Add source', 'Add another image for merging or comparison') +
       b('examples', 'flask-conical', 'Examples', 'Explore synthetic images') +
       b('batch', 'files', 'Batch', 'Apply this recipe to independent images') +
@@ -73,7 +74,7 @@ async function openImageLab({
       '<label class="lab-check il-embed" title="Include original files and steps inside the editable project. Source metadata may contain private information."><input type="checkbox" data-bind="keep" checked>Keep source</label>',
     accept: target ? 'Update image' : 'Add image',
     extras:
-      '<input type="file" id="ilFile" multiple hidden><input type="file" id="ilRangeFile" hidden><input type="file" id="ilRecipeFile" accept=".json,.cfrecipe" hidden>',
+      '<input type="file" id="ilFile" multiple hidden><input type="file" id="ilRangeFile" hidden><input type="file" id="ilStore" webkitdirectory multiple hidden><input type="file" id="ilRecipeFile" accept=".json,.cfrecipe" hidden>',
   })
   const { query: q, all } = ui
   const overlay = q('#ilMarks'),
@@ -2344,7 +2345,9 @@ async function openImageLab({
   }
   async function openFiles(chosen, append = false) {
     if (!chosen.length) return
-    if (chosen.length === 1 && StackReader.supports(chosen[0].name) && chosen[0].size > meta.maxBytes)
+    if (chosen.length === 1 && StackReader.supports(chosen[0].name) &&
+        (StackReader.storeName(chosen[0].name) || chosen[0].size > meta.maxBytes ||
+          (/\.zip$/i.test(chosen[0].name) && !meta.formats.includes('zip'))))
       return openRange(chosen[0], append)
     if (chosen.reduce((a, f) => a + f.size, 0) > meta.maxBytes || chosen.length > 12)
       throw Error('Choose up to 12 images, 64 MiB total.')
@@ -3251,7 +3254,7 @@ async function openImageLab({
         data.file.bytes,
         data.file.type,
         data.file.ext || 'ome.tif',
-        name() +
+        (format.startsWith('zarr')?name().replace(/ · range$/,' range'):name()) +
           (data.file.basename
             ? ' ' + data.file.basename
             : data.file.ext && format !== 'imagej'
@@ -3265,6 +3268,8 @@ async function openImageLab({
             (data.notes.some((v) => v.includes('Earlier stages'))
               ? ' Earlier stages are hidden for transparency.'
               : '')
+        : format.startsWith('zarr')
+          ? 'OME-Zarr prepared with processed pixels and channel settings. Keep the project for layers and regions.'
         : format === 'mrc' || format === 'mrc_stack'
           ? data.notes.filter((v) => v.startsWith('Saved channel') || v.includes('angstroms')).join(' ')
           : 'Export prepared.',
@@ -3294,6 +3299,9 @@ async function openImageLab({
           ['psd', 'PSD · editable layers for Affinity or Photoshop'],
           ['ora', 'OpenRaster · editable layers'],
           ['tiff', 'OME-TIFF · complete image'],
+          ['zarr', 'OME-Zarr 0.5 · complete image (ZIP)'],
+          ['zarr_pyramid', 'OME-Zarr 0.5 · image and smaller previews (ZIP)'],
+          ['zarr2', 'OME-Zarr 0.4 · complete image (ZIP)'],
           ['mrc', 'MRC map · current channel and time'],
           ...(active(result).shape.t > 1 && active(result).shape.z > 1
             ? [['mrc_stack', 'MRC volumes · current channel, all frames']]
@@ -3318,7 +3326,7 @@ async function openImageLab({
         ],
       }) +
         help(
-          'PNG includes your display settings and artwork overlays. OpenEXR and Radiance save the current linear plane before display edits. Radiance reduces color precision. MRC saves the processed channel on a new XYZ grid at zero origin, with distances in Å when calibrated. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
+          'OME-Zarr keeps the processed samples. Smaller previews average adjacent pixels. PNG includes your display settings and artwork overlays. OpenEXR and Radiance save the current linear plane before display edits. Radiance reduces color precision. MRC saves the processed channel on a new XYZ grid at zero origin, with distances in Å when calibrated. Both TIFF formats keep the processed stack and calibration. ImageJ TIFF also includes region overlays. Recipes do not include source files.',
         ) +
         help(
           'PSD and OpenRaster save visible layers from the current plane. PSD supports pixel masks. OpenRaster applies them to transparency. Effects become pixels. Layers can reveal covered content. For a flattened copy choose PNG.',
@@ -3700,6 +3708,7 @@ async function openImageLab({
         ),
       )
     }
+    if (action === 'openStore') return q('#ilStore').click()
     if (action === 'openRange') return q('#ilRangeFile').click()
     if (action === 'file' || action === 'append') return pickFile(action === 'append')
     if (action === 'examples') return pickExample()
@@ -4285,6 +4294,11 @@ async function openImageLab({
       ui.event(openFiles, images)
     }
   }
+  q('#ilStore').onchange = (e) => {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (files.length) ui.event(() => openRange(StackReader.directory(files)))
+  }
   q('#ilRangeFile').accept = StackReader.extensions.map((k) => '.' + k).join(',')
   q('#ilRangeFile').onchange = (e) => {
     const file = e.target.files[0]
@@ -4301,7 +4315,7 @@ async function openImageLab({
     meta = await catalog('image_catalog')
     if (!ready()) return
     commands = new Map(meta.commands.map((op) => [op.id, op]))
-    q('#ilFile').accept = [...meta.formats, ...ImageSources.formats].map((k) => '.' + k).join(',')
+    q('#ilFile').accept = [...meta.formats, ...ImageSources.formats, 'zarr', 'zip'].map((k) => '.' + k).join(',')
     q('[data-bind=category]').innerHTML = options(
       [
         ['featured', 'Common tools'],

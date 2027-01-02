@@ -121,10 +121,10 @@ const sourceImage = obj({
       interleaved: { type: 'boolean' },
       window: obj(
         {
-          format: { enum: ['TIFF', 'BigTIFF', 'ImageJ TIFF', 'OME-TIFF', 'MRC'] },
+          format: { enum: ['TIFF', 'BigTIFF', 'ImageJ TIFF', 'OME-TIFF', 'MRC', 'OME-Zarr', 'Zarr'] },
           series: index,
           level: { type: 'integer', minimum: 1, maximum: 32 },
-          fullSize: obj({ x: { type: 'integer', minimum: 1 }, y: { type: 'integer', minimum: 1 } }, [
+          fullSize: obj({ x: { type: 'integer', minimum: 1 }, y: { type: 'integer', minimum: 1 },z:{type:'integer', minimum:1} }, [
             'x',
             'y',
           ]),
@@ -139,6 +139,18 @@ const sourceImage = obj({
             frame_interval: { type: 'number' },
             time_unit: { type: 'string' },
           }),
+          store: obj({
+            version: {type:'integer',minimum:2,maximum:3},
+            axes:{type:'string',minLength:2,maxLength:5},
+            chunks:list({type:'integer',minimum:1},5),
+            shard:list({type:'integer',minimum:1},5),
+            origin:obj(Object.fromEntries([...'xyzt'].map(k=>[k,{type:'number'}]))),
+            read:index, filled:index,
+            display:list(obj({color:{type:'string',minLength:6,maxLength:6},visible:{type:'boolean'},inverted:{type:'boolean'},low:{type:'number'},high:{type:'number'}}),96),
+          },['version','axes','chunks']),
+          codecs: list({type:'string',maxLength:32},10),
+          sampleBits:{type:'integer',minimum:1,maximum:15},
+          palette16:{type:'string',maxLength:3072},
           inverted: { type: 'boolean' },
           magnitude: { type: 'boolean' },
         },
@@ -872,6 +884,9 @@ export const laboratoryTools = [
           'tiff',
           'mrc',
           'mrc_stack',
+          'zarr',
+          'zarr2',
+          'zarr_pyramid',
           'exr',
           'hdr',
           'imagej',
@@ -903,7 +918,7 @@ export const laboratoryTools = [
           'webp',
         ],
         description:
-          'psd and ora export the current display plane, including visible layers and masks. Layer files can reveal covered content. Backdrop-dependent edits are rasterized. counter_xml exports counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports model XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. exr and hdr export the current Z/T plane in linear light before display edits. Input floats retain their values, unsigned RGB uses inverse sRGB, unsigned gray is normalized as linear. EXR preserves more precision and transparency. tiff exports OME-TIFF. mrc exports the current channel and frame as a calibrated XYZ map with zero origin. mrc_stack writes that channel across all 3D frames. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
+          'psd and ora export the current display plane, including visible layers and masks. Layer files can reveal covered content. Backdrop-dependent edits are rasterized. counter_xml exports counter point marks and marks_json includes all measurements. classifier and classifier3d export a portable .cftrain feature set for segment.restore_training. trackmate exports model XML for image.tif, tracks_csv exports calibrated spots and track_features exports a ZIP of spot, link and trajectory statistics. tile_config exports Fiji tile positions. warp, warp_inverse and warp_raw export the stored bUnwarpJ transform. volume renders a 3D preview. Use volume for view options. obj, ply and stl export a calibrated closed surface with its measurements. lut exports the selected channel color map before inversion or gamma. matrix exports one numeric plane in TSV. raw exports the full stack with metadata in a ZIP. exr and hdr export the current Z/T plane in linear light before display edits. Input floats retain their values, unsigned RGB uses inverse sRGB, unsigned gray is normalized as linear. EXR preserves more precision and transparency. tiff exports OME-TIFF. zarr exports a complete OME-Zarr 0.5 ZIP, zarr2 uses 0.4. zarr_pyramid includes averaged XY overviews and retains original samples at level zero. mrc exports the current channel and frame as a calibrated XYZ map with zero origin. mrc_stack writes that channel across all 3D frames. imagej exports a Fiji hyperstack with calibration and regions. roi exports the active selection, rois a Fiji ROI Manager ZIP, regions a Cellfolio JSON list. Use sequence with sheet for a PNG panel grid, frames for a PNG ZIP, or gif, webp or apng for animation.',
       },
     },
     ['sources'],

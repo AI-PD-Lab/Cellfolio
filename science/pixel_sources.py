@@ -78,6 +78,81 @@ def canvas(name, settings):
     return img, {"canvas": True}
 
 
+def zarr_info(store, sizes, ranges, itemsize):
+    """Describe the stored level. Ranges, rather than a path, locate the samples."""
+    from math import prod
+    from images import fields
+
+    fields(store, {"version", "axes", "chunks", "shard", "read", "filled", "origin", "display"})
+    version = integer(store.get("version"), "Zarr version", 2, 3)
+    axes = store.get("axes")
+    require(
+        isinstance(axes, str)
+        and 2 <= len(axes) <= 5
+        and len(set(axes)) == len(axes)
+        and {"x", "y"} <= set(axes) <= set("xyzct")
+        and all(k in axes or n == 1 for k, n in sizes.items()),
+        "Check the Zarr axis order.",
+    )
+
+    def grid(name):
+        values = store.get(name)
+        require(isinstance(values, list) and len(values) == len(axes), "Check the Zarr chunk grid.")
+        return [integer(v, "Grid size", 1, 2147483647) for v in values]
+
+    chunks = grid("chunks")
+    require(prod(chunks) * itemsize <= 32 * 1024**2, "Choose Zarr chunks up to 32 MiB.")
+    out = dict(version=version, axes=axes, chunks=chunks)
+    if "shard" in store:
+        outer = grid("shard")
+        require(
+            version == 3
+            and all(a % b == 0 for a, b in zip(outer, chunks))
+            and prod(outer) // prod(chunks) <= 524288,
+            "Check the Zarr shard dimensions.",
+        )
+        out["shard"] = outer
+    if "read" in store or "filled" in store:
+        read = integer(store.get("read"), "Stored chunks", 0, 262144)
+        filled = integer(store.get("filled"), "Filled chunks", 0, 262144)
+        total = 1
+        for axis, size in zip(axes, chunks):
+            first, last, step = ranges[axis]
+            count = (last - first) // step + 1
+            final = first + (count - 1) * step
+            total *= min(count, final // size - first // size + 1)
+        require(read + filled == total <= 262144, "Chunk counts do not match the selected Zarr range.")
+        out.update(read=read, filled=filled)
+    if "display" in store:
+        channels = store["display"]
+        first, last, step = ranges["c"]
+        require(
+            isinstance(channels, list) and len(channels) == 1 + (last - first) // step <= 96,
+            "Check the Zarr channels.",
+        )
+        report = []
+        for entry in channels:
+            fields(entry, {"color", "visible", "inverted", "low", "high"})
+            if "color" in entry:
+                require(
+                    isinstance(entry["color"], str) and re.fullmatch(r"[a-fA-F0-9]{6}", entry["color"]),
+                    "Choose a six-digit channel color.",
+                )
+            for k in ("visible", "inverted"):
+                require(type(entry.get(k, False)) is bool, "Check channel visibility and inversion.")
+            if "low" in entry or "high" in entry:
+                a, b = (finite(entry.get(k), "Display limit", -1e38, 1e38) for k in ("low", "high"))
+                require(a < b, "Check the display window.")
+                entry = {**entry, "low": a, "high": b}
+            report.append(entry)
+        out["display"] = report
+    if "origin" in store:
+        origin = store["origin"]
+        fields(origin, set("xyzt"))
+        out["origin"] = {k: finite(v, "Axis offset", -1e100, 1e100) for k, v in origin.items()}
+    return out
+
+
 def window_info(window, shape, dtype):
     """Validate a self-contained subset independently of the range reader."""
     from images import fields
@@ -100,10 +175,14 @@ def window_info(window, shape, dtype):
             "codecs",
             "sampleBits",
             "palette16",
+            "store",
         },
     )
     fmt = window.get("format")
-    require(fmt in ("TIFF", "BigTIFF", "ImageJ TIFF", "OME-TIFF", "MRC"), "Choose a supported source format.")
+    require(
+        fmt in ("TIFF", "BigTIFF", "ImageJ TIFF", "OME-TIFF", "MRC", "OME-Zarr", "Zarr"),
+        "Choose a supported source format.",
+    )
     series = integer(window.get("series", 0), "Series", 0, 65535)
     original, selection = window.get("shape"), window.get("ranges")
     fields(original, set(axes))
@@ -119,6 +198,14 @@ def window_info(window, shape, dtype):
         require(1 + (last - first) // step == n, "The selected range does not match the stored pixels.")
         ranges[axis] = [first, last, step]
     report = dict(format=fmt, series=series, shape=sizes, ranges=ranges)
+    zarr = fmt in ("OME-Zarr", "Zarr")
+    require(("store" in window) == zarr, "Check the Zarr range metadata.")
+    if zarr:
+        require(
+            not any(k in window for k in ("sampleBits", "palette16", "magnitude", "inverted")),
+            "Check the Zarr sample layout.",
+        )
+        report["store"] = zarr_info(window["store"], sizes, ranges, dtype.itemsize)
     if "sampleBits" in window:
         bits = integer(window["sampleBits"], "Sample precision", 1, 15)
         require(
@@ -152,6 +239,8 @@ def window_info(window, shape, dtype):
             "Zstandard",
             "LZMA",
         )
+        if zarr:
+            allowed = ("Uncompressed", "Blosc", "Deflate", "Gzip", "LZ4", "Zstandard")
         codecs = window["codecs"]
         require(
             fmt != "MRC"
@@ -159,16 +248,17 @@ def window_info(window, shape, dtype):
             and 0 < len(codecs) <= len(allowed)
             and all(k in allowed for k in codecs)
             and len(set(codecs)) == len(codecs),
-            "Check the TIFF compression list.",
+            "Check the Zarr compression list." if zarr else "Check the TIFF compression list.",
         )
         report["codecs"] = codecs
     if "level" in window or "fullSize" in window:
-        require(fmt != "MRC", "Stored overview levels require a TIFF image.")
-        report["level"] = integer(window.get("level"), "TIFF level", 1, 32)
+        require(fmt != "MRC", "Stored overview levels require a TIFF or Zarr image.")
+        report["level"] = integer(window.get("level"), "Resolution level", 1, 32)
         original = window.get("fullSize")
-        fields(original, {"x", "y"})
-        full = {k: integer(original.get(k), "Original size", sizes[k], 2147483647) for k in "xy"}
-        require(any(full[k] > sizes[k] for k in "xy"), "The overview should be smaller than the original.")
+        spatial = "xyz" if zarr else "xy"
+        fields(original, set(spatial))
+        full = {k: integer(original.get(k), "Original size", sizes[k], 2147483647) for k in spatial}
+        require(any(full[k] > sizes[k] for k in spatial), "The overview should be smaller than the original.")
         report["fullSize"] = full
     for k in ("inverted", "magnitude"):
         require(isinstance(window.get(k, False), bool), "Use true or false for " + k + ".")
@@ -189,7 +279,8 @@ def window_info(window, shape, dtype):
             isinstance(names, list)
             and len(names) == shape[2]
             and all(
-                isinstance(s, str) and 0 < len(s) <= 80 and not re.search(r"[\x00-\x1f\x7f]", s) for s in names
+                isinstance(s, str) and 0 < len(s) <= 80 and not re.search(r"[\x00-\x1f\x7f]", s)
+                for s in names
             ),
             "Check the selected channel names.",
         )
@@ -220,7 +311,9 @@ def binary(name, raw, p, notes):
     count = t * z * (1 if interleaved else c)
     stride = w * h * dtype.itemsize * (c if interleaved else 1)
     size = offset + count * stride + (count - 1) * gap
-    require(size <= len(raw), f"Expected {size:,} bytes for these dimensions. The file contains {len(raw):,}.")
+    require(
+        size <= len(raw), f"Expected {size:,} bytes for these dimensions. The file contains {len(raw):,}."
+    )
     if len(raw) > size:
         notes.append(f"Ignored {len(raw) - size:,} trailing bytes. Verify dimensions and offsets.")
     # Strides skip padding between planes without concatenating byte strings.
@@ -258,6 +351,10 @@ def binary(name, raw, p, notes):
         notes.append(
             "The embedded range contains selected samples only. It does not include the full source file."
         )
+        if selection.get("store", {}).get("filled"):
+            notes.append(
+                f"{selection['store']['filled']} missing chunks used the declared Zarr fill value. Check coverage before measuring."
+            )
         if "sampleBits" in selection:
             bits = selection["sampleBits"]
             limit = 1 << (bits - (dtype.kind == "i"))
@@ -280,6 +377,26 @@ def binary(name, raw, p, notes):
             for channel in img.display.channels:
                 channel.min = low
                 channel.max = low + (1 << bits) - 1
+        if "display" in selection.get("store", {}):
+            import display_luts
+
+            for channel, style in zip(img.display.channels, selection["store"]["display"]):
+                if "color" in style:
+                    channel.lut = display_luts.register(
+                        dict(
+                            name="Channel " + style["color"],
+                            colors=["#000000", "#" + style["color"]],
+                            mode="rgb",
+                        )
+                    )
+                if "low" in style:
+                    channel.min = style["low"]
+                    channel.max = style["high"]
+                channel.visible = style.get("visible", True)
+                channel.inverted = style.get("inverted", False)
+            if not any(ch.visible for ch in img.display.channels):
+                img.display.channels[0].visible = True
+                notes.append("All selected channels were hidden. The first is visible for inspection.")
         if "paletteSize" in info["window"]:
             import display_luts
 
