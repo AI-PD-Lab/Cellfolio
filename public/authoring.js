@@ -44,8 +44,8 @@ function createAuthoring(engine, library) {
     ellipse: 'color stroke weight noFill gradient',
     path: 'color stroke weight noFill gradient d matrix evenOdd dashes cap join',
     text: 'text color fs family align leading tracking glyphWidth slant bold italic underline runs wraps originalInk typeset',
-    icon: 'key hue parts partSets inkMap crop skew illustration',
-    image: 'src iconName pdbCode vector trace chemical imageLab hue parts partSets crop skew',
+    icon: 'key hue parts partSets artFrame inkMap crop skew illustration',
+    image: 'src iconName pdbCode vector trace chemical imageLab hue parts partSets artFrame crop skew',
     inset: '',
     diagram: 'diagram',
     table: 'table',
@@ -350,8 +350,8 @@ function createAuthoring(engine, library) {
       'Store and reuse named selections within an icon, edit their parts, or extract them as canvas layers.',
     ],
     parts: [
-      'edits ranges remove reset',
-      'Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices.',
+      'edits ranges remove reset frame padding keepSize',
+      'Edit individual numbered icon parts. Use inspect_artwork to discover slots and groups. ranges accepts [{first:0,last:9,values:{fill:"#4932DD"}}] with inclusive slot indices. To change the icon frame use expand, fit, original or a box {x,y,w,h} in fractions of the original. Padding is 0–50% (default 2). Use keepSize for a fixed box or a cropped drawing.',
     ],
     dnaStyle: ['action strand from to amount values', 'Style a DNA drawing, paint individual positions or separate the strands over part of the curve. Use one-based positions in drawing order. For custom letters set sequence and sites together. Set sequence to null to use a schematic. Twist supports turns and phase in turns.'],
     patternBrush: [BrushPattern.args, 'Repeat selected artwork or library icons along a curve. Edit the placement, variation, scale or angle of each repeat, then extract the motif or release individual layers.'],
@@ -1584,7 +1584,7 @@ function createAuthoring(engine, library) {
           icon.pdbCode = code
           icon.iconName = title(a.name || library.find((row) => row.id === icon.key)?.name || 'PDB ' + code)
           icon.trace = ProteinArt.project(art, a.values, a.retain !== false)
-          for (const k of ['key', 'parts', 'partSets', 'inkMap', 'illustration']) delete icon[k]
+          for (const k of ['key', 'parts', 'partSets', 'artFrame', 'inkMap', 'illustration']) delete icon[k]
           return items
         }
         check(
@@ -1625,6 +1625,7 @@ function createAuthoring(engine, library) {
         delete o.src
         delete o.parts
         delete o.partSets
+        delete o.artFrame
         delete o.inkMap
         if (a.name) o.iconName = title(a.name)
         return items
@@ -2186,6 +2187,12 @@ function createAuthoring(engine, library) {
             } else throw Error('Select a linked graph or connector.')
           } else throw Error('Unknown editor command.')
         }
+      if (op === 'parts' && (a.frame != null || a.padding != null || a.keepSize != null)) {
+        check(items.length <= 120,'Fit up to 120 icons at once.')
+        // Validate the edited paths and styles before measuring any of them.
+        const clean = new Map(engine.validate(d).things.map(o=>[o.id,o]))
+        for(const o of items) ArtworkFrame.edit(o,a,()=>(engine.measureArtwork || ArtworkFrame.browserMeasure)(clean.get(o.id)))
+      }
       return items
     }
     for (const [i, cmd] of commands.entries()) {
@@ -2318,6 +2325,7 @@ function createAuthoring(engine, library) {
       ...(o.key ? { key: o.key } : {}),
       ...(o.color ? { color: o.color } : {}),
       ...(o.kind==='icon'&&BioDesign.has(o.key)?{illustration:BioDesign.definition(o.key).family}:{}),
+      ...(o.artFrame ? { artFrame:o.artFrame } : {}),
       ...(o.partSets ? { partSets:o.partSets.map(s=>({name:s.name,count:s.slots.length})) } : {}),
       ...(o.inkMap ? { iconColorReplacements: Object.keys(o.inkMap).length } : {}),
       ...(o.stroke ? { stroke: o.stroke } : {}),

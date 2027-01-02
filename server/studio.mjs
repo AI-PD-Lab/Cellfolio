@@ -808,7 +808,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'inspect_artwork',
-      'List editable shapes and base color families. Pass key, or id and object. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes.',
+      'List editable shapes and base color families. Pass key, or id and object. Use frame:true for visible bounds and overflow. Use parts in edit_figure for shapes, partSet for selections or iconColors for library palettes.',
       {
         key: text('Library icon key'),
         id,
@@ -817,6 +817,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         offset: index,
         limit: index,
         paths: bool,
+        frame: bool,
       },
     ),
     make(

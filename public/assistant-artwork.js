@@ -58,11 +58,83 @@ const AssistantArtwork = (() => {
     h = Math.round(h * scale)
     return { x: (c.width - w) / 2, y: (c.height - h) / 2, w, h }
   }
+  // Match a complete instruction so "fit the image on the page" still uses
+  // layout tools and a question about clipping never produces an edit.
+  function frameRequest(value) {
+    let line = value.replace(/[.!]$/, '').trim()
+    const keep =
+      /(?:,? (?:and )?keep(?:ing)? (?:the |its )?(?:same |current )?size(?: on (?:the )?page)?)$/.exec(line)
+    if (keep) line = line.slice(0, keep.index)
+    const pad = /(?:,? (?:with |add |using )?(\d+(?:\.\d+)?)\s*% (?:of )?(?:margin|padding|space))$/.exec(
+      line,
+    )
+    if (pad) line = line.slice(0, pad.index)
+    let frame
+    if (
+      /^(?:(?:expand|grow|enlarge|extend) (?:the |this |my |the selected )?(?:art|artwork|icon|drawing) frame(?: to (?:show|include) all (?:the )?parts)?|(?:show|reveal) (?:the )?(?:entire|whole|full) icon|(?:fix (?:(?:the |this |my |the selected )?clipped icon|(?:the )?icon clipping)|unclip (?:the |this |my |the selected )?icon)|include all icon parts)$/.test(
+        line,
+      )
+    )
+      frame = 'expand'
+    if (
+      /^(?:fit|trim|shrink) (?:the |this |my |the selected )?(?:(?:art|artwork|icon|drawing) frame|frame to (?:the )?(?:art|artwork|icon|drawing))(?: to (?:the )?(?:art|artwork|drawing|visible parts|all parts))?$/.test(
+        line,
+      )
+    )
+      frame = 'fit'
+    if (
+      /^(?:restore|reset) (?:the |this |my |the selected )?(?:original )?(?:artwork|icon|drawing) frame$/.test(
+        line,
+      )
+    )
+      frame = 'original'
+    if (!frame) return
+    return { frame, ...(pad ? { padding: Number(pad[1]) } : {}), ...(keep ? { keepSize: true } : {}) }
+  }
+  function frameProposal(options, c, env) {
+    if (
+      c.scope !== 'selected' ||
+      c.omitted ||
+      !c.layers.length ||
+      c.layers.length > 24 ||
+      !c.layers.every((l) => {
+        const item = env.doc?.things.find((t) => t.id === env.refs?.get(l.ref))
+        return !l.locked && !item?.hidden && !item?.locked && ArtworkFrame.eligible(item)
+      })
+    )
+      return help('Select up to 24 unlocked icons or converted vector drawings.', 'panel:layers')
+    if (options.padding != null && (options.frame === 'original' || options.padding > 50))
+      return help('Use up to 50% padding with Expand or Fit to art.', 'parts')
+    if (
+      c.layers.some((l) => env.doc.things.find((t) => t.id === env.refs.get(l.ref)).crop) &&
+      !options.keepSize
+    )
+      return help(
+        'The selection has a crop. Add “and keep the same size” to preserve the crop on the page, or clear the crop first.',
+        'parts',
+      )
+    const verb = {
+      fit: 'Fit the frame to visible parts',
+      expand: 'Expand the frame to include all visible parts',
+      original: 'Restore the original icon frame',
+    }[options.frame]
+    const space = options.frame === 'original' ? '' : ' with ' + (options.padding ?? 2) + '% padding'
+    return {
+      used: true,
+      text:
+        verb +
+        space +
+        '. ' +
+        (options.keepSize ? 'Keep the size on the page.' : 'Keep the artwork in place.'),
+      commands: [{ op: 'parts', options, ids: c.layers.map((l) => l.ref) }],
+    }
+  }
   function intent(value) {
     const s = clean(value).replace(intro, '')
     return (
       !veto.test(s) &&
-      ((action.test(s) && (address.test(s) || vessel.test(s) || byName.test(s) || byNumber.test(s))) ||
+      (!!frameRequest(s) ||
+        (action.test(s) && (address.test(s) || vessel.test(s) || byName.test(s) || byNumber.test(s))) ||
         ((action.test(s) || contourVerb.test(s) || start.test(s)) && contourRef.test(s)))
     )
   }
@@ -486,6 +558,8 @@ const AssistantArtwork = (() => {
       B = E.author.BioBrush
     const s = clean(raw).replace(intro, '').replace(/[.!]$/, '')
     if (!s || veto.test(s)) return null
+    const frame = frameRequest(s)
+    if (frame) return frameProposal(frame, c, env)
     const add = start.test(s)
     if (action.test(s) || contourVerb.test(s) || add) {
       const contour = contourEdit(B, s, c, env, inks)

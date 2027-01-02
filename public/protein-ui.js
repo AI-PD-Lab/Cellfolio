@@ -1383,6 +1383,7 @@ const ProteinUI = (() => {
             delete placed.illustration
             delete placed.parts
             delete placed.partSets
+            delete placed.artFrame
             delete placed.inkMap
           }
           if (layer?.layerName === layer?.iconName) placed.layerName = iconName

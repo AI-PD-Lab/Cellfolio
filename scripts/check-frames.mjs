@@ -21,7 +21,9 @@ let corrected = 0,
   missing = 0
 const warnings = []
 for (const o of catalog) {
-  if (!o.path) continue
+  // Existing frames may include label extents measured by check-icon-edges.
+  // Recomputing those with fonts disabled would clip the labels again.
+  if (!o.path || o.frame) continue
   const s = sourceSvg(o)
   const head = s.match(/<svg\b[^>]*>/)?.[0] || ''
   const view = head.match(/viewBox\s*=\s*["']([^"']+)/i)?.[1]

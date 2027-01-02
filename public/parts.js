@@ -140,17 +140,7 @@ acts.parts = async () => {
       view = $('#peView'),
       list = $('#peList'),
       root = view.attachShadow({ mode: 'open' })
-    const svg = document.importNode(parsed, true)
-    svg.querySelectorAll('script,foreignObject,animate,animateTransform,set').forEach((n) => n.remove())
-    for (const n of [svg, ...svg.querySelectorAll('*')]) {
-      for (const a of [...n.attributes]) {
-        if (
-          /^on/i.test(a.localName) ||
-          (a.localName === 'href' && !/^(#|data:image\/(png|jpeg|webp);base64,)/i.test(a.value))
-        )
-          n.removeAttributeNode(a)
-      }
-    }
+    const svg = ArtworkFrame.sanitize(document.importNode(parsed, true))
     const original = svg.viewBox.baseVal
     const box = {
       x: original.x,
@@ -213,6 +203,7 @@ acts.parts = async () => {
     let inkMap = clone(object.inkMap || {}),
       tones,
       picker,
+      framing,
       sets = PartSets.restrict(object.partSets, ids.length),
       edits = clone(object.parts || {}),
       selected = [],
@@ -355,6 +346,7 @@ acts.parts = async () => {
       if (reveal) list.querySelector('.chosen')?.scrollIntoView({ block: 'nearest' })
     }
     function draw(indices = ids) {
+      framing?.queue()
       for (const i of indices) {
         const a = parts[i],
           p = patch(i),
@@ -466,15 +458,6 @@ acts.parts = async () => {
       $('#peCopy').disabled = !selBox || doc.things.length >= 1500
       $('#peSeparate').disabled =
         !selBox || !ids.some((i) => !marked.has(i) && !patch(i).hidden) || doc.things.length >= 1500
-      if (
-        selBox &&
-        (selBox.x < box.x ||
-          selBox.y < box.y ||
-          selBox.x + selBox.w > box.x + box.w ||
-          selBox.y + selBox.h > box.y + box.h)
-      )
-        $('#peHint').textContent =
-          'Parts outside the original icon bounds may be clipped. Move them in or separate them first.'
       $('#peModify').hidden = !chosen().length
       btn('undo').disabled = !past.length
       btn('redo').disabled = !future.length
@@ -512,18 +495,25 @@ acts.parts = async () => {
       else renderList(reveal)
     }
     function remember() {
-      past.push(clone({ edits, inkMap, sets, tones: tones?.snapshot() }))
+      past.push(clone({ edits, inkMap, sets, tones: tones?.snapshot(), frame: framing?.snapshot() }))
       if (past.length > 32) past.shift()
       future = []
     }
     function undo(redo = false) {
       const from = redo ? future : past
       if (!from.length) return
-      ;(redo ? past : future).push({ edits, inkMap, sets, tones: tones?.snapshot() })
+      ;(redo ? past : future).push({
+        edits,
+        inkMap,
+        sets,
+        tones: tones?.snapshot(),
+        frame: framing?.snapshot(),
+      })
       const state = from.pop()
       ;({ edits, inkMap, sets } = state)
       picker?.close()
       live = false
+      framing?.restore(state.frame)
       tones?.restore(state.tones)
       tones?.base(inkMap)
       draw()
@@ -890,6 +880,7 @@ acts.parts = async () => {
       inkMap = {}
       sets = []
       picker.close()
+      framing?.restore(null)
       tones?.reset()
       tones?.base(inkMap)
       draw()
@@ -954,27 +945,19 @@ acts.parts = async () => {
         id(),
         groupFor()?.label || name(marked[0]).slice(0, 70),
       )
-      // A tight, reversible crop keeps the detached part easy to pick and avoids
-      // covering the original with a transparent hit area.
-      if (!object.crop && !object.skew) {
-        const margin = Math.max(box.w, box.h) * 0.025
-        const x = Math.max(0, (selBox.x - box.x - margin) / box.w),
-          y = Math.max(0, (selBox.y - box.y - margin) / box.h)
-        const w = Math.min(1, (selBox.x + selBox.w - box.x + margin) / box.w) - x,
-          h = Math.min(1, (selBox.y + selBox.h - box.y + margin) / box.h) - y
-        if (w > 0.0001 && h > 0.0001)
-          Object.assign(
-            split,
-            cropResult(object, {
-              shape: 'rect',
-              x: object.flip ? Math.max(0, 1 - w - x) : x,
-              y: object.flipY ? Math.max(0, 1 - h - y) : y,
-              w,
-              h,
-            }),
-          )
+      // Give a detached part its own editable frame, even when it has moved
+      // past the original icon edge. Leave an explicit page crop alone.
+      let originalFrame
+      try {
+        originalFrame = framing?.state(object) || {}
+        if (object.crop) Object.assign(split, originalFrame)
+        else framing?.extract(split, marked)
+      } catch (e) {
+        $('#peHint').textContent = e.message
+        return
       }
       change(() => {
+        Object.assign(object, originalFrame)
         applyColors(split)
         applyColors(object)
         PartSets.assign(object, sets)
@@ -994,15 +977,17 @@ acts.parts = async () => {
     $('#peApply').onclick = () => {
       const batch = $('#peBatch').checked ? matches : targets
       const result = checked()
-      let perObject
+      let perObject, frames
       try {
         perObject = new Map(batch.map((o) => [o, setChanges(o)]))
+        frames = new Map(batch.map((o) => [o, framing?.state(o) || {}]))
       } catch (e) {
         $('#peHint').textContent = e.message
         return
       }
       change(() => {
         for (const o of batch) {
+          Object.assign(o, frames.get(o))
           PartSets.assign(o, perObject.get(o))
           if (o === object || !IconTones.locked(o.parts)) applyColors(o)
           if (o === object) {
@@ -1036,7 +1021,7 @@ acts.parts = async () => {
     const objectBefore = clone(object.parts || {})
     $('#peSave').onclick = async () => {
       try {
-        const instance = { ...object, inkMap, parts: checked() }
+        const instance = { ...object, ...framing?.state(object), inkMap, parts: checked() }
         const entry = {
           id: id(),
           name: title + ' copy',
@@ -1053,6 +1038,7 @@ acts.parts = async () => {
             pdbCode: object.pdbCode,
             src: object.src,
             parts: instance.parts,
+            artFrame: instance.artFrame,
             partSets: sets.length ? clone(sets) : undefined,
           },
         }
@@ -1115,6 +1101,20 @@ acts.parts = async () => {
       },
       end() {
         live = false
+      },
+    })
+    framing = ArtworkFrameUI.create({
+      object,
+      view,
+      svg,
+      box,
+      parts,
+      remember,
+      update,
+      recenter() {
+        zoom = 1
+        center = [box.x + box.w / 2, box.y + box.h / 2]
+        fitPart()
       },
     })
     if (Object.keys(inkMap).length) tones?.base(inkMap)

@@ -1073,13 +1073,13 @@ function antibodyParts() {
       'editable antibody immunoglobulin layered domains',
     )
   const whole = pair() + hinge + fc()
-  add('igg', 'IgG antibody · domains', 130, 126, group('translate(0 -8)', whole))
+  add('igg', 'IgG antibody · domains', 130, 126, group('translate(0 -11)', whole))
   add(
     'bispecific',
     'Bispecific antibody',
     130,
     126,
-    group('translate(0 -8)', pair(true) + hinge + fc(true)),
+    group('translate(0 -11)', pair(true) + hinge + fc(true)),
   )
   add('fab', 'Fab antibody fragment', 34, 60, arm('Fab', 'translate(17 3)'))
   add('pair', 'F(ab′)₂ antibody fragment', 130, 84, group('translate(0 -8)', pair() + hinge))

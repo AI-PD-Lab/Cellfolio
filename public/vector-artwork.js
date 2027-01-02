@@ -616,12 +616,16 @@ const VectorArtwork = (() => {
       'Choose fewer parts to keep up to 1,500 layers on this page.',
     )
     check(a.keep || !o.partSets?.length, 'Keep a copy of the artwork to retain its saved part sets.')
-    const sx = o.w / o.vector.w,
-      sy = o.h / o.vector.h
+    const f = o.artFrame || { x: 0, y: 0, w: 1, h: 1 }
+    const sx = o.w / (o.vector.w * f.w),
+      sy = o.h / (o.vector.h * f.h)
     const page = mul(move(o.x, o.y), rotate(o.rot || 0, o.w / 2, o.h / 2))
     const matrix = mul(
       page,
-      mul(move(o.flip ? o.w : 0, o.flipY ? o.h : 0), stretch(o.flip ? -sx : sx, o.flipY ? -sy : sy)),
+      mul(
+        move(o.flip ? o.w : 0, o.flipY ? o.h : 0),
+        mul(stretch(o.flip ? -sx : sx, o.flipY ? -sy : sy), move(-f.x * o.vector.w, -f.y * o.vector.h)),
+      ),
     )
     const list = [],
       selected = []

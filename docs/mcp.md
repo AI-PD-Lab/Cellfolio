@@ -61,6 +61,18 @@ For [brush copies](illustration.md#change-a-single-repeat), chat uses the number
 
 The local assistant and `assist_figure` can propose these changes. Include the project ID and the selected drawing in `ids` for an edit. Preview commands use zero-based track and copy numbers and leave saved projects untouched.
 
+### Fit an edited icon
+
+Use `inspect_artwork` with `frame: true` to check `artwork.source` and the visible bounds `artwork.ink` in original SVG units. `artwork.overflow` reports whether a part extends past the frame. The `frame` values use fractions of the original width and height. They can extend beyond 0 and 1.
+
+```json
+{"op":"parts","ids":["icon1"],"options":{"frame":"expand","padding":3}}
+```
+
+In `edit_figure`, combine the [frame change](illustration.md#show-parts-beyond-an-icon-edge) with part edits to measure the updated drawing. Choose `expand` to add space or `fit` to remove excess margins too. Both take 0–50% padding and default to 2%. Choose `original` to restore the initial frame or provide `frame: {"x":-0.1,"y":0,"w":1.1,"h":1}` to extend just the left edge. By default, the artwork stays in place. Add `keepSize:true` to keep page dimensions, including any page crop. A smaller frame or a crop can still hide details.
+
+In chat or `assist_figure`, select one or more icons and ask “Fit the icon frame with 3% padding”. Add “and keep the same size” for a fixed box.
+
 ### Adjust a mask in chat
 
 Select the artwork and ask “Add a radial fade to effect 1” or “Limit effect 1 to the left half”. Count effects and layer masks from the bottom of their lists, starting at one. Use “Feather mask 1 by 6 px” or “Copy layer mask 1 to effect 2”. An effect must have room for the mask. Ask “Move stroke 2 up 12 px” to shift the painted mark on the page, or “Move stroke 2 to position 1” to change the stroke order.

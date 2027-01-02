@@ -343,6 +343,7 @@ const DataFields = (() => {
         if (f.mode === 'icon') {
           delete o.parts
           delete o.partSets
+          delete o.artFrame
           delete o.inkMap
           delete o.illustration
           delete o.iconName

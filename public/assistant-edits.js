@@ -35,6 +35,7 @@ const AssistantEdits = (() => {
     'chartStyle',
     'matchGraphs',
     'curve',
+    'parts',
     'appearance',
   ]
   const available = [...insert, ...revise]
@@ -54,6 +55,7 @@ const AssistantEdits = (() => {
     dna: 'x y w h layerName points unit spacing closed smooth follow duplex',
     path: 'd x y w h color stroke weight noFill cap join layerName',
     protein: 'action model values index',
+    parts: 'frame padding keepSize',
     group: 'name tag',
     set: 'values',
     typeset: 'action start end text style baseline',
@@ -173,6 +175,8 @@ const AssistantEdits = (() => {
           steps: d.steps.slice(0, 20).map((u) => ({ step: u.id, title: take(u.title, 80) })),
         }
       }
+      if (picked.size && ArtworkFrame.eligible(o))
+        layer.artworkFrame = { custom: !!o.artFrame, cropped: !!o.crop }
       if (picked.size && PathStudio.canPressure(o)) layer.pressure = AssistantStrokes.describe(o)
       const gradients = AssistantGradients.summary(o)
       if (gradients.length) layer.gradients = gradients
@@ -257,6 +261,11 @@ const AssistantEdits = (() => {
         item.example = {
           objects: [{ kind: 'rect', x: 30, y: 20, w: 120, h: 46, color: '#674CD8', radius: 8 }],
         }
+      }
+      if (op === 'parts') {
+        item.details =
+          'Adjust the frame of selected icons. Use frame expand, fit or original. Padding is 0–50% with expand or fit. For a page crop, keepSize must be true.'
+        item.example = { frame: 'expand', padding: 2 }
       }
       if (op === 'illustration') {
         item.targets = 'Insert without ids. Use action update with one selected item.'
@@ -469,6 +478,25 @@ const AssistantEdits = (() => {
         )
         check(['A', 'B', 'both'].includes(options.strand), 'Name the strand to edit.')
         StrandDetails.revise({ sites: 180 }, options)
+      }
+      if (op === 'parts') {
+        check(Array.isArray(ids) && ids.length > 0 && ids.length <= 24, 'Select 1–24 unlocked icons.')
+        check(
+          ['expand', 'fit', 'original'].includes(options.frame),
+          'Choose expand, fit or original for the icon frame.',
+        )
+        check(
+          options.padding == null ||
+            (options.frame !== 'original' &&
+              Number.isFinite(options.padding) &&
+              options.padding >= 0 &&
+              options.padding <= 50),
+          'Use 0–50% padding for expand or fit.',
+        )
+        check(
+          options.keepSize == null || typeof options.keepSize === 'boolean',
+          'Choose whether to keep the size on the page.',
+        )
       }
       if (op === 'protein') {
         check(Array.isArray(ids) && ids.length === 1, 'Select one protein illustration.')

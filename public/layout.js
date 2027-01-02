@@ -802,6 +802,10 @@ function createEngine(library) {
           requireValue(index.has(paint.source.key),'Missing tile icon')
         if(Object.keys(look).length)a.appearance=look
       }
+      if (o.artFrame != null) {
+        requireValue(ArtworkFrame.eligible(a), 'Only icons or converted vector drawings can have an artwork frame.')
+        a.artFrame = ArtworkFrame.validate(o.artFrame)
+      }
       if (o.partSets != null && (a.key || a.trace || a.vector) && !a.duplex && !a.ribbon) {
         PartSets.assign(a, PartSets.validate(o.partSets))
       }

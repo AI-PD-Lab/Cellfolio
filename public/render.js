@@ -397,8 +397,9 @@ function partMarkup(source, edits, inspect = false, prefix = 'cf-paint-') {
 }
 function partURI(o) {
   if (o.chemical) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partSource(o))
-  if ((!o.parts && !o.inkMap && !o.illustration && !o.trace?.illustration && !o.vector?.paths) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(partMarkup(partSource(o), o.parts))
+  if ((!o.artFrame && !o.parts && !o.inkMap && !o.illustration && !o.trace?.illustration && !o.vector?.paths) || (!o.vector && !o.trace && !art[o.key])) return o.src || art[o.key] || ''
+  const source = partMarkup(partSource(o), o.parts)
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(o.artFrame ? ArtworkFrame.markup(source,o.artFrame) : source)
 }
 const layerBlends = [
   'normal',
@@ -984,16 +985,22 @@ function partialLine(l, curve, progress) {
   const angle = (Math.atan2(2 * curve * (1 - 2 * t), l) * 180) / Math.PI
   return { x, y, angle, d: 'M0 0Q' + [(t * l) / 2, t * curve, x, y].join(' ') }
 }
+function artworkInFrame(o,w,h,iw,ih,source) {
+  const f = o.artFrame
+  if (!f) return group('scale(' + w / iw + ' ' + h / ih + ')', source)
+  const transform = 'scale(' + w/(iw*f.w) + ' ' + h/(ih*f.h) + ') translate(' + (-f.x*iw) + ' ' + (-f.y*ih) + ')'
+  return group(transform,source)
+}
 function svgThing(o, edit, view) {
   if (o.hidden || o.maskLayer || o.folioHidden) return ''
   const { w, h, color: c, weight: sw = 3 } = o
   const textHit = edit && o.typeset ? {} : null
   let b = ''
-  if ((o.kind === 'icon' || o.kind === 'image') && !o.chemical && ((!o.trace && !o.vector) || (o.parts && !o.vector?.paths))) {
+  if ((o.kind === 'icon' || o.kind === 'image') && !o.chemical && ((!o.trace && !o.vector) || (o.parts && !o.vector?.paths && !(o.artFrame && o.vector)))) {
     // Stretch the whole SVG viewport, including artwork with its own viewBox ratio.
     const intrinsic = o.key && typeof byId !== 'undefined' ? byId[o.key] : null
-    const iw = intrinsic?.w || (o.parts ? o.vector?.w || 256 : w),
-      ih = intrinsic?.h || (o.parts ? o.vector?.h || 256 : h)
+    const iw = (intrinsic?.w || (o.parts ? o.vector?.w || 256 : w)) * (o.artFrame?.w || 1),
+      ih = (intrinsic?.h || (o.parts ? o.vector?.h || 256 : h)) * (o.artFrame?.h || 1)
     b =
       '<image preserveAspectRatio="none" ' +
       (o.hue ? 'style="filter:hue-rotate(' + o.hue + 'deg)" ' : '') +
@@ -1014,14 +1021,21 @@ function svgThing(o, edit, view) {
     const picture = Chemistry.draw(graph)
     b = group('scale(' + w / picture.w + ' ' + h / picture.h + ')', picture.markup)
   }
-  if (o.vector && (!o.parts || o.vector.paths)) {
+  if (o.vector && (!o.parts || o.vector.paths || o.artFrame)) {
     const prefix = 'cf-vector-' + ++shapeSerial + '-'
     const source = o.parts
       ? partMarkup(partSource(o, prefix), o.parts, false, prefix).replace(/^<svg[^>]*>|<\/svg>$/g, '')
       : vectorDrawing(o.vector, prefix)
-    b = group('scale(' + w / o.vector.w + ' ' + h / o.vector.h + ')', source)
+    b = artworkInFrame(o,w,h,o.vector.w,o.vector.h,source)
+    if (o.hue && o.artFrame && o.parts && !o.vector.paths) b = '<g style="filter:hue-rotate('+o.hue+'deg)">'+b+'</g>'
   }
-  if (o.trace && !o.parts) b = group('scale(' + w / 256 + ' ' + h / 256 + ')', traceDrawing(o.trace))
+  if (o.trace && !o.parts) b = artworkInFrame(o,w,h,256,256,traceDrawing(o.trace))
+  // A nested SVG can paint beyond its viewport in a native or print renderer.
+  // Match the visible editor frame after moving or reshaping individual parts.
+  if (b && (o.artFrame || (!o.vector?.paths && o.parts && Object.values(o.parts).some(p=>p.matrix||p.d||p.weight)))) {
+    const clip = 'cf-artframe-' + ++shapeSerial
+    b = '<defs><clipPath id="'+clip+'"><rect width="'+w+'" height="'+h+'"/></clipPath></defs><g clip-path="url(#'+clip+')">'+b+'</g>'
+  }
   if (o.flip && (o.key || o.src || o.trace || o.vector)) b = group('translate(' + w + ' 0) scale(-1 1)', b)
   if (o.flipY && (o.key || o.src || o.trace || o.vector)) b = group('translate(0 ' + h + ') scale(1 -1)', b)
   if (o.crop) b = cropDrawing(b, o)

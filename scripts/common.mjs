@@ -141,6 +141,7 @@ export const extensions = [
   'public/flood.js',
   'public/color-style.js',
   'public/icon-tones.js',
+  'public/artwork-frame.js',
   'public/part-sets.js',
   'public/review.js',
   'public/versions.js',
@@ -293,11 +294,17 @@ try {
     defaultFontFamily: 'DejaVu Sans',
     sansSerifFamily: 'DejaVu Sans',
   }
+  engine.measureArtwork = item => engine.graphics().measure(item)
   png = (svg, width, sample) => {
     const { Resvg } = rendererRequire(rendererPath)
     const result = new Resvg(svg, { font, fitTo: { mode: 'width', value: width } }).render()
     const extra = sample ? sample(result.pixels, result.width, result.height) : {}
     return { width: result.width, height: result.height, bytes: result.asPng().toString('base64'), ...extra }
+  }
+  png.measure = (svg) => {
+    const { Resvg } = rendererRequire(rendererPath)
+    const b = new Resvg(svg, { font }).getBBox()
+    return b ? { x:b.x, y:b.y, w:b.width, h:b.height } : null
   }
 } catch {
   /* The vector renderer is independent of the optional native PNG extension. */

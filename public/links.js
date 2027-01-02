@@ -38,6 +38,7 @@ const FigureLinks = (() => {
       'key',
       'illustration',
       'partSets',
+      'artFrame',
       'd',
       'matrix',
       'construction',

@@ -1,6 +1,19 @@
 // Shared by the headless renderer and MCP. Artwork is loaded only from trusted
 // local packs supplied by Cellfolio. User data is never evaluated as markup.
 function createGraphics(loadPack, rasterize = null) {
+  const nativeMeasure = rasterize?.measure
+  function measure(item) {
+    if (!nativeMeasure) return ArtworkFrame.browserMeasure(item)
+    if (item.key && !Object.hasOwn(art, item.key)) {
+      const row = index.get(item.key)
+      const raw = row && loadPack(row.pack)?.[item.key]
+      if (!raw) throw Error('Load this artwork before fitting the frame.')
+      art[item.key] =
+        'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(framedArtwork(raw, row.frame))
+    }
+    const xml = partMarkup(partSource(item), item.parts)
+    return { source: ArtworkFrame.sourceBox(xml), ink: nativeMeasure(xml) }
+  }
   if (rasterize) {
     const native = rasterize
     rasterize = (source, ...args) => native(expandIllustrations(source, true), ...args)
@@ -65,7 +78,7 @@ function createGraphics(loadPack, rasterize = null) {
     const sample = samples ? (rgba, x, y) => Preflight.sample(rgba, x, y, doc, samples) : undefined
     return rasterize(Preflight.proofSvg(await svg(doc, transparent, w), proof), w, sample)
   }
-  async function inspect(item, { offset = 0, limit = 40, paths = false } = {}) {
+  async function inspect(item, { offset = 0, limit = 40, paths = false, frame = false } = {}) {
     if (!(item.key || item.vector || item.trace) || item.duplex || item.ribbon)
       throw Error('Select a layered icon or a converted image.')
     if (!Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 200)
@@ -169,6 +182,11 @@ function createGraphics(loadPack, rasterize = null) {
       key: item.key,
       name: item.iconName || entry?.name,
       total,
+      ...(frame
+        ? { artwork: ArtworkFrame.describe(item, measure(item)) }
+        : item.artFrame
+          ? { artwork: { frame: item.artFrame } }
+          : {}),
       ...(item.partSets ? { savedSets: PartSets.restrict(item.partSets, total) } : {}),
       ...(item.key
         ? { baseColors: IconTones.inspect(partSource({ ...item, inkMap: undefined }), item) }
@@ -209,6 +227,7 @@ function createGraphics(loadPack, rasterize = null) {
     svg,
     credits,
     inspect,
+    measure,
     inspectColors,
     sampleColors,
     ...(rasterize

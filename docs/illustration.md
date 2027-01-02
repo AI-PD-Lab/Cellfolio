@@ -117,7 +117,20 @@ Search **editable antibody** or open the [eight antibody schematics](https://git
 
 <p align="center"><img src="images/antibody-parts.png" width="960" alt="One Fab arm selected in the editor with controls for its heavy and light chains"></p>
 
-Of the 6,586 library drawings, 6,154 have multiple shape elements and 432 have one. Named biological groups are available on selected illustrations. Other icons expose the original paths, shapes or color groups. Embedded raster regions remain images. Traced icons and protein drawings also support part edits. If you move parts outside the original icon bounds they can be clipped. Separate a part first to move it freely on the canvas.
+Of the 6,586 library drawings, 6,154 have multiple shape elements and 432 have one. Named biological groups are available on selected illustrations. Other icons expose the original paths, shapes or color groups. Embedded raster regions remain images. Traced icons and protein drawings also support part edits.
+
+### Show parts beyond an icon edge
+
+Open **Edit parts**. The dashed outline shows the icon frame. If an arm, label or stroke crosses the edge, choose **Expand**. The frame grows around the visible parts and the drawing stays in place on the page. Zoom controls above the preview only change the view.
+
+<p align="center"><img src="images/icon-frame.png" width="1040" alt="The left antibody arm sits outside its original position. An expanded frame contains the whole drawing with a three percent margin."></p>
+
+- **Fit to art** trims empty space as well as expanding the frame. **Original** restores the library frame and keeps your part edits.
+- In **Frame options**, set **Padding** before choosing Expand or Fit to art. The margin on each side is a percentage of the longer side of the measured drawing. Some rotated parts or complex masks can leave extra space.
+- Turn on **Keep size on page** to fit the artwork inside the current width and height. This can change proportions. An existing page crop keeps this setting on. Clear the crop first to grow the layer on the page.
+- A saved copy in **My icons** keeps the new frame. **Separate to canvas** also fits a detached detail to its own frame when the icon has no page crop. Repeated brush patterns use their own spacing and shape controls.
+
+With an icon selected, try “Expand the icon frame with 3% padding” in chat. Check the preview and apply it to keep the change.
 
 ### Change a whole family of colors
 
