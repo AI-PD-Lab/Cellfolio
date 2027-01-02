@@ -3,7 +3,7 @@
 function createGraphics(loadPack, rasterize = null) {
   const nativeMeasure = rasterize?.measure
   function measure(item) {
-    if (!nativeMeasure) return ArtworkFrame.browserMeasure(item)
+    if (!nativeMeasure && typeof document !== 'undefined') return ArtworkFrame.browserMeasure(item)
     if (item.key && !Object.hasOwn(art, item.key)) {
       const row = index.get(item.key)
       const raw = row && loadPack(row.pack)?.[item.key]
@@ -11,6 +11,7 @@ function createGraphics(loadPack, rasterize = null) {
       art[item.key] =
         'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(framedArtwork(raw, row.frame))
     }
+    if (!nativeMeasure) return VectorArtwork.boundsSVG(partMarkup(partSource(item), item.parts, true))
     const xml = partMarkup(partSource(item), item.parts)
     return { source: ArtworkFrame.sourceBox(xml), ink: nativeMeasure(xml) }
   }
@@ -222,7 +223,7 @@ function createGraphics(loadPack, rasterize = null) {
   }
   return {
     plotPalettes,
-    paletteSource: (key) => partSource({ key }),
+    paletteSource: Object.assign((key) => partSource({ key }), { measure }),
     ensureArtwork,
     svg,
     credits,

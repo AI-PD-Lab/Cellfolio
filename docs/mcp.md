@@ -69,7 +69,7 @@ Use `inspect_artwork` with `frame: true` to check `artwork.source` and the visib
 {"op":"parts","ids":["icon1"],"options":{"frame":"expand","padding":3}}
 ```
 
-In `edit_figure`, combine the [frame change](illustration.md#show-parts-beyond-an-icon-edge) with part edits to measure the updated drawing. Choose `expand` to add space or `fit` to remove excess margins too. Both take 0–50% padding and default to 2%. Choose `original` to restore the initial frame or provide `frame: {"x":-0.1,"y":0,"w":1.1,"h":1}` to extend just the left edge. By default, the artwork stays in place. Add `keepSize:true` to keep page dimensions, including any page crop. A smaller frame or a crop can still hide details.
+In `edit_figure`, combine the [frame change](illustration.md#show-parts-beyond-an-icon-edge) with part edits to measure the updated drawing. Choose `expand` to add space or `fit` to remove excess margins too. Both take 0–50% padding and default to 2%. Choose `original` to restore the initial frame or provide `frame: {"x":-0.1,"y":0,"w":1.1,"h":1}` to extend just the left edge. By default, the artwork stays in place. Add `keepSize:true` to keep page dimensions, including any page crop. A smaller frame or a crop can still hide details. When `estimated` is true the renderer used vector bounds. `preservedSource` means it kept the original footprint for details without measurable outlines, such as text. Check the preview before trimming.
 
 In chat or `assist_figure`, select one or more icons and ask “Fit the icon frame with 3% padding”. Add “and keep the same size” for a fixed box.
 

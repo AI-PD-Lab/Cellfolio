@@ -2191,7 +2191,7 @@ function createAuthoring(engine, library) {
         check(items.length <= 120,'Fit up to 120 icons at once.')
         // Validate the edited paths and styles before measuring any of them.
         const clean = new Map(engine.validate(d).things.map(o=>[o.id,o]))
-        for(const o of items) ArtworkFrame.edit(o,a,()=>(engine.measureArtwork || ArtworkFrame.browserMeasure)(clean.get(o.id)))
+        for(const o of items) ArtworkFrame.edit(o,a,()=>(engine.measureArtwork || paletteSource?.measure || ArtworkFrame.browserMeasure)(clean.get(o.id)))
       }
       return items
     }

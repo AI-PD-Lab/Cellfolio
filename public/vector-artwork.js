@@ -668,5 +668,132 @@ const VectorArtwork = (() => {
     check(a.keep == null || typeof a.keep === 'boolean', 'Choose whether to keep the original artwork.')
     return a.action === 'combine' ? combine(doc, items, a, uid) : expand(doc, items, a, uid)
   }
-  return { validate, markup, group, compact, policies, note, edit, sourceRows }
+  // Geometry-only hosts have neither browser SVG layout nor a pixel renderer.
+  // Read only elements already numbered by partMarkup. Keep a conservative
+  // footprint for text and reusable symbols with no local outlines.
+  function boundsSVG(xml) {
+    const source = ArtworkFrame.sourceBox(xml)
+    const world = [1, 0, 0, 1, 0, 0]
+    const base = { matrix: world, stroke: 'none', fill: 'black', width: 1, visible: true }
+    const stack = [base]
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity
+    let provisional = false
+    const list = (value) =>
+      (String(value || '').match(/[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/g) || []).map(Number)
+    const num = (v, d = 0) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : d)
+    function transform(m, value) {
+      if (!value) return m
+      for (const [, key, values] of value.matchAll(/([A-Za-z]+)\s*\(([^()]*)\)/g)) {
+        const a = list(values)
+        if (!a.length || !a.every(Number.isFinite)) continue
+        let t
+        if (key === 'matrix' && a.length === 6) t = a
+        if (key === 'translate') t = move(a[0], a[1] || 0)
+        if (key === 'rotate') t = rotate(a[0], a[1] || 0, a[2] || 0)
+        if (key === 'scale') t = stretch(a[0], a[1] ?? a[0])
+        if (key === 'skewX') t = [1, 0, Math.tan((a[0] * Math.PI) / 180), 1, 0, 0]
+        if (key === 'skewY') t = [1, Math.tan((a[0] * Math.PI) / 180), 0, 1, 0, 0]
+        if (t) m = mul(m, t)
+      }
+      return m
+    }
+    function box(x, y, w, h, dx, dy) {
+      if (![x, y, w, h, dx, dy].every(Number.isFinite)) return
+      left = Math.min(left, x - dx)
+      top = Math.min(top, y - dy)
+      right = Math.max(right, x + w + dx)
+      bottom = Math.max(bottom, y + h + dy)
+    }
+    function primitive(type, a, m, stroke) {
+      const dx = stroke * Math.hypot(m[0], m[2]),
+        dy = stroke * Math.hypot(m[1], m[3])
+      if (type === 'path' && a.d && a.d.trim()) {
+        let path
+        try {
+          path = PathStudio.parse(a.d.trim())
+          if (!path.isEmpty()) {
+            const S = PathStudio.scope()
+            path.transform(new S.Matrix(...m))
+            const b = path.bounds
+            box(b.x, b.y, b.width, b.height, dx, dy)
+            return
+          }
+        } catch {
+          provisional = true
+        } finally {
+          path?.remove()
+        }
+      } else if (type === 'ellipse' || type === 'circle') {
+        const rx = num(a.r ?? a.rx),
+          ry = num(a.r ?? a.ry)
+        const [x, y] = point(m, num(a.cx), num(a.cy))
+        const w = Math.hypot(m[0] * rx, m[2] * ry),
+          h = Math.hypot(m[1] * rx, m[3] * ry)
+        if (w && h) box(x - w, y - h, w * 2, h * 2, dx, dy)
+        return
+      } else if (type === 'rect' || type === 'image') {
+        const x = num(a.x),
+          y = num(a.y),
+          w = num(a.width),
+          h = num(a.height)
+        if (w > 0 && h > 0)
+          for (const u of [x, x + w]) for (const v of [y, y + h]) box(...point(m, u, v), 0, 0, dx, dy)
+        return
+      } else if (type === 'line' || type === 'polygon' || type === 'polyline') {
+        const vertices = type === 'line' ? [a.x1, a.y1, a.x2, a.y2].map((v) => num(v)) : list(a.points)
+        for (let i = 1; i < vertices.length; i += 2)
+          box(...point(m, vertices[i - 1], vertices[i]), 0, 0, dx, dy)
+        return
+      }
+      provisional = true
+      box(source.x, source.y, source.w, source.h, 0, 0)
+    }
+    for (const [tag, end, type] of xml.matchAll(
+      /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(\/?)([\w:.-]+)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g,
+    )) {
+      if (!type) continue
+      if (end) {
+        if (stack.length > 1) stack.pop()
+        continue
+      }
+      const parent = stack.at(-1),
+        a = Object.create(null)
+      for (const [, name, , value] of tag.matchAll(/\s([\w:.-]+)\s*=\s*(["'])(.*?)\2/gs)) a[name] = value
+      for (const row of (a.style || '').split(';')) {
+        const idx = row.indexOf(':')
+        if (idx > 0)
+          a[row.slice(0, idx).trim()] = row
+            .slice(idx + 1)
+            .replace(/!important/g, '')
+            .trim()
+      }
+      const matrix = transform(parent.matrix, a.transform)
+      const current = {
+        matrix,
+        stroke: a.stroke ?? parent.stroke,
+        fill: a.fill ?? parent.fill,
+        width: num(a['stroke-width'], parent.width),
+        visible:
+          parent.visible && a.display !== 'none' && a.visibility !== 'hidden' && num(a.opacity, 1) > 0,
+      }
+      if (!tag.endsWith('/>')) stack.push(current)
+      if (!current.visible || a['data-slot'] == null) continue
+      const stroke = current.stroke !== 'none' && num(a['stroke-opacity'], 1) > 0 ? current.width / 2 : 0
+      if (
+        !stroke &&
+        !['image', 'use', 'text'].includes(type) &&
+        (current.fill === 'none' || num(a['fill-opacity'], 1) === 0)
+      )
+        continue
+      primitive(type, a, matrix, stroke)
+    }
+    const ink = Number.isFinite(left + right + top + bottom)
+      ? { x: left, y: top, w: right - left, h: bottom - top }
+      : null
+    return { source, ink, estimated: true, ...(provisional ? { preservedSource: true } : {}) }
+  }
+  return { validate, markup, group, compact, policies, note, edit, sourceRows, boundsSVG }
 })()

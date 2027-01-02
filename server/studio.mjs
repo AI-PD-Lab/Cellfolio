@@ -4719,6 +4719,8 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
       ]
     }
     if (commands?.length) {
+      if (!engine.paletteSource && commands.some(c=>c.op==='parts' && ['fit','expand'].includes(c.options?.frame)))
+        await engine.graphics().ensureArtwork(B.items(doc))
       const review = editor.AssistantEdits.plan(engine, doc, commands, refs, findIcon)
       result.commands = editor.AssistantEdits.validate(editor, commands, refs)
       result.changes = review.changes
@@ -5353,6 +5355,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
         Array.isArray(a.commands) &&
         a.commands.some(
           (c) =>
+            (c?.op === 'parts' && ['fit','expand'].includes(c.options?.frame)) ||
             c?.op === 'iconColors' ||
             c?.op === 'partSet' ||
             (c?.op === 'palette' && c.options?.action === 'map' && c.options.icons !== false),

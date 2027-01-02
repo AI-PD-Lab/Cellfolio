@@ -648,7 +648,9 @@ const AssistantEdits = (() => {
           )
         }
       }
-    const result = editor.edit(source, steps)
+    const fit = steps.some((s) => s.op === 'parts' && ['fit', 'expand'].includes(s.options.frame))
+    const palette = fit && !engine.paletteSource ? engine.graphics?.().paletteSource : undefined
+    const result = editor.edit(source, steps, [], palette)
     const before = engine.validate(source)
     return { ...result, changes: changes(before, result.doc, refs, lookup) }
   }

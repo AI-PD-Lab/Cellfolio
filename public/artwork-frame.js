@@ -91,12 +91,14 @@ const ArtworkFrame = (() => {
       y = Math.min(f.y, b.y)
     return validate({ x, y, w: Math.max(x2(f), x2(b)) - x, h: Math.max(y2(f), y2(b)) - y })
   }
-  function describe(o, { source, ink }) {
+  function describe(o, { source, ink, estimated, preservedSource }) {
     const frame = o.artFrame || initial
     const visible = good(ink)
     return {
       frame,
       source,
+      ...(estimated ? { estimated: true } : {}),
+      ...(preservedSource ? { preservedSource: true } : {}),
       ink: visible ? ink : null,
       overflow: visible && !inside(frame, fractions(source, ink), 0.00001),
     }
