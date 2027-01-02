@@ -28,6 +28,46 @@ class Peaks(unittest.TestCase):
         self.assertEqual([v[2] for v in s["Regions"]], ["Yes", "No", "No"])
         close(s["Areas"][0][-5:], [1, 3, 0, 3, 3])
 
+    def test_height_reference_and_edge_mean(self):
+        data = [[i, y] for i, y in enumerate([0, 2, 4, 0, -3, -5, 0, 0.4, 0.6, 0, 2, 3, 0])]
+        profile = result(
+            "peak_area", data, peakRelative=True, peakReference="range", peakMinimum=10, peakPoints=2
+        )
+        close(profile["Peak settings"][0][1:], [0, 0.9, 0, 2, 0, 0])
+        close(profile["Areas"][0][3:], [12, -8, 4, 20, 3, 11, -8, 3, 19])
+        close([row[-1] for row in profile["Regions"] if row[2] == "Yes"], [6 / 19, 8 / 19, 5 / 19])
+        legacy = result("peak_area", data, peakRelative=True, peakMinimum=10)
+        self.assertEqual(legacy["Areas"][0][7], 4)
+        xy = [[i, y] for i, y in enumerate([1, 3, 6, 9, 1, 5])]
+        edge = result("peak_area", xy, peakBase="edgeMean", peakFirst=2, peakLast=1)
+        close(edge["Peak settings"][0][1], 3)
+        clip = result(
+            "peak_area",
+            xy,
+            peakBase="edgeMean",
+            peakFirst=1,
+            peakLast=1,
+            peakClip=True,
+            peakFrom=0.5,
+            peakTo=4.5,
+        )
+        close(clip["Peak settings"][0][1], 2.5)
+        for settings in [dict(peakFirst=3, peakLast=4), dict(peakFirst=0, peakLast=0)]:
+            with self.assertRaises(ValueError):
+                result("peak_area", xy, peakBase="edgeMean", **settings)
+
+    def test_combined_peak_plot_keeps_curves_and_levels_distinct(self):
+        data = [[0, 0, 1], [1, 2, 4], [2, 0, 1], [3, -2, 0], [4, 0, 1]]
+        a = run("peak_area", data, peakBase="edgeMean", peakOverlay=True)
+        self.assertEqual(len(a["plots"]), 3)
+        curves = a["plots"][0]["series"]
+        for shape in ("line", "dash", "points"):
+            self.assertEqual([row["paint"] for row in curves if row["shape"] == shape], [0, 1])
+        self.assertEqual([row["points"][0][1] for row in curves if row["shape"] == "dash"], [0, 1])
+        b = run("peak_area", data, peakOverlay=True)
+        self.assertEqual(sum(row["shape"] == "dash" for row in b["plots"][0]["series"]), 1)
+        self.assertEqual(b["tables"], run("peak_area", data)["tables"])
+
     def test_baselines(self):
         data = [[0, 1, 1], [1, 2, 4], [2, 3, 3], [3, 4, 8], [4, 5, 5]]
         r = result("peak_area", data, peakBase="column", peakClip=True, peakFrom=0.5, peakTo=3.5)

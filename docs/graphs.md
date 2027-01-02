@@ -68,6 +68,19 @@ Open **Check values** and inspect the change for each parameter and fit statisti
 
 These comparisons cover individual estimates, residual sums of squares, residual degrees of freedom, residual scale and R² where available. Start values, convergence rules and confidence intervals can differ. The reader recognizes a limited set of built-in equations. Weighted fits, shared or fixed parameters, custom starts, active range restrictions and automated outlier handling require manual review.
 
+### Measure peak areas
+
+Choose **Data & graphs → Measure peak areas**. Put increasing X values first, then up to 13 complete signal columns. Open **Measure on graph** in the setup panel. Select the signal to inspect. Drag across the graph in either direction, move either edge or type the endpoints. Hold Shift while dragging to snap to recorded readings. For a single peak, click its marker or row and choose **Use this interval**.
+
+<p align="center"><img src="images/peak-areas.png" width="930" alt="The selected negative peak between times 3 and 6 contributes a signed area of −8. A smaller peak falls below the height cutoff."></p>
+
+- Drag the dashed baseline to set a constant level. **Mean at edges** combines the first and last readings into one average per signal. The windows cannot overlap. A boundary between observations counts as one interpolated reading. **Column after X** uses the first measurement column as a varying baseline.
+- Choose height in signal units, as a percentage of the signal range or as a percentage of the largest distance from the baseline. Width uses X units. The sample count includes only nonbaseline readings. Uncheck **Keep partial peaks at the edges** to remove regions that end away from the baseline.
+- Two maxima on the same side of the baseline belong to one region until the curve touches or crosses it. Inspect the entries marked **No** to see what the thresholds excluded. The summary distinguishes the signed sum, the sum of magnitudes for kept peaks and the sum of magnitudes across the whole interval. In the example the kept areas are 6, −8 and 5, so the signed sum is 3 and their magnitudes add to 19. Including the excluded peak gives 20.
+- Choose **Apply settings**, then **Arrange results** to place a combined graph, individual traces, area totals, region boundaries and settings on one page. Select a linked chart or table in the figure and ask chat to “Show peak areas”. Try “Use X from 3 to 6” or “Keep peaks above the baseline”. Review the page before placing it.
+
+**From a workbook** choose **Rebuild figure → Analyses**. Cellfolio can recover fixed and edge-mean baselines, percentage-of-range cutoffs, minimum sample counts and peak direction for supported XY measurements. **Check values** pairs saved results with the original column identifiers and compares disjoint regions in X order when counts agree. For more than eight matched peaks it shows the largest relative difference for each field. A fixed baseline with unfamiliar filters can still yield whole-curve totals. Partial source selections, ambiguous links and unsupported peak settings need manual review.
+
 ### Recalculate a saved survival curve
 
 Choose **Recalculate from events** to rebuild a survival plot from its original time and status columns. The option appears for complete, linked event tables with a saved survival step curve, identifiable status codes and no plotted error bars. Cellfolio retains the original event codes in the input sheet and creates a linked **Events** sheet with 1 for an event and 0 for censoring. It preserves the group order and displays recorded percentages on a probability axis.

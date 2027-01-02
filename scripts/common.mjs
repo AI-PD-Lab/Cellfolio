@@ -161,6 +161,7 @@ export const extensions = [
   'public/icon-trace.js',
   'public/assistant-movie.js',
   'public/assistant-survival.js',
+  'public/assistant-peaks.js',
   'public/assistant-results.js',
   'public/assistant-turntable.js',
   'public/assistant-story.js',

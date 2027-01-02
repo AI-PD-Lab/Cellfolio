@@ -359,6 +359,8 @@ const AssistantResults = (() => {
   }
   function intent(value) {
     const q = clean(value)
+    const peaks = AssistantPeaks.intent(q)
+    if (peaks) return peaks
     const events = AssistantSurvival.intent(q)
     if (events) return events
     const omit = omissionRequest(q)
@@ -456,6 +458,8 @@ const AssistantResults = (() => {
   }
   function revision(value, prior) {
     const q = clean(value)
+    const peak = prior?.peaks && AssistantPeaks.revision(q)
+    if (peak) return peak
     const event = prior?.events && AssistantSurvival.revision(q, prior.events)
     if (event) return event
     const omission = prior?.omissions && omissionRevision(q)
@@ -539,10 +543,11 @@ const AssistantResults = (() => {
     check(update || request, 'Ask for a set of results, panel order or layout.')
     const sampling = update ? !!previous.refits : !!request.refits
     const omitted = update ? !!previous.omissions : !!request.omissions
+    const areas = update ? !!previous.peaks : !!request.peaks
     const survival = update ? !!previous.events : !!request.events
     check(
-      [sampling, omitted, survival].filter(Boolean).length <= 1,
-      'Review sampling, omission and survival settings separately.',
+      [sampling, omitted, survival, areas].filter(Boolean).length <= 1,
+      'Review sampling, omission, survival and peak settings separately.',
     )
     const diagnostics = update
       ? previous.diagnostics === true || (!sampling && !omitted && !!update.reviewCurve)
@@ -589,6 +594,15 @@ const AssistantResults = (() => {
         )
       : null
     if (events) Object.assign(options, events)
+    const peaks = areas
+      ? AssistantPeaks.settings(
+          link.method,
+          options,
+          update ? previous.peaks : null,
+          update?.peaks || request?.peaks,
+        )
+      : null
+    if (peaks) Object.assign(options, peaks)
     const result = await calculate({ method: link.method, table: Worksheets.contents(sheet), options })
     const eventNotes = events ? AssistantSurvival.describe(result) : []
     const stable = refits?.curveRefitScope === 'stability'
@@ -623,7 +637,16 @@ const AssistantResults = (() => {
       const requested = refits && update.refits?.curveEnvelope
       const fixed = stable && !['pairs', 'replicates'].includes(refits.curveBootstrap)
       const keep = previous.items.filter(
-        (row) => (requested !== 'none' || row.name !== band) && (!fixed || !/^Out-of-bag /.test(row.name)),
+        (row) =>
+          (requested !== 'none' || row.name !== band) &&
+          (!fixed || !/^Out-of-bag /.test(row.name)) &&
+          !(
+            peaks &&
+            update.peaks &&
+            row.name === 'Regions' &&
+            row.id.startsWith('table:') &&
+            !list.some((v) => v.kind === 'table' && v.name === 'Regions')
+          ),
       )
       choices = keep.map((row) => {
         const item = match(row)
@@ -636,7 +659,7 @@ const AssistantResults = (() => {
           )
           return named.length === 1 ? named[0] : null
         }
-        if (!sampling || (!update.refits && !update.reviewCurve)) return item
+        if (!(peaks && update.peaks) && (!sampling || (!update.refits && !update.reviewCurve))) return item
         // Optional per-draw tables can move a later output. Retain the same
         // unique name and kind when recalculating the reviewed proposal.
         const named = list.filter((x) => x.name === row.name && row.id.startsWith(x.kind + ':'))
@@ -659,11 +682,13 @@ const AssistantResults = (() => {
         )
         check(
           items.every(Boolean) && new Set(items).size === items.length,
-          events
-            ? 'Choose different available survival panels. Set reading times before requesting the selected times table.'
-            : omitted
-              ? 'Choose distinct available omission results. Check the refit table.'
-              : 'Choose distinct available bootstrap results. Check the fit and the derived readings.',
+          peaks
+            ? 'Choose an available peak table. A flat signal can leave the regions table empty.'
+            : events
+              ? 'Choose different available survival panels. Set reading times before requesting the selected times table.'
+              : omitted
+                ? 'Choose distinct available omission results. Check the refit table.'
+                : 'Choose distinct available bootstrap results. Check the fit and the derived readings.',
         )
         if (action === 'add') choices = [...new Set([...choices, ...items])]
         else if (action === 'remove') {
@@ -730,11 +755,13 @@ const AssistantResults = (() => {
       ...(refits ? { refits } : {}),
       ...(omissions ? { omissions } : {}),
       ...(events ? { events } : {}),
+      ...(peaks ? { peaks } : {}),
       items: choices.map(({ id, name }) => ({ id, name })),
     }
     const outputs = choices.map(({ kind, index }) => ({ kind, index }))
     const text = [result.title + ' · ' + sheet.name, ...choices.map((v, i) => i + 1 + '. ' + v.name)]
     text.push(...eventNotes)
+    if (peaks) text.push(...AssistantPeaks.describe(result))
     const reviewed = result.tables.find((t) => t.name === 'Diagnostic model')?.rows[0]
     if (reviewed) text.push('Checked model · ' + reviewed[0])
     if (omissions) {

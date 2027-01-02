@@ -7,6 +7,7 @@ import re
 import zipfile
 
 import workbook_fits
+import workbook_peaks
 import workbook_survival
 from core import MAX_COLS, MAX_ROWS, integer, require
 
@@ -203,9 +204,7 @@ def fields(value, maximum, chars):
             v = (
                 data
                 if number(data)
-                else ("Yes" if data else "No")
-                if isinstance(data, bool)
-                else text(data, "", 720)
+                else ("Yes" if data else "No") if isinstance(data, bool) else text(data, "", 720)
             )
             dumped.append([path, v])
             chars -= len(path) + len(str(v))
@@ -408,6 +407,20 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
                 and (not totals or not entry["calculated"] or s.get("isAllDataAnalyzed") is not True)
             ):
                 recipe = None
+        elif entry["kind"] == "AREA_UNDER_CURVE":
+            # Never rerun a partial selection against the entire worksheet.
+            recipe = None
+            if (
+                s.get("isCalculated", True) is True
+                and s.get("isAllDataAnalyzed", True) is True
+                and workbook_peaks.supported_input(entry, meta)
+            ):
+                if entry["calculated"] and len(entry["inputs"][0]["sets"]) <= 13:
+                    recipe = workbook_peaks.proposal(params)
+                if not recipe:
+                    recipe = native(entry["kind"], params, saved)
+                    if recipe and "peak" in obj(params.get("calc")):
+                        recipe["totalsOnly"] = True
         else:
             recipe = native(entry["kind"], params, saved)
         if (
@@ -430,8 +443,14 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
                 entry["record"]["eventResults"] = totals
             if trim1 or trim2:
                 reported += 1
+            if entry.get("proposal", {}).get("method") == "peak_area":
+                summaries = workbook_peaks.summary(saved, refs(s.get("inputDataSets"), 4096))
+                if summaries:
+                    entry["record"]["peakResults"] = summaries
             if entry.get("proposal", {}).get("method") == "fit_series":
-                estimates_by_curve = workbook_fits.estimates(params, saved, refs(s.get("inputDataSets"), 4096))
+                estimates_by_curve = workbook_fits.estimates(
+                    params, saved, refs(s.get("inputDataSets"), 4096)
+                )
                 if estimates_by_curve:
                     entry["record"]["curveResults"] = estimates_by_curve
         output["analyses"].append(entry)
@@ -458,7 +477,9 @@ def project(document, paths, read, meta, tables, sheet_ids, collect, notes, *, d
     if broken:
         notes.append(f"Skipped {broken} unreadable project descriptor(s).")
     if reported:
-        notes.append(f"Limited {reported} large analysis record(s). Full records remain in the original file.")
+        notes.append(
+            f"Limited {reported} large analysis record(s). Full records remain in the original file."
+        )
     if graph_ids or layout_ids:
         notes.append(
             "Graph titles, data links and layout membership are available. Check rebuilt graphs against the original. Not all formatting carries over."

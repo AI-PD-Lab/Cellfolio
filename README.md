@@ -135,6 +135,8 @@ Open **Graphs → Compare graphs** to see how the same worksheet looks as a scat
 
 [Try these simulated signals](https://github.com/AI-PD-Lab/Cellfolio/raw/refs/heads/main/docs/downloads/signal-panels.cfpack) · [Choose columns](docs/graphs.md#compare-graphs) · [Revise the page in chat](docs/mcp.md#compare-graphs-in-chat)
 
+[Measure peak areas](docs/graphs.md#measure-peak-areas) by dragging across a trace or selecting a peak. Adjust the baseline and thresholds, then place the measurements alongside the graph.
+
 ### Compare models and report uncertainty
 
 Paste a table, import a `.pzfx` table or [rebuild a figure from a workbook](docs/graphs.md#rebuild-a-figure-from-a-workbook). Use **Help me choose** to explore suitable methods and check the variables. [Compare candidate equations](docs/graphs.md#compare-candidate-curves), test nested models, check individual residuals and calculate derived quantities. Keep estimates, uncertainty intervals and plots linked to the worksheet.

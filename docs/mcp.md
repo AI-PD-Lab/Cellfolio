@@ -688,6 +688,28 @@ For a supported survival graph the same `refit` choice rebuilds steps from the r
 
 Project recovery previews by default. Use `preview` for an image and inspect the returned `project` entries for the chosen options, output names and any numeric checks. Review warnings before setting `dryRun` to false. The saved project includes the source tables and any intermediate reshaping steps. Saved result worksheets keep their original values. The [graph guide](graphs.md#rebuild-a-figure-from-a-workbook) covers the review controls and limits.
 
+## Measure peak areas
+
+Use `analyze_figure` with `method: "peak_area"`, an increasing X column followed by complete signal columns, and `layout: {"collection":"peaks"}`. By default the preview contains the first eight available plots and the totals, regions and settings tables that exist. Use `analyze_data` to inspect the numbers alone. The following options measure positive and negative peaks whose height is at least ten percent of the signal range.
+
+```json
+{
+  "peakBase": "edgeMean",
+  "peakFirst": 2,
+  "peakLast": 1,
+  "peakSide": "both",
+  "peakRelative": true,
+  "peakReference": "range",
+  "peakMinimum": 10,
+  "peakPoints": 2,
+  "peakOverlay": true
+}
+```
+
+`peakFirst` and `peakLast` count disjoint windows after clipping. Set `peakClip`, `peakFrom` and `peakTo` to interpolate the interval boundaries. Use `peakBase: "constant"` with `baseline` for one horizontal level. The other choices are `column`, `first`, `ends`, `min` and `median`. The `column` choice reserves the column after X for the baseline. Set `peakRelative` to false for an absolute threshold or choose `peakReference: "excursion"` for a percentage of the largest absolute departure from baseline. `peakWidth` uses X units and `peakInclude` controls partial regions. `peakSide` can also be `high` or `low`.
+
+For saved analyses, inspect `read_worksheet` and choose the matching index in `project.analyses` for `edit_worksheet`. A `peak_area` proposal can include checks for each signal and compatible saved peak. A basic `auc` proposal measures the whole curve. Inspect the scope and checks before saving. For a linked peak result, pass its ID to `assist_figure` with “Show peak areas”. Return the last `resultPlan` as `previousResults` with “Use baseline 0”, “Use X from 3 to 6” or “Show only the regions table”. No source rows are needed for a revision.
+
 ## Assemble several graphs from one worksheet
 
 Use `explore_worksheet` with a saved figure ID and a worksheet ID. Omit `sheet` when the figure has one worksheet. A new `table` can replace `sheet`. Omit `views` to see the profile, warnings and compatible view IDs. No hypothesis tests run during the comparison.

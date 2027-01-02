@@ -49,7 +49,7 @@ const ChatResults = (() => {
       text: d.text + (out.warnings.length ? '\n' + out.warnings.join(' ') : ''),
       resultPlan: { ...d.state, scope: key },
     }
-    if (d.state.refits || d.state.omissions || d.state.events)
+    if (d.state.refits || d.state.omissions || d.state.events || d.state.peaks)
       answers.set(msg.resultPlan, {
         method: d.state.method,
         options: JSON.stringify(d.options),
@@ -76,6 +76,7 @@ const ChatResults = (() => {
       if (state.refits) Object.assign(options, state.refits)
       if (state.omissions) Object.assign(options, state.omissions)
       if (state.events) Object.assign(options, state.events)
+      if (state.peaks) Object.assign(options, state.peaks)
       openDataLab({
         method: state.method,
         sheetId: sheet.id,
@@ -106,15 +107,17 @@ const ChatResults = (() => {
     const hint = document.createElement('small')
     hint.textContent = !valid
       ? stale
-      : state.events
-        ? 'Try “Use all five weights”, “Show confidence bands” or “Add the risk table”.'
-        : state.omissions
-          ? 'Try “Show case 3”, “Use whole rows” or “Add the predictions”.'
-          : state.refits?.curveRefitScope === 'stability'
-            ? 'Try “Keep the curve and the weights”, “Use simultaneous bands” or “Add the fit status”.'
-            : state.refits
-              ? 'Try “Use 1,000 refits”, “Use simultaneous bands” or “Keep panels 1 and 3”.'
-              : 'Try “Keep panels 1 and 3” or “Use two columns”.'
+      : state.peaks
+        ? 'Try “Use baseline 0”, “Use X from 2 to 9” or “Keep peaks above the baseline”.'
+        : state.events
+          ? 'Try “Use all five weights”, “Show confidence bands” or “Add the risk table”.'
+          : state.omissions
+            ? 'Try “Show case 3”, “Use whole rows” or “Add the predictions”.'
+            : state.refits?.curveRefitScope === 'stability'
+              ? 'Try “Keep the curve and the weights”, “Use simultaneous bands” or “Add the fit status”.'
+              : state.refits
+                ? 'Try “Use 1,000 refits”, “Use simultaneous bands” or “Keep panels 1 and 3”.'
+                : 'Try “Keep panels 1 and 3” or “Use two columns”.'
     box.append(hint)
     bubble.append(box)
   }

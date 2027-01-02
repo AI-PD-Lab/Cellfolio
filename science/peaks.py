@@ -7,7 +7,7 @@ from summary import SUMMARY
 from regression import REG
 
 SIGNAL = "Signals & series"
-BASE = ["peakBase", "baseline", "peakClip", "peakFrom", "peakTo"]
+BASE = ["peakBase", "baseline", "peakClip", "peakFrom", "peakTo", "peakFirst", "peakLast"]
 AREA = "Increasing X, then one or more signals. For a changing baseline, place it immediately after X. Use raw X units for widths. "
 KEYWORDS = {
     "peak_area": "area under the curve AUC integrate chromatography peak areas crossings absolute net positive negative regions",
@@ -21,8 +21,10 @@ def register(c, a, select, number, check, vector):
     c.update(
         peakBase=select(
             "Baseline",
-            "constant=Constant|column=Column after X|ends=Join endpoints|min=Minimum|first=First observation|median=Median",
+            "constant=Constant|column=Column after X|edgeMean=Mean at edges|ends=Join endpoints|min=Minimum|first=First observation|median=Median",
         ),
+        peakFirst=number("Mean at edges · first readings", 1, 0, 100000, 1),
+        peakLast=number("Mean at edges · last readings", 0, 0, 100000, 1),
         peakClip=check("Restrict X range"),
         peakFrom=number("From X", 0),
         peakTo=number("To X", 10),
@@ -30,7 +32,11 @@ def register(c, a, select, number, check, vector):
         peakMinimum=number("Minimum height", 0, 0),
         peakWidth=number("Minimum width in X", 0, 0),
         peakPoints=number("Minimum samples", 1, 1, 100000, 1),
-        peakRelative=check("Height as % of maximum"),
+        peakRelative=check("Use a percentage for height"),
+        peakReference=select(
+            "Height reference", "excursion=Largest distance from baseline|range=Signal maximum minus minimum"
+        ),
+        peakOverlay=check("Show signals together first"),
         peakInclude=check("Keep regions touching a boundary", True),
         aucMean=select(
             "Replicates", "subjects=One column per subject|independent=Independent samples at each X"
@@ -107,6 +113,14 @@ def inputs(a):
     def base(y):
         if how == "column":
             return t
+        if how == "edgeMean":
+            first, last = a.int("peakFirst", 1, 0, 100000), a.int("peakLast", 0, 0, 100000)
+            require(
+                1 <= first + last <= len(y),
+                "Choose at least one reading without overlap between the first and last windows.",
+            )
+            level = np.mean(np.r_[y[:first], y[len(y) - last :]])
+            return np.full_like(y, level)
         if how == "ends":
             return np.interp(x, x[[0, -1]], y[[0, -1]])
         b = {"first": y[0], "min": y.min(), "median": np.median(y)}.get(how, a.number("baseline", 0))
@@ -152,7 +166,17 @@ def half_height(x, h, i):
     SIGNAL,
     "xy",
     AREA + "A region runs from one baseline contact to the next.",
-    [*BASE, "peakSide", "peakMinimum", "peakRelative", "peakWidth", "peakPoints", "peakInclude"],
+    [
+        *BASE,
+        "peakSide",
+        "peakMinimum",
+        "peakRelative",
+        "peakReference",
+        "peakWidth",
+        "peakPoints",
+        "peakInclude",
+        "peakOverlay",
+    ],
     2,
     14,
 )
@@ -165,11 +189,24 @@ def areas(a):
     output = []
     total = 0.0
     accepted = 0
-    for name, y, b in zip(names, values, bases):
-        height = a.number("peakMinimum", 0)
+    overlay = a.opt("peakOverlay", False) and len(values) > 1
+    together, profiles, settings = [], [], []
+    shared = all(np.array_equal(bases[0], row) for row in bases)
+    if overlay:
+        require(
+            (len(names) + (1 if shared else len(names))) * len(x) <= 50000,
+            "Show separate signals to keep each graph within 50,000 points.",
+        )
+    edge_mode = a.opt("peakBase", "constant") == "edgeMean"
+    first = a.int("peakFirst", 1, 0, 100000) if edge_mode else 0
+    last = a.int("peakLast", 0, 0, 100000) if edge_mode else 0
+    for ordinal, (name, y, b) in enumerate(zip(names, values, bases)):
+        height = a.number("peakMinimum", 0, 0)
         if a.opt("peakRelative", False):
             require(height <= 100, "Use a height percentage of 0–100.")
-            height = height * np.max(abs(y - b)) / 100
+            reference = np.ptp(y) if a.opt("peakReference", "excursion") == "range" else np.max(abs(y - b))
+            height = height * reference / 100
+        settings.append([name, b[0] if np.all(b == b[0]) else None, height, width, count, first, last])
         t, f, background = crossings(x, y, b)
         above = integrate.trapezoid(f.clip(min=0), t)
         below = integrate.trapezoid(f.clip(max=0), t)
@@ -230,7 +267,9 @@ def areas(a):
                     "Open" if open_end else "Closed",
                 ]
             )
-        rows.extend([*r, abs(r[12]) / (plus - minus) if r[2] == "Yes" and plus > minus else None] for r in sub)
+        rows.extend(
+            [*r, abs(r[12]) / (plus - minus) if r[2] == "Yes" and plus > minus else None] for r in sub
+        )
         total += plus + minus
         accepted += len(peaks)
         output.append(
@@ -249,13 +288,31 @@ def areas(a):
                 plus - minus,
             ]
         )
-        if len(peaks) > len(charts) or sum(len(c["points"]) for c in charts) + len(peaks) + 2 * len(x) > 49000:
+        if (
+            len(peaks) > len(charts)
+            or sum(len(c["points"]) for c in charts) + len(peaks) + 2 * len(x) > 49000
+        ):
             charts = []
             a.note("Shaded regions are omitted on dense profiles. See the table for each classification.")
         charts.extend([series("Signal", "line", x, y, paint=3), series("Baseline", "dash", x, b, paint=2)])
         if peaks:
             charts.append(series("Selected peaks", "points", *zip(*peaks), paint=1))
-        a.plot("Peak regions · " + name, a.names[0], name, charts)
+        profiles.append(("Peak regions · " + name, a.names[0], name, charts))
+        if overlay:
+            together.append(series(name, "line", x, y, paint=ordinal))
+            if peaks:
+                together.append(series(name + " · selected peaks", "points", *zip(*peaks), paint=ordinal))
+            if not shared:
+                together.append(series(name + " · baseline", "dash", x, b, paint=ordinal))
+    if overlay:
+        if shared:
+            together.append(series("Baseline", "dash", x, bases[0], paint=len(values)))
+        if sum(len(s["points"]) for s in together) > 50000:
+            together = [s for s in together if s["shape"] != "points"]
+            a.note("Peak markers are omitted on the combined plot. Check the region table for selections.")
+        a.plot("Signals and selected peaks", a.names[0], "Signal", together)
+    for profile in profiles:
+        a.plot(*profile)
     a.highlight(
         ("Signals", len(names)),
         ("Selected", accepted),
@@ -300,6 +357,29 @@ def areas(a):
         ],
         rows,
     )
+    a.table(
+        "Peak settings",
+        [
+            "Signal",
+            "Fixed level",
+            "Minimum height",
+            "Minimum width",
+            "Minimum samples",
+            "First readings",
+            "Last readings",
+        ],
+        settings,
+    )
+    if a.opt("peakRelative", False):
+        a.note(
+            "The height limit uses a percentage of the maximum minus the minimum signal in the selected interval."
+            if a.opt("peakReference", "excursion") == "range"
+            else "The height limit uses the greatest absolute distance from the baseline in the selected interval."
+        )
+    if edge_mode:
+        a.note(
+            "The horizontal baseline averages the first and last readings together. The windows are disjoint. Clipped endpoints contribute as interpolated readings."
+        )
     a.note(
         "Piecewise linear trapezoids use interpolated baseline crossings and no extrapolation. Areas below baseline are negative. Total areas include all regions before filtering."
     )
@@ -318,7 +398,8 @@ def integration_weights(x):
     "Area with replicate uncertainty",
     SUMMARY,
     "replicates",
-    AREA + "Enter one replicate per column, with at least two replicates. Choose whether rows are independent.",
+    AREA
+    + "Enter one replicate per column, with at least two replicates. Choose whether rows are independent.",
     ["aucMean", *BASE, "confidence"],
     3,
     128,
@@ -544,9 +625,13 @@ def fit(a):
         len(x) == a.n and len(x) <= 12000 and np.all(np.diff(x) > 0),
         "Use 7 to 12,000 complete observations in increasing X order.",
     )
-    require(bool(other) == a.opt("peakSD", False), "Choose the measurement SD setting only with three columns.")
+    require(
+        bool(other) == a.opt("peakSD", False), "Choose the measurement SD setting only with three columns."
+    )
     sd = other[0] if other else np.ones(len(x))
-    require(sd.min() > 0 and np.ptp(y) > 0, "Use varying signal values and strictly positive measurement SDs.")
+    require(
+        sd.min() > 0 and np.ptp(y) > 0, "Use varying signal values and strictly positive measurement SDs."
+    )
     shape = a.opt("peakShape", "gauss")
     count = a.int("peakN", 2, 1, 8)
     kind = a.opt("peakOffset", "linear")

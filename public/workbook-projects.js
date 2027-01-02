@@ -20,6 +20,7 @@ const WorkbookProjects = (() => {
     'factorial',
     'normality',
     'auc',
+    'peak_area',
     'survival',
     'fit_series',
   ]
@@ -333,14 +334,16 @@ const WorkbookProjects = (() => {
           add(row[0] + ' · p', base + 'pValue / value', 0, i, 'p')
         }
     }
-    if (result.method === 'auc') {
+    if (result.method === 'peak_area' && v.record?.peakResults)
+      compareAreas(v.record.peakResults, result, numeric)
+    if (result.method === 'auc' && !v.proposal?.totalsOnly && result.tables[0].rows.length === 1) {
       for (const [i, row] of result.tables[0].rows.entries())
         add(
-          row[0] + ' · Net area',
+          row[0] + ' · Total absolute area',
           'samples / ' + row[0] + ' / value / summary / totalArea',
           0,
           i,
-          'Net area',
+          'Absolute area',
         )
     }
     if (result.method === 'survival') {
@@ -372,6 +375,62 @@ const WorkbookProjects = (() => {
   // Match groups to the original status columns. The event rows are sorted
   // by first appearance when reshaped. This can differ from both column order
   // and the order of the stored result objects.
+  function compareAreas(samples, result, numeric) {
+    const areas = result.tables.find((t) => t.name === 'Areas')
+    const regions = result.tables.find((t) => t.name === 'Regions')
+    const settings = result.tables.find((t) => t.name === 'Peak settings')
+    if (!areas || !settings || samples.length !== areas.rows.length) return
+    const get = (t, row, heading) => row?.[t.headers.indexOf(heading)]
+    for (const [i, saved] of samples.entries()) {
+      const a = areas.rows[i],
+        name = a[0]
+      if (settings.rows[i]?.[0] !== name) continue
+      const title = name + ' · '
+      numeric(title + 'Baseline', saved.baseline, get(settings, settings.rows[i], 'Fixed level'))
+      for (const [key, head, label] of [
+        ['totalArea', 'Absolute', 'Total absolute area'],
+        ['totalPeakArea', 'Selected absolute', 'Selected absolute area'],
+        ['netArea', 'Selected net', 'Selected net area'],
+        ['peakCount', 'Selected', 'Selected peaks'],
+      ])
+        numeric(title + label, saved[key], get(areas, a, head))
+      const list = saved.peaks
+      if (!regions || !list?.length || list.length !== get(areas, a, 'Selected')) continue
+      const local = regions.rows.filter((row) => row[0] === name && get(regions, row, 'Kept') === 'Yes')
+      if (local.length !== list.length) continue
+      // Pair disjoint intervals in increasing X order only when the counts match.
+      for (const [key, head, label] of [
+        ['firstX', 'From', 'Start X'],
+        ['lastX', 'To', 'End X'],
+        ['peakX', 'Peak X', 'Peak X'],
+        ['peakY', 'Peak Y', 'Peak Y'],
+        ['area', 'Area', 'Absolute area'],
+        ['areaPercentage', 'Fraction of selected absolute area', 'Share (%)'],
+      ]) {
+        const rows = []
+        for (const [j, item] of list.entries()) {
+          const value = get(regions, local[j], head)
+          if (!Number.isFinite(value) || !Number.isFinite(item[key])) continue
+          const a = key === 'area' ? Math.abs(item[key]) : item[key]
+          const b = key === 'area' ? Math.abs(value) : key === 'areaPercentage' ? value * 100 : value
+          rows.push({ a, b, j, d: Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), Number.MIN_VALUE) })
+        }
+        const brief = rows.length > 8
+        if (brief) rows.sort((a, b) => b.d - a.d)
+        for (const { a, b, j } of brief ? rows.slice(0, 1) : rows)
+          numeric(
+            title +
+              'Peak ' +
+              (j + 1) +
+              ' · ' +
+              label +
+              (brief ? ' (largest relative difference of ' + rows.length + ')' : ''),
+            a,
+            b,
+          )
+      }
+    }
+  }
   function compareEvents({ source, saved, scale }, totals, result, numeric) {
     const labels = source.ys.map((k) => source.sheet.headers[k])
     const summary = result.tables.find((t) => t.name === 'Survival summary')
@@ -1047,7 +1106,7 @@ const WorkbookProjects = (() => {
         columns = [0, 1, 2]
       } else {
         check(d.width === 1, 'Select single columns of measurements for ' + v.title + '.')
-        if (method === 'auc') {
+        if (method === 'auc' || method === 'peak_area') {
           checksForSeries(d)
           columns.unshift(d.x)
         } else {

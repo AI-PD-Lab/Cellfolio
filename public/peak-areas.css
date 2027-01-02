@@ -1,0 +1,253 @@
+#lab .pa-pop {
+  width: min(1120px, 96vw);
+}
+#paStudio {
+  display: grid;
+  grid-template-columns: minmax(244px, 0.45fr) minmax(0, 1fr);
+  height: clamp(355px, 69dvh, 715px);
+  border-block: 1px solid var(--rule);
+  min-height: 0;
+  color: var(--ink);
+}
+#paStudio [hidden] {
+  display: none !important;
+}
+#paStudio > div {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#paStudio .pa-options {
+  padding: 18px 20px 20px 1px;
+}
+#paStudio .pa-review {
+  padding: 18px 2px 20px 22px;
+  border-left: 1px solid var(--rule);
+}
+#paStudio p {
+  color: var(--subtle);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 5px 0 12px;
+}
+#paStudio h4 {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 14px 0 9px;
+}
+#paStudio h4:first-child {
+  margin-top: 0;
+}
+#paStudio label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+#paStudio input[type='number'],
+#paStudio select {
+  display: block;
+  width: 100%;
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+#paStudio label.pa-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.5;
+}
+#paStudio .pa-check input {
+  flex-shrink: 0;
+  margin: 0;
+}
+#paStudio .pa-pair {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#paStudio .pa-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+  flex-wrap: wrap;
+}
+#paStudio .pa-head h4,
+#paStudio .pa-head label {
+  margin: 0;
+}
+#paStudio .pa-head span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 49%;
+  color: var(--subtle);
+  font-size: 12px;
+}
+#paStudio .pa-head label {
+  flex: 1;
+  max-width: 360px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+#paStudio .pa-head button {
+  font-size: 12px;
+  min-height: 28px;
+  padding: 4px 9px;
+}
+#paGraph {
+  min-width: 0;
+  min-height: 130px;
+  user-select: none;
+  touch-action: none;
+  border-radius: 10px;
+  background: white;
+  border: 1px solid var(--rule);
+  overflow: hidden;
+}
+#paGraph svg {
+  display: block;
+  cursor: crosshair;
+  width: 100%;
+  max-height: min(350px, 33dvh);
+  font-variant-numeric: tabular-nums;
+  font-family: inherit;
+}
+#paStudio [data-peak] {
+  cursor: pointer;
+}
+#paGraph.pa-pending svg > g > :not(#paDrags) {
+  opacity: 0.42;
+}
+#paMeasures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-block: 1px solid var(--rule);
+  padding: 11px 0;
+  margin: 11px 0 16px;
+  font-size: 13px;
+  min-height: 61px;
+}
+#paMeasures:not(:has(div)) {
+  display: flex;
+  align-items: center;
+}
+#paMeasures > div {
+  display: grid;
+  gap: 4px;
+  padding-inline: 12px;
+  min-width: 0;
+}
+#paMeasures > div:first-child {
+  padding-left: 0;
+}
+#paMeasures > div + div {
+  border-left: 1px solid var(--rule);
+}
+#paMeasures span {
+  color: var(--subtle);
+  font-size: 12px;
+  line-height: 1.25;
+}
+#paMeasures b {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(14px, 1.3vw, 19px);
+  overflow-wrap: anywhere;
+}
+#paRows {
+  overflow: auto;
+  max-height: 186px;
+  font-size: 12px;
+}
+#paRows table {
+  width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#paRows :is(td, th) {
+  border-bottom: 1px solid var(--rule);
+  padding: 7px 8px;
+  text-align: right;
+}
+#paRows th {
+  position: sticky;
+  top: 0;
+  background: #f2f4fa;
+  color: #4f5874;
+  font-weight: 600;
+  z-index: 1;
+}
+#paRows :is(td, th):first-child {
+  text-align: left;
+}
+#lab #paRows button[data-peak] {
+  font: inherit;
+  font-weight: 600;
+  height: auto;
+  min-height: 0;
+  padding: 1px 0;
+  color: var(--purple);
+}
+#paRows tbody tr:is(:hover, [aria-selected='true']) {
+  background: #f2effe;
+}
+#paRows .pa-head {
+  margin-top: 10px;
+}
+@media (max-width: 860px) {
+  #paStudio .pa-review {
+    padding-left: 13px;
+  }
+  #paStudio .pa-options {
+    padding-right: 12px;
+  }
+  #paMeasures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+  #paMeasures > div:nth-child(3) {
+    padding-left: 0;
+    border-left: none;
+  }
+  #paStudio .pa-head span {
+    display: none;
+  }
+}
+@media (max-width: 710px) {
+  #paStudio {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    max-height: 65dvh;
+    overflow: auto;
+  }
+  #paStudio > div {
+    overflow: visible;
+    flex-shrink: 0;
+  }
+  #paStudio .pa-review {
+    order: -1;
+    padding: 12px 0 2px;
+    border-left: none;
+  }
+  #paStudio .pa-options {
+    padding: 10px 0;
+  }
+  #paStudio .pa-head label {
+    max-width: 100%;
+  }
+  #paGraph svg {
+    min-height: 136px;
+  }
+}

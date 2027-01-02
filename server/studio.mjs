@@ -255,7 +255,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
     ),
     make(
       'assist_figure',
-      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. Return a prior figure as previousFigure to revise its draft. Use present for slides and animation, with previousSteps for follow-up timing and motion or previousMovie for image playback. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
+      'Ask the built-in Cellfolio assistant for a layout check, worked example, guide, graph, analysis or image tool, editable draft or change proposal. Select icons or labels with ids to build a diagram, or select a single graph to revise it. For linked peak measurements, ask to show peak areas and return resultPlan as previousResults to revise baselines, intervals or filtering. Return a prior figure as previousFigure to revise its draft. Use present for slides and animation, with previousSteps for follow-up timing and motion or previousMovie for image playback. Uses only local tools and the bundled model where available. Always read-only. Review returned commands before using edit_figure.',
       {
         ...base,
         ids: array(layerId, 80),
@@ -270,6 +270,14 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
           ...record({
             project: id, board, object: layerId, sheet, revision: index, method:text('Method of the selected result.'),
             reviewCurve: {type:'integer', minimum:1, maximum:10}, diagnostics:bool, layout: resultLayout,
+            peaks: record({
+              peakBase: oneOf('constant','ends','first','edgeMean','column','median','min'), baseline: {type:'number'},
+              peakFirst: {...index, maximum:100000}, peakLast: {...index, maximum:100000},
+              peakClip:bool, peakFrom:{type:'number'}, peakTo:{type:'number'},
+              peakSide:oneOf('both','high','low'), peakMinimum:{type:'number',minimum:0},
+              peakWidth:{type:'number',minimum:0}, peakPoints:{type:'integer',minimum:1,maximum:100000},
+              peakRelative:bool, peakReference:oneOf('range','excursion'), peakInclude:bool, peakOverlay:bool
+            },['peakBase','baseline','peakFirst','peakLast','peakClip','peakFrom','peakTo','peakSide','peakMinimum','peakWidth','peakPoints','peakRelative','peakReference','peakInclude','peakOverlay']),
             events: record({
               weighting:oneOf('logrank','gb','tw','peto','fh'),
               scoreWeights:oneOf('standard','all'), scorePath:bool,
@@ -296,7 +304,7 @@ export function studioService({ engine, science, artwork, shelf, baseTools = [],
             }, ['curveBootstrap','curveEnvelope','curveCoefficient','curveJoint','curveDraws','curveSamples','confidence','seed']),
             items: array(record({id:text('Result reference.'),name:text('Result name.')},['id','name']),12),
           },['project','board','object','sheet','revision','method','diagnostics','layout','items']),
-          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, candidate, survival, omission or bootstrap sampling settings.',
+          description: 'Pass resultPlan from a linked result page proposal to revise the order, presentation, candidate, peak area, survival, omission or bootstrap sampling settings.',
         },
         previousExploration: {
           ...record(

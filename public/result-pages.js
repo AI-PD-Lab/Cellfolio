@@ -47,6 +47,12 @@ const ResultPages = (() => {
       out.push({ id, name, ids: chosen.map((v) => v.id), arrangement })
     }
     const match = (choices, ...names) => names.map((pattern) => choices.find((v) => pattern.test(v.name)))
+    if (result.method === 'peak_area') {
+      add('peaks', 'Peak areas', [
+        ...plots.slice(0, 8),
+        ...match(tables, /^Areas$/, /^Regions$/, /^Peak settings$/),
+      ])
+    }
     if (
       result.method === 'survival' &&
       (plots.some((v) => v.name.startsWith('Cumulative score · ')) ||

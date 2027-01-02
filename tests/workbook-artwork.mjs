@@ -306,3 +306,79 @@ export function workbookEvents(change, { event = 1, censor = 0, scale = 100 } = 
     },
   })
 }
+
+// Independent reference integrals on unit intervals. One small excursion of
+// the first signal is below 10% of the observed range and must be excluded.
+export function workbookPeaks(change) {
+  return workbookArtwork({
+    content(parts) {
+      const key = 'analyses/area/'
+      parts['document.json'].sheets.layouts = []
+      parts['document.json'].sheets.graphs = []
+      const s = parts[key + 'sheet.json']
+      Object.assign(s, {
+        isCalculated: true,
+        inputDataSets: [{ uid: 'rate2' }, { uid: 'f' }],
+        title: 'Peak areas',
+      })
+      parts['data/sheets/rate/sheet.json'].table.dataSets = ['f', 'rate2']
+      parts['data/sets/f.json'].title = 'Trace A'
+      parts['data/sets/rate2.json'] = { title: 'Trace B' }
+      const a = [0, 2, 4, 0, -3, -5, 0, 0.4, 0.6, 0, 2, 3, 0]
+      const b = [0, 1, 3, 0, 0, 0, 0, 4, 2, 0, -1.5, -0.5, 0]
+      parts['data/tables/C/data.csv'] = a.map((y, i) => [i, y, b[i]].join(',')).join('\n') + '\n'
+      parts[key + 'parameters.json'] = {
+        content: {
+          calc: {
+            baseline: { useSpecificValue: true, value: 0, firstRowsMeanCount: 1, lastRowsMeanCount: 0 },
+            peak: {
+              height: { definePeakByAmplitudePercentage: true, minimumAmplitudePercentage: 10 },
+              width: { ignoreNarrowPeak: true, adjacentPointCount: 2 },
+              calcPositivePeaksOnly: false,
+            },
+          },
+        },
+      }
+      const sample = (uid, totalArea, totalPeakArea, netArea, rows) => ({
+        id: { col: { uid, title: 'Signal' } },
+        value: {
+          status: 'VALID',
+          summary: { baseline: 0, peakCount: rows.length, totalArea, totalPeakArea, netArea },
+          peaks: Object.fromEntries(
+            rows
+              .map(([firstX, peakX, peakY, area], i) => [
+                'Peak ' + (i + 1),
+                {
+                  firstX,
+                  lastX: firstX + 3,
+                  peakX,
+                  peakY,
+                  area,
+                  areaPercentage: (100 * area) / totalPeakArea,
+                },
+              ])
+              .reverse(),
+          ),
+        },
+      })
+      parts[key + 'results.json'] = {
+        content: {
+          status: { error: 'VALID' },
+          samples: {
+            first: sample('f', 20, 19, 3, [
+              [0, 2, 4, 6],
+              [3, 5, -5, 8],
+              [9, 11, 3, 5],
+            ]),
+            second: sample('rate2', 12, 12, 8, [
+              [0, 2, 3, 4],
+              [6, 7, 4, 6],
+              [9, 10, -1.5, 2],
+            ]),
+          },
+        },
+      }
+      change?.(parts)
+    },
+  })
+}

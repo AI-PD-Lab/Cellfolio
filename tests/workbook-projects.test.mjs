@@ -1,5 +1,5 @@
 import test from 'node:test'
-import { workbookArtwork, workbookCurves, workbookEvents } from './workbook-artwork.mjs'
+import { workbookArtwork, workbookCurves, workbookEvents, workbookPeaks } from './workbook-artwork.mjs'
 import assert from 'node:assert/strict'
 import { engine as E } from '../scripts/common.mjs'
 import { service } from '../server/api.mjs'
@@ -666,4 +666,195 @@ test('Review score weights for a recovered graph and change the visible panels b
   assert.ok(graph.preview)
   assert.deepEqual(read(id), project)
   assert.equal(records.size, 1)
+})
+test('Recalculate peaks by input ID and crossing order even when saved names and orders differ', async (t) => {
+  const app = api(t)
+  if (!app) return
+  const { run, read } = app
+  const peak = (change, rest = {}) =>
+    run('edit_worksheet', {
+      action: 'import',
+      file: { format: 'prism', bytes: workbookPeaks(change).toString('base64') },
+      project: { analyses: [2], output: 'both' },
+      ...rest,
+    })
+  const saved = await peak(undefined, { dryRun: false })
+  const item = saved.project[0]
+  assert.equal(item.method, 'peak_area')
+  assert.deepEqual(item.options.columns, [0, 2, 1])
+  assert.equal(item.checks.length, 46)
+  assert.ok(item.checks.every((r) => r.agrees))
+  const d = read(saved.id)
+  const charts = graphs(d)
+  assert.equal(charts.length, 2)
+  assert.ok(
+    charts.every((c) => c.link.options.peakReference === 'range' && c.link.options.peakPoints === 2),
+  )
+  assert.deepEqual(
+    charts[0].plot.series.filter((s) => s.shape === 'line').map((s) => s.name),
+    ['Trace B', 'Trace A'],
+  )
+  const changed = await peak((p) => {
+    p['analyses/area/results.json'].content.samples.first.value.peaks['Peak 2'].area = 5
+  })
+  const mismatch = changed.project[0].checks.filter((v) => !v.agrees)
+  assert.equal(mismatch.length, 1)
+  assert.ok(mismatch[0].field.includes('Trace A · Peak 2 · Absolute area'))
+  const unordered = await peak((p) => {
+    p['analyses/area/results.json'].content.samples.first.id.col.uid = 'rate2'
+  })
+  assert.equal(unordered.project[0].checks.length, 0)
+  const altered = await peak((p) => {
+    p['analyses/area/parameters.json'].content.calc.peak.height.minimumAmplitudePercentage = 40
+  })
+  const first = altered.project[0].checks.filter((v) => v.field.startsWith('Trace A'))
+  assert.ok(first.some((v) => !v.agrees))
+  assert.ok(first.every((v) => !v.field.includes('Peak 1')))
+  for (const fn of [
+    (p) => {
+      p['analyses/area/parameters.json'].content.calc.peak.width.adjacentPointCount = false
+    },
+    (p) => {
+      p['analyses/area/parameters.json'].content.calc.peak.width.code = 'ignore'
+    },
+    (p) => {
+      p['analyses/area/parameters.json'].content.calc.peak.calcPositivePeaksOnly = 1
+    },
+  ]) {
+    const parts = await peak(fn)
+    assert.equal(parts.project[0].method, 'auc')
+    assert.equal(parts.project[0].checks.length, 0)
+  }
+  for (const field of ['isAllDataAnalyzed', 'isCalculated']) {
+    await assert.rejects(
+      peak((p) => {
+        p['analyses/area/sheet.json'][field] = false
+      }),
+      /cannot be repeated|compatible/,
+    )
+  }
+})
+test('Filtered regions on a baseline estimated from the first and last readings remain linked after a worksheet edit', async (t) => {
+  const app = api(t)
+  if (!app) return
+  const { run, read } = app
+  const packed = workbookPeaks((p) => {
+    const b = p['analyses/area/parameters.json'].content.calc.baseline
+    Object.assign(b, { useSpecificValue: false, firstRowsMeanCount: 1, lastRowsMeanCount: 1 })
+  })
+  const loaded = await run('edit_worksheet', {
+    action: 'import',
+    file: { format: 'prism', bytes: packed.toString('base64') },
+    project: { analyses: [2], output: 'both' },
+    dryRun: false,
+  })
+  const d = read(loaded.id)
+  const first = graphs(d)[0]
+  assert.equal(first.link.options.peakBase, 'edgeMean')
+  const revised = await run('edit_worksheet', {
+    id: loaded.id,
+    action: 'paste',
+    sheet: first.link.sheet,
+    values: [[4]],
+    at: { row: 0, column: 1 },
+  })
+  const latest = graphs(read(revised.id))
+  assert.ok(latest.every((c) => c.link.method === 'peak_area'))
+  assert.equal(revised.updated.length, 2)
+  assert.notDeepEqual(latest[0].plot.series, first.plot.series)
+  assert.deepEqual(read(loaded.id), d)
+})
+
+test('Review linked peak areas and adjust thresholds and bounds through the assistant without changing data', async (t) => {
+  const app = api(t)
+  if (!app) return
+  const { run, read, records } = app
+  const { id } = await run('edit_worksheet', {
+    action: 'import',
+    file: { format: 'prism', bytes: workbookPeaks().toString('base64') },
+    project: { analyses: [2], output: 'both' },
+    dryRun: false,
+  })
+  const d = read(id),
+    ids = [d.things.find((o) => o.chart).id]
+  let reply = await run('assist_figure', { id, ids, question: 'Show peak areas', preview: true })
+  const revise = (q) => run('assist_figure', { previousResults: reply.resultPlan, question: q })
+  assert.ok(reply.preview.startsWith('data:image/png;base64,'))
+  assert.match(reply.text, /Trace A · 3 kept · net 3 · absolute 19/)
+  assert.equal(reply.resultPlan.items.length, 6)
+  assert.equal(reply.resultPlan.peaks.peakReference, 'range')
+  assert.ok(!JSON.stringify(reply.resultPlan).includes('rows":['))
+  reply = await revise('Use X from 3 to 6')
+  assert.equal(reply.resultPlan.peaks.peakFrom, 3)
+  assert.match(reply.text, /Trace A · 1 kept · net -8 · absolute 8/)
+  reply = await revise('Keep peaks above the baseline')
+  assert.match(reply.text, /Trace A · 0 kept · net 0 · absolute 0/)
+  reply = await revise('Use the full range')
+  assert.equal(reply.resultPlan.peaks.peakClip, false)
+  reply = await revise('Use height 40% of the signal range')
+  assert.equal(reply.resultPlan.peaks.peakMinimum, 40)
+  assert.equal(reply.resultPlan.peaks.peakSide, 'high')
+  reply = await revise('Use the first 1 and last 1 readings as the baseline')
+  assert.equal(reply.resultPlan.peaks.peakBase, 'edgeMean')
+  reply = await revise('Use baseline 1')
+  reply = await revise('Use 3 readings per peak')
+  assert.equal(reply.resultPlan.peaks.baseline, 1)
+  assert.equal(reply.resultPlan.peaks.peakPoints, 3)
+  reply = await revise('Show only the regions table')
+  assert.deepEqual(
+    reply.resultPlan.items.map((r) => r.name),
+    ['Regions'],
+  )
+  reply = await revise('Add the areas table')
+  assert.deepEqual(
+    reply.resultPlan.items.map((r) => r.name),
+    ['Regions', 'Areas'],
+  )
+  for (const q of ['Use X from 6 to 3', 'Use height 110% of the signal range', 'Use 0 readings per peak']) {
+    await assert.rejects(revise(q), /baseline, interval and peak settings/)
+  }
+  for (const patch of [
+    { unknown: 1 },
+    { peakBase: 'unknown' },
+    { peakReference: 'ratio' },
+    { peakFirst: -2 },
+    { peakSide: false },
+    { peakWidth: '2' },
+    { peakLast: 2.5 },
+    { peakOverlay: 0 },
+  ]) {
+    const previousResults = structuredClone(reply.resultPlan)
+    Object.assign(previousResults.peaks, patch)
+    await assert.rejects(
+      run('assist_figure', { previousResults, question: 'Use the full range' }),
+      /previousResults\.peaks|peak settings/,
+    )
+  }
+  const graph = await run('analyze_figure', {
+    method: 'peak_area',
+    example: true,
+    layout: { collection: 'peaks', frames: true, slices: true },
+    dryRun: true,
+    preview: true,
+  })
+  assert.equal(graph.analysis.collections.find((c) => c.id === 'peaks').name, 'Peak areas')
+  assert.ok(graph.preview)
+  assert.deepEqual(d, read(id))
+  assert.equal(records.size, 1)
+})
+
+test('Compare an older single-signal total by magnitude when the curve crosses its baseline', async (t) => {
+  const app = api(t)
+  if (!app) return
+  const p = structuredClone(parts)
+  p['data/tables/C/data.csv'] = '0,1\n1,-3\n2,1\n3,3\n4,1\n'
+  const sample = Object.values(p['analyses/area/results.json'].content.samples)[0]
+  sample.value.summary.totalArea = 6
+  const v = await app.importBook({ analyses: [2], output: 'both' }, { file: file(p) })
+  const rows = v.project[0].checks
+  assert.deepEqual(
+    rows.map((o) => [o.field, o.saved, o.calculated, o.agrees]),
+    [['Rate · Total absolute area', 6, 6, true]],
+  )
+  assert.equal(app.records.size, 0)
 })

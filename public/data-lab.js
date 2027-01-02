@@ -2383,6 +2383,10 @@ async function openDataLab({
       filterHigh: () => ['bandpass', 'bandstop'].includes(settings.filterPass),
       filterRipple: () => ['cheby1', 'ellip'].includes(settings.filterFamily),
       filterAtten: () => ['cheby2', 'ellip'].includes(settings.filterFamily),
+      peakFirst: () => settings.peakBase === 'edgeMean',
+      peakLast: () => settings.peakBase === 'edgeMean',
+      peakReference: () => settings.peakRelative,
+      peakOverlay: () => colIndices.length > (settings.peakBase === 'column' ? 3 : 2),
       peakFrom: () => settings.peakClip,
       peakTo: () => settings.peakClip,
       poolTest: () => settings.poolKind !== 'common',
@@ -2613,7 +2617,7 @@ async function openDataLab({
       b('resetColumns', 'rotate-ccw', 'Default') +
       b('clearColumns', 'x', 'Clear') +
       '</div>'
-    const fields = m.controls
+    const fields = (m.id === 'peak_area' ? PeakAreasUI.summary() : '') + m.controls
       .map((k) => {
         if (CurveOmission.keys.includes(k)) return k === 'curveOmit' && (!settings.curveLoss || settings.curveLoss === 'linear') ? CurveOmission.summary(settings) : ''
         if (CurveRefits.keys.includes(k)) return k === 'curveBootstrap' && (!settings.curveLoss || settings.curveLoss === 'linear') ? CurveRefits.summary(settings) : ''
@@ -3947,6 +3951,15 @@ async function openDataLab({
           ordinal = 0
           style = {}
         }
+        changed = true
+        drawInspector()
+        schedule(0, prepared)
+      })
+    }
+    if (action === 'peakEditor' && lookup()?.id === 'peak_area') {
+      return PeakAreasUI.open(ui, inputOptions(), meta, source(), value?.plot?.title || value?.table?.name, (options, prepared) => {
+        const {columns, ...changes} = options
+        Object.assign(settings, changes)
         changed = true
         drawInspector()
         schedule(0, prepared)
